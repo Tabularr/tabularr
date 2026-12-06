@@ -32,7 +32,7 @@ use App\Web\Presenters\ViewEscape;
  * @var string $line One line of a cue's text.
  */
 
-/** @var array{focus: string, external: bool, code: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, playerKind: string, videoId: int, offset: int, speed: string, factor: float, speeds: list<array{value: string, label: string}>, hundredths: bool, invalid: string, noChange: bool, summary: string, refusal: string, staysAsItIs: bool, rows: list<array{n: int, startMs: int, endMs: int, start: string, end: string, newStart: string, newEnd: string, removed: bool, lines: list<string>, class: string}>, source: array{kind: string, text: string}|null, after: array{kind: string, text: string}|null, options: array{fields: list<array<string, mixed>>, values: array<string, mixed>, presets: list<array{id: int, name: string, task: string, options: array<string, mixed>, menu: array<string, string>}>, preset: string, changed: bool}, result: array<string, mixed>|null, comparison: array{note: string, waiting: bool, suggest: array{offset_ms: int, speed: string}|null}|null} $panel */
+/** @var array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, playerKind: string, videoId: int, offset: int, speed: string, factor: float, speeds: list<array{value: string, label: string}>, hundredths: bool, invalid: string, noChange: bool, summary: string, refusal: string, staysAsItIs: bool, rows: list<array{n: int, startMs: int, endMs: int, start: string, end: string, newStart: string, newEnd: string, removed: bool, lines: list<string>, class: string}>, source: array{kind: string, text: string}|null, after: array{kind: string, text: string}|null, options: array{fields: list<array<string, mixed>>, values: array<string, mixed>, presets: list<array{id: int, name: string, task: string, options: array<string, mixed>, menu: array<string, string>}>, preset: string, changed: bool}, result: array<string, mixed>|null, comparison: array{note: string, waiting: bool, suggest: array{offset_ms: int, speed: string}|null}|null} $panel */
 $options = $panel['options'];
 $ready = $panel['state'] === 'ready';
 $nonce = ViewEscape::escape(Cast::toString($cspNonce ?? ''));
@@ -64,7 +64,7 @@ $removed = count(array_filter($panel['rows'], static fn(array $row): bool => $ro
     <?php else: ?>
         <div class="sm-file-bar" data-step-focus="<?= ViewEscape::escape($panel['focus']) ?>">
             <span class="sm-origin<?= $panel['external'] ? '' : ' sm-origin--embedded' ?>"><?= $panel['external'] ? FileIcon::forFile($panel['name']) : Icon::SubtitleEmbedded->html() ?></span>
-            <span class="sm-fname"<?= ValueTitle::attribute($panel['name']) ?>><b><?= ViewEscape::escape($panel['code']) ?></b> <?= ViewEscape::name($panel['name']) ?></span>
+            <span class="sm-fname"<?= ValueTitle::attribute($panel['name']) ?>><b><?= ViewEscape::name($panel['videoName']) ?></b> <?= ViewEscape::name($panel['name']) ?></span>
             <span class="sm-spacer"></span>
             <?php if ($ready): ?>
                 <span class="sm-muted sm-file-pos" data-sync-count><?= ViewEscape::escape(CountFormatter::withNoun(count($panel['rows']), 'cue', 'cues')) ?><?= $removed > 0 ? ', ' . ViewEscape::escape(CountFormatter::format($removed)) . ' removed' : '' ?></span>

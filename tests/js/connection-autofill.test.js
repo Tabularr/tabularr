@@ -47,11 +47,12 @@ const DATA = {
         bazarr: {steps: 'Settings → Application → General → Security → API Key', page: '/settings/general', on_service: true, earlier_steps: 'Settings → General → Security → API Key', earlier_versions: 'before 1.6.1'},
     },
     signIns: {
-        plex: {label: 'Sign In with Plex', returns_here: true, needs_address: false},
+        plex: {label: 'Sign In with Plex', returns_here: true, needs_address: false, site: 'plex.tv'},
         jellyfin: {label: 'Use Quick Connect', returns_here: false, needs_address: true},
     },
     loginTypes: ['jellyfin', 'emby'],
     signInHelp: {plex: 'Plex help.', jellyfin: 'Jellyfin help.', emby: 'Emby help.'},
+    signInHelpInBrowser: {plex: 'Plex help in the desktop window.'},
 };
 
 function render() {
@@ -286,6 +287,19 @@ describe('the Account rows', () => {
 
         module.applyAutofillType('sonarr');
         expect([el('connection-sign-in-row').hidden, el('connection-sign-in-row-after').hidden, el('connection-sign-in').hidden]).toEqual([true, true, true]);
+    });
+
+    /**
+     * In the desktop window plex.tv opens in the web browser, whose page says only that the
+     * sign-in succeeded, so the Account row says before the click to come back to this window.
+     */
+    it('say in the desktop window that the sign-in page opens in the web browser', () => {
+        inShell = true;
+        module.applyAutofillType('plex');
+        expect(el('connection-sign-in-row').querySelector('[data-connection-sign-in-help]').textContent).toBe('Plex help in the desktop window.');
+
+        module.applyAutofillType('emby');
+        expect(el('connection-sign-in-row-after').querySelector('[data-connection-sign-in-help]').textContent).toBe('Emby help.');
     });
 
     it('put the key right under the sign-in, with the OR line between them, and back in its place for a type that signs in nowhere', () => {
@@ -553,6 +567,11 @@ describe('Sign In with Plex', () => {
         module.applyAutofillType('plex');
 
         answers.push({ok: true, sign_in: 'si-5', code: '', approve_url: 'https://app.plex.tv/auth#?code=d', returns_here: true});
+        let statusBeforeTheBrowser = '';
+        openInBrowser = vi.fn(() => {
+            statusBeforeTheBrowser = el('connection-sign-in-status').textContent;
+            return Promise.resolve();
+        });
         registeredActions.get('connections.sign-in-start')();
         await flush();
 
@@ -560,7 +579,8 @@ describe('Sign In with Plex', () => {
         // The web browser holds no Tabularr session, so plex.tv is given no page to send it back to.
         expect(requests[0].body.return_url).toBe('');
         expect(openInBrowser).toHaveBeenCalledWith('https://app.plex.tv/auth#?code=d');
-        expect(el('connection-sign-in-status').textContent).toBe('The Plex sign-in page opened in your web browser. Sign in there, then come back to this window, where the sign-in finishes. If it does not, select Continue.');
+        expect(statusBeforeTheBrowser).toBe('plex.tv opens in your web browser. Once plex.tv says that you signed in, come back to this window.');
+        expect(el('connection-sign-in-status').textContent).toBe('plex.tv opened in your web browser. Sign in there, and once plex.tv says that you signed in, come back to this window, where the sign-in finishes. If it does not, select Continue.');
         expect(el('connection-sign-in-continue').hidden).toBe(false);
 
         answers.push({ok: true, pending: true, message: 'Plex has not confirmed the sign-in yet. Finish signing in on the Plex page, then select Continue.'});
@@ -619,7 +639,7 @@ describe('Sign In with Plex', () => {
         await flush();
 
         expect(window.open).toHaveBeenCalledWith('https://app.plex.tv/auth#?code=e', '_blank', 'noopener');
-        expect(el('connection-sign-in-status').textContent).toMatch(/^The Plex sign-in page opened in your web browser\./);
+        expect(el('connection-sign-in-status').textContent).toMatch(/^plex\.tv opened in your web browser\./);
     });
 
     it('asks nothing on the way back to a browser tab, where the return page says when to finish', async () => {

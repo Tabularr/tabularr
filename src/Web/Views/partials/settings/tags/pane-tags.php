@@ -73,7 +73,7 @@ $groupDot = static fn(?string $color): string => $color === null
     : '<span class="ttag-group-dot" style="--ttag-group-color:' . ViewEscape::escape($color) . '" aria-hidden="true"></span>';
 $groupCell = static fn(TagViewTagRow $row): string => $row->groupName === null || $row->tag->groupId === null
     ? '<span class="data-table__none">None</span>'
-    : '<span class="ttag-group-ref">' . $groupDot($groupColors[$row->tag->groupId] ?? null) . '<span class="ttag-group-name">' . ViewEscape::escape($row->groupName) . '</span>'
+    : '<span class="ttag-group-ref">' . $groupDot($groupColors[$row->tag->groupId] ?? null) . '<span class="ttag-group-name">' . ViewEscape::name($row->groupName) . '</span>'
         . HelpIcon::shortName(
             $groupLetters[$row->tag->groupId] ?? '',
             $row->groupName,
@@ -155,7 +155,7 @@ $headerCellsHtml = ($selectable ? '<th class="ttag-col-select data-table__select
                             <?php if ($row->tag->archiveKind === 'remote_deleted'): ?>
                                 <span class="ttag-archive-why">
                                     <?php if ($row->archiveConnectionType !== null): ?><?= ServiceMark::html($row->archiveConnectionType, 'sm') ?><?php endif; ?>
-                                    <?= $row->archiveConnectionName !== null ? 'Deleted in ' . ViewEscape::escape($row->archiveConnectionName) : 'Deleted in a connection' ?>
+                                    <?= $row->archiveConnectionName !== null ? 'Deleted in ' . ViewEscape::name($row->archiveConnectionName) : 'Deleted in a connection' ?>
                                 </span>
                             <?php else: ?>
                                 Archived by you

@@ -64,7 +64,7 @@ macOS says in a notification that Tabularr can run in the background. System Set
 
 ![App Background Activity: "Tabularr" can run in the background](shot:mac-background-notice "The notification macOS shows when Tabularr sets up its background service."){.narrow}
 
-![Login Items in System Settings, with Tabularr running in the background](shot:mac-login-items "Login Items lists the service as Tabularr. The other entries belong to the Mac the shot was taken on."){.narrow}
+![Login Items in System Settings, with Tabularr running in the background](shot:mac-login-items "Login Items lists the service as Tabularr."){.narrow}
 
 If you installed the server with [Homebrew](homebrew-on-a-mac.md) before, Tabularr opens that server and leaves it as it is, so Homebrew keeps updating it. A Homebrew server from 0.1.0-beta carries no signature of Tabularr's, so the window does not open it and asks you to run `brew upgrade tabularr` in Terminal first. To have Tabularr run its own server instead, run `brew services stop tabularr` in Terminal, then open Tabularr again. Both use the same settings and libraries, and macOS keeps your answers about protected folders, because both servers carry the same signature.
 
@@ -113,7 +113,7 @@ The server runs as you, so it reads every folder you can read. The first time it
 
 !["Tabularr" would like to access files in your Documents folder, with Don't Allow and Allow](shot:mac-folder-prompt "The request for the Documents folder. Choose Allow."){.narrow}
 
-macOS also asks once whether Tabularr may find devices on local networks, the first time Tabularr looks for apps on your network. Choose Allow, because Tabularr reaches Sonarr, Radarr, Plex, and the other apps you connect through your network, and without it Tabularr cannot reach any app on another computer. System Settings → Privacy & Security → Local Network lists the answer as Tabularr, and turning it on there later has the same effect.
+macOS also asks once whether Tabularr may find devices on local networks, the first time Tabularr looks for apps on your network. Choose Allow, because Tabularr reaches Sonarr, Radarr, Plex, and the other apps you connect through your network, and without it Tabularr cannot reach any app on another computer. Tabularr is listed under System Settings → Privacy & Security → Local Network, where you can turn it on later if you chose Don't Allow.
 
 ## Use it day to day
 

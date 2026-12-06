@@ -31,7 +31,7 @@ use App\Web\Setup\SetupStep;
  * @var list<array{type: string, label: string, exists: bool, on: bool, needsOwnKey: bool, holdsKey: bool, keepsDetails: bool, detailsKept: DetailsKept, detailsDrop: string}> $providers
  * @var array{options: list<array{value: string, label: string, group: string}>, value: string} $languageChoice
  * @var array{required: array<string, string>, options: array<string, string>, readNfo: bool} $metadataChoices
- * @var array<string, array{label: string, returns_here: bool, needs_address: bool}> $connection_sign_ins
+ * @var array<string, array{label: string, returns_here: bool, needs_address: bool, site: string}> $connection_sign_ins
  * @var list<string> $connectedTypes The type of each connected app, which the comparison of the apps' settings shows first.
  */
 ?>

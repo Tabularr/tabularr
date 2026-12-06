@@ -42,7 +42,7 @@ const FILE_TEMPLATE = `
                     <label class="et-select et-select--file"><input type="checkbox" class="et-select-check" data-select-file aria-label="Select every track in this file"></label>
                     <span class="et-file-identity">
                         <span class="et-file-icon"></span>
-                        <span class="et-file-name"></span>
+                        <bdi class="et-file-name"></bdi>
                         <span class="state-dot" hidden data-file-changed></span>
                     </span>
                     <span class="et-file-summary"></span>

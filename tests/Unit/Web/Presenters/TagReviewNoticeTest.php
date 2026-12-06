@@ -38,6 +38,26 @@ final class TagReviewNoticeTest extends TestCase
         );
     }
 
+    /**
+     * A right-to-left name keeps its own direction in the sentence, so "סרטים בעברית 4K" reads
+     * whole and the words around it keep their order, and a name in a left-to-right script stays
+     * as it is.
+     */
+    public function testEachRightToLeftNameIsIsolatedInTheSentence(): void
+    {
+        $name = 'סרטים בעברית 4K';
+        $isolated = "\u{2068}" . $name . "\u{2069}";
+
+        self::assertSame(
+            $isolated . ' is linked to the new tag ' . $isolated . '. It tags 2 titles.',
+            TagReviewNotice::imported([$this->planned($name, TagNameResolution::created($name, false, null))], 2),
+        );
+        self::assertSame(
+            'kids is linked to Kids, which ' . "\u{2068}סרטים 2\u{2069}" . ' also links.',
+            TagReviewNotice::imported([$this->planned('kids', TagNameResolution::linkedName(2, 'Kids', 'סרטים 2', false))], 0),
+        );
+    }
+
     public function testSeveralAppTagsAreCounted(): void
     {
         $created = $this->planned('anime', TagNameResolution::created('Anime', false, null));

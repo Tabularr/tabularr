@@ -20,6 +20,7 @@ use App\Web\Presenters\Logo;
 use App\Web\Presenters\MediaDetailTitlePanel;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\TitleSources;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -487,8 +488,8 @@ $factsHtml = static function (array $rows) use ($rowValueHtml, $eventHtml): stri
                                             <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Open in <?= ViewEscape::escape($source['label']) ?>
                                         </a>
                                     <?php elseif (($source['preview']['id'] ?? 0) > 0): ?>
-                                        <button type="button" class="btn btn--sm" data-action="preview.open" data-file-id="<?= (int) $source['preview']['id'] ?>" data-ext="nfo" data-label="<?= ViewEscape::escape($source['preview']['name']) ?>">
-                                            <?= Icon::NfoFiles->html() ?> Open <?= ViewEscape::name($source['preview']['name']) ?>
+                                        <button type="button" class="btn btn--sm btn--cut" data-action="preview.open" data-file-id="<?= (int) $source['preview']['id'] ?>" data-ext="nfo" data-label="<?= ViewEscape::escape($source['preview']['name']) ?>"<?= ValueTitle::attribute('Open ' . $source['preview']['name']) ?>>
+                                            <?= Icon::NfoFiles->html() ?> <span class="btn__cut">Open <?= ViewEscape::name($source['preview']['name']) ?></span>
                                         </button>
                                     <?php endif; ?>
                                 </span>

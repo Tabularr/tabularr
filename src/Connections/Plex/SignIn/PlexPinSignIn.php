@@ -82,6 +82,11 @@ final readonly class PlexPinSignIn implements ConnectionSignIn, SignInDevices
         return true;
     }
 
+    public function approvalSite(): string
+    {
+        return 'plex.tv';
+    }
+
     public function needsAddress(): bool
     {
         return false;

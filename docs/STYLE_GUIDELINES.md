@@ -2667,6 +2667,14 @@ view writes, such as a list or a button, opens with `Callout::open()` and ends w
   a callout in a value cell, such as the one under an Automatic number. `settings-row-value`,
   `modal-form-control`, and `option-row-value` set `--callout-width: fit-content`, and the
   callouts in them read it.
+- A block sets no gap between the things it stacks, so a callout that stands among the text and
+  the controls of one keeps `--space-4` from them. base.css gives that margin in a dialog's body
+  and value cell, a card, and a wrapper with no class of its own, and a feature's own block, such
+  as a setting's extra lines, places its callouts in the feature's stylesheet. Block
+  margins collapse, so a neighbor's margin is not added to it. A flex or a grid container spaces
+  its items with its gap and gives its callouts no margin. A callout in a flush card stands
+  `--space-6` inside the card's edges. `CalloutsKeepTheirGapTest` reads every view and fails when
+  a callout among other things in a block has no rule that spaces it.
 - In a footer or a status bar the row holds the buttons and their feedback too, so a filled
   callout grows into its share of the free width.
 - A callout wraps with `text-wrap: pretty`, so each line fills the box and the last line keeps

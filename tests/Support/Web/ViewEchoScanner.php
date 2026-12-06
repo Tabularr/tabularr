@@ -229,6 +229,8 @@ final class ViewEchoScanner
         'ViewEscape::name' => \App\Web\Presenters\ViewEscape::class,
         'ViewEscape::nameList' => \App\Web\Presenters\ViewEscape::class,
         'ViewEscape::shownPath' => \App\Web\Presenters\ViewEscape::class,
+        // A name in an element of text alone escapes the name with the isolating marks around it.
+        'ViewEscape::textName' => \App\Web\Presenters\ViewEscape::class,
         'ViewEscape::jsonAttribute' => \App\Web\Presenters\ViewEscape::class,
         // A choice's effect and a permission's sentence are fixed words around the names they
         // mark through OptionName::html(), and their one argument is an enum case.
@@ -265,6 +267,7 @@ final class ViewEchoScanner
         'HelpIcon::shortName' => \App\Web\Presenters\HelpIcon::class,
         // A file name escapes each part it may break between, and its extension.
         'FileNameText::html' => \App\Web\Presenters\FileNameText::class,
+        'FileNameText::name' => \App\Web\Presenters\FileNameText::class,
         // A name cut in the middle escapes both of its parts.
         'MiddleCut::html' => \App\Web\Presenters\MiddleCut::class,
         // The parts of a line escape each part inside a fixed span, and a space joins them.

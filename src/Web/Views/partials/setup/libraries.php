@@ -102,7 +102,7 @@ $kindCombo = [
     </div>
 </template>
 <div id="setup-library-modal" class="modal-backdrop" hidden>
-    <div class="modal-content modal-size--md" role="dialog" aria-modal="true" aria-labelledby="setup-library-modal-title">
+    <div class="modal-content modal-size--lg" role="dialog" aria-modal="true" aria-labelledby="setup-library-modal-title">
         <div class="modal-header"><?= ModalChrome::title('Add Library', id: 'setup-library-modal-title') ?><?= ModalChrome::help(HelpDialog::SetupLibrary, $helpTopics ?? null) ?><?= ModalChrome::close(attributes: ['data-action' => 'setup.close-library']) ?></div>
         <div class="modal-body">
             <form id="setup-library-form" class="modal-form-grid modal-form-grid--described" data-setup-library-form novalidate>
@@ -120,7 +120,7 @@ $kindCombo = [
                 <div class="field modal-form-row">
                     <div class="modal-form-key">
                         <span class="modal-form-label" id="setup-library-view-label">Default View</span>
-                        <p class="modal-form-desc">The <?= OptionName::html('Media Table') ?> switches to this view when you pick this library. Choosing a media type chooses its view, which you can change.</p>
+                        <p class="modal-form-desc">The <?= OptionName::html('Media Table') ?> switches to this view when you pick this library, and the view changes nothing else. <?= OptionName::html('Flat') ?> suits movies and <?= OptionName::html('Folder') ?> suits TV shows. Choosing a <?= OptionName::html('Media Type') ?>, which says what the folder holds, chooses its view, and you can change it.</p>
                     </div>
                     <div class="modal-form-control" data-setup-library-views data-views-by-kind="<?= ViewEscape::jsonAttribute(LibraryDefaultViewControl::viewsByKind()) ?>">
                         <?= LibraryDefaultViewControl::html('setup-library-view', 'default_view', LibraryDefaultView::forMediaKind(MediaKind::Movie), 'setup-library-view-label') ?>

@@ -138,7 +138,13 @@ final readonly class SiteApp
             return $this->notFound();
         }
 
-        $menu = $this->data->menu();
+        $menu  = $this->data->menu();
+        $moved = $menu->findMoved($path);
+        if ($moved !== null) {
+            // A page that moved keeps its old address for an old bookmark or a link from another
+            // site, and 301 lets a search engine move the page's standing to the new address.
+            return Response::redirect(301, $moved->url());
+        }
         if (count($segments) === 1) {
             $first = $menu->pages($section)[0] ?? null;
 

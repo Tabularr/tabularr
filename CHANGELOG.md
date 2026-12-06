@@ -23,6 +23,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Connections — A development install can send TMDB's requests to a stand-in.** While
+  development mode is on, `development.tmdb_base_url` in `config.json` names the address that
+  TMDB's requests and its connection test go to, so a test machine can confirm a match and watch
+  Plex take the new text without TMDB's key or network. Any other install ignores it.
 - **UI — Compare Episodes ends in Set in Tabularr and Set in Plex.** The foot of *Compare
   Episodes* holds *Close*, *Set in Tabularr*, which numbers the series by the order compared and
   turns into *Undo* once pressed, and *Set in Plex*. *Set in Plex* sets the order at once when Plex
@@ -225,9 +229,31 @@ All notable changes to this project are documented here. The format follows
   inspired it, with its link, its license, and what it does for Tabularr, and gives TMDB's and
   TheTVDB's attribution. `tools/export-site-credits.php` writes the two lists from the app's
   credits, so the README keeps up with the About page.
+- **Docs — The website sends a manual page's old address to its new one.** The pages of Shorten
+  Long Paths for Windows and Rename Files to Episode Order moved when their tasks were renamed, and
+  a bookmark or a link to `/manual/rename-tasks/shorten-long-filenames` or
+  `/manual/rename-tasks/rename-to-episode-order` now opens the page at its new address.
+- **Docs — The Mac guides say more about Login Items and the local network question.** The
+  Homebrew on a Mac guide says that macOS 15 and earlier can show "Item from unidentified
+  developer" under Tabularr's name in Login Items, and that the entry is still Tabularr's own
+  service. Both Mac guides say that Tabularr is listed under System Settings → Privacy & Security →
+  Local Network, where you can turn it on later, and their Login Items picture shows Tabularr's row
+  alone.
+- **Docs — The manual says how automatic matching weighs each signal.** "How a title gets matched
+  by name" on the Metadata Matches page says how much the name, the year, the seasons, the
+  runtime, the audio language, and the provider's own order each count, how a near year or
+  runtime scores, and the three things a candidate needs to be matched without you: a score of at
+  least 85%, a lead of at least 10 points, and a name that scores at least 90%.
 
 ### Changed
 
+- **UI — Two filters and a column name the episode number they compare.** The filter *Newest
+  Episode Fits* is *Newest Episode at Same Number*, and the column *Next Episode Fit* is *Next
+  Episode at Same Number*. Saved presets and filters that use them keep working.
+- **UI — Dialogs that describe each field are large.** The path, library, schedule, notification,
+  tag, opening rule, title, and metadata choice dialogs give each description room for two or three
+  lines rather than a narrow column. *Default View* says it changes only how the *Media Table*
+  shows a library, because what a folder holds is its path's own *Media Type*.
 - **Docs — The Mac guides say to choose Allow when macOS asks whether Tabularr may find devices on
   local networks.** The Mac app and Homebrew on a Mac guides say macOS asks this once, soon after
   Tabularr first starts, and that without it Tabularr cannot reach Sonarr, Radarr, Plex, or any
@@ -243,6 +269,11 @@ All notable changes to this project are documented here. The format follows
   approval.** The window opens plex.tv in the computer's web browser, which holds no Tabularr
   session, so the sign-in no longer asks plex.tv to send that browser back to Tabularr. Sign In
   with Plex in a browser tab still returns to Tabularr.
+- **Desktop — Sign In with Plex in the desktop window says when to come back.** plex.tv's page
+  after the approval says only that you signed in and may close the window, and never names
+  Tabularr. Before the browser opens, the Plex Account row of the connection dialog, the line under
+  a Plex that Setup found, and the dialog's status line say that plex.tv opens in your web browser
+  and that you come back to this window once plex.tv says that you signed in.
 - **Performance — Set Episode Order in Plex ends a series as soon as Plex has applied its order.**
   After it changes a series, Tabularr asks Plex every half second whether it is still updating
   metadata, and reads the series once it is done, rather than reading the series every 3 seconds
@@ -1305,6 +1336,27 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Diagnostics — `/api/health` reads the disk each time it is asked.** A data folder whose disk
+  filled after Tabularr started answers that storage is full, with status 503, rather than the
+  free space it had at the start.
+- **UI — Names that read right to left keep their own direction in more places.** The *Title Tags*
+  page, each subtitle step's video and file names, the file heading of *Edit Tracks*, the sample
+  file of the track preset builder, the names in option lists, and the episode menus of *Compare
+  Episodes* show a Hebrew or Arabic name that ends in digits, such as "4K", with the digits at its
+  end rather than split from it.
+- **UI — Compare Episodes keeps an episode's number with its long name.** A provider's episode
+  name of many characters with no spaces wraps inside its column with the episode number on its
+  first line, rather than leaving the number alone on a line above it.
+- **UI — A button that shows a name stays inside its row and its dialog.** The *Check from* and
+  *Waiting for* buttons on the *Automation* step of *Setup*, the *Open* button of an NFO file,
+  *Merge and Delete*, *Set in*, and the connection buttons of the tag editor cut a long name with
+  "…" inside the button and show the whole name as the button's tooltip, rather than run off the
+  row or past the edge of the dialog.
+- **UI — A callout keeps its distance from the text and the buttons around it.** The warning in
+  the *Name Preview* of the *Title Tags* sync dialog after a failed read stands apart from the
+  sentence above it and from *Read Tags Now* below it, the message of the *Help* page that it has
+  no help pages stands apart from the *Online* section, and an error above a table in a card
+  stands inside the card's edges.
 - **Desktop — On macOS, opening Tabularr while its window is already open always brings that
   window forward.** The second launch handed its request over and closed at once, and macOS drops
   a request whose sender has gone before the open window takes it, so on a busy Mac the open

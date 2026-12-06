@@ -7,6 +7,7 @@ namespace Tests\Integration\Contracts;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\DetailsKept;
+use App\Connections\Tmdb\TmdbAddress;
 use App\Connections\Tmdb\TmdbClient;
 use App\Connections\Tmdb\TmdbEpisodes;
 use App\Connections\Tmdb\TmdbModule;
@@ -59,7 +60,7 @@ final class TmdbContractTest extends TestCase
     {
         $this->http = new ReplayHttpClient(ContractFixtureLibrary::replayable(TmdbModule::TYPE));
         $clock = new RecordingSleeper();
-        $client = new TmdbClient($this->http, new MetadataProviderRequests(new MetadataProviderRateLimiters($clock->now(...), $clock->sleep(...)), new SpyLogger()), ContractFixtureLibrary::baseUrl(TmdbModule::TYPE));
+        $client = new TmdbClient($this->http, new MetadataProviderRequests(new MetadataProviderRateLimiters($clock->now(...), $clock->sleep(...)), new SpyLogger()), new TmdbAddress(null, ContractFixtureLibrary::baseUrl(TmdbModule::TYPE)));
         $this->titles = new TmdbTitles($client);
         $this->episodes = new TmdbEpisodes($client);
     }

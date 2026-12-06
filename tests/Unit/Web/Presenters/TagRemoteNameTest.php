@@ -14,7 +14,8 @@ use PHPUnit\Framework\TestCase;
  * A connection names its tags as it likes, so a name can run to hundreds of characters, and the
  * lists keep it in a column sized to its content on one line. An uncapped name widened that column
  * until the tag here, the direction, the title count, and the row's menu left the card. The name
- * is held to a width and ends in an ellipsis, and its whole text is its value title.
+ * is held to a width and ends in an ellipsis, and its whole text is its value title. The name keeps
+ * its own direction in the token, so a right-to-left name reads whole.
  *
  * Mirrors: src/Web/Presenters/TagRemoteName.php
  */
@@ -27,7 +28,7 @@ final class TagRemoteNameTest extends TestCase
         $name = str_repeat('T', 300);
 
         self::assertSame(
-            '<span class="ttag-remote-name"' . ValueTitle::attribute($name) . '><code class="code-token code-token--clip">' . $name . '</code></span>',
+            '<span class="ttag-remote-name"' . ValueTitle::attribute($name) . '><code class="code-token code-token--clip"><bdi>' . $name . '</bdi></code></span>',
             TagRemoteName::html($name),
         );
     }
@@ -37,7 +38,7 @@ final class TagRemoteNameTest extends TestCase
         $html = TagRemoteName::html("<b>\"Kids\" & 'Teens'</b>");
 
         self::assertStringNotContainsString('<b>', $html);
-        self::assertStringContainsString('>&lt;b&gt;&quot;Kids&quot; &amp; &#039;Teens&#039;&lt;/b&gt;</code></span>', $html);
+        self::assertStringContainsString('><bdi>&lt;b&gt;&quot;Kids&quot; &amp; &#039;Teens&#039;&lt;/b&gt;</bdi></code></span>', $html);
     }
 
     /** Every list of the page draws a connection's tag name through the one renderer. */

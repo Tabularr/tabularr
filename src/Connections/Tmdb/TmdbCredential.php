@@ -45,7 +45,7 @@ final readonly class TmdbCredential
      * The URL of a v3 path with its query and, for a v3 API key, the key.
      *
      * @param array<string, string> $query
-     * @param string $baseUrl TMDB's v3 base, which a contract test points at its recordings.
+     * @param string $baseUrl The v3 base, which {@see TmdbAddress} gives.
      */
     public function url(string $path, array $query = [], string $baseUrl = TmdbModule::BASE_URL): string
     {

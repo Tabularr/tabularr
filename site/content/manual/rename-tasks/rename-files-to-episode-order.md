@@ -11,6 +11,8 @@ covers:
   - src/Library/Rename/SeasonFolderNames.php
   - src/Web/Services/TaskTargetNotices.php
   - src/Web/Views/partials/task-monitor-series.php
+moved_from:
+  - /manual/rename-tasks/rename-to-episode-order
 help:
   - task:3b3ffe32
   - subject:rename-keeps-watch-history#keep-watch-history

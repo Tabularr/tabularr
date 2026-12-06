@@ -25,7 +25,7 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  * @var string $actionIconHtml The action's icon, from `SubtitleAction::iconHtml()`.
  */
 
-/** @var array{action: string, previewable?: bool, status: string, groups: list<array{code: string, title: string, rows: list<array{key: string, external: bool, name: string, number: string, included: bool, focused?: bool, chips: list<array{text: string, kind: string}>, changed?: bool|null, fingerprint?: string}>}>, refused: list<array{external: bool, label: string, reason: string}>, footerNote: string, footerWarnings?: list<string>, stagedNoun?: string, applyCount: int, applyLabel: string, panel: array<string, mixed>|null, actionPanel?: array<string, mixed>|null, uploadPlan?: array<string, mixed>} $step */
+/** @var array{action: string, previewable?: bool, status: string, groups: list<array{videoName: string, title: string, rows: list<array{key: string, external: bool, name: string, number: string, included: bool, focused?: bool, chips: list<array{text: string, kind: string}>, changed?: bool|null, fingerprint?: string}>}>, refused: list<array{external: bool, label: string, reason: string}>, footerNote: string, footerWarnings?: list<string>, stagedNoun?: string, applyCount: int, applyLabel: string, panel: array<string, mixed>|null, actionPanel?: array<string, mixed>|null, uploadPlan?: array<string, mixed>} $step */
 /** @var SubtitleAction|null $stepAction */
 // One result of a step on a subtitle. A note is a sentence and reads as text, and every
 // other result is a small badge in its tone.
@@ -82,7 +82,7 @@ $uploadPlan = $step['action'] === 'upload' ? ViewEscape::jsonAttribute($step['up
                 <?php foreach ($step['groups'] as $group): ?>
                     <div class="sm-sg">
                         <div class="sm-sg-head">
-                            <span class="sm-ep"><?= ViewEscape::escape($group['code']) ?></span>
+                            <span class="sm-ep"><?= ViewEscape::name($group['videoName']) ?></span>
                             <span class="sm-ttl"><?= ViewEscape::name($group['title']) ?></span>
                         </div>
                         <?php foreach ($group['rows'] as $row): ?>

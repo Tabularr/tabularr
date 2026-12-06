@@ -133,6 +133,35 @@ final class RuntimeLogCapperTest extends TestCase
         self::assertFileExists($fresh, 'A recent job log may still be read by the reaper.');
     }
 
+    /**
+     * On Windows a child writes to a `.part` file of its own beside its log, which the
+     * `cmd.exe` that started it appends to the log when the child ends. A canceled task ends
+     * that `cmd.exe` with the rest of its tree, so the file stays, and an old one is deleted
+     * like an old job log. A recent one may belong to a child that still runs.
+     */
+    public function testExpiredOutputFilesBesideTheLogsAreDeleted(): void
+    {
+        mkdir($this->root . '/runtime/task-worker', 0777, true);
+        $old = [
+            $this->root . '/runtime/task-worker/worker-101.log.0123456789abcdef.part',
+            $this->root . '/runtime/' . RuntimeLogCapper::SETUP_WEBHOOK_JOB_LOG . '.fedcba9876543210.part',
+        ];
+        $fresh = $this->root . '/runtime/task-worker/worker-102.log.00112233aabbccdd.part';
+        foreach ([...$old, $fresh] as $path) {
+            file_put_contents($path, 'output');
+        }
+        foreach ($old as $path) {
+            touch($path, time() - SettingsRegistry::WORKER_BOOTSTRAP_LOG_TTL_SECONDS - 3600);
+        }
+
+        self::assertTrue($this->capper()->run()->isSuccess());
+
+        foreach ($old as $path) {
+            self::assertFileDoesNotExist($path);
+        }
+        self::assertFileExists($fresh, 'A recent output file may belong to a child that still runs.');
+    }
+
     /** Nothing to do is a success, not a failure. A fresh install has none of these. */
     public function testAnEmptyRuntimeDirectoryIsASuccess(): void
     {

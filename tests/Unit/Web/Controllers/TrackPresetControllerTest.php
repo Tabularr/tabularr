@@ -419,7 +419,7 @@ final class TrackPresetControllerTest extends TestCase
 
         self::assertStringContainsString('id="tpb-sample-search"', $html);
         self::assertStringContainsString('name="_sample_file_id" form="track-preset-form" value="11"', $html);
-        self::assertStringContainsString('a.mkv is the sample file.', $html);
+        self::assertStringContainsString('<bdi>a.mkv</bdi> is the sample file.', $html);
         self::assertStringContainsString('English Stereo', $html);
         self::assertDoesNotMatchRegularExpression('/id="tpb-sample-search"[^>]*autofocus/', $html, 'Opening the builder leaves focus where the builder puts it.');
     }
@@ -1042,7 +1042,7 @@ final class TrackPresetControllerTest extends TestCase
         self::assertMatchesRegularExpression('/id="tpb-sample-search"[^>]*autofocus/', $html, 'The redraw takes away the focused hit, so focus returns to the search.');
         self::assertStringContainsString('<div class="tpb-result-file" id="tpb-result-file" hx-swap-oob="true">', $html);
         self::assertStringContainsString('name="_sample_file_id" form="track-preset-form" value="11"', $html);
-        self::assertStringContainsString('a.mkv is the sample file.', $html);
+        self::assertStringContainsString('<bdi>a.mkv</bdi> is the sample file.', $html);
         self::assertStringContainsString('English Stereo', $html);
     }
 

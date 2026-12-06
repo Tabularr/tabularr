@@ -37,7 +37,7 @@ use App\Web\Presenters\ViewEscape;
  * @var list<string> $silent The ids of the connected apps that did not answer when the step asked.
  * @var list<DetectedService> $found
  * @var list<string> $names The name each found app's connection takes, in the order of `$found`.
- * @var array<string, string> $accountSignIns The button of each type that signs in on another site in place of its key.
+ * @var array<string, array{label: string, site: string}> $accountSignIns The button of each type that signs in on another site in place of its key.
  * @var array<string, string> $addressSignIns The button of each type whose sign-in asks the server at its address, such as Use Quick Connect.
  * @var list<string> $loginTypes The types that sign in with a username and password.
  * @var string $browserHost The host the browser reached the app by, which a link to an app on this computer takes.
@@ -154,6 +154,13 @@ $linkAddress = static fn(string $host, int $port): string => $address(
                             <span class="setup-conn__text">
                                 <span class="setup-conn__name"><?= ViewEscape::escape($label) ?></span>
                                 <span class="setup-conn__line"><?= ViewEscape::escape($answered) ?></span>
+                                <?php $accountSite = $connectWith === 'account' ? ($accountSignIns[$service->type]['site'] ?? '') : ''; ?>
+                                <?php if ($accountSite !== ''): ?>
+                                    <?php // The desktop window opens the site's page in the web browser, which says only
+                                    // that the sign-in succeeded, so the row says before the click where to go then.
+                                    // setup.css shows the line only in the desktop window.?>
+                                    <span class="setup-conn__line setup-conn__line--desktop"><?= ViewEscape::escape($accountSignIns[$service->type]['label'] . ' opens ' . $accountSite . ' in your web browser. Once ' . $accountSite . ' says that you signed in, come back to this window.') ?></span>
+                                <?php endif; ?>
                             </span>
                             <span class="setup-conn__state"><?= Badge::html('Found', BadgeTone::Info, small: true) ?></span>
                         </div>
@@ -170,7 +177,7 @@ $linkAddress = static fn(string $host, int $port): string => $address(
                             </div>
                             <?php if ($connectWith === 'account'): ?>
                                 <div class="setup-conn__go setup-conn__line-start" data-setup-sign-in-field>
-                                    <button type="button" class="btn btn--secondary" data-action="setup.account-sign-in"><?= Icon::Connection->html() ?> <?= ViewEscape::escape($accountSignIns[$service->type] ?? '') ?></button>
+                                    <button type="button" class="btn btn--secondary" data-action="setup.account-sign-in"><?= Icon::Connection->html() ?> <?= ViewEscape::escape($accountSignIns[$service->type]['label'] ?? '') ?></button>
                                 </div>
                             <?php elseif ($connectWith === 'login'): ?>
                                 <?php // The username and the password post only to the sign-in, never to the save.?>

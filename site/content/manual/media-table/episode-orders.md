@@ -104,7 +104,7 @@ The name of each order opens a menu, which the arrow beside the name points to, 
 - *Set in Plex…* opens [Set Episode Order in Plex](/manual/system-tasks/set-episode-order-in-plex) with that order chosen, so you see what every episode becomes before Plex changes. It is grayed out with the reason under it when Plex does not offer the order.
 - *Compare Episodes* opens that order beside your files.
 
-The table says how many of your episodes each order has at the same episode number and whether Plex offers it. The *Newest Episode Fits* condition in the [filter builder](filters.md) finds the series whose newest episode has another number in the order Tabularr uses, and if the newest episode of a series that still airs does, the next one will too.
+The table says how many of your episodes each order has at the same episode number and whether Plex offers it. The *Newest Episode at Same Number* condition in the [filter builder](filters.md) finds the series whose newest episode has another number in the order Tabularr uses, and if the newest episode of a series that still airs does, the next one will too.
 
 Plex offers only some of TMDB's orders, and lists them once it has refreshed the series. *In Plex* says *Not offered* when Plex doesn't list an order: Plex can't be set to that order, but *Set in Tabularr* in its menu still makes Tabularr number TMDB's episodes by it, so your files take their episode names and dates from it.
 
@@ -173,7 +173,7 @@ If [Write .plexmatch Files](/manual/metadata-tasks/write-plexmatch-files) wrote 
 
 A line above the table warns when the next episode of a series that still airs has a different number in TMDB's order than the one your next file will get, or isn't in the order at all. Plex would show that file as the wrong episode, or as none. The warning appears 30 days before the episode airs, and writes the day in the form {setting:general.date_format} sets. *Set in Plex…* opens the orders Plex offers for the series, and *Hide for This Series* turns the warning off for it.
 
-The number is Sonarr's. For a series Sonarr doesn't have, it is TVDB's if TVDB's order has your files at the same episode number, or else TMDB's, if your newest file is at TMDB's own number. Tabularr doesn't send a notification about it. To find these series, use the *Next Episode* and *Next Episode Fit* [columns](columns.md) and the filter of the same name.
+The number is Sonarr's. For a series Sonarr doesn't have, it is TVDB's if TVDB's order has your files at the same episode number, or else TMDB's, if your newest file is at TMDB's own number. Tabularr doesn't send a notification about it. To find these series, use the *Next Episode* and *Next Episode at Same Number* [columns](columns.md) and the filter of the same name.
 
 ## Compare the episodes
 
@@ -236,4 +236,4 @@ A right click on a file's row opens *Open in* the server's name and *Hide* in a 
 
 {setting:episode_guard.another_episode} and {setting:episode_guard.not_matched} on {page:Settings.Metadata}, and on the Features step of {page:Setup}, turn each kind off, on the list, on the *Order* tab, and in notifications. A [notification target](/manual/settings/notifications) with the *Media Server Shows the Wrong Episode* event gets one message per sync. If Tabularr stops before sending it, the next scan or sync sends it.
 
-In the [filter builder](filters.md), *Episode Match* under Plex, Jellyfin, and Emby *Episode / Track*, with the value *Shows Another Episode* or *Not Matched*, finds these files in the table, and *Newest Episode Fits* under each provider's title source finds the series whose next episode won't match.
+In the [filter builder](filters.md), *Episode Match* under Plex, Jellyfin, and Emby *Episode / Track*, with the value *Shows Another Episode* or *Not Matched*, finds these files in the table, and *Newest Episode at Same Number* under each provider's title source finds the series whose next episode won't match.

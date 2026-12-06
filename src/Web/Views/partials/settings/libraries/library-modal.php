@@ -23,7 +23,7 @@ use App\Web\Presenters\OptionName;
  */
 ?>
 <div id="library-modal" class="modal-backdrop" hidden>
-    <div class="modal-content modal-size--md" role="dialog" aria-modal="true" aria-labelledby="library-modal-title">
+    <div class="modal-content modal-size--lg" role="dialog" aria-modal="true" aria-labelledby="library-modal-title">
         <div class="modal-header"><?= ModalChrome::title('Add Library', id: 'library-modal-title') ?><?= ModalChrome::help(HelpDialog::Library, $helpTopics ?? null) ?><?= ModalChrome::close(attributes: ['id' => 'close-library-modal']) ?></div>
         <div class="modal-body">
             <form id="library-form" class="modal-form-grid modal-form-grid--described" hx-post="/settings/libraries/upsert" hx-target="#library-list" hx-swap="innerHTML"
@@ -44,7 +44,7 @@ use App\Web\Presenters\OptionName;
                 <div class="field modal-form-row">
                     <div class="modal-form-key">
                         <span class="modal-form-label" id="library-default-view-label">Default View</span>
-                        <p class="modal-form-desc">The <?= OptionName::html('Media Table') ?> switches to this view when you pick this library. <?= OptionName::html('Flat') ?> suits movies and <?= OptionName::html('Folder') ?> suits TV shows.</p>
+                        <p class="modal-form-desc">The <?= OptionName::html('Media Table') ?> switches to this view when you pick this library, and the view changes nothing else. <?= OptionName::html('Flat') ?> suits movies and <?= OptionName::html('Folder') ?> suits TV shows. What each path holds is its own <?= OptionName::html('Media Type') ?>, in its <?= OptionName::html('Edit Library Path') ?> dialog.</p>
                     </div>
                     <div class="modal-form-control">
                         <?= LibraryDefaultViewControl::html('library-default-view', 'default_view', LibraryDefaultView::LastUsed, 'library-default-view-label') ?>

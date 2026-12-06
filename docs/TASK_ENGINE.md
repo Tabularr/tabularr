@@ -551,9 +551,9 @@ one. Stop ends a worker's process group and the members of its session, so a wor
 worker started is in neither and goes on. Windows has no sessions, and a stop there ends the
 worker's process tree, which `WindowsProcessTree` walks by parent process ID, so each worker on
 Windows starts through `NonInheritingSpawn` in `TaskWorkerLauncher::spawnOnWindows()`. Its
-PowerShell starts a `cmd.exe` that starts the worker and then exits, so the worker's parent is that
-`cmd.exe`, which no worker's tree holds, and a worker that another worker started goes on when the
-first is stopped. The start costs about 235 ms more than `proc_open()`, and for that time, while
+PowerShell starts a `cmd.exe` that starts the worker and waits for it, and then exits itself, so
+the worker's parent is that `cmd.exe`, which no worker's tree holds, and a worker that another
+worker started goes on when the first is stopped. The start costs about 235 ms more than `proc_open()`, and for that time, while
 PowerShell runs, the new worker is still in its starter's tree.
 
 A worker that reads the duty's request between two files, in the moment before the signal,

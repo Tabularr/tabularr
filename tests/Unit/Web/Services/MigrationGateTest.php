@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Services;
 
 use App\Core\Database\Migration\MigrationRunnerLauncher;
 use App\Core\Database\Migration\MigrationState;
+use App\Core\Files\AppDiskSpace;
 use App\Core\Files\AppStorageVerdict;
 use App\Core\Files\WriteProbeResult;
 use App\Core\Logging\LoggerInterface;
@@ -44,7 +45,7 @@ final class MigrationGateTest extends TestCase
         return new MigrationState($this->statePath);
     }
 
-    private function gate(?AppStorageVerdict $storage = null, ?MigrationRunnerLauncher $launcher = null): MigrationGate
+    private function gate(?AppStorageVerdict $storage = null, ?MigrationRunnerLauncher $launcher = null, bool $diskFull = false): MigrationGate
     {
         return new MigrationGate(
             $this->state(),
@@ -52,7 +53,17 @@ final class MigrationGateTest extends TestCase
             self::createStub(LoggerInterface::class),
             $storage ?? AppStorageVerdict::fromBootProbes([]),
             $launcher ?? $this->idleLauncher(),
+            self::disk($diskFull),
         );
+    }
+
+    /** The disk as a health probe finds it now, full or with room. */
+    private static function disk(bool $full): AppDiskSpace
+    {
+        $disk = self::createStub(AppDiskSpace::class);
+        $disk->method('isFull')->willReturn($full);
+
+        return $disk;
     }
 
     /**
@@ -243,6 +254,24 @@ final class MigrationGateTest extends TestCase
     }
 
     /**
+     * A disk that filled after the start answers as it is when the probe asks, so a monitor
+     * learns of it without a restart, and a full disk waits for a person.
+     */
+    public function testHealthResponseReportsADiskThatIsFullNow(): void
+    {
+        $response = $this->gate(diskFull: true)->healthResponse();
+        $decoded = json_decode($response->getBody(), true);
+        self::assertSame(503, $response->getStatusCode(), 'A full disk waits for a person.');
+        self::assertIsArray($decoded);
+        self::assertSame([false, 'idle', 'full'], [$decoded['ok'], $decoded['status'], $decoded['storage']]);
+
+        $squashed = AppStorageVerdict::fromBootProbes(['Runtime' => WriteProbeResult::notOwned('another uid', 3)]);
+        $decoded = json_decode($this->gate($squashed, diskFull: true)->healthResponse()->getBody(), true);
+        self::assertIsArray($decoded);
+        self::assertSame('failed', $decoded['storage'], 'A folder the start found unusable stays failed, full or not.');
+    }
+
+    /**
      * The unauthenticated probe never names the build.
      *
      * `/api/health` is public by design, so every field in it is readable by anyone who
@@ -388,7 +417,7 @@ final class MigrationGateTest extends TestCase
         $logger->expects(self::once())->method('notice')->with(self::stringContains('Refused /ui/tasks'));
         $logger->expects(self::never())->method('warning');
 
-        (new MigrationGate($this->state(), new CheckedViewRenderer(__DIR__ . '/../../../../src/Web/Views'), $logger, AppStorageVerdict::fromBootProbes([]), $this->idleLauncher()))
+        (new MigrationGate($this->state(), new CheckedViewRenderer(__DIR__ . '/../../../../src/Web/Views'), $logger, AppStorageVerdict::fromBootProbes([]), $this->idleLauncher(), self::disk(false)))
             ->blockingResponse($this->jsonRequest('/ui/tasks'), 'test-nonce');
     }
 

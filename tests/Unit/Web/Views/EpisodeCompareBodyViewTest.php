@@ -132,10 +132,23 @@ final class EpisodeCompareBodyViewTest extends TestCase
         $long = str_repeat('Episode', 42) . 'אחרון';
         $html = $this->render([new EpisodeCompareRow(1, 'S01E01', 'Pilot', '', 'S04E07', $long, '', EpisodeMatchState::Sure, [], EpisodeOrderFit::Same, [['value' => 'auto', 'label' => 'Automatic']], 'auto')]);
 
-        self::assertStringContainsString('<span class="eo-sure-name">S04E07 ' . ViewEscape::name($long) . '</span>', $html);
+        self::assertStringContainsString('<span class="eo-sure-name">S04E07' . "\u{00A0}" . ViewEscape::name($long) . '</span>', $html, 'A no-break space keeps the number on the first line of a long name.');
 
         $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/episode-orders.css');
         self::assertMatchesRegularExpression('~\n\.eo-sure-name \{[^}]*min-width: 0;[^}]*overflow-wrap: anywhere;~s', $css);
+    }
+
+    /**
+     * The Automatic choice of a file's list and the tooltip of its name write a name into text, where
+     * no element can isolate it, so a name that reads right to left is isolated by marks and "4K" stays
+     * at its end.
+     */
+    public function testTheAutomaticChoiceAndTheFileTooltipKeepTheDirectionOfAName(): void
+    {
+        $html = $this->render([new EpisodeCompareRow(1, 'S01E02', 'פרק שני 4K', '', '#2', 'סרטים בעברית 4K', '', EpisodeMatchState::Sure, [], EpisodeOrderFit::Same, [['value' => 'auto', 'label' => 'Automatic'], ['value' => 'none', 'label' => 'No Episode']], 'auto')]);
+
+        self::assertStringContainsString('>Automatic: #2 ' . "\u{2068}סרטים בעברית 4K\u{2069}" . '</option>', $html);
+        self::assertStringContainsString(' title="S01E02 ' . "\u{2068}פרק שני 4K\u{2069}" . '"', $html);
     }
 
     /** @return list<string> */

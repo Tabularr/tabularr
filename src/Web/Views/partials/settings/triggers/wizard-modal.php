@@ -14,6 +14,7 @@ use App\Web\Presenters\OptionName;
 use App\Web\Presenters\OrDivider;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\TriggerSources;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\TrackEditor\TrackPresetLabels;
 
@@ -297,7 +298,7 @@ $appConnections = is_array($appConnections ?? null) ? $appConnections : [];
                             <p class="modal-description">Tabularr can save this URL and the token in the settings of Bazarr for you, instead of the steps below.</p>
                             <div class="wizard-set-webhook__actions">
                                 <?php foreach ($subtitleManagers as $subtitleManager): ?>
-                                    <button type="button" class="btn btn--secondary btn--sm" data-wizard-set-subtitle-webhook="<?= ViewEscape::escape($subtitleManager['id']) ?>" data-wizard-set-name="<?= ViewEscape::escape($subtitleManager['name']) ?>">Set in <?= ViewEscape::name($subtitleManager['name']) ?></button>
+                                    <button type="button" class="btn btn--secondary btn--sm btn--cut" data-wizard-set-subtitle-webhook="<?= ViewEscape::escape($subtitleManager['id']) ?>" data-wizard-set-name="<?= ViewEscape::escape($subtitleManager['name']) ?>"<?= ValueTitle::attribute('Set in ' . $subtitleManager['name']) ?>><span class="btn__cut">Set in <?= ViewEscape::name($subtitleManager['name']) ?></span></button>
                                 <?php endforeach; ?>
                             </div>
                             <?= InlineStatus::html('', attributes: ['id' => 'wizard-bazarr-set-status', 'role' => 'status', 'aria-live' => 'polite']) ?>

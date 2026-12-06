@@ -49,6 +49,8 @@ covers:
   - src/MetadataProvider/MetadataProviderMatchDecisions.php
   - src/MetadataProvider/MetadataProviderMatchStep.php
   - src/MetadataProvider/MetadataProviderMatchReadiness.php
+  - src/MetadataProvider/Matching/MatchScorer.php
+  - src/MetadataProvider/Matching/MatchVerdict.php
   - page:ReviewMatches
   - task:df67aee3
   - task:46b98506
@@ -259,7 +261,30 @@ TMDB and TVDB fill in a title's fields once Tabularr knows the title's ID on the
 
 The search waits until every media manager and media server that covers the title has answered, because one of them may still supply the ID. A library only Plex covers waits for Plex, and the next scan searches the title once Plex has it. If a media server scans its library twice without listing the title, that counts as an answer that it doesn't have it, so the title is searched by name then. So is a title still waiting after 14 days.
 
-Each candidate the provider returns is scored against your files: the name, the year, the number of seasons and episodes, the runtime, and the audio languages. A clear winner is matched at once. A title whose candidates are too close to call waits under *To Decide* in {page:ReviewMatches} with its best three. A title the search finds nothing for is recorded as not found, and waits under *Not Found* when its kind needs that provider.
+Each candidate the provider returns is scored against your files: the name, the year, the number of seasons and episodes, the runtime, and the audio languages, and also the place the provider gave the candidate in its own answer. A clear winner is matched at once. A title whose candidates are too close to call waits under *To Decide* in {page:ReviewMatches} with its best three. A title the search finds nothing for is recorded as not found, and waits under *Not Found* when its kind needs that provider.
+
+Each of those signals gets a percentage of its own, which the *Details* table shows beside the candidate's value, and the candidate's score is the weighted mean of them, so some signals count for more than others:
+
+| Signal | How much it counts | How it is scored |
+|---|---|---|
+| Name | 45% | How close the candidate's name, or one of its other names, is to the folder's name |
+| Year | 20% | 100% for the same year, 60% for one year off, and 0% for any other year |
+| Seasons and episodes | 10% | For each season in your files, 100% when the provider lists at least as many episodes for it, the share it lists when it lists fewer, and 0% when it has no such season, then the mean over your seasons |
+| Runtime | 10% | 100% while your files' runtime is within 5% of the provider's, falling in a straight line to 0% at 25% off |
+| Audio language | 10% | 100% when an audio track of your files speaks the candidate's original language, and 0% when none does |
+| The provider's order | 5% | 100% for the provider's first answer, 50% for its second, 33% for its third, and so on |
+
+A signal that has no value on either side is left out with its weight, so it neither helps nor hurts. A movie whose files name no audio language is scored on the other five signals, and a candidate's seasons and runtime count only when Tabularr read its details, which it does for the three candidates that score highest on the rest. For example, a candidate whose name scores 92%, whose year is one year off, and which the provider answered first, with nothing else known, scores 45 × 92% + 20 × 60% + 5 × 100% out of 70, which is 83%.
+
+<!-- fold What is a weighted mean? -->
+A plain mean adds the percentages and divides by how many there are, so every signal counts the same. A weighted mean first multiplies each percentage by how much its signal counts, adds those, and divides by the sum of the weights that were used. The name counts 45 and the provider's order counts 5, so a name that fits moves the score nine times as far as a first place in the provider's answer.
+<!-- /fold -->
+
+A candidate is a clear winner, and is matched without you, only when all three of these hold:
+
+- Its score is at least 85%.
+- Its score is at least 10 points above the second candidate's. A candidate that is the only one leads by its whole score.
+- Its name scores at least 90%, whatever its score. Another title of a similar name can fit the year, the runtime, and the seasons as well, and only the name tells the two apart, so a candidate whose name is not close waits for you even with a high score.
 
 A clear winner also needs a name close to the folder's. A candidate whose name has the same words in another order, such as “Man Bites Dog” for a folder named `Dog Bites Man (1992)`, waits for you, because one word moved can name another title. Two parts of the name swapped around a colon, as in “Jason Lives: Friday the 13th Part VI”, and two neighboring words swapped still match. A candidate found only once a country tag such as `(US)` was cut from the folder's name waits for you too, unless its name is exactly the rest, because the tag is often what tells two shows of the same name apart.
 

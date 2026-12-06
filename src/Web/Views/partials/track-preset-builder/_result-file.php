@@ -32,7 +32,7 @@ $formEndpoint = '/partials/ctx-dialog/edit-tracks/preset-builder/form';
                 aria-label="File" hx-post="<?= $formEndpoint ?>" hx-trigger="change" hx-include="#track-preset-form"
                 hx-swap="none" hx-sync="#track-preset-form:queue all">
             <?php foreach ($sampleFiles as $file): ?>
-                <option value="<?= (int) $file['id'] ?>"<?= $file['id'] === $sampleId ? ' selected' : '' ?>><?= ViewEscape::escape($file['name']) ?></option>
+                <option value="<?= (int) $file['id'] ?>"<?= $file['id'] === $sampleId ? ' selected' : '' ?>><?= ViewEscape::textName($file['name']) ?></option>
             <?php endforeach; ?>
         </select>
         <span class="field-help"><?= ViewEscape::escape(count($sampleFiles) === 1 ? 'The file in Edit Tracks' : CountFormatter::format(count($sampleFiles)) . ' files in Edit Tracks') ?></span>
@@ -46,7 +46,7 @@ $formEndpoint = '/partials/ctx-dialog/edit-tracks/preset-builder/form';
         <?= SearchField::close() ?>
         <div id="tpb-sample-hits" class="tpb-sample-hits"></div>
         <span class="field-help">
-            <?= $sampleFile === null ? 'Search for a title or an episode to see the result on its file.' : ViewEscape::escape($sampleFile['name']) . ' is the sample file.' ?>
+            <?= $sampleFile === null ? 'Search for a title or an episode to see the result on its file.' : ViewEscape::name($sampleFile['name']) . ' is the sample file.' ?>
         </span>
     <?php endif; ?>
 </div>

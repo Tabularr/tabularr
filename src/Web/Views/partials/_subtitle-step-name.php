@@ -28,7 +28,7 @@ use App\Web\Presenters\ViewEscape;
  * @var string|null $cspNonce
  */
 
-/** @var array{rows: list<array{key: string, code: string, external: bool, number: string, format: string, now: string, after: array{prefix: string, changed: string, suffix: string}, language: array{code: string, name: string, changed: bool}, flags: list<array{field: string, on: bool, changed: bool}>, title: array{value: string, changed: bool}, note: string, modified: bool, taken: bool, conflict: string, keepBoth: string, selected: bool}>, languages: list<array{code: string, name: string}>, languageNames: array<string, string>, controls: array<string, string>, applies: string, hasExternal: bool, warnings: list<string>} $panel */
+/** @var array{rows: list<array{key: string, videoName: string, external: bool, number: string, format: string, now: string, after: array{prefix: string, changed: string, suffix: string}, language: array{code: string, name: string, changed: bool}, flags: list<array{field: string, on: bool, changed: bool}>, title: array{value: string, changed: bool}, note: string, modified: bool, taken: bool, conflict: string, keepBoth: string, selected: bool}>, languages: list<array{code: string, name: string}>, languageNames: array<string, string>, controls: array<string, string>, applies: string, hasExternal: bool, warnings: list<string>} $panel */
 $controls = $panel['controls'];
 $rowFlags = ['forced' => TrackFlag::Forced, 'default' => TrackFlag::Default, 'sdh' => TrackFlag::HearingImpaired, 'commentary' => TrackFlag::Commentary, 'ad' => TrackFlag::VisualImpaired, 'original' => TrackFlag::Original];
 $flagIcon = static fn(TrackFlag $flag): string => '<i class="fa-solid ' . ViewEscape::escape($flag->glyph()) . '" aria-hidden="true"></i>';
@@ -107,7 +107,7 @@ $flagChoices = ['keep' => 'Keep', 'on' => 'On', 'off' => 'Off'];
                 $decide = $row['taken'] && $row['conflict'] === 'skip';
                 ?>
                 <tr class="<?= ViewEscape::escape(trim(($row['selected'] ? 'is-selected ' : '') . ($row['taken'] ? 'is-warning' : ''))) ?>" data-step-row="<?= ViewEscape::escape($row['key']) ?>">
-                    <td class="sm-ep"><?= ViewEscape::escape($row['code']) ?></td>
+                    <td class="sm-ep"><?= ViewEscape::name($row['videoName']) ?></td>
                     <td class="sm-label-source">
                         <?php if ($row['external']): ?>
                             <span class="sm-origin"><?= FileIcon::forFile($row['now']) ?></span>
@@ -139,10 +139,10 @@ $flagChoices = ['keep' => 'Keep', 'on' => 'On', 'off' => 'Off'];
                     </td>
                     <td class="sm-label-name">
                         <?php if ($row['external']): ?>
-                            <span class="sm-fn"><?= FileNameText::html($row['after']['prefix']) ?><?php if ($row['after']['changed'] !== ''): ?><span class="sm-c"><?= FileNameText::html($row['after']['changed']) ?></span><?php endif; ?><?= FileNameText::html($row['after']['suffix']) ?></span>
-                            <?php if ($row['modified']): ?><div class="sm-row-note">Now <?= FileNameText::html($row['now']) ?></div><?php endif; ?>
+                            <span class="sm-fn"><bdi><?= FileNameText::html($row['after']['prefix']) ?><?php if ($row['after']['changed'] !== ''): ?><span class="sm-c"><?= FileNameText::html($row['after']['changed']) ?></span><?php endif; ?><?= FileNameText::html($row['after']['suffix']) ?></bdi></span>
+                            <?php if ($row['modified']): ?><div class="sm-row-note">Now <?= FileNameText::name($row['now']) ?></div><?php endif; ?>
                             <?php if ($row['taken']): ?>
-                                <div class="sm-warn-line"><?= Icon::StatusWarning->html() ?> Another subtitle of <?= ViewEscape::escape($row['code']) ?> has this name.</div>
+                                <div class="sm-warn-line"><?= Icon::StatusWarning->html() ?> Another subtitle of <?= ViewEscape::name($row['videoName']) ?> has this name.</div>
                                 <div class="segmented-control segmented-control--sm sm-decide" role="radiogroup" aria-label="Taken name">
                                     <?php foreach (['replace' => 'Replace', 'keep_both' => 'Keep Both', 'skip' => 'Skip'] as $value => $label): ?>
                                         <button type="button" role="radio" class="segmented-control__item<?= $row['conflict'] === $value ? ' is-active' : '' ?>" aria-checked="<?= $row['conflict'] === $value ? 'true' : 'false' ?>"

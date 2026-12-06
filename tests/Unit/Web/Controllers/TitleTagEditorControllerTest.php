@@ -363,7 +363,7 @@ final class TitleTagEditorControllerTest extends TestCase
         self::assertMatchesRegularExpression('/<button(?![^>]*hidden)[^>]*data-ttag-editor-no-color[^>]*>/', $html);
         self::assertStringContainsString('&quot;name&quot;:&quot;group_id&quot;,&quot;value&quot;:&quot;1&quot;', $html);
         self::assertStringContainsString('<span class="ttag-link-connection"><bdi>Sonarr A</bdi></span>', $html);
-        self::assertStringContainsString('<code class="code-token code-token--clip">anime</code>', $html);
+        self::assertStringContainsString('<code class="code-token code-token--clip"><bdi>anime</bdi></code>', $html);
         self::assertStringContainsString('<span class="ttag-link-titles">1 title</span>', $html);
         self::assertStringContainsString('1 from Sonarr A', $html);
         self::assertStringContainsString('1 added by hand', $html);
@@ -568,7 +568,7 @@ final class TitleTagEditorControllerTest extends TestCase
         $another = $this->controller->links($this->routed('GET', '/partials/tags/editor/1/links', 1, [], ['connection' => '1', 'replace' => '30']))->getBody();
 
         self::assertStringContainsString('Sonarr A now names tag 7 “decoy” instead of “anime”. This link sends and pulls nothing until you keep it under the new name or link another connection tag.', $held);
-        self::assertStringContainsString('<code class="code-token code-token--clip">anime</code>', $held);
+        self::assertStringContainsString('<code class="code-token code-token--clip"><bdi>anime</bdi></code>', $held);
         self::assertMatchesRegularExpression('/hx-post="\/ui\/tags\/editor\/1\/links\/keep"\s+hx-vals="[^"]*decoy[^"]*"[^>]*>.*Keep New Name</s', $held);
         self::assertStringContainsString('Link Another Tag', $held);
         self::assertNull($confirm['checkbox'] ?? null);

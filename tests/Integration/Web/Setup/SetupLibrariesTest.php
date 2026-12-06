@@ -111,7 +111,7 @@ final class SetupLibrariesTest extends SettingsControllerFixture
         // Other is offered as the path dialog in Settings offers it, and the dialog is as wide as
         // that one, so the folder box and its note have room.
         self::assertStringContainsString('{&quot;value&quot;:&quot;unknown&quot;,&quot;label&quot;:&quot;Other&quot;}', $html);
-        self::assertStringContainsString('<div class="modal-content modal-size--md" role="dialog" aria-modal="true" aria-labelledby="setup-library-modal-title">', $html);
+        self::assertStringContainsString('<div class="modal-content modal-size--lg" role="dialog" aria-modal="true" aria-labelledby="setup-library-modal-title">', $html);
         // A library the dialog adds is a checked card in the step's form until the step creates it.
         self::assertStringContainsString('<section class="setup-section" data-setup-added hidden>', $form);
         self::assertStringContainsString('<template id="setup-added-library-template"', $html);

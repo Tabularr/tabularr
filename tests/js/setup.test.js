@@ -1855,6 +1855,28 @@ describe("a save that starts each app's webhook job", () => {
         expect(toastError).not.toHaveBeenCalled();
     });
 
+    it('cuts a long waiting label inside the button and keeps the whole text in its tooltip', async () => {
+        render();
+        const long = `<b>Sōn"arr</b> & 'x' שלום עולם ${'with a very long name '.repeat(13)}`.trim();
+
+        commit().click();
+        await flush();
+        draw(`data-setup-webhook-state="running" data-setup-webhook-waits="${JSON.stringify([long]).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;')}" data-setup-webhook-seconds="170"`);
+
+        const text = `Waiting for ${isolate(long)}`;
+        expect(commit().classList.contains('btn--cut')).toBe(true);
+        expect(commit().querySelector('.btn__cut')?.textContent).toBe(text);
+        expect(commit().title).toBe(text);
+        expect(commit().querySelector('b')).toBeNull();
+
+        draw('data-setup-webhook-state="failed" data-setup-webhook-failed="Sonarr did not save the webhook."');
+        await flush();
+
+        expect(commit().textContent).toBe('Save and Continue');
+        expect(commit().classList.contains('btn--cut')).toBe(false);
+        expect(commit().hasAttribute('title')).toBe(false);
+    });
+
     it('stays when a job failed, names the app and why, and has the button ready again', async () => {
         render();
 

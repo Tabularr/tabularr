@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Http;
 
+use App\Core\Files\AppDiskSpace;
+
 /**
  * Why a session could not be started for a visitor who has none yet. While the disk that holds
  * Tabularr's data is full, PHP cannot keep the visitor's session, so the visitor reads a page that
@@ -15,7 +17,7 @@ namespace App\Web\Http;
 final class SessionStartFailure
 {
     /** Free space below which the session folder's disk counts as full. */
-    public const int FULL_BELOW_BYTES = 1024 * 1024;
+    public const int FULL_BELOW_BYTES = AppDiskSpace::FULL_BELOW_BYTES;
 
     /** What a visitor with no session reads while the disk that holds the data folder is full. */
     public const string ADVICE = 'Free some space on the disk that holds the data folder of Tabularr, then load this page again. A person who is signed in already can go on using Tabularr meanwhile.';

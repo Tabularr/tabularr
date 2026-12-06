@@ -29,6 +29,7 @@ final readonly class TmdbConnectionTester implements ConnectionTester
     public function __construct(
         private ConnectionHttp $http,
         private MetadataProviderRateLimiters $limiters,
+        private TmdbAddress $address = new TmdbAddress(),
     ) {}
 
     public function types(): array
@@ -44,7 +45,7 @@ final readonly class TmdbConnectionTester implements ConnectionTester
         }
 
         $this->limiters->for(TmdbModule::TYPE)->waitTurn();
-        $sent = $this->http->testGet($credential->url('/authentication'), $credential->headers(), $httpOptions);
+        $sent = $this->http->testGet($credential->url('/authentication', [], $this->address->baseUrl()), $credential->headers(), $httpOptions);
         if ($sent->isFailure()) {
             return $sent;
         }

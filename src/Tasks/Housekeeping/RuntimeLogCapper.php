@@ -131,18 +131,32 @@ class RuntimeLogCapper
         ];
     }
 
-    /** Delete Windows per-job bootstrap logs past their TTL. @return int how many */
+    /**
+     * Delete Windows per-job bootstrap logs past their TTL, and the output files past it beside
+     * every log here.
+     *
+     * On Windows a child writes to a `.part` file of its own beside its log, which the `cmd.exe`
+     * that started it appends to the log when the child ends, as
+     * {@see \App\Core\Process\NonInheritingSpawn} says. Canceling a task ends that `cmd.exe`
+     * with the rest of the task's tree, so its file stays until it expires here.
+     *
+     * @return int how many
+     */
     private function expireWindowsWorkerLogs(): int
     {
         $directory = WorkerBootstrapLog::windowsDirectory();
-        if (!is_dir($directory)) {
-            return 0;
+        $paths = [
+            ...(array) glob($directory . DIRECTORY_SEPARATOR . 'worker-*.log'),
+            ...(array) glob($directory . DIRECTORY_SEPARATOR . 'worker-*.log.*.part'),
+        ];
+        foreach ($this->cappedLogs() as $log) {
+            array_push($paths, ...(array) glob($log . '.*.part'));
         }
 
         $cutoff = time() - SettingsRegistry::WORKER_BOOTSTRAP_LOG_TTL_SECONDS;
         $deleted = 0;
 
-        foreach ((array) glob($directory . DIRECTORY_SEPARATOR . 'worker-*.log') as $path) {
+        foreach ($paths as $path) {
             if (!is_string($path) || !is_file($path)) {
                 continue;
             }

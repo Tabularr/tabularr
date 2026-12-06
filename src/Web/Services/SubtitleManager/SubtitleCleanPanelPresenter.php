@@ -25,7 +25,7 @@ use App\Web\Services\Subtitles\SubtitlePreviewState;
  *
  * @phpstan-import-type StepOptionsView from SubtitleStepOptions
  * @phpstan-type RowResult array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}
- * @phpstan-type CleanPanel array{focus: string, external: bool, code: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, resetChoices: bool, mercureUrl: string, skipped: string, playerKind: string, diff: CueDiff|null, options: StepOptionsView, videoId: int, result: RowResult|null}
+ * @phpstan-type CleanPanel array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, resetChoices: bool, mercureUrl: string, skipped: string, playerKind: string, diff: CueDiff|null, options: StepOptionsView, videoId: int, result: RowResult|null}
  */
 final readonly class SubtitleCleanPanelPresenter
 {
@@ -69,7 +69,7 @@ final readonly class SubtitleCleanPanelPresenter
         return [
             'focus' => $focus,
             'external' => $source->isExternal(),
-            'code' => $video->episodeCode() !== '' ? $video->episodeCode() : $video->titleName,
+            'videoName' => $video->episodeCode() !== '' ? $video->episodeCode() : $video->titleName,
             'name' => $this->nameOf($source),
             'position' => $position + 1,
             'total' => count($keys),
@@ -166,7 +166,7 @@ final readonly class SubtitleCleanPanelPresenter
         return [
             'focus' => '',
             'external' => false,
-            'code' => '',
+            'videoName' => '',
             'name' => '',
             'position' => 0,
             'total' => $total,

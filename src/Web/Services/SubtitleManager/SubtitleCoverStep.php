@@ -43,7 +43,7 @@ use App\Web\Presenters\Diff\CueDiffNote;
  * @phpstan-import-type StepOptionsView from SubtitleStepOptions
  * @phpstan-type CoverPosition array{bottomMargin: int, fontSize: float, boxPadding: float, scriptHeight: int, font: string, previewFont: string}
  * @phpstan-type RowResult array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}
- * @phpstan-type CoverPanel array{focus: string, external: bool, code: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, options: StepOptionsView, videoId: int, diff: CueDiff|null, script: string, cover: CoverPosition, warning: string, result: RowResult|null}
+ * @phpstan-type CoverPanel array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, options: StepOptionsView, videoId: int, diff: CueDiff|null, script: string, cover: CoverPosition, warning: string, result: RowResult|null}
  */
 final readonly class SubtitleCoverStep
 {
@@ -95,7 +95,7 @@ final readonly class SubtitleCoverStep
         $panel = [
             'focus' => $focus,
             'external' => true,
-            'code' => $video === null ? '' : SubtitleStepPresenter::codeOf($video),
+            'videoName' => $video === null ? '' : SubtitleStepPresenter::codeOf($video),
             'name' => $source === null ? '' : $source->fileName,
             'position' => $position === false ? 0 : $position + 1,
             'total' => count($keys),

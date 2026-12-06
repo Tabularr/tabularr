@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Logging\LogText;
 use App\Core\Utils\CountFormatter;
 use App\Library\TitleTags\Sync\TagReviewLanding;
 use App\Library\TitleTags\Sync\TagSyncResolution;
@@ -12,7 +13,9 @@ use App\Library\TitleTags\Sync\TagSyncResolution;
  * The sentence the Title Tags pane shows after an import, a Link to or a restore.
  *
  * One app tag names the tag here it landed on and why: a new tag, the tag with its name, the
- * tag another connection links, or the earlier tag of a connection. Several are counted.
+ * tag another connection links, or the earlier tag of a connection. Several are counted. The
+ * sentence is text, so each name in it is written by {@see LogText::name()}, which keeps a
+ * right-to-left name in its own direction and leaves any other name as it is.
  */
 final class TagReviewNotice
 {
@@ -39,15 +42,17 @@ final class TagReviewNotice
         }
 
         $landing = $landings[0];
+        $tag = LogText::name($landing->tagLabel);
+        $other = LogText::name((string) $landing->linkedConnectionName);
         $where = match ($landing->resolution) {
-            TagSyncResolution::Created => sprintf('the new tag %s', $landing->tagLabel),
-            TagSyncResolution::FormerLink => sprintf('%s, the earlier tag of %s', $landing->tagLabel, (string) $landing->linkedConnectionName),
-            TagSyncResolution::LinkedName => sprintf('%s, which %s also links', $landing->tagLabel, (string) $landing->linkedConnectionName),
-            TagSyncResolution::Label, TagSyncResolution::Chosen, null => $landing->tagLabel,
+            TagSyncResolution::Created => sprintf('the new tag %s', $tag),
+            TagSyncResolution::FormerLink => sprintf('%s, the earlier tag of %s', $tag, $other),
+            TagSyncResolution::LinkedName => sprintf('%s, which %s also links', $tag, $other),
+            TagSyncResolution::Label, TagSyncResolution::Chosen, null => $tag,
         };
         $restored = $landing->restoredTag ? ' Its tag is restored from Archived.' : '';
 
-        return sprintf('%s is linked to %s.', $landing->remoteName, $where) . sprintf($titles, 'It tags') . $restored;
+        return sprintf('%s is linked to %s.', LogText::name($landing->remoteName), $where) . sprintf($titles, 'It tags') . $restored;
     }
 
     public static function skipped(int $count): string

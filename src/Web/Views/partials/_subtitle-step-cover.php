@@ -35,7 +35,7 @@ use App\Web\Presenters\ViewEscape;
  * @var string|null $cspNonce
  */
 
-/** @var array{focus: string, external: bool, code: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, options: array{fields: list<array<string, mixed>>, values: array<string, mixed>, presets: list<array{id: int, name: string, task: string, options: array<string, mixed>, menu: array<string, string>}>, preset: string, changed: bool}, videoId: int, diff: CueDiff|null, script: string, cover: array{bottomMargin: int, fontSize: float, boxPadding: float, scriptHeight: int, font: string, previewFont: string}, warning: string, result: array<string, mixed>|null} $panel */
+/** @var array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, options: array{fields: list<array<string, mixed>>, values: array<string, mixed>, presets: list<array{id: int, name: string, task: string, options: array<string, mixed>, menu: array<string, string>}>, preset: string, changed: bool}, videoId: int, diff: CueDiff|null, script: string, cover: array{bottomMargin: int, fontSize: float, boxPadding: float, scriptHeight: int, font: string, previewFont: string}, warning: string, result: array<string, mixed>|null} $panel */
 $options = $panel['options'];
 $diff = $panel['diff'];
 $cover = $panel['cover'];
@@ -63,7 +63,7 @@ $diffKinds = ['scope' => 'subtitle-step', 'icons' => false, 'showEmpty' => false
         <?php else: ?>
             <div class="sm-file-bar" data-step-focus="<?= ViewEscape::escape($panel['focus']) ?>">
                 <span class="sm-origin"><?= FileIcon::forFile($panel['name']) ?></span>
-                <span class="sm-fname"<?= ValueTitle::attribute($panel['name']) ?>><b><?= ViewEscape::escape($panel['code']) ?></b> <?= ViewEscape::name($panel['name']) ?></span>
+                <span class="sm-fname"<?= ValueTitle::attribute($panel['name']) ?>><b><?= ViewEscape::name($panel['videoName']) ?></b> <?= ViewEscape::name($panel['name']) ?></span>
                 <?php if ($panel['total'] > 1): ?>
                     <span class="sm-muted sm-file-pos"><?= ViewEscape::escape(CountFormatter::format((int) $panel['position'])) ?> of <?= ViewEscape::escape(CountFormatter::format((int) $panel['total'])) ?></span>
                     <button type="button" class="btn btn--xs btn--icon btn--ghost" aria-label="Previous file" data-action="subtitles.step-focus" data-key="<?= ViewEscape::escape($panel['previous']) ?>"<?= $panel['previous'] === '' ? ' disabled' : '' ?>><i class="fa-solid fa-chevron-up" aria-hidden="true"></i></button>

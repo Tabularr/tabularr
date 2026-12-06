@@ -128,8 +128,8 @@ class TaskWorkerLauncher
      * stays a child of the worker that started it, so a stop of the first run also ended the
      * second one's worker, and that run failed with "The task could not start". The start
      * therefore goes through {@see NonInheritingSpawn}, whose PowerShell starts a `cmd.exe` that
-     * starts the worker and then exits, so the worker's parent is that `cmd.exe` and nothing in
-     * the starter's tree. It is the Windows counterpart of the session of its own that
+     * starts the worker and waits for it, and then exits itself, so the worker's parent is that
+     * `cmd.exe` and nothing in the starter's tree. It is the Windows counterpart of the session of its own that
      * {@see ProcessUtils::ownSessionPrefix()} gives a worker on Linux and on a Mac. It costs
      * about 235 ms more for each task start, which was accepted on 2026-11-28. Until
      * PowerShell exits, the new worker is still in the starter's tree, as a worker on Linux is

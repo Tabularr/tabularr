@@ -62,7 +62,7 @@ On a NAS, it is the address you open the NAS's own web page at.
 
 ## Two addresses to watch
 
-`/api/health` answers anyone, with no sign-in and no token. It answers `200` while Tabularr serves, and `503` while it waits for you, such as after a database update that failed or when it cannot use its data folder. A database update that is running answers `200`, because it finishes by itself.
+`/api/health` answers anyone, with no sign-in and no token. It answers `200` while Tabularr serves, and `503` while it waits for you, such as after a database update that failed, when it cannot use its data folder, or when the disk that holds its data folder is full, which it reads from the disk each time you ask. A database update that is running answers `200`, because it finishes by itself.
 
 Ask it by hand from a terminal on the computer that runs Tabularr:
 

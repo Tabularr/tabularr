@@ -30,7 +30,7 @@ use App\Web\Presenters\ViewEscape;
  * @var string|null $cspNonce
  */
 
-/** @var array{focus: string, external: bool, code: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, resetChoices: bool, mercureUrl: string, skipped: string, playerKind: string, diff: CueDiff|null, options: array{fields: list<array<string, mixed>>, values: array<string, mixed>, presets: list<array{id: int, name: string, task: string, options: array<string, mixed>, menu: array<string, string>}>, preset: string, changed: bool}, videoId: int, result: array<string, mixed>|null} $panel */
+/** @var array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, resetChoices: bool, mercureUrl: string, skipped: string, playerKind: string, diff: CueDiff|null, options: array{fields: list<array<string, mixed>>, values: array<string, mixed>, presets: list<array{id: int, name: string, task: string, options: array<string, mixed>, menu: array<string, string>}>, preset: string, changed: bool}, videoId: int, result: array<string, mixed>|null} $panel */
 $options = $panel['options'];
 $diff = $panel['diff'];
 $diffView = ['scope' => 'subtitle-step', 'key' => $panel['focus'], 'choiceAction' => 'subtitles.step-line'];
@@ -55,7 +55,7 @@ $diffKinds = ['scope' => 'subtitle-step', 'also' => 'with changes that still app
 <?php else: ?>
     <div class="sm-file-bar" data-step-focus="<?= ViewEscape::escape($panel['focus']) ?>">
         <span class="sm-origin<?= $panel['external'] ? '' : ' sm-origin--embedded' ?>"><?= $panel['external'] ? FileIcon::forFile($panel['name']) : Icon::SubtitleEmbedded->html() ?></span>
-        <span class="sm-fname"<?= ValueTitle::attribute($panel['name']) ?>><b><?= ViewEscape::escape($panel['code']) ?></b> <?= ViewEscape::name($panel['name']) ?></span>
+        <span class="sm-fname"<?= ValueTitle::attribute($panel['name']) ?>><b><?= ViewEscape::name($panel['videoName']) ?></b> <?= ViewEscape::name($panel['name']) ?></span>
         <span class="sm-spacer"></span>
         <?php if ($panel['total'] > 1): ?>
             <span class="sm-muted sm-file-pos"><?= ViewEscape::escape(CountFormatter::format((int) $panel['position'])) ?> of <?= ViewEscape::escape(CountFormatter::format((int) $panel['total'])) ?></span>

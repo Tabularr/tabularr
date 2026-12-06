@@ -68,7 +68,7 @@ $panelCombo = [
 $chipHtml = trim($label) === '' ? '' : TitleTagChip::render(['label' => $label, 'color' => $color, 'icon' => $icon]);
 ?>
 <div class="modal-backdrop" data-modal-dismiss="dismissCtxDialog">
-    <div class="modal-content modal-size--md ttag-editor" role="dialog" aria-modal="true" aria-labelledby="ttag-editor-title">
+    <div class="modal-content modal-size--lg ttag-editor" role="dialog" aria-modal="true" aria-labelledby="ttag-editor-title">
         <div class="modal-header">
             <?= ModalChrome::titleHtml('<span class="ttag-editor-tag" data-ttag-editor-tag>' . $chipHtml . '</span>' . ($isNew ? 'New Tag' : 'Edit Tag'), id: 'ttag-editor-title') ?>
             <?= ModalChrome::help(HelpDialog::TagEditor, $helpTopics ?? null) ?>

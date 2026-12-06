@@ -42,9 +42,9 @@ foreach ($tags as $tag) {
 }
 ?>
 <div class="modal-backdrop" data-modal-dismiss="dismissCtxDialog">
-    <div class="modal-content modal-size--sm" role="dialog" aria-modal="true" aria-labelledby="ttag-link-title">
+    <div class="modal-content modal-size--lg" role="dialog" aria-modal="true" aria-labelledby="ttag-link-title">
         <div class="modal-header">
-            <?= ModalChrome::titleHtml(($connection === null ? '' : ServiceMark::html($connection->type, 'sm')) . ViewEscape::escape($row === null ? 'Link to a tag here' : 'Link ' . $row->remoteName), id: 'ttag-link-title') ?>
+            <?= ModalChrome::titleHtml(($connection === null ? '' : ServiceMark::html($connection->type, 'sm')) . ($row === null ? 'Link to a tag here' : 'Link ' . ViewEscape::name($row->remoteName)), id: 'ttag-link-title') ?>
             <?= ModalChrome::help(HelpDialog::LinkTag, $helpTopics ?? null) ?>
             <?= ModalChrome::close(attributes: ['data-action' => 'ctx.dismiss']) ?>
         </div>
@@ -61,10 +61,8 @@ foreach ($tags as $tag) {
                     <div class="modal-form-row">
                         <div class="modal-form-key">
                             <label class="modal-form-label" for="ttag-link-tag-input">Tag Here</label>
-                            <p class="modal-form-desc"><?= ViewEscape::escape('Every title that carries ' . $row->remoteName . ' in ' . $connection->name . ' gets this tag.'
-                                . ($connection->settings->direction === TagSyncDirection::Both
-                                    ? ' The link runs both ways, so ' . $connection->name . ' also gets ' . $row->remoteName . ' on each of its titles that has this tag here.'
-                                    : '')) ?></p>
+                            <p class="modal-form-desc">Every title that carries <?= ViewEscape::name($row->remoteName) ?> in <?= ViewEscape::name($connection->name) ?> gets this tag.<?php if ($connection->settings->direction === TagSyncDirection::Both): ?>
+                                The link runs both ways, so <?= ViewEscape::name($connection->name) ?> also gets <?= ViewEscape::name($row->remoteName) ?> on each of its titles that has this tag here.<?php endif; ?></p>
                         </div>
                         <div class="modal-form-control">
                             <div id="ttag-link-tag" data-combo="<?= ViewEscape::jsonAttribute([

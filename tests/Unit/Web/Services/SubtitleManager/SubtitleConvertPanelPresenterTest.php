@@ -48,7 +48,7 @@ final class SubtitleConvertPanelPresenterTest extends TestCase
 
         $panel = $this->convertPanelPresenter()->present($inventory, [$source->key()], $source->key(), $preview, $this->options(), 'ass');
 
-        self::assertSame('S01E04', $panel['code']);
+        self::assertSame('S01E04', $panel['videoName']);
         self::assertSame('English, Track 3, ASS', $panel['name']);
         self::assertSame('ass', $panel['playerKind']);
         self::assertSame('SRT', $panel['targetLabel'], 'An embedded track converts to SRT whatever the external target is.');

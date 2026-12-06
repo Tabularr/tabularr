@@ -292,6 +292,24 @@ final class SubtitleStepPresenterTest extends TestCase
     }
 
     /**
+     * A movie is named by its title in the list of subtitles that cannot be processed, and a
+     * right-to-left title keeps its own direction there, so "סרטים בעברית 4K" reads whole and the
+     * track's own label stays after it.
+     */
+    public function testARefusedTrackOfAMovieIsolatesTheMovieTitle(): void
+    {
+        $image = SubtitleSourceBuilder::embedded(4, self::STEM . '.avi', uniqueId: '555', streamOrder: 4, title: 'English SDH');
+        $movie = new VideoSubtitles(4, '/media/Movies/movie.mkv', 'סרטים בעברית 4K', null, [], '', 3000.0, new SourceFingerprint(1, 1), [$image]);
+        $inventory = new SubtitleInventory([$movie], [], [], false);
+        $routing = new SubtitleApplyRouting([], [['key' => $image->key(), 'reason' => 'Edit Tracks changes MKV and MP4 files only.']], [], [], $inventory);
+
+        $view = $this->presenter()->present(SubtitleApplyAction::Name, $routing, $inventory, [$image->key()], [], [], []);
+
+        self::assertSame(["\u{2068}סרטים בעברית 4K\u{2069}, English SDH #4"], array_column($view['refused'], 'label'));
+        self::assertSame([], $view['groups'], 'The movie has nothing left to process.');
+    }
+
+    /**
      * @param list<array{SubtitleSource, SubtitleNameChange}> $items
      * @return array<string, \App\MediaProcessing\Subtitles\Naming\SubtitleNameOutcome>
      */

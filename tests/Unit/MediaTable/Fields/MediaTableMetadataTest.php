@@ -160,6 +160,21 @@ final class MediaTableMetadataTest extends TestCase
         self::assertArrayHasKey('operators', $entry);
     }
 
+    /**
+     * The two fields that say whether an episode is at the same number in the order Tabularr uses
+     * name that number, and keep their keys, so a saved preset or filter that names them still
+     * finds them.
+     */
+    public function testTheSameNumberFieldsNameTheNumberAndKeepTheirKeys(): void
+    {
+        $fields = MediaTableMetadata::filterFields();
+
+        self::assertSame('Next Episode at Same Number', $fields['title.next_episode_fit']['label'] ?? null);
+        foreach (['themoviedb_title', 'thetvdb_title'] as $source) {
+            self::assertSame('Newest Episode at Same Number', $fields[$source . '.newest_episode_fits']['label'] ?? null, $source);
+        }
+    }
+
     public function testFilterFieldsIncludesAllSources(): void
     {
         $fields = MediaTableMetadata::filterFields();

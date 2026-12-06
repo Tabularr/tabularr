@@ -632,6 +632,26 @@ These roots set it, because each holds throwaway data:
 The main checkout's data root is left out, because its database is the maintainer's working copy
 of real data, and a preview on it backs up before an update as an install does.
 
+## Sending TMDB's requests to a stand-in
+
+A lab guest holds no provider key and reaches no TMDB, so a fetch from TMDB fails there and a
+title's text never changes. A development root can send TMDB's v3 requests to a stand-in that
+answers them instead, which shows on a guest that a fetch that changes a title's text reaches
+Plex:
+
+```json
+"global_config": { "development_mode": true, "development.tmdb_base_url": "http://127.0.0.1:8099/3" }
+```
+
+The address counts only while `development_mode` is on too, and only an `http` or `https`
+address with a host counts, so anything else leaves TMDB's own. Every request carries the TMDB
+key of the connection or of the build to that address, so only a person editing `config.json`
+sets it, and a settings import or a database restore never carries it. The connection's Test
+button and every fetch read it on each request, through
+`App\Connections\Tmdb\TmdbAddress::baseUrl()`. A build without provider keys sends no request
+until the TMDB connection has a key, so give the connection any key the stand-in accepts.
+Pictures still come from TMDB's image host, which the stand-in does not answer.
+
 ## Startup banner — what the app logs when it boots
 
 Starting the server writes an identity block to `app.log`, `index.log`, and stderr, like the

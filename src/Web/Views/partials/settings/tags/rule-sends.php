@@ -53,7 +53,7 @@ $shown = isset($shown) && is_array($shown) ? $shown : [];
                 <input type="hidden" name="shown[]" value="<?= ViewEscape::escape($send->key()) ?>">
                 <label class="ttag-rule-send-check">
                     <input type="checkbox" name="sends[]" value="<?= ViewEscape::escape($send->key()) ?>"<?= $checked ? ' checked' : '' ?><?= $send->blocked() ? ' disabled' : '' ?>>
-                    <span class="ttag-rule-send-tag"><?= ViewEscape::escape($send->tagLabel) ?></span>
+                    <span class="ttag-rule-send-tag"><?= ViewEscape::name($send->tagLabel) ?></span>
                     <span class="ttag-rule-send-arrow" aria-hidden="true">→</span>
                     <?= ServiceMark::html($send->connectionType, 'sm') ?>
                     <span class="ttag-rule-send-app"><?= ViewEscape::name($send->connectionName) ?></span>

@@ -27,7 +27,7 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  * @var string $headingIconHtml The action's icon, from `SubtitleAction::iconHtml()`.
  */
 
-/** @var array{action: string, heading: string, description: string, options: array{fields: list<array<string, mixed>>, values: array<string, mixed>, presets: list<array{id: int, name: string, task: string, options: array<string, mixed>, menu: array<string, string>}>, preset: string, changed: bool}|null, groups: list<array{code: string, title: string, lines: list<array{external: bool, name: string, number: string, about: string, result: string, resultIsFile: bool, resultNote: string, warn: bool}>, notes: list<array{text: string, warn: bool}>}>} $panel */
+/** @var array{action: string, heading: string, description: string, options: array{fields: list<array<string, mixed>>, values: array<string, mixed>, presets: list<array{id: int, name: string, task: string, options: array<string, mixed>, menu: array<string, string>}>, preset: string, changed: bool}|null, groups: list<array{videoName: string, title: string, lines: list<array{external: bool, name: string, number: string, about: string, result: string, resultIsFile: bool, resultNote: string, warn: bool}>, notes: list<array{text: string, warn: bool}>}>} $panel */
 $options = $panel['options'];
 $headingIconHtml = $stepAction?->iconHtml() ?? '';
 $optionsLabel = $panel['action'] === 'embed' ? 'Embed Options' : 'Extract Options';
@@ -58,15 +58,15 @@ $outcomeLabel = $panel['action'] === 'extract' ? 'Saved as' : ($panel['action'] 
             <?php foreach ($panel['groups'] as $group): ?>
                 <?php foreach ($group['lines'] as $index => $line): ?>
                     <tr class="<?= $line['warn'] ? 'is-warning' : '' ?>">
-                        <td class="sm-ep" data-tooltip="<?= ViewEscape::escape($group['title']) ?>"><?= $index === 0 ? ViewEscape::escape($group['code']) : '' ?></td>
+                        <td class="sm-ep" data-tooltip="<?= ViewEscape::escape($group['title']) ?>"><?= $index === 0 ? ViewEscape::name($group['videoName']) : '' ?></td>
                         <td>
                             <span class="sm-origin<?= $line['external'] ? '' : ' sm-origin--embedded' ?>"><?= $line['external'] ? FileIcon::forFile($line['name']) : Icon::SubtitleEmbedded->html() ?></span>
-                            <span class="<?= $line['external'] ? 'sm-fn' : '' ?>"><?= $line['external'] ? FileNameText::html($line['name']) : ViewEscape::escape($line['name']) ?></span><?php if ($line['number'] !== ''): ?> <span class="sm-muted"><?= ViewEscape::escape($line['number']) ?></span><?php endif; ?>
+                            <span class="<?= $line['external'] ? 'sm-fn' : '' ?>"><?= $line['external'] ? FileNameText::name($line['name']) : ViewEscape::name($line['name']) ?></span><?php if ($line['number'] !== ''): ?> <span class="sm-muted"><?= ViewEscape::escape($line['number']) ?></span><?php endif; ?>
                             <?php if ($line['about'] !== ''): ?><div class="sm-row-note"><?= ViewEscape::escape($line['about']) ?></div><?php endif; ?>
                         </td>
                         <td class="sm-arrow" aria-hidden="true"><?= Icon::Forward->html() ?></td>
                         <td>
-                            <span class="<?= $line['resultIsFile'] ? 'sm-fn' : '' ?>"><?= $line['resultIsFile'] ? FileNameText::html($line['result']) : ViewEscape::escape($line['result']) ?></span>
+                            <span class="<?= $line['resultIsFile'] ? 'sm-fn' : '' ?>"><?= $line['resultIsFile'] ? FileNameText::name($line['result']) : ViewEscape::escape($line['result']) ?></span>
                             <?php if ($line['resultNote'] !== ''): ?><div class="<?= $line['warn'] ? 'sm-warn-line' : 'sm-row-note' ?>"><?= ViewEscape::escape($line['resultNote']) ?></div><?php endif; ?>
                         </td>
                     </tr>

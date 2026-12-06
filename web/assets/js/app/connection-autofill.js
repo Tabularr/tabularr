@@ -62,6 +62,7 @@ const RETURN_PATH = "/settings/connections/sign-in/return";
  * @property {string} label the button's text
  * @property {boolean} returns_here whether the approval page sends the browser back
  * @property {boolean} needs_address whether the sign-in asks the server at the address entered
+ * @property {string} site the site whose page approves the sign-in, such as plex.tv, or "" for the server itself
  */
 
 /**
@@ -139,6 +140,8 @@ let grantedLine = "";
  * @property {Record<string, SignInChoice>} signIns the sign-in that is approved somewhere else, by type
  * @property {string[]} loginTypes the types that sign in with a username and password
  * @property {Record<string, string>} signInHelp what the Account row says, by type
+ * @property {Record<string, string>} signInHelpInBrowser what the Account row says in the desktop
+ *     window, where the sign-in page opens in the web browser, by type
  */
 
 /** @returns {AutofillData} */
@@ -151,9 +154,10 @@ function autofillData() {
             signIns: data.signIns || {},
             loginTypes: Array.isArray(data.loginTypes) ? data.loginTypes : [],
             signInHelp: data.signInHelp || {},
+            signInHelpInBrowser: data.signInHelpInBrowser || {},
         };
     } catch {
-        return {keyLocations: {}, signIns: {}, loginTypes: [], signInHelp: {}};
+        return {keyLocations: {}, signIns: {}, loginTypes: [], signInHelp: {}, signInHelpInBrowser: {}};
     }
 }
 
@@ -321,8 +325,11 @@ function refreshSignIn() {
     if (or) {
         or.hidden = !signsIn;
     }
+    // In the desktop window a sign-in on another site opens in the web browser, whose page says
+    // only that the sign-in succeeded, so the row says before the click to come back here.
+    const inBrowser = isDesktopShell() && Boolean(choice?.returns_here);
     document.querySelectorAll("[data-connection-sign-in-help]").forEach(help => {
-        help.textContent = data.signInHelp[currentType] || "";
+        help.textContent = (inBrowser ? data.signInHelpInBrowser[currentType] : "") || data.signInHelp[currentType] || "";
     });
     // Before the sign-in, because a new sign-in to a server that creates its key, as Jellyfin
     // and Emby do, deletes the key the earlier one created. Plex keeps the server's own token.
@@ -450,12 +457,17 @@ async function startSignIn() {
     }
     const approveUrl = String(data.approve_url || "");
     if (inBrowser) {
+        // The site's page says only that the sign-in succeeded and never names Tabularr, so the
+        // line says before the browser opens where to go once it does.
+        const site = choice.site || "The " + hooks.serviceLabel(currentType) + " sign-in page";
+        const says = choice.site ? choice.site : "that page";
+        setLine("connection-sign-in-status", site + " opens in your web browser. Once " + says + " says that you signed in, come back to this window.");
         await openSignInPage(approveUrl);
         if (ticket !== signInTicket) {
             return;
         }
         signInInBrowser = true;
-        setLine("connection-sign-in-status", "The " + hooks.serviceLabel(currentType) + " sign-in page opened in your web browser. Sign in there, then come back to this window, where the sign-in finishes. If it does not, select Continue.");
+        setLine("connection-sign-in-status", site + " opened in your web browser. Sign in there, and once " + says + " says that you signed in, come back to this window, where the sign-in finishes. If it does not, select Continue.");
         return;
     }
     if (choice.returns_here) {

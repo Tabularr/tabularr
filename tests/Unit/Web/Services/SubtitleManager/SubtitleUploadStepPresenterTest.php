@@ -65,7 +65,7 @@ final class SubtitleUploadStepPresenterTest extends TestCase
         self::assertSame(1, $step['applyCount']);
         self::assertSame('Upload 1 file', $step['applyLabel']);
         self::assertSame('Runs Upload Subtitles on 1 file.', $step['footerNote']);
-        self::assertSame('S01E01', $step['panel']['rows'][0]['code']);
+        self::assertSame('S01E01', $step['panel']['rows'][0]['videoName']);
         self::assertSame('Incoming.1x01.ass', $step['panel']['rows'][0]['name']);
         self::assertSame('Harbor Lights - S01E01 - Pilot Light.en.sdh.srt', $step['panel']['rows'][0]['targetName']);
         self::assertSame($step['panel']['rows'][0]['targetName'], $step['uploadPlan']['entries'][0]['target_name']);

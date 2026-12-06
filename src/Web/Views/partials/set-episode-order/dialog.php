@@ -137,7 +137,7 @@ $commit = match ($mode) {
                         <label for="set-episode-order-connection">Media Server</label>
                         <select class="control control--fit" id="set-episode-order-connection" data-action-change="set-episode-order.connection">
                             <?php foreach ($connections as $choice): ?>
-                                <option value="<?= ViewEscape::escape($choice->id) ?>"<?= $choice->id === $connection?->id ? ' selected' : '' ?>><?= ViewEscape::escape($choice->name) ?></option>
+                                <option value="<?= ViewEscape::escape($choice->id) ?>"<?= $choice->id === $connection?->id ? ' selected' : '' ?>><?= ViewEscape::textName($choice->name) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>

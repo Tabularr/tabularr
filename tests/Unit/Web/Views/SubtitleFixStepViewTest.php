@@ -31,7 +31,7 @@ final class SubtitleFixStepViewTest extends TestCase
         $panel = [
             'focus' => 'external:1:sample.srt',
             'external' => true,
-            'code' => 'S01E01',
+            'videoName' => 'S01E01',
             'name' => 'sample.srt',
             'position' => 1,
             'total' => 1,

@@ -37,7 +37,7 @@ $color = TitleTagService::isValidColor($color) ? $color : '';
 $actions = ['keep' => 'Keep Current', 'set' => 'Choose', 'group' => 'Follow Group', 'clear' => 'Clear'];
 ?>
 <div class="modal-backdrop" data-modal-dismiss="dismissCtxDialog">
-    <div class="modal-content modal-size--md ttag-appearance-dialog" role="dialog" aria-modal="true" aria-labelledby="ttag-appearance-title">
+    <div class="modal-content modal-size--lg ttag-appearance-dialog" role="dialog" aria-modal="true" aria-labelledby="ttag-appearance-title">
         <div class="modal-header">
             <?= ModalChrome::title('Set Appearance for ' . CountFormatter::withNoun(count($tagIds), 'tag', 'tags'), id: 'ttag-appearance-title') ?>
             <?= ModalChrome::help(HelpDialog::TagAppearance, $helpTopics ?? null) ?>

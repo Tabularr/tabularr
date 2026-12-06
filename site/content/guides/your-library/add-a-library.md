@@ -33,7 +33,7 @@ On a new install, the *Libraries* step of {page:Setup} builds your libraries fro
 
 Open {page:Settings.Libraries} and choose *Add Library*. Give it a *Library Name*, such as Movies or Anime Shows, and *Save*. The *Description* is optional, and it shows under the library's name on {page:Settings.Libraries}.
 
-*Default View* in the same dialog is the view the {page:MediaTable} switches to when you pick the library. *Flat* suits movies, because a movie library keeps one file in each folder, and *Folder* suits TV shows, whose episodes stand under their season folders. A new library starts on *Last Used*, which leaves the {page:MediaTable} in your own view, because it has no folder yet to say what it holds. [A library's own view](/manual/media-table/views#a-librarys-own-view) says how the {page:MediaTable} uses it.
+*Default View* in the same dialog is the view the {page:MediaTable} switches to when you pick the library, and it changes nothing else. What a folder holds is its path's *Media Type*, which you choose when you add the path below, so one library may hold movies, shows, and music together, such as an Anime library with an anime movies path and an anime shows path. *Flat* suits movies, because a movie path keeps one file in each folder, and *Folder* suits TV shows, whose episodes stand under their season folders. A new library starts on *Last Used*, which leaves the {page:MediaTable} in your own view, because it has no folder yet to say what it holds. [A library's own view](/manual/media-table/views#a-librarys-own-view) says how the {page:MediaTable} uses it.
 
 ![Settings → Libraries with three libraries](shot:libraries "Add Library at the end of the row of libraries, and Add Path beside the name of each library.")
 

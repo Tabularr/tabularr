@@ -48,7 +48,7 @@ use App\Web\Services\Subtitles\SubtitlePreviewState;
  * @phpstan-type RowResult array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}
  * @phpstan-type SyncRow array{n: int, startMs: int, endMs: int, start: string, end: string, newStart: string, newEnd: string, removed: bool, lines: list<string>, class: string}
  * @phpstan-type SyncComparison array{note: string, waiting: bool, suggest: array{offset_ms: int, speed: string}|null}
- * @phpstan-type SyncPanel array{focus: string, external: bool, code: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, playerKind: string, videoId: int, offset: int, speed: string, factor: float, speeds: list<array{value: string, label: string}>, hundredths: bool, invalid: string, noChange: bool, summary: string, refusal: string, staysAsItIs: bool, rows: list<SyncRow>, source: array{kind: string, text: string}|null, after: array{kind: string, text: string}|null, options: StepOptionsView, result: RowResult|null, comparison: SyncComparison|null}
+ * @phpstan-type SyncPanel array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, playerKind: string, videoId: int, offset: int, speed: string, factor: float, speeds: list<array{value: string, label: string}>, hundredths: bool, invalid: string, noChange: bool, summary: string, refusal: string, staysAsItIs: bool, rows: list<SyncRow>, source: array{kind: string, text: string}|null, after: array{kind: string, text: string}|null, options: StepOptionsView, result: RowResult|null, comparison: SyncComparison|null}
  */
 final readonly class SubtitleSyncStep
 {
@@ -104,7 +104,7 @@ final readonly class SubtitleSyncStep
         $panel = [
             'focus' => $focus,
             'external' => $source?->isExternal() ?? false,
-            'code' => $video === null ? '' : ($video->episodeCode() !== '' ? $video->episodeCode() : $video->titleName),
+            'videoName' => $video === null ? '' : ($video->episodeCode() !== '' ? $video->episodeCode() : $video->titleName),
             'name' => $source === null ? '' : $this->nameOf($source),
             'position' => $source === null ? 0 : (int) array_search($focus, $keys, true) + 1,
             'total' => count($keys),

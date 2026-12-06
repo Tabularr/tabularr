@@ -55,10 +55,15 @@ final class NamesAndPathsAreIsolatedTest extends TestCase
             }
         }
 
-        self::assertSame([], $findings, 'Write a shown name with ViewEscape::name() and a shown path with ViewEscape::shownPath(). A value that is neither goes into tests/Unit/Web/Views/data/isolated-value-exceptions.php with why.');
+        self::assertSame([], $findings, 'Write a shown name with ViewEscape::name(), a name in an option with ViewEscape::textName(), a shown file name with FileNameText::name(), and a shown path with ViewEscape::shownPath(). A value that is neither goes into tests/Unit/Web/Views/data/isolated-value-exceptions.php with why.');
         self::assertSame([], array_keys(array_diff_key($exceptions, $used)), 'These exceptions allow a value no view echoes any more, so remove them.');
     }
 
+    /**
+     * The guard reads a file name drawn by `FileNameText::html()` as a name, passes a name the view
+     * writes inside a `<bdi>` element, whole or in parts, asks for `ViewEscape::textName()` in an
+     * option, and passes the text of a textarea, which the person edits.
+     */
     public function testTheGuardFindsAShownNameAndAShownPath(): void
     {
         $source = "<p>Tabularr has not scanned the <?= ViewEscape::escape(\$names) ?> libraries.</p>\n"
@@ -70,7 +75,12 @@ final class NamesAndPathsAreIsolatedTest extends TestCase
             . "<span class=\"dir\"><?= ViewEscape::escape(\$folderLabel) ?></span>\n"
             . "<span class=\"chip\"><?= ViewEscape::escape(\$library->name) ?></span>\n"
             . "<select><option value=\"<?= ViewEscape::escape(\$code) ?>\"><?= ViewEscape::escape(\$languageName) ?></option></select>\n"
-            . "<span class=\"chip\"><?= \$name !== '' ? ViewEscape::escape(\$name) : '<em>Untitled library</em>' ?></span>\n";
+            . "<span class=\"chip\"><?= \$name !== '' ? ViewEscape::escape(\$name) : '<em>Untitled library</em>' ?></span>\n"
+            . "<td><?= FileNameText::html(\$line['result']) ?></td>\n"
+            . "<span class=\"sm-fn\"><bdi><?= FileNameText::html(\$stem) ?><b><?= FileNameText::html(\$suffix) ?></b></bdi></span>\n"
+            . "<td><bdi><?= ViewEscape::escape(\$row['title']) ?></bdi> <?= ViewEscape::escape(\$row['name']) ?></td>\n"
+            . "<select><option value=\"1\"><?= ViewEscape::textName(\$file['name']) ?></option></select>\n"
+            . "<textarea name=\"note\"><?= ViewEscape::escape(\$name) ?></textarea>\n";
 
         self::assertSame(
             [
@@ -80,7 +90,10 @@ final class NamesAndPathsAreIsolatedTest extends TestCase
                 [4, 'shows a path without ViewEscape::shownPath()', '$showPath($file)'],
                 [7, 'shows a path without ViewEscape::shownPath()', '$folderLabel'],
                 [8, 'shows a name without ViewEscape::name()', '$library->name'],
+                [9, 'shows a name in an option or a title without ViewEscape::textName()', '$languageName'],
                 [10, 'shows a name without ViewEscape::name()', '$name'],
+                [11, 'shows a file name without FileNameText::name()', "\$line['result']"],
+                [13, 'shows a name without ViewEscape::name()', "\$row['name']"],
             ],
             array_map(static fn(array $echo): array => [$echo['line'], $echo['finding'], $echo['value']], self::echoesOf($source)),
         );

@@ -369,7 +369,9 @@ foreach ($files as $file) {
                             // mkv heading here looks like the same mkv in the table.?>
                             <span class="et-file-identity">
                                 <span class="et-file-icon"></span>
-                                <span class="et-file-name"></span>
+                                <?php // An isolating element, so a file name in a right-to-left script,
+                                // such as "סרטים בעברית 4K (2024).mkv", reads whole.?>
+                                <bdi class="et-file-name"></bdi>
                                 <?php // Shown while a track of this file holds an unsaved edit. It
                                 // follows the name, so appearing moves neither the name nor the meta.?>
                                 <?= StateDot::html(StateDotTone::AccentHighlight, 'This file has unsaved changes', ['hidden' => true, 'data-file-changed' => true]) ?>

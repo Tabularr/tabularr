@@ -58,8 +58,15 @@ use App\Core\Models\Result;
  *    crash net.
  *
  * What works is putting the redirect on the far side. `Start-Process` without redirection
- * uses `ShellExecuteEx`, which passes no handles, and the `cmd.exe` it starts opens the log
- * itself, so nothing crosses the boundary but a command line.
+ * uses `ShellExecuteEx`, which passes no handles, and the `cmd.exe` it starts opens the
+ * child's output file itself, so nothing crosses the boundary but a command line.
+ *
+ * That file is the child's own, and `cmd.exe` appends it to the log when the child ends,
+ * because a `cmd.exe` refuses every other writer of a file it has open. Several launchers
+ * name one log for every child they start, so a `cmd.exe` that held the log for its child's
+ * whole run left a second child started meanwhile, such as Setup's webhook job for a second
+ * app, never running, while its spawn reported success. The child's output therefore reaches
+ * the log when the child ends, and until then it is in the `.part` file beside the log.
  *
  * `-PassThru` reports the process PowerShell started, which in the `cmd.exe` form is cmd's
  * pid rather than the child's. The form is therefore chosen by whether a log file was asked
@@ -69,9 +76,10 @@ use App\Core\Models\Result;
  * takes the direct form, so it gets ffmpeg's own pid.
  *
  * It costs about 235 ms per spawn against the direct path's 13 ms, and the `cmd.exe` form
- * adds one cmd.exe that lives as long as the child, because that is what holds the log file
- * open. Outside the dev server only the update installer, with `NUL`, and a task worker pay it,
- * since {@see DetachedProcess::needsNonInheritingSpawn()} keeps every other SAPI on the direct
+ * adds one cmd.exe that lives as long as the child, because that is what holds the child's
+ * output file open and appends it to the log afterwards. Outside the dev server only the
+ * update installer, with `NUL`, and a task worker pay it, since
+ * {@see DetachedProcess::needsNonInheritingSpawn()} keeps every other SAPI on the direct
  * path. A task worker takes it for a process tree of its own, which the task engine's
  * `TaskWorkerLauncher::spawnOnWindows()` describes. The cmd.exe is load-bearing: killing it
  * closes the child's stdout.
@@ -79,8 +87,9 @@ use App\Core\Models\Result;
  * The PowerShell program is written to a temporary `.ps1` as UTF-8 with a byte order mark and
  * run with `-File`, so the only thing on PHP's command line is a path this class generated,
  * and a folder name in any script reaches the child as it is. The `cmd.exe` form takes the
- * program, its arguments, and the log path from three variables, `TABULARR_SPAWN_PROGRAM`,
- * `TABULARR_SPAWN_ARGUMENTS`, and `TABULARR_SPAWN_LOG`, which the child inherits and nothing reads.
+ * program, its arguments, the log path, and the path of the child's own output from four
+ * variables, `TABULARR_SPAWN_PROGRAM`, `TABULARR_SPAWN_ARGUMENTS`, `TABULARR_SPAWN_LOG`, and
+ * `TABULARR_SPAWN_OUTPUT`, which the child inherits and nothing reads.
  * `Start-Process -ArgumentList` does not quote its elements, and a media path such as
  * `A B [1080p].mkv` arrives as the single token `A`, so the child's command line is built
  * once by the caller and passed through as one pre-quoted string.
@@ -98,6 +107,20 @@ final class NonInheritingSpawn
 
     /** The variable that carries the log path to the `cmd.exe` of the log form. */
     private const string LOG_VARIABLE = 'TABULARR_SPAWN_LOG';
+
+    /**
+     * The variable that carries the path of the file of the child's own output, which the
+     * `cmd.exe` of the log form appends to the log when the child ends.
+     */
+    private const string OUTPUT_VARIABLE = 'TABULARR_SPAWN_OUTPUT';
+
+    /**
+     * How many times the `cmd.exe` of the log form tries to append the child's output to the
+     * log, a second apart. Another `cmd.exe` holds the log only while it appends, which takes
+     * moments, so a minute of tries outlasts any such wait, and output that still could not
+     * be appended stays in its own file beside the log.
+     */
+    private const int APPEND_TRIES = 60;
 
     /**
      * The byte order mark that makes Windows PowerShell read the script as UTF-8. Without it
@@ -205,21 +228,23 @@ final class NonInheritingSpawn
             $script .= '$env:' . $name . ' = ' . self::quote($value) . "\n";
         }
 
-        // A real log file means cmd.exe opens it on the far side of the boundary, and NUL
-        // means there is nothing to capture, so the child starts directly and keeps its pid.
-        // cmd.exe reads its command line once more, where it expands `%NAME%` and drops a `^`,
-        // so the program, its arguments, and the log path travel in three variables, which
-        // cmd.exe expands with `!NAME!` only after it has read the line. What such a variable
-        // holds is used as it is, whatever characters a folder name has.
+        // A real log file means cmd.exe captures the output on the far side of the boundary,
+        // and NUL means there is nothing to capture, so the child starts directly and keeps
+        // its pid. cmd.exe reads its command line once more, where it expands `%NAME%` and
+        // drops a `^`, so the program, its arguments, the log path, and the path of the
+        // child's own output travel in four variables, which cmd.exe expands with `!NAME!`
+        // only after it has read the line. What such a variable holds is used as it is,
+        // whatever characters a folder name has.
         if ($logFile !== 'NUL') {
             [$program, $programArguments] = self::splitCommandLine($command);
             $script .= '$env:' . self::EXECUTABLE_VARIABLE . ' = ' . self::quote($program) . "\n"
                 . '$env:' . self::ARGUMENTS_VARIABLE . ' = ' . self::quote($programArguments) . "\n"
-                . '$env:' . self::LOG_VARIABLE . ' = ' . self::quote($logFile) . "\n";
+                . '$env:' . self::LOG_VARIABLE . ' = ' . self::quote($logFile) . "\n"
+                . '$env:' . self::OUTPUT_VARIABLE . ' = ' . self::quote(self::outputFileFor($logFile)) . "\n";
         }
         [$filePath, $arguments] = $logFile === 'NUL'
             ? self::splitCommandLine($command)
-            : ['cmd.exe', '/v:on /c ""!' . self::EXECUTABLE_VARIABLE . '!" !' . self::ARGUMENTS_VARIABLE . '! >> "!' . self::LOG_VARIABLE . '!" 2>&1"'];
+            : ['cmd.exe', self::cmdArguments()];
 
         // Omitted rather than passed empty for an argument-less command. -ArgumentList
         // carries [ValidateNotNullOrEmpty], so `-ArgumentList ''` throws, measured on
@@ -238,6 +263,43 @@ final class NonInheritingSpawn
             . "}\n";
 
         return $script;
+    }
+
+    /**
+     * The command line of the `cmd.exe` of the log form.
+     *
+     * The child writes to a file of its own, and `cmd.exe` appends that file to the log and
+     * deletes it once the child ends. A `cmd.exe` that opens a file refuses every other
+     * writer for as long as it holds it, so while a `cmd.exe` held the log for its child's
+     * whole run, a second child that shares the log, such as the webhook job of a second
+     * app that Setup starts at the same moment, never started. Holding the log only
+     * while it appends, the `cmd.exe` of each child gets the log in turn, and one that finds
+     * it held tries again a second later, {@see APPEND_TRIES} times. `type` copies the bytes
+     * as they are, and `exit` ends `cmd.exe` once the append has worked.
+     */
+    private static function cmdArguments(): string
+    {
+        $program = '!' . self::EXECUTABLE_VARIABLE . '!';
+        $arguments = '!' . self::ARGUMENTS_VARIABLE . '!';
+        $log = '!' . self::LOG_VARIABLE . '!';
+        $output = '!' . self::OUTPUT_VARIABLE . '!';
+
+        return '/v:on /c ""' . $program . '" ' . $arguments . ' > "' . $output . '" 2>&1'
+            . ' & for /l %i in (1,1,' . self::APPEND_TRIES . ') do @('
+            . 'type "' . $output . '" >> "' . $log . '" 2>nul && (del "' . $output . '" & exit)'
+            . ' & ping -n 2 127.0.0.1 >nul)"';
+    }
+
+    /**
+     * The file of one child's own output, beside its log, under a name no other spawn
+     * shares, so two children that share a log never write the same file.
+     *
+     * Its path has backslashes only, because `type` and `del` read a forward slash as the
+     * start of a switch, while a redirect, the only use of the log path, takes either.
+     */
+    public static function outputFileFor(string $logFile): string
+    {
+        return str_replace('/', '\\', $logFile) . '.' . bin2hex(random_bytes(8)) . '.part';
     }
 
     /**

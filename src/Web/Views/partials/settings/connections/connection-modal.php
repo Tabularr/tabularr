@@ -55,7 +55,7 @@ use App\Web\Presenters\ViewEscape;
  * posts them, and only the sign-in sends them.
  * `app/connection-autofill` runs all three from the `connection-autofill-data` block.
  *
- * @var array<string, array{label: string, returns_here: bool, needs_address: bool}> $connection_sign_ins
+ * @var array<string, array{label: string, returns_here: bool, needs_address: bool, site: string}> $connection_sign_ins
  * @var list<string> $connection_login_types The types that sign in with a username and password.
  */
 
@@ -84,6 +84,9 @@ $loginTypes = is_array($connection_login_types ?? null) ? array_values(array_fil
 // because the OR line under the row already says that the key below connects too. The key's own
 // line says where a key is.
 $signInHelp = [];
+// The desktop window opens a sign-in on another site in the web browser, whose page says only
+// that the sign-in succeeded, so the row says there, before the click, to come back to the window.
+$signInHelpInBrowser = [];
 foreach (array_unique([...array_keys($connectionSignIns), ...$loginTypes]) as $signInType) {
     $signInLabel = ConnectionTypeCatalog::label($signInType);
     $choice = $connectionSignIns[$signInType] ?? null;
@@ -94,6 +97,10 @@ foreach (array_unique([...array_keys($connectionSignIns), ...$loginTypes]) as $s
             . '. When you save the connection, Tabularr creates an API key named Tabularr and stores that key, never your password.',
         default => 'Sign in to the ' . $signInLabel . ' server at the address above. When you save the connection, Tabularr stores the key it gets, never your password.',
     };
+    if ($choice !== null && $choice['returns_here'] && !$choice['needs_address'] && $choice['site'] !== '') {
+        $signInHelpInBrowser[$signInType] = $choice['label'] . ' opens ' . $choice['site'] . ' in your web browser. Once ' . $choice['site']
+            . ' says that you signed in, come back to this window, where you choose your server. Tabularr fills in its address and stores its key, never your password.';
+    }
 }
 $kindPickerId = 'connection-kind-picker';
 $kindPickerFill = true;
@@ -532,4 +539,5 @@ foreach (ConnectionRole::cases() as $role) {
             'signIns'      => $connectionSignIns,
             'loginTypes'   => $loginTypes,
             'signInHelp'   => $signInHelp,
+            'signInHelpInBrowser' => $signInHelpInBrowser,
         ]) ?></script>

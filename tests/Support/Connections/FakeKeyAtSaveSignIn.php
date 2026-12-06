@@ -58,6 +58,11 @@ final class FakeKeyAtSaveSignIn implements SignInKeyAtSave
         return false;
     }
 
+    public function approvalSite(): string
+    {
+        return '';
+    }
+
     public function needsAddress(): bool
     {
         return true;

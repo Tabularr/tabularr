@@ -100,16 +100,17 @@ final class SetupConnectionsController
 
     /**
      * The button of each type whose sign-in finds its server on another site, such as Sign In
-     * with Plex, which a found app of that type shows in place of its key.
+     * with Plex, which a found app of that type shows in place of its key, with the site whose
+     * page approves it.
      *
-     * @return array<string, string>
+     * @return array<string, array{label: string, site: string}>
      */
     private function accountSignIns(): array
     {
         $buttons = [];
         foreach ($this->signIns->dialogChoices() as $type => $choice) {
             if ($choice['returns_here'] && !$choice['needs_address']) {
-                $buttons[$type] = $choice['label'];
+                $buttons[$type] = ['label' => $choice['label'], 'site' => $choice['site']];
             }
         }
 
