@@ -46,8 +46,8 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — Run Task's System tiles say what each task changes.** Each tile carries an effect label
   as the other tiles do, *Library data* for the tasks that change no file and only what Tabularr
   knows of your library, *Irreversible* on *Find Unrecorded Trash Files*, whose *Delete* removes
-  files for good, and *Adds files* or *Connected apps* where those fit. *Get Latest from TMDB* and *Get Latest
-  from TVDB* carry their connection's chip, as the tasks of one media server do.
+  files for good, and *Adds files* or *Connected apps* where those fit. *Get Latest from TMDB* and
+  *Get Latest from TVDB* carry their connection's chip, as the tasks of one media server do.
 
 - **Docs — Install with Docker says how to run Tabularr day to day and how to remove it.** Run It Day
   to Day gives the commands that stop it, start it, and show its log, and Remove It says that
