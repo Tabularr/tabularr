@@ -418,7 +418,10 @@ reaches the hydrator, the one-time bootstrap's writes, or the process supervisor
 `/api/health` is public and carries no version. Its body holds `ok`, `service`, `status`,
 `storage` once the boot probe has run, `time`, and `launch`, which the restart overlay
 compares. It answers 200 while a migration runs and 503 when the state waits for a person or
-`storage` is `failed`. `service` names the app, so a probe can tell the app's 503 from a
+`storage` is `failed` or `full`. `failed` is the start's verdict on the database and runtime
+folders, and `full` is `AppDiskSpace` asking their disk each time: under a mebibyte free, or no
+file can be made there because every inode is taken. The second needs a write, so each answer
+makes and deletes one small file in each of the two folders. `service` names the app, so a probe can tell the app's 503 from a
 proxy's. The token-gated `GET /api/v1/system/status` carries the build identity.
 
 ## Invariants

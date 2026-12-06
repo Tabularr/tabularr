@@ -7,6 +7,7 @@ namespace App\Web\Services;
 use App\Core\Database\Migration\MigrationRunnerLauncher;
 use App\Core\Database\Migration\MigrationState;
 use App\Core\Database\Migration\MigrationStatus;
+use App\Core\Files\AppDiskSpace;
 use App\Core\Files\AppStorageVerdict;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -58,6 +59,7 @@ final class MigrationGate
         private readonly LoggerInterface   $logger,
         private readonly AppStorageVerdict $storage,
         private readonly MigrationRunnerLauncher $runnerLauncher,
+        private readonly AppDiskSpace $disk,
     ) {}
 
     /**
@@ -196,7 +198,9 @@ final class MigrationGate
      * database upgrade that is proceeding normally. `failed`, `too_old` and `too_new` wait
      * for a person and answer 503. So does a `storage` of `failed`, which means this
      * process's boot could not use the database or runtime directory, including a share that
-     * gives the app's files to another account. The desktop window, the Windows launcher and
+     * gives the app's files to another account, and a `storage` of `full`, which
+     * {@see AppDiskSpace} reads from the disk each time it is asked, so a disk that filled
+     * after the start reaches a monitor without a restart. The desktop window, the Windows launcher and
      * the restart overlay open the app on either code when the body names it, which is how
      * the gate page reaches its reader.
      *
@@ -217,12 +221,16 @@ final class MigrationGate
      */
     public function healthResponse(): Response
     {
-        $status = $this->state->read()->status;
+        $status  = $this->state->read()->status;
+        $storage = $this->storage->status();
+        if ($storage === 'ok' && $this->disk->isFull()) {
+            $storage = 'full';
+        }
 
         return HealthResponse::build(
             $status->value,
-            $status->needsAction() || $this->storage->failedLabels !== [],
-            $this->storage->status(),
+            $status->needsAction() || $storage !== 'ok',
+            $storage,
         );
     }
 

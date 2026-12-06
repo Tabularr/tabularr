@@ -71,6 +71,7 @@ final class GateShellCarriesTheRequestNonceTest extends TestCase
             self::createStub(LoggerInterface::class),
             \App\Core\Files\AppStorageVerdict::fromBootProbes([]),
             $launcher,
+            self::createStub(\App\Core\Files\AppDiskSpace::class),
         );
 
         $response = $gate->blockingResponse(new Request('GET', '/media'), $nonce);
