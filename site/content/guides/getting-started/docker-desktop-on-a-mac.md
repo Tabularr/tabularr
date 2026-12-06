@@ -5,7 +5,7 @@ order: 13
 parent: install-on-a-mac
 facts:
   Needs: Docker Desktop
-  Tested on: macOS 27 with Docker Desktop 4.99
+  Tested on: macOS 27 with Docker Desktop 4.101
   Runs: While you are signed in to the Mac
 covers:
   - deploy/docker/compose.yaml
@@ -24,7 +24,7 @@ An image is a sealed copy of a program with everything it needs, which is downlo
 
 <!-- /fold -->
 
-The steps are for macOS 27.2 with Docker Desktop 4.99, Docker Engine 29.9, and Compose 5.7. A Mac with an Intel processor takes the same steps with Docker Desktop for Intel chips.
+The steps are for macOS 27.2 with Docker Desktop 4.101, Docker Engine 29.10, and Compose 5.8. A Mac with an Intel processor takes the same steps with Docker Desktop for Intel chips.
 
 ## Before you start
 
