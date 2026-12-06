@@ -1,6 +1,6 @@
-/* Font Awesome Free 6.5.1 solid, cut by tools/site-icons/build.py to the 123 glyphs a page
+/* Font Awesome Free 6.5.1 solid, cut by tools/site-icons/build.py to the 125 glyphs a page
    of the website can show. Icons: CC BY 4.0. Font: SIL OFL 1.1. https://fontawesome.com/license/free
-   icons.woff2 sha256: b26e2f5a8151916decf30eafbd0b6b19f59b5dd14bc96d0982e45743c520c011 */
+   icons.woff2 sha256: 41371c48418b8f8200897dee81643792cd738ec0ca7d880de3fb342c405d4261 */
 @font-face { font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-display: block; src: url("icons.woff2") format("woff2"); }
 /* stylelint-disable-next-line font-family-no-missing-generic-family-keyword -- a generic family would draw an icon's codepoint as a box. */
 .fa-solid { display: inline-block; font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-variant: normal; line-height: 1; text-rendering: auto; }
@@ -24,6 +24,7 @@
 .fa-box-open::before { content: "\f49e"; }
 .fa-broom::before { content: "\f51a"; }
 .fa-bullseye::before { content: "\f140"; }
+.fa-calendar::before { content: "\f133"; }
 .fa-calendar-check::before { content: "\f274"; }
 .fa-chart-bar::before { content: "\f080"; }
 .fa-check::before { content: "\f00c"; }
@@ -59,6 +60,7 @@
 .fa-file-zipper::before { content: "\f1c6"; }
 .fa-fill-drip::before { content: "\f576"; }
 .fa-film::before { content: "\f008"; }
+.fa-filter::before { content: "\f0b0"; }
 .fa-flag-checkered::before { content: "\f11e"; }
 .fa-folder::before { content: "\f07b"; }
 .fa-folder-open::before { content: "\f07c"; }

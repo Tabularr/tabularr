@@ -218,8 +218,9 @@ final readonly class UiControls
 
     /**
      * Each `btn` button that shows only an icon, by the name its static `aria-label`, `title`, or
-     * `data-tooltip` gives it, with the glyph of its icon: a Font Awesome class in its content, or an `Icon`
-     * case `$iconGlyphs` names. A toggle and a tab are not buttons. A name two icons draw in one
+     * `data-tooltip` gives it, with the glyph of its icon: a Font Awesome class in its content, an `Icon`
+     * case `$iconGlyphs` names, or the key in app/icons of a script's `iconHtml("key")` or
+     * `iconClasses("key")`, which `$iconGlyphs` also names. A toggle and a tab are not buttons. A name two icons draw in one
      * source has an empty glyph, and so has one that different sources draw differently, because
      * a page cannot say which the reader meets.
      *
@@ -253,12 +254,15 @@ final readonly class UiControls
     /**
      * The glyph an icon button's content draws, or null when it draws none this can read.
      *
-     * @param array<string, string> $iconGlyphs
+     * @param array<string, string> $iconGlyphs The glyph of each `Icon` case by its name, and by its key in app/icons.
      */
     private static function glyphOf(string $inner, array $iconGlyphs): ?string
     {
         if (preg_match('/\bIcon::(\w+)->(?:html|classes)\(/', $inner, $case) === 1) {
             return $iconGlyphs[$case[1]] ?? null;
+        }
+        if (preg_match('/\bicon(?:Html|Classes)\(\s*(["\'`])([a-z0-9-]+)\1/', $inner, $key) === 1) {
+            return $iconGlyphs[$key[2]] ?? null;
         }
         if (preg_match_all('/\bfa-[a-z0-9-]+/', $inner, $classes) > 0) {
             foreach ($classes[0] as $class) {

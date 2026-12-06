@@ -302,4 +302,26 @@ final class UiControlsTest extends TestCase
         self::assertSame(['Task Monitor', 'Cancel', 'Open {}'], UiControls::buttonTexts($script));
         self::assertSame(['Hide this tip' => 'fa-xmark'], UiControls::iconButtons($script));
     }
+
+    /**
+     * A script draws an icon through `iconHtml("key")` or `iconClasses("key")`, which name the
+     * icon by its key in app/icons, so an icon button only a script draws is read as one whose
+     * view writes the `<i class>` itself.
+     */
+    public function testAScriptIconButtonIsReadByTheKeyOfItsIcon(): void
+    {
+        $script = <<<'JS'
+            row.innerHTML = '<input type="text" name="server_path[]">'
+                + '<button type="button" class="btn btn--ghost path-mapping-remove" aria-label="Remove mapping">'
+                + iconHtml("remove-item") + "</button>";
+            const stop = `<button type="button" class="btn btn--icon" data-tooltip="Stop the run">${iconHtml('action-cancel', 'icon-sm')}</button>`;
+            const copy = '<button class="btn btn--icon" aria-label="Copy the path"><i class="' + iconClasses("copy-filename") + '"></i></button>';
+            const unknown = '<button class="btn btn--icon" aria-label="Unknown icon">' + iconHtml("no-such-key") + "</button>";
+            JS;
+
+        self::assertSame(
+            ['Remove mapping' => 'fa-xmark', 'Stop the run' => 'fa-ban', 'Copy the path' => 'fa-file-lines'],
+            UiControls::iconButtons($script, ['remove-item' => 'fa-xmark', 'action-cancel' => 'fa-ban', 'copy-filename' => 'fa-file-lines']),
+        );
+    }
 }
