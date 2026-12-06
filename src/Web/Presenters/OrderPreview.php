@@ -6,18 +6,20 @@ namespace App\Web\Presenters;
 
 use App\Config\SettingsRegistry;
 use App\Core\Utils\CountFormatter;
-use App\Core\Utils\ListWords;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\MediaServer\EpisodeOrders\KeptOrderSummary;
-use App\MediaServer\EpisodeOrders\OrderMarks;
 use App\MediaServer\EpisodeOrders\OrderResult;
 use App\MediaServer\EpisodeOrders\PlannedEpisode;
 use App\MediaServer\EpisodeOrders\ServerShow;
-use App\MediaServer\WatchHistory\UnreadWatchAccount;
 
 /**
  * One series in the Set Episode Order in Plex dialog, as Plex and its metadata service answered,
  * now or at an earlier open whose read still holds.
+ *
+ * The dialog reads no account's watch history, because a server with dozens of accounts takes a
+ * request for each, so what it says of watch marks comes from the plan alone: the files whose marks
+ * would mix or move if an account had watched them. Set Order reads the history of the series it
+ * saves.
  */
 final readonly class OrderPreview
 {
@@ -26,7 +28,6 @@ final readonly class OrderPreview
      * @param string|null $orderId The order the wish means, '' for the library's, null for none.
      * @param string $problem Why the order cannot be set, or why there is nothing to show.
      * @param EpisodeOrderPlan|null $plan What the change does, null where no order is chosen.
-     * @param OrderMarks|null $marks The watch marks on the series, null when they could not be read.
      * @param string $best The TMDB order with every file at its own number, where Plex does not offer it.
      * @param bool $groupsMissing Whether TMDB has orders of the series and Plex lists none.
      * @param int|null $readAt When Plex was asked about the series, as a Unix time, null when it did not answer.
@@ -39,7 +40,6 @@ final readonly class OrderPreview
         public ?string $orderId,
         public string $problem,
         public ?EpisodeOrderPlan $plan,
-        public ?OrderMarks $marks,
         public string $best = '',
         public bool $groupsMissing = false,
         public ?int $readAt = null,
@@ -55,7 +55,7 @@ final readonly class OrderPreview
     /** What the dialog counts its filters from and sends while the series' page is not shown. */
     public function summary(): KeptOrderSummary
     {
-        return new KeptOrderSummary($this->wish(), $this->plan?->notRight() ?? 0, $this->mixes() + $this->moves(), $this->preservesWatchHistory(), !$this->canBeSet());
+        return new KeptOrderSummary($this->wish(), $this->plan?->notRight() ?? 0, $this->marksCanMove(), $this->preservesWatchHistory(), !$this->canBeSet());
     }
 
     /** Whether Set Order has something to do. */
@@ -66,24 +66,19 @@ final readonly class OrderPreview
 
     /**
      * Whether the change can move watch marks, so the dialog offers to save them first and put
-     * back what moved: an episode changes season, a file's marks would mix with another's, or
-     * the series is in a second library, where its marks sit on the wrong episodes until Plex
-     * refreshes it there. An order that keeps every episode in its season leaves them alone.
-     *
-     * A kept read holds the watch marks as they were when it was read, and an account may have
-     * watched an episode since, so it counts every file whose marks would move or mix if it had
-     * one. The watch marks of a kept read never decide that history goes unsaved.
+     * back what moved: an episode changes season, a file's marks would mix with another's if an
+     * account had watched it, or the series is in a second library, where its marks sit on the wrong
+     * episodes until Plex refreshes it there. An order that keeps every episode in its season leaves
+     * them alone, which is why Pin to TVDB, which moves no episode, saves nothing for a series in one
+     * library. It is decided from the plan alone, so no account is read for it.
      */
     public function preservesWatchHistory(): bool
     {
         if (!$this->canBeSet() || $this->plan === null) {
             return false;
         }
-        $mixes = $this->kept
-            ? array_any($this->plan->all(), static fn(PlannedEpisode $episode): bool => $episode->mixes())
-            : $this->mixes() > 0;
 
-        return count($this->plan->shows) > 1 || $this->plan->movesSeason() || $mixes || $this->moves() > 0;
+        return count($this->plan->shows) > 1 || $this->plan->movesSeason() || $this->mixes() > 0;
     }
 
     /** The value the dialog sends for the order it shows. */
@@ -139,24 +134,40 @@ final readonly class OrderPreview
             $counts[''][$show->remoteId] = count($episodes);
             $counts['change'][$show->remoteId] = count(array_filter($episodes, static fn(PlannedEpisode $episode): bool => $episode->changes()));
             $counts['wrong'][$show->remoteId] = count(array_filter($episodes, static fn(PlannedEpisode $episode): bool => $episode->result->notRight()));
-            $counts['mix'][$show->remoteId] = count(array_filter($episodes, fn(PlannedEpisode $episode): bool => $this->markNote($episode) !== ''));
+            $counts['mix'][$show->remoteId] = count(array_filter($episodes, $this->marksCanMoveOn(...)));
         }
 
         return $counts;
     }
 
+    /**
+     * How many files would have their watch marks mix with another file's, or move to another file,
+     * if an account had watched them, leaving out the files {@see moves()} counts.
+     */
     public function mixes(): int
-    {
-        return $this->plan === null || $this->marks === null ? 0 : $this->marks->mixes($this->plan);
-    }
-
-    /** How many files of other libraries have a mark that moves until Plex refreshes the series there. */
-    public function moves(): int
     {
         return $this->plan === null ? 0 : count(array_filter(
             $this->plan->all(),
-            fn(PlannedEpisode $episode): bool => $this->movesUntilRefresh($episode),
+            fn(PlannedEpisode $episode): bool => $episode->mixes() && !$this->movesUntilRefresh($episode),
         ));
+    }
+
+    /** How many files of other libraries would have a mark that moves until Plex refreshes the series there, if an account had watched them. */
+    public function moves(): int
+    {
+        return $this->plan === null ? 0 : count(array_filter($this->plan->all(), $this->movesUntilRefresh(...)));
+    }
+
+    /** How many files would mix or move their watch marks if an account had watched them, which the Watch History Mixes filter shows. */
+    public function marksCanMove(): int
+    {
+        return $this->plan === null ? 0 : count(array_filter($this->plan->all(), $this->marksCanMoveOn(...)));
+    }
+
+    /** Whether the file's watch marks would mix or move if an account had watched it. */
+    public function marksCanMoveOn(PlannedEpisode $episode): bool
+    {
+        return $episode->mixes() || $this->movesUntilRefresh($episode);
     }
 
     /**
@@ -217,24 +228,27 @@ final readonly class OrderPreview
         return $badges;
     }
 
-    /** @return list<array{text: string, tone: BadgeTone}> */
+    /**
+     * What the change can do to watch marks, counted from the plan, because the dialog reads no
+     * account's history: each badge says that the marks of its files mix or move only if an account
+     * watched them.
+     *
+     * @return list<array{text: string, tone: BadgeTone}>
+     */
     public function markBadges(): array
     {
         if ($this->plan === null || $this->plan->isSame()) {
             return [];
         }
-        if ($this->marks === null) {
-            return [['text' => 'Watch history not read', 'tone' => BadgeTone::Warning]];
-        }
         $badges = [];
         if ($this->mixes() > 0) {
-            $badges[] = ['text' => CountFormatter::withNoun($this->mixes(), 'watch mark would mix', 'watch marks would mix'), 'tone' => BadgeTone::Warning];
+            $badges[] = ['text' => CountFormatter::withNoun($this->mixes(), 'file would mix its watch marks if an account watched it', 'files would mix their watch marks if an account watched them'), 'tone' => BadgeTone::Warning];
         }
         if ($this->moves() > 0) {
-            $badges[] = ['text' => CountFormatter::withNoun($this->moves(), 'moves until the refresh', 'move until the refresh'), 'tone' => BadgeTone::Warning];
+            $badges[] = ['text' => CountFormatter::withNoun($this->moves(), 'file would move its watch marks until the refresh if an account watched it', 'files would move their watch marks until the refresh if an account watched them'), 'tone' => BadgeTone::Warning];
         }
 
-        return $badges === [] ? [['text' => 'No watch marks mix', 'tone' => BadgeTone::Neutral]] : $badges;
+        return $badges === [] ? [['text' => 'No watch marks can move', 'tone' => BadgeTone::Neutral]] : $badges;
     }
 
     /** The words of a result, with the tone of its badge. */
@@ -261,87 +275,13 @@ final readonly class OrderPreview
         };
     }
 
-    /** The accounts with a mark on a file, such as "Robin, Sam". */
-    public function accountsOn(PlannedEpisode $episode): string
-    {
-        return $this->marks === null ? '' : implode(', ', array_map(
-            fn(int|string $id): string => $this->marks->names[$id] ?? '',
-            array_keys($this->marks->on($episode->now->remoteId)),
-        ));
-    }
-
-    /** What the change does to a file's marks in one line, '' where they stay. */
-    public function markNote(PlannedEpisode $episode): string
-    {
-        return implode('. ', $this->markNotes($episode));
-    }
-
-    /**
-     * What the change does to a file's marks, each as a short badge of the Watch History column,
-     * such as "Joins the mark of S01E14". None where they stay.
-     *
-     * @return list<string>
-     */
-    public function markNotes(PlannedEpisode $episode): array
-    {
-        if ($this->marks === null || $this->plan === null) {
-            return [];
-        }
-        if ($this->movesUntilRefresh($episode)) {
-            $to = $this->holderOf($episode);
-
-            return ['Moves ' . ($to === '' ? '' : 'to ' . $to . ' ') . 'until the refresh'];
-        }
-        if (!$this->marks->mixOn($episode)) {
-            return [];
-        }
-        $own = $episode->now->remoteId;
-        $joining = array_values(array_filter($episode->origins, fn(string $id): bool => $id !== $own && $this->marks->on($id) !== []));
-        $notes = [];
-        if (!in_array($own, $episode->origins, true) && $this->marks->on($own) !== []) {
-            $to = array_find($this->plan->all(), static fn(PlannedEpisode $other): bool => in_array($own, $other->origins, true));
-            $notes[] = $to === null ? 'Moves to another file' : 'Moves to ' . $to->now->code();
-        }
-        if ($joining !== []) {
-            $codes = array_map(fn(string $id): string => $this->codeOf($id), $joining);
-            $notes[] = 'Joins the ' . CountFormatter::noun(count($codes), 'mark', 'marks') . ' of ' . ListWords::joined($codes);
-        }
-
-        return $notes;
-    }
-
-    /** @return list<string> the accounts whose marks cannot be put back */
-    public function unread(): array
-    {
-        return $this->marks === null ? [] : array_map(static fn(UnreadWatchAccount $account): string => $account->name, $this->marks->unread);
-    }
-
-    /** Whether the file is in another library than the one the order is set through, and has a mark Plex moves until it refreshes there. */
+    /** Whether the file is in another library than the one the order is set through, and a mark on it would move until Plex refreshes the series there. */
     private function movesUntilRefresh(PlannedEpisode $episode): bool
     {
-        if ($this->plan === null || $this->marks === null || count($this->plan->shows) < 2 || !$episode->now->matched() || !$episode->changes()) {
+        if ($this->plan === null || count($this->plan->shows) < 2 || !$episode->now->matched() || !$episode->changes()) {
             return false;
         }
-        $first = array_any($this->plan->of(), static fn(PlannedEpisode $of): bool => $of->now->remoteId === $episode->now->remoteId);
 
-        return !$first && $this->marks->on($episode->now->remoteId) !== [];
-    }
-
-    /** The number of the file that shows the episode this one becomes, in its own library. */
-    private function holderOf(PlannedEpisode $episode): string
-    {
-        $guid = $episode->then->guid ?? '';
-        foreach ($this->plan->episodes ?? [] as $library) {
-            if (array_any($library, static fn(PlannedEpisode $of): bool => $of->now->remoteId === $episode->now->remoteId)) {
-                return array_find($library, static fn(PlannedEpisode $of): bool => $of->now->guid === $guid)?->now->code() ?? '';
-            }
-        }
-
-        return '';
-    }
-
-    private function codeOf(string $remoteId): string
-    {
-        return array_find($this->plan === null ? [] : $this->plan->all(), static fn(PlannedEpisode $of): bool => $of->now->remoteId === $remoteId)?->now->code() ?? '';
+        return !array_any($this->plan->of(), static fn(PlannedEpisode $of): bool => $of->now->remoteId === $episode->now->remoteId);
     }
 }

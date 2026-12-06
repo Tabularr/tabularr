@@ -94,6 +94,17 @@ final readonly class ServerShow
         return array_find($this->orders, static fn(ShowOrder $order): bool => $order->id === $orderId)->name ?? $orderId;
     }
 
+    /**
+     * Whether the server marks the order the show is in as one it no longer offers: the order
+     * given, or its own or its library's when none is given.
+     */
+    public function stoppedOffering(?string $orderId = null): bool
+    {
+        $id = $this->effectiveOrderId($orderId);
+
+        return array_find($this->orders, static fn(ShowOrder $order): bool => $order->id === $id)->stopped ?? false;
+    }
+
     /** The order as a person reads it, such as "The library's, TheTVDB (Aired)". */
     public function orderText(string $orderId): string
     {

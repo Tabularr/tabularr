@@ -35,7 +35,7 @@ Read this header, then the sections the table below names for what your change t
 | The scan | [A library scan fills what it finds](#a-library-scan-fills-what-it-finds--refreshes-belong-to-scan--update), [Media identity](#media-identity-is-durable--never-auto-delete-it) |
 | A file on disk | [Moving a media file](#moving-a-media-file--filetransfer-owns-every-byte), [Paths](#paths--pathnormalizer-is-the-single-normalizer) |
 | A view, a partial, or JS | [Frontend](#frontend-htmx-and-mercure-first), [A native title](#a-native-title-is-only-for-a-clipped-value-set-through-one-helper), [Prose — text the user reads](#prose--text-the-user-reads), [A confirm that destroys data](#a-confirm-that-destroys-data), [Displaying dates & times](#displaying-dates--times--dateformatter-is-the-single-authority), [Mercure](#mercure-real-time-push) |
-| A controller or the API | [HTMX/API Error Responses](#htmxapi-error-responses-must-be-logged), [External triggers](#external-triggers-use-the-http-api--never-a-cross-user-cli-shell-out), [The public API](#the-public-api--apiv1-is-a-contract) |
+| A controller or the API | [HTMX/API Error Responses](#htmxapi-error-responses-must-be-logged), [Expensive reads](#expensive-reads), [External triggers](#external-triggers-use-the-http-api--never-a-cross-user-cli-shell-out), [The public API](#the-public-api--apiv1-is-a-contract) |
 | A spawned process or a platform branch | [Commands are argv lists](#commands-are-argv-lists--never-escapeshellarg), [The process environment](#the-process-environment), [The host platform](#the-host-platform) |
 | A long-lived service | [Caching](#caching--cross-worker-invalidation-appcorecache), [Dependency Injection](#dependency-injection-php-di), [Layers](#layers), [Logging](#logging), [Time measurement](#time-measurement) |
 | A test | [Testing](#testing) |
@@ -92,6 +92,7 @@ These rules hold for every change.
 - [Displaying counts](#displaying-counts)
 - [Mercure (Real-Time Push)](#mercure-real-time-push)
 - [HTMX/API Error Responses Must Be Logged](#htmxapi-error-responses-must-be-logged)
+- [Expensive reads](#expensive-reads)
 - [Naming & Structure](#naming--structure)
   - [Folder boundaries](#folder-boundaries)
   - [Layers](#layers)
@@ -1150,6 +1151,37 @@ with `ReaderMessage::of()` and keeps it with `->withCause()`, so the log has the
 
 Enforced: `ErrorPayloadMustBeLoggedRule`, which is position-based, so treat a placeholder log
 as a violation in review, `RefusedInputMustLogAtNoticeRule`, and `ReaderMessageMustBeUsedRule`.
+
+---
+
+## Expensive reads
+
+A read that asks a media server or a metadata provider once for each account, or once for each
+season, episode, or item, is an expensive operation, because its requests add up with the size of
+the library and the number of people on the server. The Set Episode Order in Plex preview of one
+series once read it once for each of the server's 64 accounts, one request after another, and
+took 24.7 seconds, while every other page waited for a web worker. Such a read follows these
+rules.
+
+1. It is never made on a page load, a partial a page draws by itself, or a preview, which is
+   what a person reads before deciding. A preview says what can happen from what Tabularr
+   already holds or reads in a few requests, such as the files whose marks would move if an
+   account had watched them.
+2. It runs in a job, or in the action a person starts that needs it, such as Set Order, which
+   reads the accounts' watch history when it saves it.
+3. Its requests go a few at a time, never one after another and never all at once. The number
+   in flight is a constant in `SettingsRegistry`, such as `PLEX_WATCH_ACCOUNTS_AT_ONCE`, within
+   what the service allows, and `HttpClient::getEach()` takes it as its window.
+4. Its steps are timed with `MonotonicClock` and written to the debug log, so a slow read on a
+   person's server says where the time went.
+5. A read that can take longer than a few seconds runs in a job that reports its progress over
+   Mercure rather than holding a web worker, because a worker held by one person's wait is a
+   worker every other page waits for.
+
+`RequestsReadNoAccountOneByOneTest` refuses a class a web request reaches that takes a reader of
+every account's watch history, such as `MediaServerWatchHistories` or `WatchHistorySaver`, or that
+asks one for an account's marks, and names the few classes it allows with the reason each reads
+no account's marks.
 
 ---
 

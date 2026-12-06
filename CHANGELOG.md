@@ -204,6 +204,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — The Set Episode Order in Plex and Pin to TVDB dialogs read a series without
+  reading anyone's watch history.** The preview read the series once for every account on the
+  server, one account after another, which took 24.7 seconds on a server with 64 accounts while
+  other pages waited. The dialog now reads no account, so it has no Watch History column and no list
+  of accounts, and Watch History Mixes and the badges count the files whose marks would mix or move
+  if someone had watched them. Preserve Watch History for This Series still saves the watch history
+  and puts it back, and Set Order reads the accounts when it saves them, four at a time. Pin to TVDB
+  saves no watch history for a series in one library, because a pin moves no episode. The seasons of
+  an order are read from Plex's metadata service four at a time too.
+- **UI — The waiting line of Set Episode Order in Plex says when a long series takes a while.** After
+  four seconds of reading, it adds "Tabularr is still reading the series from Plex. A series with
+  many episodes takes longer to read."
 - **UI — Edit on TMDB and Edit on TVDB are quieter on Metadata Matches.** The button after a
   candidate's title and in the last column of the table of differences is in the muted text color
   until you point at it or move to it with the keyboard, when it takes the normal text color, so
@@ -1176,6 +1188,14 @@ All notable changes to this project are documented here. The format follows
   the backup folder, so the folder held both the plain copy and its archive, listed twice. Only a
   copy already in the backup folder is compressed now.
 
+- **UI — Set Episode Order in Plex names an order Plex no longer offers the same way in every
+  column.** On a Plex signed in to plex.tv, Order Now showed Plex's name "Deprecated - TheTVDB
+  (Aired)" while the New Order menu said "TheTVDB (Aired)". Both now say "TheTVDB (Aired)", and a
+  note under Order Now says "Plex stopped offering it".
+- **UI — Every row of Set Episode Order in Plex for several series keeps one height.** A long reason
+  why a series cannot be set, such as that Plex holds it as the same show as a series in another
+  library, wrapped to three lines and made its row taller than the others. It is cut after two lines
+  now, and pointing at it shows the whole reason. A long series name was already cut on one line.
 - **Backup — Create Export finishes on a database whose API tokens already read redacted.** On
   such a database, such as a copy made for checking, the export failed with *The database reported
   an error*, because the pass that removes stored secrets from text gave every token one value.

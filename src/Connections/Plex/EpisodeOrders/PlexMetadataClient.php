@@ -37,9 +37,44 @@ class PlexMetadataClient
      */
     public function children(#[\SensitiveParameter] string $token, string $clientId, string $metadataId, string $orderId): Result
     {
+        return $this->rest($token, $clientId, $metadataId, $orderId, $this->page($token, $clientId, $metadataId, $orderId, 0));
+    }
+
+    /**
+     * The children of several shows or seasons in one order, by the caller's keys. The first page
+     * of each is asked {@see SettingsRegistry::PLEX_METADATA_SERVICE_AT_ONCE} at a time, because a
+     * series with forty seasons asked one season after another waits for forty round trips to
+     * plex.tv, and a list longer than a page reads its other pages after. One that fails is a
+     * failure of its own, and the others are read all the same.
+     *
+     * @param array<int, string> $metadataIds
+     * @return array<int, Result<list<array<array-key, mixed>>>> Same keys as `$metadataIds`.
+     */
+    public function childrenOfEach(#[\SensitiveParameter] string $token, string $clientId, array $metadataIds, string $orderId): array
+    {
+        $requests = array_map(static fn(string $metadataId): array => ['url' => self::url($metadataId, $orderId, 0), 'headers' => self::headers($token, $clientId)], $metadataIds);
+        $answers = $requests === [] ? [] : $this->httpClient->getEach($requests, self::options(), SettingsRegistry::PLEX_METADATA_SERVICE_AT_ONCE);
         $children = [];
-        do {
-            $page = $this->page($token, $clientId, $metadataId, $orderId, count($children));
+        foreach ($metadataIds as $key => $metadataId) {
+            $answer = $answers[$key] ?? null;
+            $first = $answer === null ? self::failure('Plex\'s metadata service could not be reached.') : self::pageOf($answer);
+            $children[$key] = $this->rest($token, $clientId, $metadataId, $orderId, $first);
+        }
+
+        return $children;
+    }
+
+    /**
+     * Every page of a list from its first page, which was asked already.
+     *
+     * @param Result<array{list<array<array-key, mixed>>, int|null}> $first
+     * @return Result<list<array<array-key, mixed>>>
+     */
+    private function rest(#[\SensitiveParameter] string $token, string $clientId, string $metadataId, string $orderId, Result $first): Result
+    {
+        $children = [];
+        $page = $first;
+        while (true) {
             if ($page->isFailure()) {
                 return $page;
             }
@@ -48,37 +83,66 @@ class PlexMetadataClient
             if ($rows === [] && $total !== null && count($children) < $total) {
                 return self::failure('Plex\'s metadata service stopped in the middle of a list.');
             }
-        } while (PlexApiClient::hasMore($total, count($children), count($rows), SettingsRegistry::PLEX_METADATA_SERVICE_PAGE_SIZE));
-
-        return Result::successWithArray($children, '', LogLevel::Debug);
+            if (!PlexApiClient::hasMore($total, count($children), count($rows), SettingsRegistry::PLEX_METADATA_SERVICE_PAGE_SIZE)) {
+                return Result::successWithArray($children, '', LogLevel::Debug);
+            }
+            $page = $this->page($token, $clientId, $metadataId, $orderId, count($children));
+        }
     }
 
     /** @return Result<array{list<array<array-key, mixed>>, int|null}> the rows and how many there are in all, null when the service sent no count */
     private function page(#[\SensitiveParameter] string $token, string $clientId, string $metadataId, string $orderId, int $start): Result
     {
-        $url = self::HOST . '/library/metadata/' . rawurlencode($metadataId) . '/children?' . http_build_query([
-            'episodeOrder'           => $orderId,
-            'includeGuids'           => 1,
-            'X-Plex-Container-Start' => $start,
-            'X-Plex-Container-Size'  => SettingsRegistry::PLEX_METADATA_SERVICE_PAGE_SIZE,
-        ]);
+        $url = self::url($metadataId, $orderId, $start);
         try {
-            $response = $this->httpClient->get($url, [
-                'Accept: application/json',
-                'X-Plex-Token: ' . $token,
-                'X-Plex-Product: ' . AppVersion::NAME,
-                'X-Plex-Version: ' . AppVersion::VERSION,
-                'X-Plex-Client-Identifier: ' . $clientId,
-            ], [
-                'connect_timeout' => SettingsRegistry::PLEX_API_CONNECT_TIMEOUT_SECONDS,
-                'timeout'         => SettingsRegistry::PLEX_API_FETCH_TIMEOUT_SECONDS,
-            ]);
+            $response = $this->httpClient->get($url, self::headers($token, $clientId), self::options());
         } catch (Throwable $e) {
             return Result::dependencyFailure(
                 'Plex\'s metadata service could not be asked: ' . UrlRedactor::redactHttpMessage($e->getMessage(), $url, ['X-Plex-Token: ' . $token]),
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }
+
+        return self::pageOf($response);
+    }
+
+    private static function url(string $metadataId, string $orderId, int $start): string
+    {
+        return self::HOST . '/library/metadata/' . rawurlencode($metadataId) . '/children?' . http_build_query([
+            'episodeOrder'           => $orderId,
+            'includeGuids'           => 1,
+            'X-Plex-Container-Start' => $start,
+            'X-Plex-Container-Size'  => SettingsRegistry::PLEX_METADATA_SERVICE_PAGE_SIZE,
+        ]);
+    }
+
+    /** @return list<string> */
+    private static function headers(#[\SensitiveParameter] string $token, string $clientId): array
+    {
+        return [
+            'Accept: application/json',
+            'X-Plex-Token: ' . $token,
+            'X-Plex-Product: ' . AppVersion::NAME,
+            'X-Plex-Version: ' . AppVersion::VERSION,
+            'X-Plex-Client-Identifier: ' . $clientId,
+        ];
+    }
+
+    /** @return array{connect_timeout: int, timeout: int} */
+    private static function options(): array
+    {
+        return [
+            'connect_timeout' => SettingsRegistry::PLEX_API_CONNECT_TIMEOUT_SECONDS,
+            'timeout'         => SettingsRegistry::PLEX_API_FETCH_TIMEOUT_SECONDS,
+        ];
+    }
+
+    /**
+     * @param array{status: int, body: string} $response
+     * @return Result<array{list<array<array-key, mixed>>, int|null}>
+     */
+    private static function pageOf(array $response): Result
+    {
         if ($response['status'] === 0) {
             return self::failure('Plex\'s metadata service could not be reached.');
         }

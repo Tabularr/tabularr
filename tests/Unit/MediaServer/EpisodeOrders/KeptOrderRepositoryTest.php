@@ -41,7 +41,6 @@ final class KeptOrderRepositoryTest extends LibraryMutationDatabaseTest
         self::assertSame([7], array_keys($state));
         self::assertSame(['900', '901'], $state[7]->remoteIds);
         self::assertSame($this->read(1_000)->fingerprint(), $state[7]->fingerprint);
-        self::assertSame('a,b', $state[7]->accounts);
     }
 
     public function testANewReadReplacesTheSummariesAndTheSameReadKeepsThem(): void
@@ -108,7 +107,7 @@ final class KeptOrderRepositoryTest extends LibraryMutationDatabaseTest
         $alternate = new ServerShow('900', 'plex://show/abc', 'Ranma', 1989, '12', 'Anime Dual', '', [new ShowOrder('tmdbAiring', 'The Movie Database'), new ShowOrder('tvdbAiring', 'Deprecated - TheTVDB (Aired)')], 'tvdbAiring', null, 161, 'a');
         $tmdb = new ServerShow('901', 'plex://show/abc', 'Ranma', 1989, '13', 'Anime', '', [new ShowOrder('tmdbAiring', 'The Movie Database')], 'tmdbAiring', null, 161, 'b');
 
-        $this->repository()->keep(2, 7, new KeptOrderRead('server-a', 1_000, [$alternate, $tmdb], [], null, 'a'))->getValue();
+        $this->repository()->keep(2, 7, new KeptOrderRead('server-a', 1_000, [$alternate, $tmdb], []))->getValue();
 
         $stored = [];
         $rows = $this->db->query('SELECT connection_id, remote_library_id, episode_order FROM mediaserver_libraries ORDER BY connection_id, remote_library_id');
@@ -122,7 +121,7 @@ final class KeptOrderRepositoryTest extends LibraryMutationDatabaseTest
     {
         $show = static fn(string $id): ServerShow => new ServerShow($id, 'plex://show/abc', 'Some Show', 2019, '1', 'Anime', '', [], 'tmdbAiring', null, 4, 'print-' . $id);
 
-        return new KeptOrderRead('server-a', $at, [$show('900'), $show('901')], ['900' => [new ServerEpisode('5101', 1, 1, 'plex://a', 'One', paths: ['/data/a.mkv'])]], null, 'a,b');
+        return new KeptOrderRead('server-a', $at, [$show('900'), $show('901')], ['900' => [new ServerEpisode('5101', 1, 1, 'plex://a', 'One', paths: ['/data/a.mkv'])]]);
     }
 
     private function repository(): KeptOrderRepository

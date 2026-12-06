@@ -86,7 +86,7 @@ final class StandInServicesHttpClient extends HttpClient
         return $out;
     }
 
-    public function getEach(#[\SensitiveParameter] array $requests, array $options = []): array
+    public function getEach(#[\SensitiveParameter] array $requests, array $options = [], int $window = 0): array
     {
         $out = [];
         foreach ($requests as $key => $request) {

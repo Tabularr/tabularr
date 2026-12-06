@@ -9,6 +9,7 @@ use App\Connections\Plex\EpisodeOrders\PlexMetadataClient;
 use App\Connections\Plex\EpisodeOrders\PlexShowOrders;
 use App\Core\Http\HttpClient;
 use App\Core\Models\Result;
+use App\Core\Utils\Cast;
 use App\MediaServer\EpisodeOrders\MediaServerShowOrdersRegistry;
 use App\MediaServer\EpisodeOrders\OrderServerFactory;
 use App\MediaServer\EpisodeOrders\OrderWish;
@@ -97,13 +98,15 @@ final class SetEpisodeOrderOpenRequestsTest extends EpisodeOrderDatabaseTest
     protected function orderServers(): OrderServerFactory
     {
         $http = self::createStub(HttpClient::class);
-        $http->method('get')->willReturnCallback(function (string $url): array {
+        $get = function (string $url): array {
             $parts = parse_url($url);
             $host = ($parts['host'] ?? '') . (isset($parts['port']) ? ':' . $parts['port'] : '');
             $this->requests[] = $host . ' ' . ($parts['path'] ?? '');
 
             return $this->answer($host, $parts['path'] ?? '', (string) ($parts['query'] ?? ''));
-        });
+        };
+        $http->method('get')->willReturnCallback($get);
+        $http->method('getEach')->willReturnCallback(static fn(array $requests): array => array_map(static fn(mixed $request): array => $get(Cast::toString(Cast::toStringKeyedArray($request)['url'] ?? '')), $requests));
         $plex = new PlexShowOrders(new PlexApiClient(new SpyLogger(), $http), new PlexMetadataClient($http));
 
         return new OrderServerFactory(new MediaServerShowOrdersRegistry(['plex' => $plex]), StubConnectionRegistry::of([$this->connection()]));

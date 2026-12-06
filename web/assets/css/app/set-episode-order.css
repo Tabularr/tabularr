@@ -82,6 +82,15 @@
     -webkit-line-clamp: 2;
 }
 
+/* Under the order a series is in, that Plex no longer offers it, which Plex itself writes into
+   the order's name. */
+.so-now__note {
+    display: block;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    line-height: 1.3;
+}
+
 /* An order's name in step two breaks only before its parenthesis, so "The Movie Database" stands
    over "(Production Seasons)" where the whole does not fit. */
 .so-order {
@@ -135,31 +144,6 @@
     flex-wrap: wrap;
     gap: var(--space-2) var(--space-6);
     align-items: baseline;
-}
-
-/* A mix comes first as a badge and the accounts after it on the same line, cut where they do not
-   fit, so every row is one line tall. */
-.so-watch {
-    min-width: 190px;
-    font-size: var(--text-caption);
-}
-
-.so-watch__line {
-    display: flex;
-    gap: var(--space-3);
-    align-items: center;
-    min-width: 0;
-}
-
-.so-watch__line > .badge {
-    flex: none;
-}
-
-.so-watch__names {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .so-name {
@@ -265,6 +249,16 @@
 
     .so-series > tbody > tr > td > select {
         width: 100%;
+    }
+
+    /* The reason a series cannot be set is cut to two lines, which the row's 50 pixels hold, and
+       its badge carries the whole reason on hover. */
+    .so-series .so-result__text {
+        display: -webkit-box;
+        overflow: hidden;
+        white-space: normal;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
     }
 
     /* Episodes holds one line, the count of files that are not right and of how many, so a badge
@@ -392,18 +386,10 @@
         width: 8.5rem;
     }
 
-    .so-episodes__watch {
-        width: 15rem;
-    }
-
     .so-episodes > tbody > tr > td {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-    }
-
-    .so-episodes .so-watch {
-        min-width: 0;
     }
 }
 
@@ -534,12 +520,24 @@
 /* The words sit on a surface of their own, so the dimmed labels under them do not show through. */
 .so-loading__note {
     display: inline-flex;
-    gap: var(--space-4);
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
     align-items: center;
+    justify-content: center;
+    max-width: 36rem;
     padding: var(--space-3) var(--space-6);
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     background: var(--bg-surface);
+}
+
+/* The second line a waiting line gains when a read of Plex goes on for a few seconds. It takes a
+   line of its own under the spinner and the first line, in a flex row or a paragraph alike. */
+.so-still-reading {
+    display: block;
+    flex-basis: 100%;
+    color: var(--text-muted);
+    text-align: center;
 }
 
 tbody.so-busy > tr {

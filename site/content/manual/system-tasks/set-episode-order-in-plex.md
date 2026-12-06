@@ -42,15 +42,15 @@ It sets the episode order of a series on your Plex server, like "Episode orderin
 
 <!-- task:summary 79e7bc1a -->
 
-1. The dialog reads the series from Plex, with the orders Plex offers for it at that moment, under Plex's own names. Tabularr keeps what it read, so the next time you open the dialog it shows the series at once, as [What the dialog keeps](#what-the-dialog-keeps) explains.
+1. The dialog reads the series from Plex, with the orders Plex offers for it at that moment, under Plex's own names. Plex adds "Deprecated" to the name of an order it no longer offers, and the dialog leaves the word out and says "Plex stopped offering it" under *Order Now* instead, so an order has one name in every column. While the dialog reads, it says so, and after a few seconds it adds that a series with many episodes takes longer to read. Tabularr keeps what it read, so the next time you open the dialog it shows the series at once, as [What the dialog keeps](#what-the-dialog-keeps) explains.
 2. It asks Plex's metadata service which episode the chosen order puts at each file's number, and lists every file before and after. With several series the dialog shows twenty at a time and reads only the page you see, five series in each request, one request after another. A series whose read gets no answer, such as when the connection to Tabularr drops for a moment, says "Tabularr could not read this series." in its row, the reading goes on with the next series, and the dialog says at the end how many series it could not read. Such a series is still set to the order you choose, because the task reads it again when it runs.
-3. With *Preserve Watch History for This Series* checked, the task saves what every account has watched of each series whose change can move watch marks, in a single save. A series whose episodes all keep their season is not saved.
+3. With *Preserve Watch History for This Series* checked, the task saves what every account has watched of each series whose change can move watch marks, in a single save, and reads the accounts a few at a time. A series whose episodes all keep their season is not saved, and neither is a series *Pin to TVDB* sets in a single library, because a pin moves no episode.
 4. It reads each series again, and when the run saves several, the watch history of each one it saved too, so a mark set since the start goes to the right episode. If the watch history cannot be read then, the series is left out. It sets the order and waits until Plex shows it.
 5. It compares every account with the save and puts back what the change moved.
 
 ### What the dialog keeps
 
-Reading a series asks Plex's server, Plex's metadata service, and plex.tv up to twenty questions, so Tabularr keeps what it read of each series, and the dialog shows a kept series at once, with when it was read under its name, such as "Read 2 hours ago". When the dialog opens, Tabularr asks your Plex server in one request whether the series on the page you see changed, and reads again only those that did. A series read more than a week ago shows *Out of Date*, and *Read Again from Plex* reads the series on the page you see again.
+Reading a series asks Plex's server and Plex's metadata service up to twenty questions, a few at a time, so Tabularr keeps what it read of each series, and the dialog shows a kept series at once, with when it was read under its name, such as "Read 2 hours ago". When the dialog opens, Tabularr asks your Plex server in one request whether the series on the page you see changed, and reads again only those that did. A series read more than a week ago shows *Out of Date*, and *Read Again from Plex* reads the series on the page you see again.
 
 *Look for New Orders* fetches the orders of each checked series on the page you see from TMDB again, and asks Plex to refresh the series, which is when Plex adds an order that TMDB offers. Plex takes a few seconds for each series, so an order it adds shows when you press *Read Again from Plex* or open the dialog again. Asking Plex for the refresh needs *Allow Setting Episode Orders* on the Plex connection, and when Plex doesn't take the request, the dialog says so with the reason Plex gave.
 
@@ -75,7 +75,7 @@ Often you don't. An order that keeps every episode in its season leaves watch hi
 
 Two kinds of change can move watch history, and for them the dialog offers *Preserve Watch History for This Series*, checked.
 
-- An episode changes season. Plex changes a series one season at a time, so an episode that moves to another season can take a place that an episode of a later season still holds, and the marks of both end up on one file. On a series where many episodes change season, this can mix the marks of one file in six, and setting the order back does not undo it. *Watch History Mixes* in the dialog names those files and the accounts before anything changes.
+- An episode changes season. Plex changes a series one season at a time, so an episode that moves to another season can take a place that an episode of a later season still holds, and the marks of both end up on one file. On a series where many episodes change season, this can mix the marks of one file in six, and setting the order back does not undo it. *Watch History Mixes* in the dialog names those files before anything changes, which are the files whose marks would mix if someone had watched them. The dialog reads nobody's watch history, because reading every account takes a long time on a server that many people use, and *Set Order* reads it when it saves it.
 - The series is in two libraries, such as an HD and a 4K library. Plex keeps one order for the series on the whole server, so the second library shows the marks on the wrong episodes until Plex refreshes the series there, as [A series in two libraries](#a-series-in-two-libraries) explains.
 
 A save holds, for each file of the series and each account, the watched mark, the play count, the resume position, and the rating. It keeps them by the file and not by the order, so after the change Tabularr compares every file with the save and puts back only what moved. Anything someone played or rated since the save stays. The save is listed on {page:Settings.Backups}, and [Restore Watch History](restore-watch-history.md) can use it later.
@@ -142,7 +142,7 @@ Plex adds them when it refreshes a series. When Plex lists no TMDB order for a s
 
 ### Accounts that cannot be put back
 
-The dialog names each account whose marks can be neither saved nor restored, such as a friend who has not accepted the invitation yet. An order change moves their marks all the same.
+When the order is set, the task names each account whose marks can be neither saved nor restored, such as a friend who has not accepted the invitation yet. An order change moves their marks all the same.
 
 ### Plex no longer gets new data from TVDB
 
