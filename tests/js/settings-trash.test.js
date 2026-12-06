@@ -140,7 +140,7 @@ describe("settings-trash restore feedback", () => {
         table = selectionPage([3, 4]);
         table.querySelector('[data-trash-select="file:3"]').click();
         expect(document.getElementById("trash-selection-count").textContent).toBe("3 files selected");
-        await vi.waitFor(() => expect(document.getElementById("trash-empty-total").textContent).toBe("4 files · 4.00 KB"));
+        await vi.waitFor(() => expect(document.getElementById("trash-empty-total").textContent).toBe("4 files, 4.00 KB"));
         expect(document.getElementById("trash-empty").textContent).toBe("Delete Selected");
         const {confirmDialog} = await import("app/confirm");
         confirmDialog.mockResolvedValue(false);
@@ -162,7 +162,7 @@ describe("settings-trash restore feedback", () => {
         search.value = "Show";
         search.dispatchEvent(new Event("input", {bubbles: true}));
         expect(table.querySelector('[data-trash-select="file:1"]').checked).toBe(false);
-        await vi.waitFor(() => expect(document.getElementById("trash-empty-total").textContent).toBe("4 files · 4.00 KB"));
+        await vi.waitFor(() => expect(document.getElementById("trash-empty-total").textContent).toBe("4 files, 4.00 KB"));
         expect(document.getElementById("trash-empty").textContent).toBe("Delete Matches");
         table.querySelector('[data-trash-select="file:2"]').click();
         const {getCombobox} = await import("app/combobox");
@@ -191,7 +191,7 @@ describe("settings-trash restore feedback", () => {
     });
 
     it("shows the count and size beside the unfiltered action after counting", async () => {
-        await vi.waitFor(() => expect(document.getElementById("trash-empty-total").textContent).toBe("4 files · 4.00 KB"));
+        await vi.waitFor(() => expect(document.getElementById("trash-empty-total").textContent).toBe("4 files, 4.00 KB"));
         expect(document.getElementById("trash-empty").textContent).toBe("Empty Trash");
         expect(document.getElementById("trash-empty-total").dataset.tooltip).toBe("The count includes copies that may be skipped. Size excludes backups without recorded sizes.");
     });
@@ -393,7 +393,7 @@ describe("settings-trash restore feedback", () => {
         search.dispatchEvent(new Event("change", {bubbles: true}));
         await vi.waitFor(() => expect(button.disabled).toBe(false));
         expect(button.textContent).toBe("Delete Matches");
-        expect(document.getElementById("trash-empty-total").textContent).toBe("4 files · 4.00 KB");
+        expect(document.getElementById("trash-empty-total").textContent).toBe("4 files, 4.00 KB");
     });
 
     it("stays disabled when no files match and enables when matches return", async () => {

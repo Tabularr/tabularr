@@ -392,7 +392,7 @@ final class TitleTagPageControllerTest extends TestCase
         $html = $response->getBody();
         self::assertStringContainsString('id="ttag-apps"', $html);
         self::assertStringContainsString('id="ttag-nav"', $html);
-        self::assertStringContainsString('id="ttag-header-sub" class="settings-header-sub">2 tags · no connection looking for new tags', $html);
+        self::assertStringContainsString('id="ttag-header-sub" class="settings-header-sub">2 tags, and no connection looks for new tags', $html);
         self::assertMatchesRegularExpression('/class="section-nav-item ttag-nav-item is-off is-active"[^>]*data-view="app:2" aria-current="page"/', $html);
         self::assertSame(1, preg_match_all('/ is-active"/', $html));
         self::assertStringContainsString('id="ttag-pane" class="ttag-pane" data-view="app:2"', $html);
@@ -686,7 +686,7 @@ final class TitleTagPageControllerTest extends TestCase
         $pane = $this->controller->view(new Request('GET', '/partials/tags/view', ['view' => 'group:1']))->getBody();
 
         self::assertStringContainsString(
-            '<p class="ttag-pane-sub">1 tag · new tags whose name starts with <code class="code-token">-</code> join this group</p>',
+            '<p class="ttag-pane-sub">1 tag, and new tags whose name starts with <code class="code-token">-</code> join this group</p>',
             $pane,
         );
         self::assertStringContainsString('placeholder="Find a tag in this group"', $pane);

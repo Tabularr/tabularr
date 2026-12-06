@@ -6,6 +6,7 @@ use App\Web\Config\Icon;
 use App\Web\Help\HelpIndex;
 use App\Web\Help\HelpPage;
 use App\Web\Presenters\AppLink;
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -51,7 +52,7 @@ require __DIR__ . '/../../partials/settings/_shell.php';
         <h1><?= ViewEscape::escape($entry->title) ?></h1>
         <p class="help-page-lede"><?= ViewEscape::escape($entry->description) ?></p>
         <?php if ($meta !== []): ?>
-            <p class="help-page-meta"><?= ViewEscape::escape(implode(' · ', $meta)) ?></p>
+            <p class="help-page-meta"><span class="parts"><?= LineParts::html($meta) ?></span></p>
         <?php endif; ?>
     </header>
 

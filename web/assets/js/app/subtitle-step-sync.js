@@ -343,7 +343,7 @@ function retimePanel(panel) {
     const count = panel.querySelector("[data-sync-count]");
     if (count) {
         const cues = panel.querySelectorAll("[data-sync-cues] tbody tr").length;
-        count.textContent = `${countText(cues, "cue", "cues")}${removed > 0 ? ` · ${formatCount(removed)} removed` : ""}`;
+        count.textContent = `${countText(cues, "cue", "cues")}${removed > 0 ? `, ${formatCount(removed)} removed` : ""}`;
     }
     const root = panel.closest("#subtitle-manager");
     const video = videoText(panel, change);

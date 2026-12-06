@@ -219,7 +219,7 @@ final class LibraryGrowth
             $from = new \DateTimeImmutable($month . '-01 UTC');
             $busiest[] = [
                 'label' => $this->dates->calendarPeriod($from->getTimestamp(), 'month'),
-                'text'  => $this->measures->text('titles', $counts[0]) . ' · ' . ($this->formatBytes)($counts[2]),
+                'text'  => $this->measures->text('titles', $counts[0]) . ', ' . ($this->formatBytes)($counts[2]),
                 'href'  => LibraryStatsFilterLinks::href(LibraryStatsFilterLinks::addedRules(false, $from->getTimestamp(), $this->step($from, 'month', 1)->getTimestamp()), $this->libraryId),
             ];
         }

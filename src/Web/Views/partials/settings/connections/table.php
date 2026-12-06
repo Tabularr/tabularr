@@ -133,7 +133,7 @@ $followedNames = static fn(string $type, mixed $follows): array => array_values(
  * service, a metadata provider, or a subtitle manager binds to no path, so its count is empty.
  *
  * It named the library as well while a connection held paths from exactly one, so the
- * column said "1 path · German Movies" on one row and "2 paths" on the next. The count
+ * column said "1 path in German Movies" on one row and "2 paths" on the next. The count
  * is the number this column is for, and the Libraries page is where a path's library is.
  */
 $boundTo = static function (string $id, string $type) use ($boundPaths, $count, $roles): string {

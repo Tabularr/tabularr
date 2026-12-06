@@ -66,9 +66,9 @@ describe('the Staged files page', () => {
     });
 
     it('writes sizes as the server does', () => {
-        expect(sizeChange(1024 ** 3, 645 * 1024 ** 2)).toBe('1.00 GB → 645.00 MB · 63% · −379 MB');
-        expect(sizeChange(2 * 1024 ** 3, 1.86 * 1024 ** 3)).toBe('2.00 GB → 1.86 GB · 93% · −143 MB');
-        expect(sizeChange(2 * 1024 ** 3, 1024 ** 3)).toBe('2.00 GB → 1.00 GB · 50% · −1.00 GB');
+        expect(sizeChange(1024 ** 3, 645 * 1024 ** 2)).toBe('1.00 GB → 645.00 MB, 63%, −379 MB');
+        expect(sizeChange(2 * 1024 ** 3, 1.86 * 1024 ** 3)).toBe('2.00 GB → 1.86 GB, 93%, −143 MB');
+        expect(sizeChange(2 * 1024 ** 3, 1024 ** 3)).toBe('2.00 GB → 1.00 GB, 50%, −1.00 GB');
     });
 
     it('groups thousands in the bulk selection text', () => {
@@ -76,7 +76,7 @@ describe('the Staged files page', () => {
         installStagedFiles();
         selectAll();
         expect(document.querySelector('[data-bulk-size]').textContent)
-            .toBe('1,024.00 MB → 1.00 MB · 0% · −1,023 MB');
+            .toBe('1,024.00 MB → 1.00 MB, 0%, −1,023 MB');
     });
 
     it('asks for the first page of a task a pill names', () => {
@@ -142,7 +142,7 @@ describe('the Staged files page', () => {
         const bulk = document.querySelector('[data-staged-bulk]');
         expect(bulk.hidden).toBe(false);
         expect(bulk.querySelector('[data-bulk-count]').textContent).toBe('3 selected');
-        expect(bulk.querySelector('[data-bulk-size]').textContent).toBe('4.00 GB → 2.50 GB · 63% · −1.50 GB');
+        expect(bulk.querySelector('[data-bulk-size]').textContent).toBe('4.00 GB → 2.50 GB, 63%, −1.50 GB');
     });
 
     it('leaves a row an Accept run covers out of Select All', () => {

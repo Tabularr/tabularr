@@ -45,35 +45,35 @@ final class SkipsVideosTheConversionLeftTest extends TestCase
             ConvertAssToSrt::class,
             [TrackLeftReason::Styled, TrackLeftReason::Styled],
             '2 ASS subtitles are styled; Convert Styled ASS Tracks is off',
-            '2 ASS subtitles are styled; Convert Styled ASS Tracks is off (Styled: Track 2 · eng · ASS, Track 3 · eng · ASS)',
+            '2 ASS subtitles are styled; Convert Styled ASS Tracks is off (Styled: Track 2, eng, ASS, Track 3, eng, ASS)',
         ];
         yield 'a styled track outranks a clean one' => [
             ConvertAssToSrt::class,
             [TrackLeftReason::AlreadyClean, TrackLeftReason::Styled],
             '1 ASS subtitle is styled; Convert Styled ASS Tracks is off',
-            '1 ASS subtitle is styled; Convert Styled ASS Tracks is off (Styled: Track 3 · eng · ASS; Already clean: Track 2 · eng · SRT)',
+            '1 ASS subtitle is styled; Convert Styled ASS Tracks is off (Styled: Track 3, eng, ASS; Already clean: Track 2, eng, SRT)',
         ];
         yield 'a refused conversion outranks everything' => [
             ConvertAssToSrt::class,
             [TrackLeftReason::Styled, TrackLeftReason::ConversionFailed],
             '1 ASS subtitle could not be converted',
-            '1 ASS subtitle could not be converted (Could not convert: Track 3 · eng · ASS; Styled: Track 2 · eng · ASS)',
+            '1 ASS subtitle could not be converted (Could not convert: Track 3, eng, ASS; Styled: Track 2, eng, ASS)',
         ];
         yield 'two refused VTT tracks' => [
             ConvertVttToSrt::class,
             [TrackLeftReason::ConversionFailed, TrackLeftReason::ConversionFailed],
             '2 VTT subtitles could not be converted',
-            '2 VTT subtitles could not be converted (Could not convert: Track 2 · eng · ASS, Track 3 · eng · ASS)',
+            '2 VTT subtitles could not be converted (Could not convert: Track 2, eng, ASS, Track 3, eng, ASS)',
         ];
-        yield 'a track of ads' => [ConvertAssToSrt::class, [TrackLeftReason::EveryCueIsAnAd], '1 subtitle would lose every cue', '1 subtitle would lose every cue (Every cue scores as an ad: Track 2 · eng · ASS)'];
-        yield 'empty tracks' => [ConvertVttToSrt::class, [TrackLeftReason::Empty, TrackLeftReason::Empty], '2 subtitles are empty', '2 subtitles are empty (Empty: Track 2 · eng · ASS, Track 3 · eng · ASS)'];
-        yield 'clean tracks' => [ConvertAssToSrt::class, [TrackLeftReason::AlreadyClean], '1 subtitle is already clean', '1 subtitle is already clean (Already clean: Track 2 · eng · SRT)'];
-        yield 'tracks equal to the video' => [ConvertAssToSrt::class, [TrackLeftReason::SameAsVideo], '1 subtitle is the same as in the video', '1 subtitle is the same as in the video (Same as in the video: Track 2 · eng · ASS)'];
+        yield 'a track of ads' => [ConvertAssToSrt::class, [TrackLeftReason::EveryCueIsAnAd], '1 subtitle would lose every cue', '1 subtitle would lose every cue (Every cue scores as an ad: Track 2, eng, ASS)'];
+        yield 'empty tracks' => [ConvertVttToSrt::class, [TrackLeftReason::Empty, TrackLeftReason::Empty], '2 subtitles are empty', '2 subtitles are empty (Empty: Track 2, eng, ASS, Track 3, eng, ASS)'];
+        yield 'clean tracks' => [ConvertAssToSrt::class, [TrackLeftReason::AlreadyClean], '1 subtitle is already clean', '1 subtitle is already clean (Already clean: Track 2, eng, SRT)'];
+        yield 'tracks equal to the video' => [ConvertAssToSrt::class, [TrackLeftReason::SameAsVideo], '1 subtitle is the same as in the video', '1 subtitle is the same as in the video (Same as in the video: Track 2, eng, ASS)'];
         yield 'tracks outside the cleaning languages' => [
             ConvertVttToSrt::class,
             [TrackLeftReason::OutsideCleaningLanguages],
             '1 subtitle is outside Subtitle Languages to Clean',
-            '1 subtitle is outside Subtitle Languages to Clean (Outside Subtitle Languages to Clean: Track 2 · eng · ASS)',
+            '1 subtitle is outside Subtitle Languages to Clean (Outside Subtitle Languages to Clean: Track 2, eng, ASS)',
         ];
     }
 

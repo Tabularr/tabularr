@@ -94,7 +94,7 @@ $comboConfig = [
         'title'        => 'Filters',
         'checkmark'    => true,
         'neutralValue' => '__none__',
-        'buttonLabel'  => ['primary' => $primaryLabel, 'secondary' => implode(' · ', $sourceLabels)],
+        'buttonLabel'  => ['primary' => $primaryLabel, 'secondary' => implode(', ', $sourceLabels)],
         'separators'   => ['__none__'],
         'searchable'   => true,
         'searchAbove'  => 10,

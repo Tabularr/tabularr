@@ -41,7 +41,7 @@ final class TaskTriggerCatalogTest extends TestCase
             'Done.',
             new SystemTaskOutcome('Done.'),
         );
-        self::assertSame('Started automatically · Lidarr import', TaskHistorySearch::startedLabel('lidarr'));
+        self::assertSame('Started automatically by a Lidarr import', TaskHistorySearch::startedLabel('lidarr'));
     }
 
     #[DataProvider('catalogTriggers')]
@@ -87,11 +87,11 @@ final class TaskTriggerCatalogTest extends TestCase
     /** @return iterable<string, array{ConnectionRole, ?MediaKind, string, string}> */
     public static function catalogTriggers(): iterable
     {
-        yield 'movie manager' => [ConnectionRole::MediaManager, MediaKind::Movie, 'Done. Catalog Importer started this run after importing new files.', 'Started automatically · Catalog Importer import'];
-        yield 'series manager' => [ConnectionRole::MediaManager, MediaKind::Series, 'Done. Catalog Importer started this run after importing new files.', 'Started automatically · Catalog Importer import'];
-        yield 'music manager' => [ConnectionRole::MediaManager, MediaKind::Music, 'Done. Catalog Importer started this run after importing new music.', 'Started automatically · Catalog Importer import'];
-        yield 'manager without a library kind' => [ConnectionRole::MediaManager, null, 'Done. Catalog Importer started this run after importing new files.', 'Started automatically · Catalog Importer import'];
-        yield 'media server' => [ConnectionRole::MediaServer, null, 'Done.', 'Started · Fakeimporter'];
-        yield 'processing connection' => [ConnectionRole::Processing, null, 'Done.', 'Started · Fakeimporter'];
+        yield 'movie manager' => [ConnectionRole::MediaManager, MediaKind::Movie, 'Done. Catalog Importer started this run after importing new files.', 'Started automatically by a Catalog Importer import'];
+        yield 'series manager' => [ConnectionRole::MediaManager, MediaKind::Series, 'Done. Catalog Importer started this run after importing new files.', 'Started automatically by a Catalog Importer import'];
+        yield 'music manager' => [ConnectionRole::MediaManager, MediaKind::Music, 'Done. Catalog Importer started this run after importing new music.', 'Started automatically by a Catalog Importer import'];
+        yield 'manager without a library kind' => [ConnectionRole::MediaManager, null, 'Done. Catalog Importer started this run after importing new files.', 'Started automatically by a Catalog Importer import'];
+        yield 'media server' => [ConnectionRole::MediaServer, null, 'Done.', 'Started by Fakeimporter'];
+        yield 'processing connection' => [ConnectionRole::Processing, null, 'Done.', 'Started by Fakeimporter'];
     }
 }

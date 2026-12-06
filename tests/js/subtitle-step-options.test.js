@@ -245,13 +245,13 @@ describe('the run options of step 2', () => {
         expect(meta?.textContent).toBe('2 options');
         warning.checked = false;
         warning.dispatchEvent(new Event('change', {bubbles: true}));
-        expect(meta?.textContent).toBe('2 options · 1 changed');
+        expect(meta?.textContent).toBe('2 options, 1 changed');
         purge.checked = false;
         purge.dispatchEvent(new Event('change', {bubbles: true}));
-        expect(meta?.textContent).toBe('2 options · 2 changed');
+        expect(meta?.textContent).toBe('2 options, 2 changed');
         warning.checked = true;
         warning.dispatchEvent(new Event('change', {bubbles: true}));
-        expect(meta?.textContent).toBe('2 options · 1 changed');
+        expect(meta?.textContent).toBe('2 options, 1 changed');
     });
 
     it('leaves an option its switch folds away out of the More Options counts', () => {
@@ -269,7 +269,7 @@ describe('the run options of step 2', () => {
 
         warning.checked = false;
         warning.dispatchEvent(new Event('change', {bubbles: true}));
-        expect(meta?.textContent).toBe('2 options · 1 changed');
+        expect(meta?.textContent).toBe('2 options, 1 changed');
         ads.checked = false;
         ads.dispatchEvent(new Event('change', {bubbles: true}));
         expect(meta?.textContent).toBe('1 option');
@@ -292,7 +292,7 @@ describe('the run options of step 2', () => {
         script.textContent = JSON.stringify({...schema, values: {purge_threshold: 2}});
         paintOptions(root);
 
-        expect(root.querySelector('[data-more-meta]')?.textContent).toBe('1 option · 1 changed');
+        expect(root.querySelector('[data-more-meta]')?.textContent).toBe('1 option, 1 changed');
     });
 
     it('replaces the options with a preset\'s values', () => {

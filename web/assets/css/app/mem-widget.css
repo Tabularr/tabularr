@@ -153,33 +153,21 @@
 }
 
 /* A line of short facts under a section, such as peak, now and limit, or the
-   runtime versions. Dots separate the items rather than a table, because none of
-   them needs a row of its own and four one-word rows read as filler. */
+   runtime versions. The gap of a line of parts separates the items rather than a table,
+   because none of them needs a row of its own and four one-word rows read as filler. */
 .mem-meta {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2) var(--space-4);
+    gap: var(--space-2) var(--space-6);
     margin: var(--space-3) 0 0;
     font-size: var(--text-micro);
     line-height: 1.4;
     color: var(--text-muted);
 }
 
-.mem-meta > span + span::before {
-    content: "\00B7";
-    margin-right: var(--space-4);
-    color: var(--text-muted);
-}
-
-/* An item that takes the whole line. The item after it starts a new line and
-   carries no separator, because a dot at the start of a line punctuates nothing. */
+/* An item that takes the whole line, so the item after it starts a new line. */
 .mem-meta-line {
     flex-basis: 100%;
-}
-
-.mem-meta > .mem-meta-line + span::before {
-    content: none;
-    margin-right: 0;
 }
 
 .mem-runtime {

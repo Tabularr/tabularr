@@ -36,7 +36,7 @@ final class PresetWordsTest extends TestCase
     {
         $say = static fn(array $rule): string => PresetWords::of('filter', ['rules' => [$rule]], new LibraryVocabulary(true))['lines'][0]['text'];
 
-        self::assertSame('Title · Kind = “Movie”, “Series”', $say(['source' => 'title', 'field' => 'kind', 'operator' => 'eq', 'values' => ['movie', 'series']]));
+        self::assertSame('Title Kind = “Movie”, “Series”', $say(['source' => 'title', 'field' => 'kind', 'operator' => 'eq', 'values' => ['movie', 'series']]));
         self::assertStringEndsWith('= “Yes”', $say(['source' => 'mediamanager_file', 'field' => 'quality_cutoff_not_met', 'operator' => 'eq', 'values' => ['1']]));
         self::assertStringEndsWith('is not empty', $say(['source' => 'video', 'field' => 'hdr_format', 'operator' => 'is_not_null', 'values' => []]));
         self::assertStringEndsWith('“11”, “12”, 3 more', $say(['source' => 'release', 'field' => 'quality_name', 'operator' => 'contains', 'values' => array_map(strval(...), range(1, 15))]));
@@ -48,7 +48,7 @@ final class PresetWordsTest extends TestCase
         self::assertIsArray($config);
         self::assertIsArray($config['config']);
 
-        self::assertSame('File · File Size at least 50% below Calc: Title · Title Avg Size', PresetWords::of('filter', $config['config'], new LibraryVocabulary(true))['lines'][1]['text']);
+        self::assertSame('File Size at least 50% below Calc: Title Avg Size', PresetWords::of('filter', $config['config'], new LibraryVocabulary(true))['lines'][1]['text']);
     }
 
     public function testColumnsAreSaidInOrderWithTheirNamesAndPins(): void
@@ -59,20 +59,20 @@ final class PresetWordsTest extends TestCase
             ['key' => 'title.title', 'label' => '', 'enabled' => false],
         ], new LibraryVocabulary(true));
 
-        self::assertSame(['lead' => 'Shows 2 columns in this order:', 'lines' => [['text' => 'File · Filename, pinned', 'join' => ''], ['text' => 'Video · Format, named “Codec”', 'join' => '']]], $words);
+        self::assertSame(['lead' => 'Shows 2 columns in this order:', 'lines' => [['text' => 'File Filename, pinned', 'join' => ''], ['text' => 'Video Format, named “Codec”', 'join' => '']]], $words);
     }
 
     public function testAStyleSaysWhatItMarksAndHow(): void
     {
         $say = static fn(array $style): string => PresetWords::of('style', ['styles' => [$style + ['columns' => [['source' => 'title', 'field' => 'kind']], 'operator' => 'eq', 'values' => ['movie'], 'when' => [], 'decoration' => []]]], new LibraryVocabulary(true))['lines'][0]['text'];
 
-        self::assertSame('Title · Kind = “Movie”: blue text', $say(['decoration' => ['textColor' => 'style-blue']]));
-        self::assertSame('Title · Kind = “Movie”: black or white text', $say(['decoration' => ['textColor' => 'contrast']]));
-        self::assertSame('Title · Kind = “Movie”: solid red pill, #abc border, and gold (deeper) icon in place of the value', $say(['decoration' => ['fillColor' => 'style-red', 'borderColor' => '#abc', 'icon' => 'fa-star', 'iconColor' => 'accent2-icon', 'iconOnly' => true]]));
-        self::assertSame('Title · Kind = “Movie”: no mark, so later styles leave it plain', $say([]));
-        self::assertSame('Title · Kind, Title · Title, where the value = “Movie”: teal (accent) text', $say(['columns' => [['source' => 'title', 'field' => 'kind'], ['source' => 'title', 'field' => 'title']], 'decoration' => ['textColor' => 'accent']]));
-        self::assertSame('Title · Kind = “Movie”: amber (deeper) border', $say(['decoration' => ['borderColor' => 'warning-icon']]));
-        self::assertStringEndsWith('teal (accent) text. Only when Title · Kind = “Album”', $say(['decoration' => ['textColor' => 'accent'], 'when' => [['source' => 'title', 'field' => 'kind', 'operator' => 'eq', 'values' => ['album'], 'connector' => 'and']]]));
+        self::assertSame('Title Kind = “Movie”: blue text', $say(['decoration' => ['textColor' => 'style-blue']]));
+        self::assertSame('Title Kind = “Movie”: black or white text', $say(['decoration' => ['textColor' => 'contrast']]));
+        self::assertSame('Title Kind = “Movie”: solid red pill, #abc border, and gold (deeper) icon in place of the value', $say(['decoration' => ['fillColor' => 'style-red', 'borderColor' => '#abc', 'icon' => 'fa-star', 'iconColor' => 'accent2-icon', 'iconOnly' => true]]));
+        self::assertSame('Title Kind = “Movie”: no mark, so later styles leave it plain', $say([]));
+        self::assertSame('Title Kind, Title, where the value = “Movie”: teal (accent) text', $say(['columns' => [['source' => 'title', 'field' => 'kind'], ['source' => 'title', 'field' => 'title']], 'decoration' => ['textColor' => 'accent']]));
+        self::assertSame('Title Kind = “Movie”: amber (deeper) border', $say(['decoration' => ['borderColor' => 'warning-icon']]));
+        self::assertStringEndsWith('teal (accent) text. Only when Title Kind = “Album”', $say(['decoration' => ['textColor' => 'accent'], 'when' => [['source' => 'title', 'field' => 'kind', 'operator' => 'eq', 'values' => ['album'], 'connector' => 'and']]]));
     }
 
     public function testEveryIncludedTemplateIsSaidInWordsAReaderKnows(): void

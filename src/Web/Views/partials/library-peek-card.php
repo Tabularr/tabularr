@@ -4,6 +4,7 @@ declare(strict_types=1);
 use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\LibraryPeekCard;
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\StateDot;
 use App\Web\Presenters\StateDotTone;
 use App\Web\Presenters\ValueTitle;
@@ -20,11 +21,12 @@ use App\Web\Templating\AssetVersionStamp;
  * @var \App\Core\Utils\DateFormatter|null $dateFormatter
  */
 $dateFormatter = $dateFormatter ?? null;
+// Each fact is the parts of its line, which stand apart by a gap and read with commas in the tooltip.
 $facts = array_filter([
-    'Added' => $card->addedAt !== null && $dateFormatter !== null ? $dateFormatter->relative($card->addedAt) : '',
+    'Added' => $card->addedAt !== null && $dateFormatter !== null ? [$dateFormatter->relative($card->addedAt)] : [],
     'In the library' => $card->inLibrary,
     'Tracks' => $card->tracks,
-], static fn(string $value): bool => $value !== '');
+], static fn(array $parts): bool => $parts !== []);
 $heroImages = $card->backdrop->stamped(AssetVersionStamp::fromServer());
 ?>
 <div class="library-stats-peek__hero" style="background-image:url(<?= ViewEscape::escape($heroImages[0]['url']); ?>)">
@@ -60,7 +62,7 @@ $heroImages = $card->backdrop->stamped(AssetVersionStamp::fromServer());
     <div class="library-stats-peek__heading">
         <h3 class="library-stats-peek__title"><?= ViewEscape::escape($card->title); ?></h3>
         <?php if ($card->meta !== []): ?>
-            <div class="library-stats-peek__meta"><?= ViewEscape::escape(implode(' · ', $card->meta)); ?></div>
+            <div class="library-stats-peek__meta"><span class="parts"><?= LineParts::html($card->meta); ?></span></div>
         <?php endif; ?>
         <?php if ($card->ratings !== []): ?>
             <div class="library-stats-peek__ratings">
@@ -80,7 +82,7 @@ $heroImages = $card->backdrop->stamped(AssetVersionStamp::fromServer());
         <dl class="library-stats-peek__facts">
             <?php foreach ($facts as $label => $value): ?>
                 <dt><?= ViewEscape::escape($label); ?></dt>
-                <dd<?= ValueTitle::attribute($value) ?>><?= ViewEscape::escape($value); ?></dd>
+                <dd class="parts parts--cut"<?= ValueTitle::attribute(implode(', ', $value)) ?>><?= LineParts::html($value); ?></dd>
             <?php endforeach; ?>
         </dl>
     <?php endif; ?>

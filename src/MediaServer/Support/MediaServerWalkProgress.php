@@ -137,7 +137,7 @@ final class MediaServerWalkProgress
      */
     public static function count(string $libraryName, string $unit, int $done, int $total, string $suffix = ''): ProgressCount
     {
-        return new ProgressCount(ltrim(trim($libraryName) . $suffix, ' ·'), $done, $total, $unit);
+        return new ProgressCount(ltrim(trim($libraryName) . $suffix, ' ,'), $done, $total, $unit);
     }
 
     /**
@@ -156,7 +156,7 @@ final class MediaServerWalkProgress
     public const int SLOW_PAGE_SECONDS = 10;
 
     /**
-     * A clause naming a slow server, ` · Emby answers slowly, 31 s per page`, or '' for a page
+     * A clause naming a slow server, `, Emby answers slowly, 31 s per page`, or '' for a page
      * answered in under {@see SLOW_PAGE_SECONDS}. It tells a slow server from a stuck app.
      */
     public static function slowServer(string $serverLabel, float $pageSeconds): string
@@ -165,7 +165,7 @@ final class MediaServerWalkProgress
             return '';
         }
 
-        return sprintf(' · %s answers slowly, %d s per page', $serverLabel, (int) round($pageSeconds));
+        return sprintf(', %s answers slowly, %d s per page', $serverLabel, (int) round($pageSeconds));
     }
 
     /**

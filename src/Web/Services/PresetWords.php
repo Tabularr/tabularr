@@ -15,6 +15,7 @@ use App\MediaTable\Presets\PresetNote;
 use App\MediaTable\Presets\StyleDisplay;
 use App\MediaTable\Presets\StyleShape;
 use App\MediaTable\Presets\UiPreset;
+use App\Web\Presenters\FieldName;
 use App\Web\Presenters\LibraryVocabulary;
 use App\Web\Query\FilterValueConditions;
 
@@ -74,7 +75,7 @@ final class PresetWords
             $key = Cast::toString($column['key'] ?? '');
             $name = Cast::toString($known[$key]['label'] ?? $key);
             $label = trim(Cast::toString($column['label'] ?? ''));
-            $text = $vocabulary->label(MediaColumnReferenceCatalog::groupLabel(explode('.', $key)[0]) . ' · ' . $name);
+            $text = $vocabulary->label(FieldName::of(MediaColumnReferenceCatalog::groupLabel(explode('.', $key)[0]), $name));
             $says = [];
             if ($label !== '' && $label !== $name) {
                 $says[] = 'named “' . $label . '”';

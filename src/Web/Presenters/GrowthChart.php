@@ -52,7 +52,7 @@ final class GrowthChart
             . '<span class="growth-chart__scale">' . ViewEscape::escape($text($largest)) . '</span>'
             . '<div class="growth-chart__plot">';
         foreach ($bars as $bar) {
-            $tip = $bar['label'] . ' · ' . $bar['text'];
+            $tip = $bar['label'] . ': ' . $bar['text'];
             $fill = '<span class="growth-chart__bar' . ($bar['current'] ? ' is-now' : '') . '"'
                 . ' style="height:' . ($bar['value'] > 0 ? max(2, round($bar['value'] / $largest * 100, 1)) : 0) . '%"></span>';
             $html .= $bar['href'] !== ''
@@ -113,7 +113,7 @@ final class GrowthChart
             . '</svg>';
         $hits = '';
         foreach ($points as $point) {
-            $tip = implode(' · ', array_filter([$point['label'], $point['text'], $point['detail'] ?? ''], static fn(string $part): bool => $part !== ''));
+            $tip = $point['label'] . ': ' . implode(', ', array_filter([$point['text'], $point['detail'] ?? ''], static fn(string $part): bool => $part !== ''));
             $hits .= '<span class="growth-chart__hit" data-chart-tip="' . ViewEscape::escape($tip) . '"></span>';
         }
 

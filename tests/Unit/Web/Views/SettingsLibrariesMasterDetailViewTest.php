@@ -193,7 +193,7 @@ final class SettingsLibrariesMasterDetailViewTest extends TestCase
         self::assertSame(1, $this->nodeCount($xpath, '//div[contains(@class, "settings-master") and not(contains(@class, "settings-master--strip"))]//input[@type="search"][@data-library-filter]'));
         self::assertSame(5, $this->nodeCount($xpath, '//button[contains(@class, "settings-master-item")]'));
         $all = '//button[contains(@class, "settings-master-item") and contains(@class, "is-active")][@data-library-key=""][@aria-selected="true"]';
-        self::assertSame(1, $this->nodeCount($xpath, $all . '//span[@class="settings-master-item-caption"][normalize-space()="3 paths · 111,774 files · 58.12 TB"]'));
+        self::assertSame(1, $this->nodeCount($xpath, $all . '//span[@class="settings-master-item-caption parts parts--cut"][span[1]="3 paths"][span[2]="111,774 files"][span[3]="58.12 TB"]'));
         self::assertSame(1, $this->nodeCount($xpath, '//div[@class="library-detail-stack library-detail-stack--all settings-detail"]'));
         self::assertSame(4, $this->nodeCount($xpath, '//article[contains(@class, "library-detail") and contains(@class, "library-detail-single")]'));
         self::assertSame(0, $this->nodeCount($xpath, '//*[@data-library-key and @hidden]'));
@@ -216,7 +216,7 @@ final class SettingsLibrariesMasterDetailViewTest extends TestCase
             $this->texts($xpath, $head . '//div[contains(concat(" ", normalize-space(@class), " "), " stat-tile ")]/div[@class="stat-tile__value"]'),
         );
         self::assertSame(1, $this->nodeCount($xpath, $head . '//div[contains(@class, "stat-tile--warning")]'));
-        self::assertSame(1, $this->nodeCount($xpath, $head . '//p[@data-tooltip="No statistics yet: Movies and Music"][contains(normalize-space(), "4 libraries · 3 paths · statistics of 2 of 4 libraries")]'));
+        self::assertSame(1, $this->nodeCount($xpath, $head . '//p[@data-tooltip="No statistics yet: Movies and Music"][span[1]="4 libraries"][span[2]="3 paths"][contains(span[3], "statistics of 2 of 4 libraries")]'));
         self::assertSame(1, $this->nodeCount($xpath, $head . '//*[@id="scan-libraries-btn-wrap"][@hx-get="/partials/scan-button?size=sm"]//button[contains(@class, "btn--sm")]'));
         self::assertSame(1, $this->nodeCount($xpath, $head . '//*[@id="scan-libraries-menu" and @data-change-location]'));
         self::assertSame(0, $this->nodeCount($xpath, '//header[contains(@class, "settings-action-bar")]//*[@id="scan-libraries-btn"]'));
@@ -231,8 +231,8 @@ final class SettingsLibrariesMasterDetailViewTest extends TestCase
 
         $head = '//div[@class="library-detail-all-only"]';
         self::assertSame(0, $this->nodeCount($xpath, $head . '//div[contains(@class, "stat-tile")]'));
-        self::assertSame(1, $this->nodeCount($xpath, $head . '//p[not(@title)][normalize-space()="4 libraries · 3 paths · no statistics yet"]'));
-        self::assertSame(1, $this->nodeCount($xpath, '//button[@data-library-key=""]//span[@class="settings-master-item-caption"][normalize-space()="3 paths"]'));
+        self::assertSame(1, $this->nodeCount($xpath, $head . '//p[not(@title)][span[1]="4 libraries"][span[2]="3 paths"][span[3]="no statistics yet"]'));
+        self::assertSame(1, $this->nodeCount($xpath, '//button[@data-library-key=""]//span[@class="settings-master-item-caption parts parts--cut"][normalize-space()="3 paths"]'));
     }
 
     /** One table holds every library, so a column stands in one place whichever library is open. */
@@ -336,7 +336,7 @@ final class SettingsLibrariesMasterDetailViewTest extends TestCase
         self::assertSame(1, $this->nodeCount($xpath, $anime . '//div[@class="stat-tile__value" and normalize-space()="30,267"]'));
         self::assertSame(1, $this->nodeCount($xpath, $anime . '//div[@class="stat-tile__value" and normalize-space()="6 TB"]'));
         self::assertSame(0, $this->nodeCount($xpath, $anime . '//button[contains(@class, "settings-master-item")]'), 'the master item is not inside the detail');
-        self::assertStringContainsString('1 path · 30,267 files', $html);
+        self::assertStringContainsString('<span>1 path</span> <span>30,267 files</span>', $html);
 
         // A library never measured has no tiles and says so in its caption.
         $movies = '//article[@data-library-key="movies"]';

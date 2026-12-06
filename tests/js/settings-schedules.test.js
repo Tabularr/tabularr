@@ -58,7 +58,7 @@ describe("Add Schedule on the task picker", () => {
         schedules.openScheduleModal(null);
         click('.kind-card[data-kind="system"]');
 
-        expect(header()).toEqual(["Add Schedule", "System · 2 tasks"]);
+        expect(header()).toEqual(["Add Schedule", "System 2 tasks"]);
         expect(markIcon()).toBe("fa-solid fa-server");
         expect(shown("schedule-back", "schedule-form")).toEqual([true, false]);
     });
@@ -72,7 +72,7 @@ describe("Add Schedule on the task picker", () => {
         expect(name().value).toBe("Scan & Update");
         expect(document.activeElement).toBe(name());
         expect([name().selectionStart, name().selectionEnd]).toEqual([0, "Scan & Update".length]);
-        expect(header()).toEqual(["Add Schedule", "Scan & Update · System"]);
+        expect(header()).toEqual(["Add Schedule", "Scan & Update System"]);
         expect(markIcon()).toBe("fa-solid fa-bolt");
         expect(shown("schedule-form", "save-schedule-btn", "schedule-back", "schedule-change-task")).toEqual([true, true, true, false]);
     });
@@ -111,7 +111,7 @@ describe("Add Schedule on the task picker", () => {
         schedules.openScheduleModal(scheduleRow({schedId: "4", schedName: "Nightly", schedTaskKey: "scan", schedIsSystem: "0"}));
 
         expect(el("schedule-kind-picker").hidden).toBe(true);
-        expect(header()).toEqual(["Edit Schedule", "Scan & Update · System"]);
+        expect(header()).toEqual(["Edit Schedule", "Scan & Update System"]);
         expect(shown("schedule-form", "schedule-back", "schedule-change-task")).toEqual([true, false, true]);
         expect(taskKey()).toBe("scan");
     });
@@ -126,7 +126,7 @@ describe("Add Schedule on the task picker", () => {
 
         click("#schedule-back");
         expect(el("schedule-kind-picker").hidden).toBe(true);
-        expect([taskKey(), header()[1]]).toEqual(["scan", "Scan & Update · System"]);
+        expect([taskKey(), header()[1]]).toEqual(["scan", "Scan & Update System"]);
         expect(shown("schedule-change-task")).toEqual([true]);
     });
 
@@ -137,7 +137,7 @@ describe("Add Schedule on the task picker", () => {
         pickTask("schedule-kind-picker", "remux");
 
         expect([taskKey(), name().value]).toEqual(["remux", "Nightly"]);
-        expect(header()).toEqual(["Edit Schedule", "Remux · Convert"]);
+        expect(header()).toEqual(["Edit Schedule", "Remux Convert"]);
     });
 
     it("names a task the picker no longer offers from its row, in the header and in Back", async () => {
@@ -157,7 +157,7 @@ describe("Add Schedule on the task picker", () => {
         const schedules = await mountDialog();
         schedules.openScheduleModal(scheduleRow({schedId: "1", schedName: "Back Up Database", schedTaskKey: "backup", schedIsSystem: "1"}));
 
-        expect(header()).toEqual(["Edit System Schedule", "Back Up Database · System"]);
+        expect(header()).toEqual(["Edit System Schedule", "Back Up Database System"]);
         expect(shown("schedule-back", "schedule-change-task")).toEqual([false, false]);
     });
 

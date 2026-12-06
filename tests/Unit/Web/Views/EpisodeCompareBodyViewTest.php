@@ -55,7 +55,7 @@ final class EpisodeCompareBodyViewTest extends TestCase
             $this->row(EpisodeMatchState::Review, EpisodeOrderFit::Same),
         ], [$line]);
 
-        self::assertStringContainsString('>TMDB Aired · 1 of 2 episodes fit</option>', $html);
+        self::assertStringContainsString('>TMDB Aired: 1 of 2 episodes fit</option>', $html);
         self::assertStringNotContainsString('All 2', $html);
         self::assertMatchesRegularExpression('~data-fit="review">Needs Review<span class="segmented-control__count">1</span>~', $html);
         self::assertSame(1, substr_count($html, '<tr data-fit="review"'));

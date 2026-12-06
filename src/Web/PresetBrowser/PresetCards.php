@@ -13,6 +13,7 @@ use App\MediaTable\Fields\TrackPosition;
 use App\MediaTable\Presets\AdditionalFiles;
 use App\MediaTable\Presets\PresetFile;
 use App\MediaTable\Presets\UiPreset;
+use App\Web\Presenters\FieldName;
 use App\Web\Presenters\HeaderLabelResolver;
 use App\Web\Presenters\LibraryVocabulary;
 use App\Web\PresetPreview\StyleSampler;
@@ -196,7 +197,7 @@ final readonly class PresetCards
     }
 
     /**
-     * What a style's value meets, with its Only When: `contains Dolby Vision, only when Title · Kind = Movie`.
+     * What a style's value meets, with its Only When: `contains Dolby Vision, only when Title Kind = Movie`.
      *
      * @param array<string, mixed> $style
      */
@@ -278,7 +279,7 @@ final readonly class PresetCards
         foreach (self::enabledColumns($config) as $key => $column) {
             $name = Cast::toString($known[$key]['label'] ?? $key);
             $label = trim(Cast::toString($column['label'] ?? ''));
-            $lines[] = $vocabulary->label(MediaColumnReferenceCatalog::groupLabel(explode('.', $key)[0]) . ' · ' . $name)
+            $lines[] = $vocabulary->label(FieldName::of(MediaColumnReferenceCatalog::groupLabel(explode('.', $key)[0]), $name))
                 . ($label !== '' && $label !== $name ? ', named “' . $label . '”' : '');
         }
 

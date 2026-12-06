@@ -1075,7 +1075,7 @@ final class ExtractSubtitlesTest extends TestCase
         if ($path === 'miss') {
             self::assertSame('Languages: English; formats: SRT, ASS', $outcome->report->details[0]->text);
         } elseif ($path === 'dry' || $changed) {
-            self::assertSame('Track 3 · en · SRT', $outcome->report->details[0]->items[0]['text']);
+            self::assertSame('Track 3, en, SRT', $outcome->report->details[0]->items[0]['text']);
             self::assertSame('Movie.en.srt', $outcome->report->details[0]->items[0]['title']);
         }
     }

@@ -125,17 +125,17 @@ final class TrackExtractionSelection
             $models = $kind === 'audio' ? $record->audioTracks : $record->videoTracks;
             $duration = array_values($models)[$source->streamKindOrder]->duration ?? null;
             $language = Cast::toString($properties['language_ietf'] ?? $properties['language'] ?? 'und');
-            $label = 'Track ' . $source->streamOrder;
-            if ($kind === 'audio') {
-                $label .= ' · ' . $this->languageUtils->displayName($source->rawLanguage);
-            }
-            $label .= ' · ' . $source->format;
+            // The track's facts stand in parentheses after its number, so a list of tracks joined
+            // by commas still reads as one track after another.
+            $facts = $kind === 'audio' ? [$this->languageUtils->displayName($source->rawLanguage)] : [];
+            $facts[] = $source->format;
             if ($kind === 'audio' && $source->channels !== null) {
-                $label .= ' · ' . ($source->channelLayout !== '' ? $source->channelLayout : $source->channels . ' channels');
+                $facts[] = $source->channelLayout !== '' ? $source->channelLayout : $source->channels . ' channels';
             }
             if ($kind === 'video' && $source->height !== null) {
-                $label .= ' · ' . $source->height . 'p';
+                $facts[] = $source->height . 'p';
             }
+            $label = 'Track ' . $source->streamOrder . ' (' . implode(', ', array_filter($facts, static fn(string $fact): bool => $fact !== '')) . ')';
             $confirmed[] = new ExtractionTrack($id, $source->streamOrder, $kind, $uid, $codec, $language, $duration, $label, $source->rawLanguage, $codecName);
         }
         return Result::successWithArray($confirmed);

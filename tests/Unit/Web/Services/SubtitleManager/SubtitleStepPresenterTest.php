@@ -77,10 +77,10 @@ final class SubtitleStepPresenterTest extends TestCase
 
         $view = $this->presenter()->present(SubtitleApplyAction::Name, $routing, $inventory, [$file->key(), $track->key(), $image->key()], [], [$track->key()], $changes);
 
-        self::assertSame('3 subtitles in 1 file · 1 can\'t be processed', $view['status']);
+        self::assertSame('3 subtitles in 1 file, and 1 can\'t be processed', $view['status']);
         self::assertSame('Runs two tasks: Rename Subtitle Files on 1 file and Edit Tracks on 1 video.', $view['footerNote']);
         self::assertSame('Apply to 2 files', $view['applyLabel']);
-        self::assertSame(['S01E04 · English SDH #4'], array_column($view['refused'], 'label'));
+        self::assertSame(['S01E04, English SDH #4'], array_column($view['refused'], 'label'));
         self::assertSame(['.en.srt', 'English'], array_column($view['groups'][0]['rows'], 'name'));
         self::assertSame(['', '2'], array_column($view['groups'][0]['rows'], 'number'));
         $panel = $view['panel'];

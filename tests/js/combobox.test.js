@@ -74,7 +74,7 @@ describe('createComboBox()', () => {
         });
         const input = container.querySelector('.combobox-input');
         expect(input.value).toBe('Hide extras');
-        expect(container.querySelector('.combobox-summary').textContent).toBe(' · Task results');
+        expect(container.querySelector('.combobox-summary').textContent).toBe('Task results');
         expect(container.querySelector('.combobox-summary').title).toBe('Task results: Job #12');
         expect(container.querySelector('.combobox').hasAttribute('title')).toBe(false);
         expect(container.querySelector('.combobox-menu').getAttribute('data-tooltip')).toBe('');

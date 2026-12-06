@@ -95,7 +95,7 @@ final class FieldComparisonEdgesTest extends TestCase
     public function testAPercentComparisonMatchesWhatItsWordsSay(string $operator, string $percent, string $words): void
     {
         $rule = self::rule($operator, $percent);
-        self::assertSame($words . ' Container · File Size', FilterRuleText::parts($rule, new LibraryVocabulary(true))['operator']);
+        self::assertSame($words . ' Container File Size', FilterRuleText::parts($rule, new LibraryVocabulary(true))['operator']);
         [$points, $scale] = self::scaled($percent);
 
         $expected = [];
@@ -143,7 +143,7 @@ final class FieldComparisonEdgesTest extends TestCase
     public function testAnOrdinaryComparisonMatchesWhatItsSymbolSays(string $operator, string $word): void
     {
         $rule = self::rule($operator, null);
-        self::assertSame($word . ' Container · File Size', FilterRuleText::parts($rule, new LibraryVocabulary(true))['operator']);
+        self::assertSame($word . ' Container File Size', FilterRuleText::parts($rule, new LibraryVocabulary(true))['operator']);
 
         $expected = [];
         foreach ($this->rows as $id => [$left, $reference]) {

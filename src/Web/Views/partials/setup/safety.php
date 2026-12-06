@@ -108,7 +108,7 @@ foreach ($choiceGroups as $choiceName => $cards) {
                             </span>
                             <span class="setup-option__meta"><?= $tool['installed']
                                 ? Badge::html('Installed', BadgeTone::Success)
-                                : Badge::html('Not installed · ' . $tool['size'], BadgeTone::Muted) ?></span>
+                                : Badge::html('Not installed, ' . $tool['size'], BadgeTone::Muted) ?></span>
                         </span>
                     </label>
                 <?php endforeach; ?>

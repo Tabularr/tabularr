@@ -107,7 +107,7 @@ final class FilterRuleReaderTest extends TestCase
             }
         }
         self::assertGreaterThan(5_000, $checked);
-        self::assertSame('File · File Size >', FilterRuleText::describe(FilterRuleReader::read(self::rule('file', 'file_size', 'gt', [])), new LibraryVocabulary(true)));
+        self::assertSame('File Size >', FilterRuleText::describe(FilterRuleReader::read(self::rule('file', 'file_size', 'gt', [])), new LibraryVocabulary(true)));
     }
 
     /** Every list operator keeps what it can read, and a negative one reads all of its list or nothing. */
@@ -190,10 +190,10 @@ final class FilterRuleReaderTest extends TestCase
     /** A sentence names the field, its track, and the values, shortened. */
     public function testARuleReadsAsTheBuilderShowsIt(): void
     {
-        self::assertSame('Audio · Track 2 · Format ≠ “AAC”', FilterRuleText::describe(['track' => 2] + self::rule('audio', 'format', 'neq', ['AAC']), new LibraryVocabulary(true)));
-        self::assertSame('File · File Modified on “2025-01”', FilterRuleText::describe(self::rule('file', 'file_mtime', 'eq', ['2025-01[Europe/Paris]']), new LibraryVocabulary(true)));
-        self::assertSame('File · File Size = “1”, “2”, “3”, 2 more', FilterRuleText::describe(self::rule('file', 'file_size', 'eq', ['1', '2', '3', '4', '5']), new LibraryVocabulary(true)));
-        self::assertSame('Task Results · “match” = “x”', FilterRuleText::describe(self::rule('task_result', 'match', 'eq', ['x']), new LibraryVocabulary(true)));
+        self::assertSame('Audio Track 2 Format ≠ “AAC”', FilterRuleText::describe(['track' => 2] + self::rule('audio', 'format', 'neq', ['AAC']), new LibraryVocabulary(true)));
+        self::assertSame('File Modified on “2025-01”', FilterRuleText::describe(self::rule('file', 'file_mtime', 'eq', ['2025-01[Europe/Paris]']), new LibraryVocabulary(true)));
+        self::assertSame('File Size = “1”, “2”, “3”, 2 more', FilterRuleText::describe(self::rule('file', 'file_size', 'eq', ['1', '2', '3', '4', '5']), new LibraryVocabulary(true)));
+        self::assertSame('Task Results “match” = “x”', FilterRuleText::describe(self::rule('task_result', 'match', 'eq', ['x']), new LibraryVocabulary(true)));
         self::assertSame('', FilterRuleText::describe([], new LibraryVocabulary(true)));
     }
 

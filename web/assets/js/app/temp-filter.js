@@ -4,6 +4,7 @@ import {getDescriptor, readControlValue, writeControlValue} from "app/control-re
 import {dismissCtxDialog} from "app/context-menus";
 import {beginJump, clearTaskResultsFilter, submitFilters} from "app/filters";
 import {renderFilterPresetSelect, renderLibraryPresetSelect} from "app/presets";
+import {groupedFieldName} from "app/core";
 import {appState} from "app/state";
 import {conditionValueLabel, TASK_RESULT_SOURCE, taskResultConditionGroup} from "app/task-result-conditions";
 
@@ -102,8 +103,8 @@ export function editTempFilter() {
 
 /**
  * Splits one rule into a chip's muted key and its accent value, such as a key of
- * "Video · Format: " and a value of "AV1". A rule on one track names it, as in
- * "Audio · Track 2 · Language: ".
+ * "Video Format: " and a value of "AV1". A rule on one track names it, as in
+ * "Audio Track 2 Language: ".
  *
  * The label projection uses the builder catalog's source, so no field name is written here.
  *
@@ -130,8 +131,7 @@ export function describeTempFilterRule(rule) {
     const fieldLabel = String(fieldMeta?.label || field);
     // The server ignores a track on a source without tracks, so the chip does too.
     const track = group?.multi_track ? trackLabel(rule?.track) : "";
-    const scope = [groupLabel, track].filter((part) => part !== "").join(" · ");
-    const prefix = scope !== "" ? `${scope} · ${fieldLabel}` : fieldLabel;
+    const prefix = groupedFieldName(groupLabel, track, fieldLabel);
 
     const operator = String(rule?.operator || "");
     // An own-property check rather than a bare index, because the rules come from the URL and
@@ -153,7 +153,7 @@ export function describeTempFilterRule(rule) {
         const suffix = percent !== "" ? ` ${percent}%` : "";
         return {
             key: `${prefix} ${glyph}${suffix}: `,
-            value: rightGroupLabel !== "" ? `${rightGroupLabel} · ${rightFieldLabel}` : rightFieldLabel,
+            value: groupedFieldName(rightGroupLabel, rightFieldLabel),
         };
     }
     if (values.length === 0) {

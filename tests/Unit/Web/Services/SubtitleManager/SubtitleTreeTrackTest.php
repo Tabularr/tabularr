@@ -14,15 +14,15 @@ final class SubtitleTreeTrackTest extends TestCase
         $track = self::track(true, '.en.srt', null, 'English');
 
         self::assertSame('.en.srt', $track->label());
-        self::assertSame('English · .en.srt', $track->chipTitle());
+        self::assertSame('English, .en.srt', $track->chipTitle());
     }
 
     public function testAnEmbeddedTrackIsNamedByItsNumberAndTitle(): void
     {
         self::assertSame('Track 7, Simplified', self::track(false, 'Simplified', 7, 'Chinese (Simplified)')->label());
-        self::assertSame('Chinese (Simplified) · Track 7 · Simplified', self::track(false, 'Simplified', 7, 'Chinese (Simplified)')->chipTitle());
+        self::assertSame('Chinese (Simplified), Track 7, Simplified', self::track(false, 'Simplified', 7, 'Chinese (Simplified)')->chipTitle());
         self::assertSame('Track 3', self::track(false, '', 3, '')->label());
-        self::assertSame('No language · Track 3', self::track(false, '', 3, '')->chipTitle());
+        self::assertSame('No language, Track 3', self::track(false, '', 3, '')->chipTitle());
         self::assertSame('Track', self::track(false, '', null, '')->label());
     }
 

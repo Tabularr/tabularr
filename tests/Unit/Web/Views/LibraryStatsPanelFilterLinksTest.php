@@ -454,7 +454,7 @@ final class LibraryStatsPanelFilterLinksTest extends TestCase
             ],
         ]);
 
-        self::assertStringContainsString('20 subtitle tracks · 80% of titles have subtitles', $html);
+        self::assertStringContainsString('<span>20 subtitle tracks</span> <span>80% of titles have subtitles</span>', $html);
         self::assertSame(['Files', 'Media Managers', 'Media Servers'], self::captured('/library-stats-sources__group">([^<]+)</', $html));
         self::assertStringContainsString('1 file not analyzed', $html);
         self::assertStringContainsString('2 titles not linked', $html);

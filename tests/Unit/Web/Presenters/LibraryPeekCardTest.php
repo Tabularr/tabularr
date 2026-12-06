@@ -21,8 +21,8 @@ final class LibraryPeekCardTest extends TestCase
         self::assertSame(['Series', '2023', 'Continuing', 'Nippon TV'], $card->meta);
         self::assertSame([['label' => 'IMDb', 'value' => '9', 'logo' => 'imdb'], ['label' => 'RT Critics', 'value' => '100%', 'logo' => 'rottentomatoes']], $card->ratings);
         self::assertSame('An elf mage outlives her party.', $card->overview);
-        self::assertSame('2 seasons · 38 files · 41.60 GB', $card->inLibrary);
-        self::assertSame('HEVC 1080p · FLAC 2.0 · 2 subtitle languages', $card->tracks);
+        self::assertSame(['2 seasons', '38 files', '41.60 GB'], $card->inLibrary);
+        self::assertSame(['HEVC 1080p', 'FLAC 2.0', '2 subtitle languages'], $card->tracks);
         self::assertSame(['Animation', 'Adventure', 'Fantasy', 'Drama'], $card->genres);
         self::assertSame(['sonarr', 'plex'], array_column($card->sources, 'key'));
         self::assertSame(['IMDb'], array_column($card->sites, 'label'));
@@ -44,7 +44,7 @@ final class LibraryPeekCardTest extends TestCase
     {
         $card = LibraryPeekCard::build(self::detail('movie'), self::summary('movie'), [], new ByteFormatter());
 
-        self::assertSame('38 files · 41.60 GB · 2h 46m', $card->inLibrary);
+        self::assertSame(['38 files', '41.60 GB', '2h 46m'], $card->inLibrary);
     }
 
     /** An album's status is its artist's, so the card leaves it out and names the label. */
@@ -92,7 +92,7 @@ final class LibraryPeekCardTest extends TestCase
         $card = LibraryPeekCard::build(self::detail('series'), null, [], new ByteFormatter());
 
         self::assertSame(['Series', '2023'], $card->meta);
-        self::assertSame('', $card->inLibrary);
+        self::assertSame([], $card->inLibrary);
         self::assertNull($card->addedAt);
     }
 
@@ -119,7 +119,7 @@ final class LibraryPeekCardTest extends TestCase
             implode(' ', $nextUrls),
         );
         self::assertStringContainsString('<dt>Added</dt>', $html);
-        self::assertStringContainsString('<dd title="2 seasons · 38 files · 41.60 GB" data-title-value>', $html);
+        self::assertStringContainsString('<dd class="parts parts--cut" title="2 seasons, 38 files, 41.60 GB" data-title-value><span>2 seasons</span> <span>38 files</span> <span>41.60 GB</span></dd>', $html);
         self::assertStringContainsString('data-action="library-band.open-title"', $html);
         self::assertStringContainsString('data-title-id="12"', $html);
         self::assertStringContainsString('data-title-path="/media/Series/Frieren"', $html);

@@ -485,7 +485,7 @@ describe('filter button sources', () => {
 
     it.each([
         ['q', 'Search', 'kingdom', 'Search: kingdom'],
-        ['temp_filters', 'Temporary filters', '[{"source":"video","field":"format","operator":"eq","values":["AV1"]}]', 'Temporary filters: Video · Format: AV1'],
+        ['temp_filters', 'Temporary filters', '[{"source":"video","field":"format","operator":"eq","values":["AV1"]}]', 'Temporary filters: Video Format: AV1'],
         ['task_results', 'Task results', '12', 'Task results: Job #12'],
         ['work_folder', 'Work folder', '3', 'Work folder: Folder #3'],
     ])('names %s in muted text without a preset', async (key, label, value, tooltip) => {
@@ -504,10 +504,10 @@ describe('filter button sources', () => {
         document.getElementById('task-result-job-id').dataset.taskLabel = 'Find Mixed Resolution';
         t.render();
         expect(t.input.value).toBe('Hide extras');
-        expect(t.summary.textContent).toBe(' · Search · Task results');
+        expect(t.summary.textContent).toBe('Search, Task results');
         expect(t.summary.hidden).toBe(false);
         expect(t.input.title).toBe('Filter preset: Hide extras\nSearch: kingdom\nTask results: Find Mixed Resolution #12');
-        expect(t.input.getAttribute('aria-label')).toBe('Filters: Hide extras · Search · Task results');
+        expect(t.input.getAttribute('aria-label')).toBe('Filters: Hide extras, Search, Task results');
         t.cleanup();
     });
 
@@ -518,7 +518,7 @@ describe('filter button sources', () => {
         document.getElementById('filter-q').value = 'second';
         document.getElementById('task-result-job-id').value = '12';
         t.render();
-        expect(t.input.value).toBe('Search · Task results');
+        expect(t.input.value).toBe('Search, Task results');
         expect(t.input.title).toBe('Search: second\nTask results: Job #12');
         expect(option.isConnected).toBe(true);
         document.getElementById('filter-q').value = '';
@@ -534,8 +534,8 @@ describe('filter button sources', () => {
         const t = await toolbar({q: 'kingdom', temp_filters: '[{"source":"video","field":"format","operator":"eq","values":["AV1"]}]', task_results: '12', work_folder: '3'});
         document.body.insertAdjacentHTML('beforeend', '<span class="toolbar-scope-chip-label">Work folder: Review</span>');
         t.render();
-        expect(t.input.value).toBe('Search · Temporary filters · Task results · Work folder');
-        expect(t.input.title).toBe('Search: kingdom\nTemporary filters: Video · Format: AV1\nTask results: Job #12\nWork folder: Review');
+        expect(t.input.value).toBe('Search, Temporary filters, Task results, Work folder');
+        expect(t.input.title).toBe('Search: kingdom\nTemporary filters: Video Format: AV1\nTask results: Job #12\nWork folder: Review');
         t.cleanup();
     });
 

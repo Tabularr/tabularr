@@ -311,7 +311,7 @@ class RemoveNonEnglishSubtitles extends AbstractBatchProcessor
         foreach ([['Forced; Keep Forced Subtitles is on', $forced], ['Untagged; Remove Undetermined Subtitles is off', $untagged]] as [$label, $tracks]) {
             if ($tracks !== []) {
                 $items = array_map(static fn(MediaInfoText $track): array => [
-                    'text' => 'Track ' . ($track->trackId ?? $track->streamOrder ?? 0) . ' · ' . ($track->language ?? 'und'),
+                    'text' => 'Track ' . ($track->trackId ?? $track->streamOrder ?? 0) . ', ' . ($track->language ?? 'und'),
                     'title' => $track->title ?? '',
                 ], $tracks);
                 $report = $report->withDetail(FileReportDetail::tags($label, $items, FileReportTagTone::Kept));

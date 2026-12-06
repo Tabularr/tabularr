@@ -67,7 +67,7 @@ $removed = count(array_filter($panel['rows'], static fn(array $row): bool => $ro
             <span class="sm-fname"<?= ValueTitle::attribute($panel['name']) ?>><b><?= ViewEscape::escape($panel['code']) ?></b> <?= ViewEscape::escape($panel['name']) ?></span>
             <span class="sm-spacer"></span>
             <?php if ($ready): ?>
-                <span class="sm-muted sm-file-pos" data-sync-count><?= ViewEscape::escape(CountFormatter::withNoun(count($panel['rows']), 'cue', 'cues')) ?><?= $removed > 0 ? ' · ' . ViewEscape::escape(CountFormatter::format($removed)) . ' removed' : '' ?></span>
+                <span class="sm-muted sm-file-pos" data-sync-count><?= ViewEscape::escape(CountFormatter::withNoun(count($panel['rows']), 'cue', 'cues')) ?><?= $removed > 0 ? ', ' . ViewEscape::escape(CountFormatter::format($removed)) . ' removed' : '' ?></span>
             <?php endif; ?>
             <?php if ($panel['total'] > 1): ?>
                 <span class="sm-muted sm-file-pos"><?= ViewEscape::escape(CountFormatter::format($panel['position'])) ?> of <?= ViewEscape::escape(CountFormatter::format($panel['total'])) ?></span>

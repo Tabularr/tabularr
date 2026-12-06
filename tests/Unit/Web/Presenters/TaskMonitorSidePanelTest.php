@@ -46,36 +46,36 @@ final class TaskMonitorSidePanelTest extends TestCase
     /** @return iterable<string, array{string, string, string}> */
     public static function labelsNamingAnotherOrigin(): iterable
     {
-        yield 'API labeled manual' => ['external', 'manual', 'Started automatically · API (manual)'];
-        yield 'API labeled cli' => ['external', 'cli', 'Started automatically · API (cli)'];
-        yield 'API labeled schedule' => ['external', 'schedule', 'Started automatically · API (schedule)'];
-        yield 'API labeled catch-up' => ['external', 'schedule-catchup', 'Started automatically · API (schedule-catchup)'];
-        yield 'API labeled sonarr' => ['external', 'sonarr', 'Started automatically · API (sonarr)'];
-        yield 'API with its own label' => ['external', 'servarr', 'Started automatically · API (servarr)'];
-        yield 'script labeled manual' => ['script', 'manual', 'Started automatically · Script trigger (manual)'];
-        yield 'API with the default label' => ['external', 'external', 'Started automatically · API'];
+        yield 'API labeled manual' => ['external', 'manual', 'Started automatically by the API (manual)'];
+        yield 'API labeled cli' => ['external', 'cli', 'Started automatically by the API (cli)'];
+        yield 'API labeled schedule' => ['external', 'schedule', 'Started automatically by the API (schedule)'];
+        yield 'API labeled catch-up' => ['external', 'schedule-catchup', 'Started automatically by the API (schedule-catchup)'];
+        yield 'API labeled sonarr' => ['external', 'sonarr', 'Started automatically by the API (sonarr)'];
+        yield 'API with its own label' => ['external', 'servarr', 'Started automatically by the API (servarr)'];
+        yield 'script labeled manual' => ['script', 'manual', 'Started automatically by a script trigger (manual)'];
+        yield 'API with the default label' => ['external', 'external', 'Started automatically by the API'];
     }
 
     /** @return iterable<string, array{string, string}> */
     public static function triggerLabels(): iterable
     {
         yield 'manual' => ['manual', 'Started manually'];
-        yield 'search-bar' => ['search-bar', 'Started manually · Search'];
-        yield 'scan-all' => ['scan-all', 'Started manually · Scan Libraries'];
-        yield 'schedule-manual' => ['schedule-manual', 'Started manually · Schedule'];
-        yield 'cli' => ['cli', 'Started manually · Command line'];
+        yield 'search-bar' => ['search-bar', 'Started manually from the search bar'];
+        yield 'scan-all' => ['scan-all', 'Started manually by Scan Libraries'];
+        yield 'schedule-manual' => ['schedule-manual', 'Started manually from its schedule'];
+        yield 'cli' => ['cli', 'Started manually from the command line'];
         yield 'schedule' => ['schedule', 'Started on schedule'];
-        yield 'schedule-catchup' => ['schedule-catchup', 'Started on schedule · Catch-up'];
+        yield 'schedule-catchup' => ['schedule-catchup', 'Started on schedule to catch up'];
         yield 'auto' => ['auto', 'Started automatically'];
         yield 'auto-missing' => ['auto-missing', 'Started automatically'];
-        yield 'watch' => ['watch', 'Started automatically · File changes'];
-        yield 'bazarr' => ['bazarr', 'Started automatically · Bazarr download'];
-        yield 'sonarr' => ['sonarr', 'Started automatically · Sonarr import'];
-        yield 'radarr' => ['radarr', 'Started automatically · Radarr import'];
-        yield 'lidarr' => ['lidarr', 'Started automatically · Lidarr import'];
-        yield 'script' => ['script', 'Started automatically · Script trigger'];
-        yield 'external' => ['external', 'Started automatically · API'];
-        yield 'unknown' => ['webhook', 'Started · Webhook'];
+        yield 'watch' => ['watch', 'Started automatically after files changed'];
+        yield 'bazarr' => ['bazarr', 'Started automatically by a Bazarr download'];
+        yield 'sonarr' => ['sonarr', 'Started automatically by a Sonarr import'];
+        yield 'radarr' => ['radarr', 'Started automatically by a Radarr import'];
+        yield 'lidarr' => ['lidarr', 'Started automatically by a Lidarr import'];
+        yield 'script' => ['script', 'Started automatically by a script trigger'];
+        yield 'external' => ['external', 'Started automatically by the API'];
+        yield 'unknown' => ['webhook', 'Started by Webhook'];
     }
 
     public function testDelayedTargetsShowTheStartAndFollowUpSummary(): void
@@ -327,7 +327,7 @@ final class TaskMonitorSidePanelTest extends TestCase
         self::assertFalse($empty['unlisted']);
         $root = self::assertSucceeded(TaskJob::fromRow(['id' => 1, 'task_key' => 'inspect', 'target_paths_json' => '["/"]']));
         self::assertSame([['label' => '/', 'path' => '/']], TaskMonitorSidePanel::build($root, [])['scope']);
-        self::assertSame('Started · Webhook', TaskHistorySearch::startedLabel('webhook'));
+        self::assertSame('Started by Webhook', TaskHistorySearch::startedLabel('webhook'));
     }
 
     public function testScopeListsUpToTheListedLimitAndCountsTheRest(): void

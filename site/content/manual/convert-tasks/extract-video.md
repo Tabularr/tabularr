@@ -30,7 +30,7 @@ A video file holds its picture, its sound, and its subtitles together. The task 
 4. It names the output after the video with `.video.mkv`, such as `Movie (2010).video.mkv`. Beside the video, the name always starts with a dot. If a file with that name already exists, the video is skipped, unless *Replace Existing Output Files* is on. Then the old file goes to the trash, wherever it sits. Outside every library and work folder, the trash is the trash folder set in {page:Settings.Trash}, or a hidden `.trash` folder in the folder that held the file. The task monitor lists it under *Replaced*.
 5. mkvmerge copies every video track into one temp file, with the chapters while *Keep Chapters* is on. The task checks the copy and moves it to its name.
 
-The task monitor reports "Extracted video", with the new file under *Outputs* named by its tracks, such as "Track 0 · HEVC · 2160p".
+The task monitor reports "Extracted video", with the new file under *Outputs* named by its tracks, such as "Track 0 (HEVC, 2160p)".
 
 ### Where the file goes
 
@@ -99,7 +99,7 @@ Track 3  Text   English  SRT
 
 ```text title="After"
 Extracted video
-Outputs: Track 0 · HEVC · 2160p
+Outputs: Track 0 (HEVC, 2160p)
 
 Movie (2010).video.mkv
 Track 0  Video  HEVC  2160p

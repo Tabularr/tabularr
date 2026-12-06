@@ -1758,7 +1758,7 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
 
     /**
      * The walk's segment of the live line, in the group's form, `Changed Folders 40/120 walking …`,
-     * or in a phase's, `Changed Folders 40 of 120 files · walking …`, or '' when no walk runs.
+     * or in a phase's, `Changed Folders 40 of 120 files, walking …`, or '' when no walk runs.
      */
     private function changedFoldersSegment(bool $inGroup): string
     {
@@ -1772,7 +1772,7 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
 
         return $inGroup
             ? self::CHANGED_FOLDERS_LABEL . ' ' . $this->count($row['done']) . '/' . $this->count($row['total']) . ' ' . $row['note']
-            : self::CHANGED_FOLDERS_LABEL . ' ' . $this->count($row['done']) . ' of ' . $this->count($row['total']) . ' ' . $row['unit'] . ' · ' . $row['note'];
+            : self::CHANGED_FOLDERS_LABEL . ' ' . $this->count($row['done']) . ' of ' . $this->count($row['total']) . ' ' . $row['unit'] . ', ' . $row['note'];
     }
 
     /**
@@ -2371,7 +2371,7 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
 
     /**
      * A lane's note, led by its pass when it has several, as in
-     * `pass 2 of 3: music · Music: 152,500 of 296,000 tracks`.
+     * `pass 2 of 3: music, Music: 152,500 of 296,000 tracks`.
      *
      * @param LaneState $lane
      */
@@ -2381,7 +2381,7 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
             return $lane['note'];
         }
 
-        return $lane['note'] === '' ? $lane['pass'] : $lane['pass'] . ' · ' . $lane['note'];
+        return $lane['note'] === '' ? $lane['pass'] : $lane['pass'] . ', ' . $lane['note'];
     }
 
     /**
@@ -3210,7 +3210,7 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
             $working[] = $note !== '' ? $label . ' ' . $note : $label . ' working…';
         }
 
-        return implode(' · ', array_merge($working, $finished));
+        return implode('; ', array_merge($working, $finished));
     }
 
     /**
@@ -3230,7 +3230,7 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
             $line .= ' ' . $liveness;
         }
 
-        return $stepSuffix === '' ? $line : $line . ' · ' . $stepSuffix;
+        return $stepSuffix === '' ? $line : $line . ', ' . $stepSuffix;
     }
 
     private function publish(): void
@@ -3306,7 +3306,7 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
                 $counts .= ' ' . $phase->unit();
             }
 
-            return $this->detail !== '' ? $counts . ' · ' . $this->detail : $counts;
+            return $this->detail !== '' ? $counts . ', ' . $this->detail : $counts;
         }
 
         return $label . ': ' . ($this->detail !== '' ? $this->detail : 'working…');

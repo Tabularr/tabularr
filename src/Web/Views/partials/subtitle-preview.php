@@ -138,7 +138,7 @@ $state = $preview['state'] ?? 'missing';
                 <button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitle-preview.collapse"
                         data-tooltip="Hide the preview" aria-label="Hide the preview"><?= Icon::CollapseColumn->html() ?></button>
             </div>
-            <div class="sp-file"><?php foreach ($preview['fileParts'] as $index => $part): ?><?= $index === 0 ? FileNameText::html($part) : ' · ' . ViewEscape::escape($part) ?><?php endforeach; ?></div>
+            <div class="sp-file"><div class="parts"><?php foreach ($preview['fileParts'] as $index => $part): ?><?= $index === 0 ? '' : ' ' ?><span><?= $index === 0 ? FileNameText::html($part) : ViewEscape::escape($part) ?></span><?php endforeach; ?></div></div>
 <?= $coverage ?>
         </div>
 <?php endif; ?>

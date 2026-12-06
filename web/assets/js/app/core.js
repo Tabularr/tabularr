@@ -122,6 +122,67 @@ export function nameHtml(value) {
 }
 
 /**
+ * The parts of one line, such as a size, a date, and a count, escaped as HTML with each part in
+ * its own `<span>`, for an element that carries the `parts` class, which sets the parts apart by
+ * one gap rather than by a dot, as `App\Web\Presenters\LineParts::html()` writes it in PHP. A
+ * space stands between two parts, which the flex line lays out as nothing and a screen reader
+ * reads, and a part that is empty is left out, so no gap stands alone.
+ *
+ * @param {Array<*>} parts
+ * @returns {string}
+ */
+export function partsHtml(parts) {
+    return parts.map((part) => String(part ?? "")).filter((part) => part.trim() !== "").map((part) => `<span>${escapeHtml(part)}</span>`).join(" ");
+}
+
+/**
+ * The name of a field with the group it belongs to, such as "Video Width" or "Audio Track 2
+ * Language", as `App\Web\Presenters\FieldName::of()` writes it in PHP. The words of the parts
+ * follow one another with a space, and a word that ends one part and starts the next is said
+ * once, so File and File Size read "File Size".
+ *
+ * @param {...*} parts
+ * @returns {string}
+ */
+export function groupedFieldName(...parts) {
+    let name = "";
+    for (const value of parts) {
+        const part = String(value ?? "").trim();
+        if (part === "") {
+            continue;
+        }
+        const last = name.split(" ").pop() || "";
+        const [first, ...rest] = part.split(" ");
+        name = name === "" ? part
+            : last.toLowerCase() === first.toLowerCase() ? [name, ...rest].join(" ")
+            : `${name} ${part}`;
+    }
+    return name;
+}
+
+/**
+ * Fills an element with a `parts` line that holds the parts of one line, each in its own
+ * `<span>`, as `partsHtml()` writes them, for an element a script fills with `textContent`. The
+ * line is an element of its own inside the element, so the element keeps its own look.
+ *
+ * @param {HTMLElement} element
+ * @param {Array<*>} parts
+ * @param {{cut?: boolean}} [options] `cut` keeps the line on one line, cut with an ellipsis
+ */
+export function setParts(element, parts, {cut = false} = {}) {
+    const line = document.createElement("span");
+    line.className = cut ? "parts parts--cut" : "parts";
+    const nodes = [];
+    for (const part of parts.map((value) => String(value ?? "")).filter((value) => value.trim() !== "")) {
+        const span = document.createElement("span");
+        span.textContent = part;
+        nodes.push(...(nodes.length > 0 ? [" ", span] : [span]));
+    }
+    line.replaceChildren(...nodes);
+    element.replaceChildren(...(nodes.length > 0 ? [line] : []));
+}
+
+/**
  * A file or folder path shown as the disk has it, escaped as HTML with each name between two
  * separators inside an isolating `<bdi>` element, as `App\Web\Presenters\ViewEscape::shownPath()`
  * writes it in PHP. A direction override in one folder's name then turns only that name around,

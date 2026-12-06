@@ -23,7 +23,7 @@ import {browserSystemName, clientMounts, clientPathHeading, displayPath, hasClie
 import {readCellText} from "app/cell-text";
 import {copyText} from "app/clipboard";
 import {closeColumnBuilder} from "app/column-builder";
-import {buildCrossPagePathNavUrl, escapeHtml, extractErrorMessage, isMediaTablePage, nameHtml, pathHtml} from "app/core";
+import {buildCrossPagePathNavUrl, escapeHtml, extractErrorMessage, isMediaTablePage, nameHtml, partsHtml, pathHtml} from "app/core";
 import {confirmDialog} from "app/confirm";
 import {csrfToken, csrfHeaders} from "app/csrf";
 import {beginDelayedButtonBusy, beginDelayedDialogBusy} from "app/ctx-busy";
@@ -3690,7 +3690,7 @@ function updatePathOperationDialog(dialog, replaceDestination = false, clearColl
         if (resultSuffix !== "") {
             resultOutput.innerHTML = pathHtml(displayPath(buildMoveResultPath(destinationInput.value, resultSuffix)));
         } else if (mode !== "files" && resultCount > 1 && destinationInput.value !== "") {
-            resultOutput.innerHTML = pathHtml(displayPath(destinationInput.value)) + " \u00b7 " + escapeHtml(sourceLabel);
+            resultOutput.innerHTML = `<span>${pathHtml(displayPath(destinationInput.value))}</span> ` + partsHtml([sourceLabel]);
         } else {
             resultOutput.innerHTML = pathHtml(displayPath(destinationInput.value));
         }

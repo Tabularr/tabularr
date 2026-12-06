@@ -40,7 +40,7 @@ A track the cleaning does not change stays as it was, and when no track changes,
 7. It writes every cleaned track back in one pass, as {task:2b024fe0} does: mkvmerge for Matroska, which copies every other track as it is, or FFmpeg for MP4. It then checks that the new video holds the same tracks in the same positions with the same properties before it goes further. When no track differs from the one the video holds, it stops, and the video is left with "1 subtitle is the same as in the video" or its count.
 8. It keeps the original video and installs the new one in its place, or holds it in *Staged Files*.
 
-The task monitor's line says "Cleaned 2 subtitles", with a *Cleaned* tag for each cleaned track such as "Track 3 · eng · SRT", and a tag for each track left as it was.
+The task monitor's line says "Cleaned 2 subtitles", with a *Cleaned* tag for each cleaned track such as "Track 3, eng, SRT", and a tag for each track left as it was.
 
 ### Undo
 

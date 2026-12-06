@@ -120,7 +120,7 @@ $tracksId = 'sm-tracks-' . $video->videoId;
                     data-tooltip="<?= ViewEscape::escape(CountFormatter::format(count($more))) ?> more subtitles" data-action="subtitles.open-more">+<?= ViewEscape::escape(CountFormatter::format(count($more))) ?></button><span class="menu menu--sm sm-menu" role="menu" aria-label="<?= ViewEscape::escape(CountFormatter::format(count($more))) ?> more subtitles" hidden>
                 <span class="menu-heading"><?= ViewEscape::escape(CountFormatter::format(count($more))) ?> more subtitles</span>
                 <?php foreach ($more as $track): ?>
-                    <button type="button" class="menu-item" role="menuitemcheckbox" aria-checked="false" data-source="<?= ViewEscape::escape($track->id) ?>" data-action="subtitles.check-chip"><i class="<?= Icon::SelectedCheck->classes() ?> menu-item-check" aria-hidden="true"></i><span class="menu-item-label"><?= ViewEscape::escape($languageLabel($track) . ' · ' . $track->label()) ?></span></button>
+                    <button type="button" class="menu-item" role="menuitemcheckbox" aria-checked="false" data-source="<?= ViewEscape::escape($track->id) ?>" data-action="subtitles.check-chip"><i class="<?= Icon::SelectedCheck->classes() ?> menu-item-check" aria-hidden="true"></i><span class="menu-item-label"><?= ViewEscape::escape($languageLabel($track) . ', ' . $track->label()) ?></span></button>
                 <?php endforeach; ?>
             </span></span><?php endif; ?></span>
         <span class="sm-stt"><?= ViewEscape::escape($video->summary()) ?></span>

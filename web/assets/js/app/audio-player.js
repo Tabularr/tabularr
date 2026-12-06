@@ -16,7 +16,7 @@
 
 import {badgeClass} from "app/badge";
 import {emptyLineClass} from "app/empty-state";
-import {escapeHtml} from "app/core";
+import {escapeHtml, setParts} from "app/core";
 import {iconClasses, iconGlyph, iconHtml} from "app/icons";
 import {readStoredVolume, storeVolume} from "app/player-volume";
 import {setValueTitle} from "app/value-title";
@@ -727,7 +727,7 @@ function buildHeader(filename, music, pills) {
     if (subtitleParts.length > 0) {
         const subtitle = document.createElement("div");
         subtitle.className = "aplayer-subtitle";
-        subtitle.textContent = subtitleParts.join(" · ");
+        setParts(subtitle, subtitleParts, {cut: true});
         idents.appendChild(subtitle);
     }
 

@@ -64,7 +64,7 @@ final readonly class SubtitleTreeTrack
         return $this->name === '' ? $number : $number . ', ' . $this->name;
     }
 
-    /** A chip's tooltip, such as `English · .en.srt` or `Chinese · Track 7 · Simplified`. */
+    /** A chip's tooltip, such as `English, .en.srt` or `Chinese, Track 7, Simplified`. */
     public function chipTitle(): string
     {
         $parts = [$this->languageName !== '' ? $this->languageName : 'No language'];
@@ -77,6 +77,6 @@ final readonly class SubtitleTreeTrack
             }
         }
 
-        return implode(' · ', $parts);
+        return implode(', ', $parts);
     }
 }

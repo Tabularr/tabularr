@@ -9,7 +9,7 @@
  */
 
 import {requestJson} from "app/json-request";
-import {NOT_REACHED} from "app/core";
+import {NOT_REACHED, setParts} from "app/core";
 import {registerActions} from "app/actions";
 import {dom} from "app/dom";
 import {createLogFollower} from "app/log-tail";
@@ -184,7 +184,7 @@ export function mountTaskLog() {
         if (typeof data.lastLineAge === "number") {
             parts.push(`Last line ${lineAge(data.lastLineAge)} ago`);
         }
-        progress.textContent = parts.join(" · ");
+        setParts(progress, parts);
     }
 
     function append(added) {

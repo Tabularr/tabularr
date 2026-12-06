@@ -8,6 +8,7 @@ use App\Core\Database\DatabaseFileState;
 use App\Core\Utils\Cast;
 use App\Web\Confirm\ConfirmLines;
 use App\Web\Confirm\NewDatabase;
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
@@ -145,7 +146,7 @@ $name = ViewEscape::escape(AppVersion::NAME);
                             <label class="gate-backup">
                                 <input type="radio" name="backup" value="<?= ViewEscape::escape($backup['name']) ?>"<?= $index === 0 ? ' checked' : '' ?>>
                                 <span class="gate-backup-name"><?= ViewEscape::escape($backup['name']) ?></span>
-                                <span class="gate-backup-meta"><?= ViewEscape::escape($backup['date']) ?> · <?= ViewEscape::escape($backup['size']) ?></span>
+                                <span class="gate-backup-meta"><span class="parts"><?= LineParts::html([$backup['date'], $backup['size']]) ?></span></span>
                             </label>
                         <?php endforeach; ?>
                     </fieldset>

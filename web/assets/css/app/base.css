@@ -465,6 +465,42 @@ i.htmx-indicator.htmx-request {
     white-space: nowrap;
 }
 
+/* The parts of one line, such as a size, a date, and a count, set apart by one gap rather than by
+   a dot, because a dot joins the parts it stands between while a space sets them apart. Each part
+   is an element of its own, written by LineParts in PHP and partsHtml() in a script, and a line
+   too narrow for its parts wraps between them, never inside one. */
+.parts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-6);
+    min-width: 0;
+}
+
+/* A line of parts that runs on inside a line of text, such as after a title. */
+.parts--inline {
+    display: inline-flex;
+}
+
+/* The display above outranks the browser's own rule for the hidden attribute, so restate it. */
+.parts[hidden] {
+    display: none;
+}
+
+/* A line of parts that stays on one line, where the last part that does not fit is cut with an
+   ellipsis, for a row whose height stays even. */
+.parts--cut {
+    flex-wrap: nowrap;
+    overflow: hidden;
+}
+
+.parts--cut > * {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 /* The name of a control or of one of its options, inside text. Only a name a control of this app
    or of a connected app shows takes it. It has a medium weight in the brighter text color, which
    sets it apart from the small, muted words of a description but keeps it lighter than a field's

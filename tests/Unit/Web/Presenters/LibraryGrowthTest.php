@@ -151,7 +151,7 @@ final class LibraryGrowthTest extends TestCase
         $busiest = $this->growth()->busiestMonths(10);
 
         self::assertSame(['Mar 2024', 'Jan 2022', 'Aug 2026', 'Oct 2026', 'Jan 2026', 'Dec 2025'], array_column($busiest, 'label'));
-        self::assertSame('10 titles · 2000 B', $busiest[0]['text']);
+        self::assertSame('10 titles, 2000 B', $busiest[0]['text']);
         self::assertSame(['2024-03-01 00:00 UTC'], self::rules($busiest[0]['href'])[0]['values']);
         self::assertCount(2, $this->growth()->busiestMonths(2));
     }
@@ -191,7 +191,7 @@ final class LibraryGrowthTest extends TestCase
         self::assertSame(4, substr_count($html, '<a class="growth-chart__column"'));
         self::assertStringContainsString('12 titles in the range', $html);
         self::assertStringContainsString('<span class="growth-chart__axis-end">Oct 2026<b>3 titles</b></span>', $html);
-        self::assertStringContainsString('data-chart-tip="Aug 2026 · 5 titles"', $html);
+        self::assertStringContainsString('data-chart-tip="Aug 2026: 5 titles"', $html);
     }
 
     /** The line names its top over the plot and its floor beside it, and a column per point carries its tip. */

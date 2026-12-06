@@ -187,7 +187,7 @@ class FindVideoStartOffsets extends AbstractBatchProcessor
         $summary = 'The video starts at ' . $milliseconds($track['timestamp']) . ' ms'
             . ($threshold === 0 ? ' instead of 0 ms' : ', at or over the minimum of ' . $milliseconds($threshold) . ' ms');
         $report = FileReport::summary($summary)->withDetail($minimum);
-        $tags = array_map(static fn(array $value): array => ['text' => 'Track ' . $value['id'] . ' · ' . $milliseconds($value['timestamp']) . ' ms'], $found);
+        $tags = array_map(static fn(array $value): array => ['text' => 'Track ' . $value['id'] . ' at ' . $milliseconds($value['timestamp']) . ' ms'], $found);
         $report = $report->withDetail(FileReportDetail::tags('Start offsets', $tags, FileReportTagTone::Found));
 
         return Result::successWithObject(ProcessOutcome::matched()->withReport($report));

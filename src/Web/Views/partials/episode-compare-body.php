@@ -51,7 +51,7 @@ $entryVals = static fn(int $entryId): string => Json::encodeValue(['service' => 
     <select class="control control--sm eo-order" name="pick" aria-label="Episode Order"
             hx-get="/partials/title/<?= (int) $titleId ?>/episode-compare?body=1" hx-trigger="change" hx-target="#episode-compare-body" hx-swap="innerHTML">
         <?php foreach ($compared['lines'] as $line): ?>
-            <option value="<?= ViewEscape::escape($line->service . '|' . $line->value) ?>"<?= $line->service === $compared['service'] && $line->value === $compared['value'] ? ' selected' : '' ?>><?= ViewEscape::escape($line->name() . ' · ' . $line->sentence()) ?></option>
+            <option value="<?= ViewEscape::escape($line->service . '|' . $line->value) ?>"<?= $line->service === $compared['service'] && $line->value === $compared['value'] ? ' selected' : '' ?>><?= ViewEscape::escape($line->name() . ': ' . $line->sentence()) ?></option>
         <?php endforeach; ?>
     </select>
     <div class="segmented-control segmented-control--sm" role="group" aria-label="Episodes">

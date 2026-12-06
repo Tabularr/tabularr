@@ -95,7 +95,7 @@ Attachment 2         Arial.ttf    font/ttf
 
 ```text title="After"
 Removed 1 image track and 1 image attachment
-Removed: Track 1 · MJPEG, cover.jpg
+Removed: Track 1, MJPEG, cover.jpg
 
 Track 0  Video       HEVC    1920x1080
 Track 1  Audio       AAC     English

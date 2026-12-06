@@ -47,7 +47,7 @@ foreach ($warnings as $warning) {
             <?= Icon::StatusWarning->html() ?>
             <span data-issue-summary><?= ViewEscape::escape(CountFormatter::format(count($warnings))) ?> warnings</span>
             <?php if ($warningLabels !== []): ?>
-            <span class="issue-region-tracks"><?= $issueRegionEsc(implode(' · ', array_keys($warningLabels))) ?></span>
+            <span class="issue-region-tracks"><?= $issueRegionEsc(implode(', ', array_keys($warningLabels))) ?></span>
             <?php endif; ?>
         </summary>
         <ul class="issue-region-list">

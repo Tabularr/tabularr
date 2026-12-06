@@ -70,8 +70,8 @@ $searchLabel = 'Find a tag or a connection tag';
 if ($kind === 'error') {
     $title = 'Tag view';
 } elseif ($view === 'all' && $summary !== null) {
-    $sub = $plural($summary->tagCount, 'tag', 'tags') . ' · ' . CountFormatter::format($summary->linkedCount()) . ' linked to a connection · '
-        . CountFormatter::format($summary->localCount) . ' local · ' . CountFormatter::format($summary->archivedCount) . ' archived';
+    $sub = $plural($summary->tagCount, 'tag', 'tags') . ': ' . CountFormatter::format($summary->linkedCount()) . ' linked to a connection, '
+        . CountFormatter::format($summary->localCount) . ' local, and ' . CountFormatter::format($summary->archivedCount) . ' archived';
 } elseif ($view === 'local') {
     $iconHtml = '<span class="icon-tile" aria-hidden="true">' . Icon::EditItem->html() . '</span>';
     $title = 'Local only';
@@ -104,7 +104,7 @@ if ($kind === 'error') {
             $title = $group->name;
             $joinHtml = TagFilterText::anyHtml($groupJoinFilters[$group->id] ?? []);
             $subHtml = ViewEscape::escape($plural($summary->groupTagCount($group->id), 'tag', 'tags'))
-                . ($joinHtml === '' ? '' : ' · new tags whose ' . $joinHtml . ' join this group');
+                . ($joinHtml === '' ? '' : ', and new tags whose ' . $joinHtml . ' join this group');
         }
     }
 } elseif ($kind === 'app' && ($connection ?? null) instanceof TagSyncConnection) {
@@ -128,7 +128,7 @@ if ($kind === 'error') {
         : 'synced ' . ($dates !== null ? $dates->eventHtml($settings->lastRunAt) : ViewEscape::escape($settings->lastRunAt));
     $dotState = $summary?->connection($connection->connectionId)?->state() ?? $settings->mode->value;
     $subHtml = StateDot::html(StateDotTone::forTagSync($dotState)) . ' '
-        . ViewEscape::escape(array_shift($parts)) . ' · ' . implode(' · ', array_map(
+        . ViewEscape::escape(array_shift($parts)) . ', ' . implode(', ', array_map(
             static fn(string $part): string => str_contains($part, '<time') ? $part : ViewEscape::escape($part),
             $parts,
         ));

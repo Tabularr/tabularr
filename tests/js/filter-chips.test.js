@@ -88,9 +88,9 @@ describe('filter-chips', () => {
         });
 
         it('splits key and value so only the value takes the accent color', () => {
-            const el = render({key: 'Video · Format: ', value: 'VP9', clearAction: 'x'});
+            const el = render({key: 'Video Format: ', value: 'VP9', clearAction: 'x'});
 
-            expect(el.querySelector('.path-nav-chip-filter-key').textContent).toBe('Video · Format: ');
+            expect(el.querySelector('.path-nav-chip-filter-key').textContent).toBe('Video Format: ');
             expect(el.querySelector('.path-nav-chip-filter-val').textContent).toBe('VP9');
         });
 
@@ -171,7 +171,7 @@ describe('filter-chips', () => {
             document.getElementById('filter-temp-filters').value = JSON.stringify([AV1_RULE]);
 
             expect(tempFilterChips()).toEqual([{
-                key: 'Video · Format: ',
+                key: 'Video Format: ',
                 value: 'AV1',
                 clearAction: TEMP_FILTER_CLEAR_ACTION,
                 editAction: TEMP_FILTER_EDIT_ACTION,

@@ -90,7 +90,7 @@ final class TitleActionControllerEditTitleTest extends TestCase
         self::assertStringContainsString('background-image:url(/artwork/10/fanart)', $body);
         self::assertStringContainsString('<img class="modal-art__poster" src="/artwork/10/poster"', $body);
         self::assertStringContainsString('<p class="modal-art__name">Some Show</p>', $body);
-        self::assertStringContainsString('<p class="modal-art__meta">2026 · Sonarr Main</p>', $body);
+        self::assertStringContainsString('<p class="modal-art__meta parts parts--cut"><span>2026</span> <span>Sonarr Main</span></p>', $body);
         self::assertStringContainsString('id="title-edit-dialog-heading"', $body);
         self::assertStringContainsString('data-title-edit-dialog-close', $body);
         self::assertStringNotContainsString('modal-header__subtitle', $body);

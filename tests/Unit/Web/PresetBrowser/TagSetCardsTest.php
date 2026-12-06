@@ -59,7 +59,7 @@ final class TagSetCardsTest extends TestCase
         self::assertCount(2, $details['tags']);
         self::assertSame('4K', $details['tags'][0]['label']);
         self::assertSame(['4K'], array_column($details['tags'][0]['rules'], 'name'));
-        self::assertStringContainsString('Video · Same track · Width ≥ “3840”', $details['tags'][0]['rules'][0]['when']);
+        self::assertStringContainsString('Video Same track Width ≥ “3840”', $details['tags'][0]['rules'][0]['when']);
         $file = json_decode($details['file'], true);
         self::assertIsArray($file);
         self::assertSame('tag_set', $file['preset_type'] ?? null);

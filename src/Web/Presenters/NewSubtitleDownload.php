@@ -39,7 +39,7 @@ final readonly class NewSubtitleDownload
             $this->record->outcome === SubtitleDownloadOutcome::OtherIds => $this->service . ' follows another Sonarr or Radarr',
             $this->record->outcome !== SubtitleDownloadOutcome::Found => '',
             $this->record->action === SubtitleDownloadAction::Uploaded => 'Uploaded in ' . $this->service,
-            default => implode(' · ', array_filter([$this->record->provider, $this->score()], static fn(string $part): bool => $part !== '')),
+            default => implode(', ', array_filter([$this->record->provider, $this->score()], static fn(string $part): bool => $part !== '')),
         };
     }
 

@@ -460,7 +460,7 @@ class ExtractSubtitles extends AbstractBatchProcessor implements ScheduleOptionG
         // file it became on hover.
         $items = [];
         foreach ($tracks as $index => $track) {
-            $items[] = ['text' => implode(' · ', array_filter(['Track ' . $track->getId(), $track->getLanguage(), strtoupper($track->getExtension())])),
+            $items[] = ['text' => implode(', ', array_filter(['Track ' . $track->getId(), $track->getLanguage(), strtoupper($track->getExtension())])),
                 'title' => implode(', ', array_map(basename(...), ExtractedSubtitlePathPlanner::occupiedPaths($paths[$index])))];
         }
         $verb = $dryRun ? 'Would extract' : 'Extracted';

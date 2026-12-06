@@ -211,7 +211,7 @@ $noConnection = 'No usable Sonarr or Radarr connection matches these files.';
                                            data-original="<?= ViewEscape::escape($original) ?>"
                                         <?= $checked ? ' checked' : '' ?>
                                         <?= $mixed ? ' data-effective-state="mixed"' : '' ?>>
-                                    <span><?= ViewEscape::escape($label) ?><?= isset($overrides[$name]) ? ' · Local override' : '' ?></span>
+                                    <span><?= ViewEscape::escape($label) ?><?= isset($overrides[$name]) ? ' (local override)' : '' ?></span>
                                 </label>
                             <?php endforeach; ?>
                             <?php if (isset($overrides['proper']) || isset($overrides['repack'])): ?>

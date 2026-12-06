@@ -191,7 +191,7 @@
 /* A link is never cut, so the words before it give way. */
 .library-stats-shelf__count {
     display: flex;
-    gap: var(--space-3);
+    gap: var(--space-6);
     min-width: 0;
 }
 

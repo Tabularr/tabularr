@@ -15,7 +15,7 @@
  */
 
 import {requestJson} from "app/json-request";
-import {extractErrorMessage, isolate} from "app/core";
+import {extractErrorMessage, isolate, setParts} from "app/core";
 import {closeModal, openModal, wireModalBackdropClose} from "app/settings-editor-core";
 import {createComboBox, getCombobox} from "app/combobox";
 import {taskKey as roleKey} from "app/dom";
@@ -443,7 +443,7 @@ function renderWizardStep() {
 /**
  * Writes the dialog's title, the line under it and the mark beside it.
  * @param {string} title
- * @param {string} subtitle the line under the title, or "" to hide it
+ * @param {string|Array<string>} subtitle the line under the title, or its parts, or "" to hide it
  * @param {HTMLElement|null} tile the chosen source's tile, whose logo the mark copies, or null
  *   for the trigger badge
  */
@@ -451,8 +451,8 @@ function showWizardHeader(title, subtitle, tile) {
     setText("webhook-setup-title", title);
     const line = document.getElementById("webhook-setup-subtitle");
     if (line) {
-        line.textContent = subtitle;
-        line.hidden = subtitle === "";
+        setParts(line, Array.isArray(subtitle) ? subtitle : [subtitle]);
+        line.hidden = (Array.isArray(subtitle) ? subtitle.join("") : subtitle) === "";
     }
     const mark = document.getElementById("webhook-setup-mark");
     if (!mark) {
@@ -476,7 +476,7 @@ function showSourceHeader() {
         return;
     }
     if (wizard.editing) {
-        showWizardHeader("Edit Trigger", choice.label + " · " + choice.kindLabel, choice.tile);
+        showWizardHeader("Edit Trigger", [choice.label, choice.kindLabel], choice.tile);
         return;
     }
     showWizardHeader("Add " + choice.label + " Trigger", choice.kindLabel, choice.tile);

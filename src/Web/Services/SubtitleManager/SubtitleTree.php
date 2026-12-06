@@ -69,12 +69,12 @@ final readonly class SubtitleTree
         return array_sum(array_map(static fn(SubtitleTreeVideo $video): int => count($video->tracks), $this->videos));
     }
 
-    /** The header's count, such as `8 files · 37 subtitles`. */
+    /** The header's count, such as `8 files, 37 subtitles`. */
     public function summary(): string
     {
         $files = count($this->videos);
         $sources = $this->sourceCount();
 
-        return CountFormatter::withNoun($files, 'file', 'files') . ' · ' . CountFormatter::withNoun($sources, 'subtitle', 'subtitles');
+        return CountFormatter::withNoun($files, 'file', 'files') . ', ' . CountFormatter::withNoun($sources, 'subtitle', 'subtitles');
     }
 }

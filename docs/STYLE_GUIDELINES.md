@@ -1064,6 +1064,36 @@ class still wins over it.
 `ListsWithMarkersShareOneIndentTest` reads every list class in the views, presenters, and
 scripts, and fails when a stylesheet sets the start padding of one that shows its markers.
 
+### Parts of a line
+
+No text sets two parts apart with a middle dot, because a dot joins the parts it stands between
+while a space sets them apart. The rule holds for every line, such as a size and a date, a
+caption of counts, a dialog's subtitle, or the facts under a title.
+
+- Parts that are separate elements on a line stand in a `parts` line, which base.css owns. Each
+  part is a `<span>` of its own, written by `LineParts::html()` in a view and by `partsHtml()` or
+  `setParts()` from app/core in a script, and the line sets the parts apart by `--space-6`, the
+  one gap every line of parts uses. A space stands between two parts in the markup, which the
+  flex line lays out as nothing and a screen reader reads, and an empty part is left out.
+- `parts--inline` runs the line on inside a line of text, such as after a label or in a tab's
+  summary, and `parts--cut` keeps it on one line and cuts the last part that does not fit with
+  an ellipsis, for a row whose height stays even. A cut line carries its whole text, the parts
+  joined by commas, in its tooltip.
+- A line whose own rule already lays it out as a flex row, such as a statusbar or a dialog's
+  note line, sets the same `--space-6` gap between its parts rather than drawing a dot.
+- Where the parts sit inside one text that a person reads, such as a tooltip, a menu item, a
+  combobox option, a chip, a log line, a scan's progress line, or a toast, a space cannot set
+  them apart, so the parts become words: a comma, "and", a colon before a count, parentheses
+  around a detail, or a sentence. Clauses that hold commas of their own, such as a task's result
+  counts, are joined by semicolons.
+- The name of a field with its group reads as one name, such as "Video Width" or "Audio Track 2
+  Language", which `FieldName::of()` and `groupedFieldName()` write, and a word that ends one part
+  and starts the next is said once, so File and File Size read "File Size".
+
+`NoMiddleDotSeparatorsTest` reads the PHP under src, the scripts, and the stylesheets for a
+middle dot in any spelling, and names the few that separate nothing, such as a character the
+symbol picker offers.
+
 ---
 
 ## 7. Components
@@ -3625,7 +3655,7 @@ The library view is `library-stats-panel.css`, the `library-stats` feature:
                 …
                 <div class="tabs tabs--header media-detail__tabs" role="tablist">
                     <button type="button" role="tab" class="tabs__tab" data-action="media-panel.tab" data-tab="file">File
-                        <span class="tabs__summary" data-band-part="tab-summaries">1.10 GB · 40m</span></button>
+                        <span class="tabs__summary" data-band-part="tab-summaries"><span class="parts parts--inline"><span>1.10 GB</span> <span>40m</span></span></span></button>
                 </div>
             </div>
             <div class="media-detail__sheet" id="media-detail-sheet" hidden>…</div>

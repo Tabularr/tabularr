@@ -177,7 +177,7 @@ final readonly class LibraryPathMetadataFields
         return $lines;
     }
 
-    /** What the path chose, as the dialog's row says it, such as "First Source: TMDB · Reads NFO files". */
+    /** What the path chose, as the dialog's row says it, such as "First Source: TMDB, and Reads NFO files". */
     public function summary(LibraryPath $path): string
     {
         $said = [];
@@ -192,7 +192,7 @@ final readonly class LibraryPathMetadataFields
             $said[] = self::READS_NFO;
         }
 
-        return $said === [] ? 'Follows the defaults' : implode(' · ', $said);
+        return $said === [] ? 'Follows the defaults' : ListWords::joined($said);
     }
 
     /** The name of a chosen value. */

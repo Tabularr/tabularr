@@ -984,11 +984,11 @@ export function createComboBox(config) {
         const primary = currentButtonLabel?.primary || "";
         const secondary = currentButtonLabel?.secondary || "";
         input.value = currentButtonLabel ? (primary || secondary) : displayLabel();
-        summary.textContent = primary && secondary ? " · " + secondary : "";
+        summary.textContent = primary && secondary ? secondary : "";
         summary.hidden = summary.textContent === "";
         wrapper.classList.toggle("combobox--summary", !summary.hidden);
         wrapper.classList.toggle("combobox--muted-label", primary === "" && secondary !== "");
-        const fullLabel = [primary, secondary].filter(Boolean).join(" · ");
+        const fullLabel = [primary, secondary].filter(Boolean).join(", ");
         // The tooltip stays on the trigger's own text, because the menu inside the wrapper
         // would inherit a title set on the wrapper and show it over every option.
         const tooltip = currentButtonLabel?.tooltip || fullLabel;
@@ -1747,7 +1747,7 @@ export function createComboBox(config) {
             const typed = input.value.trim();
             // Compared against the display rather than against `currentValue`. An option
             // whose label differs from its value, such as a remote tag reading
-            // "Anime · #208" that stores "208", leaves the box showing the label, which
+            // "Anime (#208)" that stores "208", leaves the box showing the label, which
             // never equals the value, so a value test reads an untouched field as edited
             // and recommits the label over the key just picked.
             if (typed === "") {

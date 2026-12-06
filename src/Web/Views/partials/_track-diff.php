@@ -8,6 +8,7 @@ use App\Web\Presenters\Badge;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\Diff\DiffTone;
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\MediaInfoCompare\CompareField;
 use App\Web\Presenters\MediaInfoCompare\CompareLine;
 use App\Web\Presenters\MediaInfoCompare\CompareMap;
@@ -39,7 +40,7 @@ $lineHtml = static function (?CompareLine $line, CompareRow $row, ?int $number, 
     if ($line === null) {
         return '';
     }
-    $details = $line->details === [] ? '' : ' <span class="track-diff__sub">· ' . ViewEscape::escape(implode(' · ', $line->details)) . '</span>';
+    $details = $line->details === [] ? '' : ' <span class="track-diff__sub parts parts--inline">' . LineParts::html($line->details) . '</span>';
     $flags = '';
     foreach ($line->flags as $flag) {
         $flags .= Badge::html($flag, small: true);
@@ -84,8 +85,8 @@ foreach ($rows as $index => $row) {
 ?>
 <div class="diff-view track-diff" data-diff data-diff-scope="<?= ViewEscape::escape($trackDiff['scope']) ?>" data-diff-key="<?= ViewEscape::escape($trackDiff['key']) ?>" data-fold-noun="<?= ViewEscape::escape($map->foldNoun) ?>" data-fold-rest="<?= ViewEscape::escape($map->trackNoun) ?>">
     <div class="list-head list-head--sm diff-view__head">
-        <span>Before · <?= ViewEscape::escape(CountFormatter::withNoun($map->beforeTracks, 'track', 'tracks')) ?></span>
-        <span>After · <?= ViewEscape::escape(CountFormatter::withNoun($map->afterTracks, 'track', 'tracks')) ?></span>
+        <span>Before (<?= ViewEscape::escape(CountFormatter::withNoun($map->beforeTracks, 'track', 'tracks')) ?>)</span>
+        <span>After (<?= ViewEscape::escape(CountFormatter::withNoun($map->afterTracks, 'track', 'tracks')) ?>)</span>
     </div>
     <?php foreach ($rows as $index => $row):
         $number = $row->afterNumber ?? $row->beforeNumber;

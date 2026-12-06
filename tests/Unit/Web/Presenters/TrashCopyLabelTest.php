@@ -16,13 +16,13 @@ final class TrashCopyLabelTest extends TestCase
     {
         $copy = ['track' => 3, 'track_json' => (new TrashCopyTrack('eng', 'ass', false, false, 'English Dialogue'))->toJson()];
 
-        self::assertSame('Track 3 · eng · SRT · English Dialogue', TrashCopyLabel::track($copy, 'srt'));
-        self::assertSame('Track 3 · eng · ASS · English Dialogue', TrashCopyLabel::track($copy, ''));
+        self::assertSame('Track 3, eng, SRT, English Dialogue', TrashCopyLabel::track($copy, 'srt'));
+        self::assertSame('Track 3, eng, ASS, English Dialogue', TrashCopyLabel::track($copy, ''));
     }
 
     public function testACopyWithoutARecordedTrackStillNamesItsNumberAndFormat(): void
     {
-        self::assertSame('Track 2 · ASS', TrashCopyLabel::track(['track' => 2, 'track_json' => null], 'ass'));
+        self::assertSame('Track 2, ASS', TrashCopyLabel::track(['track' => 2, 'track_json' => null], 'ass'));
         self::assertSame('In trash', TrashCopyLabel::track(['track' => null], 'srt'));
     }
 

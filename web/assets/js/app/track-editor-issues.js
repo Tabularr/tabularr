@@ -227,7 +227,7 @@ function paintRegion(target, issues, state) {
         if (labels.length) {
             const tracks = document.createElement("span");
             tracks.className = "issue-region-tracks";
-            tracks.textContent = labels.join(" · ");
+            tracks.textContent = labels.join(", ");
             summary.append(tracks);
         }
         details.append(summary, issueList(warnings.map(item)));

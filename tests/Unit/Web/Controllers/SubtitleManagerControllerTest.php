@@ -79,7 +79,7 @@ final class SubtitleManagerControllerTest extends TestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertStringContainsString('Edit Subtitles', $html);
-        self::assertStringContainsString('2 files · 2 subtitles', $html);
+        self::assertStringContainsString('2 files, 2 subtitles', $html);
         self::assertStringContainsString('data-scope="folder_path=', $html);
         self::assertStringContainsString('data-on-mount="subtitles.mount"', $html);
         self::assertStringContainsString('data-on-mount="subtitles.mount-tree"', $html);

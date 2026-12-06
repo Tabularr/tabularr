@@ -32,7 +32,7 @@ The task reads each file's language and type from its name, as `Show - S01E01.en
 6. It writes a new video with mkvmerge, or with FFmpeg for an MP4 that keeps its container. With *Keep Existing Subtitle Tracks* on, the video keeps its tracks and gains the new ones. With it off, the new tracks replace every subtitle track the video held. A video that cannot be read whole, as from a failing disk, stays as it was.
 7. It keeps the original video and installs the new one in its place. With *Keep Embedded Subtitle Files* off, its default, each embedded file moves to the trash.
 
-The task monitor's line says "Embedded 2 subtitles", with an *Embedded* tag for each, such as "English (Forced) · SRT", and a line for each file whose language came from *Missing Subtitle Language*.
+The task monitor's line says "Embedded 2 subtitles", with an *Embedded* tag for each, such as "English (Forced), SRT", and a line for each file whose language came from *Missing Subtitle Language*.
 
 ### Undo
 

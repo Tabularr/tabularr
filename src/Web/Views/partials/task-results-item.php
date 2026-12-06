@@ -42,7 +42,7 @@ if ($found === 0 && ($job['is_finder'] ?? false)) {
         <span class="task-results-item-title"><?= ViewEscape::escape($label) ?></span>
         <span class="task-results-item-detail">
             <span class="task-results-item-scope" data-tooltip="<?= ViewEscape::escape($scopeLabels !== [] ? implode("\n", $scopeLabels) : $scope) ?>"><?= ViewEscape::escape($scope) ?></span>
-            <?php if ($finding !== ''): ?><span class="task-results-item-finding">· <?= ViewEscape::escape($finding) ?></span><?php endif; ?>
+            <?php if ($finding !== ''): ?><span class="task-results-item-finding"><?= ViewEscape::escape($finding) ?></span><?php endif; ?>
         </span>
     </span>
     <?php if ($when !== null): ?>

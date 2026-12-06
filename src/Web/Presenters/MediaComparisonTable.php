@@ -148,7 +148,7 @@ final readonly class MediaComparisonTable
             $rows[] = [
                 'id' => $file->id,
                 'code' => self::code($file, MediaKind::fromTitleKind($file->titleKind) ?? $kind, $withVolume),
-                'title' => $namesTitles && $file->titleName !== '' ? $file->titleName . ' · ' . self::title($file) : self::title($file),
+                'title' => $namesTitles && $file->titleName !== '' ? $file->titleName . ', ' . self::title($file) : self::title($file),
                 'current' => $file->id === $currentFileId,
                 'cells' => $cells,
             ];

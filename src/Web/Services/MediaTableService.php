@@ -1642,7 +1642,7 @@ class MediaTableService
                         'kind'  => 'scan_path',
                         'path'  => $candidate,
                         'title' => $candidate,
-                        'meta'  => $stat['type'] === 'dir' ? 'Folder · scan to populate' : 'File · scan to populate',
+                        'meta'  => $stat['type'] === 'dir' ? 'A folder no scan has read yet' : 'A file no scan has read yet',
                     ]);
                 }
             }

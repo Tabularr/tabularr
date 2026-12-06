@@ -951,7 +951,7 @@ final class EmbedSubtitlesTest extends TestCase
         $report = self::outcome($run['result'])->report;
         self::assertNotNull($report);
         self::assertCount(1, $report->details);
-        self::assertSame([['text' => 'Undetermined · SRT', 'title' => 'Movie.srt']], $report->details[0]->items);
+        self::assertSame([['text' => 'Undetermined, SRT', 'title' => 'Movie.srt']], $report->details[0]->items);
     }
 
     /** @return iterable<string, array{string, string}> */
@@ -1361,7 +1361,7 @@ final class EmbedSubtitlesTest extends TestCase
         self::assertSame($tags, $actual);
 
         if (!$skipped) {
-            self::assertSame('English · SRT', $outcome->report->details[0]->items[0]['text']);
+            self::assertSame('English, SRT', $outcome->report->details[0]->items[0]['text']);
             self::assertSame('Movie.en.srt', $outcome->report->details[0]->items[0]['title']);
         }
     }

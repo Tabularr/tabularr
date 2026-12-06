@@ -105,7 +105,7 @@ Text 1     English  SRT  last line at 43:05
 
 ```text title="After"
 Trimmed 1 subtitle to the video's duration
-Trimmed: Track 3 · en · SRT
+Trimmed: Track 3, en, SRT
 
 Container  42:30
 Video      42:30

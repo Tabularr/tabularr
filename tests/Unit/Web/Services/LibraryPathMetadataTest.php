@@ -141,7 +141,7 @@ final class LibraryPathMetadataTest extends LibraryMutationDatabaseTest
     {
         self::assertSame('Follows the defaults', $this->metadata()->summary(self::path()));
         self::assertSame(
-            'First Source: TMDB · Episode Order: Absolute · Language: Japanese (Japan) · Certification Country: Mexico · Use Original Title: No · Reads NFO files',
+            'First Source: TMDB, Episode Order: Absolute, Language: Japanese (Japan), Certification Country: Mexico, Use Original Title: No, and Reads NFO files',
             $this->metadata()->summary(self::path('themoviedb', 'absolute', 'ja-JP', 'MX', readNfo: true, original: false)),
         );
         self::assertSame('Reads NFO files', $this->metadata()->summary(self::path('themoviedb', 'absolute', 'ja-JP', 'MX', 'music', true)), 'What a path of music cannot have is not said.');
@@ -182,7 +182,7 @@ final class LibraryPathMetadataTest extends LibraryMutationDatabaseTest
         self::assertNull($panel->nfoDiffers);
 
         self::assertSame('Differs by path', $this->metadata()->severalSummary($paths, []));
-        self::assertSame('First Source: Sonarr · Reads NFO files', $this->metadata()->severalSummary($paths, ['metadata_source' => 'servarr', 'read_nfo' => '1']));
+        self::assertSame('First Source: Sonarr and Reads NFO files', $this->metadata()->severalSummary($paths, ['metadata_source' => 'servarr', 'read_nfo' => '1']));
     }
 
     /**

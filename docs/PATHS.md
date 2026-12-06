@@ -257,7 +257,7 @@ log folder, is never mount-translated, and a view renders it with `$showHostPath
 A context menu's Copy submenu puts the server-form path rows among the name rows, with no
 heading. The client-form rows, offered while client mounts are set, follow under a heading that
 `clientPathHeading()` in `client-paths.js` gives: Client, the word Client Path Translation
-uses, and the browser's system from its own platform, as "Client · Windows". A browser the
+uses, and the browser's system from its own platform, as "Client (Windows)". A browser the
 platform does not name reads "Client" alone.
 
 `forClientOs()` in `client-paths.js` gives the desktop window a path to open, drag, or copy, and

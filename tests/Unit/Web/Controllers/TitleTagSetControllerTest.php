@@ -134,7 +134,7 @@ final class TitleTagSetControllerTest extends TestCase
         self::assertSame(1, $plan['taken']);
         $taken = array_values(array_filter(array_map(Cast::toStringKeyedArray(...), Cast::toList($plan['tags'])), static fn(array $tag): bool => $tag['taken'] !== null));
         self::assertSame('Remux 2', $taken[0]['rename'] ?? null);
-        self::assertSame('File · Filename contains “remux”', array_column(array_map(Cast::toStringKeyedArray(...), Cast::toList($plan['rules'])), 'when', 'name')['Remux by File Name'] ?? null);
+        self::assertSame('File Filename contains “remux”', array_column(array_map(Cast::toStringKeyedArray(...), Cast::toList($plan['rules'])), 'when', 'name')['Remux by File Name'] ?? null);
         self::assertStringContainsString('"preset_type": "tag_set"', Cast::toString($data['json']));
         self::assertSame(0, $this->number('SELECT COUNT(*) FROM tag_definitions'), 'A preview adds nothing.');
     }

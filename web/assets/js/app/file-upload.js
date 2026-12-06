@@ -17,7 +17,7 @@
  */
 
 import {requestJson} from "app/json-request";
-import {extractErrorMessage, isolate} from "app/core";
+import {extractErrorMessage, isolate, setParts} from "app/core";
 import {countText, formatCount} from "app/count-formatter";
 import {registerActions} from "app/actions";
 import {format} from "app/byte-formatter";
@@ -819,11 +819,11 @@ function renderRow(state, note, done = false) {
     setProgress(bar, done && note.startsWith("Uploaded") ? 100 : percent);
     if (detail) {
         const seconds = Math.max(1, (Date.now() - state.startedAt) / 1000);
-        detail.textContent = done
-            ? ""
+        setParts(detail, done
+            ? []
             : note !== ""
-                ? `${percent}% · ${note}`
-                : `${percent}% · ${format(state.sentBytes)} of ${format(state.totalBytes)} · ${format(state.sentBytes / seconds)}/s`;
+                ? [`${percent}%`, note]
+                : [`${percent}%`, `${format(state.sentBytes)} of ${format(state.totalBytes)}`, `${format(state.sentBytes / seconds)}/s`]);
     }
     row.querySelector('[data-action="upload.cancel"]')?.toggleAttribute("hidden", done);
 }

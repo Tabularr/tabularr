@@ -78,10 +78,8 @@ require __DIR__ . '/../../partials/settings/_shell.php';
                                     <strong><code><?= ViewEscape::escape($item['key']) ?></code></strong>
                                     <span class="settings-row-desc">
                                         <?= Badge::html($item['store'], BadgeTone::Muted) ?>
-                                        Type: <?= ViewEscape::escape($item['type']) ?>
-                                        <?php if ($item['default'] !== ''): ?> · Default:
-                                            <code><?= ViewEscape::escape($item['default']) ?></code><?php endif; ?>
-                                        <?php if ($item['bounds'] !== ''): ?> · Bounds: <?= ViewEscape::escape($item['bounds']) ?><?php endif; ?>
+                                        Type: <?= ViewEscape::escape($item['type']) ?><?php if ($item['default'] !== ''): ?>, default:
+                                            <code><?= ViewEscape::escape($item['default']) ?></code><?php endif; ?><?php if ($item['bounds'] !== ''): ?>, bounds: <?= ViewEscape::escape($item['bounds']) ?><?php endif; ?>
                                     </span>
                                 </div>
                                 <div class="settings-row-value settings-row-value--stack">

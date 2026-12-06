@@ -957,7 +957,7 @@ describe('refreshFoldSummaries()', () => {
         refreshFoldSummaries(host);
 
         const meta = host.querySelector('[data-more-meta]');
-        expect(meta.textContent).toBe('2 options · 1 changed');
+        expect(meta.textContent).toBe('2 options, 1 changed');
         expect(meta.querySelector('.option-fold-changed').textContent).toBe('1 changed');
     });
 

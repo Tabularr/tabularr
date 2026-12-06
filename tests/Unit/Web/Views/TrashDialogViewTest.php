@@ -135,12 +135,13 @@ final class TrashDialogViewTest extends TestCase
     public function testTheArtHeaderCountsWhatTheModeCovers(): void
     {
         $meta = function (string $mode, int $year): string {
-            preg_match('~<p class="modal-art__meta">(.*?)</p>~s', $this->render($mode, art: $this->art($year)), $match);
+            preg_match('~<p class="modal-art__meta[^"]*">(.*?)</p>~s', $this->render($mode, art: $this->art($year)), $match);
 
-            return trim(strip_tags(preg_replace('~<span[^>]* hidden>.*?</span>~', '', $match[1] ?? '') ?? ''));
+            // Each part of the line is a span of its own, so a space stands in for the gap between them.
+            return trim((string) preg_replace('~\s+~', ' ', strip_tags(str_replace('</span>', ' </span>', preg_replace('~<span[^>]* hidden>.*?</span>~', '', $match[1] ?? '') ?? ''))));
         };
 
-        self::assertSame(['2007 · 2 files', '2007 · 2 files', '2007 · 3 files', '3 files'], [$meta('files', 2007), $meta('folders', 2007), $meta('titles', 2007), $meta('titles', 0)]);
+        self::assertSame(['2007 2 files', '2007 2 files', '2007 3 files', '3 files'], [$meta('files', 2007), $meta('folders', 2007), $meta('titles', 2007), $meta('titles', 0)]);
     }
 
     private function art(int $year): ?ModalArt

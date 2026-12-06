@@ -220,8 +220,8 @@ final class RemoveNonEnglishSubtitlesTest extends TestCase
         self::assertCount(1, $outcome->report->details);
         self::assertSame('Removed', $outcome->report->details[0]->label);
         self::assertSame([
-            ['text' => 'Portuguese (Brazil)', 'title' => 'Track 4 · ASS · Português (Brasil)'],
-            ['text' => 'Arabic', 'title' => 'Track 6 · ASS'],
+            ['text' => 'Portuguese (Brazil)', 'title' => 'Track 4, ASS, Português (Brasil)'],
+            ['text' => 'Arabic', 'title' => 'Track 6, ASS'],
         ], $outcome->report->details[0]->items);
     }
 

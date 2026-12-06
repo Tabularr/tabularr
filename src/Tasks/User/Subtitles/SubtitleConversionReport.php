@@ -172,7 +172,7 @@ final class SubtitleConversionReport
         $items = [];
         foreach ($tracks as $track) {
             $items[] = [
-                'text'  => implode(' · ', array_filter([
+                'text'  => implode(', ', array_filter([
                     'Track ' . $track->trackId,
                     $track->language,
                     strtoupper($track->format),

@@ -19,7 +19,7 @@
  * and its `data-import-ready` decides whether Import may save.
  */
 
-import {isolate} from "app/core";
+import {isolate, setParts} from "app/core";
 import {registerActions} from "app/actions";
 import {closeModal, openModal, setModalMessageEl, wireModalBackdropClose} from "app/settings-editor-core";
 import {createComboBox, getCombobox} from "app/combobox";
@@ -195,7 +195,7 @@ function followNewPresetPage(page) {
     }
     const line = document.getElementById("task-preset-new-subtitle");
     if (line) {
-        line.textContent = onType ? `${page.kindLabel} · ${countText(page.count, "task", "tasks")}` : "";
+        setParts(line, onType ? [page.kindLabel, countText(page.count, "task", "tasks")] : []);
         line.hidden = !onType;
     }
     const back = document.getElementById("task-preset-new-back");

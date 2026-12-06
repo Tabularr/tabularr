@@ -79,12 +79,12 @@ final class TaskResultPresenterTest extends TestCase
      * The clause list the dashboard stacks, one per line.
      *
      * The results column is narrow and this sentence is not, so the long ones
-     * ellipsized. "1 file processed · no changes ne…". Losing precisely the half that
+     * ellipsized. "1 file processed; no changes ne…". Losing precisely the half that
      * says what the run concluded. Split, each clause fits.
      *
      * Two properties matter and both are pinned here: the split is on EVERY clause
-     * boundary, including the ones written inline as a suffix ("· no changes needed",
-     * "· no matches") rather than appended as a part; and each clause comes back in
+     * boundary, including the ones written inline as a suffix ("; no changes needed",
+     * "; no matches") rather than appended as a part; and each clause comes back in
      * sentence case, since on its own line it is no longer a mid-sentence fragment.
      *
      * @param array{
@@ -211,12 +211,12 @@ final class TaskResultPresenterTest extends TestCase
         yield 'every candidate set aside is not "no matching files"' => [
             TaskResultProfile::Mutation,
             ['total' => 1, 'evaluated' => 0, 'skipped' => 1],
-            'Nothing checked · 1 skipped',
+            'Nothing checked; 1 skipped',
         ];
         yield 'every candidate set aside, finder profile' => [
             TaskResultProfile::Finder,
             ['total' => 1200, 'evaluated' => 0, 'skipped' => 1200],
-            'Nothing checked · 1,200 skipped',
+            'Nothing checked; 1,200 skipped',
         ];
         yield 'active progress' => [
             TaskResultProfile::Mutation,
@@ -253,7 +253,7 @@ final class TaskResultPresenterTest extends TestCase
         yield 'finder with no matches states that outright' => [
             TaskResultProfile::Finder,
             ['total' => 10, 'evaluated' => 10, 'matched' => 0],
-            '10 checked · none found',
+            '10 checked; none found',
         ];
         yield 'a finder counts in its own match word' => [
             TaskResultProfile::Finder,
@@ -263,7 +263,7 @@ final class TaskResultPresenterTest extends TestCase
         yield 'a finder that found nothing says so in its own word' => [
             TaskResultProfile::Finder,
             ['total' => 3800, 'evaluated' => 3600, 'skipped' => 200, 'resultWords' => ['match' => 'Untracked']],
-            '3,600 checked · none untracked · 200 skipped',
+            '3,600 checked; none untracked; 200 skipped',
         ];
         yield 'a running finder shows checked progress' => [
             TaskResultProfile::Finder,
@@ -280,24 +280,24 @@ final class TaskResultPresenterTest extends TestCase
         yield 'inspection with failures' => [
             TaskResultProfile::Inspection,
             ['total' => 20, 'evaluated' => 17, 'failed' => 3],
-            '17 files processed · 3 failed',
+            '17 files processed; 3 failed',
         ];
 
         // Failures and skips are their own counts, never fused in
         yield 'mutation with failures' => [
             TaskResultProfile::Mutation,
             ['status' => 'completed_with_errors', 'total' => 100, 'evaluated' => 98, 'failed' => 2, 'changed' => 40],
-            '40 of 100 files modified · 2 failed',
+            '40 of 100 files modified; 2 failed',
         ];
         yield 'mutation with skips appended' => [
             TaskResultProfile::Mutation,
             ['total' => 100, 'evaluated' => 90, 'skipped' => 10, 'changed' => 5],
-            '5 of 90 files modified · 10 skipped',
+            '5 of 90 files modified; 10 skipped',
         ];
         yield 'finder singular failure' => [
             TaskResultProfile::Finder,
             ['total' => 5, 'evaluated' => 4, 'failed' => 1, 'matched' => 2],
-            '2 found of 5 checked · 1 failed',
+            '2 found of 5 checked; 1 failed',
         ];
 
         // System tasks: lifecycle only, and never a duration
@@ -341,7 +341,7 @@ final class TaskResultPresenterTest extends TestCase
         yield 'metadata none changed says so explicitly' => [
             TaskResultProfile::Metadata,
             ['total' => 10, 'evaluated' => 10, 'changed' => 0, 'changeVerb' => 'tagged'],
-            '10 files processed · no changes needed',
+            '10 files processed; no changes needed',
         ];
         yield 'metadata dry run reports the projection with the verb' => [
             TaskResultProfile::Metadata,
@@ -364,7 +364,7 @@ final class TaskResultPresenterTest extends TestCase
                 'total' => 10, 'evaluated' => 6, 'changed' => 4,
                 'failed' => 2, 'skipped' => 2, 'changeVerb' => 'tagged',
             ],
-            '4 of 8 files tagged · 2 failed · 2 skipped',
+            '4 of 8 files tagged; 2 failed; 2 skipped',
         ];
         // Mutation now reads changeVerb the same way Metadata does. A copy is
         // not a modification.
@@ -426,7 +426,7 @@ final class TaskResultPresenterTest extends TestCase
         yield 'failed run that did partial work still tallies' => [
             TaskResultProfile::Mutation,
             ['status' => 'failed', 'total' => 50, 'evaluated' => 30, 'failed' => 20, 'changed' => 30],
-            '30 of 50 files modified · 20 failed',
+            '30 of 50 files modified; 20 failed',
         ];
     }
 
@@ -445,16 +445,16 @@ final class TaskResultPresenterTest extends TestCase
             => $this->presenter->summary($profile, 'completed', 0, $evaluated, $failed, $skipped, $changed, $matched, 0, null, $deferred, $staged, $blocked);
 
         self::assertSame('3 staged', $summary(TaskResultProfile::Mutation, 3, 0, 0, staged: 3));
-        self::assertSame('2 files processed · 3 staged', $summary(TaskResultProfile::Mutation, 5, 0, 0, staged: 3));
-        self::assertSame('1 of 5 files modified · 3 staged', $summary(TaskResultProfile::Mutation, 5, 0, 0, changed: 1, staged: 3));
+        self::assertSame('2 files processed; 3 staged', $summary(TaskResultProfile::Mutation, 5, 0, 0, staged: 3));
+        self::assertSame('1 of 5 files modified; 3 staged', $summary(TaskResultProfile::Mutation, 5, 0, 0, changed: 1, staged: 3));
         self::assertSame('2 failed', $summary(TaskResultProfile::Metadata, 0, 2, 0));
-        self::assertSame('4 files processed · no changes needed · 2 failed', $summary(TaskResultProfile::Metadata, 4, 2, 0));
+        self::assertSame('4 files processed; no changes needed; 2 failed', $summary(TaskResultProfile::Metadata, 4, 2, 0));
         self::assertSame('2 failed', $summary(TaskResultProfile::Finder, 0, 2, 0));
-        self::assertSame('4 checked · none found · 2 failed', $summary(TaskResultProfile::Finder, 4, 2, 0));
-        self::assertSame('11 files processed · 3 blocked', $summary(TaskResultProfile::Mutation, 11, 0, 3, blocked: new BlockedFileCounts(3)));
-        self::assertSame('8 files processed · 3 blocked', $summary(TaskResultProfile::Mutation, 11, 0, 0, blocked: new BlockedFileCounts(0, 3)));
-        self::assertSame('1 failed · 2 blocked · 1 skipped · 1 deferred · 1 staged', $summary(TaskResultProfile::Mutation, 2, 1, 3, staged: 1, blocked: new BlockedFileCounts(1, 1), deferred: 1));
-        self::assertSame('Nothing checked · 2 blocked', $summary(TaskResultProfile::Mutation, 0, 0, 2, blocked: new BlockedFileCounts(2)));
+        self::assertSame('4 checked; none found; 2 failed', $summary(TaskResultProfile::Finder, 4, 2, 0));
+        self::assertSame('11 files processed; 3 blocked', $summary(TaskResultProfile::Mutation, 11, 0, 3, blocked: new BlockedFileCounts(3)));
+        self::assertSame('8 files processed; 3 blocked', $summary(TaskResultProfile::Mutation, 11, 0, 0, blocked: new BlockedFileCounts(0, 3)));
+        self::assertSame('1 failed; 2 blocked; 1 skipped; 1 deferred; 1 staged', $summary(TaskResultProfile::Mutation, 2, 1, 3, staged: 1, blocked: new BlockedFileCounts(1, 1), deferred: 1));
+        self::assertSame('Nothing checked; 2 blocked', $summary(TaskResultProfile::Mutation, 0, 0, 2, blocked: new BlockedFileCounts(2)));
     }
 
     public function testBlockedAndStagedFilesHaveBadgesOfTheirOwn(): void
@@ -473,14 +473,14 @@ final class TaskResultPresenterTest extends TestCase
     {
         $finder = TaskResultWording::forProfile(TaskResultProfile::Finder, resultWords: ['match' => 'Untracked']);
         self::assertSame([
-            ['568 untracked', BadgeTone::Accent, '568 untracked of 3,602 checked · 2 failed · 195 skipped'],
+            ['568 untracked', BadgeTone::Accent, '568 untracked of 3,602 checked; 2 failed; 195 skipped'],
             ['2 failed', BadgeTone::Danger, ''],
             ['195 skipped', BadgeTone::Muted, ''],
         ], $this->outcomes(TaskResultProfile::Finder, $finder, ['result_evaluated' => 3600, 'result_failed' => 2, 'result_skipped' => 195, 'result_matched' => 568]));
         self::assertSame(
-            [['None untracked', BadgeTone::Muted, '3,600 checked · None untracked'], ['5 skipped', BadgeTone::Muted, '']],
+            [['None untracked', BadgeTone::Muted, '3,600 checked; None untracked'], ['5 skipped', BadgeTone::Muted, '']],
             array_map(
-                static fn(array $outcome): array => [$outcome[0], $outcome[1], str_replace(' · 5 skipped', '', $outcome[2])],
+                static fn(array $outcome): array => [$outcome[0], $outcome[1], str_replace('; 5 skipped', '', $outcome[2])],
                 $this->outcomes(TaskResultProfile::Finder, $finder, ['result_evaluated' => 3600, 'result_skipped' => 5]),
             ),
         );
@@ -490,7 +490,7 @@ final class TaskResultPresenterTest extends TestCase
         // A finder whose match word is a noun declares how a run that found none reads.
         $skips = TaskResultWording::forProfile(TaskResultProfile::Finder, resultWords: ['match' => 'Skips', 'none' => 'No skips']);
         self::assertSame(
-            [['No skips', BadgeTone::Muted, '3,600 checked · No skips']],
+            [['No skips', BadgeTone::Muted, '3,600 checked; No skips']],
             $this->outcomes(TaskResultProfile::Finder, $skips, ['result_evaluated' => 3600]),
         );
 
@@ -549,7 +549,7 @@ final class TaskResultPresenterTest extends TestCase
         self::assertSame([['3 skips', BadgeTone::Accent, '3 skips of 3,600 checked']], $this->outcomes(TaskResultProfile::Finder, $skips, ['result_evaluated' => 3600, 'result_matched' => 3]));
         self::assertSame([['1 long track', BadgeTone::Accent, '1 long track of 12 checked']], $this->outcomes(TaskResultProfile::Finder, $tracks, ['result_evaluated' => 12, 'result_matched' => 1]));
         self::assertSame([['3 long tracks', BadgeTone::Accent, '3 long tracks of 12 checked']], $this->outcomes(TaskResultProfile::Finder, $tracks, ['result_evaluated' => 12, 'result_matched' => 3]));
-        self::assertSame([['No long tracks', BadgeTone::Muted, '12 checked · No long tracks']], $this->outcomes(TaskResultProfile::Finder, $tracks, ['result_evaluated' => 12]));
+        self::assertSame([['No long tracks', BadgeTone::Muted, '12 checked; No long tracks']], $this->outcomes(TaskResultProfile::Finder, $tracks, ['result_evaluated' => 12]));
     }
 
     /**

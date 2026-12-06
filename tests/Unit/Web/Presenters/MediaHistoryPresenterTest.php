@@ -362,8 +362,8 @@ final class MediaHistoryPresenterTest extends TestCase
         self::assertSame('+25.0%', $buckets[1]['change_percent_label']);
         // Each measure's point says what arrived and left in that measure.
         self::assertIsString($vm['charts_html']);
-        self::assertStringContainsString(' · 5.00 KB · 3.00 KB added · 2.00 KB removed"', $vm['charts_html']);
-        self::assertStringContainsString(' · 2 files · 1 added · 1 removed"', $vm['charts_html']);
+        self::assertStringContainsString(': 5.00 KB, 3.00 KB added, 2.00 KB removed"', $vm['charts_html']);
+        self::assertStringContainsString(': 2 files, 1 added, 1 removed"', $vm['charts_html']);
     }
 
     public function testFolderViewModelDashesTheFirstBucketOfAFoldersWholeHistory(): void

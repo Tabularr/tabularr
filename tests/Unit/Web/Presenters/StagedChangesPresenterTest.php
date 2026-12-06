@@ -305,7 +305,7 @@ final class StagedChangesPresenterTest extends TestCase
         self::assertSame('MPEG-4', $rows['Container']['to']);
         self::assertSame(['1:40', '1:42'], [$rows['Length']['from'], $rows['Length']['to']]);
         self::assertSame(['HEVC 1920×1080', 'AVC 1280×720'], [$rows['Video']['from'], $rows['Video']['to']]);
-        self::assertSame('80% · −200 B', $rows['Size']['note']);
+        self::assertSame('80%, −200 B', $rows['Size']['note']);
         self::assertSame('Anything the output shares with the original is not listed.', $changes['footnote']);
         $boundary = $this->presenter()->present($this->row(new StagedOutputProbe(durationSeconds: 101.0)), $original);
         self::assertNotContains('Length', array_column($boundary['rows'], 'label'));

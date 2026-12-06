@@ -16,7 +16,7 @@ final class GeneralSearchResultPresenterMutationTest extends TestCase
     {
         foreach ([null, 0, -1] as $year) {
             self::assertSame('Title', GeneralSearchResultPresenter::title($this->hit('movie', 'Title', $year)));
-            self::assertSame('Episode', GeneralSearchResultPresenter::meta($this->hit('episode', 'Title', $year)));
+            self::assertSame(['Episode'], GeneralSearchResultPresenter::meta($this->hit('episode', 'Title', $year)));
         }
         self::assertSame('Title (2000) part (2026)', GeneralSearchResultPresenter::title($this->hit('album', 'Title (2000) part', 2026)));
     }

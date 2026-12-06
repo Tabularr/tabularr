@@ -127,7 +127,7 @@ final class MediaTablePresetServiceBehaviorTest extends TestCase
         self::assertSame([
             'name' => 'Name', 'description' => '', 'config' => $config, 'notes' => [], 'made_with' => 'The preset was made with a development build of Tabularr.', 'source' => null,
             'kind' => 'column', 'maker' => 'a development build of Tabularr', 'fingerprint' => PresetSource::fingerprint($config),
-            'words' => ['lead' => 'Shows 1 column:', 'lines' => [['text' => 'File · Filename, named “File”', 'join' => '']]],
+            'words' => ['lead' => 'Shows 1 column:', 'lines' => [['text' => 'File Filename, named “File”', 'join' => '']]],
         ], $checked->isSuccess() ? $checked->getValue() : null);
         self::assertSame('The preset could not be read. Its text is not valid JSON.', $check('column', 'not json')->getMessage());
         self::assertSame('This file is not a Media Table preset.', $service->checkImportedPreset(new Request('POST', '/presets', body: ['file' => '{}']))->getMessage());

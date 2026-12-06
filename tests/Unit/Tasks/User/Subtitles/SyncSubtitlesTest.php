@@ -368,8 +368,8 @@ final class SyncSubtitlesTest extends TestCase
             [
                 'Cues retimed'         => [['2 cues'], FileReportTagTone::Changed],
                 'Cut at the start'     => [['1 cue'], FileReportTagTone::Changed],
-                'Would lose every cue' => [['Track 3 · eng · SRT'], FileReportTagTone::Kept],
-                'No cue timing'        => [['Track 4 · eng · SRT'], FileReportTagTone::Kept],
+                'Would lose every cue' => [['Track 3, eng, SRT'], FileReportTagTone::Kept],
+                'No cue timing'        => [['Track 4, eng, SRT'], FileReportTagTone::Kept],
             ],
             $details,
         );

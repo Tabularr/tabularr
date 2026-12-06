@@ -28,12 +28,12 @@ final class SubtitleFixReportTest extends TestCase
         self::assertCount(2, $report->details);
         self::assertSame('No fix needed', $report->details[1]->label);
         self::assertSame(\App\Tasks\Batch\Results\FileReportTagTone::Kept, $report->details[1]->tone);
-        self::assertSame([['text' => 'Track 5 · spa · SRT', 'title' => 'Nothing to fix.']], $report->details[1]->items);
+        self::assertSame([['text' => 'Track 5, spa, SRT', 'title' => 'Nothing to fix.']], $report->details[1]->items);
         self::assertSame(FileReportDetail::TAGS, $report->details[0]->kind);
         self::assertSame('Fixed', $report->details[0]->label);
         self::assertSame([
-            ['text' => 'Track 2 · eng · SRT', 'title' => 'English [CC]'],
-            ['text' => 'Track 3 · SRT', 'title' => ''],
+            ['text' => 'Track 2, eng, SRT', 'title' => 'English [CC]'],
+            ['text' => 'Track 3, SRT', 'title' => ''],
         ], $report->details[0]->items);
     }
 
@@ -62,7 +62,7 @@ final class SubtitleFixReportTest extends TestCase
         $report = SubtitleFixReport::of($outcome);
 
         self::assertSame(['Fixed', 'No fix needed', 'Empty'], array_map(static fn(FileReportDetail $detail): string => $detail->label, $report->details));
-        self::assertSame([['text' => 'Track 2 · eng · SRT', 'title' => SubtitlesWorkflow::TRACK_IS_EMPTY]], $report->details[2]->items);
+        self::assertSame([['text' => 'Track 2, eng, SRT', 'title' => SubtitlesWorkflow::TRACK_IS_EMPTY]], $report->details[2]->items);
         self::assertSame(['No fix needed', 'Empty'], array_map(static fn(FileReportDetail $detail): string => $detail->label, SubtitleFixReport::kept($outcome)));
     }
 }

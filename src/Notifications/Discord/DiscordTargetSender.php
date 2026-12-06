@@ -188,7 +188,7 @@ final class DiscordTargetSender implements HttpNotificationTargetSender
             foreach ($publicLinks as $link) {
                 $links[] = '[' . implode('', ChatText::pieces($link->label, self::MARKDOWN)) . '](' . self::linkTarget($link->url) . ')';
             }
-            $fields[] = ['name' => 'Links', 'value' => ChatText::fit([implode(' · ', $links)], self::FIELD_VALUE_MAX_LENGTH, $measure), 'inline' => false];
+            $fields[] = ['name' => 'Links', 'value' => ChatText::fit([implode(', ', $links)], self::FIELD_VALUE_MAX_LENGTH, $measure), 'inline' => false];
         }
         $fields = array_slice($fields, 0, self::FIELDS_MAX);
 

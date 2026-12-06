@@ -16,9 +16,9 @@ final class SubtitleTreeTest extends TestCase
         $tree = new SubtitleTree([self::video([self::track()]), self::video([])], [], [], false, 1000, []);
 
         self::assertSame(1, $tree->sourceCount());
-        self::assertSame('2 files · 1 subtitle', $tree->summary());
-        self::assertSame('1 file · 0 subtitles', (new SubtitleTree([self::video([])], [], [], false, 1000, []))->summary());
-        self::assertSame('1 file · 2 subtitles', (new SubtitleTree([self::video([self::track(), self::track()])], [], [], false, 1000, []))->summary());
+        self::assertSame('2 files, 1 subtitle', $tree->summary());
+        self::assertSame('1 file, 0 subtitles', (new SubtitleTree([self::video([])], [], [], false, 1000, []))->summary());
+        self::assertSame('1 file, 2 subtitles', (new SubtitleTree([self::video([self::track(), self::track()])], [], [], false, 1000, []))->summary());
     }
 
     public function testTheTreeGroupsBothHeaderCounts(): void
@@ -27,7 +27,7 @@ final class SubtitleTreeTest extends TestCase
         $tree = new SubtitleTree($videos, [], [], false, 2000, []);
 
         self::assertSame(1234, $tree->sourceCount());
-        self::assertSame('1,234 files · 1,234 subtitles', $tree->summary());
+        self::assertSame('1,234 files, 1,234 subtitles', $tree->summary());
     }
 
     public function testAnImageBasedSubtitleCountsWhereItIsAndAsImageBased(): void

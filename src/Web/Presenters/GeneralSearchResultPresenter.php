@@ -20,11 +20,12 @@ use App\Web\Models\GeneralSearchResult;
  * year of a title called "One More Time". What identifies an episode among its siblings is
  * its season and episode ordinal, so that leads:
  *
- *     S03E02: One More Time            JUJUTSU KAISEN · 2026
- *     Track 11: One More Time          April Wine · The Nature of the Beast · 1981
+ *     S03E02: One More Time            JUJUTSU KAISEN   2026
+ *     Track 11: One More Time          April Wine   The Nature of the Beast   1981
  *
  * The parent title, the artist and the year are all context rather than
- * identity, so they belong on the meta line together.
+ * identity, so they belong on the meta line together, each a part of the line that the view
+ * sets apart by a gap.
  *
  * A file's headline is its filename, and its meta line is the title it belongs to.
  *
@@ -57,8 +58,13 @@ final class GeneralSearchResultPresenter
             : $hit->title;
     }
 
-    /** The muted second line: where this row sits and when it came out. */
-    public static function meta(GeneralSearchResult $hit): string
+    /**
+     * The parts of the muted second line, where this row sits and when it came out, or the
+     * kind of the row alone when it has none.
+     *
+     * @return list<string>
+     */
+    public static function meta(GeneralSearchResult $hit): array
     {
         $entryKind = GeneralSearchTypeCatalog::entryKindOf($hit->entityType);
         if ($hit->entityType === GeneralSearchTypeCatalog::FILE) {
@@ -84,12 +90,12 @@ final class GeneralSearchResultPresenter
             };
         }
 
-        $line = implode(' · ', array_filter(
+        $line = array_values(array_filter(
             $parts,
             static fn(string $part): bool => $part !== '',
         ));
 
-        return $line === '' ? GeneralSearchTypeCatalog::label($hit->entityType) : $line;
+        return $line === [] ? [GeneralSearchTypeCatalog::label($hit->entityType)] : $line;
     }
 
     /**

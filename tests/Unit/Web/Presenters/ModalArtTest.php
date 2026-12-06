@@ -47,7 +47,7 @@ final class ModalArtTest extends TestCase
 
     public function testTheFactsFollowTheYearAndSkipEmptyParts(): void
     {
-        self::assertSame('2007 · Radarr Main', ModalArt::fromArtwork(['fanart' => '/f', 'release_year' => 2007], 'Movie', ['Radarr Main', ''])?->meta);
-        self::assertSame('3 files', ModalArt::fromArtwork(['fanart' => '/f', 'release_year' => 0], 'Movie', ['3 files'])?->meta);
+        self::assertSame(['2007', 'Radarr Main'], ModalArt::fromArtwork(['fanart' => '/f', 'release_year' => 2007], 'Movie', ['Radarr Main', ''])?->meta);
+        self::assertSame(['3 files'], ModalArt::fromArtwork(['fanart' => '/f', 'release_year' => 0], 'Movie', ['3 files'])?->meta);
     }
 }

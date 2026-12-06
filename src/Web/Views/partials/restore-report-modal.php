@@ -102,7 +102,7 @@ $when = static function (string $utc) use ($dateFormatter): string {
                 <label>Database File</label>
                 <div class="restore-report-facts">
                     <div><code><?= ViewEscape::shownPath($databasePath) ?></code></div>
-                    <div><?= ViewEscape::escape($databaseSize) ?> &middot; schema v<?= $schemaVersion ?></div>
+                    <div class="parts"><span><?= ViewEscape::escape($databaseSize) ?></span> <span>schema v<?= $schemaVersion ?></span></div>
                 </div>
             </div>
 

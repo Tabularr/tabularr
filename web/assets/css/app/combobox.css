@@ -460,8 +460,10 @@
     left: auto;
 }
 
+/* The sources after the preset's name, set apart from it by the gap of a line of parts. */
 .combobox-summary {
     min-width: 0;
+    padding-left: var(--space-6);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: pre;

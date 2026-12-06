@@ -75,6 +75,7 @@ use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\LibraryTotals;
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\MediaKindIcons;
 use App\Web\Presenters\MediaServerTypes;
 use App\Web\Presenters\SearchField;
@@ -472,8 +473,10 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                 <span class="settings-master-item-text">
                     <span class="settings-master-item-name">All Libraries</span>
                     <?php if (!$strip): ?>
-                        <span class="settings-master-item-caption" data-visual-nondeterministic="text"><?= ViewEscape::escape($fmtCount($allPathCount, 'path', 'paths')
-                                . ($totals->measured > 0 ? ' · ' . $fmtCount($totals->files, 'file', 'files') . ' · ' . $fmtBytes($totals->bytes) : '')) ?></span>
+                        <span class="settings-master-item-caption" data-visual-nondeterministic="text"><span class="parts parts--cut"><?= LineParts::html([
+                                $fmtCount($allPathCount, 'path', 'paths'),
+                                ...($totals->measured > 0 ? [$fmtCount($totals->files, 'file', 'files'), $fmtBytes($totals->bytes)] : []),
+                            ]) ?></span></span>
                     <?php endif; ?>
                 </span>
             </button>
@@ -482,10 +485,10 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                 $name = Cast::toString($library['name'] ?? '');
                 $paths = is_array($library['paths'] ?? null) ? $library['paths'] : [];
                 $stats = $libraryStats[$configKey] ?? null;
-                $caption = $fmtCount(count($paths), 'path', 'paths');
+                $caption = [$fmtCount(count($paths), 'path', 'paths')];
                 if (is_array($stats)) {
-                    $caption .= ' · ' . $fmtCount((int) ($stats['file_count'] ?? 0), 'file', 'files')
-                            . ' · ' . $fmtBytes((int) ($stats['total_size_bytes'] ?? 0));
+                    $caption[] = $fmtCount((int) ($stats['file_count'] ?? 0), 'file', 'files');
+                    $caption[] = $fmtBytes((int) ($stats['total_size_bytes'] ?? 0));
                 }
                 ?>
                 <button type="button"
@@ -498,7 +501,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                         <span class="settings-master-item-name"><?= $name !== '' ? ViewEscape::escape($name) : '<em>Untitled library</em>' ?><?= StateDot::html(StateDotTone::Warning, 'A path of this library cannot be opened right now', ['hidden' => true], 'settings-master-dot') ?></span>
                         <?php if (!$strip): ?>
                             <span class="settings-master-item-caption"
-                                  data-visual-nondeterministic="text"><?= ViewEscape::escape($caption) ?></span>
+                                  data-visual-nondeterministic="text"><span class="parts parts--cut"><?= LineParts::html($caption) ?></span></span>
                         <?php endif; ?>
                     </span>
                 </button>
@@ -513,11 +516,11 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                     <h2>All Libraries</h2>
                     <?php $unmeasuredNote = $totals->unmeasuredNote(); ?>
                     <p class="settings-detail-caption"<?= $unmeasuredNote === '' ? '' : ' data-tooltip="' . ViewEscape::escape($unmeasuredNote) . '"' ?>
-                       data-visual-nondeterministic="text"><?= ViewEscape::escape(implode(' · ', [
+                       data-visual-nondeterministic="text"><span class="parts"><?= LineParts::html([
                            $fmtCount(count($libraries), 'library', 'libraries'),
                            $fmtCount($allPathCount, 'path', 'paths'),
                            $totals->age($when),
-                       ])) ?></p>
+                       ]) ?></span></p>
                 </div>
                 <div class="settings-detail-actions">
                     <div class="toolbar-scan-split toolbar-scan-split--sm">
@@ -595,7 +598,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                                   data-tooltip="Edit library"><?= $libraryName !== '' ? ViewEscape::escape($libraryName) : '<em>Untitled library</em>' ?></span>
                         </h2>
                         <p class="settings-detail-caption"
-                           data-visual-nondeterministic="text"><?= ViewEscape::escape(implode(' · ', $captionParts)) ?><?= $description !== '' ? ' · ' . ViewEscape::escape($description) : '' ?></p>
+                           data-visual-nondeterministic="text"><span class="parts"><?= LineParts::html([...$captionParts, $description]) ?></span></p>
                     </div>
                     <div class="settings-detail-actions">
                         <button type="button" class="btn btn--sm" data-library-edit

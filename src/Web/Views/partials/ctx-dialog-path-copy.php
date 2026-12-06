@@ -7,6 +7,7 @@ use App\Web\Config\Icon;
 use App\Web\Help\HelpDialog;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\InlineStatus;
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\ModalArt;
 use App\Web\Presenters\ModalChrome;
 use App\Web\Presenters\StatusTone;
@@ -66,10 +67,12 @@ $operationSourceDisplay = Cast::toString($currentOperationOption['sourceDisplay'
 $operationResultSuffix = Cast::toString($currentOperationOption['resultSuffix'] ?? '');
 $operationResultCount = Cast::toInt($currentOperationOption['resultCount'] ?? 0);
 $operationResultPath = $prefillPath;
+// How many items land in the destination, when several do, which the To line shows beside the path.
+$operationResultCountLabel = '';
 if ($prefillPath !== '' && $operationResultSuffix !== '') {
     $operationResultPath = PathNormalizer::normalize($prefillPath) . '/' . $operationResultSuffix;
 } elseif ($prefillPath !== '' && $currentOperationMode !== 'files' && $operationResultCount > 1) {
-    $operationResultPath .= ' · ' . Cast::toString($currentOperationOption['sourceLabel'] ?? '');
+    $operationResultCountLabel = Cast::toString($currentOperationOption['sourceLabel'] ?? '');
 }
 /** @var array<string, array<string, mixed>> $affectedByMode */
 $affectedByMode = (array) ($affectedByMode ?? []);
@@ -127,7 +130,7 @@ require __DIR__ . '/_path-display.php';
                         </div>
                         <div>
                             <dt>To</dt>
-                            <dd><code data-path-operation-result><?= ViewEscape::shownPath($showPath($operationResultPath)) ?></code></dd>
+                            <dd><code class="parts parts--inline" data-path-operation-result><span><?= ViewEscape::shownPath($showPath($operationResultPath)) ?></span> <?= LineParts::html([$operationResultCountLabel]) ?></code></dd>
                         </div>
                     </dl>
                     <?= InlineStatus::html('', small: true, attributes: ['data-path-operation-fit-note' => true, 'role' => 'status']) ?>

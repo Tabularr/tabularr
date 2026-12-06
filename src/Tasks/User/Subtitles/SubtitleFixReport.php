@@ -66,7 +66,7 @@ final class SubtitleFixReport
     public static function tag(SubtitleTrackSummary $track): array
     {
         return [
-            'text'  => implode(' · ', array_filter([
+            'text'  => implode(', ', array_filter([
                 'Track ' . $track->trackId,
                 $track->language,
                 strtoupper($track->format),

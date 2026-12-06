@@ -464,7 +464,7 @@ final class TitleTagRuleServiceTest extends TestCase
                 $this->condition('file', 'file_size', 'neq', ['garbage']),
             ]);
             $preview = $this->rules->preview($rule->id)->getValue();
-            self::assertSame([[], [], [1, 2, 3], ['The condition File · File Size ≠ “garbage” cannot be read, because “garbage” is not a size']], [
+            self::assertSame([[], [], [1, 2, 3], ['The condition File Size ≠ “garbage” cannot be read, because “garbage” is not a size']], [
                 $preview->matchingTitleIds, $preview->nonMatchingTitleIds, $preview->unknownTitleIds, $preview->unknownReasons,
             ], $mode);
 
@@ -473,7 +473,7 @@ final class TitleTagRuleServiceTest extends TestCase
             ]);
             $preview = $this->rules->preview($partly->id)->getValue();
             self::assertSame([$mode === 'any_file' ? [2] : [], []], [$preview->matchingTitleIds, $preview->nonMatchingTitleIds], $mode);
-            self::assertSame(['The condition File · File Extension = “avi” is read in part, because “@nope” is not an extension group'], $preview->unknownReasons);
+            self::assertSame(['The condition File Extension = “avi” is read in part, because “@nope” is not an extension group'], $preview->unknownReasons);
         }
 
         // A rule an earlier version stored names a field this one does not have.
@@ -505,7 +505,7 @@ final class TitleTagRuleServiceTest extends TestCase
             foreach (['alone' => [$valueless], 'in an AND' => [$avi, $valueless]] as $where => $conditions) {
                 $rule = $this->saveRule("{$mode} {$where}", [$this->createTag("{$mode} {$where}")->id], 'maintain', $mode, $conditions);
                 $preview = $this->rules->preview($rule->id)->getValue();
-                self::assertSame([[], [], [1, 2, 3], ['The condition File · File Size > cannot be read, because it has no value']], [
+                self::assertSame([[], [], [1, 2, 3], ['The condition File Size > cannot be read, because it has no value']], [
                     $preview->matchingTitleIds, $preview->nonMatchingTitleIds, $preview->unknownTitleIds, $preview->unknownReasons,
                 ], "{$mode}, {$where}");
             }
@@ -1410,7 +1410,7 @@ final class TitleTagRuleServiceTest extends TestCase
         ], 'no_file');
 
         self::assertTrue($preview->isSuccess(), $preview->getMessage());
-        self::assertSame('No file matches: Title · Kind = “Movie” or File · Filename contains “2160p”', $preview->getValue()->explanation);
+        self::assertSame('No file matches: Title Kind = “Movie” or File Filename contains “2160p”', $preview->getValue()->explanation);
     }
 
     /** A preview names the files the rule looks at, so a person reads why a cover image does not count. */
@@ -1421,7 +1421,7 @@ final class TitleTagRuleServiceTest extends TestCase
         ], 'any_file', fileExtensions: '@VIDEO, .iso');
 
         self::assertTrue($preview->isSuccess(), $preview->getMessage());
-        self::assertSame('Any file matches among the @video, iso files: Title · Kind = “Movie”', $preview->getValue()->explanation);
+        self::assertSame('Any file matches among the @video, iso files: Title Kind = “Movie”', $preview->getValue()->explanation);
     }
 
     /** A rule that cannot be read keeps its queued titles for Sync Title Tags, and the others run. */

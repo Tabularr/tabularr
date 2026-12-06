@@ -33,6 +33,7 @@
  * selected, so the dialog never has to reload.
  */
 
+import {setParts} from "app/core";
 import {csrfToken} from "app/csrf";
 import {closeModal, openModal, setModalMessageEl, wireModalBackdropClose} from "app/settings-editor-core";
 import {createComboBox, getCombobox} from "app/combobox";
@@ -195,15 +196,15 @@ function renderScheduleDialogStep() {
 
 /**
  * Writes the dialog's title, the line under it and the mark beside it.
- * @param {string} subtitle the line under the title, or "" to hide it
+ * @param {string|Array<string>} subtitle the line under the title, or its parts, or "" to hide it
  * @param {Node|null} mark the icon to show in the clock's place, or null for the clock
  */
 function showScheduleHeader(subtitle, mark) {
     /** @type {HTMLElement} */ (document.getElementById("schedule-modal-title")).textContent = dialog.title;
     const line = document.getElementById("schedule-modal-subtitle");
     if (line) {
-        line.textContent = subtitle;
-        line.hidden = subtitle === "";
+        setParts(line, Array.isArray(subtitle) ? subtitle : [subtitle]);
+        line.hidden = (Array.isArray(subtitle) ? subtitle.join("") : subtitle) === "";
     }
     const holder = document.getElementById("schedule-modal-mark");
     if (!holder) {
@@ -238,7 +239,7 @@ function showTaskHeader() {
         showScheduleHeader(dialog.editing ? dialog.rowTaskLabel : "", null);
         return;
     }
-    showScheduleHeader(choice.label + " \u00B7 " + choice.kindLabel, taskMark(choice.tile));
+    showScheduleHeader([choice.label, choice.kindLabel], taskMark(choice.tile));
 }
 
 /**
@@ -253,7 +254,7 @@ function followKindPickerPage(page) {
     dialog.picking = page.page;
     if (page.page === "services") {
         const logo = document.querySelector(`#schedule-kind-picker .kind-card[data-kind="${CSS.escape(page.kind)}"] .kind-picker-logo`);
-        showScheduleHeader(page.kindLabel + " \u00B7 " + countText(page.count, "task", "tasks"), logo ? logo.cloneNode(true) : null);
+        showScheduleHeader([page.kindLabel, countText(page.count, "task", "tasks")], logo ? logo.cloneNode(true) : null);
     } else if (dialog.changingFrom !== "") {
         const label = kindPicker?.choiceFor(dialog.changingFrom)?.label || dialog.rowTaskLabel || dialog.changingFrom;
         showScheduleHeader("Choose the new task. Back keeps " + label + ".", null);

@@ -146,7 +146,7 @@ final class MediaInfoComparePresenterTest extends TestCase
         self::assertSame(['changed General  ', 'changed Tags  ', 'same Audio 1 1'], self::outline($map));
         self::assertSame([false, false, true], array_map(static fn(CompareRow $row): bool => $row->isTrack(), $map->rows));
         $tags = $map->rows[1];
-        self::assertEquals(new CompareLine('We Live in a Society · Flume & JPEGMAFIA', ['track 3 of 4', '2025']), $tags->before);
+        self::assertEquals(new CompareLine('We Live in a Society by Flume & JPEGMAFIA', ['track 3 of 4', '2025']), $tags->before);
         self::assertSame(['Album artist', 'Artist', 'Genre'], self::labels($tags->changes));
         self::assertSame(['Flume & JPEGMAFIA', 'Flume'], self::values($tags->changes[1]));
         self::assertCount(8, $tags->fields);

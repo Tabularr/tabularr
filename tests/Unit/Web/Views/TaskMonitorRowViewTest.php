@@ -352,7 +352,7 @@ final class TaskMonitorRowViewTest extends TestCase
             'trash_copies_json' => '[{"id":41,"role":"extracted_subtitle","trash_path":"/media/Show/.trash/Show.S01E04.en.ass","track":2},{"id":42,"role":"cleaned_subtitle","trash_path":"/media/Show/.trash/Show.S01E04.en.clean.ass","track":null}]',
         ]);
 
-        self::assertStringContainsString('Extracted subtitle <span class="tmr-files-state">Track 2 · ASS</span>', $html);
+        self::assertStringContainsString('Extracted subtitle <span class="tmr-files-state">Track 2, ASS</span>', $html);
         self::assertStringContainsString('Cleaned subtitle <span class="tmr-files-state">In trash</span>', $html);
         self::assertStringContainsString('File <span class="tmr-files-state">Current file</span>', $html);
         self::assertStringContainsString('<span class="tmr-files-count">3</span>', $html);
@@ -841,8 +841,8 @@ final class TaskMonitorRowViewTest extends TestCase
                 . ']',
         ], ['category' => 'subtitle']);
 
-        self::assertStringContainsString('Track 3 · eng · ASS · English Dialogue', $html);
-        self::assertStringContainsString('Track 4 · spa · ASS · Dialogue', $html);
+        self::assertStringContainsString('Track 3, eng, ASS, English Dialogue', $html);
+        self::assertStringContainsString('Track 4, spa, ASS, Dialogue', $html);
         self::assertStringNotContainsString('m.ORIGINAL.srt', $html);
         self::assertSame(2, substr_count($html, 'Extracted subtitle <span'));
     }

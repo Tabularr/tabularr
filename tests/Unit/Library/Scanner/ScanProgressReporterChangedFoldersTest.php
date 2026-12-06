@@ -179,7 +179,7 @@ final class ScanProgressReporterChangedFoldersTest extends TestCase
         $reporter->beginChangedFolders(self::WALKING);
         $reporter->advanceChangedFolders(40, 120);
 
-        self::assertStringStartsWith('Changed Folders 40 of 120 files · ' . self::WALKING, $this->listener->lastMessage());
+        self::assertStringStartsWith('Changed Folders 40 of 120 files, ' . self::WALKING, $this->listener->lastMessage());
 
         $group = $this->reporter();
         $group->beginConcurrentGroup([ScanPhase::mediaInfo(), ScanPhases::of('radarr')], ScanPhase::mediaInfo());
@@ -187,7 +187,7 @@ final class ScanProgressReporterChangedFoldersTest extends TestCase
         $group->beginChangedFolders(self::WALKING);
         $group->advanceChangedFolders(40, 120);
 
-        self::assertStringStartsWith('Changed Folders 40/120 ' . self::WALKING . ' · ', $this->listener->lastMessage());
+        self::assertStringStartsWith('Changed Folders 40/120 ' . self::WALKING . '; ', $this->listener->lastMessage());
     }
 
     /** A walk whose count sits still says it is still working, as every other row does. */

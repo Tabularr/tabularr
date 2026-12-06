@@ -642,7 +642,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
             $title = $this->optionEnabled('track_titles', self::DEFAULT_TRACK_TITLES)
                 ? $this->trackTitle($sidecar['language'], $sidecar['forced'], $sidecar['hearing']) : '';
             $name = $title !== '' ? $title : ($sidecar['language'] !== '' ? $sidecar['language'] : 'Undetermined');
-            $items[] = ['text' => $name . ' · ' . strtoupper($sidecar['extension']), 'title' => basename($sidecar['path'])];
+            $items[] = ['text' => $name . ', ' . strtoupper($sidecar['extension']), 'title' => basename($sidecar['path'])];
         }
         $verb = $dryRun ? 'Would embed' : 'Embedded';
         $report = FileReport::summary($verb . ' ' . CountFormatter::withNoun(count($sidecars), 'subtitle', 'subtitles')

@@ -102,7 +102,7 @@ final readonly class SubtitleStepPresenter
             $sourceCount++;
             $fileIds[$source->videoId] = true;
             if (isset($refusedReasons[$key])) {
-                $refused[] = ['external' => $source->isExternal(), 'label' => self::codeOf($video) . ' · ' . $this->label($source), 'reason' => $refusedReasons[$key]];
+                $refused[] = ['external' => $source->isExternal(), 'label' => self::codeOf($video) . ', ' . $this->label($source), 'reason' => $refusedReasons[$key]];
                 continue;
             }
             $groups[$source->videoId] ??= ['code' => self::codeOf($video), 'title' => self::titleOf($video), 'rows' => []];
@@ -470,7 +470,7 @@ final readonly class SubtitleStepPresenter
     {
         $lead = CountFormatter::withNoun($subtitles, 'subtitle', 'subtitles') . ' in ' . CountFormatter::withNoun($files, 'file', 'files');
 
-        return $refused === 0 ? $lead : $lead . ' · ' . $refused . ' can\'t be processed';
+        return $refused === 0 ? $lead : $lead . ', and ' . $refused . ' can\'t be processed';
     }
 
     /**

@@ -109,11 +109,11 @@ final class MediaDetailPanelConnectionsTest extends TestCase
             titleFolderCounts: ['files' => 1, 'volumes' => 0],
         ));
 
-        self::assertStringContainsString('data-title-summary="19 files · 2 seasons"', $series);
+        self::assertStringContainsString('data-title-summary="19 files in 2 seasons"', $series);
         self::assertStringContainsString('data-title-file-count="19"', $series);
         self::assertStringContainsString('data-title-name="Show"', $series);
         self::assertStringContainsString('data-title-path="/tv/Show"', $series);
-        self::assertStringContainsString('data-title-summary="9 files · 1 disc"', $album);
+        self::assertStringContainsString('data-title-summary="9 files in 1 disc"', $album);
         self::assertStringContainsString('data-title-summary="1 file"', $movie);
     }
 
@@ -274,12 +274,12 @@ final class MediaDetailPanelConnectionsTest extends TestCase
         self::assertStringContainsString('<span class="media-detail__code">S01</span>', $band);
         preg_match_all('/data-tab="([a-z]+)"/', $html, $tabs);
         self::assertSame(['overview', 'file', 'tracks', 'members', 'order', 'tags'], $tabs[1]);
-        self::assertSame(1, preg_match('/data-tab="file">Files\s*<span class="tabs__count" data-band-part="tab-counts">14<\/span>\s*<span class="tabs__summary" data-band-part="tab-summaries">9[.0-9]* GB · 6h<\/span>/u', $html));
-        self::assertStringContainsString('<span class="tabs__summary" data-band-part="tab-summaries">HEVC 1080p · EN EAC3 5.1</span>', $html);
+        self::assertSame(1, preg_match('/data-tab="file">Files\s*<span class="tabs__count" data-band-part="tab-counts">14<\/span>\s*<span class="tabs__summary" data-band-part="tab-summaries"><span class="parts parts--inline"><span>9[.0-9]* GB<\/span> <span>6h<\/span><\/span><\/span>/u', $html));
+        self::assertStringContainsString('<span class="tabs__summary" data-band-part="tab-summaries"><span class="parts parts--inline"><span>HEVC 1080p</span> <span>EN EAC3 5.1</span></span></span>', $html);
         self::assertStringContainsString('data-pane-src="/partials/title/12/files?folder=%2Fmedia%2Ftv%2FExample%2FSeason+01&amp;view=files"', $html);
         self::assertStringContainsString('data-pane-src="/partials/title/12/files?folder=%2Fmedia%2Ftv%2FExample%2FSeason+01&amp;view=totals"', $html);
         self::assertStringContainsString('<h4 class="media-detail__block-title">Season 1</h4>', $html);
-        self::assertStringContainsString('9 episodes · aired 2022-02-18 to 2022-04-08 · 6h', $html);
+        self::assertStringContainsString('<span>9 episodes</span> <span>aired 2022-02-18 to 2022-04-08</span> <span>6h</span>', $html);
         self::assertStringContainsString('The first season.', $html);
     }
 
@@ -358,7 +358,7 @@ final class MediaDetailPanelConnectionsTest extends TestCase
         self::assertStringNotContainsString('48 episodes', $html);
         self::assertStringNotContainsString('Netflix', $band);
         self::assertStringNotContainsString('Ended', $band);
-        self::assertStringContainsString('Netflix · Ended', $this->between($html, 'data-pane="overview"', '</section>'));
+        self::assertStringContainsString('<span>Netflix</span> <span>Ended</span>', $this->between($html, 'data-pane="overview"', '</section>'));
     }
 
     /** A metadata provider's poster shows in the band with no credit of its own. */
@@ -440,8 +440,8 @@ final class MediaDetailPanelConnectionsTest extends TestCase
         $file = $this->between($html, 'data-pane="file"', 'data-pane="tracks"');
         $tracks = $this->between($html, 'data-pane="tracks"', 'data-pane="sources"');
 
-        self::assertStringContainsString('<span class="tabs__summary" data-band-part="tab-summaries">535.74 MB · 31m</span>', $html);
-        self::assertStringContainsString('<span class="tabs__summary" data-band-part="tab-summaries">HEVC 1080p · English EAC3 5.1 · 1 subtitle</span>', $html);
+        self::assertStringContainsString('<span class="tabs__summary" data-band-part="tab-summaries"><span class="parts parts--inline"><span>535.74 MB</span> <span>31m</span></span></span>', $html);
+        self::assertStringContainsString('<span class="tabs__summary" data-band-part="tab-summaries"><span class="parts parts--inline"><span>HEVC 1080p</span> <span>English EAC3 5.1</span> <span>1 subtitle</span></span></span>', $html);
 
         self::assertStringContainsString('data-copy-text="S01E01.mkv"', $file);
         self::assertStringContainsString('data-copy-text="/media/tv/Example"', $file);
@@ -1199,7 +1199,7 @@ final class MediaDetailPanelConnectionsTest extends TestCase
             'track_total' => 10,
         ]);
 
-        self::assertStringContainsString('Disc 2 · Track 5 / 10', $html);
+        self::assertStringContainsString('Disc 2, Track 5 / 10', $html);
     }
 
     /** Details carry no document title because the URL names the browser tab. */

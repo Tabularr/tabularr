@@ -207,7 +207,7 @@ $count = static fn(array $counts, string $key): int => Cast::toInt($counts[$key]
                                 <td><?= ViewEscape::escape(CalibrationOutcome::tryFrom($causeOutcome)?->label() ?? $causeOutcome) ?></td>
                                 <td><?= ViewEscape::escape(CalibrationCause::tryFrom($cause)?->label() ?? $cause) ?></td>
                                 <td class="data-table__num"><?= ViewEscape::escape(Cast::toInt($titles)) ?></td>
-                                <td><?= ViewEscape::escape(implode(' · ', array_map(Cast::toString(...), Cast::toList(Cast::toStringKeyedArray($examples[$causeOutcome] ?? null)[$cause] ?? null)))) ?></td>
+                                <td><?= ViewEscape::escape(implode(', ', array_map(Cast::toString(...), Cast::toList(Cast::toStringKeyedArray($examples[$causeOutcome] ?? null)[$cause] ?? null)))) ?></td>
                             </tr>
                         <?php endforeach; ?>
                     <?php endforeach; ?>
@@ -238,7 +238,7 @@ $count = static fn(array $counts, string $key): int => Cast::toInt($counts[$key]
                                 <td><?= ViewEscape::escape(CalibrationCause::of($result)->label()) ?></td>
                                 <td>
                                     <?php foreach ($result->candidates as $candidate): ?>
-                                        <div class="data-table__line"><?= $candidate['id'] === $result->truthId ? '✓ ' : '' ?><?= ViewEscape::escape($candidate['id']) ?> · <?= ViewEscape::escape($candidate['title']) ?><?= $candidate['year'] === null ? '' : ' (' . ViewEscape::escape($candidate['year']) . ')' ?> · <?= ViewEscape::escape(sprintf('%.3f', $candidate['score'])) ?>
+                                        <div class="data-table__line"><?= $candidate['id'] === $result->truthId ? '✓ ' : '' ?><?= ViewEscape::escape($candidate['id']) ?>: <?= ViewEscape::escape($candidate['title']) ?><?= $candidate['year'] === null ? '' : ' (' . ViewEscape::escape($candidate['year']) . ')' ?>, score <?= ViewEscape::escape(sprintf('%.3f', $candidate['score'])) ?>
                                             <span class="data-table__muted"><?= ViewEscape::escape(implode(', ', array_map(static fn(string $signal, ?float $value): string => $signal . ' ' . ($value === null ? '–' : sprintf('%.2f', $value)), array_keys($candidate['signals']), $candidate['signals']))) ?></span><?php $linked = array_map(static fn(string $scheme, string $id): string => $scheme . ' ' . $id . ($result->namesId($scheme, $id) ? ' named' : ''), array_keys($candidate['ids']), $candidate['ids']); ?>
                                             <?php if ($linked !== []): ?><br><span class="data-table__muted">Links <?= ViewEscape::escape(implode(', ', $linked)) ?></span><?php endif; ?></div>
                                     <?php endforeach; ?>

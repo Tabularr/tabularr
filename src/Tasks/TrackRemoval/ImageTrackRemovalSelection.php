@@ -95,7 +95,7 @@ class ImageTrackRemovalSelection
             }
             $orders[] = $id;
             $title = Cast::toString($properties[$mkv ? 'track_name' : 'title'] ?? '');
-            $items[] = ['text' => 'Track ' . $id . ' · ' . $format, 'title' => $title !== '' ? $title : 'Still image'];
+            $items[] = ['text' => 'Track ' . $id . ', ' . $format, 'title' => $title !== '' ? $title : 'Still image'];
         }
         foreach ($attachments as $attachment) {
             if (!is_array($attachment) || !str_starts_with(strtolower(Cast::toString($attachment['content_type'] ?? '')), 'image/')) {
@@ -106,7 +106,7 @@ class ImageTrackRemovalSelection
                 return Result::invalidMetadataFailure('An image attachment has no valid attachment ID');
             }
             $attachmentIds[] = $id;
-            $items[] = ['text' => Cast::toString($attachment['file_name'] ?? 'Attachment ' . $id), 'title' => 'Attachment ' . $id . ' · ' . Cast::toString($attachment['content_type'] ?? '')];
+            $items[] = ['text' => Cast::toString($attachment['file_name'] ?? 'Attachment ' . $id), 'title' => 'Attachment ' . $id . ', ' . Cast::toString($attachment['content_type'] ?? '')];
         }
         return Result::successWithObject(new ImageTrackRemovalPlan($orders, $attachmentIds, $items, $hasRealVideo));
     }

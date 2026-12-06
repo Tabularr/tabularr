@@ -137,7 +137,7 @@ function refreshMoreOptions(fields) {
             const note = document.createElement("span");
             note.className = "option-fold-changed";
             note.textContent = changed + " changed";
-            meta.append(" · ", note);
+            meta.append(", ", note);
         }
     });
 }

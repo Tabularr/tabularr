@@ -152,13 +152,13 @@ at and left alone. The whole of a part, as in "9 of 366,000", is every file the 
 | Mutation, none modified | `10 files processed` |
 | Dry run | `27 of 500 files would be modified` |
 | Finder, some matched | `12 untracked of 3,600 checked` |
-| Finder, none matched | `3,600 checked · none untracked` |
+| Finder, none matched | `3,600 checked; none untracked` |
 | Metadata, partial | `3 of 10 files tagged` |
-| Metadata, none changed | `10 files processed · no changes needed` |
+| Metadata, none changed | `10 files processed; no changes needed` |
 | Inspection | `20 files processed` |
-| The counts beside it, in order | `… · 2 failed · 3 blocked · 10 skipped · 3 deferred · 4 staged` |
+| The counts beside it, in order | `…; 2 failed; 3 blocked; 10 skipped; 3 deferred; 4 staged` |
 | One count that is every file | `3 staged`, `2 failed` |
-| Every candidate skipped | `Nothing checked · 4 skipped` |
+| Every candidate skipped | `Nothing checked; 4 skipped` |
 | Zero candidates | `No matching files` |
 | System task | `Completed`, `Completed with errors`, or `Failed`, with no duration |
 | Canceled, or failed with nothing counted | `Canceled`, `Failed` |

@@ -229,7 +229,7 @@ $restoreShown = array_filter($historyRows, static fn(array $row): bool => (bool)
                               // `deleted_reason` enum whose wording ("Processed") means the
                               // opposite on the task dashboard. The full sentence is the
                               // tooltip and the relative time lives top-right, so the two
-                              // do not read as a duplicated "Moved · 8 hours ago".?>
+                              // do not read as a duplicated "Moved 8 hours ago".?>
                         <?php // Per-version controls. Preview streams by row id. It reads the live
                               // version from its library path, and a superseded one from
                               // the trashed copy the app recorded, so neither breaks when

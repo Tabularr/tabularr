@@ -187,7 +187,7 @@ final readonly class MediaDetailFilePanels
 
         return [
             'label' => MediaTrackLabels::video($track->format, $track->width, $track->height),
-            'value' => implode(' · ', array_map(static fn(array $row): string => (string) ($row['value'] ?? ''), $detail)),
+            'value' => implode(', ', array_map(static fn(array $row): string => (string) ($row['value'] ?? ''), $detail)),
             'flags' => [],
         ];
     }

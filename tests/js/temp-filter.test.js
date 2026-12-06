@@ -187,37 +187,37 @@ describe('temp-filter', () => {
         it('splits group/field into the key and the value into the accent slot', () => {
             // The value slot is what the chip colors, so it holds only the thing the user
             // recognizes. Never the field name or the operator.
-            expect(describeTempFilterRule(AV1_RULE)).toEqual({key: 'Video · Format: ', value: 'AV1'});
+            expect(describeTempFilterRule(AV1_RULE)).toEqual({key: 'Video Format: ', value: 'AV1'});
         });
 
         it('drops "=" to a plain colon so the chip reads as prose, not builder syntax', () => {
-            expect(describeTempFilterRule(AV1_RULE).key).toBe('Video · Format: ');
+            expect(describeTempFilterRule(AV1_RULE).key).toBe('Video Format: ');
         });
 
         it('keeps a non-equality operator in the key', () => {
             expect(describeTempFilterRule({source: 'video', field: 'format', operator: 'neq', values: ['AV1']}))
-                .toEqual({key: 'Video · Format ≠ ', value: 'AV1'});
+                .toEqual({key: 'Video Format ≠ ', value: 'AV1'});
         });
 
         it('renders a no-value operator as the value, so it is still the colored part', () => {
             expect(describeTempFilterRule({source: 'audio', field: 'language_normalized', operator: 'is_null', values: []}))
-                .toEqual({key: 'Audio · Language Normalized ', value: 'is empty'});
+                .toEqual({key: 'Audio Language Normalized ', value: 'is empty'});
         });
 
         it('names the rule track between the source and the field', () => {
-            expect(describeTempFilterRule({...AV1_RULE, track: 2}).key).toBe('Video · Track 2 · Format: ');
-            expect(describeTempFilterRule({...AV1_RULE, track: 'last'}).key).toBe('Video · Last track · Format: ');
-            expect(describeTempFilterRule({...AV1_RULE, track: 'same'}).key).toBe('Video · Same track · Format: ');
+            expect(describeTempFilterRule({...AV1_RULE, track: 2}).key).toBe('Video Track 2 Format: ');
+            expect(describeTempFilterRule({...AV1_RULE, track: 'last'}).key).toBe('Video Last track Format: ');
+            expect(describeTempFilterRule({...AV1_RULE, track: 'same'}).key).toBe('Video Same track Format: ');
         });
 
         it('leaves out a track on a source without tracks, as the server does', () => {
             expect(describeTempFilterRule({source: 'file', field: 'filename', operator: 'eq', values: ['x'], track: 2}).key)
-                .toBe('File · Filename: ');
+                .toBe('File Filename: ');
         });
 
         it('joins multiple values', () => {
             expect(describeTempFilterRule({source: 'video', field: 'format', operator: 'eq', values: ['AV1', 'HEVC']}))
-                .toEqual({key: 'Video · Format: ', value: 'AV1, HEVC'});
+                .toEqual({key: 'Video Format: ', value: 'AV1, HEVC'});
         });
 
         it("labels a recorded value from the run in view, its Result states in the run's words", () => {
@@ -229,16 +229,16 @@ describe('temp-filter', () => {
             document.body.insertAdjacentHTML('beforeend', `<aside data-task-result-fields='${JSON.stringify(group)}'></aside>`);
 
             expect(describeTempFilterRule({source: 'task_result', field: 'match', operator: 'eq', values: ['match', 'related']}))
-                .toEqual({key: 'Task run values · Result: ', value: 'Abnormal, Season peer'});
+                .toEqual({key: 'Task run values Result: ', value: 'Abnormal, Season peer'});
             expect(describeTempFilterRule({source: 'task_result', field: 'deviation_pct', operator: 'gt', values: ['50']}))
-                .toEqual({key: 'Task run values · Size Deviation % > ', value: '50'});
+                .toEqual({key: 'Task run values Size Deviation % > ', value: '50'});
         });
 
         it("names a recorded value's group outside a results view, where the run supplies no labels", () => {
             appState.conditionLabels.push({group: 'task_result', label: 'Task run values', multi_track: false, fields: []});
 
             expect(describeTempFilterRule({source: 'task_result', field: 'deviation_pct', operator: 'gt', values: ['50']}))
-                .toEqual({key: 'Task run values · deviation_pct > ', value: '50'});
+                .toEqual({key: 'Task run values deviation_pct > ', value: '50'});
         });
 
         it('names each id of a field of ids, and says when its row is gone', () => {
@@ -253,11 +253,11 @@ describe('temp-filter', () => {
             };
             const chip = (field, operator, values) => describeTempFilterRule({source: 'ids', field, operator, values});
 
-            expect(chip('library_id', 'eq', ['1', '2'])).toEqual({key: 'Ids · Library: ', value: 'Movies, 3'});
-            expect(chip('library_id', 'neq', ['9'])).toEqual({key: 'Ids · Library ≠ ', value: 'Removed Library'});
+            expect(chip('library_id', 'eq', ['1', '2'])).toEqual({key: 'Ids Library: ', value: 'Movies, 3'});
+            expect(chip('library_id', 'neq', ['9'])).toEqual({key: 'Ids Library ≠ ', value: 'Removed Library'});
             expect(chip('library_id', 'eq', ['Kept name']).value).toBe('Kept name');
             expect(chip('title_tags', 'has_any', ['kids', 'old', 'gone']))
-                .toEqual({key: 'Ids · Tags has any of ', value: 'For Kids, Old Tag, Removed Tag'});
+                .toEqual({key: 'Ids Tags has any of ', value: 'For Kids, Old Tag, Removed Tag'});
 
             appState.filterLookupData = {};
             expect(chip('library_id', 'eq', ['1']).value).toBe('1');
@@ -280,7 +280,7 @@ describe('temp-filter', () => {
             const desc = describeTempFilterRule({
                 source: 'video', field: 'format', operator: 'constructor', values: ['AV1'],
             });
-            expect(desc.key).toBe('Video · Format constructor ');
+            expect(desc.key).toBe('Video Format constructor ');
             expect(desc.key).not.toContain('function');
         });
     });

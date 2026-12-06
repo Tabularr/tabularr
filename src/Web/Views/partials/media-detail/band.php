@@ -8,6 +8,7 @@ use App\Core\Utils\CountFormatter;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\MetadataSourcesLine;
 use App\Web\Presenters\ProviderCredit;
 use App\Web\Presenters\ValueTitle;
@@ -47,8 +48,8 @@ use App\Web\Presenters\ViewEscape;
  * @var list<array{label: string, url: string, id: string, logo: string, entity: string, provider_enabled: bool, named_by: string, declined_label: string}> $idChips
  * @var array<string, string> $tabs
  * @var array<string, int> $tabCounts
- * @var string $fileSummary
- * @var string $tracksSummary
+ * @var list<string> $fileSummary
+ * @var list<string> $tracksSummary
  * @var array<string, mixed> $detail
  * @var bool $titleEpisodeOrders Whether a media server with episode orders holds the title as a series.
  * @var list<array{connection_id: int, name: string, type: string}> $titleEditConnections
@@ -260,10 +261,10 @@ use App\Web\Presenters\ViewEscape;
                     <?php if (isset($tabCounts[$tabKey])): ?>
                         <span class="tabs__count" data-band-part="tab-counts"><?= ViewEscape::escape(CountFormatter::format($tabCounts[$tabKey])) ?></span>
                     <?php endif; ?>
-                    <?php if ($tabKey === 'file' && $fileSummary !== ''): ?>
-                        <span class="tabs__summary" data-band-part="tab-summaries"><?= ViewEscape::escape($fileSummary) ?></span>
-                    <?php elseif ($tabKey === 'tracks' && $tracksSummary !== ''): ?>
-                        <span class="tabs__summary" data-band-part="tab-summaries"><?= ViewEscape::escape($tracksSummary) ?></span>
+                    <?php if ($tabKey === 'file' && $fileSummary !== []): ?>
+                        <span class="tabs__summary" data-band-part="tab-summaries"><span class="parts parts--inline"><?= LineParts::html($fileSummary) ?></span></span>
+                    <?php elseif ($tabKey === 'tracks' && $tracksSummary !== []): ?>
+                        <span class="tabs__summary" data-band-part="tab-summaries"><span class="parts parts--inline"><?= LineParts::html($tracksSummary) ?></span></span>
                     <?php elseif ($tabKey === 'sources'): ?>
                         <span class="tabs__summary" data-band-part="tab-summaries" aria-hidden="true">
                             <?php foreach ($sources as $source): ?><?= $sourceDot($source['key']) ?><?php endforeach; ?>

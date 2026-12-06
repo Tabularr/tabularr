@@ -230,8 +230,8 @@ final readonly class SubtitleUploadStepPresenter
             'step' => [
                 'action' => 'upload',
                 'status' => CountFormatter::withNoun($matched, 'file', 'files') . ' for ' . CountFormatter::withNoun(count($videos), 'video', 'videos')
-                    . ($needsVideo > 0 ? ' · ' . CountFormatter::withNoun($needsVideo, 'needs', 'need') . ' a video' : '')
-                    . ($refusedCount > 0 ? ' · ' . $refusedCount . ' can\'t be processed' : ''),
+                    . ($needsVideo > 0 ? ', ' . CountFormatter::withNoun($needsVideo, 'needs', 'need') . ' a video' : '')
+                    . ($refusedCount > 0 ? ', ' . $refusedCount . ' can\'t be processed' : ''),
                 'groups' => array_values($groups), 'refused' => $refused,
                 'footerNote' => self::footerNote($count, $undecided, $noLanguage, $skipped, $refused !== []),
                 'applyCount' => $count, 'applyLabel' => $count === 0 ? 'Upload' : 'Upload ' . CountFormatter::withNoun($count, 'file', 'files'),

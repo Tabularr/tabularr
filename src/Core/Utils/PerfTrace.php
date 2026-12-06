@@ -102,7 +102,7 @@ final class PerfTrace
 
         $lines = [];
         $lines[] = sprintf(
-            '[Perf] ── run breakdown — total %.2fs (segment · seconds · calls · avg ms; nested segments overlap) ──',
+            '[Perf] ── run breakdown — total %.2fs (segment, seconds, calls, and average ms; nested segments overlap) ──',
             $runTotalSeconds,
         );
 
