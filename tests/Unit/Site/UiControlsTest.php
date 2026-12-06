@@ -278,4 +278,28 @@ final class UiControlsTest extends TestCase
         self::assertSame(['Download {}', 'Update to {}', 'Open {}', 'Skip'], UiControls::buttonTexts($source));
         self::assertSame(['Load {} Files'], UiControls::buttonTexts($script));
     }
+
+    /**
+     * A script that joins a button's markup from string pieces with `+` gives the button's words,
+     * as a PHP view that joins them with `.` does: an icon the script joins in leaves nothing, a
+     * value leaves a slot, and a button that shows only an icon is named by its label.
+     */
+    public function testAButtonAScriptJoinsFromPiecesGivesItsWords(): void
+    {
+        $script = <<<'JS'
+            const monitorBtn = '<button class="btn tcp-monitor-btn" type="button">'
+                + iconHtml("task-monitor") + " Task Monitor"
+                + "</button>";
+            const cancelBtn = '<button class="btn btn--danger tcp-cancel-btn" type="button">'
+                + '<i class="' + iconClasses("action-cancel") + '"></i> Cancel'
+                + "</button>";
+            const openBtn = '<button class="btn" type="button">Open ' + escapeHtml(name) + "</button>";
+            const hide = '<button type="button" class="btn btn--icon" aria-label="Hide this tip"'
+                + ` data-tooltip="Hide this tip for good.">`
+                + '<i class="fa-solid fa-xmark"></i>' + "</button>";
+            JS;
+
+        self::assertSame(['Task Monitor', 'Cancel', 'Open {}'], UiControls::buttonTexts($script));
+        self::assertSame(['Hide this tip' => 'fa-xmark'], UiControls::iconButtons($script));
+    }
 }
