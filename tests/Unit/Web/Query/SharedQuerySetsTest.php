@@ -393,6 +393,31 @@ final class SharedQuerySetsTest extends TestCase
         self::assertSame(1, $this->stored(SharedQuerySets::FILTER));
     }
 
+    /**
+     * A read that could not write its time because another connection held runtime.db writes it
+     * at the next read, rather than {@see SharedQuerySets::touch()}'s spacing keeping it unwritten
+     * for half a minute more, in which a cap could remove the set a request still reads.
+     */
+    public function testAReadWhoseTimeARuntimeDatabaseHeldElsewhereKeptOutIsWrittenAtTheNextRead(): void
+    {
+        self::assertSame('wal', $this->db->querySingle('PRAGMA runtime.journal_mode = WAL'));
+        [$worker] = $this->worker($this->db);
+        self::assertSame([101, 102], $this->ids($worker, self::shortFiles()));
+        $this->now += 31;
+        $holder = new SqliteConnection($this->runtimePath);
+        self::assertTrue($holder->exec('BEGIN IMMEDIATE'));
+        try {
+            self::assertSame([101, 102], $this->ids($worker, self::shortFiles()));
+        } finally {
+            $holder->exec('ROLLBACK');
+            $holder->close();
+        }
+        $this->now += 1;
+        self::assertSame([101, 102], $this->ids($worker, self::shortFiles()));
+
+        self::assertSame((int) $this->now, $this->db->querySingle("SELECT MAX(read_at) FROM runtime.cache_query_sets WHERE kind = 'filter'"), 'The read time left out while runtime.db was held was never written.');
+    }
+
     private function connection(): SqliteConnection
     {
         $db = new SqliteConnection($this->path);
