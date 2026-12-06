@@ -37,6 +37,7 @@ const EXEMPT = {
     'desktop-notify.js': 'raises a desktop notification for one run, which leaves no state on the page',
     'task-monitor-actions.js': 'counts the open run\'s elapsed time on a timer and only reads a frame to stop counting, and the monitor reads the run again on open',
     'events-page.js': 'a flush only offers the New Events button and never changes the table, and the next flush offers it again',
+    'review-matches-refill.js': 'only takes away a card another tab decided, and a card a missed update leaves keeps a Confirm that changes nothing and says so, while the view\'s counts read again on open',
 };
 
 /**
