@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Backup;
 
+use App\Config\SettingsRegistry;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\Result;
@@ -26,14 +27,11 @@ use App\Core\Process\PhpCliCommand;
  */
 final readonly class BackupCopy
 {
-    /** The child, which runs {@see child()}. */
+    /** The child, which runs {@see vacuumInto()}. */
     public const string SCRIPT = __DIR__ . '/../../bin/backup-copy.php';
 
     /** How often the parent reads the size of the copy, in microseconds. */
     private const int POLL_MICROSECONDS = 500_000;
-
-    /** How long the child waits for a lock on the database, in milliseconds, as the app's connections do. */
-    private const int BUSY_TIMEOUT_MS = 30_000;
 
     /**
      * @param non-empty-list<string>|null $phpPrefix The PHP CLI, or null for {@see PhpCliCommand::prefix()},
@@ -101,43 +99,35 @@ final readonly class BackupCopy
     }
 
     /**
-     * The child's side: copies `$source` into `$target` with `VACUUM INTO`, writes `ready` to
-     * `$output` before it opens the database and the reason to `$errors` when the copy fails, and
-     * returns the exit code.
+     * The child's side, which `bin/backup-copy.php` runs after it writes `ready`: copies `$source`
+     * into `$target` with one `VACUUM INTO` through a connection of its own. The child writes a
+     * failure's reason for the parent, which logs it in the failure it returns, so the child logs
+     * nothing itself.
      *
-     * @param resource $output
-     * @param resource $errors
+     * @return Result<null>
      */
-    public static function child(string $source, string $target, $output, $errors): int
+    public static function vacuumInto(string $source, string $target): Result
     {
-        fwrite($output, "ready\n");
-        fflush($output);
         try {
             $db = new SqliteConnection($source, SQLITE3_OPEN_READWRITE);
         } catch (\Throwable $e) {
-            fwrite($errors, $e->getMessage());
-
-            return 1;
+            return Result::databaseFailure($e->getMessage());
         }
-        $db->busyTimeout(self::BUSY_TIMEOUT_MS);
+        // The child waits for a lock on the database as long as the app's connections do.
+        $db->busyTimeout(SettingsRegistry::SQLITE_BUSY_TIMEOUT_MS);
         $vacuum = $db->prepare('VACUUM INTO :target');
         if ($vacuum === false) {
-            fwrite($errors, $db->lastErrorMsg());
+            $failure = Result::databaseFailure($db->lastErrorMsg());
             $db->close();
 
-            return 1;
+            return $failure;
         }
         $vacuum->bindValue(':target', $target, SQLITE3_TEXT);
         $copied = $vacuum->execute();
         $vacuum->close();
-        if ($copied === false) {
-            fwrite($errors, $db->lastErrorMsg());
-            $db->close();
-
-            return 1;
-        }
+        $result = $copied === false ? Result::databaseFailure($db->lastErrorMsg()) : Result::success();
         $db->close();
 
-        return 0;
+        return $result;
     }
 }

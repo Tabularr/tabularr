@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Backup\SupportExport;
 
 use App\Config\AppDataRoot;
+use App\Core\Files\FolderListing;
 use App\Core\Utils\GzipFile;
 
 /**
@@ -79,7 +80,7 @@ final readonly class SupportExportFiles
     private function names(): array
     {
         $folder = $this->folder();
-        $entries = is_dir($folder) ? (scandir($folder) ?: []) : [];
+        $entries = is_dir($folder) ? (FolderListing::scan($folder) ?: []) : [];
 
         return array_values(array_filter($entries, static fn(string $name): bool => is_file($folder . '/' . $name)));
     }

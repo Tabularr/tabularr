@@ -24,4 +24,11 @@ if (!isset($argv[1], $argv[2]) || $argv[1] === '' || $argv[2] === '') {
     exit(2);
 }
 
-exit(BackupCopy::child($argv[1], $argv[2], STDOUT, STDERR));
+fwrite(STDOUT, "ready\n");
+fflush(STDOUT);
+$copied = BackupCopy::vacuumInto($argv[1], $argv[2]);
+if ($copied->isFailure()) {
+    fwrite(STDERR, $copied->getMessage());
+    exit(1);
+}
+exit(0);
