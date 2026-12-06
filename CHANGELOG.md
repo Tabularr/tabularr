@@ -994,6 +994,22 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — A control that Shift+Tab or Tab reaches is never hidden under a pinned row.** A list's
+  pinned toolbar, the Title Tags selection bar, the Settings action bar, and a table's pinned
+  column headings stay at the top while the page scrolls, and the browser left a control just
+  under them hidden behind them. The page now scrolls back far enough that the control shows just
+  under the lowest pinned row, and a control in a dialog or an open menu stays where it is.
+
+- **UI — A help tooltip no longer comes back with the page after Back or Forward.** A tooltip open
+  on the link that was followed, such as Next page under a list, came back with the page and hung
+  over the list with nothing under the pointer. Help that is open when the page changes now closes
+  first, so the page comes back as it was without it.
+
+- **UI — A tooltip keeps a name whole where the name holds a period.** A tooltip that runs past one
+  line starts each sentence on a line of its own, and it took the period of "Mr.", "Dr.", "St.",
+  or initials such as "U.S." for the end of a sentence, so it broke names such as Mr. Robot over
+  two lines. A period after an initial or after such a short form now leaves the name together.
+
 - **Library — A title folder is never moved onto a folder or file that is already there.** Rename
   Title Folders to Match Media Manager and the Shorten the Title Folder option of Shorten Long Paths
   for Windows asked Sonarr or Radarr to move a title folder even when a folder of the new name was
