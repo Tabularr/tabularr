@@ -501,12 +501,24 @@
 /* The words sit on a surface of their own, so the dimmed labels under them do not show through. */
 .so-loading__note {
     display: inline-flex;
-    gap: var(--space-4);
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
     align-items: center;
+    justify-content: center;
+    max-width: 36rem;
     padding: var(--space-3) var(--space-6);
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     background: var(--bg-surface);
+}
+
+/* The second line a waiting line gains when a read of Plex goes on for a few seconds. It takes a
+   line of its own under the spinner and the first line, in a flex row or a paragraph alike. */
+.so-still-reading {
+    display: block;
+    flex-basis: 100%;
+    color: var(--text-muted);
+    text-align: center;
 }
 
 tbody.so-busy > tr {
