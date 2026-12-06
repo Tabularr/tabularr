@@ -51,7 +51,8 @@ final class NonInheritingSpawnTest extends TestCase
         $script = NonInheritingSpawn::buildScript('"C:\php\php.exe" -f "C:\app\bin\scheduler.php"', 'C:\logs\scheduler.log');
 
         self::assertStringContainsString("-FilePath 'cmd.exe'", $script);
-        self::assertStringContainsString('>> "!TABULARR_SPAWN_LOG!" 2>&1', $script);
+        self::assertStringContainsString('> "!TABULARR_SPAWN_OUTPUT!" 2>&1', $script);
+        self::assertStringContainsString('type "!TABULARR_SPAWN_OUTPUT!" >> "!TABULARR_SPAWN_LOG!"', $script);
         self::assertStringContainsString("\$env:TABULARR_SPAWN_LOG = 'C:\logs\scheduler.log'\n", $script);
         self::assertStringNotContainsString(
             '-RedirectStandard',
@@ -70,10 +71,34 @@ final class NonInheritingSpawnTest extends TestCase
     {
         $script = NonInheritingSpawn::buildScript('"C:\Médias 100%\php.exe" "C:\a^b\%TEMP%\worker.php" 7', 'C:\Médias 100%\%OS%\worker.log');
 
-        self::assertStringContainsString("-ArgumentList '/v:on /c \"\"!TABULARR_SPAWN_PROGRAM!\" !TABULARR_SPAWN_ARGUMENTS! >> \"!TABULARR_SPAWN_LOG!\" 2>&1\"'", $script);
+        self::assertStringContainsString(
+            "-ArgumentList '/v:on /c \"\"!TABULARR_SPAWN_PROGRAM!\" !TABULARR_SPAWN_ARGUMENTS! > \"!TABULARR_SPAWN_OUTPUT!\" 2>&1"
+            . ' & for /l %i in (1,1,60) do @(type "!TABULARR_SPAWN_OUTPUT!" >> "!TABULARR_SPAWN_LOG!" 2>nul && (del "!TABULARR_SPAWN_OUTPUT!" & exit)'
+            . " & ping -n 2 127.0.0.1 >nul)\"'",
+            $script,
+        );
         self::assertStringContainsString("\$env:TABULARR_SPAWN_PROGRAM = 'C:\Médias 100%\php.exe'\n", $script);
         self::assertStringContainsString("\$env:TABULARR_SPAWN_ARGUMENTS = '\"C:\a^b\%TEMP%\worker.php\" 7'\n", $script);
         self::assertStringContainsString("\$env:TABULARR_SPAWN_LOG = 'C:\Médias 100%\%OS%\worker.log'\n", $script);
+    }
+
+    /**
+     * Each spawn of the log form names a file of its own for the child's output, beside the
+     * log and with backslashes only, so two children that share a log never write one file,
+     * and `type` and `del` read no part of its path as a switch.
+     */
+    public function testEachSpawnOfTheLogFormWritesTheChildsOutputToAFileOfItsOwn(): void
+    {
+        $first = NonInheritingSpawn::outputFileFor('C:/data/runtime/setup-webhook-job.log');
+        $second = NonInheritingSpawn::outputFileFor('C:/data/runtime/setup-webhook-job.log');
+
+        $pattern = '/^C:\\\\data\\\\runtime\\\\setup-webhook-job\.log\.[0-9a-f]{16}\.part$/';
+        self::assertMatchesRegularExpression($pattern, $first);
+        self::assertMatchesRegularExpression($pattern, $second);
+        self::assertNotSame($first, $second, 'Two spawns that share a log write their output to two files.');
+
+        $script = NonInheritingSpawn::buildScript('"C:\php\php.exe" "C:\app\bin\setup-webhook-job.php" move a1 0', 'C:/data/runtime/setup-webhook-job.log');
+        self::assertMatchesRegularExpression("/^\\\$env:TABULARR_SPAWN_OUTPUT = 'C:\\\\data\\\\runtime\\\\setup-webhook-job\.log\.[0-9a-f]{16}\.part'$/m", $script);
     }
 
     /**

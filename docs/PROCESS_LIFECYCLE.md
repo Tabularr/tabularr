@@ -397,9 +397,11 @@ then holds the lease, and it runs the code of a server that is running.
   lost at its next renewal, within 30 s. A check from a process with no server, such as a
   task worker started from a shell, leaves it in place.
 - On Windows the runner a takeover launches writes its output to `NUL` rather than
-  `background-runner.log`, because the replaced runner may still hold the log and Windows
-  refuses a second writer when `php -S` started either one through `cmd.exe`. A launch that
-  cannot open the log does the same. Its lines still reach `app.log`.
+  `background-runner.log`, because the replaced runner may still hold the log, and Windows
+  refuses a second writer while a `cmd.exe` holds a file. Under `php -S` each child writes a
+  file of its own, which its `cmd.exe` appends to the log when the child ends, so `NUL` there
+  is a precaution. A launch that cannot open the log does the same. Its lines still reach
+  `app.log`.
 
 A server has ended when its pid runs no process, or runs one whose start mark differs from
 the recorded one. The mark is `ProcessUtils::startMarkOf()`, and on macOS
@@ -742,7 +744,11 @@ with its whole tree, and a worker that another worker started with `proc_open()`
 starter's tree, which TASK_ENGINE.md describes. Every other spawn keeps the direct 13 ms path.
 
 That hop starts the child with `Start-Process` and no redirection, which passes no handles,
-and a `cmd.exe` on the far side does the stdout redirect the daemons' logs depend on.
+and a `cmd.exe` on the far side does the stdout redirect the daemons' logs depend on. The
+child writes to a `.part` file of its own beside the log, and that `cmd.exe` appends the file
+to the log when the child ends, because a `cmd.exe` refuses every other writer of a file it
+has open, and a `cmd.exe` that held a shared log for its child's whole run left the second of
+two Setup webhook jobs started together never running.
 PowerShell's `-RedirectStandardOutput` brings the inheritance back, and WMI
 `Win32_Process.Create` drops the environment the child needs to find its data root. The
 `NonInheritingSpawn` docblock holds the measurements.

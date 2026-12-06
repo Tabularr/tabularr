@@ -147,12 +147,14 @@ class BackgroundLauncher
      * Where a Windows runner's output goes: its log, or `NUL` when another runner may hold it.
      *
      * Windows refuses a second writer whenever `cmd.exe` holds the log, and `cmd.exe` refuses
-     * to open a log any process holds. `php -S` spawns through `cmd.exe`, as
-     * {@see \App\Core\Process\NonInheritingSpawn} says, so a launch beside a live runner can
-     * start nothing. A takeover launches while the replaced runner still runs, and a log this
-     * process cannot open is held already. Measured on Windows 11 on 2026-11-12: two PHP
-     * writers share a log, and every pairing with `cmd.exe` is refused. The runner's lines
-     * still reach `app.log` through the logger, and its next launch writes the log again.
+     * to open a log any process holds. Measured on Windows 11 on 2026-11-12: two PHP writers
+     * share a log, and every pairing with `cmd.exe` is refused. `php -S` spawns through
+     * `cmd.exe`, as {@see \App\Core\Process\NonInheritingSpawn} says, whose child writes a file
+     * of its own that the `cmd.exe` appends to the log only when the child ends, so a launch
+     * beside a live runner starts. A takeover still writes to `NUL`, because the replaced
+     * runner may hold the log by another path, and so does a launch that cannot open the log.
+     * The runner's lines still reach `app.log` through the logger, and its next launch writes
+     * the log again.
      *
      * @param \Closure(string): bool $canAppend
      */

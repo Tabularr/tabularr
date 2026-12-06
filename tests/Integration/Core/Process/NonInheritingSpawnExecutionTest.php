@@ -147,6 +147,56 @@ final class NonInheritingSpawnExecutionTest extends TestCase
         self::assertSame([], glob($dir . '/root/runtime/*.ps1') ?: [], 'The spawn script is deleted once PowerShell ends.');
     }
 
+    /**
+     * Two children that write the same log both run when the second starts while the first
+     * still runs, and the output of each reaches that log.
+     *
+     * Several launchers name one log for every child they start, and Setup starts the webhook
+     * job of each app in a run at the same moment. A `cmd.exe` that opens a log refuses every
+     * other writer for as long as it holds it, so when the `cmd.exe` of the first child held
+     * the shared log for that child's whole run, the `cmd.exe` of the second could not open
+     * it and never started its child, while the spawn still reported success.
+     */
+    public function testTwoChildrenThatShareALogBothRun(): void
+    {
+        $log = $this->tempDir . '/shared.log';
+        $child = $this->tempDir . '/sharing-child.php';
+        // Each child marks that it ran, writes a line to its output, and keeps running long
+        // enough that the second child starts while the first still runs.
+        file_put_contents(
+            $child,
+            '<?php file_put_contents($argv[1] . ".tmp", "ran"); rename($argv[1] . ".tmp", $argv[1]);'
+            . ' echo "child " . $argv[2] . " wrote its log\n"; sleep(4);',
+        );
+
+        $markers = [];
+        foreach (['first', 'second'] as $name) {
+            $markers[$name] = $this->tempDir . '/' . $name . '.ran';
+            $result = NonInheritingSpawn::spawn(
+                CommandLine::fromPrefix([PHP_BINARY])->with($child, $markers[$name], $name)->render(),
+                $log,
+            );
+            self::assertTrue($result->isSuccess(), 'Spawn failed: ' . $result->getMessage());
+            $this->spawned[] = (int) $result->getValue();
+        }
+
+        $deadline = microtime(true) + 60.0;
+        while (microtime(true) < $deadline && !(is_file($markers['first']) && is_file($markers['second']))) {
+            usleep(100_000);
+        }
+        self::assertFileExists($markers['first'], 'The first child never started. Its log: ' . (string) @file_get_contents($log));
+        self::assertFileExists($markers['second'], 'The second child never started, because the first one\'s cmd.exe holds the log they share.');
+
+        // Each child's output reaches the shared log once that child has ended.
+        $deadline = microtime(true) + 30.0;
+        while (microtime(true) < $deadline && substr_count((string) @file_get_contents($log), 'wrote its log') < 2) {
+            usleep(100_000);
+        }
+        $written = (string) @file_get_contents($log);
+        self::assertStringContainsString('child first wrote its log', $written);
+        self::assertStringContainsString('child second wrote its log', $written);
+    }
+
     /** @return iterable<string, array{string}> */
     public static function folderNames(): iterable
     {

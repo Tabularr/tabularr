@@ -66,7 +66,8 @@ final class ListenSocketInheritanceTest extends TestCase
      * unlink, so the temporary directory survives and the leak check fails the test that
      * created it. The wait is what makes the kill mean something: without it the test passed
      * only when the child happened to die first, which a loaded machine makes unlikely.
-     * The hop's cmd.exe also holds child-hop.log until it exits. The holder records its
+     * The hop's cmd.exe also holds the child's own output file beside child-hop.log until it
+     * exits. The holder records its
      * returned pid so teardown can reap it alongside the PHP child.
      */
     protected function tearDown(): void
