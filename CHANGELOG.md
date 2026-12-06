@@ -44,8 +44,9 @@ All notable changes to this project are documented here. The format follows
   each media server showing its library reads, such as `{tmdb-603}` for Plex or `[tmdbid-603]` for
   Jellyfin, keeps its name too, because a media server matches a folder without one by its name and
   could match the shorter name to another work, and the result says how to add the ID through the
-  folder format in Sonarr or Radarr. The title and its files keep their history in Tabularr at the
-  new folder. A dry run lists each folder it would rename once, with the files the shorter folder
+  folder format in Sonarr or Radarr. Plex also reads an IMDb ID in brackets, such as
+  `[imdbid-tt0133093]`, so a folder named that way for Jellyfin is cut on a library both show. The
+  title and its files keep their history in Tabularr at the new folder. A dry run lists each folder it would rename once, with the files the shorter folder
   lets fit, and a file that fits only because its folder is shorter counts as one that would
   change, or in a real run as one that was renamed, because its path changes.
 

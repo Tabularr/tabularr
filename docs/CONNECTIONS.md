@@ -742,10 +742,13 @@ holds series or movies, so a descriptor's `folderIdTags` lists the ones its serv
 kind, each as the text before the number, as `FolderIdParser::tagPrefixes()` gives a name's tags,
 and `folderIdTagsFor()` reads them for the kind of the media manager's library. Jellyfin 10.11 and
 Emby 4.9 were measured in the lab, each with folders named for one work and tagged with another
-work's ID, and `MediaServerFolderIdsTest` holds what they did. Jellyfin reads the brackets with a
-hyphen or an equals sign, and `{imdb-}`, and passes over `{tvdb-}` and `{tmdb-}`. Emby matches a
-series only by its TheTVDB ID, as `{tvdb-}`, `[tvdbid-]`, or `[tvdbid=]`, and a movie by any spelling
-of its TMDB or IMDb ID. Plex reads the braces, as its naming guide says. A server that finds no tag it reads matches
+work's ID, and `MediaServerFolderIdsTest` holds what they did, with Plex 1.43 measured the same way
+while signed in to plex.tv, because its agents match nothing until it is. Jellyfin reads the brackets
+with a hyphen or an equals sign, and `{imdb-}`, and passes over `{tvdb-}` and `{tmdb-}`. Emby matches
+a series only by its TheTVDB ID, as `{tvdb-}`, `[tvdbid-]`, or `[tvdbid=]`, and a movie by any
+spelling of its TMDB or IMDb ID. Plex reads the braces, as its naming guide says, and an IMDb ID in
+brackets with either separator, which the guide leaves out, and passes over a TMDB or TheTVDB ID in
+brackets. A server that finds no tag it reads matches
 the folder by its name and year, so Shorten the Title Folder cuts a folder only when every media
 server the library path lists finds a tag it reads, which `MediaServerFolderIds` decides, and a
 library no media server shows needs any tag `FolderIdParser` reads. A folder without one keeps its

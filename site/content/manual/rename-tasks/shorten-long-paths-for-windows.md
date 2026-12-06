@@ -100,7 +100,7 @@ A folder is cut only when its name holds an ID tag that each media server showin
 
 | Media server | A show's folder | A movie's folder |
 |---|---|---|
-| Plex | `{tvdb-81189}`, `{tmdb-1396}`, or `{imdb-tt0903747}` | `{tmdb-603}` or `{imdb-tt0133093}` |
+| Plex | `{tvdb-81189}`, `{tmdb-1396}`, `{imdb-tt0903747}`, or `[imdbid-tt0903747]` | `{tmdb-603}`, `{imdb-tt0133093}`, or `[imdbid-tt0133093]` |
 | Jellyfin | `[tvdbid-81189]`, `[tmdbid-1396]`, or `[imdbid-tt0903747]` | `[tmdbid-603]` or `[imdbid-tt0133093]` |
 | Emby | `{tvdb-81189}` or `[tvdbid-81189]`, because Emby finds a show only by the ID that TVDB gives it | any of the tags above |
 
