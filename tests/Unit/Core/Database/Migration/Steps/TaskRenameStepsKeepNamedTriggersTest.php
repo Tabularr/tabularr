@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Core\Database\Migration\MigrationStep;
-use App\Core\Database\Migration\Steps\V271LockTaskNames;
-use App\Core\Database\Migration\Steps\V274TvdbTaskName;
 use App\Core\Database\Migration\Steps\V302ShortenLongPaths;
 use App\Core\Database\Migration\Steps\V303RenameFilesTaskName;
 use App\Core\Database\Schema\SchemaDdlOperations;
@@ -17,6 +15,9 @@ use Tests\Support\LibraryMutationDatabaseTest;
  * Every step that renames a task gives the new label to a trigger the trigger wizard named,
  * `<source>: <label>` with a number from 2 when the name was taken, and keeps a name a person gave,
  * such as one that goes on after the label with a number and more words.
+ *
+ * V271 and V274 shipped in 0.1.0-beta, which no step may change, and every release's database is
+ * past them, so only the steps an update from a release runs are held to this here.
  */
 final class TaskRenameStepsKeepNamedTriggersTest extends LibraryMutationDatabaseTest
 {
@@ -24,8 +25,6 @@ final class TaskRenameStepsKeepNamedTriggersTest extends LibraryMutationDatabase
     public static function steps(): array
     {
         return [
-            'V271' => [new V271LockTaskNames(), V271LockTaskNames::LABELS],
-            'V274' => [new V274TvdbTaskName(), V274TvdbTaskName::LABELS],
             'V302' => [new V302ShortenLongPaths(), V302ShortenLongPaths::LABELS],
             'V303' => [new V303RenameFilesTaskName(), V303RenameFilesTaskName::LABELS],
         ];
