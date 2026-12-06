@@ -230,7 +230,7 @@ All notable changes to this project are documented here. The format follows
 
 - **UI — A row on New Subtitles starts with its video and names its subtitle by its language.**
   The first column, *Video*, shows an episode's number over its title, as before, and for a movie
-  its edition over its release, such as *Extended Cut* over *Bluray-1080p*, from Radarr or the
+  its edition over its release, such as Extended Cut over Bluray-1080p, from Radarr or the
   file's name, or its resolution when neither is known, so two videos of one movie are told apart
   and a movie's row no longer starts blank. The *Subtitle* column shows the language with its flag,
   and under it the end of a file's name after its video's name, such as `.en.sdh.srt`, or a
