@@ -262,7 +262,7 @@ docker compose up -d
 
 The new image replaces the program and keeps the `tabularr-data` volume.
 
-Docker Desktop offers its own updates under Update version in its bottom corner. Installing one stops Tabularr for about 2 minutes and starts it again by itself. Docker Desktop then opens on its sign-in page again, which Skip passes by.
+Docker Desktop offers its own updates under Update version in its bottom corner. Installing one stops Tabularr for 2 to 4 minutes and starts it again by itself. Docker Desktop then opens on its sign-in page again, which Skip passes by.
 
 ## Remove it
 
