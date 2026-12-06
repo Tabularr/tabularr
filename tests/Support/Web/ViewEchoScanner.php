@@ -229,6 +229,8 @@ final class ViewEchoScanner
         'ViewEscape::name' => \App\Web\Presenters\ViewEscape::class,
         'ViewEscape::nameList' => \App\Web\Presenters\ViewEscape::class,
         'ViewEscape::shownPath' => \App\Web\Presenters\ViewEscape::class,
+        // A name in an element of text alone escapes the name with the isolating marks around it.
+        'ViewEscape::textName' => \App\Web\Presenters\ViewEscape::class,
         'ViewEscape::jsonAttribute' => \App\Web\Presenters\ViewEscape::class,
         // A choice's effect and a permission's sentence are fixed words around the names they
         // mark through OptionName::html(), and their one argument is an enum case.

@@ -408,6 +408,28 @@ input:is([type="checkbox"], [type="radio"]):disabled {
     align-self: auto;
 }
 
+/* A block sets no gap between the things it stacks, so a callout that stands among the text and
+   the controls of one keeps the app's gap from them: in a dialog's body and value cell, in a card,
+   and in a wrapper with no class of its own, such as the Name Preview of the Title Tags sync
+   dialog. A feature's own block places its callouts in its stylesheet. Block margins collapse, so a
+   neighbor's own margin is not added to this one, and a feature's rule that places a callout wins,
+   because these rules have no specificity. A flex or a grid container spaces its items with its
+   own gap, so none is listed here. */
+:where(.modal-body, .modal-form-control, .card, div:not([class])) > :where(:not(input[type="hidden"], [hidden], template, script, .callout:empty)) + :where(.callout) {
+    margin-top: var(--space-4);
+}
+
+:where(.modal-body, .modal-form-control, .card, div:not([class])) > :where(.callout:not(:last-child)) {
+    margin-bottom: var(--space-4);
+}
+
+/* A flush card has no padding, because its table runs to the card's edges, so a callout in one,
+   such as the error above Work Folders' table, stands inside the edges by a card's gap rather
+   than lay its own edge on the card's. */
+:where(.card--flush) > :where(.callout) {
+    margin: var(--space-6);
+}
+
 /* The recipe's explicit `display: flex` outranks the UA's bare `[hidden]`, so a
    callout toggled with the attribute would stay on screen. Restate the loss. */
 .callout[hidden] {

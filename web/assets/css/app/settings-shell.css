@@ -334,6 +334,17 @@
     margin-top: var(--space-4);
 }
 
+/* The extra lines are a block, so a callout among them, such as Security's notes about
+   Authentication Required, keeps the app's gap from the lines before and after it. The groups
+   variant spaces its groups with its gap instead. */
+.settings-row-extra:not(.settings-row-extra--groups) > .callout:not(:first-child) {
+    margin-top: var(--space-4);
+}
+
+.settings-row-extra:not(.settings-row-extra--groups) > .callout:not(:last-child) {
+    margin-bottom: var(--space-4);
+}
+
 /* Extra lines whose groups, such as a paragraph, a status callout, and a row of buttons, stand
    apart by one gap, the space the extra lines keep under the description. */
 .settings-row-extra--groups {
