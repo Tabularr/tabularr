@@ -1451,7 +1451,7 @@ series whose stored episode has aired.
 - The number is the media manager's, because it names the file. Without one it is TheTVDB's where
   the files stand at TheTVDB's numbers, else TMDB's where the newest file stands at TMDB's.
 - TMDB's own row is the one the map joins, else the one that airs that day alone.
-- `next_episode_fit` is `same`, `other`, or `missing`. Next Episode and Next Episode Fit are columns
+- `next_episode_fit` is `same`, `other`, or `missing`. Next Episode and Next Episode at Same Number are columns
   and filters of a title.
 - The Order tab warns of a continuing series whose next episode airs within
   `NEXT_EPISODE_WARNING_DAYS` and fits otherwise, until a person hides it. Nothing is notified.

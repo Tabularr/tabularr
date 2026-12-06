@@ -492,7 +492,7 @@ class MediaTableMetadata
                     'original_language' => $e('Original Language'),
                     'status'            => $e('Status'),
                     'next_episode'      => $t('Next Episode'),
-                    'next_episode_fit'  => $e('Next Episode Fit'),
+                    'next_episode_fit'  => $e('Next Episode at Same Number'),
                     'duration'          => $sc('Duration'),
                     'tvdb_id'           => $ni('TVDB ID'),
                     'tmdb_id'           => $ni('TMDB ID'),
@@ -1111,7 +1111,7 @@ class MediaTableMetadata
                 'episodes_at_another'     => $n('Files at Another Number'),
                 'episodes_without_match'  => $n('Files Without an Episode'),
                 'episodes_to_review'      => $n('Files to Review'),
-                'newest_episode_fits'     => $bo('Newest Episode Fits'),
+                'newest_episode_fits'     => $bo('Newest Episode at Same Number'),
                 // When the provider last answered for the title, as a date the table shows in the
                 // person's format. DbClock writes it, so it compares as an instant.
                 'fetched_at'              => $tsc('Last Fetched'),

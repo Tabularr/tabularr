@@ -17,6 +17,7 @@ use App\Connections\Registry\ConnectionOutage;
 use App\Connections\Registry\ConnectionRepository;
 use App\Connections\Registry\ConnectionTypeChangePurge;
 use App\Connections\Registry\DetailsKept;
+use App\Connections\Tmdb\TmdbAddress;
 use App\Connections\Tmdb\TmdbClient;
 use App\Connections\Tmdb\TmdbModule;
 use App\Connections\Tmdb\TmdbTitleMapper;
@@ -1807,7 +1808,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         $this->apiKey = 'aaaa.bbbb.cccc';
         $http = new ReplayHttpClient(ContractFixtureLibrary::replayable(TmdbModule::TYPE));
         $clock = new RecordingSleeper();
-        $this->provider->answering = new TmdbTitles(new TmdbClient($http, new MetadataProviderRequests(new MetadataProviderRateLimiters($clock->now(...), $clock->sleep(...)), new SpyLogger()), ContractFixtureLibrary::baseUrl(TmdbModule::TYPE)));
+        $this->provider->answering = new TmdbTitles(new TmdbClient($http, new MetadataProviderRequests(new MetadataProviderRateLimiters($clock->now(...), $clock->sleep(...)), new SpyLogger()), new TmdbAddress(null, ContractFixtureLibrary::baseUrl(TmdbModule::TYPE))));
         foreach ([1 => '/movies/Fight Club (1999)', 2 => '/movies/Gone (2001)', 3 => '/movies/Broken (2002)', 4 => '/movies/Away (2003)'] as $id => $path) {
             $this->title($id, $path, 'movie');
         }
@@ -2400,7 +2401,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         $this->apiKey = 'aaaa.bbbb.cccc';
         $http = new ReplayHttpClient(ContractFixtureLibrary::replayable(TmdbModule::TYPE));
         $clock = new RecordingSleeper();
-        $this->provider->answering = new TmdbTitles(new TmdbClient($http, new MetadataProviderRequests(new MetadataProviderRateLimiters($clock->now(...), $clock->sleep(...)), new SpyLogger()), ContractFixtureLibrary::baseUrl(TmdbModule::TYPE)));
+        $this->provider->answering = new TmdbTitles(new TmdbClient($http, new MetadataProviderRequests(new MetadataProviderRateLimiters($clock->now(...), $clock->sleep(...)), new SpyLogger()), new TmdbAddress(null, ContractFixtureLibrary::baseUrl(TmdbModule::TYPE))));
         $old = '2026-01-01 00:00:00';
         foreach ([1 => ['/movies/Fight Club (1999)', '550'], 2 => ['/movies/Gone (2001)', '551'], 3 => ['/movies/Broken (2002)', '552']] as $id => [$path, $tmdbId]) {
             $this->title($id, $path, 'movie');
