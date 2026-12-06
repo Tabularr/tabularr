@@ -616,10 +616,13 @@ class ProviderMatchReview
     }
 
     /**
-     * Confirms a candidate and queues the title's fetch. The notice names the record confirmed
-     * and the title as Tabularr knows it, both with their years, because a person who confirmed
-     * several titles reads which one each notice is about, as in "Confirmed TMDB's Severance
-     * (2022) for Severance (2022)". A record whose name was not read is named by its ID.
+     * Confirms a candidate and queues the title's fetch. A record whose name was read heads the
+     * box the notice stands in, with its poster, as the candidate did, so the notice does not name
+     * it again: it says "Confirmed as this title's TMDB record", and names the title as Tabularr
+     * knows it, with its year, only where that name differs from the record's, because a person
+     * who confirmed several titles reads which one each box is about. A record whose name was not
+     * read heads nothing, so the notice names it by its ID and names the title, as in "Confirmed
+     * TMDB 1140848 for Sunday Best (2025)".
      *
      * Where a media server takes the title's text from the Tabularr Metadata Provider, the fetch
      * ends by asking it to refresh the title, which the notice says, and where the IDs that server
@@ -643,12 +646,23 @@ class ProviderMatchReview
         $held = $this->matches->heldTitle($titleId)->log($this->resultHandler, __METHOD__);
         $heldTitle = $held->isSuccess() ? $held->getValue() : [];
         $title = TitleYear::name($heldTitle['title'] ?? '', $heldTitle['year'] ?? null);
-        $what = $record !== '' ? $label . '\'s ' . $record : $label . ' ' . trim($providerId);
+        // The box heads the notice with the record's name, so the title is named only where it differs.
+        $sameName = $title === '' || mb_strtolower($title) === mb_strtolower($record);
         if ($already) {
-            return Result::successWithString($what . ' was already confirmed' . ($title !== '' ? ' for ' . $title : '') . ', so nothing was sent again.', 'Match already confirmed.', LogLevel::Info)
+            $again = match (true) {
+                $record === '' => $label . ' ' . trim($providerId) . ' was already confirmed' . ($title !== '' ? ' for ' . $title : ''),
+                $sameName => 'This ' . $label . ' record was already confirmed for this title',
+                default => 'This ' . $label . ' record was already confirmed for the title Tabularr knows as ' . $title,
+            };
+
+            return Result::successWithString($again . ', so nothing was sent again.', 'Match already confirmed.', LogLevel::Info)
                 ->withCategory(LogCategory::forClass(self::class));
         }
-        $named = 'Confirmed ' . $what . ($title !== '' ? ' for ' . $title : '') . '.';
+        $named = match (true) {
+            $record === '' => 'Confirmed ' . $label . ' ' . trim($providerId) . ($title !== '' ? ' for ' . $title : '') . '.',
+            $sameName => 'Confirmed as this title\'s ' . $label . ' record.',
+            default => 'Confirmed as the ' . $label . ' record of the title Tabularr knows as ' . $title . '.',
+        };
         $servers = $this->providerText->servers($titleId);
         if ($servers === []) {
             return $this->queued($titleId, $service, $named . ' ' . $label . ' fetches this title in the background.');
@@ -722,7 +736,7 @@ class ProviderMatchReview
             return Result::noOp('The record of the candidate holds nothing to compare.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::successWithObject(new ConfirmedMatchDifferences($service, self::label($service), $rows, record: TitleYear::name($candidate->title, $candidate->year)), 'Differences read.', LogLevel::Debug)
+        return Result::successWithObject(new ConfirmedMatchDifferences($service, self::label($service), $rows, record: TitleYear::name($candidate->title, $candidate->year), posterPath: $this->hasPosters($service) ? $candidate->posterPath : ''), 'Differences read.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

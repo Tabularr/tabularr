@@ -7,7 +7,6 @@ namespace Tests\Unit\Web\Presenters;
 use App\Core\Utils\DateFormatter;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
 use App\Web\Config\Icon;
-use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\EpisodeOrderReviewRow;
@@ -48,30 +47,6 @@ final class EpisodeOrderReviewRowTest extends TestCase
         );
     }
 
-    /**
-     * Until Plex refreshes a series it lists none of TMDB's orders, so no badge says it does not
-     * offer one: the way out says to refresh it and see.
-     */
-    public function testABadgeSaysWhatPlexOffersOnlyWhenPlexHasListedItsOrders(): void
-    {
-        $badges = static fn(string $offered): array => array_column(self::fitting($offered)->badges(), 'tone', 'text');
-
-        self::assertSame(BadgeTone::Accent, $badges(EpisodeOrderLine::OFFERED)['Plex offers this order']);
-        self::assertSame(BadgeTone::Neutral, $badges(EpisodeOrderLine::NOT_OFFERED)['Plex does not offer this order'], 'Orange is kept for a server that shows files wrong.');
-        self::assertArrayNotHasKey('Plex does not offer this order', $badges(EpisodeOrderLine::OFFERED_UNKNOWN));
-        self::assertArrayNotHasKey('Plex offers this order', $badges(EpisodeOrderLine::OFFERED_UNKNOWN));
-    }
-
-    /** The marks of a series that fits no order are neutral, and only the best order's are shown. */
-    public function testTheMarksOfASeriesThatFitsNoOrderAreNeutral(): void
-    {
-        self::assertSame([
-            '153 of 187 episodes fit TMDB Aired' => BadgeTone::Neutral,
-            '32 have a different number' => BadgeTone::Neutral,
-            '2 are not in this order' => BadgeTone::Neutral,
-        ], array_column(self::hours()->badges(), 'tone', 'text'));
-    }
-
     public function testTheLabelSaysWhetherAnOrderFits(): void
     {
         self::assertSame('Fits no TMDB order', self::hours()->label());
@@ -97,12 +72,6 @@ final class EpisodeOrderReviewRowTest extends TestCase
         self::assertSame(33, $table['rows'][1]['cells'][37]);
         self::assertSame(31, $table['rows'][2]['cells'][37]);
         self::assertSame(['Specials', '1', '40'], [EpisodeOrderReviewRow::seasonName(0), EpisodeOrderReviewRow::seasonName(1), EpisodeOrderReviewRow::seasonName(40)]);
-    }
-
-    public function testTheLineAboveTheTableSaysWhichSeasonsHoldTheFiles(): void
-    {
-        self::assertSame('Your files are in seasons 34 to 40', self::hours()->filesIn());
-        self::assertSame('', self::fitting(EpisodeOrderLine::OFFERED)->filesIn(), 'Every season holds files.');
     }
 
     /**
@@ -249,8 +218,11 @@ final class EpisodeOrderReviewRowTest extends TestCase
         self::assertSame('Library Default ' . $dates->untilDay(EpisodeOrderLine::OFFERED_UNTIL_DAY), EpisodeOrderLine::tvdbInPlexText($dates, EpisodeOrderLine::PLEX_LIBRARY, '2026-12-01'));
         self::assertSame(EpisodeOrderLine::offeredUntil($dates, '2026-12-01'), EpisodeOrderLine::tvdbInPlexText($dates, '', '2026-12-01'));
 
-        $row = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', EpisodeOrderGroup::Switch, [1 => 3], $lines, "Plex: the library's default, The Movie Database (Aired)", '', '', false, true, managedBy: 'Sonarr', tabularrOrder: 'Tabularr: TMDB Aired, from Sonarr');
-        self::assertSame(['Ended', '1 season, 3 episodes', "Plex: the library's default, The Movie Database (Aired)", 'Tabularr: TMDB Aired, from Sonarr', 'Sonarr manages it'], $row->facts());
+        // The facts leave out what the table shows: the order Plex shows, the order Tabularr uses, and who manages the files.
+        $row = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', EpisodeOrderGroup::Switch, [1 => 3], $lines, "Plex: the library's default, The Movie Database (Aired)", '', '', false, true, managedBy: 'Sonarr', orderSource: 'from Sonarr');
+        self::assertSame(['Ended', '1 season, 3 episodes'], $row->facts());
+        self::assertSame('from Sonarr', $row->orderSource, 'The tag of the order Tabularr uses says where it came from.');
+        self::assertSame('', self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines)->orderSource, 'An order whose source is not known is tagged alone.');
     }
 
     /**
@@ -265,9 +237,12 @@ final class EpisodeOrderReviewRowTest extends TestCase
         self::assertSame('Until 2026-12-03', EpisodeOrderLine::offeredUntil($dates, '2026-12-02'));
         self::assertSame('Current until 2026-12-03', EpisodeOrderLine::tvdbInPlexText($dates, EpisodeOrderLine::PLEX_CURRENT, '2026-12-02'));
         self::assertSame('Plex stopped offering it on 2026-12-03', EpisodeOrderLine::offeredUntil($dates, '2026-12-03'));
-        self::assertSame('Plex stopped offering it on 2026-12-03', EpisodeOrderLine::tvdbInPlexText($dates, '', '2026-12-05'));
-        self::assertSame('Current, but Plex stopped offering it on 2026-12-03', EpisodeOrderLine::tvdbInPlexText($dates, EpisodeOrderLine::PLEX_CURRENT, '2026-12-05'));
-        self::assertSame('Library Default, but Plex stopped offering it on 2026-12-03', EpisodeOrderLine::tvdbInPlexText($dates, EpisodeOrderLine::PLEX_LIBRARY, '2027-01-10'));
+        // The cell leaves the day out, because it would wrap the narrow column to four lines, and its tooltip names it.
+        self::assertSame('Plex stopped offering it', EpisodeOrderLine::tvdbInPlexText($dates, '', '2026-12-05'));
+        self::assertSame('Current, but Plex stopped offering it', EpisodeOrderLine::tvdbInPlexText($dates, EpisodeOrderLine::PLEX_CURRENT, '2026-12-05'));
+        self::assertSame('Library Default, but Plex stopped offering it', EpisodeOrderLine::tvdbInPlexText($dates, EpisodeOrderLine::PLEX_LIBRARY, '2027-01-10'));
+        self::assertSame("Plex stopped offering TVDB's orders on 2026-12-03.", EpisodeOrderLine::tvdbInPlexTooltip($dates, '2026-12-05'));
+        self::assertSame('', EpisodeOrderLine::tvdbInPlexTooltip($dates, '2026-12-02'), 'Before the day the cell says until when, so it needs no tooltip.');
         if (class_exists(\IntlDateFormatter::class)) {
             self::assertSame('Plex stopped offering it on Dec 3, 2026', EpisodeOrderLine::offeredUntil(new DateFormatter(DateFormatter::FORMAT_LOCALE, 'UTC', 'en_US'), '2026-12-05'));
         }

@@ -205,7 +205,7 @@ $siteButton = static function (string $label, Icon $icon, string $url, bool $fol
                     </span>
                     <div class="pm-row-id">
                         <h2 class="pm-row-title"><?= ViewEscape::escape($titleRow->name()) ?></h2>
-                        <p class="pm-row-folder"><?= ViewEscape::escape($titleRow->kindLabel()) ?><?php if ($card !== null): ?> · <span data-tooltip="The title's folder"><?= ViewEscape::escape($card->folder) ?></span><?php endif; ?></p>
+                        <p class="pm-row-folder"><span><?= ViewEscape::escape($titleRow->kindLabel()) ?></span><?php if ($card !== null): ?><span data-tooltip="The title's folder"><?= ViewEscape::escape($card->folder) ?></span><?php endif; ?></p>
                         <p class="pm-row-facts">
                             <?php foreach ($card?->facts() ?? [] as $fact): ?>
                                 <span><?= ViewEscape::escape($fact) ?></span>
@@ -327,7 +327,6 @@ $siteButton = static function (string $label, Icon $icon, string $url, bool $fol
                 </header>
                 <?php
                 $seasonTable = $row->seasonTable();
-                $filesIn = '';
                 require __DIR__ . '/review-matches-seasons.php';
                 ?>
             </article>

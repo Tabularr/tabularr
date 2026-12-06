@@ -23,8 +23,11 @@ use App\Web\Presenters\ViewEscape;
 /**
  * One series of Metadata Matches' Episode Matching area: its season table, the ways out in the
  * order to try them, and what each media server shows of it. The list draws one per series, and
- * Use and its Undo draw it again in place, with a line over it that says what they did, so Set in
- * Plex stays one click away after Use.
+ * Use and its Undo draw it again in place, so Set in Plex stays one click away after Use. The
+ * Undo stands where the pressed Use button stood, the button of the ways out or the item of the
+ * order's menu, for as long as the card offers it, and after the Undo the Use button is back. What
+ * either did is a toast beside the button that now stands in that place, which
+ * `app/review-matches-seasons` shows and gives the focus to once the card is in the page.
  *
  * Every button that changes the series marks the card busy while it runs, which disables the
  * button, shows its spinner, and dims the card's other buttons until the answer arrives.
@@ -33,7 +36,7 @@ use App\Web\Presenters\ViewEscape;
  * else that needs a look, as the badges, the marks of the season table, and the best way do.
  *
  * @var EpisodeOrderReviewRow $row
- * @var array{notice: string, failed: bool, undo: array<string, string>|null}|null $done What Use or its Undo did, or null.
+ * @var array{notice: string, failed: bool, undo: array<string, string>|null, at?: string, usedService?: string, used?: string}|null $done What Use or its Undo did, where the person pressed it, `way` or `menu`, and the order Use chose, or null.
  * @var EpisodeOrderWay $way One way out, as the loops below draw each.
  * @var string $wayIconHtml the icon of one way out, which Icon::html() draws from the enum's own constants
  */
@@ -45,14 +48,22 @@ $wrongView = in_array($group, EpisodeOrderGroup::waiting(), true) ? ReviewMatche
 $best = $row->best();
 /** @var list<EpisodeOrderWay> $ways */
 $ways = $row->ways();
-$useVals = Json::encodeValue(['from' => 'review', 'service' => $best->service ?? '', 'order' => $best->value ?? '']) ?? '{}';
+$useVals = Json::encodeValue(['from' => 'review', 'at' => 'way', 'service' => $best->service ?? '', 'order' => $best->value ?? '']) ?? '{}';
 $seasonTable = $row->seasonTable();
-$filesIn = $row->filesIn();
 $serverNote = $row->serverNote();
 $switchReason = $row->switchReason(isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dateFormatter : new DateFormatter());
 // A button that changes the series: htmx disables it and marks the card busy until the answer arrives.
 $busy = ' hx-disabled-elt="this" hx-indicator="closest [data-match-target]"';
 $spinner = Icon::BusySpinner->html('fa-spin pm-busy');
+// What Use or its Undo did is a toast beside the button that stands where the pressed one did.
+$doneAt = $done['at'] ?? '';
+$undoVals = ($done['undo'] ?? null) === null ? '' : (Json::encodeValue($done['undo']) ?? '{}');
+$doneAttrs = $done === null ? '' : ' data-done-notice="' . ViewEscape::escape($done['notice']) . '" data-done-tone="' . ($done['failed'] ? 'error' : 'success') . '" data-on-mount="review-matches.done-toast"';
+$useWay = $ways[0] ?? null;
+$wayUndo = $undoVals !== '' && $doneAt !== 'menu' && $useWay !== null;
+$wayUse = $useWay !== null && $best !== null && in_array(EpisodeOrderWayAction::UseOrder, $useWay->actions, true);
+$seasonDoneIndex = $doneAt !== 'menu' ? null : array_find_key($seasonTable['rows'], static fn(array $line): bool => $line['service'] !== '' && $line['service'] === ($done['usedService'] ?? '') && $line['value'] === ($done['used'] ?? ''));
+$placed = $seasonDoneIndex !== null || ($doneAt !== 'menu' && ($wayUndo || $wayUse));
 ?>
 <article class="card card--sm pm-row pm-row--episodes" data-match-target>
     <header class="pm-row-head"<?= RowMenu::row('review-title', TitleYear::name($row->title, $row->year)) ?><?= RowMenu::paths([['path' => $row->folder, 'folder' => true]]) ?>>
@@ -71,8 +82,8 @@ $spinner = Icon::BusySpinner->html('fa-spin pm-busy');
                 <?php foreach ($row->facts() as $fact): ?>
                     <span><?= ViewEscape::escape($fact) ?></span>
                 <?php endforeach; ?>
-                <?= SiteIdLink::siteOnly('TMDB', $row->tmdbId, $row->tmdbUrl) ?>
-                <?= SiteIdLink::siteOnly('TVDB', $row->tvdbId, $row->tvdbUrl) ?>
+                <?php if ($row->tmdbId !== ''): ?><span><?= SiteIdLink::withCopy('TMDB', $row->tmdbId, $row->tmdbUrl) ?></span><?php endif; ?>
+                <?php if ($row->tvdbId !== ''): ?><span><?= SiteIdLink::withCopy('TVDB', $row->tvdbId, $row->tvdbUrl) ?></span><?php endif; ?>
             </p>
         </div>
         <div class="pm-row-actions">
@@ -89,19 +100,23 @@ $spinner = Icon::BusySpinner->html('fa-spin pm-busy');
             <?php endif; ?>
         </div>
     </header>
-    <?php if ($done !== null): ?>
-        <div class="pm-done" role="status">
-            <?= InlineStatus::html($done['notice'], $done['failed'] ? StatusTone::Error : StatusTone::Success, small: true) ?>
-            <?php if ($done['undo'] !== null): ?>
-                <button type="button" class="btn btn--sm btn--holds-press" data-row-action="undo-use" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-orders/undo-use" hx-vals="<?= ViewEscape::escape(Json::encodeValue($done['undo']) ?? '{}') ?>"
-                        hx-target="closest [data-match-target]" hx-swap="outerHTML"<?= $busy ?>><?= $spinner ?> Undo</button>
+    <?php if ($done !== null && !$placed): ?>
+        <?php // Where the pressed button has no place on the card drawn again, the Undo, or the toast alone, stands here.?>
+        <div class="pm-done">
+            <?php if ($undoVals !== ''): ?>
+                <button type="button" class="btn btn--sm btn--holds-press" data-row-action="undo-use" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-orders/undo-use" hx-vals="<?= ViewEscape::escape($undoVals) ?>"
+                        hx-target="closest [data-match-target]" hx-swap="outerHTML"<?= $busy ?><?= $doneAttrs ?>><?= $spinner ?> Undo</button>
+            <?php else: ?>
+                <span hidden<?= $doneAttrs ?>></span>
             <?php endif; ?>
         </div>
     <?php endif; ?>
     <?php
-    $seasonChips = $row->badges();
+    $seasonUsedSource = $row->orderSource;
     $seasonTitleId = $row->titleId;
     $seasonOrderMenus = true;
+    $seasonDoneAttrs = $seasonDoneIndex === null ? '' : $doneAttrs;
+    $seasonUndoVals = $seasonDoneIndex === null ? '' : $undoVals;
     require __DIR__ . '/review-matches-seasons.php';
     ?>
     <?php if ($row->orderDoubt() !== ''): ?>
@@ -122,13 +137,20 @@ $spinner = Icon::BusySpinner->html('fa-spin pm-busy');
                             <p class="pm-way__name"><?= ViewEscape::escape($way->name) ?><?php if ($way->state === EpisodeOrderWayState::Best): ?> <?= Badge::html('Fits this series best', BadgeTone::Accent, small: true) ?><?php elseif ($way->mark !== ''): ?> <?= Badge::html($way->mark, small: true) ?><?php endif; ?></p>
                             <p class="pm-way__why"><?= ViewEscape::escape($way->why()) ?></p>
                         </div>
-                        <?php if ($way->actions !== []): ?>
+                        <?php $undoHere = $wayUndo && $way === $useWay; ?>
+                        <?php if ($way->actions !== [] || $undoHere): ?>
                             <div class="pm-way__act">
+                                <?php if ($undoHere): ?>
+                                    <button type="button" class="btn btn--sm btn--holds-press" data-row-action="undo-use" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-orders/undo-use" hx-vals="<?= ViewEscape::escape($undoVals) ?>"
+                                            hx-target="closest [data-match-target]" hx-swap="outerHTML"<?= $busy ?><?= $doneAttrs ?>><?= $spinner ?> Undo</button>
+                                <?php endif; ?>
                                 <?php foreach ($way->actions as $action): ?>
                                     <?php $primary = $way->state === EpisodeOrderWayState::Best && $action === $way->actions[count($way->actions) - 1] ? ' btn--primary' : ''; ?>
-                                    <?php if ($action === EpisodeOrderWayAction::UseOrder && $best !== null): ?>
+                                    <?php // The Undo stands in the Use button's place, which until the fetch ends still lists the order as not in use.?>
+                                    <?php if ($action === EpisodeOrderWayAction::UseOrder && $undoHere): ?>
+                                    <?php elseif ($action === EpisodeOrderWayAction::UseOrder && $best !== null): ?>
                                         <button type="button" class="btn btn--sm btn--holds-press<?= $primary ?>" data-row-action="use-order" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-orders/use" hx-vals="<?= ViewEscape::escape($useVals) ?>"
-                                                hx-target="closest [data-match-target]" hx-swap="outerHTML"<?= $busy ?> data-tooltip="<?= ViewEscape::escape('Number ' . $best->provider . '\'s episodes by ' . $best->label) ?>"><?= $spinner ?> <?= ViewEscape::escape('Use ' . $best->name() . ' in Tabularr') ?></button>
+                                                hx-target="closest [data-match-target]" hx-swap="outerHTML"<?= $busy ?><?= $way === $useWay && !$wayUndo && $doneAt !== 'menu' ? $doneAttrs : '' ?> data-tooltip="<?= ViewEscape::escape('Number ' . $best->provider . '\'s episodes by ' . $best->label) ?>"><?= $spinner ?> <?= ViewEscape::escape('Use ' . $best->name() . ' in Tabularr') ?></button>
                                     <?php elseif ($action === EpisodeOrderWayAction::SetInPlex): ?>
                                         <button type="button" class="btn btn--sm<?= $primary ?>" data-row-action="set-in-plex" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="<?= (int) $row->titleId ?>" data-set-order-wish="best">Set in Plex…</button>
                                     <?php elseif ($action === EpisodeOrderWayAction::WritePlexmatch): ?>
