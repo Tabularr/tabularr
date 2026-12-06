@@ -392,7 +392,7 @@ export async function expectCenteredVertically(inner, outer) {
 }
 
 /**
- * The settings action bar, page title, Show advanced, Reset, Save, stays put while the
+ * The settings action bar, page title, Show Advanced, Reset, Save, stays put while the
  * settings body scrolls under it.
  *
  * Separate from {@link expectStickyTopbar} because it pins a different element against a

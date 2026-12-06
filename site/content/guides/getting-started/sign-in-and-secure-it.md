@@ -106,7 +106,7 @@ Docker Desktop is an exception, and so is Podman when its container runs on the 
 > [!CAUTION]
 > **A reverse proxy makes every visitor look like the proxy.** If one sits in front of Tabularr, list its address in {setting:security_trusted_proxies}, or keep {setting:security_authentication_required} at *Enabled*.
 
-{setting:security_trusted_proxies} and {setting:security_allowed_networks} are under *Network and Certificates*, which the *Show advanced* switch in the page header reveals.
+{setting:security_trusted_proxies} and {setting:security_allowed_networks} are under *Network and Certificates*, which the *Show Advanced* switch in the page header reveals.
 
 ## Reach it from outside your network
 

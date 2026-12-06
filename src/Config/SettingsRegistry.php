@@ -78,8 +78,8 @@ final class SettingsRegistry
      * `auto => true` marks a key that accepts {@see AUTO} in place of a number. `min` and
      * `max` bound a hand-typed number and are never checked against the sentinel.
      *
-     * `advanced => true` hides the key behind the Show advanced switch. It affects
-     * visibility alone. See docs/SETTINGS_UI.md "Show advanced".
+     * `advanced => true` hides the key behind the Show Advanced switch. It affects
+     * visibility alone. See docs/SETTINGS_UI.md "Show Advanced".
      * `internal => true` marks a key with no settings editor: app-written state, or a switch such as
      * `security_claim_code` that is decided before the first start.
      *
@@ -242,7 +242,7 @@ final class SettingsRegistry
         'transfer.verify_full_hash' => ['type' => 'bool', 'category' => 'general', 'default' => '0', 'store' => self::STORE_DB, 'advanced' => true],
         'transcode_dir' => ['type' => 'string', 'category' => 'general', 'default' => '', 'store' => self::STORE_FILE],
         // Media Table UI.
-        // The settings pages' Show advanced switch. It applies to every settings page at
+        // The settings pages' Show Advanced switch. It applies to every settings page at
         // once. No page form owns it, so it stays out of every save list and Reset. It is
         // never flagged `advanced` itself, or it could hide itself.
         'ui.show_advanced_settings' => ['type' => 'bool', 'category' => 'ui', 'default' => '0', 'store' => self::STORE_DB],
@@ -6090,7 +6090,7 @@ final class SettingsRegistry
     }
 
     /**
-     * Is this key hidden until the Show advanced switch is on? False for an unknown key.
+     * Is this key hidden until the Show Advanced switch is on? False for an unknown key.
      */
     public static function isAdvanced(string $key): bool
     {

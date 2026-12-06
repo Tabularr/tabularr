@@ -8,7 +8,7 @@ use App\Web\Presenters\ViewEscape;
 /**
  * Custom Formats section of the File Naming settings page: how many custom formats to
  * create in Sonarr and Radarr, and the button that creates them. Both rows are advanced,
- * so the section goes with the Show advanced switch. The action row hosts no key, so it
+ * so the section goes with the Show Advanced switch. The action row hosts no key, so it
  * is marked by hand. All variables and closures below are inherited from the page.
  *
  * @var callable(string): (string|null) $val    Stored value for a config key (null when unset).

@@ -44,7 +44,7 @@ Come here first on a new install. {setting:library_read_only} decides whether Ta
 
 Every settings page with fields works the same way. A change isn't kept until you choose *Save*, and leaving with unsaved changes asks first. Pointing at *Reset Defaults* shows the defaults, and clicking it asks before filling them into the fields. They take effect once you save.
 
-*Show advanced* in the page header shows the settings and sections marked *Advanced*. It is one switch for every settings page that has any, and it only changes what you see. The search box at the top of the settings menu finds a setting, a section, or a button such as *Empty Trash* on any page. It knows each by its name, its description, and the words other apps use for it, so *recycling bin* finds *Trash Folder* and *api key* finds *API Tokens*. A result in an advanced section opens that section even while *Show advanced* is off.
+*Show Advanced* in the page header shows the settings and sections marked *Advanced*. It is one switch for every settings page that has any, and it only changes what you see. The search box at the top of the settings menu finds a setting, a section, or a button such as *Empty Trash* on any page. It knows each by its name, its description, and the words other apps use for it, so *recycling bin* finds *Trash Folder* and *api key* finds *API Tokens*. A result in an advanced section opens that section even while *Show Advanced* is off.
 
 ## Choose a folder
 

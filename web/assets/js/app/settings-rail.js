@@ -3,7 +3,7 @@
  * Section anchors clear the measured header on pages with or without a rail.
  *
  * A link finds its section by id each time, because a page can swap its sections. A link whose
- * section is not on the page hides, and so does one whose section Show advanced hides, so the rail
+ * section is not on the page hides, and so does one whose section Show Advanced hides, so the rail
  * names no section a click cannot reach. A group heading with no link left under it hides too.
  */
 
@@ -173,7 +173,7 @@ export function initSettingsRail() {
         const entries = present();
         let current = entries[0];
         for (const entry of entries) {
-            // A section hidden by Show advanced has no box and is skipped.
+            // A section hidden by Show Advanced has no box and is skipped.
             if (entry.section.offsetParent === null) {
                 continue;
             }
@@ -218,7 +218,7 @@ export function initSettingsRail() {
         measureTailSpace();
         onScroll();
     });
-    // The Show advanced switch hides and shows whole sections, which moves every section
+    // The Show Advanced switch hides and shows whole sections, which moves every section
     // below them.
     page.addEventListener("change", function () {
         measureTailSpace();

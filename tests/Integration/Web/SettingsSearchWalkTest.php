@@ -40,7 +40,7 @@ require_once __DIR__ . '/../../../tools/build-help-core.php';
  * the rendered page, which is what the arrival highlight looks for. The parts a page loads
  * after it opens are fetched and put in place first, because a reader sees them too.
  *
- * Show advanced only hides markup with a style, so the walk sees every advanced row with it
+ * Show Advanced only hides markup with a style, so the walk sees every advanced row with it
  * off. The Tabularr Metadata Provider is on, because its Address row and buttons render only then.
  * The help pages are built from site/ for each run, because every package ships them and a
  * page draws a Learn More link only for a topic some built page claims.

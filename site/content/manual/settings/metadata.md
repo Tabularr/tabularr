@@ -27,7 +27,7 @@ help:
 
 Come here to decide which source wins when two disagree about a title, such as Sonarr and Plex about its genres, and which language its names come in. The sources themselves are the connections on {page:Settings.Connections}.
 
-*Metadata Priority*, *Field Order*, and *Custom Metadata Provider for Plex* are advanced sections, so they only show while *Show advanced* in the page header is on.
+*Metadata Priority*, *Field Order*, and *Custom Metadata Provider for Plex* are advanced sections, so they only show while *Show Advanced* in the page header is on.
 
 A change on this page waits for *Save* in the page header, which saves every section at once, as on {page:Settings.General}. Until then the header says that the page has unsaved changes, and leaving the page asks first. When the saved change is a new order in *Metadata Priority* or *Field Order*, or a change to {setting:metadata.use_original_title}, the save queues {task:ea85805a} once, which brings it to every title in the background. *Reset Defaults* puts back the defaults of the settings on the page, and leaves the orders as they are, because each field has its own *Use Metadata Priority*.
 

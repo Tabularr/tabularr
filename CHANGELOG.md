@@ -944,7 +944,7 @@ All notable changes to this project are documented here. The format follows
   a script or another app. The rules for which changes ask Sonarr
   to rescan are told once, on the Sonarr page, and Scan and update links to them. Long paragraphs
   on Tabularr Metadata Provider and Libraries on network storage became lists, the Sonarr page
-  says that Metadata Priority needs Show advanced, and the Bazarr page asks for the API key after
+  says that Metadata Priority needs Show Advanced, and the Bazarr page asks for the API key after
   the step that opens the connection dialog. The guides name tasks and the Media Table as links,
   and the history of changes made before the first release is gone.
 

@@ -51,7 +51,7 @@ use App\Web\Presenters\ViewEscape;
  * @var string $fileSearch The name search, empty for every file in the scope.
  * @var array<string, string> $values Stored values, keyed by setting.
  * @var array<string, array{type: string, category: string, default: string, min?: int, max?: int}> $defaults
- * @var bool $showAdvancedSettings Stored state of the Show advanced switch.
+ * @var bool $showAdvancedSettings Stored state of the Show Advanced switch.
  */
 
 $values = $values ?? [];

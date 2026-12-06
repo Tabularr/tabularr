@@ -222,7 +222,7 @@ A normal read of Jellyfin or Emby picks up where the last one ended. Their Get L
 
 ## Which source wins
 
-*Metadata Priority* on {page:Settings.Metadata} ranks the sources of a title's metadata, highest first. It is an advanced section, so turn on *Show advanced* in the page header to see it. For each field the first source with a value wins, and the ones below fill in the rest. Move a source with its arrows, and choose *Save* at the top right of the page, so the new order applies.
+*Metadata Priority* on {page:Settings.Metadata} ranks the sources of a title's metadata, highest first. It is an advanced section, so turn on *Show Advanced* in the page header to see it. For each field the first source with a value wins, and the ones below fill in the rest. Move a source with its arrows, and choose *Save* at the top right of the page, so the new order applies.
 
 A movie's collection comes from Radarr, or from TMDB where Radarr names none, or from its NFO file where neither does, because a collection in Plex is often a list someone made. *Field Order*, under *Metadata Priority*, can use Plex's instead. Plex is the only connection with Rotten Tomatoes audience scores, and MediaInfo, which reads the files themselves, is the only source of MusicBrainz release IDs. A source with no connection is not listed.
 

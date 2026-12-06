@@ -21,7 +21,7 @@ Scans and tasks run in processes of their own, so more web workers make neither 
 
 ## Set it in Tabularr
 
-1. Open {page:Settings.General} and turn on *Show advanced*.
+1. Open {page:Settings.General} and turn on *Show Advanced*.
 2. Under *Web Server*, set {setting:server.worker_count} and press *Save*.
 3. Restart Tabularr. *Restart* is in the menu under the power button at the top right.
 

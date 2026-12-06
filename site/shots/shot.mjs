@@ -439,7 +439,7 @@ export async function flip(toggle) {
 }
 
 /**
- * Opens Settings, Metadata with Show advanced on or off, as its switch in the page header sets it.
+ * Opens Settings, Metadata with Show Advanced on or off, as its switch in the page header sets it.
  *
  * The switch is one setting for every settings page, so a shot that turns it on turns it off
  * again in its `after` step.
@@ -460,7 +460,7 @@ export async function showAdvancedSettings(page, shown) {
 
 /**
  * Turns the Tabularr Metadata Provider on Settings, Metadata on or off, and waits until the section has redrawn.
- * The page is open with Show advanced on, because the section is an advanced one.
+ * The page is open with Show Advanced on, because the section is an advanced one.
  *
  * @param {import("@playwright/test").Page} page
  * @param {boolean} on
@@ -487,7 +487,7 @@ export async function providerSwitch(page, on) {
 }
 
 /**
- * Puts Settings, Metadata back as the showcase has it: the Tabularr Metadata Provider off, then Show advanced off.
+ * Puts Settings, Metadata back as the showcase has it: the Tabularr Metadata Provider off, then Show Advanced off.
  *
  * @param {import("@playwright/test").Page} page
  */

@@ -511,7 +511,7 @@
     margin-block: var(--space-6);
 }
 
-/* Show advanced.
+/* Show Advanced.
    One switch, in the rail foot or on the Events and Trash pages in the action bar, hides
    every row flagged `advanced` in SettingsRegistry, so that the default view of a
    settings page holds only rows that are safe to change.

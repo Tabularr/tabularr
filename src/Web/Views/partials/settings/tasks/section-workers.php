@@ -7,7 +7,7 @@ use App\Web\Presenters\ViewEscape;
 
 /**
  * Workers section of the Tasks settings page: how much runs at once. Every row is
- * advanced, so the section goes with the Show advanced switch. All variables and
+ * advanced, so the section goes with the Show Advanced switch. All variables and
  * closures below are inherited from the page.
  *
  * The parallel task count is the page's automatic field. Its `'name' => '...'` is spelled at

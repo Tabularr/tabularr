@@ -34,7 +34,7 @@ use App\Web\Presenters\ViewEscape;
  * @var string $libraryListToday Today as `Y-m-d` in the configured time zone.
  * @var string $libraryListEarliest The first scan's day as `Y-m-d`, or ''.
  * @var int $minimumInterval The shortest cadence the schedule editor may save, in minutes.
- * @var bool $showAdvancedSettings Stored state of the Show advanced switch.
+ * @var bool $showAdvancedSettings Stored state of the Show Advanced switch.
  * @var string $restoreReportHtml The Restore Complete dialog of a restore that waits to be
  *      reported, or '' when there is none. It comes with the page, so it opens as the page loads.
  */

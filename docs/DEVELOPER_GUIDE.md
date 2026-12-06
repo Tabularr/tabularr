@@ -238,7 +238,7 @@ in the browser, instead of stopping at tests and static analysis.
 Every change a person can see in the web UI is looked at in the browser before it lands, with no
 exception, because a passing suite says nothing about wrapping, spacing, or contrast. Open it with
 the browser preview, take a screenshot of each changed page and state, such as an open menu or
-dialog, Show advanced on and off, and dark and light where a color changed, look at each one,
+dialog, Show Advanced on and off, and dark and light where a color changed, look at each one,
 and keep them with the change's evidence. A session whose browser does not open, or shows
 nothing, stops there and says so, and the change does not land until someone has looked at it. A clean machine verifies what
 a development machine would borrow: installers, systemd, SELinux, first boot, reboot, upgrade,

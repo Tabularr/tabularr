@@ -1838,7 +1838,7 @@ never writes the markup by hand.
   passes its own `aria-label`. `SwitchNamesTest` reads every switch of the Settings pages and of
   Setup's Features step as the browser names it.
 - A caption never takes a heading's capitals or weight. `switch--caption-first` puts the
-  caption before the track, where the switch leads a row of buttons, as Show advanced does in
+  caption before the track, where the switch leads a row of buttons, as Show Advanced does in
   the action bar.
 - A disabled switch turns gray with `cursor: not-allowed`, as a disabled segmented control
   does: its track is `--ctl-disabled-fill` on and `--ctl-disabled-bg` off, with no edge, and

@@ -11,7 +11,7 @@ use App\Web\Presenters\ViewEscape;
 
 /**
  * Web Server section of the General settings page: the web workers and the PHP threads. Both
- * rows are advanced, so the section goes with the Show advanced switch. A field an environment
+ * rows are advanced, so the section goes with the Show Advanced switch. A field an environment
  * variable decides is read only and posts nothing, because the variable wins at every start. All
  * variables and closures below are inherited from the page.
  *
