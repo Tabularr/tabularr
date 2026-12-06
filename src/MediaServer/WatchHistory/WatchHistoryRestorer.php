@@ -98,6 +98,8 @@ final class WatchHistoryRestorer
 
         $report = new WatchRestoreReport();
         $run = $this->runs->create($history, $connection, $baseUrl, $save, $request, $report, $written->getValue(), $serverTime->getValue(), $sameDatabase->getValue(), $each);
+        $turns = $this->turns($save, $request, $accounts->getValue());
+        $ahead = 0;
         foreach ($save->accounts as $id => $held) {
             $id = (string) $id;
             if ($request->accountIds !== [] && !in_array($id, $request->accountIds, true)) {
@@ -124,6 +126,11 @@ final class WatchHistoryRestorer
                 return $marks;
             }
             $account = $account->named($name);
+            // The series of the next accounts are read together, a few accounts at a time, as the save reads them.
+            if ($ahead < count($turns) && $turns[$ahead]->id === $account->id) {
+                $run->readAhead(array_slice($turns, $ahead, WatchHistorySaver::ACCOUNTS_PER_READ), self::seriesRead($run));
+                $ahead += WatchHistorySaver::ACCOUNTS_PER_READ;
+            }
             $report->begin($account->id, $account->name);
             $done = $this->restoreAccount($run, $account, $marks->getValue()['asked'], $marks->getValue()['others'], $stop, $progress)->log($this->resultHandler, __METHOD__);
             if ($done->isFailure()) {
@@ -139,6 +146,42 @@ final class WatchHistoryRestorer
         }
 
         return Result::successWithObject($report);
+    }
+
+    /**
+     * The accounts whose marks the restore puts back, in the order of the save, without any it
+     * leaves out.
+     *
+     * @return list<WatchAccount>
+     */
+    private function turns(WatchHistorySave $save, WatchRestoreRequest $request, WatchAccounts $accounts): array
+    {
+        $turns = [];
+        foreach ($save->accounts as $id => $held) {
+            $account = $accounts->find((string) $id);
+            if ($account !== null && ($request->accountIds === [] || in_array((string) $id, $request->accountIds, true)) && !$held['unchecked'] && $account->isPerson($held['person'])) {
+                $turns[] = $account;
+            }
+        }
+
+        return $turns;
+    }
+
+    /**
+     * The series a restore reads of each account: those of the save where marks follow their files,
+     * those asked for, or those an exact restore of a save of titles clears in. None where it reads
+     * only the items of the marks.
+     *
+     * @return list<string>
+     */
+    private static function seriesRead(WatchRestoreRun $run): array
+    {
+        return match (true) {
+            $run->request->movedFiles !== null => $run->save->seriesIds,
+            $run->request->seriesIds !== []    => $run->request->seriesIds,
+            $run->request->exact && $run->save->isOfTitles() => $run->save->seriesIds,
+            default                            => [],
+        };
     }
 
     /**
@@ -248,7 +291,7 @@ final class WatchHistoryRestorer
         if ($run->request->seriesIds === []) {
             return Result::successWithArray($marks);
         }
-        $read = $run->history->readSeries($run->connection, $run->baseUrl, $account, $run->request->seriesIds);
+        $read = $run->series($account, $run->request->seriesIds);
         if ($read->isFailure()) {
             return $read;
         }
@@ -294,7 +337,8 @@ final class WatchHistoryRestorer
         $items = [];
         if ($run->save->isOfTitles()) {
             $seriesIds = $run->request->seriesIds === [] ? $run->save->seriesIds : array_values(array_intersect($run->save->seriesIds, $run->request->seriesIds));
-            $read = $run->history->readSeries($run->connection, $run->baseUrl, $account, $seriesIds);
+            // The read the account's turn began with: an item this turn did not write holds what it held then.
+            $read = $run->series($account, $seriesIds);
             if ($read->isFailure()) {
                 return $read;
             }

@@ -35,7 +35,7 @@ final class WatchHistorySaver
      * answers a few at a time. A stop is seen between two such reads, so a stopped save waits for
      * this many accounts at most.
      */
-    private const int ACCOUNTS_PER_READ = 16;
+    public const int ACCOUNTS_PER_READ = 16;
 
     public function __construct(
         private readonly MediaServerWatchHistories $histories,

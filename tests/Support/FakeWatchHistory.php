@@ -170,6 +170,16 @@ final class FakeWatchHistory implements MediaServerWatchHistory
     public function readSeries(Connection $connection, string $baseUrl, WatchAccount $account, array $seriesIds): Result
     {
         $this->reads[] = 'readSeries ' . $account->id;
+
+        return $this->seriesOf($connection, $baseUrl, $account, $seriesIds);
+    }
+
+    /**
+     * @param list<string> $seriesIds
+     * @return Result<list<WatchItem>>
+     */
+    private function seriesOf(Connection $connection, string $baseUrl, WatchAccount $account, array $seriesIds): Result
+    {
         $hidden = $this->hides[$account->id] ?? [];
         $items = array_filter($this->items, fn(array $item): bool => in_array($item['series'], $seriesIds, true) && !in_array($item['series'], [...$hidden, ...$this->gone], true));
 
@@ -184,7 +194,7 @@ final class FakeWatchHistory implements MediaServerWatchHistory
         return array_map(function (WatchAccount $account) use ($connection, $baseUrl, $seriesIds): Result {
             $bySeries = [];
             foreach ($seriesIds as $seriesId) {
-                $read = $this->readSeries($connection, $baseUrl, $account, [$seriesId]);
+                $read = $this->seriesOf($connection, $baseUrl, $account, [$seriesId]);
                 if ($read->isFailure()) {
                     return $read;
                 }

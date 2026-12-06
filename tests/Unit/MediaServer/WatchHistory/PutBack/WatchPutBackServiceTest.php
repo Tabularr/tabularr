@@ -727,7 +727,7 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         $this->server->items['5102']['key'] = '5101';
         $ledger->release();
         $refreshed = [];
-        $notifier = $this->createMock(MediaServerNotifier::class);
+        $notifier = self::createStub(MediaServerNotifier::class);
         $notifier->method('refreshTitleFor')->willReturnCallback(function (string $connectionId, string $titlePath) use (&$refreshed): bool {
             $refreshed[] = $titlePath;
             $this->server->items['6101']['key'] = '5102';
@@ -772,6 +772,33 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         self::assertTrue($outcome->again);
         self::assertSame([], $this->server->writes);
         self::assertEquals($before, $this->server->states);
+    }
+
+    /**
+     * The put-back reads the series of several accounts in one read, a few at a time, as the save
+     * does, and each account's series once, so a server with dozens of accounts is not asked for
+     * them one after another (REVIEW-MATCHES-AND-ORDER-READS R2).
+     */
+    public function testThePutBackReadsTheSeriesOfSeveralAccountsTogetherAndEachOnce(): void
+    {
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+        $this->server->mark('2', '5102', new WatchState(positionMs: 600_000));
+        $ledger = $this->begun();
+        $this->rename($ledger, 'S01E02.mkv', 'S01E04.mkv', '5102', '5104', 4);
+        $this->rename($ledger, 'S02E01.mkv', 'S01E02.mkv', '5201', '5102', 2);
+        $ledger->release();
+        $this->server->reads = [];
+
+        $outcome = $this->putBack();
+
+        self::assertSame([[], false], [$outcome->problems, $outcome->again]);
+        self::assertTrue($this->server->states['1']['5102']->watched);
+        self::assertSame(600_000, $this->server->states['2']['5104']->positionMs);
+        // The wait reads the series as the first account; every restore of the step reads the two
+        // accounts' series together, and neither account's again on its own.
+        $restoring = array_values(array_filter($this->server->reads, static fn(string $read): bool => $read !== 'accounts' && $read !== 'readSeries 1'));
+        self::assertNotSame([], $restoring);
+        self::assertSame(['readSeriesOfEach 1,2'], array_values(array_unique($restoring)));
     }
 
     private const string OTHER = '/tv/Other';
