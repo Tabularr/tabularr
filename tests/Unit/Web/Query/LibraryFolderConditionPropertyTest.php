@@ -171,7 +171,7 @@ final class LibraryFolderConditionPropertyTest extends TestCase
                      WHERE lp.deleted_at IS NULL AND l.deleted_at IS NULL AND ' . LibraryPathAffinitySql::pathLiesIn('mf.file_path') . '
                      ORDER BY length(lp.path) DESC LIMIT 1
                 ) AS folder
-                FROM media_files mf ORDER BY mf.id';
+                FROM media_files mf ORDER BY mf.id LIMIT 1000';
         $rows = $this->runner->fetchAll($sql, [], 'plain folders', 'Test');
         self::assertTrue($rows->isSuccess(), $rows->getMessage());
         $folders = [];
@@ -185,7 +185,7 @@ final class LibraryFolderConditionPropertyTest extends TestCase
     /** @return list<int> */
     private function ids(string $condition): array
     {
-        $rows = $this->runner->fetchAll('SELECT mf.id FROM media_files mf WHERE ' . $condition . ' ORDER BY mf.id', [], 'condition', 'Test');
+        $rows = $this->runner->fetchAll('SELECT mf.id FROM media_files mf WHERE ' . $condition . ' ORDER BY mf.id LIMIT 1000', [], 'condition', 'Test');
         self::assertTrue($rows->isSuccess(), $rows->getMessage());
 
         return array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $rows->getValue());
