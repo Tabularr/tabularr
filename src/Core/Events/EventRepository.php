@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Events;
 
+use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRetryPolicy;
@@ -77,11 +78,15 @@ class EventRepository
      * `$coalesceCutoff`. Rows written within this transaction are visible to that lookup, so
      * a burst inside one flush collapses too.
      *
+     * With `$lockWaitMs` the write waits that long for runtime.db's write lock rather than the
+     * connection's whole busy timeout, and fails as a busy database fails when another
+     * connection holds the lock longer, so the caller can keep the entries for a later flush.
+     *
      * @param list<EventEntry> $entries
      * @param string|null $coalesceCutoff UTC `Y-m-d H:i:s.v`; null disables coalescing.
      * @return Result<int> rows written (inserted + coalesced)
      */
-    public function insertBatch(array $entries, ?string $coalesceCutoff = null): Result
+    public function insertBatch(array $entries, ?string $coalesceCutoff = null, ?int $lockWaitMs = null): Result
     {
         if ($entries === []) {
             return Result::successWithInt(0, 'No events to insert.', LogLevel::Debug)
@@ -102,7 +107,7 @@ class EventRepository
                 'BEGIN failed: ' . $this->db->lastErrorMsg(),
             )->withCategory(LogCategory::forClass(self::class));
         }
-        if ($this->db->exec('UPDATE "runtime"."events" SET id = id WHERE 0') === false) {
+        if (!$this->lockEvents($lockWaitMs)) {
             // Read before the ROLLBACK, which resets the connection's error.
             $failure = sprintf(
                 'events write lock failed (%d): %s',
@@ -404,6 +409,25 @@ class EventRepository
         )->withCategory(LogCategory::forClass(self::class));
     }
 
+
+    /**
+     * Takes runtime.db's write lock with a no-row UPDATE inside the deferred transaction, waiting
+     * `$waitMs` for it when given and the connection's busy timeout otherwise. The connection's
+     * own busy timeout is back before the batch is written, and the lock's error stays readable.
+     */
+    private function lockEvents(?int $waitMs): bool
+    {
+        if ($waitMs === null) {
+            return $this->db->exec('UPDATE "runtime"."events" SET id = id WHERE 0');
+        }
+        $timeout = $this->db->currentBusyTimeout();
+        $this->db->busyTimeout($waitMs);
+        try {
+            return $this->db->exec('UPDATE "runtime"."events" SET id = id WHERE 0');
+        } finally {
+            $this->db->keepingLastError(fn(): bool => $this->db->busyTimeout($timeout ?? SettingsRegistry::SQLITE_BUSY_TIMEOUT_MS));
+        }
+    }
     /**
      * The id of the newest row this entry merges into, or null to insert.
      *

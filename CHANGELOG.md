@@ -1222,6 +1222,26 @@ All notable changes to this project are documented here. The format follows
   whole 30 s busy timeout, and a failed write to runtime.db reopened the main database's
   connection. Those writes now wait at most a quarter of a second and are left out after it, so the
   views answer in about a second, as they do with runtime.db free.
+- **UI — The Folder view shows a file moved to another folder in its new folder after runtime.db
+  was busy.** When another process held runtime.db while a file moved to another folder, the Folder
+  view's later pages still showed the file under its old folder, and an emptied folder stayed
+  listed, as long as the number of files was the same. Those pages now read the folders the view
+  keeps only when that kept view is up to date, and count them afresh otherwise.
+- **Performance — The Media page and a new worker no longer wait for a busy runtime.db.** While
+  another process held runtime.db, the Media page waited more than two minutes, because the counts
+  it shares with other pages waited out the whole 30 s busy timeout each time they were stored or
+  settled, and a worker that had just started waited about three and a half minutes before its
+  first page, because it recorded each data folder's write check the same way. Those writes now
+  wait at most a quarter of a second, a count is still answered from its own query, and a write
+  check that was left out is stored at the next start. A shared filter set whose read time was left
+  out is written again at its next read, so it is no longer cleared as unused while a page uses it.
+- **Performance — A page no longer waits for the Events page's record while runtime.db is busy.**
+  A page that logged a warning while another process held runtime.db, such as one that took longer
+  than expected, held its worker for 31 s while it recorded the warning for the Events page, and the
+  next page waited behind it, and the warning was then lost. A worker now waits at most a quarter of
+  a second and keeps the warning for a later record, which it tries again after 5 seconds, and so
+  does a running task. The last record a process makes before it stops still waits as long as it
+  must.
 
 - **Performance — A scan's MediaInfo reads no longer wait for a media server step's write to move
   the progress bar.** The progress a scan writes between its milestones waited for the database

@@ -292,7 +292,11 @@ service every surface that shows such a folder names Setup's repair, which grant
 service's account access.
 
 `DirectoryWriteProbeRepository` keeps the verdicts in `runtime.directory_write_probes`. A
-verdict is what the running app found about this machine, so it has no place in a backup.
+verdict is what the running app found about this machine, so it has no place in a backup. A
+start stores the verdicts of the app's own directories waiting at most
+`SettingsRegistry::RUNTIME_CACHE_WRITE_WAIT_MS` for `runtime.db`, because a worker that waited
+the whole busy timeout for each of them while another process held `runtime.db` took minutes to
+answer its first page, and a verdict left out is stored at the next start.
 
 | Target | Probed | Missing verdict means | Unwritable means |
 |---|---|---|---|

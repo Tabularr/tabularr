@@ -663,7 +663,7 @@
 }
 
 /* One clause per line, with the ellipsis moved down to the clause.
-   A result sentence is a list of independent facts joined by a middot, such as one
+   A result sentence is a list of independent facts joined by semicolons, such as one
    file processed and then no changes needed. This column is narrow enough that
    clipping the whole string as one line threw away the conclusion, which is the half
    a reader is looking for. Each clause fits on its own line, and the joined sentence

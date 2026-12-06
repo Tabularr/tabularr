@@ -327,7 +327,7 @@ class WebKernel
                     ), LogCategory::forClass(self::class));
                 }
             }
-            $this->resolve($container, \App\Core\Events\EventFlusher::class)->flush();
+            $this->flushEvents($container);
         } finally {
             $this->logInputNulByteRefusals($container);
             $requestLog->close();
@@ -677,7 +677,7 @@ class WebKernel
         // The start's events land now. Left to the first request's flush, a worker that waits
         // an hour for one wrote "Application started" an hour late, past the repeat window, as
         // a second row beside the one its sibling workers had already counted.
-        $this->resolve($this->bootstrap->getContainer(), \App\Core\Events\EventFlusher::class)->flush();
+        $this->flushEvents($this->bootstrap->getContainer());
     }
 
     /**
@@ -1528,6 +1528,36 @@ class WebKernel
     }
 
     /**
+     * Lands the events this request or this start buffered. A worker that serves many requests
+     * waits only briefly for runtime.db and keeps the events for its next flush while another
+     * process holds it, because the flush runs on the thread that answers the next page. A
+     * process that serves one request waits the whole busy timeout, because nothing flushes
+     * after it, and so does a worker's last flush, see {@see flushEventsBeforeExit()}.
+     */
+    private function flushEvents(\DI\Container $container): void
+    {
+        $flusher = $this->resolve($container, \App\Core\Events\EventFlusher::class);
+        if (FrankenPhpRuntime::isWorkerMode()) {
+            $flusher->flushBetweenRequests();
+            return;
+        }
+        $flusher->flush();
+    }
+
+    /**
+     * Lands the events a worker still holds when its request loop ends, waiting the whole busy
+     * timeout for runtime.db, because a flush between requests leaves its events in the buffer
+     * while another process holds runtime.db and nothing flushes after this one.
+     */
+    public function flushEventsBeforeExit(): void
+    {
+        if (!$this->booted) {
+            return;
+        }
+        $this->resolve($this->bootstrap->getContainer(), \App\Core\Events\EventFlusher::class)->flush();
+    }
+
+    /**
      * Per-request cleanup for FrankenPHP worker mode.
      *
      * Logger is a process-level static singleton. See Bootstrap. Every info, warning and
@@ -1547,7 +1577,7 @@ class WebKernel
         // Discard the web-path log lines, because the job buffer means something only for
         // a CLI run.
         $this->resolve($container, \App\Core\Logging\TaskLogCapture::class)->resetJobBuffer();
-        $this->resolve($container, \App\Core\Events\EventFlusher::class)->flush();
+        $this->flushEvents($container);
 
         // A share child kept for later requests exits when it has waited long enough, and this
         // thread reaps it here, so it does not stay a zombie.
