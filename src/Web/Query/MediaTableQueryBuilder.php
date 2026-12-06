@@ -348,9 +348,15 @@ class MediaTableQueryBuilder
         $where = $this->whereBuilder->buildWhere($state, $dependencies, $alloc, everyFile: true, knownFiles: $changedOnly);
         $changed = $changedOnly ? ' AND mf.id IN (SELECT id FROM temp.' . KeptFolderViews::CHANGED_TABLE . ')' : '';
         $joinSql = MediaTableJoins::buildJoinSql($dependencies);
+        // A sort by a value the table works out orders by the value's column name, so the statement
+        // makes that column as the table's own query does. Without it SQLite reads the double-quoted
+        // name as a text, the same for every file, and the order falls to the file ids.
+        $projected = MediaTableOrdering::sortsByProjectedValue($state)
+            ? MediaColumnReferenceCatalog::sqlSelectExpressionsForKeys(MediaColumnReferenceCatalog::partitionMultiTrackKeys($sortKeys)['other'])
+            : [];
 
         return new BuiltQuery(
-            'SELECT mf.id AS id FROM media_files mf '
+            'SELECT mf.id AS id' . ($projected === [] ? '' : ', ' . implode(', ', $projected)) . ' FROM media_files mf '
             . ($ownRow ? FolderGroupQueryBuilder::joinsTheConditionsRead($joinSql, $where->sql) : $joinSql)
             . $where->sql . $changed
             . MediaTableOrdering::buildOrderBy($state),

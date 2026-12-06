@@ -97,6 +97,66 @@ final class KeptFlatOrdersTest extends LibraryMutationDatabaseTest
         yield 'every file by name' => [[], 'filename', 'desc'];
     }
 
+    /**
+     * A sort by a value the table works out under its column's name, such as a title's kind or
+     * release year, keeps the order the table's own query gives, read from that query rather than
+     * from the kept order's own. The kept order once named the column without making it, which
+     * SQLite reads as one text for every file, so the order fell to the file ids and every block
+     * after the first showed other files than the view's own.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('projectedSorts')]
+    public function testASortByAWorkedOutValueKeepsTheTablesOwnOrder(string $sort, string $dir): void
+    {
+        $this->exec('UPDATE media_titles SET release_year = 1999 WHERE id = 1');
+        $this->exec('UPDATE media_titles SET release_year = 2001 WHERE id = 2');
+        $state = $this->state([], $sort, $dir);
+        self::assertTrue(\App\Web\Query\MediaTableOrdering::sortsByProjectedValue($state), $sort . ' sorts by a worked-out value.');
+        $own = array_map(
+            static fn(array $row): int => RowCast::int($row['id'] ?? null),
+            $this->rowsOf((new MediaTableQueryBuilder())->buildOrderedIdsQuery($state)),
+        );
+
+        self::assertSame($own, $this->fullOrder($state));
+        self::assertSame($own, $this->blocks($this->keptOrders(), $state));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function projectedSorts(): iterable
+    {
+        yield 'kind, last first' => ['title.kind', 'desc'];
+        yield 'kind' => ['title.kind', 'asc'];
+        yield 'release year' => ['title.release_year', 'asc'];
+        yield 'release year, newest first' => ['title.release_year', 'desc'];
+    }
+
+    /**
+     * Every column the table sorts by: the kept order's statement makes each column it orders by, so
+     * no name in it falls back to a text, which SQLite does for a double-quoted name it cannot find.
+     */
+    public function testTheKeptOrderMakesEveryColumnItOrdersBy(): void
+    {
+        $builder = new MediaTableQueryBuilder();
+        $checked = 0;
+        foreach (\App\MediaTable\Fields\MediaColumnReferenceCatalog::columns() as $key => $column) {
+            $sortKey = $column['sort_key'] ?? '';
+            if (!is_string($sortKey) || $sortKey === '') {
+                continue;
+            }
+            foreach (['asc', 'desc'] as $dir) {
+                $query = $builder->buildKeptOrderQuery($this->state([], $sortKey, $dir));
+                if ($query === null) {
+                    continue;
+                }
+                preg_match_all('/"(col_[A-Za-z0-9_]+)"/', $query->sql, $named);
+                foreach (array_unique($named[1]) as $name) {
+                    self::assertMatchesRegularExpression('/ AS "?' . $name . '"?(?:,| FROM)/', $query->sql, $key . ' ' . $dir . ' orders by ' . $name . ', which its statement never makes.');
+                }
+                $checked++;
+            }
+        }
+        self::assertGreaterThan(100, $checked);
+    }
+
     /** A write that reaches no file the view shows or showed moves the order's marks and nothing else. */
     public function testAWriteThatReachesNoFileOfTheViewKeepsTheOrder(): void
     {
