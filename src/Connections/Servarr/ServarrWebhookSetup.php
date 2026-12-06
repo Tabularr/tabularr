@@ -43,13 +43,18 @@ final readonly class ServarrWebhookSetup implements MediaManagerWebhookSetup
     /**
      * The event flags checked for each type, with the label the app shows for each. Every other
      * flag is left unchecked, the file delete events among them, until the user checks it in the app.
-     * The trigger wizard names the same events, through {@see ServarrWebhookReader::eventNames()}.
+     * {@see RENAME} is checked only in a webhook that sends renames, which is one that starts a
+     * library scan, and is unchecked in every other. The trigger wizard names the same events,
+     * through {@see ServarrWebhookReader::eventNames()} and {@see ServarrWebhookReader::renameEventName()}.
      */
     public const array CHECKED = [
         'sonarr' => ['onDownload' => 'On File Import', 'onUpgrade' => 'On File Upgrade', 'onRename' => 'On Rename'],
         'radarr' => ['onDownload' => 'On File Import', 'onUpgrade' => 'On File Upgrade', 'onRename' => 'On Rename'],
         'lidarr' => ['onReleaseImport' => 'On Release Import', 'onUpgrade' => 'On Upgrade', 'onRename' => 'On Rename'],
     ];
+
+    /** The flag of the rename event, the same in every type. */
+    public const string RENAME = 'onRename';
 
     /** The flag beside On Health Issue that says which health issues count. */
     private const string HEALTH_WARNINGS = 'includeHealthWarnings';
@@ -333,7 +338,8 @@ final readonly class ServarrWebhookSetup implements MediaManagerWebhookSetup
     /**
      * The Webhook body from the app's own template: the URL, POST, the token as Basic
      * credentials, and {@see CHECKED}'s events on. An existing webhook keeps its id, its tags, and
-     * the events the user checked in it.
+     * the events the user checked in it, except the rename event, which follows the webhook's
+     * `renames`, so a task trigger's webhook added with it checked loses it at the next add.
      *
      * @param array<string, mixed>|null $existing
      * @return Result<array<string, mixed>>
@@ -357,7 +363,9 @@ final readonly class ServarrWebhookSetup implements MediaManagerWebhookSetup
         $body = $template;
         unset($body['presets']);
         foreach ($body as $key => $value) {
-            if (is_bool($value) && (str_starts_with($key, 'on') || $key === self::HEALTH_WARNINGS)) {
+            if ($key === self::RENAME && is_bool($value)) {
+                $body[$key] = $webhook->renames;
+            } elseif (is_bool($value) && (str_starts_with($key, 'on') || $key === self::HEALTH_WARNINGS)) {
                 $body[$key] = isset($checked[$key]) || ($existing[$key] ?? false) === true;
             }
         }

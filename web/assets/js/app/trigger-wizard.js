@@ -18,7 +18,7 @@ import {requestJson} from "app/json-request";
 import {extractErrorMessage, isolate, setParts} from "app/core";
 import {closeModal, openModal, wireModalBackdropClose} from "app/settings-editor-core";
 import {createComboBox, getCombobox} from "app/combobox";
-import {taskKey as roleKey} from "app/dom";
+import {taskKey as roleKey, taskKeyList} from "app/dom";
 import {inlineStatusHtml, setInlineStatus} from "app/inline-status";
 import {describeBy} from "app/option-reason";
 import {copyTextToClipboard} from "app/clipboard";
@@ -321,9 +321,10 @@ function sourceValue() {
 }
 
 /**
- * Every source the page offers, with a media manager's flag, event names and optional
+ * Every source the page offers, with a media manager's flag, the event names a task trigger
+ * checks, the rename event a library scan trigger checks besides them, and the optional
  * missing-file event.
- * @returns {Array<{value: string, label: string, servarrWebhook?: boolean, eventNames?: string[], missingFileEvent?: string}>}
+ * @returns {Array<{value: string, label: string, servarrWebhook?: boolean, eventNames?: string[], renameEvent?: string, missingFileEvent?: string}>}
  */
 function sourceOptions() {
     try {
@@ -808,7 +809,20 @@ function renderResultSummary(taskElId, presetElId) {
 }
 
 /**
- * Shows the event names the chosen media manager's reader supplies.
+ * The events the trigger's webhook checks: the ones the chosen media manager's reader names,
+ * and its rename event only when the trigger starts a library scan, because a rename moves a
+ * file the library already holds, which a task has no reason to process again.
+ * @param {{eventNames?: string[], renameEvent?: string} | undefined} sourceOption
+ * @returns {string[]}
+ */
+function webhookEventNames(sourceOption) {
+    const names = sourceOption?.eventNames || [];
+    const scans = taskKeyList("scanFamily").includes(selectedTaskKey());
+    return scans && sourceOption?.renameEvent ? [...names, sourceOption.renameEvent] : names;
+}
+
+/**
+ * Shows the event names the trigger's webhook checks.
  * @param {string[]} eventNames
  */
 function renderWebhookEvents(eventNames) {
@@ -978,7 +992,7 @@ async function renderWizardResult() {
     // accepts under the username `token`. A header sits behind the form's advanced settings.
     renderSecretValue("wizard-password", wizard.token);
     setText("wizard-app-name", sourceOption?.label || "");
-    renderWebhookEvents(sourceOption?.eventNames || []);
+    renderWebhookEvents(webhookEventNames(sourceOption));
     renderMissingFileNote(sourceOption?.missingFileEvent || "", sourceOption?.label || "");
     renderResultSummary("wizard-summary-task", "wizard-summary-preset");
     showAppPanel(storedSource(arrValue));

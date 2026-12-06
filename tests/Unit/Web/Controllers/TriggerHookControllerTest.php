@@ -609,6 +609,50 @@ final class TriggerHookControllerTest extends TestCase
         $this->assertStringContainsString('42', $response->getBody());
     }
 
+    /**
+     * A Rename event moves a file the library already holds, so only a trigger that starts a
+     * library scan acts on it. A webhook added before task triggers left On Rename unchecked still
+     * sends it, and the trigger then starts nothing and says why in its activity.
+     */
+    public function testARenameStartsNothingForATaskTriggerAndSaysSo(): void
+    {
+        $this->allowAuth();
+        $this->lifecycle->expects($this->never())->method('launch');
+        $this->reopener->expects($this->never())->method('reopenTitlesOf');
+
+        $response = $this->controller->fire($this->request(
+            ['eventType' => 'Rename', 'renamedEpisodeFiles' => [['path' => '/media/Series/Show/S01E01.mkv']]],
+            ['task_key' => TaskKeys::of(AddReleaseGroupTags::class)],
+        ));
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertStringContainsString('ignored', $response->getBody());
+        self::assertSame(['ignored'], $this->outcomes());
+        self::assertSame('Rename', $this->receipts[0]['event']);
+        self::assertSame(
+            'The Rename event started nothing, because only a trigger that starts a library scan acts on a renamed file. Uncheck On Rename in this webhook in Sonarr to stop it.',
+            $this->receipts[0]['reason'],
+        );
+    }
+
+    /** A trigger that starts a library scan takes a Rename event, so the scan finds the file under its new name. */
+    public function testARenameStartsTheScanOfATriggerThatScans(): void
+    {
+        $this->allowAuth();
+        $scan = (new TaskRegistry())->scanKeyFor('scan');
+        $this->lifecycle->expects($this->once())
+            ->method('launch')
+            ->with($this->callback(static fn(array $input): bool => $input['task_key'] === $scan && $input['target_paths'] === ['/media/Series/Show/S01E01.mkv']))
+            ->willReturn(Result::successWithArray(['job_id' => 5, 'status' => 'queued']));
+
+        $response = $this->controller->fire($this->request(
+            ['eventType' => 'Rename', 'renamedEpisodeFiles' => [['path' => '/media/Series/Show/S01E01.mkv']]],
+            ['task_key' => $scan],
+        ));
+
+        self::assertSame(202, $response->getStatusCode());
+    }
+
     /** Webhook launches keep the engine rescan choice and reach an app-only connection after output changes. */
     public function testWebhookOutputRescansAnAppConnectionWithoutAGlobalDefault(): void
     {
@@ -1290,7 +1334,9 @@ final class TriggerHookControllerTest extends TestCase
         /** @var array<string, mixed> $body */
         $body = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
         self::assertIsArray($body);
-        $response = $this->controller->fire($this->request($body, ['task_key' => TaskKeys::of(AddReleaseGroupTags::class)], 'lidarr'));
+        // Only a trigger that starts a library scan acts on a rename.
+        $taskKey = $event === 'rename' ? (new TaskRegistry())->scanKeyFor('scan') : TaskKeys::of(AddReleaseGroupTags::class);
+        $response = $this->controller->fire($this->request($body, ['task_key' => $taskKey], 'lidarr'));
         self::assertSame(202, $response->getStatusCode());
         self::assertSame([], $this->recordedEvents);
     }

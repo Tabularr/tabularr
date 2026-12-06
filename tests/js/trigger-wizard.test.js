@@ -39,9 +39,11 @@ vi.mock('app/task-preset-dialog', () => ({
 /** Clean Subtitle Files and Edit Tracks, by their keys and handles. */
 const CLEAN_SUBTITLE_FILES = '4b48ea81';
 const EDIT_TRACKS = 'e1d17ac5';
+const LIBRARY_SCAN = '5ca9a1b2';
 const TASKS = [
     { value: CLEAN_SUBTITLE_FILES, label: 'Clean Subtitle Files', name: 'clean-subtitle-files' },
     { value: EDIT_TRACKS, label: 'Edit Tracks', name: 'edit-tracks' },
+    { value: LIBRARY_SCAN, label: 'Library Scan', name: 'library-scan' },
 ];
 const PRESETS = [
     { value: '', label: 'Task defaults' },
@@ -50,8 +52,8 @@ const PRESETS = [
     { value: '6', label: 'Drop commentary', name: 'drop-commentary', taskKey: EDIT_TRACKS },
 ];
 const SOURCES = [
-    { value: 'sonarr', label: 'Sonarr', servarrWebhook: true, eventNames: ['On File Import', 'On File Upgrade'], missingFileEvent: 'On Episode File Delete' },
-    { value: 'radarr', label: 'Radarr', servarrWebhook: true, eventNames: ['On File Import', 'On File Upgrade'], missingFileEvent: 'On Movie File Delete' },
+    { value: 'sonarr', label: 'Sonarr', servarrWebhook: true, eventNames: ['On File Import', 'On File Upgrade'], renameEvent: 'On Rename', missingFileEvent: 'On Episode File Delete' },
+    { value: 'radarr', label: 'Radarr', servarrWebhook: true, eventNames: ['On File Import', 'On File Upgrade'], renameEvent: 'On Rename', missingFileEvent: 'On Movie File Delete' },
     { value: 'melody', label: 'Melody Music', servarrWebhook: true, eventNames: ['On Music Ready', 'On Music Upgrade', 'On Music Rename'] },
     { value: 'bazarr', label: 'Bazarr' },
     { value: 'custom-webhook', label: 'Custom webhook' },
@@ -118,7 +120,7 @@ function renderPage(options = {}) {
         .map((row) => '<tr class="triggers-row" data-trigger-id="' + row.id + '" data-trigger-name="' + row.name + '"></tr>')
         .join('');
     document.body.innerHTML = `
-<script type="application/json" id="task-keys">{"editTracks": "${EDIT_TRACKS}"}</script>
+<script type="application/json" id="task-keys">{"editTracks": "${EDIT_TRACKS}", "scanFamily": ["${LIBRARY_SCAN}"]}</script>
 <div class="settings-page" data-hooks-base="/hooks">
   <table><tbody id="triggers-list">${rows}</tbody></table>
   <button id="webhook-setup-open"></button>
@@ -727,6 +729,18 @@ describe('media manager reader options', () => {
         pending[0].resolve('tbr_fixture');
         await settle();
         expect(el('wizard-webhook-events').textContent).toBe('Enable On File Import and On File Upgrade.');
+    });
+
+    /**
+     * A rename moves a file the library already holds, so only a trigger that starts a library
+     * scan asks for the rename event, and a task trigger's steps leave it out.
+     */
+    it.each(['sonarr', 'radarr'])('names On Rename only for a %s trigger that starts a library scan', async (source) => {
+        const { pending } = server();
+        await walkToResult(source, { task: LIBRARY_SCAN });
+        pending[0].resolve('tbr_fixture');
+        await settle();
+        expect(el('wizard-webhook-events').textContent).toBe('Enable On File Import, On File Upgrade, and On Rename.');
     });
 
     /**

@@ -883,7 +883,11 @@ Authorization: Bearer tbr_xxxx
 In Sonarr and Radarr, enable On File Import and On File Upgrade under Settings → Connect, and
 On Episode File Delete or On Movie File Delete for the missing-file rescan, which is optional.
 `MediaManagerWebhookReader::eventNames()` and `missingFileEventName()` name them, and the
-wizard shows them. In Lidarr, enable On Release Import, On Upgrade and On Rename.
+wizard shows them. In Lidarr, enable On Release Import and On Upgrade. A trigger whose task is
+a library scan also takes On Rename, which `renameEventName()` names, so the scan finds a
+renamed file under its new name. Any other trigger records a Rename event as ignored, with a
+reason that says to uncheck it, and launches nothing, because a rename moves a file the
+library already holds.
 Import and upgrade both send a Download event, told apart by `isUpgrade`. ImportFailure
 and unrelated Lidarr events carry no accepted paths and answer the no-op response.
 The source contract and synthetic event fixtures are documented in

@@ -80,9 +80,11 @@ final class ServarrWebhookReaderTest extends TestCase
     public function testEachAppSuppliesItsOwnSetupEventNames(): void
     {
         $reader = new ServarrWebhookReader();
-        self::assertSame(['On Release Import', 'On Upgrade', 'On Rename'], $reader->eventNames('lidarr'));
-        self::assertSame(['On File Import', 'On File Upgrade', 'On Rename'], $reader->eventNames('sonarr'));
-        self::assertSame(['On File Import', 'On File Upgrade', 'On Rename'], $reader->eventNames('radarr'));
+        self::assertSame(['On Release Import', 'On Upgrade'], $reader->eventNames('lidarr'));
+        self::assertSame(['On File Import', 'On File Upgrade'], $reader->eventNames('sonarr'));
+        self::assertSame(['On File Import', 'On File Upgrade'], $reader->eventNames('radarr'));
+        self::assertSame('On Rename', $reader->renameEventName('sonarr'));
+        self::assertSame('On Rename', $reader->renameEventName('lidarr'));
         self::assertSame('On Episode File Delete', $reader->missingFileEventName('sonarr'));
         self::assertSame('On Movie File Delete', $reader->missingFileEventName('radarr'));
         self::assertSame('', $reader->missingFileEventName('lidarr'));

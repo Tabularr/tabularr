@@ -98,16 +98,18 @@ Inside a container, `localhost` is the container itself, so a URL that starts wi
 
 In Sonarr or Radarr, open *Settings → Connect*, choose the plus button, and choose Webhook.
 
-1. Enable *On File Import*, *On File Upgrade*, and *On Rename*, the three that *Setup* checks. A new Webhook starts with every event checked, and each one left on adds rows to the trigger's *Activity*, so uncheck the others.
+1. Enable *On File Import* and *On File Upgrade*. For a trigger that runs {task:bb3ab062} or another library scan, enable *On Rename* too, so the scan finds a renamed file under its new name. A new Webhook starts with every event checked, and each one left on adds rows to the trigger's *Activity*, so uncheck the others.
 2. Set *Method* to `POST` and paste the *Webhook URL* from the wizard, with the address [checked](#check-the-address-in-the-url).
 3. Set *Username* to `token` and *Password* to the token the wizard shows.
 4. Choose *Test*, then *Save*.
 
 Sonarr's Test runs nothing. The trigger only checks that its task and presets still exist, and Sonarr reports a failure when one was deleted.
 
+A rename moves a file that the library already holds, so a trigger that runs any other task starts nothing on a rename. When a webhook added earlier still has *On Rename* checked, the trigger's *Activity* says that the rename started nothing, and you can uncheck *On Rename* in that webhook.
+
 ### Let Tabularr add the webhook
 
-With a Sonarr connection on {page:Settings.Connections}, the *Set up* step has *Add to Sonarr* above the steps, and you can choose it instead of following them. Tabularr adds a webhook named *Tabularr:* and the trigger's name, with the URL, the three events, and the trigger's token, and leaves *On Episode File Delete* unchecked. Sonarr's own test of a webhook sends the token to its address, so Tabularr first asks Sonarr to send a test with a check code, and hands over the token only when this Tabularr answered it. The line beside *Done* says whether the webhook was added and Sonarr reached Tabularr, or why not, and when another server answers at the address, Sonarr gets no token. When Sonarr cannot reach the address, set *Tabularr Address* on {page:Settings.General}, then choose *Try Again*. With several Sonarr connections, a check box names each one, and the webhook goes to each one that is checked. The step shows a webhook that Tabularr added as added when you open the trigger again.
+With a Sonarr connection on {page:Settings.Connections}, the *Set up* step has *Add to Sonarr* above the steps, and you can choose it instead of following them. Tabularr adds a webhook named *Tabularr:* and the trigger's name without the name of the app, such as *Tabularr: Clean Subtitle Files* for the trigger Sonarr: *Clean Subtitle Files*. The webhook has the URL, the events the steps name, and the trigger's token, and Tabularr leaves *On Episode File Delete* unchecked. When you choose *Add to Sonarr* again for a webhook that Tabularr added under an earlier name, Tabularr gives it the new name and the events the steps name, so the trigger keeps one webhook. Sonarr's own test of a webhook sends the token to its address, so Tabularr first asks Sonarr to send a test with a check code, and hands over the token only when this Tabularr answered it. The line beside *Done* says whether the webhook was added and Sonarr reached Tabularr, or why not, and when another server answers at the address, Sonarr gets no token. When Sonarr cannot reach the address, set *Tabularr Address* on {page:Settings.General}, then choose *Try Again*. With several Sonarr connections, a check box names each one, and the webhook goes to each one that is checked. The step shows a webhook that Tabularr added as added when you open the trigger again.
 
 Each trigger gets a webhook of its own, so Tabularr never changes the webhook named *Tabularr* that *Setup* added. When Sonarr already holds a webhook of that name for another trigger, or one that Tabularr did not add, Tabularr changes nothing and says so, so rename the trigger, or rename or remove that webhook in Sonarr. Radarr and Lidarr work the same way.
 
@@ -119,7 +121,7 @@ Check *On Episode File Delete* in Sonarr, or *On Movie File Delete* in Radarr, a
 
 ## Set it up in Lidarr
 
-Lidarr takes the same Webhook, under *Settings → Connect*, with the same URL, *Username*, and *Password*. Enable *On Release Import*, *On Upgrade*, and *On Rename*.
+Lidarr takes the same Webhook, under *Settings → Connect*, with the same URL, *Username*, and *Password*. Enable *On Release Import* and *On Upgrade*, and *On Rename* too for a trigger that runs {task:bb3ab062} or another library scan.
 
 ## Set it up in Bazarr
 

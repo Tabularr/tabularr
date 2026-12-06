@@ -26,6 +26,7 @@ use App\MediaManager\MediaManagerWebhookSetups;
 use App\MediaManager\Models\MediaManagerWebhook;
 use App\MediaManager\Models\MediaManagerWebhookReach;
 use App\MediaManager\Models\MediaManagerWebhookSaveFailure;
+use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Triggers\Trigger;
 use App\Tasks\Triggers\TriggerHookPath;
 use App\Tasks\Triggers\TriggerRepository;
@@ -72,12 +73,22 @@ final readonly class MediaManagerTriggerWebhook
         private EventRecorder             $eventRecorder,
         private ResultHandler             $resultHandler,
         private LoggerInterface           $logger,
+        private TaskRegistry              $taskRegistry,
     ) {}
 
-    /** The name of the webhook Tabularr adds for the trigger, such as "Tabularr: Sonarr Import". */
+    /**
+     * The name of the webhook Tabularr adds for the trigger, such as "Tabularr: Add Release Group
+     * Tags" for the trigger "Sonarr: Add Release Group Tags". The app's name is left out, because
+     * the webhook is listed in that app already.
+     */
     public static function webhookName(Trigger $trigger): string
     {
-        return self::NAME_PREFIX . $trigger->name;
+        $appPrefix = TriggerSources::label($trigger->source) . ': ';
+        $name = strncasecmp($trigger->name, $appPrefix, strlen($appPrefix)) === 0 && strlen($trigger->name) > strlen($appPrefix)
+            ? substr($trigger->name, strlen($appPrefix))
+            : $trigger->name;
+
+        return self::NAME_PREFIX . $name;
     }
 
     /**
@@ -181,7 +192,7 @@ final readonly class MediaManagerTriggerWebhook
         foreach ($chosen as $connection) {
             [$added[], $unreached] = $this->timeLimit->step(
                 self::APP_STEP_SECONDS,
-                fn(): array => $this->addOne($connection, $trigger, new MediaManagerWebhook(self::webhookName($trigger), $url, $model->token), $address),
+                fn(): array => $this->addOne($connection, $trigger, new MediaManagerWebhook(self::webhookName($trigger), $url, $model->token, $this->taskRegistry->isScanFamily($trigger->taskKey)), $address),
             );
             if ($unreached) {
                 $missed[] = $connection->name;

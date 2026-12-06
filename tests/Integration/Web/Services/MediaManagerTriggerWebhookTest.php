@@ -21,12 +21,14 @@ use App\MediaManager\Models\MediaManagerWebhookReach;
 use App\MediaManager\Models\MediaManagerWebhookSaveFailure;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Triggers\TriggerRepository;
+use App\Tasks\User\Subtitles\CleanSubtitleFiles;
 use App\Web\Controllers\TriggerController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Setup\AddressCheckCode;
 use App\Web\Setup\SetupTriggers;
 use Tests\Support\AssertsResults;
+use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Web\SettingsControllerFixture;
 
 /**
@@ -50,6 +52,9 @@ final class MediaManagerTriggerWebhookTest extends SettingsControllerFixture
 
     /** @var array<string, string> the token each webhook a fake Sonarr holds sends, by its name */
     public array $tokens = [];
+
+    /** @var array<string, bool> whether each webhook a fake Sonarr holds checks On Rename, by its name */
+    public array $renames = [];
 
     /** @var list<string> every token Tabularr handed a fake Sonarr to save, whether or not the save went through */
     public array $sentTokens = [];
@@ -294,6 +299,40 @@ final class MediaManagerTriggerWebhookTest extends SettingsControllerFixture
         self::assertCount(1, $this->held['sonarr']);
     }
 
+    /**
+     * A trigger's webhook is named after the trigger without the app's name, which the app shows
+     * anyway, and only a trigger that starts a library scan checks On Rename.
+     */
+    public function testATaskTriggersWebhookLeavesOutTheAppsNameAndOnRename(): void
+    {
+        $task = $this->trigger('Sonarr: Clean Subtitle Files', TaskKeys::of(CleanSubtitleFiles::class));
+        $scan = $this->trigger('Imports');
+
+        $added = $this->add($task, ['sonarr']);
+        $this->add($scan, ['sonarr']);
+
+        self::assertSame('Added the webhook "Tabularr: Clean Subtitle Files" in Sonarr, and Sonarr reached Tabularr at http://192.168.1.10:7676.', $added[0]['line']);
+        self::assertSame(['Tabularr: Clean Subtitle Files', 'Tabularr: Imports'], array_column($this->held['sonarr'], 'name'));
+        self::assertSame(['Tabularr: Clean Subtitle Files' => false, 'Tabularr: Imports' => true], $this->renames);
+        self::assertTrue($this->check($task)['apps'][0]['added']);
+        self::assertSame('Tabularr: Clean Subtitle Files', $this->check($task)['webhook']);
+    }
+
+    /**
+     * A webhook added under the earlier name, which carried the app's name, moves to the shorter
+     * name on the next add, so the trigger keeps one webhook.
+     */
+    public function testAnAddMovesTheWebhookOfTheEarlierNameToTheShorterName(): void
+    {
+        $id = $this->trigger('Sonarr: Clean Subtitle Files', TaskKeys::of(CleanSubtitleFiles::class));
+        $trigger = $this->service(TriggerRepository::class)->getById($id)->getValue();
+        $this->held['sonarr'] = [['id' => 1, 'name' => 'Tabularr: Sonarr: Clean Subtitle Files', 'url' => self::BROWSER . '/hooks/triggers/' . $trigger->uid . '/sonarr-clean-subtitle-files']];
+
+        $this->add($id, ['sonarr']);
+
+        self::assertSame(['Tabularr: Clean Subtitle Files'], array_column($this->held['sonarr'], 'name'));
+    }
+
     /** A renamed trigger's add replaces its webhook under the old name, so the trigger is called once. */
     public function testARenamedTriggerKeepsOneWebhook(): void
     {
@@ -412,11 +451,11 @@ final class MediaManagerTriggerWebhookTest extends SettingsControllerFixture
         });
     }
 
-    private function trigger(string $name): int
+    private function trigger(string $name, ?string $taskKey = null): int
     {
         $token = self::assertSucceeded($this->service(ApiTokenService::class)->mint($name, [ApiTokenService::SCOPE_TRIGGERS_FIRE]));
 
-        return Cast::toInt(self::assertSucceeded($this->service(TriggerRepository::class)->create($name, 'sonarr', $this->scanKey(), [], $token['model']->id, true)));
+        return Cast::toInt(self::assertSucceeded($this->service(TriggerRepository::class)->create($name, 'sonarr', $taskKey ?? $this->scanKey(), [], $token['model']->id, true)));
     }
 
     private function scanKey(): string
@@ -546,12 +585,14 @@ final class MediaManagerTriggerWebhookTest extends SettingsControllerFixture
             if (strcasecmp($existing['name'], $webhook->name) === 0) {
                 $this->held[$connection->id][$index] = ['id' => $existing['id'], 'name' => $webhook->name, 'url' => $webhook->url];
                 $this->tokens[$webhook->name] = $webhook->token;
+                $this->renames[$webhook->name] = $webhook->renames;
 
                 return false;
             }
         }
         $this->held[$connection->id][] = ['id' => $this->nextId++, 'name' => $webhook->name, 'url' => $webhook->url];
         $this->tokens[$webhook->name] = $webhook->token;
+        $this->renames[$webhook->name] = $webhook->renames;
 
         return true;
     }
