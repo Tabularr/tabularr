@@ -77,7 +77,7 @@ final class UpdateAvailableHealthCheckTest extends TestCase
     {
         $issue = $this->issue();
 
-        self::assertSame([self::NOTES, 'Read the release notes on example.test', 'example.test'], [$issue->actionUrl, $issue->actionLabel, $issue->externalHost()]);
+        self::assertSame([self::NOTES, 'Read the Release Notes on example.test', 'example.test'], [$issue->actionUrl, $issue->actionLabel, $issue->externalHost()]);
     }
 
     /** A feed that names no notes leaves the website's changelog, as the update card does. */
@@ -87,7 +87,7 @@ final class UpdateAvailableHealthCheckTest extends TestCase
 
         $issue = $this->issue();
 
-        self::assertSame([AppVersion::CHANGELOG_URL, 'Read the changelog on tabularr.com'], [$issue->actionUrl, $issue->actionLabel]);
+        self::assertSame([AppVersion::CHANGELOG_URL, 'Read the Changelog on tabularr.com'], [$issue->actionUrl, $issue->actionLabel]);
     }
 
     /** @return iterable<string, array{bool, ?string, string, string}> */

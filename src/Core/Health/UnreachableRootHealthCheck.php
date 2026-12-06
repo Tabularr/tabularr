@@ -64,7 +64,7 @@ final class UnreachableRootHealthCheck implements HealthCheck
                     $count === 1 ? 'it' : 'they',
                 ),
                 actionUrl  : '/settings/libraries',
-                actionLabel: 'Review library paths',
+                actionLabel: 'Review Library Paths',
             ),
         ];
     }

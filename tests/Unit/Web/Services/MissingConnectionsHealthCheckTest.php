@@ -36,7 +36,7 @@ final class MissingConnectionsHealthCheckTest extends TestCase
             . ' Add it again to use that data, or choose Clear Data on the Connections page.',
             $issue->message,
         );
-        self::assertSame(['/settings/connections', 'Open connections'], [$issue->actionUrl, $issue->actionLabel]);
+        self::assertSame(['/settings/connections', 'Open Connections'], [$issue->actionUrl, $issue->actionLabel]);
         self::assertFalse($issue->dismissable, 'Adding it again or Clear Data is the answer.');
     }
 

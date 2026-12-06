@@ -82,7 +82,7 @@ final class InotifyToolsHealthCheck implements HealthCheck
                     $package->value,
                 ),
                 actionUrl: '/settings/libraries',
-                actionLabel: 'Review watched paths',
+                actionLabel: 'Review Watched Paths',
             ),
         ];
     }

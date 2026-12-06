@@ -327,7 +327,7 @@ final class SettingsStatusControllerHealthTest extends TestCase
         $held = self::createStub(HeldLibrariesAnswers::class);
         $held->method('panel')->willReturn(new HeldLibrariesPanel($removal));
         $held->method('answer')->willReturn(Result::invalidArgumentFailure('It changed.'));
-        $this->healthCheck->issues = [new HealthIssue(BulkDeletionGuardHealthCheck::KEY, HealthSeverity::Warning, 'On hold', 'msg', '/settings/status#health', 'Settle the hold')];
+        $this->healthCheck->issues = [new HealthIssue(BulkDeletionGuardHealthCheck::KEY, HealthSeverity::Warning, 'On hold', 'msg', '/settings/status#health', 'Settle the Hold')];
 
         $body = $this->controller(heldLibraries: $held)->settleHeldLibraries($this->request(['answer' => 'remove', 'hold' => 'old']))->getBody();
 
@@ -335,7 +335,7 @@ final class SettingsStatusControllerHealthTest extends TestCase
         self::assertStringContainsString('On hold: Films, with 3', $body);
         self::assertSame(2, substr_count($body, 'hx-post="/settings/status/held-libraries"'));
         self::assertSame(2, substr_count($body, $removal->fingerprint));
-        self::assertStringNotContainsString('Settle the hold', $body, 'The row is where the link leads.');
+        self::assertStringNotContainsString('Settle the Hold', $body, 'The row is where the link leads.');
         self::assertStringContainsString('id="topbar-health"', $body);
 
         $this->healthCheck->issues = [];
@@ -356,7 +356,7 @@ final class SettingsStatusControllerHealthTest extends TestCase
             title: 'A task failed',
             message: 'msg',
             actionUrl: FailedTaskHealthCheck::DASHBOARD_PATH,
-            actionLabel: 'Show errors',
+            actionLabel: 'Show Errors',
             dismissable: true,
             fingerprint: '101',
         );

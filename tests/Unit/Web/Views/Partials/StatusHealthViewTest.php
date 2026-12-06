@@ -164,7 +164,7 @@ final class StatusHealthViewTest extends TestCase
     public function testAnActionOnAnotherSiteOpensInANewTab(): void
     {
         $xpath = $this->xpath($this->render([
-            new HealthIssue('updates.available', HealthSeverity::Reminder, 'Tabularr 0.2.0 is available', 'Read about it.', 'https://www.tabularr.com/changelog', 'Read the changelog on tabularr.com', dismissable: true, fingerprint: '0.2.0'),
+            new HealthIssue('updates.available', HealthSeverity::Reminder, 'Tabularr 0.2.0 is available', 'Read about it.', 'https://www.tabularr.com/changelog', 'Read the Changelog on tabularr.com', dismissable: true, fingerprint: '0.2.0'),
             new HealthIssue('tool.mediainfo', HealthSeverity::Warning, 'MediaInfo was not found', 'Install it.', '/settings/tools', 'Install MediaInfo'),
         ]));
 
@@ -176,7 +176,7 @@ final class StatusHealthViewTest extends TestCase
             $xpath->evaluate('string(' . $external . '/@data-tooltip)'),
         ]);
         self::assertSame(1, $this->queryCount($xpath, $external . '/i[contains(@class, "fa-up-right-from-square")]'));
-        self::assertSame('Read the changelog on tabularr.com', $this->text($xpath, $external));
+        self::assertSame('Read the Changelog on tabularr.com', $this->text($xpath, $external));
 
         $internal = '//li[@data-health-key="tool.mediainfo"]//a[contains(@class, "status-health-action")]';
         self::assertSame(['', ''], [$xpath->evaluate('string(' . $internal . '/@target)'), $xpath->evaluate('string(' . $internal . '/@data-tooltip)')]);
@@ -291,7 +291,7 @@ final class StatusHealthViewTest extends TestCase
             'A task failed',
             'Subtitle Cleaner: ffmpeg missing',
             FailedTaskHealthCheck::DASHBOARD_PATH,
-            'Show errors',
+            'Show Errors',
             true,
             '101',
         );

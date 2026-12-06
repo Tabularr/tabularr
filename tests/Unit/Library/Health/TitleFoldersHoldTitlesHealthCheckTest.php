@@ -30,7 +30,7 @@ final class TitleFoldersHoldTitlesHealthCheckTest extends TestCase
             $issues[0]->message,
         );
         self::assertSame('/settings/libraries?title_folders=%2Fmedia%2FTV', $issues[0]->actionUrl);
-        self::assertSame('Edit exceptions', $issues[0]->actionLabel);
+        self::assertSame('Edit Exceptions', $issues[0]->actionLabel);
         self::assertTrue($issues[0]->dismissable);
         self::assertSame('/media/tv/kids=1', strtolower($issues[0]->fingerprint));
     }

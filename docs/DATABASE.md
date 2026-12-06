@@ -357,6 +357,10 @@ preset a waiting run kept, because Remove Undetermined Subtitles decides a track
 the list is read. A list a person chose stays, and a run that started or finished keeps the list it
 ran with.
 
+V306 does the same for Audio Languages to Keep of Remove Audio in Other Languages, whose default was
+`en`, `und`, and `mul` too, because Remove Undetermined Audio decides a track tagged `und`, or with no
+tag, before the list is read.
+
 ### Change journal
 
 `Schema\MediaChangeJournal` keeps `media_changes` in the main database, where triggers write

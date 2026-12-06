@@ -86,7 +86,7 @@ final readonly class AuthenticationDisabledHealthCheck implements HealthCheck
                     . 'Set a password on the Security page of Settings, or dismiss the reminder if you trust everyone who can reach Tabularr. '
                     . 'A dismissed reminder comes back after seven days, or at once when more devices can use Tabularr.',
                 actionUrl  : '/settings/security',
-                actionLabel: 'Open security settings',
+                actionLabel: 'Open Security Settings',
                 dismissable: true,
                 fingerprint: $this->fingerprint(),
             ),

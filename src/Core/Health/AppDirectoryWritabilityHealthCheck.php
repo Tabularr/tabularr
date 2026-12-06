@@ -66,7 +66,7 @@ final class AppDirectoryWritabilityHealthCheck implements HealthCheck
             'deleteEffect' => 'A restore cannot finish, because it replaces the database files there, and the working'
                 . ' files SQLite makes beside the database stay behind.',
             'url'    => '/settings/database',
-            'action' => 'Open database settings',
+            'action' => 'Open Database Settings',
         ],
         'Runtime' => [
             'name'   => 'runtime',
@@ -75,7 +75,7 @@ final class AppDirectoryWritabilityHealthCheck implements HealthCheck
             'deleteEffect' => 'Sign-in sessions that ended and the working files of finished tasks are never removed,'
                 . ' so the folder keeps growing until the disk is full.',
             'url'    => '/settings/status',
-            'action' => 'Open the status page',
+            'action' => 'Open the Status Page',
         ],
         'Log' => [
             'name'   => 'log',
@@ -83,7 +83,7 @@ final class AppDirectoryWritabilityHealthCheck implements HealthCheck
             'deleteEffect' => 'Log archives older than the number you chose to keep are never removed, so the logs'
                 . ' keep growing until the disk is full.',
             'url'    => '/settings/logs',
-            'action' => 'Open log settings',
+            'action' => 'Open Log Settings',
         ],
         'DbBackup' => [
             'name'   => 'backup',
@@ -91,7 +91,7 @@ final class AppDirectoryWritabilityHealthCheck implements HealthCheck
             'deleteEffect' => 'New backups are still added, but backups older than the number you chose to keep are'
                 . ' never removed, so the backup folder keeps growing until the disk is full.',
             'url'    => '/settings/backups',
-            'action' => 'Open backup settings',
+            'action' => 'Open Backup Settings',
         ],
         'Temp' => [
             'name'   => 'temp',
@@ -100,7 +100,7 @@ final class AppDirectoryWritabilityHealthCheck implements HealthCheck
             'deleteEffect' => 'Working files that tasks and scans make there are never removed, so the folder keeps'
                 . ' growing until the disk is full, and a task that replaces a working file it made fails.',
             'url'    => '/settings/tasks',
-            'action' => 'Open the working folder setting',
+            'action' => 'Open the Working Folder Setting',
         ],
         'Transcode' => [
             'name'   => 'transcode',
@@ -108,7 +108,7 @@ final class AppDirectoryWritabilityHealthCheck implements HealthCheck
             'deleteEffect' => 'The segments of playback that has ended are never removed, so the folder keeps growing'
                 . ' until the disk is full.',
             'url'    => '/settings/media-table',
-            'action' => 'Open playback settings',
+            'action' => 'Open Playback Settings',
         ],
         'Trash' => [
             'name'   => 'trash',
@@ -117,7 +117,7 @@ final class AppDirectoryWritabilityHealthCheck implements HealthCheck
             'deleteEffect' => 'Emptying the trash removes nothing and restoring a file from it fails, because both'
                 . ' remove the copy in the trash, so the trash keeps growing until the disk is full.',
             'url'    => '/settings/trash',
-            'action' => 'Open trash settings',
+            'action' => 'Open Trash Settings',
         ],
     ];
 
@@ -264,7 +264,7 @@ final class AppDirectoryWritabilityHealthCheck implements HealthCheck
                 $uid === null ? 'the account Tabularr runs as' : 'uid ' . $uid,
             ),
             actionUrl  : '/settings/status',
-            actionLabel: 'Open the status page',
+            actionLabel: 'Open the Status Page',
         );
     }
 }

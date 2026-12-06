@@ -75,7 +75,7 @@ final class ExternalToolHealthCheckTest extends TestCase
             . ExternalTool::Ffmpeg->purpose() . ' ' . ExternalTool::Ffprobe->purpose(),
             $issues[0]->message,
         );
-        self::assertSame(DIRECTORY_SEPARATOR === '\\' ? 'Install FFmpeg' : 'Set its location', $issues[0]->actionLabel);
+        self::assertSame(DIRECTORY_SEPARATOR === '\\' ? 'Install FFmpeg' : 'Set Its Location', $issues[0]->actionLabel);
     }
 
     /** A package that is partly there names the programs that are missing. */
@@ -102,7 +102,7 @@ final class ExternalToolHealthCheckTest extends TestCase
         $issues = $this->check(['ffmpeg' => $this->binDir . DIRECTORY_SEPARATOR . 'nope'])->issues();
 
         self::assertSame(['tool.ffmpeg', 'tools.ffmpeg'], [$issues[0]->key, $issues[1]->key]);
-        self::assertSame('Set its location', $issues[0]->actionLabel);
+        self::assertSame('Set Its Location', $issues[0]->actionLabel);
         self::assertSame('FFprobe cannot run', $issues[1]->title);
     }
 

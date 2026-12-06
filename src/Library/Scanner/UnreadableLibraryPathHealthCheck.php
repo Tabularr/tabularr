@@ -99,7 +99,7 @@ final class UnreadableLibraryPathHealthCheck implements HealthCheck
                     $count === 1 ? 'it' : 'them',
                 ),
                 actionUrl  : '/settings/libraries',
-                actionLabel: 'Review library paths',
+                actionLabel: 'Review Library Paths',
             ),
         ];
     }

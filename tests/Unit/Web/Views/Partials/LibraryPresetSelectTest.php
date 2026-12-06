@@ -140,7 +140,7 @@ final class LibraryPresetSelectTest extends TestCase
     {
         $result = $this->renderPartial();
 
-        $this->assertSame('Edit libraries…', $result['config']['footerButton']['label']);
+        $this->assertSame('Edit Libraries…', $result['config']['footerButton']['label']);
         $this->assertSame('fa-solid fa-sliders', $result['config']['footerButton']['icon']);
         $this->assertSame('/settings/libraries', $result['config']['footerButton']['href']);
     }
