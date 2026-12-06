@@ -7,6 +7,7 @@ namespace Tests\Unit\Core\Logging;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use ReleasedSchemas;
 use SplFileInfo;
 use Tests\Support\MessageNames;
 use Tests\Support\ReadsFolders;
@@ -24,7 +25,8 @@ use Tests\Support\ReadsFolders;
  *
  * {@see MessageNames} says what a name is and when a message joins it. An expression that only
  * looks like a name, such as a count of files, is allowed by an entry of {@see self::EXCEPTIONS},
- * which says why.
+ * which says why. A migration step a release shipped is left as it shipped, because a released
+ * step never changes, so the guard reads only the steps the release record does not hold.
  */
 #[ReadsFolders('src')]
 final class NamesInMessagesAreIsolatedTest extends TestCase
@@ -128,6 +130,7 @@ final class NamesInMessagesAreIsolatedTest extends TestCase
     private static function sources(): array
     {
         $sources = [];
+        $shipped = self::shippedSteps();
         $root = str_replace('\\', '/', (string) realpath(self::SOURCE));
         $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, RecursiveDirectoryIterator::SKIP_DOTS));
         foreach ($iterator as $file) {
@@ -135,12 +138,30 @@ final class NamesInMessagesAreIsolatedTest extends TestCase
                 continue;
             }
             $path = str_replace('\\', '/', $file->getPathname());
-            if (str_ends_with($path, '.php')) {
+            if (str_ends_with($path, '.php') && !isset($shipped[substr($path, strlen($root) + 1)])) {
                 $sources[substr($path, strlen($root) + 1)] = (string) file_get_contents($path);
             }
         }
         ksort($sources);
 
         return $sources;
+    }
+
+    /**
+     * The migration steps a release shipped, by their path under src, which never change.
+     *
+     * @return array<string, true>
+     */
+    private static function shippedSteps(): array
+    {
+        require_once __DIR__ . '/../../../../tools/released-schemas-core.php';
+        $shipped = [];
+        foreach (ReleasedSchemas::read() as $release) {
+            foreach (array_keys($release['steps']) as $step) {
+                $shipped['Core/Database/Migration/' . $step . '.php'] = true;
+            }
+        }
+
+        return $shipped;
     }
 }

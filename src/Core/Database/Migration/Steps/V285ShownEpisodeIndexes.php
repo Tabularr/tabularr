@@ -9,7 +9,6 @@ use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
-use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
@@ -85,7 +84,7 @@ final class V285ShownEpisodeIndexes implements MigrationStep
                 $message = $db->lastErrorMsg();
                 $db->exec('ROLLBACK');
 
-                return Result::databaseFailure('Could not make ' . LogText::name($name) . ' again: ' . $message)->withCategory($category);
+                return Result::databaseFailure('Could not make ' . $name . ' again: ' . $message)->withCategory($category);
             }
         }
         if ($db->exec('COMMIT') === false) {

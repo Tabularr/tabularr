@@ -9,7 +9,6 @@ use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
-use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
@@ -83,7 +82,7 @@ final class V250ScheduleCalendarDays implements MigrationStep
         foreach ($moves as $name => $sql) {
             /* sql-identifier: each statement above is a literal */
             if (!$db->exec($sql)) {
-                return Result::databaseFailure('Could not move ' . LogText::name($name) . ' to its new days: ' . $db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+                return Result::databaseFailure('Could not move ' . $name . ' to its new days: ' . $db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
             }
             if ($db->changes() > 0) {
                 $moved[] = $name;

@@ -9,7 +9,6 @@ use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
-use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
@@ -74,7 +73,7 @@ SQL;
             'idx_tag_mapping_exclusions_title' => self::MAPPING_EXCLUSIONS_TITLE_INDEX,
         ] as $name => $sql) {
             if ($db->exec($sql) === false) {
-                return Result::databaseFailure('Could not create ' . LogText::name($name) . ': ' . $db->lastErrorMsg())
+                return Result::databaseFailure('Could not create ' . $name . ': ' . $db->lastErrorMsg())
                     ->withCategory(LogCategory::forClass(self::CATEGORY));
             }
         }

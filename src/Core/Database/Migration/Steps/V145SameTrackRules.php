@@ -9,7 +9,6 @@ use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
-use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -220,7 +219,7 @@ final class V145SameTrackRules implements MigrationStep
         $statement->close();
 
         foreach (array_unique($named) as $name) {
-            $logger->info($noun . ' "' . LogText::name($name) . '" now ties its rules on one track with Same.', LogCategory::forClass(self::CATEGORY));
+            $logger->info($noun . ' "' . $name . '" now ties its rules on one track with Same.', LogCategory::forClass(self::CATEGORY));
         }
 
         return null;

@@ -10,7 +10,6 @@ use App\Core\Database\SqlIdentifier;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
-use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -370,12 +369,12 @@ final class V90IdentitySchemaNames implements MigrationStep
                 $renamed = 'idx_' . $new . '_' . substr($name, strlen('idx_' . $old . '_'));
                 $create = preg_replace('/^(CREATE (?:UNIQUE )?INDEX\s+)(["`]?)' . preg_quote($name, '/') . '\2/i', '$1' . $renamed, $sql, 1, $count);
                 if (!is_string($create) || $count !== 1) {
-                    return Result::databaseFailure('Could not respell index ' . LogText::name($name) . ': ' . $sql)->withCategory(LogCategory::forClass(self::CATEGORY));
+                    return Result::databaseFailure('Could not respell index ' . $name . ': ' . $sql)->withCategory(LogCategory::forClass(self::CATEGORY));
                 }
                 if ($db->exec('DROP INDEX ' . SqlIdentifier::quote($name)) === false
                     || $db->exec($create /* sql-identifier: the index's own sqlite_master text under its new name */) === false
                 ) {
-                    return Result::databaseFailure('Could not rebuild index ' . LogText::name($name) . ' as ' . $renamed . ': ' . $db->lastErrorMsg())->withCategory(LogCategory::forClass(self::CATEGORY));
+                    return Result::databaseFailure('Could not rebuild index ' . $name . ' as ' . $renamed . ': ' . $db->lastErrorMsg())->withCategory(LogCategory::forClass(self::CATEGORY));
                 }
                 $indexRenames[$name] = $renamed;
             }
