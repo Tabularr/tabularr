@@ -1074,15 +1074,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Search — An update no longer leaves files out of the Media Table's search.** A library scan
+- **Library — An update no longer leaves files out of the Media Table's search.** A library scan
   that adds many files builds the index of the file names once when it ends, and an update that
   stopped such a scan made the index's triggers again without building it, so the files that scan
   had added were never found by name. The update now leaves the index to be built when Tabularr
   starts again or by the next library scan.
-- **Backups — A backup that two compressions reach at once keeps its archive.** The compression
+- **Backup — A backup that two compressions reach at once keeps its archive.** The compression
   that ended second found the plain copy already removed and then removed its own archive too, so
   the backup made before an update could be left with no copy at all. It now keeps the archive.
-- **Messages — The notes about first scans, the line that says the index of the file names was
+- **UI — The notes about first scans, the line that says the index of the file names was
   built, and the update steps that index the file names say the Media Table, as the page is
   called.**
 - **Connections — Finish Media Server Reads no longer stops on a Jellyfin or Emby library whose
