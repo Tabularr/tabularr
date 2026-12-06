@@ -8,7 +8,8 @@ import {describe, expect, it} from "vitest";
  * stands in a flex row beside Edit on TMDB or Edit on TVDB, both in the list of candidates and in
  * the card Confirm draws, and a flex item never shrinks below its longest word unless it is
  * allowed to, so a name with no spaces would run past the card and give the page a sideways
- * scrollbar. STYLE_GUIDELINES "Nothing bleeds outside its container" is the rule.
+ * scrollbar. STYLE_GUIDELINES "Hard invariants (all supported widths)" holds the rule that nothing
+ * bleeds outside its container.
  */
 const SHEET = path.resolve(import.meta.dirname, "..", "..", "web/assets/css/app/provider-match.css");
 
