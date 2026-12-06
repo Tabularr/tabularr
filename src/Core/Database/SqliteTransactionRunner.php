@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Core\Database;
 
+use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use SQLite3Exception;
 
@@ -205,6 +207,69 @@ final class SqliteTransactionRunner
         }
 
         return $this->runNestedSavepoint($operation, $context);
+    }
+
+    /**
+     * {@see runSavepoint()} for a writer that has other work to do while another connection
+     * writes: it takes the write lock only when the lock is free now, and otherwise writes
+     * nothing and answers a no-op, so the caller can keep what it holds and try again later.
+     * Inside an enclosing transaction it is the same savepoint, because the lock is held already.
+     *
+     * The lock is asked for once, with no busy wait, and the connection's busy timeout is back
+     * before the callback runs, so the statements of the transaction wait as every write does.
+     * SQLite gives a waiting writer no turn, so a caller that tries this again and again bounds
+     * what it holds and then waits with {@see runSavepoint()}.
+     *
+     * @template T
+     * @param callable(): Result<T> $operation
+     * @return Result<T>
+     */
+    public function runSavepointUnlessBusy(callable $operation, string $context): Result
+    {
+        if (!StaleReadSnapshot::connectionIsInAutocommit($this->db, $this->logger)) {
+            return $this->runNestedSavepoint($operation, $context);
+        }
+
+        $timeout = $this->db->querySingle('PRAGMA busy_timeout');
+        $this->db->busyTimeout(0);
+        $began = $this->db->exec('BEGIN IMMEDIATE');
+        $this->db->keepingLastError(fn(): bool => $this->db->busyTimeout(is_int($timeout) ? $timeout : SettingsRegistry::SQLITE_BUSY_TIMEOUT_MS));
+        if (!$began) {
+            $code = $this->db->lastErrorCode();
+            $message = $this->db->lastErrorMsg();
+            if (SqliteBusyRetry::isBusyOrLockedError($code, $message)) {
+                return Result::noOp($context . ' waits, because another connection is writing.', LogLevel::Debug)
+                    ->withCategory(LogCategory::forClass(self::class));
+            }
+
+            return Result::databaseFailure(sprintf('%s begin failed (%d): %s', $context, $code, $message));
+        }
+
+        try {
+            $result = $operation();
+        } catch (\Throwable $throwable) {
+            $this->rollBack();
+
+            return Result::databaseFailure($context . ' threw: ' . $throwable->getMessage());
+        }
+        if ($result->isFailure()) {
+            $this->rollBack();
+
+            return $result;
+        }
+        if ($this->db->exec('COMMIT') === false) {
+            $code = $this->db->lastErrorCode();
+            $message = $this->db->lastErrorMsg();
+            $this->rollBack();
+            if (SqliteBusyRetry::isBusyOrLockedError($code, $message)) {
+                return Result::noOp($context . ' waits, because its commit found the database busy.', LogLevel::Debug)
+                    ->withCategory(LogCategory::forClass(self::class));
+            }
+
+            return Result::databaseFailure(sprintf('%s commit failed (%d): %s', $context, $code, $message));
+        }
+
+        return $result;
     }
 
     /**

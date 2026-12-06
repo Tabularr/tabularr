@@ -33,6 +33,33 @@ final class UiNamesTest extends TestCase
         self::assertFalse($names->has('Main Order'));
     }
 
+    /**
+     * A button that shows an icon alone is named by an attribute, and when PHP prints into the same
+     * tag, the source reader sees the attribute only inside a cut tag and finds no name there. The
+     * names file lists such a button and a menu item from the views, so a page may mark both.
+     */
+    public function testAButtonOrAMenuItemTheNamesFileListsMayBeMarked(): void
+    {
+        $repository = $this->createTemporaryDirectory('ui-names');
+        mkdir($repository . '/src');
+        mkdir($repository . '/web/assets/js/app', 0o777, true);
+        file_put_contents($repository . '/src/view.php', <<<'PHP'
+            <button type="button" class="btn btn--icon" data-tooltip="Open the task log for this file"
+                    <?= $attributes ?>><i class="fa-solid fa-file-lines"></i></button>
+            PHP);
+
+        $bare  = UiNames::fromRepository($repository, new AppNames([]));
+        $names = UiNames::fromRepository($repository, AppNames::fromJson((string) json_encode([
+            AppNames::BUTTONS    => ['Open the task log for this file'],
+            AppNames::MENU_ITEMS => ['Copy Folder Path'],
+        ])));
+
+        self::assertFalse($bare->has('Open the task log for this file'), 'The source reader alone cannot see this name.');
+        self::assertTrue($names->has('Open the task log for this file'));
+        self::assertTrue($names->has('Copy Folder Path'));
+        self::assertFalse($names->has('Open the task log'));
+    }
+
     /** A script's `…` is the ellipsis a menu item ends with, which a page leaves out. */
     public function testAScriptsUnicodeEscapeIsReadAsItsCharacter(): void
     {

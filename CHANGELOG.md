@@ -196,6 +196,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — A scan reads MediaInfo faster while it reads the media servers.** A scan wrote each
+  file's MediaInfo in a transaction of its own, and each one waited while a media server step
+  wrote, with no new read started in the meantime. It now writes fifty files at once, or the files
+  read in one second when fewer, and while another step writes it keeps what it read and goes on
+  reading, up to 500 files. In a lab Scan & Update of 10,000 changed files beside Plex, Jellyfin, and Emby,
+  the MediaInfo step took 513 s rather than 796 s, and the time spent waiting to write fell from
+  481 s to 165 s.
 - **Tasks — The closing lines of the system tasks say what happened in plain words.** A run names
   the task and what it did, such as *Prune History and Logs found nothing to clean up.*,
   *Updated the statistics of the library Movies: 1,204 titles, 1,377 files.*, or *No Plex
@@ -1098,6 +1105,12 @@ All notable changes to this project are documented here. The format follows
   for the Windows version on every request, about a second a page on Windows under load, while a
   FrankenPHP worker asks once. A server now keeps each answer that holds for its later requests,
   and FrankenPHP checks what it did.
+- **Connections — Finish Media Server Reads no longer stops on a Jellyfin or Emby library whose
+  items share one sort name.** A walk asks for a larger page while the items at the end of a page
+  share one sort name, and a library of thousands of episodes with one sort name made pages of
+  tens of megabytes that ended the task at its memory limit, again on every run. A larger page now
+  stays under 8 MB as well as under 32 times the page size, and a page that would pass it is
+  counted as failed with a warning on the Events page, and the other libraries are still read.
 
 - **Library — Find Mixed Release Groups no longer takes an episode's title for its release group.**
   In a name in Sonarr's default format, such as `Show (2019) - S02E04 - Return [HDTV-1080p].mkv`,
@@ -1170,6 +1183,15 @@ All notable changes to this project are documented here. The format follows
   titles,** and a button the app fills in with a value, such as *Update to* and a version on
   Install Update's page, or a name the app builds as it runs, such as *Media managers*, now reads
   as the app draws it.
+
+- **Docs — The guides and the manual say the Media Table where they said the Media page,** which is
+  the name the app shows, such as on the Trash, Staged Files, Library Scan, and System Schedules
+  pages and in Your First Hour.
+
+- **Docs — The Trash page names the buttons of a row as the app shows them.** Its table said View and
+  Log, which the app never shows. It now names the play or preview button, *Delete This Copy*, and
+  *Open the task log for this file*, and the guides and the manual may name any button that the app
+  shows as an icon alone, by the name its tooltip gives it.
 
 - **Library — A title folder is never moved onto a folder or file that is already there.** Rename
   Title Folders to Match Media Manager and the Shorten the Title Folder option of Shorten Long Paths

@@ -127,17 +127,17 @@ A copy still in the trash has these buttons.
 
 | Button | Does |
 |---|---|
-| View | Plays or previews the copy as the Media page plays it, with its subtitles, and with its audio converted when the browser cannot play it |
+| The play button of a video or a sound file, or the preview button of a subtitle, text, or image file | Plays or previews the copy as the {page:MediaTable} plays it, with its subtitles, and with its audio converted when the browser cannot play it |
 | *Restore* | Puts it back, as below |
-| *Delete* | Deletes that copy for good, after asking |
-| Log | Opens the task log of the run that moved it, while the run's history lasts |
+| *Delete This Copy* | Deletes that copy for good, after asking |
+| *Open the task log for this file* | Opens the task log of the run that moved it, while the run's history lasts |
 
 | Under the date | Means |
 |---|---|
 | Blank | The copy is in the trash |
-| *Folder not reachable* | The drive or share that holds the copy didn't answer within 3 seconds, or a different drive now answers at its path. The copy is probably still there. Only *Delete* and *Log* are offered. |
+| *Folder not reachable* | The drive or share that holds the copy didn't answer within 3 seconds, or a different drive now answers at its path. The copy is probably still there. Only *Delete This Copy* and *Open the task log for this file* are offered. |
 | *Copy missing* | The copy the record points at is gone. Something outside Tabularr removed it. |
-| *Copy not found* | The copy isn't where Tabularr put it, and Tabularr has no record of which drive it went to, so a different drive may be answering at that path. Only *Delete* and *Log* are offered, and *Delete* offers to forget it. |
+| *Copy not found* | The copy isn't where Tabularr put it, and Tabularr has no record of which drive it went to, so a different drive may be answering at that path. Only *Delete This Copy* and *Open the task log for this file* are offered, and *Delete This Copy* offers to forget it. |
 | *Expired* | The trash retention deleted it |
 | *Deleted* | It was emptied from this page |
 | *Missing* | It was already gone when Tabularr came to delete it |

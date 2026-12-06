@@ -316,7 +316,7 @@ there. The snapshot itself is in the guest's temp directory and is made again on
 ## The timed speed run
 
 `tools/speed-run.php` times what a person waits on through a running Tabularr, where the table
-load benchmark times the table's repository in one process. It asks the Media page in Flat and
+load benchmark times the table's repository in one process. It asks the Media Table in Flat and
 Folder view, the first blocks of both views and the second block of the Folder view, the top bar's
 two parts, the Metadata Matches overview and its menu, the page of the first title the table lists,
 and a search, each six times by default. The first time of each is its cold time and the median of

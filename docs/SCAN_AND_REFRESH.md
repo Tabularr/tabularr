@@ -65,7 +65,7 @@ its job ID in each payload. [LIVE_ROW_UPDATES.md](LIVE_ROW_UPDATES.md) and
   the publisher batches the rest into `row.mutation` events of many files, which flush on an
   interval, or at once when a batch holds 5,000 files.
 - The walk announces the files it added every `SettingsRegistry::SCAN_WALK_ROW_ANNOUNCE_FILES`,
-  2,000, as one event while it still walks, so an open Media page fills in steps during a first
+  2,000, as one event while it still walks, so an open Media Table fills in steps during a first
   scan rather than when the walk ends.
 - A pass announces the rows whose stored values changed, and none it only read again.
 

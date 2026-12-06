@@ -30,7 +30,7 @@ Notices above the list say:
 
 - when a path can't be opened right now, with *Show the Paths* and *Check Again*
 - when an upgrade left a refresh to run, with buttons to run it or dismiss it
-- which libraries have not started their first scan yet, which the Media page shows too. Changes in those libraries start no scan, and a scheduled scan leaves them out until the first scan has started. *Start First Scan* starts a {task:bb3ab062} of them.
+- which libraries have not started their first scan yet, which the {page:MediaTable} shows too. Changes in those libraries start no scan, and a scheduled scan leaves them out until the first scan has started. *Start First Scan* starts a {task:bb3ab062} of them.
 - as a warning, which libraries started their first scan and stopped before it had read every folder, because Tabularr was restarted or the scan failed or was canceled. *Start First Scan Again* scans those libraries again.
 
 While {setting:scan.read_mediainfo} on {page:Settings.Scanning} is off, a notice says that library scans leave MediaInfo out and how many files wait for it, and the count follows the scans and the runs that read the files. Its *Read Missing MediaInfo* button starts {task:a3596770}, which reads them, and *Scanning Settings* opens the setting. The notice goes away when the setting is on again and the page is opened again.

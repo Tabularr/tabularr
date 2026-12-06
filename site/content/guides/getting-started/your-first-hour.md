@@ -160,7 +160,7 @@ A path mapping is two names for one folder: the name an app uses and the name th
 
 <!-- /fold -->
 
-For a folder no app knows, choose the *Add Library* button under the list. Its dialog asks for the library's name, the kind of media in it, such as *Series*, *Movies*, *Music*, or *Other*, and its folder, and then lists the library, checked, under *Added by You* with the number of files the folder holds. *Default View* is the view the Media page opens the library in, and choosing the kind of media chooses it for you. Saving the step creates each library that is still checked. A library added this way is linked to no app, so link it to Sonarr, Radarr, Lidarr, or a media server later with its path's *Edit* button on {page:Settings.Libraries}, where *Add Path* also gives a library more folders. [Add a library](../your-library/add-a-library.md) walks through that page.
+For a folder no app knows, choose the *Add Library* button under the list. Its dialog asks for the library's name, the kind of media in it, such as *Series*, *Movies*, *Music*, or *Other*, and its folder, and then lists the library, checked, under *Added by You* with the number of files the folder holds. *Default View* is the view the {page:MediaTable} opens the library in, and choosing the kind of media chooses it for you. Saving the step creates each library that is still checked. A library added this way is linked to no app, so link it to Sonarr, Radarr, Lidarr, or a media server later with its path's *Edit* button on {page:Settings.Libraries}, where *Add Path* also gives a library more folders. [Add a library](../your-library/add-a-library.md) walks through that page.
 
 ![The Add Library Path dialog](shot:add-path "Add Library Path. Click any screenshot to enlarge it."){.narrow}
 
@@ -227,7 +227,7 @@ Counting the files on disk means opening every folder, and over a network share 
 
 <!-- /fold -->
 
-*Start Scan* starts a *Library Scan* of the new libraries, and you can keep using Tabularr while it runs. Files show up in the media table folder by folder. Their tracks and languages fill in next, while your apps send posters, and the titles and years arrive by the end. *Later* starts nothing, and the new libraries wait until you press *Start First Scan*. Until then no scheduled scan reads them and a change in them starts no scan, so you can change their settings first, such as turning on NFO files. The Media page and the *Libraries* page in *Settings* show a notice with the *Start First Scan* button for when you are ready.
+*Start Scan* starts a *Library Scan* of the new libraries, and you can keep using Tabularr while it runs. Files show up in the {page:MediaTable} folder by folder. Their tracks and languages fill in next, while your apps send posters, and the titles and years arrive by the end. *Later* starts nothing, and the new libraries wait until you press *Start First Scan*. Until then no scheduled scan reads them and a change in them starts no scan, so you can change their settings first, such as turning on NFO files. The {page:MediaTable} and the *Libraries* page in *Settings* show a notice with the *Start First Scan* button for when you are ready.
 
 The first scan reads every file. Later scans read only the files that are new or changed.
 

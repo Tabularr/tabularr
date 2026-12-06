@@ -25,6 +25,26 @@ slots of the reads that ended before it hands their answers over, because writin
 wait while an enrichment lane of the same scan holds the database's writer, and the slots stood
 empty for that wait when the answers were written first.
 
+The service writes the answers of a run together, in one transaction for
+`SettingsRegistry::MEDIAINFO_WRITE_BATCH_FILES`, 50, files, or for the files read in
+`SettingsRegistry::MEDIAINFO_WRITE_BATCH_SECONDS`, one second, whichever comes first, because
+each transaction waits for the write lock while a scan's media server steps write beside it, and a
+transaction for each file waited once for each file. Each file is written in a savepoint of its
+own, so a file the database refuses fails alone and the others are stored. The pool calls the
+service after each pass of its loop, so a held answer is written within about a second even while
+no read ends. A caller hears that a file was read only once its row is committed, so the scan
+bar's MediaInfo count moves when the files are in the database.
+
+A write that finds another connection writing does not wait for it. It keeps its answers, the
+reads go on, and the next pass tries again, through
+`SqliteTransactionRunner::runSavepointUnlessBusy()`. Past
+`SettingsRegistry::MEDIAINFO_WRITE_HELD_MOST_FILES`, 500, answers held, and at the end of a run,
+the write waits for the lock as every write does, because SQLite gives a writer that does not
+wait no turn, and a steady run of lane writes could otherwise hold the answers back for the
+whole scan. A process killed while it holds answers loses them and writes none of them, and the
+next scan reads those files again, because a changed file gets a new row that has no MediaInfo
+until its answer is written.
+
 The service checks the size and the modified time of its files as the pool asks for them, and
 hands the pool the stale ones. The pool asks for `SettingsRegistry::MEDIAINFO_STAT_TOP_UP_FILES`,
 4, at a time while its reads run, until a batch of `SettingsRegistry::MEDIAINFO_STAT_ASK_BATCH`,

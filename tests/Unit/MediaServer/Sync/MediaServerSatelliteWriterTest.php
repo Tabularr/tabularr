@@ -1415,6 +1415,77 @@ final class MediaServerSatelliteWriterTest extends TestCase
     }
 
     /**
+     * A page grown for a run of tied items is bounded by its bytes as well as its items, so a run
+     * of large items fails its page with a warning before the page outgrows a worker's memory. A
+     * Jellyfin stand-in that gave 17,202 episodes one sort name grew its page to 8,000 items, about
+     * 18 MB, and asked for 16,000, and Finish Media Server Reads died at its memory limit.
+     */
+    public function testAGrownPageIsBoundedByItsBytesAsWellAsItsItems(): void
+    {
+        $itemBytes = 100_000;
+        $listing = array_map(static fn(int $n): array => ['Id' => 'i' . $n, 'SortName' => 'Intro'], range(0, 299));
+        $logger = new \Tests\Support\Logging\SpyLogger();
+        $stats = new MediaServerSyncStats();
+        $largest = 0;
+
+        $this->writer(logger: $logger)->eachPage(
+            $stats,
+            10,
+            static function (int $start, int $limit) use ($listing, $itemBytes, &$largest): Result {
+                $largest = max($largest, $limit);
+                $page = self::tiedPage($listing, $start, $limit)->getValue();
+
+                return Result::successWithArray($page + ['bytes' => count($page['items']) * $itemBytes]);
+            },
+            static function (array $item): void {},
+            false,
+            itemKey: self::itemKey(...),
+            tieKey: self::tieKey(...),
+        );
+
+        self::assertLessThanOrEqual(SettingsRegistry::MEDIASERVER_TIED_PAGE_MAX_BYTES, $largest * $itemBytes, 'No page of more bytes than a page may hold is asked for.');
+        self::assertSame([1, 0], [$stats->getPagesFailed(), $stats->getListingsMoved()]);
+        self::assertCount(1, array_filter(
+            $logger->messagesAt(\App\Core\Models\LogLevel::Warning),
+            static fn(string $line): bool => str_contains($line, 'share one sort key'),
+        ));
+    }
+
+    /**
+     * The byte bound weighs only a page grown for a run of tied items, so a walk whose sort keys
+     * rarely repeat, as a real Jellyfin's and Emby's do, reads pages of any size as before, and the
+     * items it stores are the same.
+     */
+    public function testAPageThatDoesNotGrowIsReadWhateverItsBytes(): void
+    {
+        $listing = array_map(static fn(int $n): array => ['Id' => 'i' . $n, 'SortName' => 'Title ' . intdiv($n, 3)], range(0, 299));
+        $stats = new MediaServerSyncStats();
+        $largest = 0;
+        $read = [];
+
+        $this->writer()->eachPage(
+            $stats,
+            10,
+            static function (int $start, int $limit) use ($listing, &$largest): Result {
+                $largest = max($largest, $limit);
+                $page = self::tiedPage($listing, $start, $limit)->getValue();
+
+                return Result::successWithArray($page + ['bytes' => SettingsRegistry::MEDIASERVER_TIED_PAGE_MAX_BYTES * 4]);
+            },
+            static function (array $item) use (&$read): void {
+                $read[] = $item;
+            },
+            false,
+            itemKey: self::itemKey(...),
+            tieKey: self::tieKey(...),
+        );
+
+        self::assertSame([0, 0], [$stats->getPagesFailed(), $stats->getListingsMoved()]);
+        self::assertSame(300, count(array_unique(array_map(self::itemKey(...), $read))), 'Every item is read.');
+        self::assertLessThanOrEqual(11, $largest, 'No page grows past the page and the item before the run.');
+    }
+
+    /**
      * A listing that sends no total is read on until a page holds fewer items than asked, and the
      * run counts as partial, so the sweep that follows deletes nothing.
      */

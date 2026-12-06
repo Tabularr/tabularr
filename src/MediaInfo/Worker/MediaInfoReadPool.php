@@ -202,7 +202,12 @@ final class MediaInfoReadPool
      * @param array<int, array<string, mixed>> $workItems Each with `mediaFileId`, `filePath`, `sourceSize` and `sourceMtime`.
      * @param (callable(list<array<string, mixed>>, int): void)|null $onPayloads
      * @param (callable(int): array<int, array<string, mixed>>)|null $moreWorkItems
+     * `$onPass` is called once on each pass of the loop while reads run, after the payloads are
+     * handed over, so a caller that holds what it was handed can write it on time while no read
+     * ends.
+     *
      * @param (\Closure(string): void)|null $onQuiet
+     * @param (\Closure(): void)|null $onPass
      * @return Result<int> The number of payloads handed over.
      */
     public function run(
@@ -214,10 +219,11 @@ final class MediaInfoReadPool
         ?\Closure $onQuiet = null,
         ?MediaInfoReadPace $pace = null,
         ?MediaInfoParseSpeed $parseSpeed = null,
+        ?\Closure $onPass = null,
     ): Result {
         $this->runSpeed = $parseSpeed;
         try {
-            return $this->runAt($workItems, $concurrency, $onPayloads, $moreWorkItems, $hold, $onQuiet, $pace);
+            return $this->runAt($workItems, $concurrency, $onPayloads, $moreWorkItems, $hold, $onQuiet, $pace, $onPass);
         } finally {
             $this->runSpeed = null;
         }
@@ -230,6 +236,7 @@ final class MediaInfoReadPool
      * @param (callable(list<array<string, mixed>>, int): void)|null $onPayloads
      * @param (callable(int): array<int, array<string, mixed>>)|null $moreWorkItems
      * @param (\Closure(string): void)|null $onQuiet
+     * @param (\Closure(): void)|null $onPass
      * @return Result<int>
      */
     private function runAt(
@@ -240,6 +247,7 @@ final class MediaInfoReadPool
         ?WorkHold $hold,
         ?\Closure $onQuiet,
         ?MediaInfoReadPace $pace,
+        ?\Closure $onPass,
     ): Result {
         $startedAt = $this->monotonicClock->now();
         AbandonedChildren::reap();
@@ -347,6 +355,9 @@ final class MediaInfoReadPool
                 $this->runningReads = $reads;
                 $this->deliver($payloads, $onPayloads, count($reads), $handedOver);
                 $payloads = [];
+                if ($onPass !== null) {
+                    $onPass();
+                }
 
                 // While the reads run, the next files are checked a few at a time until a batch
                 // waits, so a read that ends finds the next file checked. Each question holds

@@ -141,14 +141,14 @@ under the preset and the saved content of the style presets that are on, so a st
 
 | Kind | What is counted | What is drawn |
 |---|---|---|
-| Filter | The files its rules find, which pass the import's checks first | The first hundred it finds, under the file name and the fields the rules read, with the style presets the Media page has on |
+| Filter | The files its rules find, which pass the import's checks first | The first hundred it finds, under the file name and the fields the rules read, with the style presets the Media Table has on |
 | Style | The files at least one of its styles marks, from `StyleMatchRules`, counted up to 1,000 | Under 1,000, the first hundred it marks; past it, the first hundred files of the library with its styles on them; both under the file name and the six columns the most styles mark |
-| Column | Every file | The first hundred files, under its own columns at their own widths, whatever its first column is, with the style presets the Media page has on |
+| Column | Every file | The first hundred files, under its own columns at their own widths, whatever its first column is, with the style presets the Media Table has on |
 
 A style's count stops one file past `LibraryPresetPreview::MARKED_CAP`, and *Preview* then says that more than 1,000 files meet
 its conditions. A style with hundreds of conditions costs milliseconds a file, and most files meet one of them, so the whole
 count of a large library took 20 s and more, while the library's first hundred files with the style on them take what the
-Media page's first page takes. The library's total, which every drawing counts first, is a shared count that the writes of the
+Media Table's first page takes. The library's total, which every drawing counts first, is a shared count that the writes of the
 library bring up to date, as the top bar's counts are, so a drawing reads it rather than counting every file, which took 120 to
 131 ms each time on a library of 1,072,115 files.
 
@@ -171,16 +171,16 @@ so a style under the cap draws its first hundred from them and tests no conditio
 V290 made, which lead with the service on a media server's tables.
 
 The page sends the IDs of the style presets it has on as `style_preset_ids`, as its Styles menu does, and a column or filter
-preset is drawn with them through `ActiveStylePresets`, the same choice the Media page makes, so *Preview* shows each value as
+preset is drawn with them through `ActiveStylePresets`, the same choice the Media Table makes, so *Preview* shows each value as
 that person's table would. A drawing is held for each set of style presets, so turning a style on or off draws it again.
 
-The drawing reads the rollups of titles and volumes that the Media page keeps on the worker's connection, and a filter's rules
+The drawing reads the rollups of titles and volumes that the Media Table keeps on the worker's connection, and a filter's rules
 read the filter sets it keeps, through `MediaTableRepository::inFolderRequest()`, so a filter that compares a file with the
-other files of its title, such as Duplicate Files, reads them once for the Media page and *Preview* together. A style's
+other files of its title, such as Duplicate Files, reads them once for the Media Table and *Preview* together. A style's
 conditions read the rollups alone, because a set for each of hundreds of conditions would cost more than it saves.
 
 The table takes the widths of its `<col>` elements through the table's `media-table--col-widths` variant, so a long value ends in
-an ellipsis, as on the Media page, and the frame scrolls sideways when the columns are wider than it.
+an ellipsis, as in the Media Table, and the frame scrolls sideways when the columns are wider than it.
 
 `LibraryDrawTurn` lets one drawing run at a time on the server, because a big preset holds one of the server's few workers for
 seconds, and it drops a drawing nobody waits for, so no worker draws for a page that moved on.
