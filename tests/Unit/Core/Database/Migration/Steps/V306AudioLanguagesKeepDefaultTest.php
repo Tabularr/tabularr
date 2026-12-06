@@ -68,6 +68,23 @@ final class V306AudioLanguagesKeepDefaultTest extends LibraryMutationDatabaseTes
         );
     }
 
+    /**
+     * A row the step does not change keeps every byte, as a person who edited it by hand wrote it,
+     * because the step reads the row only to find the old default and writes only a row that held it.
+     */
+    public function testARowTheStepLeavesKeepsEveryByte(): void
+    {
+        $task = self::TASK;
+        $handEdited = '{"languages_to_keep": ["de", "und"], "x": 1.0, "name": "caf\u00e9"}';
+        $this->exec("INSERT INTO task_presets (id, preset_name, task_key, options_json, uid) VALUES (1, 'By hand', '{$task}', '" . $handEdited . "', 'a')");
+        $this->exec("INSERT INTO jobs (id, task_key, status, options_json) VALUES (1, '{$task}', 'queued', '" . $handEdited . "')");
+
+        $this->applyTwice();
+
+        self::assertSame($handEdited, $this->rows('SELECT options_json FROM task_presets')[0]['options_json']);
+        self::assertSame($handEdited, $this->rows('SELECT options_json FROM jobs')[0]['options_json']);
+    }
+
     /** The step's new list is the task's own default, so the step moves a stored list to what a new run takes. */
     public function testTheStepsNewDefaultIsTheTasks(): void
     {

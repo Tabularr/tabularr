@@ -458,6 +458,36 @@ final class SupportExportSanitizerTest extends TestCase
     }
 
     /**
+     * Two stored secrets alike, a token that starts another token and the same value kept as a
+     * second token's start and repeated in a message, leave no part of either in the export, because
+     * the longer value is replaced whole before the shorter one could cut it in two.
+     */
+    public function testTwoTokensAlikeLeaveNoPartOfEitherInTheFile(): void
+    {
+        $dir = $this->tempDir();
+        $library = $this->createMainDatabase($dir);
+        $db = $library->getDb();
+        (new CurrentSchema($library, new SchemaDdlOperations($library, self::createStub(LoggerInterface::class))))->create();
+        $short = 'tok9f3a1c77d2e4';
+        $long = $short . 'b58e0aa1';
+        $db->exec("INSERT INTO api_tokens (id, label, token) VALUES (1, 'Short', '{$short}'), (2, 'Long', '{$long}')");
+        $db->exec("INSERT INTO script_tasks (file_name, probe_error) VALUES ('a.sh', 'Refused {$long} and then {$short}; also {$short}{$short}.')");
+        $db->close();
+        $path = $dir . '/' . MainDatabase::DEFAULT_FILE_NAME;
+
+        $result = (new SupportExportSanitizer(self::createStub(LoggerInterface::class), new AddressRedactor()))->apply($path);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $db = new SqliteConnection($path, SQLITE3_OPEN_READONLY);
+        self::assertSame(['redacted-1', 'redacted-2'], [$db->querySingle('SELECT token FROM api_tokens WHERE id = 1'), $db->querySingle('SELECT token FROM api_tokens WHERE id = 2')]);
+        self::assertSame('Refused [redacted] and then [redacted]; also [redacted][redacted].', $db->querySingle('SELECT probe_error FROM script_tasks'));
+        $db->close();
+        $raw = (string) file_get_contents($path);
+        self::assertStringNotContainsString($short, $raw, 'No part of the shorter token stays in the file.');
+        self::assertStringNotContainsString('b58e0aa1', $raw, 'No tail of the longer token stays in the file.');
+    }
+
+    /**
      * Clearing a value does not necessarily overwrite the bytes that held it: a large one
      * lives in overflow pages, and NULLing it frees those pages with the content intact.
      * `PRAGMA secure_delete=ON` is what makes SQLite zero them instead.

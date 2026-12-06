@@ -242,7 +242,8 @@ final class V302ShortenLongPaths implements MigrationStep
                 continue;
             }
             $next = self::options(self::TASK_KEY, $decoded);
-            $encoded = $next === [] ? '{}' : Json::encodeStored($next);
+            // A row the step leaves as it was keeps its own bytes, as a person may have written them by hand.
+            $encoded = $next === $decoded ? null : ($next === [] ? '{}' : Json::encodeStored($next));
             if ($encoded === null || $encoded === $stored) {
                 continue;
             }

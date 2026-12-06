@@ -42,12 +42,27 @@ final class LibraryPathAffinitySql
             INNER JOIN libraries l ON l.id = lp.library_id
             WHERE lp.deleted_at IS NULL
               AND l.deleted_at IS NULL
-              AND ( {$fileColumn} = lp.path COLLATE NOCASE
-                 OR {$fileColumn} = rtrim(lp.path, '/') || '/' COLLATE NOCASE
-                 OR {$fileColumn} LIKE rtrim(lp.path, '/') || '/%' COLLATE NOCASE )
+              AND " . self::pathLiesIn($fileColumn) . "
             ORDER BY length(lp.path) DESC
             LIMIT 1
         )";
+    }
+
+    /**
+     * Whether `$pathExpression` is the library path `lp.path` or lies under it, with ASCII letters
+     * compared without regard to case, as a parenthesized condition.
+     *
+     * The path is compared with the folder's own characters rather than by `LIKE`, because `LIKE`
+     * reads an `_` or a `%` in the folder's name as a wildcard, so a library folder named
+     * `TV_Shows` would also hold the files of `TV Shows` beside it, and with the two of one length
+     * either library could be named for both, which a purge of one would then take. The second
+     * comparison is the folder followed by a slash at the start of the path, so `/media/movies2`
+     * never lies under `/media/movies`.
+     */
+    public static function pathLiesIn(string $pathExpression): string
+    {
+        return "( {$pathExpression} = lp.path COLLATE NOCASE
+                 OR substr({$pathExpression}, 1, length(rtrim(lp.path, '/')) + 1) = rtrim(lp.path, '/') || '/' COLLATE NOCASE )";
     }
 
     /**

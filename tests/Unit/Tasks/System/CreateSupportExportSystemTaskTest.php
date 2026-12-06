@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\System;
 
 use App\Backup\SupportExport\SupportExportService;
 use App\Core\Models\LogLevel;
+use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Models\ResultSubtype;
 use App\Core\Utils\ByteFormatter;
@@ -71,13 +72,47 @@ final class CreateSupportExportSystemTaskTest extends TestCase
         $result = $this->task(Result::fileSystemFailure('Export directory is full.'), $logger)->execute($this->context(), $this->reporter($events));
         self::assertSame([false, ResultSubtype::RuntimeFailure, 'CreateSupportExportSystemTask', 'Export directory is full.', [
             ['running', 20, 'Copying the database and removing credentials.', null, 'info'],
-            ['failed', 100, 'Support export failed: Export directory is full.', null, 'error'],
+            ['failed', 100, "The support export failed, because Tabularr could not use a folder or a file it needs, so it wrote no new file. The run's Run Info names it.", null, 'error'],
         ], ['Export directory is full.']], [
             $result->isSuccess(), $result->getSubtype(), $result->getCategory(), $result->getMessage(), $events, $logger->messagesAt(LogLevel::Error),
         ]);
     }
 
-    /** @param Result<array<string, mixed>|null> $export */
+    /** @return iterable<string, array{Result<mixed>, string}> */
+    public static function failures(): iterable
+    {
+        yield 'a full disk' => [
+            Result::databaseFailure('Failed to sanitize the export copy: database or disk is full'),
+            'The support export failed, because a disk was full, so it wrote no new file. Free some space, then run Export Support Database again.',
+        ];
+        yield 'a folder' => [
+            Result::fileSystemFailure('Failed to create the support export folder: /data/support'),
+            "The support export failed, because Tabularr could not use a folder or a file it needs, so it wrote no new file. The run's Run Info names it.",
+        ];
+        yield 'the copy' => [
+            Result::databaseFailure('Failed to sanitize the export copy: UNIQUE constraint failed'),
+            "The support export failed, so it wrote no new file. The run's Run Info says why.",
+        ];
+    }
+
+    /**
+     * The failed line, which the Support section of the Logs page and the task monitor show, says in
+     * Tabularr's words what failed and what a person can do, and the system's own message stays in
+     * the run's error, which Run Info shows, and in the log.
+     *
+     * @param Result<mixed> $failure
+     */
+    #[DataProvider('failures')]
+    public function testAFailedExportSaysWhatFailedInTabularrsWords(Result $failure, string $line): void
+    {
+        $events = [];
+        $result = $this->task($failure)->execute($this->context(), $this->reporter($events));
+
+        self::assertSame([false, ReaderMessage::of($failure)], [$result->isSuccess(), $result->getMessage()]);
+        self::assertSame(['failed', 100, $line, null, 'error'], end($events));
+    }
+
+    /** @param Result<mixed> $export */
     private function task(Result $export, ?SpyLogger $logger = null): CreateSupportExportSystemTask
     {
         $logger ??= new SpyLogger();

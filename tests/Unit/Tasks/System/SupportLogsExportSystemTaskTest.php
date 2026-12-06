@@ -109,7 +109,7 @@ final class SupportLogsExportSystemTaskTest extends TestCase
 
         self::assertTrue($result->isRuntimeFailure());
         self::assertSame([$reason, 'SupportLogsExportSystemTask'], [$result->getMessage(), $result->getCategory()]);
-        self::assertSame(['failed', 100, 'Support log export failed: ' . $reason, null, 'error'], end($events));
+        self::assertSame(['failed', 100, "The support log export failed, because Tabularr could not use a folder or a file it needs, so it wrote no new file. The run's Run Info names it.", null, 'error'], end($events), "The line says in Tabularr's words what failed, and the reason stays in the run's error.");
         self::assertSame('blocking fixture', file_get_contents($directory));
         self::assertSame([[E_WARNING, 'mkdir(): File exists']], $warnings);
     }

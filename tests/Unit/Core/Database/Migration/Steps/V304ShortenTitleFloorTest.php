@@ -70,6 +70,21 @@ final class V304ShortenTitleFloorTest extends LibraryMutationDatabaseTest
         self::assertSame([['preset_id' => 1]], $this->rows('SELECT preset_id FROM trigger_task_presets'), 'the trigger runs the preset that now holds 12');
     }
 
+    /**
+     * A row the step does not change keeps every byte, as a person who edited it by hand wrote it,
+     * because the step writes only a row whose options it changes.
+     */
+    public function testARowTheStepLeavesKeepsEveryByte(): void
+    {
+        $task = self::TASK;
+        $handEdited = '{"fewest_title_characters": 15, "x": 1.0, "name": "caf\u00e9"}';
+        $this->exec("INSERT INTO task_presets (id, preset_name, task_key, options_json, uid) VALUES (1, 'By hand', '{$task}', '" . $handEdited . "', 'a')");
+
+        $this->applyTwice();
+
+        self::assertSame($handEdited, $this->rows('SELECT options_json FROM task_presets')[0]['options_json']);
+    }
+
     /** The step's numbers are the task's own defaults, so the step moves a stored value to what a new run takes. */
     public function testTheStepsDefaultsAreTheTasks(): void
     {

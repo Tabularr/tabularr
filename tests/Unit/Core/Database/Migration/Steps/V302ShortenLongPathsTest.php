@@ -116,6 +116,21 @@ final class V302ShortenLongPathsTest extends LibraryMutationDatabaseTest
     }
 
     /** The new label is the task's label now, and an imported file's word counts are dropped for that task alone. */
+    /**
+     * A row the step does not change keeps every byte, as a person who edited it by hand wrote it,
+     * because the step writes only a row whose options it changes.
+     */
+    public function testARowTheStepLeavesKeepsEveryByte(): void
+    {
+        $task = self::TASK;
+        $handEdited = '{"nested": {"fewest_title_words": 3}, "x": 1.0, "name": "caf\u00e9"}';
+        $this->exec("INSERT INTO task_presets (id, preset_name, task_key, options_json, uid) VALUES (1, 'By hand', '{$task}', '" . $handEdited . "', 'a')");
+
+        $this->applyTwice();
+
+        self::assertSame($handEdited, $this->rows('SELECT options_json FROM task_presets')[0]['options_json']);
+    }
+
     public function testTheNewLabelIsTheTasksLabel(): void
     {
         foreach (V302ShortenLongPaths::LABELS as $key => [, $new]) {
