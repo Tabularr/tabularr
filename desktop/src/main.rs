@@ -440,6 +440,7 @@ fn main() {
             set_shell_settings,
             title_bar_for_page,
             new_window,
+            open_in_browser,
             start_server,
             enter_claim_code,
             close_this_window,
@@ -2023,17 +2024,18 @@ fn build_window(
                 .filter(|shell| shell.is_a_left_origin(&url))
                 .and_then(|shell| on_port(&url, shell.endpoint.port()))
                 .unwrap_or(url);
-            if is_this_machines_app(&url, port) {
-                let handle = new_window_handle.clone();
-                std::thread::spawn(move || {
-                    let _ = handle.clone().run_on_main_thread(move || {
-                        if let Err(error) = open_window_at(&handle, Some(url)) {
-                            eprintln!("[shell] a link could not be opened in a window: {error}");
-                        }
+            match link_target(&url, port) {
+                LinkTarget::AppWindow => {
+                    let handle = new_window_handle.clone();
+                    std::thread::spawn(move || {
+                        let _ = handle.clone().run_on_main_thread(move || {
+                            if let Err(error) = open_window_at(&handle, Some(url)) {
+                                eprintln!("[shell] a link could not be opened in a window: {error}");
+                            }
+                        });
                     });
-                });
-            } else {
-                commands::open_external(&url);
+                }
+                LinkTarget::Browser => commands::open_external(&url),
             }
 
             // It is denied either way, because the popup WebView2 offers is a chromeless
@@ -3140,6 +3142,56 @@ fn new_window(app: tauri::AppHandle) -> Result<String, String> {
         .map_err(|_| "the event loop ended before the window was opened".to_string())?
 }
 
+/// Where a link that opens a new window goes: a page of this machine's app opens in another
+/// window of the app, and every other page opens in the person's own browser.
+#[derive(Debug, PartialEq, Eq)]
+enum LinkTarget {
+    AppWindow,
+    Browser,
+}
+
+/// The one reading of "is this us" that both `on_new_window` and `open_in_browser` go by, so a
+/// link and the sign-in command can never disagree about the same address.
+fn link_target(url: &tauri::Url, port: Option<u16>) -> LinkTarget {
+    if is_this_machines_app(url, port) {
+        LinkTarget::AppWindow
+    } else {
+        LinkTarget::Browser
+    }
+}
+
+/// Opens a page of another site in the person's own browser, as a link to it does.
+///
+/// A sign-in on another site that comes back to Tabularr, such as Sign In with Plex, learns the
+/// address of its page from the Server after the click. A link or `window.open()` reaches
+/// `on_new_window`, but the macOS and Linux webviews open no window that a page asks for once it
+/// waited on the Server, so the page asks the shell instead. The address goes through the same
+/// predicate and the same opener as a link, by [`browser_target`].
+#[tauri::command]
+fn open_in_browser(shell: tauri::State<'_, Arc<Shell>>, url: String) -> Result<(), String> {
+    let url = browser_target(&url, Some(shell.endpoint.port()))?;
+    commands::open_external(&url);
+
+    Ok(())
+}
+
+/// The address `open_in_browser` hands to the person's browser: a web page of another site.
+///
+/// A page of this machine's app is refused, because it belongs in a window of the app, as
+/// `on_new_window` opens it. Every scheme but `http` and `https` is refused, because the OS
+/// opener would hand it to whatever program registered it.
+fn browser_target(url: &str, port: Option<u16>) -> Result<tauri::Url, String> {
+    let url = tauri::Url::parse(url.trim()).map_err(|_| "The address is not a web address.".to_string())?;
+    if !matches!(url.scheme(), "http" | "https") {
+        return Err(format!("An address with the scheme {}: is not opened in the browser.", url.scheme()));
+    }
+    if link_target(&url, port) == LinkTarget::AppWindow {
+        return Err("A page of Tabularr opens in a Tabularr window, not in the browser.".into());
+    }
+
+    Ok(url)
+}
+
 /// What Settings then Desktop shows: the stored knobs, plus what this machine and this window
 /// are.
 ///
@@ -3870,6 +3922,28 @@ To update it, run this command in Terminal, and then choose Start Server:
         assert!(StopQuestion::open().is_none(), "a second question opened beside the first");
         drop(first);
         assert!(StopQuestion::open().is_some(), "the question did not open again after it closed");
+    }
+
+    /// A sign-in page of another site opens in the browser, and nothing else does: no page of
+    /// this app, which belongs in its window, and no scheme the OS opener would hand to another
+    /// program.
+    #[test]
+    fn only_a_web_page_of_another_site_opens_in_the_browser() {
+        let port = Some(7676);
+        let url = browser_target("https://app.plex.tv/auth#?clientID=abc&code=xyz", port).expect("a sign-in page opens");
+        assert_eq!(url.host_str(), Some("app.plex.tv"));
+        assert!(browser_target("http://192.0.2.10:8096/web/", port).is_ok(), "a server on the LAN opens");
+
+        for refused in [
+            "http://127.0.0.1:7676/settings/connections",
+            "ms-settings:privacy",
+            "file:///C:/Windows/System32/calc.exe",
+            "mailto:someone@example.com",
+            "javascript:alert(1)",
+            "not a web address",
+        ] {
+            assert!(browser_target(refused, port).is_err(), "{refused} must not open in the browser");
+        }
     }
 
     /// The predicate both link guards read. It decides two things: whether a navigation is

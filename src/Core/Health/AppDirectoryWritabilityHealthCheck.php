@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Core\Files\AppDirectories;
 use App\Core\Files\DirectoryWriteProbe;
 use App\Core\Files\DirectoryWriteProbeRepository;
+use App\Core\Files\FolderWriteAdvice;
 use App\Core\Files\ProcessOwner;
 use App\Core\Files\WriteProbeKind;
 use App\Core\Files\WriteProbeStatus;
@@ -186,17 +187,17 @@ final class AppDirectoryWritabilityHealthCheck implements HealthCheck
                 // The detail is the operating system's own reason, and it is what separates
                 // a wrong owner from a read-only mount from a container that is not in the
                 // group. Ownership and permissions are named rather than diagnosed, because
-                // the app cannot tell those apart from this side and the fix is in one place.
+                // the app cannot tell those apart from this side and the fix is in one place. A
+                // full disk is the exception, whose reason says so and whose fix is room.
                 message    : $this->serviceMessage($label, $path, $record->detail, $effect) ?? sprintf(
-                    '%s %s %s%s. In a container, Tabularr also needs to be a'
-                    . ' member of the group that owns the folder. Restart Tabularr once it is'
-                    . ' fixed, because this is measured at startup.',
+                    '%s %s %s%s.%s Restart Tabularr once it is fixed, because this is measured at startup.',
                     self::refusal($path, $record->detail),
                     $effect,
                     $refusesDelete
                         ? 'Give the account Tabularr runs as permission to delete files there'
-                        : 'Check ownership and permissions on it',
+                        : FolderWriteAdvice::forDetail($record->detail),
                     self::MOVES[$label] ?? ', or point the setting at a folder this installation can write',
+                    FolderWriteAdvice::saysNoRoom($record->detail) ? '' : ' In a container, Tabularr also needs to be a member of the group that owns the folder.',
                 ),
                 actionUrl  : $copy['url'],
                 actionLabel: $copy['action'],

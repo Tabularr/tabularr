@@ -53,9 +53,15 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
 
     /**
      * Removing a tag a person may have set by hand is the riskier choice, so a title keeps every
-     * listed group tag it carries unless the run asks for the extra ones to go.
+     * listed tag it carries unless the run asks for the extra ones to go.
      */
     public const bool DEFAULT_REMOVE_DUPLICATES = false;
+
+    /** The option of Add Release Group Tags that removes all but the first listed group tag. */
+    public const string REMOVE_DUPLICATE_GROUPS = 'remove_duplicate_release_group_tags';
+
+    /** The option of Add Streaming Service Tags that removes all but the first listed service tag. */
+    public const string REMOVE_DUPLICATE_SERVICES = 'remove_duplicate_streaming_service_tags';
 
     #[SkipReason(when: 'No Sonarr or Radarr connection has a root folder over the file\'s path.', blocked: true)]
     private const string NO_MEDIA_MANAGER = 'No media manager covers this title';
@@ -127,12 +133,12 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
             }
         }
 
-        // Deduplicate the release-group tags. When more than one is already on the title,
-        // the first one found is kept and the rest are removed. This is a repair step for
-        // tags applied by hand or by a defect, and it does nothing under normal operation.
+        // Deduplicate the task's own tags. When more than one listed tag is already on the
+        // title, the one listed first is kept and the rest are removed. This is a repair step
+        // for tags applied by hand or by a defect, and it does nothing under normal operation.
         $removedTags = [];
-        if ($this->tagsReleaseGroups() && $this->optionEnabled('remove_duplicate_release_group_tags', self::DEFAULT_REMOVE_DUPLICATES)) {
-            $currentTags = $this->deduplicateReleaseGroupTags($filePath, $currentTags, $removedTags);
+        if ($this->optionEnabled($this->tagsReleaseGroups() ? self::REMOVE_DUPLICATE_GROUPS : self::REMOVE_DUPLICATE_SERVICES, self::DEFAULT_REMOVE_DUPLICATES)) {
+            $currentTags = $this->deduplicateTags($currentTags, $removedTags);
         }
 
         $releaseGroup = $this->tagsReleaseGroups() ? $this->recordedReleaseGroup($taskRunFile) : null;
@@ -236,24 +242,27 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
     }
 
     /**
-     * Keep the listed release-group tag that comes first in Release Groups to Tag and remove the
-     * other listed ones when the title carries more than one. It returns the updated tag list.
+     * Keeps the task's own tag that comes first in its list, Release Groups to Tag or Streaming
+     * Services to Tag, and removes the other listed ones when the title carries more than one. It
+     * returns the updated tag list.
      *
      * @param list<string> $currentTags The labels on the title.
      * @param list<string> $removedTags Out-param: labels removed (or, on a dry run, that would be).
      * @return list<string>
      */
-    private function deduplicateReleaseGroupTags(string $filePath, array $currentTags, array &$removedTags = []): array
+    private function deduplicateTags(array $currentTags, array &$removedTags = []): array
     {
-        $releaseGroups = $this->releaseGroups();
+        $kind = $this->tagsReleaseGroups() ? 'release group' : 'streaming service';
+        $listed = $this->tagsReleaseGroups() ? $this->releaseGroups() : array_values(array_unique(array_map(static fn(string $service): string => strtolower(trim($service)), $this->streamingServices())));
 
         $carried = array_map(strtolower(...), $currentTags);
-        $found = array_values(array_filter($releaseGroups, static fn(string $group): bool => in_array($group, $carried, true)));
+        $found = array_values(array_filter($listed, static fn(string $tag): bool => in_array($tag, $carried, true)));
 
         if (count($found) <= 1) {
             $this->logger->debug(sprintf(
-                'Release group tag check: %s found (%s). No deduplication is needed.',
+                'The title carries %s of the listed %s tags (%s), so no tag is a duplicate.',
                 CountFormatter::format(count($found)),
+                $kind,
                 implode(', ', $found) ?: 'none',
             ));
             return $currentTags;
@@ -264,8 +273,9 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
         $toRemove = array_slice($found, 1);
 
         $this->logger->info(sprintf(
-            'Found %s release group tags on title: [%s]. Keeping "%s", removing: [%s].',
+            'Found %s %s tags on title: [%s]. Keeping "%s", removing: [%s].',
             CountFormatter::format(count($found)),
+            $kind,
             implode(', ', $found),
             $keep,
             implode(', ', $toRemove),
@@ -273,11 +283,11 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
 
         foreach ($toRemove as $tagLabel) {
             if ($this->runOptions->isDryRun()) {
-                $this->logger->info("Dry run: would remove duplicate release group tag '" . LogText::name($tagLabel) . "'.");
+                $this->logger->info("Dry run: would remove duplicate tag '" . LogText::name($tagLabel) . "'.");
                 $removedTags[] = $tagLabel;
                 continue;
             }
-            $this->logger->verbose("Removing duplicate release group tag: '" . LogText::name($tagLabel) . "'");
+            $this->logger->verbose("Removing duplicate tag: '" . LogText::name($tagLabel) . "'");
 
             $removedTags[] = $tagLabel;
         }

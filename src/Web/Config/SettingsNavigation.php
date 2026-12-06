@@ -28,4 +28,12 @@ final class SettingsNavigation
      * stored set that names the old group is not read.
      */
     public const string STORAGE_KEY = 'settings-navigation-open-groups-v3';
+
+    /**
+     * The `sessionStorage` key the sidebar's place is kept under from one Settings page to the
+     * next: how far it was scrolled, and the entry chosen with where it stood on screen. Each
+     * page is a whole page load, so without it the list is drawn at its top every time. A tab
+     * keeps its own place, which is why it is not `localStorage`.
+     */
+    public const string PLACE_KEY = 'settings-navigation-place-v1';
 }

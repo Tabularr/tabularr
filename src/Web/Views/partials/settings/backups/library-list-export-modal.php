@@ -5,8 +5,10 @@ use App\Backup\LibraryList\LibraryListExporter;
 use App\Core\Utils\Cast;
 use App\Web\Config\Icon;
 use App\Web\Help\HelpDialog;
+use App\Web\Help\HelpTip;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\HelpTipCallout;
 use App\Web\Presenters\ModalChrome;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\TaskKeyRoles;
@@ -80,12 +82,15 @@ $taskKeyRoles = $taskKeyRoles ?? null;
                         A library of 138,000 files makes about 7 MB.
                     </span>
                 </div>
+                <?php if (HelpTipCallout::of($helpTipCallout ?? null)->shows(HelpTip::BackupsLibraryListFiles)): ?>
                 <?= Callout::html(
                     'The files go to ' . ViewEscape::escape(Cast::toString($libraryListDir ?? '')) . '. The run shows in the task monitor, and the files appear under Library Lists when it ends.',
                     CalloutTone::Info,
                     Icon::StatusInfo,
                     small: true,
+                    tip: HelpTip::BackupsLibraryListFiles,
                 ) ?>
+                <?php endif; ?>
             </div>
             <div class="modal-footer">
                 <button class="btn btn--ghost" type="button" data-library-list-close>Cancel</button>

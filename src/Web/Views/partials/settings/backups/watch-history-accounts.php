@@ -5,8 +5,10 @@ use App\Core\Utils\Cast;
 use App\MediaServer\WatchHistory\WatchAccountKind;
 use App\MediaServer\WatchHistory\WatchAccounts;
 use App\Web\Config\Icon;
+use App\Web\Help\HelpTip;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\HelpTipCallout;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
@@ -63,7 +65,7 @@ $readWith = static fn(WatchAccountKind $kind): string => match ($kind) {
         <?php endforeach; ?>
         </tbody>
     </table>
-    <?php if (array_any($accounts->accounts, static fn($account): bool => in_array($account->kind, [WatchAccountKind::HomeUser, WatchAccountKind::Friend], true))): ?>
-        <?= Callout::html(ViewEscape::escape("Other people's access is asked of " . $service . ' for this run and forgotten when it ends.'), CalloutTone::Info, Icon::StatusInfo, small: true) ?>
+    <?php if (array_any($accounts->accounts, static fn($account): bool => in_array($account->kind, [WatchAccountKind::HomeUser, WatchAccountKind::Friend], true)) && HelpTipCallout::of($helpTipCallout ?? null)->shows(HelpTip::BackupsWatchHistoryAccess)): ?>
+        <?= Callout::html(ViewEscape::escape("Other people's access is asked of " . $service . ' for this run and forgotten when it ends.'), CalloutTone::Info, Icon::StatusInfo, small: true, tip: HelpTip::BackupsWatchHistoryAccess) ?>
     <?php endif; ?>
 <?php endif; ?>

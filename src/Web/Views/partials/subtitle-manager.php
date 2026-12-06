@@ -178,13 +178,13 @@ $collapsed = $viewState['preview_collapsed'];
                     // it is a bar that says so, with Refresh at its end.
                     ?>
                     <div class="sm-foot-strip-note">
-                        <span class="sm-foot-note" data-subtitle-note hidden><?= Icon::StatusInfo->html() ?> <span data-subtitle-note-text></span><button type="button" class="btn btn--ghost btn--sm" data-action="subtitles.refresh" data-subtitle-refresh hidden>Refresh</button></span>
+                        <span class="sm-foot-note" data-subtitle-note hidden><?= Icon::StatusInfo->html() ?> <span data-subtitle-note-text></span><button type="button" class="btn btn--ghost btn--sm" data-recheck="subtitle-tree" data-action="subtitles.refresh" data-subtitle-refresh hidden><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh</button></span>
                     </div>
                 </div>
             </div>
         <?php else: ?>
             <div class="modal-footer modal-footer--split" data-step1>
-                <span class="sm-foot-note" data-subtitle-note><?= Icon::StatusInfo->html() ?> <span data-subtitle-note-text>Nothing is written until you apply an action.</span><button type="button" class="btn btn--ghost btn--sm" data-action="subtitles.refresh" data-subtitle-refresh hidden>Refresh</button></span>
+                <span class="sm-foot-note" data-subtitle-note><?= Icon::StatusInfo->html() ?> <span data-subtitle-note-text>Nothing is written until you apply an action.</span><button type="button" class="btn btn--ghost btn--sm" data-recheck="subtitle-tree" data-action="subtitles.refresh" data-subtitle-refresh hidden><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh</button></span>
                 <div class="modal-footer__actions">
                     <button type="button" class="btn btn--ghost" data-action="ctx.dismiss">Close</button>
                 </div>

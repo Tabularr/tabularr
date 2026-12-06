@@ -193,7 +193,7 @@ $factsHtml = static function (array $rows) use ($rowValueHtml, $eventHtml): stri
             <?php if ($isFileView && $entryName !== ''): ?>
                 <div class="media-detail__block">
                     <div class="media-detail__block-head"><span class="media-detail__eyebrow"><?= ViewEscape::escape($memberTerm !== '' ? $memberTerm : 'Episode') ?></span></div>
-                    <h4 class="media-detail__block-title"><?= $copySlot('<span>' . ViewEscape::escape($entryName) . '</span>', $entryName, 'Copy the ' . strtolower($memberTerm !== '' ? $memberTerm : 'episode') . ' title') ?></h4>
+                    <h4 class="media-detail__block-title"><?= $copySlot('<span>' . ViewEscape::name($entryName) . '</span>', $entryName, 'Copy the ' . strtolower($memberTerm !== '' ? $memberTerm : 'episode') . ' title') ?></h4>
                     <div class="media-detail__meta"><span class="parts">
                         <?= LineParts::html([
                             $code,
@@ -323,8 +323,8 @@ $factsHtml = static function (array $rows) use ($rowValueHtml, $eventHtml): stri
             <div class="media-detail__file">
                 <div>
                     <div class="media-detail__file-head">
-                        <div class="media-detail__file-name"><?= $copySlot('<span class="media-detail__truncate">' . ViewEscape::escape(basename($filePath)) . '</span>', basename($filePath), 'Copy the file name') ?></div>
-                        <div class="media-detail__file-folder"><?= $copySlot('<i class="fa-solid fa-folder media-detail__folder-icon" aria-hidden="true"></i><span class="media-detail__truncate">' . ViewEscape::escape($showPath($folderPath)) . '</span>', $folderPath, 'Copy the folder path') ?></div>
+                        <div class="media-detail__file-name"><?= $copySlot('<span class="media-detail__truncate">' . ViewEscape::name(basename($filePath)) . '</span>', basename($filePath), 'Copy the file name') ?></div>
+                        <div class="media-detail__file-folder"><?= $copySlot('<i class="fa-solid fa-folder media-detail__folder-icon" aria-hidden="true"></i><span class="media-detail__truncate">' . ViewEscape::shownPath($showPath($folderPath)) . '</span>', $folderPath, 'Copy the folder path') ?></div>
                     </div>
                     <dl class="media-detail__facts media-detail__facts--four">
                         <?= $factsHtml(array_values(array_filter($filePanels->fileRows, static fn(array $row): bool => !in_array($row['label'], ['Name', 'Size', 'Overall bitrate'], true)))) ?>

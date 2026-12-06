@@ -22,11 +22,12 @@
 }
 
 /* The sticky header keeps the title, description and actions reachable. Save's feedback has a
-   line of its own under the buttons, inside the header. */
+   line of its own under the buttons, inside the header. It stands over the rows the page pins
+   under it, such as a list's toolbar, so a row that leaves the screen passes under it. */
 .settings-page .settings-action-bar {
     position: sticky;
     top: 0;
-    z-index: var(--z-content-header);
+    z-index: var(--z-settings-action-bar);
     display: grid;
     grid-template:
         "heading  actions" auto

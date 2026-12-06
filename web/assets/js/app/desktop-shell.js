@@ -222,6 +222,18 @@ export function revealPath(path) {
     return hostKnown.then(() => invoke("reveal_in_file_manager", {path: forClientOs(path)}));
 }
 
+/**
+ * Opens a page of another site in the person's web browser, as a link to it does in the window.
+ * A sign-in on another site needs this, because the page's address comes from the server after
+ * the click, and the macOS and Linux webviews open no window that a page asks for then.
+ *
+ * @param {string} url
+ * @returns {Promise<void>}
+ */
+export function openInBrowser(url) {
+    return hostKnown.then(() => invoke("open_in_browser", {url}));
+}
+
 // The user's own apps: a per-machine name-to-program list a Default Apps rule can name.
 
 /** @typedef {{name: string, program: string, missing: boolean}} UserApp */

@@ -64,8 +64,9 @@ $tokenComboConfig = [
 // Custom Command are both stored as the script source. `storedSource` is what the wizard
 // saves for each.
 // `$sourceOptions` tells app/trigger-wizard which sources read a media manager's webhook
-// and the events each one sends, with the optional missing-file event apart from them, and
-// the kind picker offers the same sources as tiles.
+// and the events each one sends, with the rename event that only a library scan trigger
+// checks and the optional missing-file event apart from them, and the kind picker offers the
+// same sources as tiles.
 $sourceOptions = [];
 $managerServices = [];
 foreach ($webhookReaders->types() as $type) {
@@ -75,6 +76,7 @@ foreach ($webhookReaders->types() as $type) {
         'label'          => $label,
         'servarrWebhook' => true,
         'eventNames'     => $webhookReaders->forType($type)?->eventNames($type) ?? [],
+        'renameEvent'    => $webhookReaders->forType($type)?->renameEventName($type) ?? '',
         'missingFileEvent' => $webhookReaders->forType($type)?->missingFileEventName($type) ?? '',
     ];
     $managerServices[] = [
@@ -177,7 +179,7 @@ $presetComboConfig = [
             <p class="settings-header-sub">A trigger starts a task when another app calls its URL.</p>
         </div>
         <div class="settings-action-bar-actions">
-            <button type="button" class="btn btn--ghost"
+            <button type="button" class="btn btn--ghost" data-recheck="triggers-list"
                     hx-get="/settings/triggers/list" hx-target="#triggers-list" hx-swap="innerHTML">
                 <i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh
             </button>

@@ -289,7 +289,7 @@ final class TitleTagSyncControllerTest extends TestCase
 
         $html = $this->controller->dialog($this->request('GET', '/partials/tags/sync/2', 2))->getBody();
 
-        self::assertStringContainsString('Sonarr B sync settings', $html);
+        self::assertStringContainsString('<bdi>Sonarr B</bdi> sync settings', $html);
         self::assertStringContainsString('data-ttag-sync-appearance="color"', $html);
         self::assertStringContainsString('data-ttag-editor-icon-grid', $html);
         self::assertStringContainsString('modal-form-grid modal-form-grid--described', $html);
@@ -333,6 +333,50 @@ final class TitleTagSyncControllerTest extends TestCase
 
         self::assertStringContainsString('<input type="hidden" name="color" value="style-teal" data-ttag-editor-color>', $html);
         self::assertMatchesRegularExpression('/class="ttag-swatch is-selected"[^>]*data-color="style-teal"/', $html);
+    }
+
+    /**
+     * A connection whose tags were never read, as on a new install before its first scan, offers
+     * to read them now, and the read is a preview run of Sync Title Tags scoped to it, which
+     * reads the app and applies no plan whatever the mode.
+     */
+    public function testANeverReadConnectionOffersToReadItsTagsInTheBackground(): void
+    {
+        $this->write("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'sc', 'Sonarr C', 'sonarr')");
+
+        $dialog = $this->controller->dialog($this->request('GET', '/partials/tags/sync/5', 5))->getBody();
+
+        self::assertStringContainsString('Tabularr has not read the tags of Sonarr C yet. Read Tags Now reads them once in the background and imports none of them, whatever the mode.', $dialog);
+        self::assertStringContainsString('The titles that carry each tag are counted once a library scan has found them, so before the first library scan each tag counts no titles.', $dialog);
+        self::assertStringContainsString('hx-post="/ui/tags/sync/5/read"', $dialog);
+        self::assertStringNotContainsString('A sync reads them first', $dialog);
+
+        $reading = $this->controller->readTags($this->post('/ui/tags/sync/5/read', 5, self::FORM))->getBody();
+
+        self::assertSame([
+            'task_key' => TaskKeys::of(SyncTitleTagsSystemTask::class),
+            'trigger_source' => 'manual',
+            'options' => ['connection_ids' => [5], 'dry_run' => true],
+        ], $this->launched[count($this->launched) - 1] ?? null);
+        self::assertStringContainsString('data-ttag-read-job="1"', $reading);
+        self::assertStringContainsString('Tabularr is reading the tags of Sonarr C now. They show here when the read ends.', $reading);
+        self::assertStringNotContainsString('hx-post="/ui/tags/sync/5/read"', $reading);
+        self::assertSame(TagSyncMode::Off, $this->mode(5), 'the read saves nothing');
+    }
+
+    /** A connection that was read offers no read: one with tags shows them, one without says it has none. */
+    public function testAReadConnectionOffersNoRead(): void
+    {
+        $this->write("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'sc', 'Sonarr C', 'sonarr')");
+        self::assertTrue($this->settings->recordRun(5, null)->isSuccess());
+
+        $empty = $this->controller->dialog($this->request('GET', '/partials/tags/sync/5', 5))->getBody();
+        $read = $this->controller->dialog($this->request('GET', '/partials/tags/sync/2', 2))->getBody();
+
+        self::assertStringContainsString('Sonarr C has no tags. The titles that carry each tag are counted once a library scan has found them', $empty);
+        self::assertStringNotContainsString('/read"', $empty);
+        self::assertStringNotContainsString('/read"', $read);
+        self::assertStringContainsString('ttag-sync-names', $read);
     }
 
     public function testTheSummaryFollowsUnsavedSettingsAndShowsARefusalInPlace(): void
@@ -517,7 +561,7 @@ final class TitleTagSyncControllerTest extends TestCase
         $response = $this->controller->setMode($this->post('/ui/tags/sync/2/mode', 2, ['mode' => 'automatic']));
 
         self::assertSame('#ctx-dialog-anchor', $response->getHeaders()['HX-Retarget'] ?? null);
-        self::assertStringContainsString('Sonarr B sync', $response->getBody());
+        self::assertStringContainsString('<bdi>Sonarr B</bdi> sync', $response->getBody());
         self::assertStringContainsString('<input type="hidden" name="mode" value="automatic">', $response->getBody());
         self::assertMatchesRegularExpression('/data-name="mode" data-value="automatic"\s+aria-pressed="true"/', $response->getBody());
         self::assertStringContainsString('Imports 5 of 5 tags.', $response->getBody());
@@ -532,7 +576,7 @@ final class TitleTagSyncControllerTest extends TestCase
     {
         $body = $this->controller->setMode($this->post('/ui/tags/sync/2/mode', 2, ['mode' => 'review']))->getBody();
 
-        self::assertStringContainsString('Sonarr B sync', $body);
+        self::assertStringContainsString('<bdi>Sonarr B</bdi> sync', $body);
         self::assertStringContainsString('<input type="hidden" name="mode" value="review">', $body);
         self::assertStringContainsString('<div id="ttag-apps" class="ttag-apps" hx-swap-oob="true"', $body);
         self::assertMatchesRegularExpression(

@@ -15,10 +15,11 @@ use App\MediaManager\Models\MediaManagerWebhookCheck;
  *
  * Setup's Automation step uses it. The check sends the app's own test message, the call its
  * Test button makes, and stores nothing in the app. The write adds the Webhook, or updates the
- * one of the same name, with the import, upgrade, and rename events checked. A new webhook has
- * every other event unchecked, and an updated one keeps the events the user checked in it. The
- * trigger wizard lists the webhooks to find the one it added for a trigger, and removes it when
- * the trigger is deleted.
+ * one of the same name, with the import and upgrade events checked, and the rename event checked
+ * only when the webhook's `renames` says so, which is for a webhook that starts a library scan.
+ * A new webhook has every other event unchecked, and an updated one keeps the events the user
+ * checked in it. The trigger wizard lists the webhooks to find the one it added for a trigger,
+ * and removes it when the trigger is deleted.
  */
 interface MediaManagerWebhookSetup extends ConnectionPort
 {

@@ -56,6 +56,53 @@ function announce(settingsForm) {
     settingsForm.dispatchEvent(new CustomEvent(SYNC_INPUT_EVENT, {bubbles: true}));
 }
 
+/** The states a task run ends in. */
+const ENDED = new Set(["completed", "completed_with_errors", "failed", "canceled"]);
+
+/**
+ * Follows the run Read Tags Now started: when the live update says it ended, the dialog asks
+ * for its summary, its name preview, and its example again, which now hold the tags it read.
+ * A run that failed says so in place of the name preview's waiting line.
+ *
+ * @param {unknown} data The task event's payload, as the live connection hands it on.
+ */
+export function followRead(data) {
+    let parsed = null;
+    try {
+        parsed = typeof data === "string" ? JSON.parse(data) : data;
+    } catch {
+        return;
+    }
+    const waiting = document.querySelector("[data-ttag-read-job]");
+    const settingsForm = form("ttag-sync-form");
+    if (!(waiting instanceof HTMLElement) || settingsForm === null || parsed === null || typeof parsed !== "object") {
+        return;
+    }
+    const run = /** @type {{task_job_id?: unknown, status?: unknown}} */ (parsed);
+    if (String(run.task_job_id ?? "") !== waiting.dataset.ttagReadJob || !ENDED.has(String(run.status ?? "").toLowerCase())) {
+        return;
+    }
+    if (["failed", "completed_with_errors"].includes(String(run.status).toLowerCase())) {
+        waiting.removeAttribute("aria-busy");
+        waiting.removeAttribute("data-ttag-read-job");
+        waiting.textContent = waiting.dataset.ttagReadFailed ?? "";
+        return;
+    }
+    announce(settingsForm);
+}
+
+/**
+ * Asks for the dialog's live parts again when live updates open while Read Tags Now waits, because
+ * the update that says its run ended may have been published while the connection was down. The
+ * answer shows the tags the run read, or Read Tags Now again when it has not read them yet.
+ */
+function rereadWaitingNames() {
+    const settingsForm = form("ttag-sync-form");
+    if (settingsForm !== null && document.querySelector("[data-ttag-read-job]") !== null) {
+        announce(settingsForm);
+    }
+}
+
 /**
  * Shows each `data-ttag-sync-when` element whose condition holds, such as `schedule=own`,
  * enables Preview Changes Only while the mode is on, and dims Uppercase Abbreviations while Smart
@@ -312,6 +359,8 @@ export function initTitleTagSync() {
         }
     }, true);
     document.addEventListener("keydown", handleKeydown, true);
+    window.addEventListener("task-progress-event", (event) => followRead(/** @type {CustomEvent} */ (event).detail));
+    document.body.addEventListener("live-updates-opened", rereadWaitingNames);
     document.addEventListener("htmx:beforeRequest", (event) => {
         const origin = htmxRequestOrigin(event);
         const previewForm = form("ttag-preview-form");

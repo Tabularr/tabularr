@@ -641,6 +641,8 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/settings/tags/sync-live.php' => [
             ['hx-target=#ttag-sync-preview-layer', 'innerHTML'],
+            // Read Tags Now answers with the name preview's waiting line.
+            ['hx-target=#ttag-sync-names', 'innerHTML'],
         ],
         'partials/settings/tags/sync-preview.php' => [
             // The confirm redraws the preview where it opened, the search and the list

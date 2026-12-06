@@ -29,7 +29,7 @@ $taskKinds = is_array($taskKinds ?? null) ? $taskKinds : [];
             <p class="settings-header-sub">Saved options for a task, chosen when it runs, on a schedule, or from a trigger.</p>
         </div>
         <div class="settings-action-bar-actions">
-            <button type="button" class="btn btn--ghost"
+            <button type="button" class="btn btn--ghost" data-recheck="task-presets-list"
                     hx-get="/settings/task-presets/list" hx-target="#task-presets-list" hx-swap="innerHTML">
                 <i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh
             </button>

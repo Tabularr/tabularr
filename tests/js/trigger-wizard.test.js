@@ -39,9 +39,11 @@ vi.mock('app/task-preset-dialog', () => ({
 /** Clean Subtitle Files and Edit Tracks, by their keys and handles. */
 const CLEAN_SUBTITLE_FILES = '4b48ea81';
 const EDIT_TRACKS = 'e1d17ac5';
+const LIBRARY_SCAN = '5ca9a1b2';
 const TASKS = [
     { value: CLEAN_SUBTITLE_FILES, label: 'Clean Subtitle Files', name: 'clean-subtitle-files' },
     { value: EDIT_TRACKS, label: 'Edit Tracks', name: 'edit-tracks' },
+    { value: LIBRARY_SCAN, label: 'Library Scan', name: 'library-scan' },
 ];
 const PRESETS = [
     { value: '', label: 'Task defaults' },
@@ -50,8 +52,8 @@ const PRESETS = [
     { value: '6', label: 'Drop commentary', name: 'drop-commentary', taskKey: EDIT_TRACKS },
 ];
 const SOURCES = [
-    { value: 'sonarr', label: 'Sonarr', servarrWebhook: true, eventNames: ['On File Import', 'On File Upgrade'], missingFileEvent: 'On Episode File Delete' },
-    { value: 'radarr', label: 'Radarr', servarrWebhook: true, eventNames: ['On File Import', 'On File Upgrade'], missingFileEvent: 'On Movie File Delete' },
+    { value: 'sonarr', label: 'Sonarr', servarrWebhook: true, eventNames: ['On File Import', 'On File Upgrade'], renameEvent: 'On Rename', missingFileEvent: 'On Episode File Delete' },
+    { value: 'radarr', label: 'Radarr', servarrWebhook: true, eventNames: ['On File Import', 'On File Upgrade'], renameEvent: 'On Rename', missingFileEvent: 'On Movie File Delete' },
     { value: 'melody', label: 'Melody Music', servarrWebhook: true, eventNames: ['On Music Ready', 'On Music Upgrade', 'On Music Rename'] },
     { value: 'bazarr', label: 'Bazarr' },
     { value: 'custom-webhook', label: 'Custom webhook' },
@@ -118,7 +120,7 @@ function renderPage(options = {}) {
         .map((row) => '<tr class="triggers-row" data-trigger-id="' + row.id + '" data-trigger-name="' + row.name + '"></tr>')
         .join('');
     document.body.innerHTML = `
-<script type="application/json" id="task-keys">{"editTracks": "${EDIT_TRACKS}"}</script>
+<script type="application/json" id="task-keys">{"editTracks": "${EDIT_TRACKS}", "scanFamily": ["${LIBRARY_SCAN}"]}</script>
 <div class="settings-page" data-hooks-base="/hooks">
   <table><tbody id="triggers-list">${rows}</tbody></table>
   <button id="webhook-setup-open"></button>
@@ -172,6 +174,7 @@ function renderPage(options = {}) {
     <div class="wizard-step" data-step="3" hidden>
       <p id="wizard-token-error" hidden>This token could not be read</p>
       <div id="wizard-webhook-block">
+       <div id="wizard-webhook-manual">
         <strong id="wizard-app-name">Sonarr</strong><li id="wizard-webhook-events"></li>
         <strong id="wizard-summary-task"></strong><span id="wizard-summary-preset"></span>
         <p id="wizard-missing-file-note" hidden><strong id="wizard-missing-file-event"></strong><span class="wizard-missing-file-app"></span><span class="wizard-missing-file-app"></span></p>
@@ -186,6 +189,11 @@ function renderPage(options = {}) {
         </div>
         ${revealBox('wizard-url', '…')}
         ${revealBox('wizard-password', '…')}
+       </div>
+       <div class="wizard-added" id="wizard-webhook-added" role="status" hidden>
+         <p id="wizard-webhook-added-title">Webhook Added</p>
+         <div id="wizard-webhook-added-lines"></div>
+       </div>
       </div>
       <div id="wizard-bazarr-webhook-block" hidden>
         <strong id="wizard-bazarr-summary-task"></strong><span id="wizard-bazarr-summary-preset"></span>
@@ -221,7 +229,7 @@ function renderPage(options = {}) {
 
     <span id="wizard-save-status"></span>
     <div id="wizard-app-status" class="wizard-app-status" role="status" hidden></div>
-    <button type="button" id="wizard-app-retry" hidden>Check Again</button>
+    <button type="button" id="wizard-app-retry" data-recheck="wizard-apps" hidden><i class="fa-solid fa-rotate" aria-hidden="true"></i> <span data-wizard-app-retry-label>Check Again</span></button>
     <button type="button" id="wizard-back" hidden></button>
     <button type="button" id="wizard-change-source" hidden></button>
     <button type="button" id="wizard-cancel" hidden></button>
@@ -730,6 +738,18 @@ describe('media manager reader options', () => {
     });
 
     /**
+     * A rename moves a file the library already holds, so only a trigger that starts a library
+     * scan asks for the rename event, and a task trigger's steps leave it out.
+     */
+    it.each(['sonarr', 'radarr'])('names On Rename only for a %s trigger that starts a library scan', async (source) => {
+        const { pending } = server();
+        await walkToResult(source, { task: LIBRARY_SCAN });
+        pending[0].resolve('tbr_fixture');
+        await settle();
+        expect(el('wizard-webhook-events').textContent).toBe('Enable On File Import, On File Upgrade, and On Rename.');
+    });
+
+    /**
      * The delete event repairs the media manager's own records and has nothing to do with the
      * task, so it sits in a note apart from the events the task needs.
      */
@@ -887,7 +907,7 @@ describe('the Set up step of a Sonarr, Radarr, or Lidarr trigger', () => {
 
         expect(el('wizard-app-status').querySelector('.inline-status--error')?.textContent).toBe(failed);
         expect(visible('wizard-app-retry')).toBe(true);
-        expect(el('wizard-app-retry').textContent).toBe('Check Again');
+        expect(el('wizard-app-retry').textContent.trim()).toBe('Check Again');
 
         click('wizard-app-retry');
         await settle();
@@ -914,12 +934,18 @@ describe('the Set up step of a Sonarr, Radarr, or Lidarr trigger', () => {
         expect(document.querySelector('[data-wizard-app-added="sonarr"]')?.hasAttribute('hidden')).toBe(false);
     });
 
-    it('adds the webhook to the checked connections, and offers Try Again for one that refused', async () => {
+    /**
+     * A refused add keeps the button, the divider, and the steps, with the reason beside Done and
+     * Try Again. An add that every checked connection took replaces them with a confirmation alone,
+     * and the footer then repeats nothing of it, so Done is all that is left.
+     */
+    it('adds the webhook to the checked connections, keeps the steps for a refusal, and shows a confirmation alone once added', async () => {
+        const added = 'Added the webhook "Tabularr: Imports" in Radarr, and Radarr reached Tabularr at http://192.168.1.10:7676.';
         const asked = appServer({
             checks: [{ address: 'x', webhook: 'w', line: '', apps: [{ id: 'radarr', name: 'Radarr', added: false, reached: true, line: 'Radarr reached Tabularr.' }, { id: 'radarr4k', name: 'Radarr 4K', added: false, reached: true, line: 'Radarr 4K reached Tabularr.' }] }],
             adds: [
-                { apps: [{ id: 'radarr', name: 'Radarr', added: true, line: 'Added the webhook "Tabularr: Imports" in Radarr.' }] },
                 { apps: [{ id: 'radarr', name: 'Radarr', added: false, line: 'Radarr saved no webhook. Set Tabularr Address.' }] },
+                { apps: [{ id: 'radarr', name: 'Radarr', added: true, line: added }], line: '' },
             ],
         });
         await walkToResult('radarr');
@@ -930,18 +956,58 @@ describe('the Set up step of a Sonarr, Radarr, or Lidarr trigger', () => {
         await settle();
 
         expect(asked[1]).toEqual({ url: '/ui/settings/triggers/' + SAVED_ID + '/app-webhook', body: { connections: ['radarr'] } });
-        expect(el('wizard-app-status').textContent).toBe('Added the webhook "Tabularr: Imports" in Radarr.');
-        expect(document.querySelector('[data-wizard-app-added="radarr"]')?.hasAttribute('hidden')).toBe(false);
-        expect(document.querySelector('[data-wizard-app-added="radarr4k"]')?.hasAttribute('hidden')).toBe(true);
+        expect(el('wizard-app-status').querySelector('.inline-status--error')?.textContent).toBe('Radarr saved no webhook. Set Tabularr Address.');
+        expect(el('wizard-app-retry').textContent.trim()).toBe('Try Again');
+        expect(visible('wizard-webhook-manual')).toBe(true);
+        expect(visible('wizard-webhook-added')).toBe(false);
+
+        click('wizard-app-retry');
+        await settle();
+
+        expect(asked.map((request) => request.url.endsWith('/check') ? 'check' : 'add')).toEqual(['check', 'add', 'add']);
+        expect(visible('wizard-webhook-manual')).toBe(false);
+        expect(visible('wizard-webhook-added')).toBe(true);
+        expect(el('wizard-webhook-added-title').textContent).toBe('Webhook Added to Radarr');
+        expect(el('wizard-webhook-added-lines').textContent).toBe(added);
+        expect(visible('wizard-app-status')).toBe(false);
+        expect(visible('wizard-app-retry')).toBe(false);
+        expect(visible('wizard-done')).toBe(true);
+    });
+
+    it('keeps the steps when one of the checked connections did not take the webhook', async () => {
+        appServer({
+            checks: [reached('Radarr reached Tabularr.')],
+            adds: [{ apps: [{ id: 'radarr', name: 'Radarr', added: true, line: 'Added the webhook in Radarr.' }, { id: 'radarr4k', name: 'Radarr 4K', added: false, line: 'Radarr 4K did not answer.' }], line: '' }],
+        });
+        await walkToResult('radarr');
+        await settle();
 
         /** @type {HTMLElement} */ (document.querySelector('[data-wizard-app-source="radarr"] [data-wizard-app-add]')).click();
         await settle();
 
-        expect(el('wizard-app-status').querySelector('.inline-status--error')?.textContent).toBe('Radarr saved no webhook. Set Tabularr Address.');
-        expect(el('wizard-app-retry').textContent).toBe('Try Again');
-        click('wizard-app-retry');
+        expect(visible('wizard-webhook-manual')).toBe(true);
+        expect(visible('wizard-webhook-added')).toBe(false);
+        expect(el('wizard-app-status').textContent).toBe('Added the webhook in Radarr.Radarr 4K did not answer.');
+    });
+
+    it('opens the step again with the steps, not the confirmation of an earlier trigger', async () => {
+        appServer({
+            checks: [reached('Sonarr reached Tabularr.'), reached('Sonarr reached Tabularr.')],
+            adds: [{ apps: [{ id: 'sonarr', name: 'Sonarr', added: true, line: 'Added the webhook in Sonarr.' }], line: '' }],
+        });
+        await walkToResult('sonarr');
         await settle();
-        expect(asked.map((request) => request.url.endsWith('/check') ? 'check' : 'add')).toEqual(['check', 'add', 'add', 'add']);
+        /** @type {HTMLElement} */ (document.querySelector('[data-wizard-app-source="sonarr"] [data-wizard-app-add]')).click();
+        await settle();
+        expect(visible('wizard-webhook-added')).toBe(true);
+
+        click('wizard-done');
+        await settle();
+        await walkToResult('sonarr', { name: 'Second' });
+        await settle();
+
+        expect(visible('wizard-webhook-manual')).toBe(true);
+        expect(visible('wizard-webhook-added')).toBe(false);
     });
 
     it('closes with Done whatever the check answered', async () => {

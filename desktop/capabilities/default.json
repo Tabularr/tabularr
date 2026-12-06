@@ -37,6 +37,7 @@
     "allow-set-shell-settings",
     "allow-title-bar-for-page",
     "allow-new-window",
+    "allow-open-in-browser",
     "allow-start-server",
     "allow-close-this-window",
     "allow-notify-task",

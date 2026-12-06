@@ -32,7 +32,7 @@ use App\Tasks\Execution\TaskOptionRequirements;
         'skip_processed'                      => false,
         'release_groups'                      => self::DEFAULT_TAG_LIST,
         'opt_out_tag'                         => self::DEFAULT_OPT_OUT_TAG,
-        'remove_duplicate_release_group_tags' => self::DEFAULT_REMOVE_DUPLICATES,
+        self::REMOVE_DUPLICATE_GROUPS         => self::DEFAULT_REMOVE_DUPLICATES,
     ],
     optionsSchema: [
         [
@@ -48,7 +48,7 @@ use App\Tasks\Execution\TaskOptionRequirements;
             'label'       => 'Opt-Out Tag',
             'description' => 'A title carrying this tag in Sonarr or Radarr is skipped. Leave blank to tag every title.',
         ],
-        ['key' => 'remove_duplicate_release_group_tags', 'type' => 'checkbox', 'label' => 'Remove Duplicate Group Tags',
+        ['key' => self::REMOVE_DUPLICATE_GROUPS, 'type' => 'checkbox', 'label' => 'Remove Duplicate Group Tags',
             'description' => 'A title keeps only the first of the listed release group tags it carries. If ReleaseGroup1 and ReleaseGroup2 are both listed above and a title carries both tags, the second is removed, so a title is never locked to two groups at once.'],
     ],
     mutatesFiles : false,

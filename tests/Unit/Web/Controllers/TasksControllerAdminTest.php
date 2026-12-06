@@ -608,6 +608,38 @@ final class TasksControllerAdminTest extends TestCase
         }
     }
 
+    /**
+     * The preset dialog posts its name and description as they stand, so an emptied description
+     * is stored empty and an emptied name is refused, while the options bar, which posts neither,
+     * keeps both.
+     */
+    public function testAnEmptiedPresetNameOrDescriptionIsNotReadAsUnchanged(): void
+    {
+        $definition = self::createStub(TaskDefinition::class);
+        $definition->method('getOptionsSchema')->willReturn([]);
+        $this->taskRegistry->method('get')->willReturn($definition);
+        $this->taskPresetRepository->method('getById')->willReturn(Result::successWithObject(
+            new TaskPreset(7, 'Example', 'example', 'Old words', [], '', '', null, null),
+        ));
+        $stored = [];
+        $this->taskPresetRepository->method('updatePreset')->willReturnCallback(
+            static function (int $id, array $fields) use (&$stored): Result {
+                $stored[] = [$fields['preset_name'], $fields['description']];
+
+                return Result::success();
+            },
+        );
+        $controller = $this->controller();
+
+        $cleared = $controller->savePreset($this->post(['preset_id' => 7, 'task_key' => 'example', 'preset_name' => 'Example', 'description' => '']));
+        $unnamed = $controller->savePreset($this->post(['preset_id' => 7, 'task_key' => 'example', 'preset_name' => '', 'description' => 'New']));
+        $untouched = $controller->savePreset($this->post(['preset_id' => 7, 'options' => ['x' => 1]]));
+
+        self::assertSame([200, 400, 200], [$cleared->getStatusCode(), $unnamed->getStatusCode(), $untouched->getStatusCode()]);
+        self::assertSame('A preset needs a name.', $this->body($unnamed)['error']);
+        self::assertSame([['Example', ''], ['Example', 'Old words']], $stored);
+    }
+
     public function testCreatePresetRejectsAnUnknownTaskKey(): void
     {
         $this->csrf->method('validateRequest')->willReturn(true);

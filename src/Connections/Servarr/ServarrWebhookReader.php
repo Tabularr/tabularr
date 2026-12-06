@@ -60,10 +60,18 @@ final class ServarrWebhookReader implements MediaManagerWebhookReader
         return array_values($upgrades);
     }
 
-    /** Names the events to check in each app's webhook settings, the ones Setup checks itself. */
+    /** Names the events a task trigger's webhook checks, the ones Setup checks itself without the rename event. */
     public function eventNames(string $type): array
     {
-        return array_values(ServarrWebhookSetup::CHECKED[$type] ?? ServarrWebhookSetup::CHECKED['sonarr']);
+        $checked = ServarrWebhookSetup::CHECKED[$type] ?? ServarrWebhookSetup::CHECKED['sonarr'];
+        unset($checked[ServarrWebhookSetup::RENAME]);
+
+        return array_values($checked);
+    }
+
+    public function renameEventName(string $type): string
+    {
+        return (ServarrWebhookSetup::CHECKED[$type] ?? ServarrWebhookSetup::CHECKED['sonarr'])[ServarrWebhookSetup::RENAME];
     }
 
     public function missingFileEventName(string $type): string

@@ -18,7 +18,7 @@ import {requestJson} from "app/json-request";
 import {extractErrorMessage, isolate, setParts} from "app/core";
 import {closeModal, openModal, wireModalBackdropClose} from "app/settings-editor-core";
 import {createComboBox, getCombobox} from "app/combobox";
-import {taskKey as roleKey} from "app/dom";
+import {taskKey as roleKey, taskKeyList} from "app/dom";
 import {inlineStatusHtml, setInlineStatus} from "app/inline-status";
 import {describeBy} from "app/option-reason";
 import {copyTextToClipboard} from "app/clipboard";
@@ -28,6 +28,7 @@ import {presetMenuOption} from "app/task-preset-menu";
 import {createKindPicker} from "app/kind-picker";
 import {toast} from "app/toast";
 import {confirmDialog} from "app/confirm";
+import {beginRecheck} from "app/recheck-button";
 import {
     addPathMappingRow,
     createToken,
@@ -321,9 +322,10 @@ function sourceValue() {
 }
 
 /**
- * Every source the page offers, with a media manager's flag, event names and optional
+ * Every source the page offers, with a media manager's flag, the event names a task trigger
+ * checks, the rename event a library scan trigger checks besides them, and the optional
  * missing-file event.
- * @returns {Array<{value: string, label: string, servarrWebhook?: boolean, eventNames?: string[], missingFileEvent?: string}>}
+ * @returns {Array<{value: string, label: string, servarrWebhook?: boolean, eventNames?: string[], renameEvent?: string, missingFileEvent?: string}>}
  */
 function sourceOptions() {
     try {
@@ -808,7 +810,20 @@ function renderResultSummary(taskElId, presetElId) {
 }
 
 /**
- * Shows the event names the chosen media manager's reader supplies.
+ * The events the trigger's webhook checks: the ones the chosen media manager's reader names,
+ * and its rename event only when the trigger starts a library scan, because a rename moves a
+ * file the library already holds, which a task has no reason to process again.
+ * @param {{eventNames?: string[], renameEvent?: string} | undefined} sourceOption
+ * @returns {string[]}
+ */
+function webhookEventNames(sourceOption) {
+    const names = sourceOption?.eventNames || [];
+    const scans = taskKeyList("scanFamily").includes(selectedTaskKey());
+    return scans && sourceOption?.renameEvent ? [...names, sourceOption.renameEvent] : names;
+}
+
+/**
+ * Shows the event names the trigger's webhook checks.
  * @param {string[]} eventNames
  */
 function renderWebhookEvents(eventNames) {
@@ -978,7 +993,7 @@ async function renderWizardResult() {
     // accepts under the username `token`. A header sits behind the form's advanced settings.
     renderSecretValue("wizard-password", wizard.token);
     setText("wizard-app-name", sourceOption?.label || "");
-    renderWebhookEvents(sourceOption?.eventNames || []);
+    renderWebhookEvents(webhookEventNames(sourceOption));
     renderMissingFileNote(sourceOption?.missingFileEvent || "", sourceOption?.label || "");
     renderResultSummary("wizard-summary-task", "wizard-summary-preset");
     showAppPanel(storedSource(arrValue));
@@ -995,6 +1010,7 @@ async function renderWizardResult() {
  * @param {string} source
  */
 function showAppPanel(source) {
+    showAppSteps();
     document.querySelectorAll("[data-wizard-app-source]").forEach((panel) => {
         const element = /** @type {HTMLElement} */ (panel);
         element.hidden = element.dataset.wizardAppSource !== source;
@@ -1002,6 +1018,44 @@ function showAppPanel(source) {
     document.querySelectorAll("[data-wizard-app-added]").forEach((mark) => {
         /** @type {HTMLElement} */ (mark).hidden = true;
     });
+}
+
+/** Shows the button, the divider, and the steps, with no confirmation of an earlier add. */
+function showAppSteps() {
+    const manual = document.getElementById("wizard-webhook-manual");
+    const added = document.getElementById("wizard-webhook-added");
+    if (manual) {
+        manual.hidden = false;
+    }
+    if (added) {
+        added.hidden = true;
+    }
+}
+
+/**
+ * Shows the confirmation in place of the step's button, divider, and steps, with the line the
+ * add answered for each connection, and leaves the footer empty, so Done is all that is left.
+ * @param {string} label the app, such as "Sonarr"
+ * @param {string[]} lines
+ * @returns {boolean} whether the step has a confirmation to show
+ */
+function showAppAdded(label, lines) {
+    const manual = document.getElementById("wizard-webhook-manual");
+    const added = document.getElementById("wizard-webhook-added");
+    const list = document.getElementById("wizard-webhook-added-lines");
+    if (!manual || !added || !list) {
+        return false;
+    }
+    setText("wizard-webhook-added-title", `Webhook Added to ${label}`);
+    list.replaceChildren(...lines.map((line) => {
+        const paragraph = document.createElement("p");
+        paragraph.textContent = line;
+        return paragraph;
+    }));
+    manual.hidden = true;
+    added.hidden = false;
+    showAppStatus([], "");
+    return true;
 }
 
 /** @returns {HTMLElement|null} the shown Add panel */
@@ -1041,7 +1095,10 @@ function showAppStatus(lines, retry) {
     const button = document.getElementById("wizard-app-retry");
     if (button) {
         button.hidden = retry === "";
-        button.textContent = retry === "add" ? "Try Again" : "Check Again";
+        const label = button.querySelector("[data-wizard-app-retry-label]");
+        if (label) {
+            label.textContent = retry === "add" ? "Try Again" : "Check Again";
+        }
     }
 }
 
@@ -1114,6 +1171,11 @@ async function addToApps() {
     const answer = response.data.data ?? {};
     const apps = Array.isArray(answer.apps) ? answer.apps : [];
     const lines = appAddLines(answer);
+    // Every chosen connection took the webhook and reached Tabularr, so nothing is left to set up.
+    const complete = apps.length > 0 && apps.every((app) => app.added === true) && String(answer.line || "") === "";
+    if (complete && showAppAdded(button.dataset.wizardAppLabel || appLabel(), lines.map((entry) => entry.line))) {
+        return;
+    }
     markAppsAdded(apps);
     showAppStatus(lines, lines.some((entry) => entry.error) ? "add" : "");
 }
@@ -1535,7 +1597,7 @@ function wireCopy(btnId, codeId) {
 /**
  * @param {string} id
  * @param {string} event
- * @param {() => void} handler
+ * @param {(event: Event) => void} handler
  */
 function on(id, event, handler) {
     document.getElementById(id)?.addEventListener(event, handler);
@@ -1621,7 +1683,11 @@ export function initTriggerWizard(options = {}) {
     document.querySelectorAll("[data-wizard-app-add]").forEach((button) => {
         button.addEventListener("click", () => void addToApps());
     });
-    on("wizard-app-retry", "click", () => void (wizard.appRetry === "add" ? addToApps() : checkApps()));
+    on("wizard-app-retry", "click", (event) => {
+        const button = event.currentTarget instanceof HTMLButtonElement ? event.currentTarget : null;
+        const finish = button ? beginRecheck(button) : () => Promise.resolve();
+        void (wizard.appRetry === "add" ? addToApps() : checkApps()).finally(() => finish());
+    });
     document.querySelectorAll("[data-wizard-set-subtitle-webhook]").forEach((button) => {
         button.addEventListener("click", () => {
             void setSubtitleManagerWebhook(/** @type {HTMLButtonElement} */ (button));

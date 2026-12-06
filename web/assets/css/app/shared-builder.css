@@ -920,6 +920,7 @@ input.shared-builder-enabled-check {
     font-size: var(--text-caption);
     font-weight: 600;
     letter-spacing: 0.08em;
+    text-transform: uppercase;
 }
 
 /* The rule's own `display: flex` outranks the browser's bare `[hidden]`, so a divider hidden with

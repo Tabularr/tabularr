@@ -95,7 +95,7 @@ describe("the review", () => {
 
         showPresetReviewProblem("style", "presets.tabularr.com could not be reached.", retry);
         expect(said()).toContain("could not be reached.");
-        expect(region().querySelector("button").textContent).toBe("Try Again");
+        expect(region().querySelector("button").textContent.trim()).toBe("Try Again");
         retryPresetReview("style");
         expect(retry).toHaveBeenCalledTimes(1);
     });

@@ -36,6 +36,12 @@ interface MediaManagerWebhookReader extends ConnectionPort
     public function eventNames(string $type): array;
 
     /**
+     * The event that reports a renamed file, which only a trigger that starts a library scan
+     * checks besides {@see eventNames()}, or an empty string when the app sends none.
+     */
+    public function renameEventName(string $type): string;
+
+    /**
      * The event that reports a file missing from disk, which {@see missingFiles()} reads, or an
      * empty string when the app sends none. Checking it is optional and unrelated to the task.
      */

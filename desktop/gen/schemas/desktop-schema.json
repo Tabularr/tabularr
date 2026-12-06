@@ -237,6 +237,12 @@
           "markdownDescription": "Enables the notify_task command without any pre-configured scope."
         },
         {
+          "description": "Enables the open_in_browser command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-open-in-browser",
+          "markdownDescription": "Enables the open_in_browser command without any pre-configured scope."
+        },
+        {
           "description": "Enables the open_path command without any pre-configured scope.",
           "type": "string",
           "const": "allow-open-path",
@@ -391,6 +397,12 @@
           "type": "string",
           "const": "deny-notify-task",
           "markdownDescription": "Denies the notify_task command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the open_in_browser command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-open-in-browser",
+          "markdownDescription": "Denies the open_in_browser command without any pre-configured scope."
         },
         {
           "description": "Denies the open_path command without any pre-configured scope.",

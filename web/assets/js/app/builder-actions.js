@@ -220,7 +220,7 @@ registerActions({
     "builder.choose-import-file": (element) => chooseBuilderImportFile(kindOf(element)),
     "builder.import-preset": byKind("importPreset"),
     "builder.import-input": (element) => syncImportView(/** @type {"column"|"filter"|"style"} */ (kindOf(element))),
-    "builder.import-retry": (element) => void retryImport(/** @type {"column"|"filter"|"style"} */ (kindOf(element))),
+    "builder.import-retry": (element) => retryImport(/** @type {"column"|"filter"|"style"} */ (kindOf(element))),
     "builder.review-back": (element) => backFromPresetReview(/** @type {"column"|"filter"|"style"} */ (kindOf(element))),
     "builder.review-save": (element) => void savePresetReview(/** @type {"column"|"filter"|"style"} */ (kindOf(element))),
     "builder.review-retry": (element) => retryPresetReview(/** @type {"column"|"filter"|"style"} */ (kindOf(element))),
@@ -229,8 +229,8 @@ registerActions({
     "builder.leave-templates": (element) => backFromTemplates(kindOf(element)),
     "builder.template-origin": (element) => setTemplateOrigin(kindOf(element), String(element.dataset.origin || "")),
     "builder.online-turn-on": (element) => void turnOnOnline(/** @type {"column"|"filter"|"style"} */ (kindOf(element))),
-    "builder.online-retry": (element) => void retryList(/** @type {"column"|"filter"|"style"} */ (kindOf(element))),
-    "builder.template-retry": (element) => void retryPresetTemplates(/** @type {"column"|"filter"|"style"} */ (kindOf(element))),
+    "builder.online-retry": (element) => retryList(/** @type {"column"|"filter"|"style"} */ (kindOf(element))),
+    "builder.template-retry": (element) => retryPresetTemplates(/** @type {"column"|"filter"|"style"} */ (kindOf(element))),
     "builder.import-template": (element) => void importSelectedTemplates(kindOf(element)),
     "builder.add-template": (element) => {
         addSelectedTemplates(kindOf(element));
@@ -260,7 +260,7 @@ registerActions({
     "builder.template-author": (element) => browseAuthor(kindOf(element), String(element.dataset.author || "")),
     "builder.template-details-tab": (element) => setDetailsTab(kindOf(element), String(element.dataset.tab || "")),
     "builder.template-details-search": (element) => searchDetails(kindOf(element), /** @type {HTMLInputElement} */ (element).value),
-    "builder.template-yours": (element) => void drawOnYours(kindOf(element)),
+    "builder.template-yours": (element) => drawOnYours(kindOf(element)),
     "builder.delete-preset": byKind("deletePreset"),
     "builder.save-preset": (element) => void savePreset(element),
     "builder.save-close": (element) => void saveAndClose(element),

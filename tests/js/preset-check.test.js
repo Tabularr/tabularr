@@ -270,7 +270,7 @@ describe.each(["column", "filter", "style"])("Import in the %s builder", (type) 
         const problem = document.getElementById(type + "-builder-import-problem");
         expect(problem.hidden).toBe(false);
         expect(problem.textContent.replace(/ /g, " ")).toContain("could not be reached, so the link could not be read. Paste the preset’s file instead");
-        expect(problem.querySelector("button").textContent).toBe("Try Again");
+        expect(problem.querySelector("button").textContent.trim()).toBe("Try Again");
         expect(view(type)).toBe("import");
 
         answers["online/link"] = linked(type);

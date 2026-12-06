@@ -279,10 +279,10 @@ class OutputTempPathProvider
         if ($detail !== null) {
             return Result::fileSystemFailure(sprintf(
                 'The working folder cannot be written: %s%s A task that produces a file has '
-                . 'nowhere to put it. Check ownership and permissions on it, or set a different '
-                . 'folder in ' . SettingsPath::Tasks->value . '.',
+                . 'nowhere to put it. %s, or set a different folder in ' . SettingsPath::Tasks->value . '.',
                 $custom,
                 $detail === '' ? '.' : '. ' . $detail . '.',
+                FolderWriteAdvice::forDetail($detail),
             ))->withCategory(LogCategory::forClass(self::class));
         }
 

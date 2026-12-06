@@ -292,7 +292,7 @@ function drawIncludedProblem(kind, failed) {
     const again = states[kind].failedAgainAt;
     holder.innerHTML = emptyStateHtml(states[kind].problem, {icon: "error-alert", plain: true, error: true, hint: `Tabularr’s own ${PLURALS[kind]} could not be read from this server.`})
         + (again > 0 ? `<p class="preset-browser-instead-line">${escapeText(failedAgainText(again))}</p>` : "")
-        + '<div class="preset-browser-instead-actions"><button class="btn btn--secondary" type="button" data-action="builder.template-retry">Try Again</button></div>';
+        + '<div class="preset-browser-instead-actions"><button class="btn btn--secondary" type="button" data-recheck="preset-templates" data-action="builder.template-retry"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Try Again</button></div>';
 }
 
 /** The origin's counts, the controls each origin has, and the view. @param {PresetKind} kind */
@@ -660,7 +660,7 @@ function yoursHtml(kind) {
     }
     if (held?.status === "failed") {
         return `<div class="preset-browser-yours">${emptyLineHtml(held.message, {error: true})}`
-            + '<div><button class="btn btn--secondary" type="button" data-action="builder.template-yours">Try Again</button></div></div>';
+            + '<div><button class="btn btn--secondary" type="button" data-recheck="preset-templates-yours" data-action="builder.template-yours"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Try Again</button></div></div>';
     }
     return `<div class="preset-browser-yours">${loadingStateHtml("Drawing it on your library…")}</div>`;
 }

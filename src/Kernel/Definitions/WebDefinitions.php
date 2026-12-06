@@ -370,6 +370,8 @@ final class WebDefinitions
             \App\Web\Security\MercureSubscriberCookie::class => autowire(),
             \App\Auth\LoginAttemptPruner::class                  => autowire(),
             \App\Web\Security\AuthGuard::class                   => autowire(),
+            \App\Web\Security\SignInWithoutAccount::class        => autowire(),
+            \App\Web\Services\NoAccountPage::class               => autowire(),
             // Asked per request before AuthGuard, and it reads the policy on every call.
             \App\Web\Security\NetworkAccessGuard::class          => autowire(),
             \App\Web\Security\OversizedBodyGuard::class          => autowire(),

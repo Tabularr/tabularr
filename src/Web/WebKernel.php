@@ -894,6 +894,7 @@ class WebKernel
                 // A container's log ends with what its user needs, so the banner is one line there.
                 ContainerData::current() === null ? null : [$banner->summary()],
             );
+            $this->logSignInWithoutAccount($container, $config, $scriptName);
 
             return true;
             // BootError::log() is the reporting here. This catch exists so a failure to
@@ -916,6 +917,30 @@ class WebKernel
             // request is how a broken diagnostic becomes a broken log.
             return false;
         }
+    }
+
+    /**
+     * Writes the steps out of "sign-in is on and no account exists" once per launch, after the
+     * banner, when the start finds that state.
+     *
+     * {@see \App\Web\Security\AuthGuard} logs the same steps on every refused request, but only
+     * through the Logger, to app.log. BootError also reaches stderr, which is the system journal
+     * of a Linux service, a container's log, and the Windows supervisor's log, the places a
+     * person who cannot sign in looks first. The launch latch keeps a pool of web workers to one
+     * block between them.
+     */
+    private function logSignInWithoutAccount(\DI\Container $container, Config $config, string $scriptName): void
+    {
+        if (!$this->resolve($container, \App\Web\Security\SignInWithoutAccount::class)->holds()) {
+            return;
+        }
+        if (!(new LaunchLatch(AppDataRoot::runtimeDir() . '/launch-latches'))->claim(\App\Web\Security\SignInWithoutAccount::LAUNCH_LATCH_KEY)) {
+            return;
+        }
+        \App\Core\Logging\BootError::logBlock(
+            \App\Web\Security\SignInWithoutAccount::logLines(\App\Core\Utils\PathNormalizer::forDisplay($config->getConfigJsonPath())),
+            $scriptName,
+        );
     }
 
     /** @param list<\Closure(): void> $afterSend the work this request leaves for after its response */
@@ -1123,7 +1148,7 @@ class WebKernel
             }
             $rejection = self::isV1Request($request)
                 ? self::rejectV1Unauthenticated($request, $decision)
-                : $this->rejectUnauthenticated($request, $decision);
+                : $this->rejectUnauthenticated($container, $request, $decision, $cspNonce);
             $this->discardSessionNobodySignedInTo();
             $this->afterRequest($container);
             $this->logRequestTiming($container, $reqStart, $request, $rejection->getStatusCode());
@@ -1441,7 +1466,7 @@ class WebKernel
      * rather than a challenge. There is nothing the visitor can do about it, and pointing
      * them at a login page that cannot work is worse than saying so.
      */
-    private function rejectUnauthenticated(Request $request, \App\Web\Security\AuthDecision $decision): Response
+    private function rejectUnauthenticated(\DI\Container $container, Request $request, \App\Web\Security\AuthDecision $decision, string $cspNonce): Response
     {
         // A rate-limited Basic attempt gets a 429 rather than another WWW-Authenticate. A
         // challenge tells the browser to pop the prompt again, which is the retry the
@@ -1462,10 +1487,7 @@ class WebKernel
                 return Response::json(['ok' => false, 'error' => $decision->reason, 'code' => 'auth_misconfigured'], 503);
             }
 
-            return Response::html(
-                '<h1>Nobody Can Sign In</h1><p>' . ViewEscape::escape($decision->reason) . '</p>',
-                503,
-            );
+            return $this->resolve($container, \App\Web\Services\NoAccountPage::class)->response($cspNonce);
         }
 
         if ($request->isHtmx()) {
@@ -1867,6 +1889,11 @@ class WebKernel
         if (session_status() !== PHP_SESSION_ACTIVE) {
             $this->applySessionCookiePolicy();
             $incoming = $_COOKIE[session_name()] ?? '';
+            // PHP starts a session on a disk with no free block, because it creates the file
+            // empty, and loses it when it writes the file at the end, so a new one is refused first.
+            if (SessionStartFailure::refusesNewSession(is_string($incoming) ? $incoming : '', @disk_free_space((string) ini_get('session.save_path')))) {
+                throw new \RuntimeException('Could not start PHP session (session.save_path=' . ini_get('session.save_path') . '). No space left on device: less than a megabyte is free there.');
+            }
             $warning = '';
             set_error_handler(static function (int $level, string $text) use (&$warning): bool {
                 $warning .= ($warning === '' ? '' : ' ') . $text;

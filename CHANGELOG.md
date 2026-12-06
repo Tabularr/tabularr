@@ -23,6 +23,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Add Streaming Service Tags removes duplicate service tags.** With *Remove Duplicate
+  Service Tags* on, a title that carries two or more tags from *Streaming Services to Tag* keeps
+  the one listed first and loses the rest, as *Remove Duplicate Group Tags* does in *Add Release
+  Group Tags*. The option is off by default, and a dry run lists the tags it would remove.
+
 - **UI — The episode order card says when the newest episode does not fit.** On *Metadata
   Matches*, the card of a continuing series whose newest episode does not fit the episode order
   Tabularr uses says so in one sentence under its table. The *Move to Folder* and *Copy to Folder*
@@ -207,6 +212,42 @@ All notable changes to this project are documented here. The format follows
   credits, so the README keeps up with the About page.
 
 ### Changed
+
+- **UI — A note that explains how something works has an X that hides it.** The notes above the
+  schedule lists of the Desktop install, about the drive of the trash folder, about the copies of
+  the media tools for each system, about the files of a library list, and about access to watch
+  history are tips, so a person who has read one can hide it, and it comes back when its text
+  changes.
+- **UI — Check Again, Refresh, and Try Again show that they ran.** Each of these buttons stays
+  pressed with a turning icon until the answer arrives, and for one second at the least, so a
+  check that answers at once, such as Check Again under the warning that a library path cannot be
+  opened, no longer looks as if the button did nothing.
+- **UI — The Settings side list keeps its place from one Settings page to the next.** A person who
+  scrolled down the list and chose a page finds the list where it was, and a page opened from
+  elsewhere brings its own entry into view.
+
+- **UI — One press of Save and Continue on Setup's Automation step sets up every app's webhook.**
+  The button waits while Tabularr adds the webhook in each app that is checked, names the apps it
+  still waits for, and moves on once every app answered. When an app failed, the step stays, a
+  message names the app and the reason, and the next press asks that app again. *Skip* leaves the
+  step at any time, and the webhooks are still added.
+- **Connections — The webhook of a trigger that runs a task leaves On Rename unchecked.** The
+  webhook Tabularr adds in Sonarr, Radarr, or Lidarr for a trigger that starts a task other than
+  *Library Scan* checks only *On File Import* and *On File Upgrade*, or *On Release Import* and *On
+  Upgrade* in Lidarr, because a renamed file is a file the library already holds. Its name is
+  *Tabularr:* and the task's name, without the app's name a second time. A Rename event that still
+  reaches such a trigger starts nothing, and the trigger's *Activity* says so and what to uncheck.
+- **UI — The trigger wizard's Set up step shows its two ways apart, and a webhook that was added
+  shows as done.** *Add to Sonarr*, *Add to Radarr*, and *Add to Lidarr* carry a wand, and a line
+  that reads *Or Set It Up Manually* separates the button from the numbered steps. Once the webhook
+  is added, the step shows a confirmation alone, with a line for each app. An add that failed keeps
+  the button and the steps, with the reason and *Try Again*.
+- **UI — The Source column of Settings, Triggers shows each app's logo before its name.**
+- **Settings — The tag sync dialog of an app Tabularr never read offers Read Tags Now.** The dialog
+  of an app whose tags were never read, such as before the first scan, has *Read Tags Now*, or *Read
+  Labels Now* for Plex, which reads the app's tags and lists them, or says the app has none. *Sync
+  Title Tags* reads the labels of every enabled Plex connection, whatever its sync mode, so the
+  Plex dialogs list them after one run.
 
 - **Performance — The Library Folder condition answers at once.** A filter on *Library Folder*
   finds the files of each chosen folder through the index of the folders the files are in, so an
@@ -1203,6 +1244,46 @@ All notable changes to this project are documented here. The format follows
   and the history of changes made before the first release is gone.
 
 ### Fixed
+
+- **Tasks — A run that cannot start because the disk is full says that the database or disk is
+  full.** It said that a rollback found no transaction, because the failed write's error was
+  replaced by the line Tabularr logged about it.
+- **Security — A visitor gets the page that says the disk is full while every block of the disk is
+  used.** That page showed only while the disk had no free inodes, so a disk with free inodes and
+  no free space let a visitor in to pages that could not save anything.
+- **Backup — A backup, working, or app folder on a full disk is told to free some space there.**
+  The message said to check its ownership and permissions, which were right.
+- **Library — A copy whose destination share stopped answering names that share when the
+  destination folder has a right-to-left name.**
+- **Diagnostics — The Events search finds a row by a right-to-left path pasted from a file
+  manager, or by words that run across a name.**
+- **Tasks — Emptying a task preset's description clears it, and emptying its name is refused.**
+  Both kept the stored text before.
+- **Tasks — A failed Update Library Statistics run says what failed in a sentence.**
+- **UI — The empty Media Table's heading speaks of one library**, since the Libraries menu chooses
+  one.
+- **UI — An out-of-date library panel reads itself once per refresh, not twice.**
+- **UI — A name in a right-to-left script keeps its own order in the library list of Settings,
+  the media detail, Setup's Automation step, and the Title Tags sync settings.** A library named
+  "סרטים בעברית 4K" read "4 סרטים בעברית K" in the library list, and the folder path of a file in
+  the media detail could turn around at a folder with such a name.
+- **UI — The toolbar of the Logs, Events, and Trash pages of Settings passes under the bar that
+  holds Save** as its list scrolls away, instead of covering the page's title and Save in a
+  narrow window.
+
+- **Security — The page you get while sign-in is on and no account exists says how to get in.** It
+  gives the steps to turn sign-in off in config.json and restart Tabularr, and links to *If you
+  are locked out* in the guide, which gives the place of config.json for each kind of install.
+  Tabularr also writes the steps to the system's log once each time it starts.
+- **Desktop — Sign In with Plex opens Plex's sign-in page in your web browser.** In the Tabularr
+  desktop app the button always said that the browser blocked the sign-in window, and the window
+  has no pop-up setting to change. *Sign In with Plex* on *Settings*, *Connections* and in Setup now
+  opens Plex's sign-in page in your default web browser, and the dialog says so. When you come back
+  to Tabularr's window after signing in, the dialog lists your servers, and *Continue* stays for a
+  sign-in Plex has not confirmed yet. A browser tab still opens the page in a window of its own.
+- **UI — Setup's Automation step no longer waits on an app whose webhook was already added.** When
+  several apps answered at the same moment, the step could keep waiting for the last of them until
+  the job limit passed.
 
 - **UI — *Undo* after *Use in Tabularr* puts back the series' first source.** On an episode
   order card of *Metadata Matches*, a *Use* that made TMDB the first source of a series whose first

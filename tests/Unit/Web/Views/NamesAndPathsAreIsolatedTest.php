@@ -69,7 +69,8 @@ final class NamesAndPathsAreIsolatedTest extends TestCase
             . "<?php \$folderLabel = \$folder !== '' ? \$showPath(\$folder) : ''; ?>\n"
             . "<span class=\"dir\"><?= ViewEscape::escape(\$folderLabel) ?></span>\n"
             . "<span class=\"chip\"><?= ViewEscape::escape(\$library->name) ?></span>\n"
-            . "<select><option value=\"<?= ViewEscape::escape(\$code) ?>\"><?= ViewEscape::escape(\$languageName) ?></option></select>\n";
+            . "<select><option value=\"<?= ViewEscape::escape(\$code) ?>\"><?= ViewEscape::escape(\$languageName) ?></option></select>\n"
+            . "<span class=\"chip\"><?= \$name !== '' ? ViewEscape::escape(\$name) : '<em>Untitled library</em>' ?></span>\n";
 
         self::assertSame(
             [
@@ -79,6 +80,7 @@ final class NamesAndPathsAreIsolatedTest extends TestCase
                 [4, 'shows a path without ViewEscape::shownPath()', '$showPath($file)'],
                 [7, 'shows a path without ViewEscape::shownPath()', '$folderLabel'],
                 [8, 'shows a name without ViewEscape::name()', '$library->name'],
+                [10, 'shows a name without ViewEscape::name()', '$name'],
             ],
             array_map(static fn(array $echo): array => [$echo['line'], $echo['finding'], $echo['value']], self::echoesOf($source)),
         );

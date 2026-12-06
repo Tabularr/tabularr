@@ -16,6 +16,15 @@
     font-weight: 600;
 }
 
+/* The app's small mark before its name in the Source column, on one line at the row's height. */
+.triggers-source {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
 /* A dot and its words. */
 .triggers-outcome {
     display: inline-flex;

@@ -26,8 +26,8 @@ use App\Web\Presenters\ViewEscape;
 /** @var string $historyActionsHtml The Refresh button of the section header, built below. */
 ob_start();
 ?>
-<button type="button" id="events-refresh" class="btn btn--sm btn--primary" hidden
-        hx-get="/settings/events/table" hx-target="#events-table" hx-include="#events-filters">Refresh</button>
+<button type="button" id="events-refresh" class="btn btn--sm btn--primary" data-recheck="events-table" hidden
+        hx-get="/settings/events/table" hx-target="#events-table" hx-include="#events-filters"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh</button>
 <?php
 $historyActionsHtml = Cast::toString(ob_get_clean());
 ?>

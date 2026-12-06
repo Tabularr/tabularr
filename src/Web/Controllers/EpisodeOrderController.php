@@ -183,7 +183,7 @@ final class EpisodeOrderController
         }
         // An empty first source is the default that Use moved, which the Undo puts back, and only
         // a first source left out means that Use moved none.
-        $firstSource = $request->getInputParam('first_source') === null ? null : $request->getStringInput('first_source');
+        $firstSource = $request->getStringInputIfSent('first_source');
         $done = $this->choices->undoUse($titleId, $request->getStringInput('service'), $request->getStringInput('order'), $firstSource)
             ->log($this->resultHandler, __METHOD__);
         if ($request->getStringInput('from') === 'compare') {

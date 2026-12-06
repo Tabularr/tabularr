@@ -143,9 +143,21 @@ class UpdateLibraryStatisticsSystemTask implements ExecutableTask
         try {
             $stats = $this->libraryStatisticsService->computeAndSave($libraryId, $onProgress, fn(): bool => $this->deadline->runLimitReached());
         } catch (\Throwable $e) {
-            $this->logger->error('Computation threw: ' . $e->getMessage(), LogCategory::forClass(self::class));
-            $reporter->emit('failed', 0, 'Library statistics computation failed: ' . $e->getMessage(), null, 'error');
-            return Result::runtimeFailure($e->getMessage())->withCategory(LogCategory::forClass(self::class));
+            // Nothing the computation calls throws on purpose, because its database reads return
+            // Results and the worker ends on a PHP warning, so a throw here is a fault in the
+            // code, such as a TypeError. The log names its class and place to find it, Run Info
+            // keeps its message, and the monitor's line says what failed in a sentence.
+            $this->logger->error(sprintf(
+                'The library statistics computation threw %s at %s line %d: %s',
+                $e::class,
+                LogText::path($e->getFile()),
+                $e->getLine(),
+                $e->getMessage(),
+            ), LogCategory::forClass(self::class));
+            $failure = Result::runtimeFailure($e->getMessage())->withCategory(LogCategory::forClass(self::class));
+            $reporter->emit('failed', 0, FailedRunLine::of('Updating the library statistics', 'the Media page keeps the figures it had', 'Update Library Statistics', $failure), null, 'error');
+
+            return $failure;
         }
 
         $stopped = $this->deadline->runLimitFailure();
