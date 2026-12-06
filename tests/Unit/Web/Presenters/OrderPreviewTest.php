@@ -6,13 +6,10 @@ namespace Tests\Unit\Web\Presenters;
 
 use App\Library\EpisodeGuard\HeldEpisode;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
-use App\MediaServer\EpisodeOrders\OrderMarks;
 use App\MediaServer\EpisodeOrders\PlannedEpisode;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
 use App\MediaServer\EpisodeOrders\ServerShow;
 use App\MediaServer\EpisodeOrders\ShowOrder;
-use App\MediaServer\WatchHistory\UnreadWatchAccount;
-use App\MediaServer\WatchHistory\WatchState;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\OrderPreview;
 use PHPUnit\Framework\TestCase;
@@ -30,7 +27,7 @@ final class OrderPreviewTest extends TestCase
             [['1 stays right', BadgeTone::Neutral], ['1 becomes right', BadgeTone::Success], ['1 becomes unmatched', BadgeTone::Danger]],
             array_map(static fn(array $badge): array => [$badge['text'], $badge['tone']], $preview->badges()),
         );
-        self::assertSame([['text' => 'No watch marks mix', 'tone' => BadgeTone::Neutral]], $preview->markBadges());
+        self::assertSame([['text' => 'No watch marks can move', 'tone' => BadgeTone::Neutral]], $preview->markBadges());
         self::assertTrue($preview->canBeSet());
         self::assertSame('order:tvdbDvd', $preview->wish());
     }
@@ -46,41 +43,40 @@ final class OrderPreviewTest extends TestCase
         self::assertSame('The file is right', $this->preview([self::planned('1', 'A', 'A', 'A')])->episodesLine()['text'] ?? null);
 
         $same = new EpisodeOrderPlan(1, [self::show('900', '1', 'tvdbDvd')], 'tvdbDvd', []);
-        self::assertSame('No Change', new OrderPreview(1, 'Some Show', $same->shows, 'tvdbDvd', '', $same, null)->episodesLine()['text'] ?? null);
-        self::assertNull(new OrderPreview(1, 'Some Show', [], 'tvdbDvd', 'Plex did not answer.', null, null)->episodesLine());
+        self::assertSame('No Change', new OrderPreview(1, 'Some Show', $same->shows, 'tvdbDvd', '', $same)->episodesLine()['text'] ?? null);
+        self::assertNull(new OrderPreview(1, 'Some Show', [], 'tvdbDvd', 'Plex did not answer.', null)->episodesLine());
     }
 
-    public function testAFileNamesTheAccountsAndWhereItsMarksGo(): void
+    /** No account's history is read, so the files whose marks would mix if an account had watched them are counted from the plan. */
+    public function testTheFilesWhoseMarksWouldMixAreCountedFromThePlanAlone(): void
     {
-        $preview = $this->preview(
-            [self::planned('1', 'A', 'A', 'B', season: 1, origins: []), self::planned('2', 'B', 'B', 'C', season: 2, origins: ['2', '1']), self::planned('3', 'C', 'C', 'C', season: 3)],
-            ['1' => ['9' => new WatchState(true, 1)], '3' => ['9' => new WatchState(true, 1), '8' => new WatchState(true, 1)]],
-        );
+        $preview = $this->preview([self::planned('1', 'A', 'A', 'B', season: 1, origins: []), self::planned('2', 'B', 'B', 'C', season: 2, origins: ['2', '1']), self::planned('3', 'C', 'C', 'C', season: 3)]);
         [$first, $second, $third] = $preview->plan?->of() ?? [];
 
-        self::assertSame('Robin', $preview->accountsOn($first));
-        self::assertSame(['Moves to S02E02'], $preview->markNotes($first));
-        self::assertSame(['Joins the mark of S01E01'], $preview->markNotes($second));
-        self::assertSame([], $preview->markNotes($third));
-        self::assertSame('', $preview->markNote($third));
-        self::assertSame('2 watch marks would mix', $preview->markBadges()[0]['text']);
+        self::assertTrue($preview->marksCanMoveOn($first));
+        self::assertTrue($preview->marksCanMoveOn($second));
+        self::assertFalse($preview->marksCanMoveOn($third));
+        self::assertSame(2, $preview->mixes());
+        self::assertSame(2, $preview->marksCanMove());
+        self::assertSame(['900' => 2], $preview->filterCounts()['mix']);
+        self::assertSame([['text' => '2 files would mix their watch marks if an account watched them', 'tone' => BadgeTone::Warning]], $preview->markBadges());
+        self::assertSame(2, $preview->summary()->mixes);
+        self::assertSame('1 file would mix its watch marks if an account watched it', $this->preview([self::planned('1', 'A', 'A', 'B', origins: ['1', '2']), self::planned('2', 'B', 'B', 'B')])->markBadges()[0]['text']);
     }
 
     public function testAnOrderThatKeepsEveryEpisodeInItsSeasonLeavesWatchHistoryAlone(): void
     {
         // Two episodes of one season change places, and each file keeps its own marks, as WatchMarkMoves says.
-        $preview = $this->preview(
-            [self::planned('1', 'A', 'A', 'B'), self::planned('2', 'B', 'B', 'A')],
-            ['1' => ['9' => new WatchState(true, 1)]],
-        );
+        $preview = $this->preview([self::planned('1', 'A', 'A', 'B'), self::planned('2', 'B', 'B', 'A')]);
 
         self::assertTrue($preview->canBeSet());
         self::assertFalse($preview->preservesWatchHistory());
+        self::assertSame([['text' => 'No watch marks can move', 'tone' => BadgeTone::Neutral]], $preview->markBadges());
     }
 
     public function testAnEpisodeThatChangesSeasonIsAReasonToPreserveWatchHistory(): void
     {
-        // The episode the file of season 2 shows now is shown afterward by a file of season 1, and nobody watched either.
+        // The episode the file of season 2 shows now is shown afterward by a file of season 1.
         $preview = $this->preview([self::planned('1', 'A', 'A', 'B', season: 1), self::planned('2', 'B', 'B', 'C', season: 2)]);
 
         self::assertSame(0, $preview->mixes());
@@ -89,20 +85,32 @@ final class OrderPreviewTest extends TestCase
 
     public function testAMixOrASecondLibraryIsAReasonToPreserveWatchHistory(): void
     {
-        $mixed = $this->preview(
-            [self::planned('1', 'A', 'A', 'B', origins: []), self::planned('2', 'B', 'B', 'B', origins: ['2', '1'])],
-            ['1' => ['9' => new WatchState(true, 1)]],
-        );
+        $mixed = $this->preview([self::planned('1', 'A', 'A', 'B', origins: []), self::planned('2', 'B', 'B', 'B', origins: ['2', '1'])]);
         $plan = new EpisodeOrderPlan(1, [self::show('900', '1'), self::show('901', '2')], 'tvdbDvd', [
             '900' => [self::planned('1', 'A', 'A', 'A')],
             '901' => [self::planned('5', 'A', 'A', 'A')],
         ]);
-        $twoLibraries = new OrderPreview(1, 'Some Show', $plan->shows, 'tvdbDvd', '', $plan, null);
+        $twoLibraries = new OrderPreview(1, 'Some Show', $plan->shows, 'tvdbDvd', '', $plan);
 
         self::assertSame(2, $mixed->mixes());
         self::assertTrue($mixed->preservesWatchHistory());
         self::assertTrue($twoLibraries->preservesWatchHistory());
-        self::assertFalse((new OrderPreview(1, 'Some Show', [], null, 'Plex no longer holds this series.', null, null))->preservesWatchHistory(), 'Nothing is set, so nothing is saved.');
+        self::assertFalse((new OrderPreview(1, 'Some Show', [], null, 'Plex no longer holds this series.', null))->preservesWatchHistory(), 'Nothing is set, so nothing is saved.');
+    }
+
+    /** Pin to TVDB keeps the order a series follows, so no episode moves and nothing is saved, unless the series is in a second library. */
+    public function testAPinThatMovesNoEpisodeSavesNothingInOneLibrary(): void
+    {
+        $pin = $this->preview([self::planned('1', 'A', 'A', 'A'), self::planned('2', 'B', 'B', 'B')]);
+        $plan = new EpisodeOrderPlan(1, [self::show('900', '1'), self::show('901', '2')], 'tvdbAiring', [
+            '900' => [self::planned('1', 'A', 'A', 'A')],
+            '901' => [self::planned('5', 'A', 'A', 'A')],
+        ]);
+
+        self::assertTrue($pin->canBeSet());
+        self::assertFalse($pin->preservesWatchHistory());
+        self::assertSame(0, $pin->marksCanMove());
+        self::assertTrue((new OrderPreview(1, 'Some Show', $plan->shows, 'tvdbAiring', '', $plan))->preservesWatchHistory());
     }
 
     public function testAFileInAnotherLibraryMovesUntilTheRefresh(): void
@@ -112,28 +120,30 @@ final class OrderPreviewTest extends TestCase
             '900' => [self::planned('1', 'A', 'A', 'B')],
             '901' => [self::planned('5', 'A', 'A', 'B'), self::planned('6', 'B', 'B', 'A', number: 7)],
         ]);
-        $preview = new OrderPreview(1, 'Some Show', $plan->shows, 'tvdbDvd', '', $plan, new OrderMarks(['9' => 'Robin'], ['5' => ['9' => new WatchState(true, 1)], '1' => ['9' => new WatchState(true, 1)]], []));
+        $preview = new OrderPreview(1, 'Some Show', $plan->shows, 'tvdbDvd', '', $plan);
 
-        self::assertSame(['Moves to S01E07 until the refresh'], $preview->markNotes($preview->episodesOf($show)[0]));
-        self::assertSame('', $preview->markNote($plan->of()[0]), 'The marks of the library the order is set through stay.');
-        self::assertSame('1 moves until the refresh', $preview->markBadges()[0]['text']);
+        self::assertTrue($preview->marksCanMoveOn($preview->episodesOf($show)[0]));
+        self::assertFalse($preview->marksCanMoveOn($plan->of()[0]), 'The marks of the library the order is set through stay.');
+        self::assertSame(2, $preview->moves());
+        self::assertSame(0, $preview->mixes(), 'A file that moves until the refresh is counted once.');
+        self::assertSame('2 files would move their watch marks until the refresh if an account watched them', $preview->markBadges()[0]['text']);
     }
 
     public function testAFileMatchedToNothingInAnotherLibraryHasMarksOfItsOwn(): void
     {
         $unmatched = new PlannedEpisode(new ServerEpisode('5', 1, 5, 'local://5', 'Episode 5'), null, new ServerEpisode('', 1, 5, 'plex://B', 'Home Port'), ['5']);
         $plan = new EpisodeOrderPlan(1, [self::show('900', '1'), self::show('901', '2')], 'tvdbDvd', ['900' => [], '901' => [$unmatched]]);
-        $preview = new OrderPreview(1, 'Some Show', $plan->shows, 'tvdbDvd', '', $plan, new OrderMarks(['9' => 'Robin'], ['5' => ['9' => new WatchState(true, 1)]], []));
+        $preview = new OrderPreview(1, 'Some Show', $plan->shows, 'tvdbDvd', '', $plan);
 
-        self::assertSame('', $preview->markNote($unmatched));
-        self::assertSame('No watch marks mix', $preview->markBadges()[0]['text']);
+        self::assertFalse($preview->marksCanMoveOn($unmatched));
+        self::assertSame('No watch marks can move', $preview->markBadges()[0]['text']);
     }
 
     public function testAProblemOrNoChangeCannotBeSet(): void
     {
-        self::assertFalse((new OrderPreview(1, 'Some Show', [], null, 'Plex no longer holds this series.', null, null))->canBeSet());
+        self::assertFalse((new OrderPreview(1, 'Some Show', [], null, 'Plex no longer holds this series.', null))->canBeSet());
         $same = new EpisodeOrderPlan(1, [self::show('900', '1', 'tvdbDvd')], 'tvdbDvd', []);
-        $preview = new OrderPreview(1, 'Some Show', $same->shows, 'tvdbDvd', '', $same, null);
+        $preview = new OrderPreview(1, 'Some Show', $same->shows, 'tvdbDvd', '', $same);
         self::assertFalse($preview->canBeSet());
         self::assertSame('No Change', $preview->badges()[0]['text']);
         self::assertSame([], $preview->markBadges());
@@ -147,24 +157,12 @@ final class OrderPreviewTest extends TestCase
         ], $this->preview([])->choices());
     }
 
-    public function testUnreadAccountsAreNamed(): void
-    {
-        $preview = $this->preview([], [], [new UnreadWatchAccount('Alex', 'No access.')]);
-
-        self::assertSame(['Alex'], $preview->unread());
-        self::assertSame('Watch history not read', (new OrderPreview(1, '', $preview->shows, 'tvdbDvd', '', $preview->plan, null))->markBadges()[0]['text']);
-    }
-
-    /**
-     * @param list<PlannedEpisode> $episodes
-     * @param array<array-key, array<array-key, WatchState>> $states
-     * @param list<UnreadWatchAccount> $unread
-     */
-    private function preview(array $episodes, array $states = [], array $unread = []): OrderPreview
+    /** @param list<PlannedEpisode> $episodes */
+    private function preview(array $episodes): OrderPreview
     {
         $plan = new EpisodeOrderPlan(1, [self::show('900', '1')], 'tvdbDvd', ['900' => $episodes]);
 
-        return new OrderPreview(1, 'Some Show', $plan->shows, 'tvdbDvd', '', $plan, new OrderMarks(['9' => 'Robin', '8' => 'Sam'], $states, $unread));
+        return new OrderPreview(1, 'Some Show', $plan->shows, 'tvdbDvd', '', $plan);
     }
 
     /** @param list<string>|null $origins */

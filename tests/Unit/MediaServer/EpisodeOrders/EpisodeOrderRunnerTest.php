@@ -84,10 +84,13 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
 
     public function testAnOrderThatMeansAnotherOneByThenIsNotSet(): void
     {
-        $this->orders->libraryOrders = ['1' => 'tvdbAiring'];
-        // The library's default changes while the watch history is saved.
+        // A pin saves the watch history of a series in a second library alone.
+        $this->orders->libraryOrders = ['1' => 'tvdbAiring', '2' => 'tvdbAiring'];
+        $this->orders->items = ['900' => '1', '901' => '2'];
+        $this->orders->shown['901'] = [$this->shows('7101', 1, 2, 'plex://b', 'other.mkv')];
+        // The libraries' default changes while the watch history is saved.
         $this->server->onRead = function (): void {
-            $this->orders->libraryOrders = ['1' => 'tvdbDvd'];
+            $this->orders->libraryOrders = ['1' => 'tvdbDvd', '2' => 'tvdbDvd'];
         };
 
         $report = $this->setOrder('pin', save: true);
@@ -510,6 +513,24 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         self::assertSame(['Some Show' => 'Has its own order.'], $this->setOrder('pin')->left);
     }
 
+    /**
+     * A pin moves no episode, so it saves no watch history even when one is asked. A series in a
+     * second library is saved, because the refresh can move its marks there, which
+     * {@see testAnOrderThatMeansAnotherOneByThenIsNotSet} shows.
+     */
+    public function testAPinSavesNoWatchHistoryUnlessTheSeriesIsInASecondLibrary(): void
+    {
+        $this->orders->libraryOrders = ['1' => 'tvdbAiring', '2' => 'tvdbAiring'];
+        $this->orders->items = ['900' => '1'];
+        $this->orders->lists['tvdbAiring'] = ['S01E01' => 'plex://a', 'S01E02' => 'plex://b', 'S02E01' => 'plex://c'];
+
+        $report = $this->setOrder('pin', save: true, putBack: true);
+
+        self::assertSame(['set 900 tvdbAiring'], $this->orders->asked);
+        self::assertSame(['', []], [$report->save, (new WatchHistoryStore($this->logger))->saves()]);
+
+    }
+
     public function testARunForgetsTheKeptReadOfEachSeriesItSets(): void
     {
         $this->exec("INSERT INTO runtime.mediaserver_order_reads (connection_id, media_title_id, server_id, fingerprint, remote_ids, accounts, read_at, shows_json, episodes_json, marks_json, summaries_json)
@@ -545,17 +566,15 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         self::assertEquals($before, $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue());
     }
 
-    public function testThePreviewSaysWhatEachFileBecomesAndWhichMarksMix(): void
+    /** The plan says whose watch marks would mix with no account read, which is how the dialog counts them. */
+    public function testThePreviewSaysWhatEachFileBecomesAndWhoseMarksWouldMix(): void
     {
-        $this->server->mark('1', '5102', new WatchState(true, 1));
         $plan = $this->plan('tvdbDvd');
-        $marks = $this->markReader()->read($this->orderServer(), $plan->shows)->getValue();
 
         self::assertSame(['One', 'Two', 'Three', 'Four'], array_map(static fn($episode): string => $episode->held->name ?? '', $plan->of()));
         self::assertSame([false, true, true, true], array_map(static fn($episode): bool => $episode->changes(), $plan->of()));
-        self::assertSame([false, true, true, false], array_map(static fn($episode): bool => $marks->mixOn($episode), $plan->of()));
-        self::assertSame(2, $marks->mixes($plan));
-        self::assertSame(['Robin'], array_values(array_intersect_key($marks->names, $marks->on('5102'))));
+        self::assertSame([false, true, true, false], array_map(static fn($episode): bool => $episode->mixes(), $plan->of()));
+        self::assertSame([], $this->server->reads, 'No account is read for a plan.');
     }
 
     public function testAPreviewCountsAFileThatBecomesUnmatched(): void

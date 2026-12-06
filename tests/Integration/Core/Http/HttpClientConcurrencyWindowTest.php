@@ -9,15 +9,17 @@ use App\Config\SettingsRegistry;
 use App\Core\Http\HttpClient;
 use App\Core\Http\TlsVerificationPolicy;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Http\BuildsDestinationPolicy;
+use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Outbound\SendsRequestsOnlyToItsOwnListeners;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * Proves {@see HttpClient::getConcurrent()} actually overlaps its transfers, and that it
  * stops at the window, and that {@see HttpClient::getEach()} has every request in flight
- * at once.
+ * at once, or as many as the window it is given.
  *
  * The whole case for concurrent requests is a claim about time: a satellite walk is thousands of
  * small round trips whose cost is waiting, so overlapping them is most of the win. A unit test
@@ -146,6 +148,41 @@ final class HttpClientConcurrencyWindowTest extends TestCase
         self::assertSame(['max_concurrent' => $count, 'served' => $count], $stats);
     }
 
+    /**
+     * With a window, {@see HttpClient::getEach()} keeps that many requests in flight and no more,
+     * which is how a read of every account of a server, or every season of a series, asks a few
+     * at a time rather than one after another or all at once. Each answer writes its time to the
+     * debug log, as a request sent alone does.
+     */
+    public function testGetEachWithAWindowKeepsThatManyInFlight(): void
+    {
+        $count = 8;
+        $window = 3;
+        $port = $this->startServer($count);
+
+        $requests = [];
+        for ($index = 0; $index < $count; $index++) {
+            $requests[] = ['url' => 'http://127.0.0.1:' . $port . '/account/' . $index, 'headers' => ['X-Echo: token-' . $index]];
+        }
+
+        $logger = new SpyLogger();
+        $responses = $this->client($logger)->getEach($requests, ['connect_timeout' => 5, 'timeout' => 30], $window);
+
+        self::assertSame(array_keys($requests), array_keys($responses));
+        foreach ($responses as $index => $response) {
+            self::assertTrue($response['ok'], 'Request ' . $index . ' did not come back OK: ' . (string) $response['error']);
+            self::assertSame([['target' => '/account/' . $index, 'echo' => 'token-' . $index]], json_decode($response['body'], true));
+        }
+
+        $this->awaitServerExit();
+        $stats = $this->readStats();
+        self::assertSame($count, $stats['served']);
+        self::assertGreaterThan(1, $stats['max_concurrent'], 'The requests were sent one after another.');
+        self::assertLessThanOrEqual($window, $stats['max_concurrent'], 'More requests were in flight than the window allows.');
+        $timed = array_filter($logger->entries, static fn(array $entry): bool => $entry['level'] === LogLevel::Debug && is_string($entry['message']) && preg_match('~^response: 200 in [0-9,]+ ms GET http://127\.0\.0\.1:[0-9]+/account/[0-9]$~', $entry['message']) === 1);
+        self::assertCount($count, $timed);
+    }
+
     /** Starts the helper listener and returns the port it chose. */
     private function startServer(int $expected = self::REQUEST_COUNT): int
     {
@@ -234,11 +271,11 @@ final class HttpClientConcurrencyWindowTest extends TestCase
         return DIRECTORY_SEPARATOR === '\\' ? 'NUL' : '/dev/null';
     }
 
-    private function client(): HttpClient
+    private function client(?LoggerInterface $logger = null): HttpClient
     {
         $config = self::createStub(Config::class);
         $config->method('getSecurityCertificateValidation')->willReturn(TlsVerificationPolicy::ENABLED);
 
-        return new HttpClient(self::createStub(LoggerInterface::class), new TlsVerificationPolicy($config), self::destinationPolicy());
+        return new HttpClient($logger ?? self::createStub(LoggerInterface::class), new TlsVerificationPolicy($config), self::destinationPolicy());
     }
 }

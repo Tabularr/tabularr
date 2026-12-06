@@ -44,6 +44,12 @@ let reading = 0;
 /** The parts Plex is being asked about. @type {WeakMap<HTMLElement, Promise<void>>} */
 const asked = new WeakMap();
 
+/** How long a read of Plex runs before its waiting line says why it takes long, in milliseconds. */
+export const STILL_READING_AFTER_MS = 4000;
+
+/** The second line of a waiting line, once a read has run {@link STILL_READING_AFTER_MS}. */
+export const STILL_READING = "Tabularr is still reading the series from Plex. A series with many episodes takes longer to read.";
+
 /** @returns {HTMLElement|null} the open dialog */
 function dialog() {
     return document.querySelector("#" + MODAL + " [data-set-order]");
@@ -128,7 +134,31 @@ function sayWaiting(part, unread) {
     if (waiting) {
         waiting.innerHTML = (unread ? "" : spinnerHtml()) + "<span></span>";
         /** @type {HTMLElement} */ (waiting.lastElementChild).textContent = unread ? "Tabularr could not read this series." : String(waiting.dataset.setOrderWaiting);
+        // A row of the list stays one line high, and a list reads its series a few at a time.
+        if (!unread && part.tagName !== "TBODY") {
+            sayStillReadingLater(waiting);
+        }
     }
+}
+
+/**
+ * Adds the second line to a waiting line once the read has gone on for a few seconds, so a person
+ * knows that a long series is still being read rather than stuck. Nothing is added once the line
+ * left the page or says something else, such as that the series could not be read.
+ *
+ * @param {HTMLElement} line
+ */
+function sayStillReadingLater(line) {
+    const spinner = line.querySelector(".spinner");
+    window.setTimeout(() => {
+        if (spinner === null || !spinner.isConnected || !line.contains(spinner) || line.querySelector(".so-still-reading")) {
+            return;
+        }
+        const later = document.createElement("span");
+        later.className = "so-still-reading";
+        later.textContent = STILL_READING;
+        line.append(later);
+    }, STILL_READING_AFTER_MS);
 }
 
 /**
@@ -153,6 +183,7 @@ function coverWhileReading(target, note = "Reading the new order from Plex…") 
         cover.innerHTML = "<span class=\"so-loading__note\">" + spinnerHtml() + "<span></span></span>";
         /** @type {HTMLElement} */ (cover.querySelector(".so-loading__note > span:last-child")).textContent = note;
         target.append(cover);
+        sayStillReadingLater(/** @type {HTMLElement} */ (cover.querySelector(".so-loading__note")));
     }
     return () => {
         target.removeAttribute("aria-busy");

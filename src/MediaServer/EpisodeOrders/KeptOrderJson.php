@@ -6,8 +6,6 @@ namespace App\MediaServer\EpisodeOrders;
 
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
-use App\MediaServer\WatchHistory\UnreadWatchAccount;
-use App\MediaServer\WatchHistory\WatchState;
 
 /**
  * The JSON runtime.db keeps a {@see KeptOrderRead} in, its listings, and its summaries. A text that
@@ -33,7 +31,7 @@ final class KeptOrderJson
             'libraryId'      => $show->libraryId,
             'libraryName'    => $show->libraryName,
             'orderId'        => $show->orderId,
-            'orders'         => array_map(static fn(ShowOrder $order): array => [$order->id, $order->name, $order->tmdb], $show->orders),
+            'orders'         => array_map(static fn(ShowOrder $order): array => [$order->id, $order->name, $order->tmdb, $order->stopped], $show->orders),
             'libraryOrderId' => $show->libraryOrderId,
             'refreshedAt'    => $show->refreshedAt,
             'episodes'       => $show->episodes,
@@ -58,27 +56,8 @@ final class KeptOrderJson
         return self::encode(self::episodeRows($episodes));
     }
 
-    public static function marks(?OrderMarks $marks): ?string
-    {
-        if ($marks === null) {
-            return null;
-        }
-        $states = [];
-        foreach ($marks->states as $remoteId => $byAccount) {
-            foreach ($byAccount as $accountId => $state) {
-                $states[(string) $remoteId][(string) $accountId] = [...$state->toArray(), $state->ratedAt];
-            }
-        }
-
-        return self::encode([
-            'names'  => array_map(strval(...), array_combine(array_map(strval(...), array_keys($marks->names)), array_values($marks->names))),
-            'states' => $states === [] ? new \stdClass() : $states,
-            'unread' => array_map(static fn(UnreadWatchAccount $account): array => [$account->name, $account->reason, $account->id, $account->failed, $account->everyone], $marks->unread),
-        ]);
-    }
-
     /** A read from what runtime.db holds, or null when any part does not read back whole. */
-    public static function read(string $serverId, int $readAt, string $shows, string $episodes, ?string $marks, ?string $accounts): ?KeptOrderRead
+    public static function read(string $serverId, int $readAt, string $shows, string $episodes): ?KeptOrderRead
     {
         $showList = [];
         foreach (self::decode($shows) ?? [] as $row) {
@@ -89,8 +68,7 @@ final class KeptOrderJson
             $showList[] = $show;
         }
         $byShow = self::decode($episodes);
-        $marksRead = $marks === null ? null : self::decode($marks);
-        if ($showList === [] || $byShow === null || ($marks !== null && $marksRead === null)) {
+        if ($showList === [] || $byShow === null) {
             return null;
         }
         $episodeLists = [];
@@ -102,7 +80,7 @@ final class KeptOrderJson
             $episodeLists[(string) $remoteId] = $list;
         }
 
-        return new KeptOrderRead($serverId, $readAt, $showList, $episodeLists, $marksRead === null ? null : self::orderMarks($marksRead), $accounts);
+        return new KeptOrderRead($serverId, $readAt, $showList, $episodeLists);
     }
 
     /** @return list<ServerEpisode>|null a kept listing, or null when it does not read back whole */
@@ -189,7 +167,7 @@ final class KeptOrderJson
         $orders = [];
         foreach ($row['orders'] as $order) {
             $order = Cast::toList($order);
-            $orders[] = new ShowOrder(Cast::toString($order[0] ?? ''), Cast::toString($order[1] ?? ''), Cast::toString($order[2] ?? ''));
+            $orders[] = new ShowOrder(Cast::toString($order[0] ?? ''), Cast::toString($order[1] ?? ''), Cast::toString($order[2] ?? ''), Cast::toBool($order[3] ?? false));
         }
 
         return new ServerShow(
@@ -206,30 +184,6 @@ final class KeptOrderJson
             Cast::toInt($row['episodes']),
             Cast::toString($row['fingerprint']),
         );
-    }
-
-    /** @param array<array-key, mixed> $row */
-    private static function orderMarks(array $row): OrderMarks
-    {
-        $names = [];
-        foreach (Cast::toStringKeyedArray($row['names'] ?? null, castIntegerKeys: true) as $id => $name) {
-            $names[$id] = Cast::toString($name);
-        }
-        $states = [];
-        foreach (Cast::toStringKeyedArray($row['states'] ?? null, castIntegerKeys: true) as $remoteId => $byAccount) {
-            foreach (Cast::toStringKeyedArray($byAccount, castIntegerKeys: true) as $accountId => $state) {
-                $state = Cast::toList($state);
-                $kept = WatchState::fromArray($state);
-                $states[$remoteId][$accountId] = new WatchState($kept->watched, $kept->plays, $kept->lastPlayedAt, $kept->positionMs, $kept->rating, Cast::toIntOrNull($state[5] ?? null));
-            }
-        }
-        $unread = array_map(static function (mixed $account): UnreadWatchAccount {
-            $account = Cast::toList($account);
-
-            return new UnreadWatchAccount(Cast::toString($account[0] ?? ''), Cast::toString($account[1] ?? ''), Cast::toString($account[2] ?? ''), Cast::toBool($account[3] ?? false), Cast::toBool($account[4] ?? false));
-        }, Cast::toList($row['unread'] ?? null));
-
-        return new OrderMarks($names, $states, $unread);
     }
 
     /** @return array<array-key, mixed>|null */

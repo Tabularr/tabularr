@@ -114,7 +114,7 @@ final class SetEpisodeOrderController
         $row = $request->getBoolQuery('row');
 
         return Response::html($this->viewRenderer->render($row ? 'partials/set-episode-order/row.php' : 'partials/set-episode-order/series.php', [
-            'preview'       => $read->isSuccess() ? $read->getValue() : new OrderPreview($request->getRouteId() ?? 0, '', [], null, ReaderMessage::of($read), null, null),
+            'preview'       => $read->isSuccess() ? $read->getValue() : new OrderPreview($request->getRouteId() ?? 0, '', [], null, ReaderMessage::of($read), null),
             'mode'          => $request->getStringQuery('mode'),
             'connection'    => $request->getStringQuery('connection'),
             'allowed'       => $this->preview->connection($request->getStringQuery('connection'))?->allows(ConnectionChange::EpisodeOrders) ?? false,
@@ -152,7 +152,7 @@ final class SetEpisodeOrderController
             $wish = $wishes[$titleId]?->toString() ?? '';
             $html .= '<tbody data-set-order-series="' . $titleId . '" data-set-order-wish="' . ViewEscape::escape($wish) . '">'
                 . $this->viewRenderer->render('partials/set-episode-order/row.php', [
-                    'preview'       => $one->isSuccess() ? $one->getValue() : new OrderPreview($titleId, '', [], null, ReaderMessage::of($one), null, null),
+                    'preview'       => $one->isSuccess() ? $one->getValue() : new OrderPreview($titleId, '', [], null, ReaderMessage::of($one), null),
                     'mode'          => $mode,
                     'connection'    => $connection->id,
                     'allowed'       => $connection?->allows(ConnectionChange::EpisodeOrders) ?? false,
@@ -246,18 +246,6 @@ final class SetEpisodeOrderController
         return Cast::toUniquePositiveIntList(is_array($titles) ? $titles : explode(',', Cast::toString($titles)));
     }
 
-    /** GET /partials/set-episode-order/accounts, whose watch history cannot be put back. */
-    public function accounts(Request $request): Response
-    {
-        $connection = $this->preview->connection($request->getStringQuery('connection'));
-        $accounts = $connection === null ? null : $this->preview->accounts($connection)->log($this->resultHandler, __METHOD__);
-
-        return Response::html($this->viewRenderer->render('partials/set-episode-order/accounts.php', [
-            'accounts' => $accounts !== null && $accounts->isSuccess() ? $accounts->getValue() : null,
-            'problem'  => $accounts !== null && $accounts->isFailure() ? ReaderMessage::of($accounts) : '',
-        ]));
-    }
-
     /** POST /ui/title/{id}/set-episode-order/refresh asks Plex to fetch the series' metadata again. */
     public function refresh(Request $request): Response
     {
@@ -291,7 +279,7 @@ final class SetEpisodeOrderController
         }
         $preview = $read->getValue();
         $csv = new CsvWriter($stream);
-        $csv->writeRow(['Series', 'Library', 'File', 'File Holds', 'Plex Shows Now', 'Plex Will Show', 'Result', 'Watch History']);
+        $csv->writeRow(['Series', 'Library', 'File', 'File Holds', 'Plex Shows Now', 'Plex Will Show', 'Result']);
         foreach ($plan->shows as $show) {
             foreach ($plan->of($show) as $episode) {
                 $csv->writeRow([
@@ -302,7 +290,6 @@ final class SetEpisodeOrderController
                     $episode->now->matched() ? $episode->now->title : 'Not matched',
                     $episode->then?->matched() === true ? $episode->then->title : 'Not matched',
                     OrderPreview::resultText($episode->result),
-                    trim($preview->accountsOn($episode) . ' ' . $preview->markNote($episode)),
                 ]);
             }
         }

@@ -13,7 +13,6 @@ use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
-use App\MediaServer\WatchHistory\UnreadWatchAccount;
 use App\MediaServer\WatchHistory\WatchState;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -121,7 +120,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertMatchesRegularExpression('#<div class="so-plan">.*class="so-plan__cell so-plan__now">.*class="so-plan__cell so-plan__new">\s*<label class="so-plan__label" for="set-episode-order-new-1">New Order</label>#s', $html);
         self::assertMatchesRegularExpression('#<div class="list-toolbar so-toolbar">.*<div class="so-scroll">\s*<div data-set-order-of=#s', $html);
         self::assertStringContainsString('data-table--hover data-table--sticky so-list so-episodes', $html);
-        self::assertStringContainsString('<col class="so-episodes__watch">', $html);
+        self::assertStringNotContainsString('Watch History</th>', $html, 'The dialog reads no account, so it has no Watch History column.');
     }
 
     /** A dialog for one series keeps its body still, so only the list scrolls under the strip. */
@@ -224,16 +223,18 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertStringContainsString('No Plex connection holds this series.', $this->dialog(['titles' => '77']));
     }
 
-    public function testASeriesListsEachFileBeforeAndAfterWithItsMarks(): void
+    /** The files whose marks would mix if an account had watched them come from the plan, and no account is read. */
+    public function testASeriesListsEachFileBeforeAndAfterAndWhoseMarksWouldMixWithoutReadingAnAccount(): void
     {
         $this->server->mark('1', '5102', new WatchState(true, 1));
         $html = $this->series(['wish' => 'order:tvdbDvd']);
 
         self::assertStringContainsString('The library&#039;s, The Movie Database (Aired)', $html);
         self::assertStringContainsString('<option value="order:tvdbDvd" selected>TheTVDB (DVD)</option>', $html);
-        self::assertStringContainsString('2 watch marks would mix', $html);
-        self::assertStringContainsString('Moves to S02E01', $html);
-        self::assertStringContainsString('<td class="so-watch" data-so-label="Watch History" title="Moves to S02E01. Robin" data-title-value><div class="so-watch__line"><span class="badge badge--sm badge--warning">Moves to S02E01</span><span class="so-watch__names">Robin</span></div></td>', $html);
+        self::assertStringContainsString('2 files would mix their watch marks if an account watched them', str_replace(['&nbsp;', "\u{a0}"], ' ', $html));
+        self::assertSame(2, substr_count($html, 'data-set-order-mix="1"'));
+        self::assertStringNotContainsString('Robin', $html, 'No account is named, because none is read.');
+        self::assertSame([], $this->server->reads, 'The preview lists no account and reads no history.');
         self::assertStringContainsString('data-set-order-order="order:tvdbDvd" data-set-order-preserve', $html);
         self::assertStringNotContainsString('data-set-order-blocked', $html);
     }
@@ -299,20 +300,6 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertStringContainsString('data-set-order-library="901"', $html);
     }
 
-    public function testTheAccountsThatCannotBePutBackAreNamed(): void
-    {
-        $this->server->unread = [new UnreadWatchAccount('Alex', 'No access.')];
-        $html = $this->controller()->accounts(new Request('GET', '/', ['connection' => 'plex-1']))->getBody();
-
-        self::assertStringContainsString('The watch history of Alex can be neither saved nor put back. No&nbsp;access.', $html);
-        self::assertStringNotContainsString('access-of-', $html);
-        self::assertStringNotContainsString('no order is set', $html);
-
-        $this->server->unread = [new UnreadWatchAccount('Home users and friends', 'plex.tv could not be reached.', failed: true)];
-        $html = $this->controller()->accounts(new Request('GET', '/', ['connection' => 'plex-1']))->getBody();
-        self::assertStringContainsString('With Preserve Watch History checked, no order is set until they can be read.', str_replace(['&nbsp;', "\u{a0}"], ' ', $html));
-    }
-
     public function testARefreshNeedsThePermission(): void
     {
         $refused = $this->controller()->refresh(self::routed('POST', [], ['connection' => 'plex-1']))->getBody();
@@ -329,6 +316,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $response = $this->controller()->export(self::routed('GET', ['connection' => 'plex-1', 'wish' => 'order:tvdbDvd']));
 
         self::assertSame('text/csv; charset=UTF-8', $response->getHeaders()['Content-Type'] ?? '');
+        self::assertStringContainsString("Series,Library,File,File Holds,Plex Shows Now,Plex Will Show,Result\r\n", $response->getBody(), 'The dialog reads no watch history, so the file has no column for it.');
         self::assertStringContainsString('Some Show,Library 1,S01E02,Two,Title of plex://b,Title of plex://c,', $response->getBody());
         self::assertMatchesRegularExpression('/^attachment; filename="Some Show( \(\d{4}\))? - TheTVDB \(DVD\)\.csv"/', $response->getHeaders()['Content-Disposition'] ?? '', 'The file is named after the series and the order it shows.');
     }

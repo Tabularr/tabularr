@@ -214,6 +214,55 @@ final class PlexWatchHistory implements MediaServerWatchHistory
     }
 
     /**
+     * The first page of every account's episodes of every series is asked
+     * {@see SettingsRegistry::PLEX_WATCH_ACCOUNTS_AT_ONCE} at a time, and a series longer than a
+     * page reads its other pages after, for that account alone.
+     */
+    #[Override]
+    public function readSeriesOfEach(Connection $connection, string $baseUrl, array $accounts, array $seriesIds): array
+    {
+        $asks = [];
+        $of = [];
+        foreach ($accounts as $index => $account) {
+            foreach ($seriesIds as $seriesId) {
+                $asks[] = ['token' => $account->access(), 'ratingKey' => Cast::toInt($seriesId)];
+                $of[] = [$index, $seriesId];
+            }
+        }
+        $firsts = $this->plex->getAllLeavesOfEach($baseUrl, $asks, SettingsRegistry::PLEX_SYNC_PAGE_SIZE);
+        $bySeries = array_fill(0, count($accounts), []);
+        $failed = [];
+        foreach ($of as $key => [$index, $seriesId]) {
+            if (isset($failed[$index])) {
+                continue;
+            }
+            $account = $accounts[$index];
+            $first = self::orNothing($firsts[$key]);
+            if ($first->isFailure()) {
+                $failed[$index] = self::translate($first);
+                continue;
+            }
+            $items = [];
+            $read = self::pages(
+                fn(int $start): Result => $start === 0 ? $first : self::orNothing($this->plex->getAllLeaves($baseUrl, $account->access(), Cast::toInt($seriesId), $start, SettingsRegistry::PLEX_SYNC_PAGE_SIZE, classifyNotFound: true)),
+                static function (WatchItem $item) use (&$items): void {
+                    $items[] = $item;
+                },
+            );
+            if ($read->isFailure()) {
+                $failed[$index] = $read;
+                continue;
+            }
+            $bySeries[$index][$seriesId] = $items;
+        }
+
+        return array_map(
+            static fn(int $index): Result => $failed[$index] ?? Result::successWithArray($bySeries[$index], '', LogLevel::Debug),
+            array_keys($accounts),
+        );
+    }
+
+    /**
      * @param Result<array{items: list<array<array-key, mixed>>, total: int|null, offset?: int, section: string}> $page
      * @return Result<array{items: list<array<array-key, mixed>>, total: int|null, offset?: int, section: string}>
      */

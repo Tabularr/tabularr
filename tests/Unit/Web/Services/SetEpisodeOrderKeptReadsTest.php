@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Services;
 
-use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\MediaServer\EpisodeOrders\OrderTarget;
 use App\MediaServer\EpisodeOrders\OrderWish;
@@ -13,14 +13,14 @@ use App\Web\Presenters\OrderPreview;
 use App\Web\Services\EpisodeOrderReview;
 use App\Web\Services\SetEpisodeOrderPreview;
 use Tests\Support\EpisodeOrderDatabaseTest;
+use Tests\Support\Logging\SpyLogger;
 
 /**
  * The Set Episode Order in Plex dialog keeps what it read of a series in runtime.db. A later open
  * draws the series from the kept read and asks Plex for nothing but the fingerprints of the shown
- * page and the accounts, and reads a series again only when Plex's answer about it changed, another
- * server answers at the address, an account came or went, or a person asked to read it again. The
- * accounts are listed anew at each open and kept for a short time, so the requests of one open share
- * one list.
+ * page, and reads a series again only when Plex's answer about it changed, another server answers at
+ * the address, or a person asked to read it again. No open lists the server's accounts or reads an
+ * account's watch history, because a server with dozens of accounts takes a request for each.
  */
 final class SetEpisodeOrderKeptReadsTest extends EpisodeOrderDatabaseTest
 {
@@ -29,24 +29,23 @@ final class SetEpisodeOrderKeptReadsTest extends EpisodeOrderDatabaseTest
         $preview = $this->read('order:tvdbDvd');
 
         self::assertSame(['shows', 'inOrder 900 tvdbDvd', 'episodes 900'], $this->orders->reads);
-        self::assertSame(['accounts', 'readSeries 1', 'readSeries 2'], $this->server->reads);
+        self::assertSame([], $this->server->reads, 'No account is listed and no account\'s history is read.');
         self::assertFalse($preview->kept);
         self::assertNotNull($preview->readAt);
         self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_order_reads'));
         self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_order_listings'));
     }
 
-    public function testALaterOpenAsksNothingButTheFingerprintsAndTheAccountsWhileTheKeptReadHolds(): void
+    public function testALaterOpenAsksNothingButTheFingerprintsWhileTheKeptReadHolds(): void
     {
         $first = $this->read('order:tvdbDvd');
         $this->forgetReads();
 
-        $this->open();
         self::assertSame([], $this->service()->check($this->plex(), [1])->getValue());
         $again = $this->read('order:tvdbDvd');
 
         self::assertSame(['fingerprints 900'], $this->orders->reads, 'One request answers the page, and nothing reads the shows, episodes, or the metadata service.');
-        self::assertSame(['accounts'], $this->server->reads, 'The open lists the accounts, the check uses that list, and no account\'s marks are read.');
+        self::assertSame([], $this->server->reads, 'The check lists no account.');
         self::assertTrue($again->kept);
         self::assertSame($first->readAt, $again->readAt);
         self::assertEquals($first->plan, $again->plan, 'The kept read draws the same plan.');
@@ -121,26 +120,18 @@ final class SetEpisodeOrderKeptReadsTest extends EpisodeOrderDatabaseTest
         self::assertSame([1], $this->service()->check($this->plex(), [1])->getValue());
     }
 
-    public function testAnAccountThatCameIsReadAgainAtTheNextOpen(): void
+    /** An account that comes or goes changes nothing the dialog shows, so the kept read holds. */
+    public function testAnAccountThatCameKeepsTheKeptRead(): void
     {
         $this->read('order:tvdbDvd');
         $this->server->names['3'] = 'Kim';
-        self::assertSame([], $this->service()->check($this->plex(), [1])->getValue(), 'The open that read the series keeps its list of accounts for a short time.');
+        $this->forgetReads();
 
-        $this->open();
-        self::assertSame([1], $this->service()->check($this->plex(), [1])->getValue());
+        self::assertSame([], $this->service()->check($this->plex(), [1])->getValue());
+        self::assertSame([], $this->server->reads);
     }
 
-    public function testAnAccountThatCameIsSeenWhenTheListOfAccountsIsOld(): void
-    {
-        $this->read('order:tvdbDvd');
-        $this->server->names['3'] = 'Kim';
-        $this->monotonic?->advance(SettingsRegistry::SET_EPISODE_ORDER_ACCOUNTS_SECONDS);
-
-        self::assertSame([1], $this->service()->check($this->plex(), [1])->getValue());
-    }
-
-    public function testReadAgainListsTheAccountsAgain(): void
+    public function testReadAgainReadsNoAccount(): void
     {
         $this->read('order:tvdbDvd');
         $this->forgetReads();
@@ -148,7 +139,20 @@ final class SetEpisodeOrderKeptReadsTest extends EpisodeOrderDatabaseTest
         self::assertSame(1, $this->service()->forget($this->plex(), [1])->getValue());
         $this->read('order:tvdbDvd');
 
-        self::assertSame(['accounts', 'readSeries 1', 'readSeries 2'], $this->server->reads);
+        self::assertSame([], $this->server->reads);
+    }
+
+    /** Each read of a series writes the time of each of its steps to the debug log, so a slow read says where its time went. */
+    public function testAReadWritesTheTimeOfEachStepToTheDebugLog(): void
+    {
+        $spy = new SpyLogger();
+        $this->logger = $spy;
+        $this->read('order:tvdbDvd');
+
+        $lines = array_values(array_filter(array_map(static fn(array $entry): string => is_string($entry['message']) ? $entry['message'] : '', $spy->entries), static fn(string $line): bool => str_starts_with($line, 'Set Episode Order in Plex read ')));
+        self::assertCount(1, $lines);
+        self::assertMatchesRegularExpression('/^Set Episode Order in Plex read Some Show in \d+ ms: the series \d+ ms, its episodes \d+ ms, the order \d+ ms for 2 seasons, the rest of the plan -?\d+ ms\.$/', $lines[0]);
+        self::assertSame(LogLevel::Debug, array_values(array_filter($spy->entries, static fn(array $entry): bool => $entry['message'] === $lines[0]))[0]['level']);
     }
 
     public function testASeriesThatWasNeverReadAsksPlexNothingAtTheCheck(): void
@@ -167,7 +171,7 @@ final class SetEpisodeOrderKeptReadsTest extends EpisodeOrderDatabaseTest
         $this->read('order:tvdbAiring');
 
         self::assertSame(['inOrder 900 tvdbAiring'], $this->orders->reads);
-        self::assertSame([], $this->server->reads, 'The kept marks serve every order.');
+        self::assertSame([], $this->server->reads, 'No account is read for any order.');
     }
 
     public function testReadAgainForgetsTheKeptRead(): void
@@ -194,7 +198,7 @@ final class SetEpisodeOrderKeptReadsTest extends EpisodeOrderDatabaseTest
         self::assertFalse($kept->isStale((int) $kept->readAt + 86400));
     }
 
-    public function testSeveralSeriesShareOneListOfAccounts(): void
+    public function testSeveralSeriesReadNoAccount(): void
     {
         $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (2, 'Zebra', '/tv/Zebra', 'series', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, guid, created_at, updated_at) VALUES (2, 2, 'plex', '950', 'plex://show/ffff', '" . self::NOW . "', '" . self::NOW . "')");
@@ -203,7 +207,7 @@ final class SetEpisodeOrderKeptReadsTest extends EpisodeOrderDatabaseTest
         $read = $this->service()->readMany($this->plex(), [1 => OrderWish::of('order:tvdbDvd'), 2 => OrderWish::of('order:tvdbDvd')])->getValue();
 
         self::assertCount(2, $read);
-        self::assertSame(1, count(array_filter($this->server->reads, static fn(string $read): bool => $read === 'accounts')), 'One list of accounts for both series.');
+        self::assertSame([], $this->server->reads);
     }
 
     public function testKeptOnlyLeavesOutASeriesThatWasNeverRead(): void
@@ -231,15 +235,15 @@ final class SetEpisodeOrderKeptReadsTest extends EpisodeOrderDatabaseTest
         self::assertSame([], $this->orders->reads);
     }
 
-    public function testKeptOnlyLeavesOutASeriesWhoseKeptReadLacksTheWatchMarksTheOrderNeeds(): void
+    /** A read kept before the dialog stopped reading watch history still holds marks, which nothing reads now. */
+    public function testKeptOnlyDrawsAReadThatStillHoldsMarksOfAnEarlierVersion(): void
     {
-        // A series first read with no order chosen keeps no marks, which this stands for.
         $this->read('order:tvdbDvd');
-        $this->exec('UPDATE runtime.mediaserver_order_reads SET marks_json = NULL, accounts = NULL');
+        $this->exec("UPDATE runtime.mediaserver_order_reads SET marks_json = '{\"names\":{\"1\":\"Alex\"},\"states\":{},\"unread\":[]}', accounts = '1,2'");
         $this->forgetReads();
 
-        self::assertSame([], $this->service()->readMany($this->plex(), [1 => OrderWish::of('order:tvdbDvd')], keptOnly: true)->getValue());
-        self::assertSame([], $this->server->reads, 'No account\'s marks are read.');
+        self::assertCount(1, $this->service()->readMany($this->plex(), [1 => OrderWish::of('order:tvdbDvd')], keptOnly: true)->getValue());
+        self::assertSame([], $this->server->reads);
         self::assertSame([], $this->orders->reads);
     }
 
@@ -258,12 +262,6 @@ final class SetEpisodeOrderKeptReadsTest extends EpisodeOrderDatabaseTest
         self::assertTrue($read->isSuccess(), $read->getMessage());
 
         return $read->getValue();
-    }
-
-    /** What the dialog asks at each open beside its first page: the server's accounts. */
-    private function open(): void
-    {
-        self::assertTrue($this->service()->accounts($this->plex())->isSuccess());
     }
 
     private function forgetReads(): void

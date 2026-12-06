@@ -19,16 +19,12 @@ final readonly class KeptOrderRead
      * @param int $readAt When the server was asked, as a Unix time.
      * @param non-empty-list<ServerShow> $shows The series in each library, as {@see EpisodeOrderPlanner::shows()} read it.
      * @param array<array-key, list<ServerEpisode>> $episodes The episodes of each show that were read, by the server's id of the show.
-     * @param OrderMarks|null $marks The watch marks, null when they were not read.
-     * @param string|null $accounts The ids of the accounts the marks were read for, joined by commas, null with no marks.
      */
     public function __construct(
         public string $serverId,
         public int $readAt,
         public array $shows,
         public array $episodes,
-        public ?OrderMarks $marks,
-        public ?string $accounts,
     ) {}
 
     /** The fingerprint of the series, which changes when the server's answer about any of its shows does. */

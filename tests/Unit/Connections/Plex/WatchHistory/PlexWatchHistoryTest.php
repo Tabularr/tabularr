@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Connections\Plex\WatchHistory;
 
+use App\Config\SettingsRegistry;
 use App\Connections\Plex\Clients\PlexApiClient;
 use App\Connections\Plex\WatchHistory\PlexAccountClient;
 use App\Connections\Plex\WatchHistory\PlexWatchHistory;
 use App\Connections\Registry\Connection;
 use App\Core\Http\HttpClient;
 use App\Core\Models\Result;
+use App\Core\Utils\Cast;
 use App\MediaServer\WatchHistory\UnreadWatchAccount;
 use App\MediaServer\WatchHistory\WatchAccount;
 use App\MediaServer\WatchHistory\WatchAccountKind;
@@ -28,6 +30,9 @@ final class PlexWatchHistoryTest extends TestCase
     private array $requests = [];
 
     private SpyLogger $logger;
+
+    /** @var list<int> how many requests each batch kept in flight at once, 0 for all */
+    private array $windows = [];
 
     private int $self = 10;
 
@@ -133,6 +138,31 @@ final class PlexWatchHistoryTest extends TestCase
         yield 'an empty id' => ['{"id":""}'];
         yield 'an id of no account' => ['{"id":0}'];
         yield 'a list' => ['[]'];
+    }
+
+    /**
+     * Several accounts' episodes of a series are asked together, a few at a time, and each
+     * account gets its own answer: a series one cannot see is empty for it, and a server error
+     * fails that account alone.
+     */
+    public function testTheAccountsOfASeriesAreReadAFewAtATimeEachWithItsOwnAnswer(): void
+    {
+        $accounts = $this->accounts()->accounts;
+        $this->requests = [];
+
+        $read = $this->history()->readSeriesOfEach($this->connection(), 'http://plex:32400', [$accounts[0], $accounts[1]], ['404', '900']);
+
+        self::assertSame([SettingsRegistry::PLEX_WATCH_ACCOUNTS_AT_ONCE], $this->windows);
+        self::assertCount(4, array_filter($this->requests, static fn(string $request): bool => str_contains($request, '/allLeaves?')));
+        $ids = [];
+        foreach ($read as $one) {
+            self::assertTrue($one->isSuccess(), $one->getMessage());
+            $ids[] = array_map(static fn(array $items): array => array_map(static fn(WatchItem $item): string => $item->remoteId, $items), $one->getValue());
+        }
+        self::assertSame([['404' => [], '900' => ['77']], ['404' => [], '900' => ['77']]], $ids);
+
+        $failed = $this->history()->readSeriesOfEach($this->connection(), 'http://plex:32400', [$accounts[1]], ['500', '900']);
+        self::assertTrue($failed[0]->isFailure());
     }
 
     public function testASeriesAnAccountCannotSeeHasNothingOfIts(): void
@@ -322,6 +352,20 @@ final class PlexWatchHistoryTest extends TestCase
 
             return $this->answer($url) + ['headers' => ['date' => $this->date]];
         });
+
+        $http->method('getEach')->willReturnCallback(
+            function (array $requests, array $options = [], int $window = 0): array {
+                $this->windows[] = $window;
+                $answers = [];
+                foreach ($requests as $key => $request) {
+                    $request = Cast::toStringKeyedArray($request);
+                    $this->record('GET', Cast::toString($request['url'] ?? ''), Cast::toStringList($request['headers'] ?? []));
+                    $answers[$key] = $this->answer(Cast::toString($request['url'] ?? ''));
+                }
+
+                return $answers;
+            },
+        );
 
         return new PlexWatchHistory(new PlexApiClient($this->logger, $http), new PlexAccountClient($http));
     }

@@ -29,6 +29,13 @@ final class WatchHistorySaver
     private const string WHAT_TO_DO = 'Run this again later. If it stays so, disable or remove the account on the server, or run this without keeping watch history, and nobody\'s marks are put back.';
     private const string WHAT_TO_DO_FOR_ALL = 'Run this again later, or run it without keeping watch history, and nobody\'s marks are put back.';
 
+    /**
+     * How many accounts a save of some series reads in one request of several, which the server
+     * answers a few at a time. A stop is seen between two such reads, so a stopped save waits for
+     * this many accounts at most.
+     */
+    private const int ACCOUNTS_PER_READ = 16;
+
     public function __construct(
         private readonly MediaServerWatchHistories $histories,
         private readonly ConnectionRegistry $connections,
@@ -130,16 +137,21 @@ final class WatchHistorySaver
         $seriesIds = array_map(strval(...), array_keys($series));
         $held = [];
         $digests = [];
+        $batch = [];
         foreach ($asked->accounts as $done => $account) {
             if ($stop !== null && $stop()) {
                 $writer->discard();
 
                 return Result::runtimeFailure('The save of ' . $connection->name . ' was stopped, so nothing was saved.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
             }
+            // The series of the next accounts are read together, a few accounts at a time.
+            if ($seriesIds !== [] && $done % self::ACCOUNTS_PER_READ === 0) {
+                $batch = $history->readSeriesOfEach($connection, $baseUrl, array_slice($asked->accounts, $done, self::ACCOUNTS_PER_READ), $seriesIds);
+            }
             if ($progress !== null) {
                 $progress($account->name, $done, count($asked->accounts));
             }
-            $read = $this->read($history, $connection, $baseUrl, $account, $seriesIds)->log($this->resultHandler, __METHOD__);
+            $read = $this->read($history, $connection, $baseUrl, $account, $seriesIds, $batch[$done % self::ACCOUNTS_PER_READ] ?? null)->log($this->resultHandler, __METHOD__);
             $marks = $read->isFailure() ? $read : $this->marks($history, $connection, $baseUrl, $account, $read->getValue()['items'], $read->getValue()['series'])->log($this->resultHandler, __METHOD__);
             if ($marks->isFailure()) {
                 $unread[] = new UnreadWatchAccount($account->name, ReaderMessage::of($marks), $account->id, true);
@@ -202,29 +214,37 @@ final class WatchHistorySaver
 
     /**
      * The account's items, with the libraries that were read: every one, or those the series are in.
+     * A save of some series takes the account's episodes of them from `$ofSeries`, read for several
+     * accounts together, and asks the account nothing more here.
      *
      * @param list<string> $seriesIds
+     * @param Result<array<array-key, list<WatchItem>>>|null $ofSeries The account's episodes of each series, by the server's id of the series.
      * @return Result<array{items: list<WatchItem>, libraries: list<string>, series: array<array-key, string>}> The series by the server's id of an item.
      */
-    private function read(MediaServerWatchHistory $history, Connection $connection, string $baseUrl, WatchAccount $account, array $seriesIds): Result
+    private function read(MediaServerWatchHistory $history, Connection $connection, string $baseUrl, WatchAccount $account, array $seriesIds, ?Result $ofSeries): Result
     {
+        $items = [];
+        $series = [];
+        if ($seriesIds !== []) {
+            $ofSeries ??= $history->readSeriesOfEach($connection, $baseUrl, [$account], $seriesIds)[0];
+            if ($ofSeries->isFailure()) {
+                return $ofSeries;
+            }
+            foreach ($ofSeries->getValue() as $seriesId => $read) {
+                foreach ($read as $item) {
+                    $items[] = $item;
+                    $series[$item->remoteId] = (string) $seriesId;
+                }
+            }
+            $ids = array_map(static fn(WatchItem $item): string => $item->libraryId, $items);
+
+            return Result::successWithArray(['items' => $items, 'libraries' => array_values(array_unique(array_filter($ids, static fn(string $id): bool => $id !== ''))), 'series' => $series]);
+        }
         $libraries = $history->libraries($connection, $baseUrl, $account);
         if ($libraries->isFailure()) {
             return $libraries;
         }
-        $items = [];
-        $series = [];
-        foreach ($seriesIds as $seriesId) {
-            $read = $history->readSeries($connection, $baseUrl, $account, [$seriesId]);
-            if ($read->isFailure()) {
-                return $read;
-            }
-            foreach ($read->getValue() as $item) {
-                $items[] = $item;
-                $series[$item->remoteId] = $seriesId;
-            }
-        }
-        foreach ($seriesIds === [] ? $libraries->getValue() : [] as $library) {
+        foreach ($libraries->getValue() as $library) {
             $read = $history->readMarked($connection, $baseUrl, $account, $library, static function (WatchItem $item) use (&$items): void {
                 $items[] = $item;
             });
@@ -232,10 +252,7 @@ final class WatchHistorySaver
                 return Result::dependencyFailure($library->name . ' could not be read. ' . ReaderMessage::of($read))->withCategory(LogCategory::forClass(self::class))->withCause($read);
             }
         }
-
-        $ids = $seriesIds === []
-            ? array_map(static fn(WatchLibrary $library): string => $library->id, $libraries->getValue())
-            : array_map(static fn(WatchItem $item): string => $item->libraryId, $items);
+        $ids = array_map(static fn(WatchLibrary $library): string => $library->id, $libraries->getValue());
 
         return Result::successWithArray(['items' => $items, 'libraries' => array_values(array_unique(array_filter($ids, static fn(string $id): bool => $id !== ''))), 'series' => $series]);
     }

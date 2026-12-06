@@ -52,7 +52,6 @@ final class ProviderMatchRoutes
         $router->post('/ui/wrong-episodes/{id}/unhide', fn(Request $request): Response => $orders->unhideFile($request));
         $router->get('/ui/metadata-matches/episode-orders.csv', fn(Request $request): Response => $orders->exportGroup($request));
         $router->post('/partials/set-episode-order', fn(Request $request): Response => $set->dialog($request));
-        $router->get('/partials/set-episode-order/accounts', fn(Request $request): Response => $set->accounts($request));
         $router->get('/partials/title/{id}/set-episode-order', fn(Request $request): Response => $set->series($request));
         $router->get('/partials/set-episode-order/rows', fn(Request $request): Response => $set->rows($request));
         $router->get('/partials/set-episode-order/pager', fn(Request $request): Response => $set->pager($request));

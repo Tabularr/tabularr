@@ -177,6 +177,25 @@ final class FakeWatchHistory implements MediaServerWatchHistory
     }
 
     #[Override]
+    public function readSeriesOfEach(Connection $connection, string $baseUrl, array $accounts, array $seriesIds): array
+    {
+        $this->reads[] = 'readSeriesOfEach ' . implode(',', array_map(static fn(WatchAccount $account): string => $account->id, $accounts));
+
+        return array_map(function (WatchAccount $account) use ($connection, $baseUrl, $seriesIds): Result {
+            $bySeries = [];
+            foreach ($seriesIds as $seriesId) {
+                $read = $this->readSeries($connection, $baseUrl, $account, [$seriesId]);
+                if ($read->isFailure()) {
+                    return $read;
+                }
+                $bySeries[$seriesId] = $read->getValue();
+            }
+
+            return Result::successWithArray($bySeries);
+        }, $accounts);
+    }
+
+    #[Override]
     public function readItems(Connection $connection, string $baseUrl, WatchAccount $account, array $remoteIds): Result
     {
         if ($this->onRead !== null) {

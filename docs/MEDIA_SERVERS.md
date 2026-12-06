@@ -1174,8 +1174,7 @@ sets it, and takes it back. The manual's
 | `OrderTargetRepository` | Names the server's items of the app's series, and the TMDB order that fits each best. |
 | `EpisodeOrderPlanner` | Reads the show in every library, answers an `OrderWish` with one of its orders, and plans the change. |
 | `WatchMarkMoves` | Says where the watch marks go in a change. |
-| `OrderMarkReader` | Reads the marks every account has on a series, for the preview. |
-| `EpisodeOrderRunner` | Saves, sets, waits, compares, and puts back, one series after another. |
+| `EpisodeOrderRunner` | Saves, sets, waits, compares, and puts back, one series after another. A pin in one library saves nothing, because it moves no episode. |
 | `OrderSettler` | Reads a series until it shows the new order. |
 | `OrderChangeRepository` | Keeps the last change of each show in `mediaserver_order_changes`, which Undo writes back. |
 | `KeptOrderRepository` | Keeps what the dialog read of each series, and each metadata service listing, in `runtime.db`. |
@@ -1199,6 +1198,16 @@ while another step shows, so Back keeps its scroll and every check and choice.
 - A Plex server ignores `episodeOrder` on its own routes. `PlexMetadataClient` asks
   `metadata.provider.plex.tv` for the seasons of the order and the episodes of each, 100 rows a request,
   with the connection's token. A request names the server's ID and the IDs of the show and its seasons.
+  The first page of each season is asked `SettingsRegistry::PLEX_METADATA_SERVICE_AT_ONCE` at a time,
+  four, and a season longer than a page reads its other pages after.
+- The preview reads no account's watch history, because a read of every account took 24.7 seconds on a
+  server with 64 accounts while a web worker waited. `OrderPreview` decides whether Preserve Watch History
+  is offered from the plan alone, and the Watch History Mixes filter counts the files whose marks would mix
+  or move if an account had watched them. Set Order reads the accounts when it saves their watch history,
+  `WatchHistorySaver` sixteen accounts to a batch and `PlexWatchHistory::readSeriesOfEach()`
+  `PLEX_WATCH_ACCOUNTS_AT_ONCE`, four, requests in flight. The preview writes the time of each step of a
+  series' read to the debug log through `TimedShowOrders`. CODING_STANDARDS "Expensive reads" has the rule,
+  and `RequestsReadNoAccountOneByOneTest` refuses a per-account reader on a web request.
 - `ShownAs` judges a file by what the media manager and the sure matches of the episode map say it holds. The merged
   name is no evidence, because the media server may have given it.
 - Plex can show an episode under an older GUID than its service lists. `ServerEpisode::isSameAs()`
@@ -1211,22 +1220,19 @@ while another step shows, so Back keeps its scroll and every check and choice.
 - The change is kept before it is sent. A request that failed is checked with the server before the kept
   row is taken back.
 - The dialog keeps each series' read in `runtime.mediaserver_order_reads`, by connection and title: the server's
-  ID, the shows, their episodes, the watch marks, the accounts, the time of the read, and a fingerprint of
+  ID, the shows, their episodes, the time of the read, and a fingerprint of
   what one `getMetadataBatch` request with `includePreferences` answers for each show (its GUID, library,
   `updatedAt`, episode and season counts, the connection account's viewed count and last view, and
   `showOrdering` with its offered values). Each metadata service listing is kept in
   `runtime.mediaserver_order_listings` by show, order, and time. An open draws the shown page from the kept
-  reads, asks the fingerprints of the page in one request, and the accounts when a read holds marks, and
-  forgets every read whose fingerprint, server, or accounts changed, and every read whose shows are not
+  reads, asks the fingerprints of the page in one request, and
+  forgets every read whose fingerprint or server changed, and every read whose shows are not
   the shows Plex holds of the IDs Tabularr names for the series now, which the same request answers, so a
-  copy of the show that a scan found in another library, or one that left the series, reads it again. `OrderMarkReader` keeps the account
-  list of each connection in the process for `SettingsRegistry::SET_EPISODE_ORDER_ACCOUNTS_SECONDS`, two
-  minutes, by a hash of the address and the key. An open lists the accounts fresh, so a later page or check
-  of the same open asks plex.tv nothing, Read Again forgets the list, and a failed list is never kept. A kept read that lacks the listing
-  of the order asked for, or the marks it needs, is read with the series read from Plex. A listing is
+  copy of the show that a scan found in another library, or one that left the series, reads it again. A kept
+  read that lacks the listing of the order asked for is read with the series read from Plex. A listing is
   used only when it is no older than the read, so Read Again reads the listings too.
 - A kept read older than `SettingsRegistry::EPISODE_ORDER_READ_STALE_SECONDS`, a week, shows as out of
-  date, because the fingerprint cannot see another account's marks, a listing of an order the series
+  date, because the fingerprint cannot see a listing of an order the series
   does not follow, or a copy of the show added to another library that no scan has found yet. Reads and
   listings older than `EPISODE_ORDER_READ_KEEP_SECONDS` are pruned when a read is kept. The run never
   reads the kept reads: `EpisodeOrderRunner` reads every series from the server before it writes, and
