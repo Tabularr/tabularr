@@ -324,4 +324,27 @@ final class UiControlsTest extends TestCase
             UiControls::iconButtons($script, ['remove-item' => 'fa-xmark', 'action-cancel' => 'fa-ban', 'copy-filename' => 'fa-file-lines']),
         );
     }
+
+    /**
+     * A button that shows an icon alone and carries an `aria-label` is a button whatever its class,
+     * as the path bar's *Clear path filter* is `path-nav-clear-path`, because a person meets it as
+     * a button. Without the `btn` class only the `aria-label` names it, since a tooltip alone also
+     * sits on a chip or a link a person reads as text, and a link without the class stays a link.
+     */
+    public function testAnIconButtonWithALabelIsReadWhateverItsClass(): void
+    {
+        $script = <<<'JS'
+            html += '<button type="button" class="path-nav-clear-path" data-action="path-nav-clear-path"'
+                + ' data-tooltip="Clear path filter" aria-label="Clear path filter">'
+                + iconHtml("remove-item") + "</button>";
+            const chip = '<button type="button" class="path-nav-chip-label" data-tooltip="Open the folder">' + iconHtml("remove-item") + "</button>";
+            const link = '<a class="crumb" href="/" aria-label="Go home">' + iconHtml("remove-item") + "</a>";
+            const named = '<button type="button" class="chip" aria-label="Has text">' + iconHtml("remove-item") + "Text</button>";
+            JS;
+
+        self::assertSame(
+            ['Clear path filter' => 'fa-xmark'],
+            UiControls::iconButtons($script, ['remove-item' => 'fa-xmark']),
+        );
+    }
 }
