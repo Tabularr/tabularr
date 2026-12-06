@@ -707,27 +707,35 @@ final class MediaServerOwedReadsTest extends TestCase
     public function testTheCheckOfTheFilesDoesNotGrowWithTheFoldersTheServerHolds(): void
     {
         $fileIds = $this->seedMovies(1_500);
-        $timed = function (array $folders) use ($fileIds): float {
-            $this->folders['plex'] = $folders;
-            $service = $this->service();
-            $fastest = INF;
-            for ($run = 0; $run < 2; $run++) {
-                $this->connection->exec('DELETE FROM runtime.mediaserver_owed_reads');
-                $start = hrtime(true);
-                $service->recordMisses($fileIds, [MediaServerService::from('plex')], false);
-                $fastest = min($fastest, (float) (hrtime(true) - $start));
-            }
-
-            return $fastest;
-        };
-
-        $one = $timed(['/m']);
+        $one = $this->fastestCheck($fileIds, ['/m']);
         // The folder that holds the files comes last, because a comparison of each file with each
         // folder stops at the first that holds it.
-        $many = $timed([...array_map(static fn(int $n): string => '/elsewhere/Folder ' . $n, range(1, 3_000)), '/m']);
+        $many = $this->fastestCheck($fileIds, [...array_map(static fn(int $n): string => '/elsewhere/Folder ' . $n, range(1, 3_000)), '/m']);
 
         self::assertSame(1_500, $this->rowCount(), 'every file lies under the folder /m, which the server holds');
         self::assertLessThan(4 * $one, $many, sprintf('1,500 files took %.0f ms against 3,001 folders and %.0f ms against one.', $many / 1e6, $one / 1e6));
+    }
+
+    /**
+     * The fastest of two checks of these files against a Plex that holds these folders, in
+     * nanoseconds.
+     *
+     * @param list<int> $fileIds
+     * @param list<string> $folders
+     */
+    private function fastestCheck(array $fileIds, array $folders): float
+    {
+        $this->folders['plex'] = $folders;
+        $service = $this->service();
+        $fastest = INF;
+        for ($run = 0; $run < 2; $run++) {
+            $this->connection->exec('DELETE FROM runtime.mediaserver_owed_reads');
+            $start = hrtime(true);
+            $service->recordMisses($fileIds, [MediaServerService::from('plex')], false);
+            $fastest = min($fastest, (float) (hrtime(true) - $start));
+        }
+
+        return $fastest;
     }
 
     /**

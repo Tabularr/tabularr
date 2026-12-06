@@ -104,25 +104,38 @@ final class MediaServerSyncPipelineTest extends TestCase
         }
         $many[] = $row(201, '/media');
 
-        $time = function (array $paths) use ($libraries, $titlePaths): int {
-            $pipeline = $this->pipeline(paths: $paths);
-            $started = hrtime(true);
-            $marks = $pipeline->libraryMarks(new FakeMediaServerSyncAdapter($libraries), $this->plex(), $titlePaths);
-            $took = hrtime(true) - $started;
-            self::assertCount(6, $marks ?? []);
-            self::assertCount(500, $marks['1']['title_paths'] ?? []);
-
-            return $took;
-        };
-        $time($few);
-        $one = $time($few);
-        $two = $time($many);
+        $this->timedMarks($libraries, $titlePaths, $few);
+        $one = $this->timedMarks($libraries, $titlePaths, $few);
+        $two = $this->timedMarks($libraries, $titlePaths, $many);
 
         self::assertLessThan(4 * max($one, 1_000_000), $two, sprintf(
             '3,000 title paths took %.0f ms against 201 library folders and %.0f ms against one.',
             $two / 1e6,
             $one / 1e6,
         ));
+    }
+
+    /**
+     * How long the marks of these libraries took to read against these library path rows, in
+     * nanoseconds, after checking that each of the six libraries kept its 500 title paths.
+     *
+     * @param list<MediaServerLibrary> $libraries
+     * @param list<string> $titlePaths
+     * @param list<array{id: int, path: string, media_type: string, title_depth: int, media_server_connection_ids: list<int>}> $paths
+     */
+    private function timedMarks(array $libraries, array $titlePaths, array $paths): int
+    {
+        $pipeline = $this->pipeline(paths: $paths);
+        $started = hrtime(true);
+        $marks = $pipeline->libraryMarks(new FakeMediaServerSyncAdapter($libraries), $this->plex(), $titlePaths);
+        $took = hrtime(true) - $started;
+        self::assertNotNull($marks);
+        self::assertCount(6, $marks);
+        foreach ($marks as $mark) {
+            self::assertCount(500, $mark['title_paths']);
+        }
+
+        return $took;
     }
 
     /** A server that cannot list its libraries gives no marks. */

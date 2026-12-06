@@ -335,7 +335,7 @@ All notable changes to this project are documented here. The format follows
   running, done, nothing to do, stopped, or failed, and a count of the step's own work only, such
   as the titles the merge step merged of the titles it has to merge, which stays empty until the
   step starts. A step that waits for another is drawn as waiting and says in a sentence under its
-  name what it waits for, as in "TheTVDB waits for Sonarr to answer first.", where TheTVDB and
+  name what it waits for, as in "TVDB waits for Sonarr to answer first.", where TVDB and
   TMDB showed 938 of 938 while they waited, and a note about a step's work has a line of its own
   under its name rather than sharing the row with the count.
 

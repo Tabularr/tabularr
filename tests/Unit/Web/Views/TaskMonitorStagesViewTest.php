@@ -150,7 +150,7 @@ final class TaskMonitorStagesViewTest extends TestCase
 
     /**
      * A step that has not started counts nothing, so its counter cell is empty whatever the
-     * producer sent. The owner's Monitor showed TheTVDB at `938 / 938` while it waited.
+     * producer sent. A scan's Monitor showed TVDB at `938 / 938` while it waited.
      */
     public function testAWaitingStepShowsNoCount(): void
     {

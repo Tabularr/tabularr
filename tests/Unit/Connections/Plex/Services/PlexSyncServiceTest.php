@@ -3262,7 +3262,12 @@ final class PlexSyncServiceTest extends TestCase
         $api->expects(self::never())->method('getSectionTracksUnderFolder');
         $api->method('getSectionTracksOfAlbums')->willReturnCallback(static function (string $b, string $t, string $section, array $albumKeys, int $start) use ($tracks, &$asked): Result {
             $asked[] = [$section, count($albumKeys), $start];
-            $items = array_values(array_intersect_key($tracks, array_fill_keys($albumKeys, true)));
+            $items = [];
+            foreach ($albumKeys as $albumKey) {
+                if (is_string($albumKey) && isset($tracks[$albumKey])) {
+                    $items[] = $tracks[$albumKey];
+                }
+            }
 
             return Result::successWithArray(['items' => $items, 'total' => count($items)]);
         });

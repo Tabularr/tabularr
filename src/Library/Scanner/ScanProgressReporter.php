@@ -2400,7 +2400,11 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
             return null;
         }
         ksort($lane['passCounts']);
-        [$done, $total] = reset($lane['passCounts']);
+        $first = reset($lane['passCounts']);
+        if ($first === false) {
+            return null;
+        }
+        [$done, $total] = $first;
 
         return ['done' => $done, 'total' => $total, 'note' => $phase->laneLabel() . ' read ' . $byPass . '.'];
     }

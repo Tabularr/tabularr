@@ -184,7 +184,7 @@ describe('applyStageSnapshot()', () => {
 
     /**
      * A step that has not started counts nothing, so its counter cell is empty whatever the
-     * producer sent, and its note says what it waits for. The owner's Monitor showed TheTVDB
+     * producer sent, and its note says what it waits for. A scan's Monitor showed TVDB
      * at `938 / 938` and drawn as the active row while it waited for Radarr.
      */
     it('shows no count for a waiting step and draws it as waiting', () => {

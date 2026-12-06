@@ -1206,7 +1206,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
         }
         if ($unknown > 0) {
             $this->note(sprintf(
-                'section "%s": %s of %s album(s) in scope have no Plex id from the change feed or an earlier read, so the albums are read by artist folder.',
+                'section "%s": %s of %s album(s) in scope have no Plex ID from the change feed or an earlier read, so the albums are read by artist folder.',
                 $library->label,
                 CountFormatter::format($unknown),
                 CountFormatter::format(count($expected)),
@@ -1219,7 +1219,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
         $this->resultHandler->log($probe, __METHOD__);
         if ($probe->isFailure() || self::foreignAlbum($probe->getValue()['items'], $asked) !== null || ($probe->getValue()['items'] === [] && $chunks[0] !== [])) {
             $this->note(sprintf(
-                'section "%s": Plex did not answer the read of %s album(s) by id with those albums alone, so the albums are read by artist folder.',
+                'section "%s": Plex did not answer the read of %s album(s) by ID with those albums alone, so the albums are read by artist folder.',
                 $library->label,
                 CountFormatter::format(count($asked)),
             ), LogLevel::Info);
@@ -1236,7 +1236,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
         $answered = [];
         $foreign = null;
         $failedBefore = $run->stats->getPagesFailed();
-        $run->progress->note(MediaServerWalkProgress::stage($ctx->sectionTitle, sprintf('reading the tracks of %s by their Plex ids', CountFormatter::withNoun(count($asked), 'album', 'albums'))));
+        $run->progress->note(MediaServerWalkProgress::stage($ctx->sectionTitle, sprintf('reading the tracks of %s by their Plex IDs', CountFormatter::withNoun(count($asked), 'album', 'albums'))));
         // The probe is the first page of the first request, so it is read once.
         $unread = $probe;
         foreach ($chunks as $chunk) {
@@ -1271,7 +1271,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
         $missing = array_diff_key($asked, $answered);
         if ($foreign !== null || $missing !== []) {
             $this->note(sprintf(
-                'section "%s": Plex answered the read of %s album(s) by id with %s, so the albums are read by artist folder.',
+                'section "%s": Plex answered the read of %s album(s) by ID with %s, so the albums are read by artist folder.',
                 $library->label,
                 CountFormatter::format(count($asked)),
                 $foreign !== null ? 'a track of an album not asked for' : CountFormatter::withNoun(count($missing), 'album', 'albums') . ' left out',
@@ -1290,7 +1290,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
         }
         $run->stats->incrementSectionsFresh();
         $this->note(sprintf(
-            'section "%s": the read of %s album(s) by their Plex ids in %s request(s) covered %s of %s album(s), with no walk.%s',
+            'section "%s": the read of %s album(s) by their Plex IDs in %s request(s) covered %s of %s album(s), with no walk.%s',
             $library->label,
             CountFormatter::format(count($asked)),
             CountFormatter::format(count($chunks)),
