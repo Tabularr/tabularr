@@ -414,7 +414,7 @@ that title. The next scan finds that the side file's title path is now its film'
 file there through `ScannedFilePipeline::applyRelink()`, which moves its row and writes no new
 one, so the file keeps its MediaInfo and its history. The title the file left keeps its ID, its
 tags, and its choices with no file in it, as every title whose files left does, and a scan never
-deletes it. The Media page lists files, so the title shows nowhere and no count of titles holds
+deletes it. The Media Table lists files, so the title shows nowhere and no count of titles holds
 it, but the scan's closing sentence counts the titles its relinks left with no file row and names
 Remove Empty Titles in Settings → Database. "Remove Empty Titles" lists it and removes it once the person confirms, because it holds no
 file row at all, unless it holds a person's tags or choices. A side file that an earlier scan gave a title of its own and that pairs with no

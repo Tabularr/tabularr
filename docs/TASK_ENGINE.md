@@ -1235,7 +1235,7 @@ and is what a trigger and `POST /api/v1/jobs` start. They start nothing else, as
   [Rebuild Title Metadata](../site/content/manual/system-tasks/rebuild-title-metadata.md), [Sync Title Tags](../site/content/manual/system-tasks/sync-title-tags.md) and [Re-read MediaInfo](../site/content/manual/system-tasks/re-read-mediainfo.md).
 - A task whose target is the media table's view declares `targetsTableView`, exposed as
   `targets_table_view`. [Export Table View as CSV](../site/content/manual/export-tasks/export-table-view-as-csv.md)
-  is the one. The modal offers it on the Media page alone, reads its target as This view, and
+  is the one. The modal offers it in the Media Table alone, reads its target as This view, and
   launches it with the table's query string in its `view` option and no files or folders.
 - A system task that reads no file or folder its launch names declares `fixedTarget`, what
   it covers in words, such as `every trash folder`, exposed as `fixed_target`. The modal
