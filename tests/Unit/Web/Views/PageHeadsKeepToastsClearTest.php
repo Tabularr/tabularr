@@ -33,6 +33,7 @@ final class PageHeadsKeepToastsClearTest extends TestCase
         'pages/database-unavailable.php',
         'pages/login.php',
         'pages/migration.php',
+        'pages/no-account.php',
         'pages/restore-offer.php',
         'pages/startup-failed.php',
     ];

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags\Sync;
 
-use App\Connections\Registry\ConnectionRole;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -16,12 +15,13 @@ use App\Library\TitleTags\Remote\TitleTagRemoteRefresher;
  * The per-connection half of a reconcile: read each connection's tags, sync the new ones, and
  * record the run.
  *
- * Every enabled Sonarr, Radarr and Lidarr connection is read whatever its mode, so the roles and
- * rules that the Edit Title Tags warnings read stay current. Another provider is read when its tag
- * sync is on or a link names it, because a link keeps syncing its assignments in every mode. A
- * connection that is on then applies its plan, which creates links and pulls their assignments. A
- * connection that cannot be read, or whose plan fails, stops alone with its reason recorded, and
- * the others go on.
+ * Every enabled connection whose tags Tabularr syncs, Sonarr, Radarr, Lidarr, and Plex, is read
+ * whatever its mode, so its sync settings name its tags before its sync is turned on, and the roles
+ * and rules that the Edit Title Tags warnings read stay current. Each read is one request for the
+ * whole app, because a Plex read is its label catalog alone, and the Plex sync reads which titles
+ * carry each label. A connection that is on then applies its plan, which creates links and pulls
+ * their assignments, and one that is off applies none. A connection that cannot be read, or whose
+ * plan fails, stops alone with its reason recorded, and the others go on.
  */
 final class TagSyncRunner
 {
@@ -63,7 +63,7 @@ final class TagSyncRunner
 
     /**
      * The connections to sync, in catalog order and narrowed to `$connectionIds`: every enabled
-     * media manager, and every other tag provider that is on or that a link names.
+     * connection whose tags Tabularr syncs.
      *
      * @param list<int>|null $connectionIds
      * @return Result<list<TagSyncConnection>>
@@ -74,18 +74,10 @@ final class TagSyncRunner
         if ($connections->isFailure()) {
             return $connections;
         }
-        $linked = $this->refresher->linkedConnectionIds();
-        if ($linked->isFailure()) {
-            return $linked;
-        }
 
         $targets = [];
         foreach ($connections->getValue() as $connection) {
-            $covered = ConnectionRole::forType($connection->type) === ConnectionRole::MediaManager
-                || $connection->settings->mode !== TagSyncMode::Off
-                || in_array($connection->connectionId, $linked->getValue(), true);
-            $inScope = $connectionIds === null || in_array($connection->connectionId, $connectionIds, true);
-            if ($covered && $inScope) {
+            if ($connectionIds === null || in_array($connection->connectionId, $connectionIds, true)) {
                 $targets[] = $connection;
             }
         }

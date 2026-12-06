@@ -33,16 +33,11 @@ $state = match (true) {
     $failed !== []       => 'failed',
     default              => 'done',
 };
-$attributes = ' data-setup-webhook-state="' . $state . '"';
-if ($running !== []) {
-    $attributes .= ' data-setup-webhook-waits="' . ViewEscape::escape(ListWords::joined(array_map(static fn(SetupWebhookJob $job): string => $job->name, $running))) . '"'
-        . ' data-setup-webhook-seconds="' . SetupWebhookJobs::secondsUntilSettled($webhookRun ?? new SetupWebhookRun('', 0, []), $now) . '"';
-}
-if ($failed !== []) {
-    $attributes .= ' data-setup-webhook-failed="' . ViewEscape::escape(implode(' ', array_map(static fn(SetupWebhookJob $job): string => $job->line, $failed))) . '"';
-}
+$waits = ListWords::joined(array_map(static fn(SetupWebhookJob $job): string => $job->name, $running));
+$seconds = $webhookRun === null ? 0 : SetupWebhookJobs::secondsUntilSettled($webhookRun, $now);
+$failedLines = implode(' ', array_map(static fn(SetupWebhookJob $job): string => $job->line, $failed));
 ?>
-<div class="setup-checks" data-setup-webhook-results<?= $attributes ?> hx-get="/setup/automation/webhooks" hx-trigger="setup-webhooks-updated from:body, live-updates-opened from:body" hx-swap="outerHTML" aria-live="polite"><?php if ($webhookRun !== null): ?>
+<div class="setup-checks" data-setup-webhook-results data-setup-webhook-state="<?= ViewEscape::escape($state) ?>"<?php if ($running !== []): ?> data-setup-webhook-waits="<?= ViewEscape::escape($waits) ?>" data-setup-webhook-seconds="<?= (int) $seconds ?>"<?php endif; ?><?php if ($failed !== []): ?> data-setup-webhook-failed="<?= ViewEscape::escape($failedLines) ?>"<?php endif; ?> hx-get="/setup/automation/webhooks" hx-trigger="setup-webhooks-updated from:body, live-updates-opened from:body" hx-swap="outerHTML" aria-live="polite"><?php if ($webhookRun !== null): ?>
     <?php foreach ($webhookRun->jobs as $job): ?>
         <?php $name = ViewEscape::escape($job->name); ?>
         <?php if ($job->isRunning()): ?>

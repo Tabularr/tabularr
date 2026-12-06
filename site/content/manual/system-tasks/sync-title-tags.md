@@ -24,7 +24,7 @@ A tag set here and the same tag in Sonarr, Radarr, Lidarr, or Plex drift apart o
 
 1. It applies the queued [Auto Tagging](../settings/title-tags.md#auto-tagging) rules. A rule whose conditions cannot be read is left out, and the run names it and ends with errors. After you fix the rule on {page:Settings.Tags}, the next run covers the titles that waited.
 2. It sends the tag changes already queued.
-3. It reads each connection's tags and imports the new ones.
+3. It reads each connection's tags, whatever its tag sync is set to, and imports the new ones where its tag sync is on.
 4. It copies what changed in the connected app onto the titles here.
 5. It compares what is left and sends the differences.
 
@@ -38,7 +38,7 @@ It changes no media file, but it does change tags here and in the connected apps
 
 <!-- task:needs 15411cb5 -->
 
-It needs a connection with tag sync on or a tag linked to it. Without one, the run says so and ends. Plex needs an API key in Tabularr even if its server accepts requests without one.
+It needs a Sonarr, Radarr, Lidarr, or Plex connection that is turned on. Without one, the run says so and ends. Plex needs an API key in Tabularr even if its server accepts requests without one.
 
 ## Options
 
@@ -60,7 +60,7 @@ The connections to sync. The queued rules and changes are all processed whatever
 
 <!-- task:skips 15411cb5 -->
 
-A connection that is turned off or deleted is left out, and so is one with tag sync off and nothing linked. A change a connection refuses stays queued and is named in the closing line, and the run ends with errors. The changes of a link that stopped sending, because the linked app renamed or lost its tag, wait for you instead: the closing line says why the link stopped and how many changes wait, and the run ends without errors, because nothing failed. Open the tag in the tag editor to keep the link under the new name, link another app tag, or unlink it.
+A connection that is turned off or deleted is left out. A connection whose tag sync is off is still read, one request for the whole app, so its sync settings show its tags, and the run imports none of them. A change a connection refuses stays queued and is named in the closing line, and the run ends with errors. The changes of a link that stopped sending, because the linked app renamed or lost its tag, wait for you instead: the closing line says why the link stopped and how many changes wait, and the run ends without errors, because nothing failed. Open the tag in the tag editor to keep the link under the new name, link another app tag, or unlink it.
 
 ## What overrides it
 
@@ -81,4 +81,4 @@ With no connection, each run ends with the line beside it.
 | Run | Closing line |
 |---|---|
 | *Preview Changes Only* | Title tag sync preview completed. |
-| The default | Completed: no connection syncs tags, because none is on or linked. |
+| The default | Completed: no connection syncs tags, because no Sonarr, Radarr, Lidarr, or Plex connection is turned on. |

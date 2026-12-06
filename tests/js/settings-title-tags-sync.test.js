@@ -7,6 +7,7 @@ import {
     applyConditions,
     cancelRename,
     closeStackedPreview,
+    followRead,
     formState,
     initTitleTagSync,
 } from "app/settings-title-tags-sync";
@@ -294,5 +295,43 @@ describe("stacked preview", () => {
 
         expect(enter.defaultPrevented).toBe(true);
         expect(changed).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("Read Tags Now", () => {
+    afterEach(() => {
+        document.body.innerHTML = "";
+    });
+
+    function renderReading() {
+        document.body.innerHTML = `
+            <form id="ttag-sync-form">
+                <div id="ttag-sync-names"><p data-ttag-read-job="41" data-ttag-read-failed="Tabularr could not read the tags of Radarr." aria-busy="true">Tabularr is reading the tags of Radarr now.</p></div>
+            </form>`;
+        const asked = vi.fn();
+        document.getElementById("ttag-sync-form").addEventListener(SYNC_INPUT_EVENT, asked);
+
+        return asked;
+    }
+
+    it("asks for the dialog's live parts again once the run it started ended", () => {
+        const asked = renderReading();
+
+        followRead(JSON.stringify({task_job_id: 40, status: "completed"}));
+        followRead(JSON.stringify({task_job_id: 41, status: "running"}));
+        expect(asked).not.toHaveBeenCalled();
+
+        followRead(JSON.stringify({task_job_id: 41, status: "completed"}));
+        expect(asked).toHaveBeenCalledTimes(1);
+    });
+
+    it("says the read failed in place of its waiting line", () => {
+        const asked = renderReading();
+
+        followRead(JSON.stringify({task_job_id: 41, status: "failed"}));
+
+        expect(asked).not.toHaveBeenCalled();
+        expect(document.getElementById("ttag-sync-names").textContent.trim()).toBe("Tabularr could not read the tags of Radarr.");
+        expect(document.querySelector("[data-ttag-read-job]")).toBeNull();
     });
 });

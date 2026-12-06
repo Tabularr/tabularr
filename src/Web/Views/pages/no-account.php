@@ -15,8 +15,17 @@ use App\Web\Security\SignInWithoutAccount;
  * may not know where the log is. It names no path on the server, because anyone who reaches the
  * address reads it, and the guide it links to gives the place of config.json for each install.
  * It renders through layout-gate.php and reads nothing but constants.
+ *
+ * @var list<string> $stepsHtml Each step escaped, with the Security page as its link and the
+ *     setting and its value as code, built below.
+ * @var string $stepHtml One of those steps, as the list draws it.
  */
 $name = ViewEscape::escape(AppVersion::NAME);
+$stepsHtml = array_map(static fn(string $step): string => strtr(ViewEscape::escape($step), [
+    ViewEscape::escape(SignInWithoutAccount::SECURITY_PAGE) => AppLink::html(SettingsDestination::Security),
+    SignInWithoutAccount::SETTING                           => '<code>' . SignInWithoutAccount::SETTING . '</code>',
+    ' to ' . SignInWithoutAccount::VALUE . '.'               => ' to <code>' . SignInWithoutAccount::VALUE . '</code>.',
+]), SignInWithoutAccount::steps());
 ?>
 <div class="card card--lg card--raised card--danger">
     <h1 class="gate-title">Nobody Can Sign In</h1>
@@ -31,12 +40,8 @@ $name = ViewEscape::escape(AppVersion::NAME);
     <div class="gate-next">
         <h2 class="gate-next-title">What to Do</h2>
         <ol class="gate-steps">
-            <?php foreach (SignInWithoutAccount::steps() as $step): ?>
-                <li><?= strtr(ViewEscape::escape($step), [
-                    ViewEscape::escape(SignInWithoutAccount::SECURITY_PAGE) => AppLink::html(SettingsDestination::Security),
-                    SignInWithoutAccount::SETTING                           => '<code>' . SignInWithoutAccount::SETTING . '</code>',
-                    ' to ' . SignInWithoutAccount::VALUE . '.'               => ' to <code>' . SignInWithoutAccount::VALUE . '</code>.',
-                ]) ?></li>
+            <?php foreach ($stepsHtml as $stepHtml): ?>
+                <li><?= $stepHtml ?></li>
             <?php endforeach; ?>
         </ol>
     </div>

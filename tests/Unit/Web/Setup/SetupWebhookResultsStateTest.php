@@ -7,7 +7,7 @@ namespace Tests\Unit\Web\Setup;
 use App\Web\Setup\SetupWebhookJob;
 use App\Web\Setup\SetupWebhookJobs;
 use App\Web\Setup\SetupWebhookRun;
-use App\Web\Templating\ViewRenderer;
+use Tests\Support\Web\CheckedViewRenderer;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -67,6 +67,6 @@ final class SetupWebhookResultsStateTest extends TestCase
 
     private function block(?SetupWebhookRun $run): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/setup/automation-webhooks.php', ['webhookRun' => $run, 'now' => self::NOW]);
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/setup/automation-webhooks.php', ['webhookRun' => $run, 'now' => self::NOW]);
     }
 }

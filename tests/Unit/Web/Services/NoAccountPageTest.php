@@ -6,7 +6,7 @@ namespace Tests\Unit\Web\Services;
 
 use App\Web\Security\SignInWithoutAccount;
 use App\Web\Services\NoAccountPage;
-use App\Web\Templating\ViewRenderer;
+use Tests\Support\Web\CheckedViewRenderer;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -16,7 +16,7 @@ final class NoAccountPageTest extends TestCase
 {
     public function testGivesTheStepsAndTheGuideRatherThanPointingAtTheLog(): void
     {
-        $response = (new NoAccountPage(new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views')))->response('n0nce');
+        $response = (new NoAccountPage(new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views')))->response('n0nce');
         $html = $response->getBody();
 
         self::assertSame(503, $response->getStatusCode());

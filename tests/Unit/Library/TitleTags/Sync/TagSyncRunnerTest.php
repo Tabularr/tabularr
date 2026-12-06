@@ -216,7 +216,11 @@ final class TagSyncRunnerTest extends TestCase
         self::assertSame(2, $this->db->querySingle('SELECT COUNT(*) FROM mediamanager_tags'));
     }
 
-    public function testOffLidarrRefreshesAndOffUnlinkedPlexDoesNot(): void
+    /**
+     * An off Plex is read like an off Lidarr, because its label catalog is one request for the whole
+     * server, so its sync settings name its labels before its sync is turned on. It plans nothing.
+     */
+    public function testOffLidarrAndOffUnlinkedPlexAreReadWithoutImporting(): void
     {
         $this->exec("INSERT INTO connections (id, config_key, name, type, enabled, address, port, api_key) VALUES
             (4, 'lidarr_main', 'Lidarr Main', 'lidarr', 1, 'localhost', 1, 'test'),
@@ -224,10 +228,11 @@ final class TagSyncRunnerTest extends TestCase
 
         $outcomes = $this->sync(null);
 
-        self::assertSame([self::RADARR, self::ANIME, self::MAIN, 4], $this->gateway->reads);
-        self::assertCount(4, $outcomes);
-        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM tag_sync_connections WHERE connection_id = 5'));
-        self::assertSame([], $this->sync([5]));
+        self::assertSame([self::RADARR, self::ANIME, self::MAIN, 4, 5], $this->gateway->reads);
+        self::assertCount(5, $outcomes);
+        self::assertSame(['Plex Main: read.'], array_map(static fn(TagSyncConnectionOutcome $o): string => $o->sentence(), $this->sync([5])));
+        self::assertSame(1, $this->db->querySingle("SELECT COUNT(*) FROM tag_sync_connections WHERE connection_id = 5 AND sync_kind = 'off' AND last_run_at IS NOT NULL"));
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM tag_mappings'));
     }
 
     public function testDisabledAndDeletedConnectionsRemainOutOfScope(): void

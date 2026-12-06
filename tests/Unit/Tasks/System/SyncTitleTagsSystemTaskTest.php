@@ -763,7 +763,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertFalse($outcome->notable());
         self::assertSame([[10, 'add']], $this->owedPushRows());
         self::assertSame(
-            'Completed: no tags were synced, because the chosen connection is disabled, deleted, or off with nothing linked.',
+            'Completed: no tags were synced, because the chosen connection is turned off or deleted.',
             $outcome->terminalMessage(),
         );
     }

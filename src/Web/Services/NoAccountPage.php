@@ -21,9 +21,10 @@ final class NoAccountPage
 
     public function response(string $cspNonce): Response
     {
+        $content = $this->viewRenderer->render('pages/no-account.php', []);
         $html = $this->viewRenderer->render('layout-gate.php', [
             'pageTitle'      => 'Nobody can sign in',
-            'contentHtml'    => $this->viewRenderer->render('pages/no-account.php', []),
+            'contentHtml'    => $content,
             'refreshSeconds' => 0,
             'cspNonce'       => $cspNonce,
         ]);

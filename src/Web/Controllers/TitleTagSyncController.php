@@ -10,6 +10,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\ResultSubtype;
+use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\Library\TitleTags\Remote\RemoteTagGatewayRegistry;
@@ -112,6 +113,44 @@ final class TitleTagSyncController
         return Response::html($this->viewRenderer->render('partials/settings/tags/sync-live.php', [
             'live' => $this->live($connection->getValue(), self::settingsInput($request)),
             'oob' => true,
+        ]));
+    }
+
+    /**
+     * POST /ui/tags/sync/{connectionId}/read
+     *
+     * Reads the connection's tags once in the background, for a dialog whose connection was
+     * never read, so its names, counts, and preview fill before a first library scan or a first
+     * sync. The read is a preview run of Sync Title Tags scoped to this connection: it reads
+     * the app in one request and writes the catalog, and applies no plan whatever the mode. The
+     * answer replaces the name preview with a line that waits for the run, which
+     * `app/settings-title-tags-sync` follows to its end and then asks for the dialog's live
+     * parts again.
+     */
+    public function readTags(Request $request): Response
+    {
+        $connection = $this->settingsService->connection($request->getIntRoute('connectionId'))->log($this->resultHandler, __METHOD__);
+        if ($connection->isFailure()) {
+            return Response::html($this->viewRenderer->render('partials/settings/tags/sync-live.php', [
+                'live' => ['error' => ReaderMessage::of($connection)],
+                'part' => 'summary',
+            ]));
+        }
+        $launched = $this->taskHandler->launch([
+            'task_key' => $this->taskRegistry->keyFor(SyncTitleTagsSystemTask::class),
+            'trigger_source' => 'manual',
+            'options' => ['connection_ids' => [$connection->getValue()->connectionId], 'dry_run' => true],
+        ])->asAnswer()->log($this->resultHandler, __METHOD__);
+        $refused = $launched->isFailureOrNoOp();
+
+        return Response::html($this->viewRenderer->render('partials/settings/tags/sync-live.php', [
+            'live' => [
+                'connection' => $connection->getValue(),
+                'neverRead' => true,
+                'readJob' => $refused ? 0 : Cast::toInt(Cast::toStringKeyedArray($launched->getValue())['job_id'] ?? 0),
+                'readRefused' => $refused ? ReaderMessage::of($launched) : '',
+            ],
+            'part' => 'names',
         ]));
     }
 
@@ -407,6 +446,9 @@ final class TitleTagSyncController
                 $inCatalog->isSuccess() ? $inCatalog->getValue() : 0,
             ),
             'samples' => $this->presenter->nameSamples($catalog, $plan->settings),
+            // A connection with no catalog that never ran has not been read, which a library
+            // scan or a sync does, so its name preview offers to read it now.
+            'neverRead' => $catalog === [] && $connection->settings->lastRunAt === null,
             'example' => $example,
             'exampleTag' => $exampleTag,
             'connection' => $connection,
