@@ -18,12 +18,12 @@ return [
     [
         'view' => 'partials/_subtitle-step-files.php',
         'value' => "\$line['name']",
-        'why' => 'A file name that waits for a change of its own, because the subtitle step draws it only for a file Tabularr can open, which a review without a media library could not look at.',
+        'why' => 'A file name that waits for a change of its own, because the subtitle step draws it only for a file Tabularr can open, which a review whose library files this computer cannot open could not look at.',
     ],
     [
         'view' => 'partials/track-preset-builder/_result-file.php',
         'value' => "\$sampleFile['name']",
-        'why' => 'A file name that waits for a change of its own, because the builder draws it only for a sample file Tabularr can open, which a review without a media library could not look at.',
+        'why' => 'A file name that waits for a change of its own, because the builder draws it only for a sample file Tabularr can open, which a review whose library files this computer cannot open could not look at.',
     ],
     [
         'view' => 'partials/settings/tags/pane-tags.php',

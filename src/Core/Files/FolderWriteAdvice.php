@@ -8,9 +8,9 @@ namespace App\Core\Files;
  * What a person is told to do about a folder Tabularr cannot write, chosen by the operating
  * system's reason.
  *
- * A folder on a full disk, or past its owner's disk quota, refuses a new file with "No space left
- * on device" or "Disk quota exceeded" while its ownership and permissions are right, so it is
- * told to free some space. Every other reason is about who may write there, and it is told to
+ * A folder on a full disk, or past the disk quota of the account that writes to it, refuses a new
+ * file with "No space left on device" or "Disk quota exceeded" while its ownership and permissions
+ * are right, so it is told to free some space. Every other reason is about who may write there, and it is told to
  * check ownership and permissions, which the app names rather than diagnoses, because it cannot
  * tell a wrong owner from a read-only mount from this side.
  */

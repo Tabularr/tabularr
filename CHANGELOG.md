@@ -1251,7 +1251,7 @@ All notable changes to this project are documented here. The format follows
 - **Security — A visitor gets the page that says the disk is full while every block of the disk is
   used.** That page showed only while the disk had no free inodes, so a disk with free inodes and
   no free space let a visitor in to pages that could not save anything.
-- **Backups — A backup, working, or app folder on a full disk is told to free some space there.**
+- **Backup — A backup, working, or app folder on a full disk is told to free some space there.**
   The message said to check its ownership and permissions, which were right.
 - **Library — A copy whose destination share stopped answering names that share when the
   destination folder has a right-to-left name.**
