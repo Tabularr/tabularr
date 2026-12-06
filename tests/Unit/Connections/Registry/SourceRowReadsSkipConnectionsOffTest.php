@@ -90,7 +90,7 @@ final class SourceRowReadsSkipConnectionsOffTest extends TestCase
         'src/MediaServer/Repositories/MediaServerOwedReadRepository.php' => [8, self::OWN_WORK],
         'src/MediaServer/Repositories/MediaServerSweepRepository.php' => [1, self::OWN_WORK],
         'src/MediaServer/Repositories/MediaServerTagRepository.php' => [2, self::TAGS],
-        'src/MediaServer/Repositories/MediaServerTargetRepository.php' => [9, "It finds the items of the one media server connection that its own sync, the check of its albums against the tracks it listed, its count check of each show, including the stamps of the episodes that check compares, or a write-back works on, and each runs only while that connection is in use."],
+        'src/MediaServer/Repositories/MediaServerTargetRepository.php' => [10, "It finds the items of the one media server connection that its own sync, the IDs of its albums that a read of changed music asks for, the check of its albums against the tracks it listed, its count check of each show, including the stamps of the episodes that check compares, or a write-back works on, and each runs only while that connection is in use."],
         'src/MediaServer/Repositories/MediaServerTitleAbsenceRepository.php' => [1, self::OWN_WORK],
         'src/MediaServer/Repositories/MediaServerTitleRepository.php' => [2, self::OWN_WORK],
         'src/MediaServer/Support/MediaServerAnotherWork.php' => [1, "It asks whether the items of the one connection and library its caller names set a title aside, for that connection's own walk and for the judge of its rows, which run only while that connection is in use."],

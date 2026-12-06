@@ -16,6 +16,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Progress\NullWorkProgress;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\FolderRoots;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Identity\MusicTagIdentityRefiner;
@@ -535,7 +536,7 @@ final class MediaServerSyncPipeline
             }
         }
         if ($walkPaths !== []) {
-            $stats->absorb($this->syncConnection($adapter, $connection, $options, $walkPaths, $sweep, $respectWatermark, $progress, $musicSections, $deferredMerge, $mayGoOn, self::cleanPaths($feed->titlePaths), $cover?->withUnasked($unasked), serverWide: $serverWide));
+            $stats->absorb($this->syncConnection($adapter, $connection, $options, $walkPaths, $sweep, $respectWatermark, $progress, $musicSections, $deferredMerge, $mayGoOn, self::cleanPaths($feed->titlePaths), $cover?->withUnasked($unasked), serverWide: $serverWide, feedItemIds: $feed->itemIds));
         } elseif ($musicSections === MusicSectionMode::Only) {
             // Every tracked title under this scope was targetable, so there is no music
             // library to walk and the pass is empty.
@@ -616,7 +617,7 @@ final class MediaServerSyncPipeline
             $notFound = array_diff_key($candidates, $locatable);
         }
         if ($musicSections->allows(MediaKind::Music) && $music !== []) {
-            $stats->absorb($this->syncConnection($adapter, $connection, $options, self::titlePaths($music), $sweep, false, $progress, $musicSections, $deferredMerge, $mayGoOn, fenced: true));
+            $stats->absorb($this->syncConnection($adapter, $connection, $options, self::titlePaths($music), $sweep, false, $progress, $musicSections, $deferredMerge, $mayGoOn, fenced: true, feedItemIds: $feed->itemIds));
         }
         if ($notFound !== []) {
             $this->logger->verbose(sprintf(
@@ -681,10 +682,8 @@ final class MediaServerSyncPipeline
             if ($library->id === '' || $library->kind === null) {
                 continue;
             }
-            $held = array_values(array_filter(
-                $paths,
-                fn(string $path): bool => self::overlapsAnyPath($library->locations, $run->pathMapper, [$path]),
-            ));
+            $folders = self::libraryFolders($library, $run->pathMapper);
+            $held = array_values(array_filter($paths, static fn(string $path): bool => $folders->overlaps($path)));
             if ($held !== []) {
                 $state = $adapter->libraryState($run, $library);
                 $scan = $state === null ? '' : $adapter->libraryScanStamp($run, $state);
@@ -1027,12 +1026,16 @@ final class MediaServerSyncPipeline
             return [[], $stats];
         }
         $resolved = [];
+        $libraryFolders = [];
+        foreach ($libraries->getValue() as $library) {
+            $libraryFolders[$library->id] = self::libraryFolders($library, $run->pathMapper);
+        }
         foreach ($wanted as $titleId => [$ids, $kind]) {
             $path = (string) $candidates[$titleId]['title_path'];
             $holding = array_values(array_filter(
                 $libraries->getValue(),
                 static fn(MediaServerLibrary $library): bool => $library->id !== '' && ($kind === null || $library->kind === $kind)
-                    && self::overlapsAnyPath($library->locations, $run->pathMapper, [$path]),
+                    && $libraryFolders[$library->id]->overlaps($path),
             ));
             $libraryKind = count($holding) === 1 ? $holding[0]->kind : null;
             if ($libraryKind !== null && in_array($libraryKind, self::TARGETABLE_KINDS, true)) {
@@ -1085,6 +1088,9 @@ final class MediaServerSyncPipeline
      *        rows in a sweep, and judging whether the server matches Tabularr's libraries. A
      *        pass over the libraries a scan over selected paths holds whole does none of it,
      *        because it reads only those libraries.
+     * @param array<string, list<string>> $feedItemIds every id the change feed gave a title, by
+     *        title folder, which a music read asks the server for by album, as Plex's read of
+     *        named albums does.
      */
     public function syncConnection(
         MediaServerSyncAdapter $adapter,
@@ -1101,6 +1107,7 @@ final class MediaServerSyncPipeline
         ?MediaServerWalkCover  $cover = null,
         bool                   $fenced = false,
         bool                   $serverWide = true,
+        array                  $feedItemIds = [],
     ): MediaServerSyncStats {
         $stats = new MediaServerSyncStats();
         $progress ??= new NullWorkProgress();
@@ -1116,7 +1123,7 @@ final class MediaServerSyncPipeline
             return $stats;
         }
 
-        $run = $this->openRun($adapter, $connection, $service, $stats, $progress, $scopePaths, $sweep, $respectWatermark, $musicSections, cover: $cover, fenced: $fenced);
+        $run = $this->openRun($adapter, $connection, $service, $stats, $progress, $scopePaths, $sweep, $respectWatermark, $musicSections, cover: $cover, fenced: $fenced, feedItemIds: $feedItemIds);
         if ($run === null) {
             return $stats;
         }
@@ -1730,6 +1737,7 @@ final class MediaServerSyncPipeline
      * @template TSession of object
      * @param MediaServerSyncAdapter<TOptions, TSession> $adapter
      * @param list<string>|null $scopePaths
+     * @param array<string, list<string>> $feedItemIds every id the change feed gave a title, by title folder
      */
     private function openRun(
         MediaServerSyncAdapter $adapter,
@@ -1744,6 +1752,7 @@ final class MediaServerSyncPipeline
         ?int                  $connectionId = null,
         ?MediaServerWalkCover $cover = null,
         bool                  $fenced = false,
+        array                 $feedItemIds = [],
     ): ?MediaServerSyncRun {
         $connectionId ??= $this->resolveConnectionId($connection);
         if ($connectionId < 1) {
@@ -1764,7 +1773,7 @@ final class MediaServerSyncPipeline
         // connections a bare library name does not say which server is being read.
         $namesConnection = count($this->connectionRegistry->getEnabledConnections($service->value)) > 1;
 
-        $run = MediaServerSyncRun::start($connection, $connectionId, $service, $baseUrl, $token, $stats, $progress, $scopePaths, $sweep, $respectWatermark, $musicSections, $this->servedPaths($connectionId), $this->resultHandler, $namesConnection, $cover, $fenced);
+        $run = MediaServerSyncRun::start($connection, $connectionId, $service, $baseUrl, $token, $stats, $progress, $scopePaths, $sweep, $respectWatermark, $musicSections, $this->servedPaths($connectionId), $this->resultHandler, $namesConnection, $cover, $fenced, $feedItemIds);
         $adapter->confirmServer($run);
         $paused = $this->pause->reason($connectionId, $connection->name);
         if ($paused !== '') {
@@ -1919,6 +1928,29 @@ final class MediaServerSyncPipeline
         }
 
         return array_map(strval(...), array_keys($folders));
+    }
+
+    /**
+     * The library's folders on this machine, as {@see overlapsAnyPath()} compares them, keyed once so a
+     * caller can ask about many title paths at the cost of a few lookups each. Asking
+     * {@see overlapsAnyPath()} about each path maps and spells every location again for each one, which
+     * made a lab scan's library marks for one Jellyfin take minutes with 25 library folders.
+     */
+    public static function libraryFolders(MediaServerLibrary $library, PathMapper $pathMapper): FolderRoots
+    {
+        $folders = [];
+        foreach ($library->locations as $location) {
+            foreach ($pathMapper->toLocalCandidates($location) as $candidate) {
+                $local = PathNormalizer::normalize($candidate);
+                // A location at the root of a filesystem normalizes to nothing and overlaps no
+                // path, as in overlapsAnyPath().
+                if ($local !== '') {
+                    $folders[] = $local;
+                }
+            }
+        }
+
+        return FolderRoots::of($folders);
     }
 
     /**

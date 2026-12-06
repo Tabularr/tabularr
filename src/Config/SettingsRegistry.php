@@ -4280,11 +4280,22 @@ final class SettingsRegistry
     /**
      * How many artist folders a music update may look up one by one before it reads the
      * whole library instead. At this limit the lookups take about 22 s, against 30 to 60
-     * minutes for a full read. The cost decision of
-     * {@see \App\MediaServer\Support\MediaServerScopeDispatch} does not apply, because music
-     * is never fetched by id.
+     * minutes for a full read. It bounds the read by artist folder alone: a Plex music update
+     * whose albums all carry a Plex id, from the change feed or from the last read, asks Plex
+     * for those albums by id however many artists they span, and falls back to the folders
+     * only for an album with no id or an answer that does not hold exactly the albums asked
+     * for, see {@see \App\Connections\Plex\Services\PlexSyncService}. The cost decision of
+     * {@see \App\MediaServer\Support\MediaServerScopeDispatch} does not apply, because that
+     * dispatch reads movies and shows by id and never an album.
      */
     public const int MEDIASERVER_MAX_SCOPED_MUSIC_ARTISTS = 50;
+
+    /**
+     * How many albums one request of Plex's read of named albums asks for, through
+     * `album.id=a,b,…` on a music section's tracks. Plex 1.43.6 answered 40 albums in 35 to
+     * 47 ms, and 200 Plex ids keep the request's address near 1.5 KB.
+     */
+    public const int PLEX_ALBUMS_PER_REQUEST = 200;
 
     /**
      * The waits, in seconds, before each read of a title whose changed file a media server

@@ -1718,11 +1718,20 @@ Three read paths bound this work on a plain pass:
   itself, at its folder when it has one, and the titles beside it are still searched for. A title left out that has no path keeps the
   walk of the full scope, as the dispatch gives it. Force passes keep their existing fetch,
   walk, and sweep rules.
-- A plain pass over a Plex music section reads the artist folders in scope rather than paging
-  the section, through `PlexSyncService::readScopedArtists()`. Paging the section for one changed
-  album reads every artist, album, and track, about 1,900 tracks in ten pages on the lab's
-  library. A scope naming the section root, or more artist folders than
-  `SettingsRegistry::MEDIASERVER_MAX_SCOPED_MUSIC_ARTISTS`, still walks it. Plex is asked for
+- A plain pass over a Plex music section reads the albums in scope by their Plex IDs rather than
+  paging the section, through `PlexSyncService::readAlbumsById()`. Paging the section for one
+  changed album reads every artist, album, and track, about 1,900 tracks in ten pages on the lab's
+  library and 296,286 tracks in about 29 s on the large copy. An album's ID is the one Plex's
+  change feed gave for a changed track of it, its `parentRatingKey`, or else the one stored with
+  its Plex row. The pass asks for the tracks of up to `SettingsRegistry::PLEX_ALBUMS_PER_REQUEST`
+  albums at a time, `type=10&album.id=a,b,...`, and checks that the answer holds tracks of every
+  album it asked for and of no other. A Plex that does not know the filter lists every track of
+  the section, and an ID Plex no longer holds lists none, so either answer, an album with no ID
+  yet, an album left out, or a page that fails sends the pass to the artist folders in scope, and
+  the proof below holds for both reads.
+- The artist folders in scope are read through `PlexSyncService::readScopedArtists()`. A scope
+  naming the section root, or more artist folders than
+  `SettingsRegistry::MEDIASERVER_MAX_SCOPED_MUSIC_ARTISTS`, walks the section. Plex is asked for
   the tracks under each folder's path, `type=10&file=`, and never for an artist named as the
   folder, because Plex files a folder under the artist its tags name: on the lab's Plex the
   folder `6ix9ine` belongs to the artist "Tekashi 6ix9ine", and a lookup by name left 4 of 35

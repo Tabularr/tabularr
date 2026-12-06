@@ -4128,15 +4128,15 @@ final class ScanEnrichmentRunnerTest extends TestCase
 
     /**
      * An owed read pass with titles counts its own, never adding them to an earlier pass's, and
-     * the finished row names each pass with its count.
+     * the finished row counts its first pass and names each pass with its count in its note.
      */
     public function testAnOwedReadPassCountsItsOwnTitles(): void
     {
         $progress = $this->runWaveTwoLidarrPasses(sweepTitles: 2);
 
-        self::assertSame([null, null], $this->stageCounts($progress, ScanPhases::of('lidarr')));
-        self::assertStringStartsWith('10 ', $this->stageOf($progress, ScanPhases::of('lidarr'))->figure);
-        self::assertStringEndsWith(', then 2 titles not yet answered', $this->stageOf($progress, ScanPhases::of('lidarr'))->figure);
+        self::assertSame([10, 10], $this->stageCounts($progress, ScanPhases::of('lidarr')));
+        self::assertStringStartsWith('Lidarr read 10 ', $this->stageOf($progress, ScanPhases::of('lidarr'))->note);
+        self::assertStringEndsWith(', then 2 titles not yet answered.', $this->stageOf($progress, ScanPhases::of('lidarr'))->note);
     }
 
     /**
@@ -4173,7 +4173,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
             progress: $progress,
         );
 
-        self::assertSame(['pass 2 of 3: music · TV', 'pass 3 of 3: titles read during the scan · TV'], $notes);
+        self::assertSame(['Pass 2 of 3: music · TV', 'Pass 3 of 3: titles read during the scan · TV'], $notes);
     }
 
     /** A force shape whose wave 2 syncs 10 deferred albums for Lidarr, then runs each owed read pass. */

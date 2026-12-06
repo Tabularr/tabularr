@@ -2244,7 +2244,7 @@ class ScanEnrichmentRunner
     {
         $repaid = $this->mediaTitleOwedMerges?->repay(function (int $titles): bool {
             $this->progress->advanceOwedMerges($titles);
-            $this->progress->note('merging ' . CountFormatter::withNoun($titles, 'title', 'titles') . ' whose sources changed');
+            $this->progress->note('Tabularr merges again the titles whose sources changed during the scan.');
 
             return true;
         }, $this->changedRows)->log($this->resultHandler, __METHOD__);

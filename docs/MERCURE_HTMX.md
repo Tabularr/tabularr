@@ -171,9 +171,13 @@ where `state` is `pending`, `active`, `done`, or `skipped`. `figure` is the coun
 with no total of its own, drawn in the counter cell. A finished stage keeps what it did there,
 as in `71 titles, 3,707 files`, and a media server that walks one library shows that walk's
 count, as in `149,000 of 296,000 tracks`, while its note keeps the pass and the library's name.
+The row draws the note on a line of its own under the stage's name, the state as a word in a
+column of its own, and no count for a `pending` stage.
 `task-stage-monitor.js` patches its rows from it by key. A row the list does not have yet is
 added after the row the payload puts before it, which is how a scan's Changed Folders row appears
-once the scan starts to walk the folders that changed during it, and no row is removed or moved.
+once the scan starts to walk the folders that changed during it. A row the payload no longer
+names is removed, which is how a step the scan drops from its plan once it has walked the files,
+such as Radarr when the scope holds no movie folder, leaves the list. No row is moved.
 
 - It rides the existing emit, which is coalesced to one write and publish per
   `TASK_PROGRESS_EMIT_INTERVAL_SECONDS`. A checklist observes the work and costs it nothing

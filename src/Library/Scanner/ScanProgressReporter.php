@@ -16,6 +16,7 @@ use App\Core\Progress\StageState;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationWords;
+use App\Core\Utils\ListWords;
 use App\Core\Utils\MonotonicClock;
 use App\Library\Contracts\ScanProgressListener;
 use App\Library\ValueObjects\ScanPhase;
@@ -323,11 +324,6 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
      */
     private array $providerDue = [];
 
-    /** A provider row's note while its lane fetches before its stage begins. */
-    private const string PROVIDER_LANE_NOTE = 'fetching beside the other lanes';
-
-    /** A provider row's note while its lane has ended its process to wait for its sources. */
-    public const string PROVIDER_LANE_ENDED_NOTE = 'This lane waits for the media managers and the media servers to answer.';
 
     /**
      * The metadata provider lanes whose process has ended to wait, keyed by phase value, until
@@ -1424,16 +1420,22 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
             }
             $state = $this->stateOf($phase);
             [$done, $total, $note, $figure] = $this->countsFor($phase);
+            // A waiting step's time runs on, so it is read before the row is drawn as waiting.
+            $elapsedMs = $this->elapsedMsFor($phase, $state);
             if ($state === StageState::Done) {
-                $note = $this->withCorrected($phase, $note);
+                [$done, $note] = $this->withCorrected($phase, $done, $note);
             }
-            if ($phase === ScanPhase::mediaInfo() && $state === StageState::Active && $this->walksChangedFolders()) {
-                $note = self::CHANGED_FOLDERS_WAIT;
-            } elseif ($state === StageState::Active && !isset($this->waitingLanes[$phase->value])) {
+            $waitsFor = $state === StageState::Active ? $this->waitSentence($phase) : '';
+            if ($waitsFor !== '') {
+                // A step that waits is not the row doing work, so it is drawn as waiting, and
+                // its note says what for.
+                $state = StageState::Pending;
+                $note = $waitsFor;
+            } elseif ($state === StageState::Active) {
                 $note = $this->withStageLiveness($phase, $note);
             }
             $stages[] = self::stageFor($phase, $state, $done, $total, $note, $figure)
-                ->withElapsedMs($this->elapsedMsFor($phase, $state));
+                ->withElapsedMs($elapsedMs);
         }
         if ($changedFolders !== null) {
             $stages[] = $changedFolders;
@@ -1443,30 +1445,79 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
     }
 
     /**
-     * A finished row's note with what a recheck corrected, as in `none corrected`, which a lane's
-     * outcome may bring after its row closed. A phase that was not rechecked keeps its note.
+     * A finished row's count and note with what a recheck checked and corrected, which a lane's
+     * outcome may bring after its row closed. The count becomes the titles the source checked,
+     * the ones it could not check left out, so a source that checked none reads `0 / 938` rather
+     * than every title in scope. The note says in sentences what it corrected, how many titles
+     * it could not check, and whether it stopped before it checked the rest, as in `TheTVDB
+     * checked no title. It could not check 50 titles, and it stopped answering before it checked
+     * the rest.` A phase that was not rechecked keeps its count and note.
+     *
+     * @return array{0: ?int, 1: string} [done, note]
      */
-    private function withCorrected(ScanPhase $phase, string $note): string
+    private function withCorrected(ScanPhase $phase, ?int $done, string $note): array
     {
         $corrected = $this->correctedCounts[$phase->value] ?? null;
         if ($corrected === null || !$this->correctionsShown) {
-            return $note;
+            return [$done, $note];
         }
         $unchecked = $this->uncheckedCounts[$phase->value] ?? ['checked' => 0, 'failed' => 0, 'stopped' => false];
-        $checkedNone = $unchecked['checked'] <= $unchecked['failed'] && ($unchecked['failed'] > 0 || $unchecked['stopped']);
+        $checked = max(0, $unchecked['checked'] - $unchecked['failed']);
+        $label = $phase->laneLabel();
         $said = match (true) {
-            $corrected > 0 => CountFormatter::format($corrected) . ' corrected',
-            $checkedNone => 'no title checked',
-            default => 'none corrected',
+            $checked === 0 => $label . ' checked no title.',
+            $corrected > 0 => sprintf('%s checked %s and corrected %s.', $label, CountFormatter::withNoun($checked, 'title', 'titles'), CountFormatter::format($corrected)),
+            default => sprintf('%s checked %s and corrected none.', $label, CountFormatter::withNoun($checked, 'title', 'titles')),
         };
-        if ($unchecked['failed'] > 0) {
-            $said .= ', ' . CountFormatter::format($unchecked['failed']) . ' could not be checked';
+        $failed = $unchecked['failed'] > 0 ? 'could not check ' . CountFormatter::withNoun($unchecked['failed'], 'title', 'titles') : '';
+        $stopped = $unchecked['stopped'] ? 'stopped answering before it checked the rest' : '';
+        $more = match (true) {
+            $failed !== '' && $stopped !== '' => ' It ' . $failed . ', and it ' . $stopped . '.',
+            $failed !== '' => ' It ' . $failed . '.',
+            $stopped !== '' => ' It ' . $stopped . '.',
+            default => '',
+        };
+
+        return [$done !== null ? min($done, $checked) : null, $note === '' ? $said . $more : $note . ' ' . $said . $more];
+    }
+
+    /**
+     * What an active step waits for, as a sentence its row shows in place of its note, or ''
+     * for a step that is working. A metadata provider's lane that has ended its process waits
+     * for the media managers and the media servers still reading, a lane whose first pass is
+     * over waits for MediaInfo or for its turn, and MediaInfo waits for the walk of the folders
+     * that changed during the scan.
+     */
+    private function waitSentence(ScanPhase $phase): string
+    {
+        $label = $phase->laneLabel();
+        if ($phase === ScanPhase::mediaInfo() && $this->walksChangedFolders()) {
+            return $label . ' waits for Tabularr to look through the folders that changed during the scan.';
         }
-        if ($unchecked['stopped']) {
-            $said .= ', and the rest were not checked';
+        if (isset($this->providerLaneEnded[$phase->value]) && $this->phase !== $phase) {
+            $sources = [];
+            foreach ($this->plan->phases as $source) {
+                if (($source->mediaManagerType() !== null || $source->mediaServerType() !== null) && !in_array($this->stateOf($source), [StageState::Done, StageState::Skipped], true)) {
+                    $sources[] = $source->laneLabel();
+                }
+            }
+
+            return $sources === []
+                ? $label . ' waits for the steps before it to finish.'
+                : $label . ' waits for ' . ListWords::joined($sources) . ' to answer first.';
+        }
+        if (isset($this->waitingLanes[$phase->value])) {
+            if ($this->walksChangedFolders()) {
+                return $label . ' reads the rest of its titles once Tabularr has looked through the folders that changed during the scan.';
+            }
+            $own = $this->groupOwnLane;
+
+            return $own !== null && isset($this->lanes[$own->value]) && !$this->lanes[$own->value]['closed']
+                ? $label . ' reads the rest of its titles once ' . $own->laneLabel() . ' has read the new files.'
+                : $label . ' reads the rest of its titles when the steps ahead of it are done.';
         }
 
-        return $note === '' ? $said : $note . ', ' . $said;
+        return '';
     }
 
     /**
@@ -1484,9 +1535,34 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
         if ($quietFor < self::LIVENESS_AFTER_SECONDS) {
             return $note;
         }
-        $clause = '(still working, ' . $this->elapsed($quietFor) . ' since the last change)';
+        $clause = self::stillWorking($this->elapsed($quietFor));
 
-        return $note === '' ? $clause : $note . ' ' . $clause;
+        return $note === '' ? $clause : self::ended(self::capitalized($note)) . ' ' . $clause;
+    }
+
+    /** The sentence a row whose count has sat still for `$elapsed` adds to its note. */
+    private static function stillWorking(string $elapsed): string
+    {
+        return 'It is still working, and its count last changed ' . $elapsed . ' ago.';
+    }
+
+    /**
+     * A row's note starting with a capital. The media server and media manager reads write their
+     * notes as phrases in lower case, such as "reading full metadata for matched titles", because
+     * the live line joins them to other text, and the row shows each one on a line of its own
+     * under the step's name.
+     */
+    private static function capitalized(string $note): string
+    {
+        $note = trim($note);
+
+        return $note === '' ? '' : mb_strtoupper(mb_substr($note, 0, 1)) . mb_substr($note, 1);
+    }
+
+    /** The note with a period at its end, so a sentence can follow it. */
+    private static function ended(string $note): string
+    {
+        return $note === '' || in_array(substr($note, -1), ['.', '!', '?'], true) ? $note : $note . '.';
     }
 
     /**
@@ -1661,12 +1737,12 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
             return null;
         }
         if ($row['elapsed'] !== null) {
-            return new Stage(self::CHANGED_FOLDERS_KEY, self::CHANGED_FOLDERS_LABEL, StageState::Done, null, null, $row['note'], (int) round($row['elapsed'] * 1000), $row['figure']);
+            return new Stage(self::CHANGED_FOLDERS_KEY, self::CHANGED_FOLDERS_LABEL, StageState::Done, null, null, self::capitalized($row['note']), (int) round($row['elapsed'] * 1000), $row['figure']);
         }
         $quietFor = $this->clock->now() - $row['changedAt'];
         $note = $quietFor < self::LIVENESS_AFTER_SECONDS
-            ? $row['note']
-            : $row['note'] . ' (still working, ' . $this->elapsed($quietFor) . ' since the last change)';
+            ? self::capitalized($row['note'])
+            : self::ended(self::capitalized($row['note'])) . ' ' . self::stillWorking($this->elapsed($quietFor));
         $counted = $row['total'] > 0;
 
         return new Stage(
@@ -1813,7 +1889,7 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
      */
     private static function stageFor(ScanPhase $phase, StageState $state, ?int $done = null, ?int $total = null, string $note = '', string $figure = ''): Stage
     {
-        return new Stage($phase->value, $phase->laneLabel(), $state, $done, $total, $note, null, $figure);
+        return new Stage($phase->value, $phase->laneLabel(), $state, $done, $total, self::capitalized($note), null, $figure);
     }
 
     private function stateOf(ScanPhase $phase): StageState
@@ -1851,10 +1927,11 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
     {
         if ($this->inConcurrentGroup() && isset($this->lanes[$phase->value])) {
             $lane = $this->lanes[$phase->value];
-            // A finished lane of several passes keeps the count of each in the count cell.
-            $byPass = $lane['closed'] && $phase->showsUnitCount() ? self::countsByPass($lane) : '';
-            if ($byPass !== '') {
-                return [null, null, '', $byPass];
+            // A finished lane of several passes counts its first pass, which read the titles
+            // the scan found, and its note says what each pass read.
+            $byPass = $lane['closed'] ? self::passesRow($phase, $lane) : null;
+            if ($byPass !== null) {
+                return [$byPass['done'], $byPass['total'], $byPass['note'], ''];
             }
             $counted = $lane['total'] > 0 && $phase->showsUnitCount();
             // A media server's walk inside one library shows its count in the count cell, and the
@@ -1895,7 +1972,9 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
         if (isset($this->providerLaneCounts[$phase->value], $this->providerLaneShares[$phase->value])) {
             [$done, $total] = $this->providerLaneCounts[$phase->value];
 
-            return [$done, $total, isset($this->providerLaneEnded[$phase->value]) ? self::PROVIDER_LANE_ENDED_NOTE : self::PROVIDER_LANE_NOTE, ''];
+            // A lane that has ended its process to wait counts nothing on its row, which then
+            // says what it waits for, see waitSentence().
+            return isset($this->providerLaneEnded[$phase->value]) ? [null, null, '', ''] : [$done, $total, 'Tabularr asks ' . $phase->laneLabel() . ' about its titles while the other steps run.', ''];
         }
 
         return [null, null, '', ''];
@@ -2306,6 +2385,31 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
     }
 
     /**
+     * A finished lane of several passes as its row shows it: the count of its first pass, which
+     * read the titles the scan found, and a note naming what each pass read, as in `Sonarr read
+     * 938 titles, then 197 titles not yet answered.`, or null for a lane that counted in fewer
+     * than two passes.
+     *
+     * @param LaneState $lane
+     * @return array{done: int, total: int, note: string}|null
+     */
+    private static function passesRow(ScanPhase $phase, array $lane): ?array
+    {
+        $byPass = $phase->showsUnitCount() ? self::countsByPass($lane) : '';
+        if ($byPass === '') {
+            return null;
+        }
+        ksort($lane['passCounts']);
+        $first = reset($lane['passCounts']);
+        if ($first === false) {
+            return null;
+        }
+        [$done, $total] = $first;
+
+        return ['done' => $done, 'total' => $total, 'note' => $phase->laneLabel() . ' read ' . $byPass . '.'];
+    }
+
+    /**
      * What a finished lane counted, pass by pass, as in `35,733 titles found by the file scan,
      * then 8 titles not yet answered`, or '' when fewer than two passes counted. The counts are
      * not summed, because an owed read pass can read titles an earlier pass already counted.
@@ -2506,9 +2610,9 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
             }
             $lane = $this->lanes[$member->value] ?? null;
             if ($lane !== null) {
-                $byPass = $member->showsUnitCount() ? self::countsByPass(self::withPassNameFinished($lane)) : '';
-                $this->finishedCounts[$member->value] = $byPass !== ''
-                    ? ['done' => null, 'total' => null, 'note' => '', 'figure' => $byPass]
+                $byPass = self::passesRow($member, self::withPassNameFinished($lane));
+                $this->finishedCounts[$member->value] = $byPass !== null
+                    ? [...$byPass, 'figure' => '']
                     : $this->finishedCountsOf($member, $lane['done'], $lane['total'], $lane['note']);
             }
         }
