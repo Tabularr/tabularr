@@ -994,6 +994,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — The Folder View filtered to a File Extension that is not two or more extensions lists
+  every other file.** A rule such as File Extension is not srt, jpg was counted from the index of
+  file extensions as if it named those extensions, so the Folder View said that no files matched
+  its filters while 672,080 files of a large library did. Only a rule that names the extensions a
+  file has reads that index now.
+- **UI — A Flat View sorted by a column the table works out shows every row after the first 200 in
+  that order.** Sorted by a title's year or kind, a calculated field such as Duplicate Group Size,
+  or another column that is not stored with the file, the rows after the first 200 came in another
+  order, so some files showed twice and others not at all. The order Tabularr keeps for the next
+  rows now sorts by the same value as the first 200.
+- **Tasks — A task's new name reaches only the triggers that the trigger wizard named.** When a
+  task was renamed, an update also renamed a trigger a person had named after the task with a
+  number and more words, such as `Sonarr: Rename to Episode Order 10 seconds later`. Such a trigger
+  now keeps its name, and a trigger the wizard named, with or without its number, takes the new
+  one.
 - **Library — A title folder is never moved onto a folder or file that is already there.** Rename
   Title Folders to Match Media Manager and the Shorten the Title Folder option of Shorten Long Paths
   for Windows asked Sonarr or Radarr to move a title folder even when a folder of the new name was
