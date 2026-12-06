@@ -396,7 +396,13 @@
             "description": "Plex data is read again in full for every Plex library in scope that overlaps a Tabularr library. No file discovery or MediaInfo runs. Nothing runs when no Plex connection is enabled.",
             "notice": "",
             "category": "system",
-            "labels": [],
+            "labels": [
+                {
+                    "text": "Library data",
+                    "tone": "neutral",
+                    "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
+                }
+            ],
             "scope": "system",
             "class_file": "src/Tasks/System/LibraryScanSystemTask.php",
             "launch": {
@@ -638,7 +644,13 @@
             "description": "The release details in each filename, such as the release group and the resolution, are read again where they are missing or were read by an older version of Tabularr.",
             "notice": "",
             "category": "system",
-            "labels": [],
+            "labels": [
+                {
+                    "text": "Library data",
+                    "tone": "neutral",
+                    "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
+                }
+            ],
             "scope": "system",
             "class_file": "src/Tasks/System/RereadReleaseFactsSystemTask.php",
             "launch": {
@@ -877,7 +889,13 @@
             "description": "The media table's rows are saved as a CSV file, with the columns, filter, and sort the table shows, and the Task Monitor offers the file for download.",
             "notice": "This task exports every row of the table view, with its filter, sort, and columns, and not only the folder or the files you clicked.",
             "category": "export",
-            "labels": [],
+            "labels": [
+                {
+                    "text": "Adds files",
+                    "tone": "neutral",
+                    "title": "Writes new files and leaves the files it reads as they are."
+                }
+            ],
             "scope": "system",
             "class_file": "src/Tasks/System/ExportAsCsvSystemTask.php",
             "launch": {
@@ -941,7 +959,13 @@
             "description": "The latest data for every title in scope is read from Sonarr, Radarr, and Lidarr. No file discovery or MediaInfo runs, and no media manager is asked to rescan.",
             "notice": "",
             "category": "system",
-            "labels": [],
+            "labels": [
+                {
+                    "text": "Library data",
+                    "tone": "neutral",
+                    "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
+                }
+            ],
             "scope": "system",
             "class_file": "src/Tasks/System/LibraryScanSystemTask.php",
             "launch": {
@@ -1792,7 +1816,13 @@
             "description": "Filenames are reread, and missing canonical absolute episode numbers are filled for every file in scope.",
             "notice": "",
             "category": "system",
-            "labels": [],
+            "labels": [
+                {
+                    "text": "Library data",
+                    "tone": "neutral",
+                    "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
+                }
+            ],
             "scope": "system",
             "class_file": "src/Tasks/System/LibraryScanSystemTask.php",
             "launch": {
@@ -1882,7 +1912,13 @@
             "description": "Queued Auto Tagging rules are applied, then every enabled tag mapping is pushed and pulled against Sonarr, Radarr, Lidarr, and Plex, which adds and removes tags on both sides. Unknown metadata never removes a tag.",
             "notice": "",
             "category": "system",
-            "labels": [],
+            "labels": [
+                {
+                    "text": "Connected apps",
+                    "tone": "neutral",
+                    "title": "Changes Sonarr, Radarr, Lidarr, or a media server, and no file."
+                }
+            ],
             "scope": "system",
             "class_file": "src/Tasks/System/SyncTitleTagsSystemTask.php",
             "launch": {
@@ -3758,7 +3794,13 @@
             "description": "TMDB data is fetched again for every movie and series in scope, with no file discovery or MediaInfo. Nothing runs when no TMDB connection is enabled.",
             "notice": "",
             "category": "system",
-            "labels": [],
+            "labels": [
+                {
+                    "text": "Library data",
+                    "tone": "neutral",
+                    "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
+                }
+            ],
             "scope": "system",
             "class_file": "src/Tasks/System/LibraryScanSystemTask.php",
             "launch": {
@@ -3778,7 +3820,12 @@
             "needs": {
                 "required_tools": [],
                 "tools_for": [],
-                "file_types": []
+                "file_types": [],
+                "required_connections": [
+                    [
+                        "TMDB"
+                    ]
+                ]
             },
             "options": [
                 {
@@ -5044,7 +5091,13 @@
             "description": "Each file that a scan read fast is read in detail, newest files first and as many at once as a library scan reads them, so the audio and video details a fast read can leave empty or wrong are set right. With no target paths, every such file in every library is read, and the run pauses while a library scan runs.",
             "notice": "",
             "category": "system",
-            "labels": [],
+            "labels": [
+                {
+                    "text": "Library data",
+                    "tone": "neutral",
+                    "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
+                }
+            ],
             "scope": "system",
             "class_file": "src/Tasks/System/ReadDetailedMediaInfoSystemTask.php",
             "launch": {
@@ -5769,7 +5822,13 @@
             "description": "Every file in the target paths is read by MediaInfo from scratch. This is rarely needed, because a scan matches each file by its size, modification time, and edge hash and reads a changed one again.",
             "notice": "",
             "category": "system",
-            "labels": [],
+            "labels": [
+                {
+                    "text": "Library data",
+                    "tone": "neutral",
+                    "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
+                }
+            ],
             "scope": "system",
             "class_file": "src/Tasks/System/RereadMediaInfoSystemTask.php",
             "launch": {
@@ -6329,7 +6388,13 @@
             "description": "Everything Tabularr holds about the titles in scope is checked again against every source except MediaInfo, and only what is out of date or wrong is corrected: every media manager and media server is read in full, every title is fetched again from TMDB and TVDB, and every NFO file is read again. It suits an occasional scheduled run that catches anything Scan & Update missed.",
             "notice": "",
             "category": "system",
-            "labels": [],
+            "labels": [
+                {
+                    "text": "Library data",
+                    "tone": "neutral",
+                    "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
+                }
+            ],
             "scope": "system",
             "class_file": "src/Tasks/System/LibraryScanSystemTask.php",
             "launch": {
@@ -10727,7 +10792,13 @@
             "description": "Jellyfin data is read again for every library in scope that overlaps a Tabularr library. No file discovery, MediaInfo, Plex, or Emby work runs.",
             "notice": "",
             "category": "system",
-            "labels": [],
+            "labels": [
+                {
+                    "text": "Library data",
+                    "tone": "neutral",
+                    "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
+                }
+            ],
             "scope": "system",
             "class_file": "src/Tasks/System/LibraryScanSystemTask.php",
             "launch": {
@@ -11351,7 +11422,13 @@
             "description": "Every NFO file in scope is read again, in the library paths that read NFO files. No file discovery or MediaInfo runs.",
             "notice": "",
             "category": "system",
-            "labels": [],
+            "labels": [
+                {
+                    "text": "Library data",
+                    "tone": "neutral",
+                    "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
+                }
+            ],
             "scope": "system",
             "class_file": "src/Tasks/System/LibraryScanSystemTask.php",
             "launch": {
@@ -12333,7 +12410,13 @@
             "description": "TVDB data is fetched again for every movie and series in scope, with no file discovery or MediaInfo. Nothing runs when no TVDB connection is enabled.",
             "notice": "",
             "category": "system",
-            "labels": [],
+            "labels": [
+                {
+                    "text": "Library data",
+                    "tone": "neutral",
+                    "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
+                }
+            ],
             "scope": "system",
             "class_file": "src/Tasks/System/LibraryScanSystemTask.php",
             "launch": {
@@ -12353,7 +12436,12 @@
             "needs": {
                 "required_tools": [],
                 "tools_for": [],
-                "file_types": []
+                "file_types": [],
+                "required_connections": [
+                    [
+                        "TVDB"
+                    ]
+                ]
             },
             "options": [
                 {
@@ -13434,7 +13522,13 @@
             "description": "Emby data is read again for every library in scope that overlaps a Tabularr library. No file discovery, MediaInfo, Plex, or Jellyfin work runs.",
             "notice": "",
             "category": "system",
-            "labels": [],
+            "labels": [
+                {
+                    "text": "Library data",
+                    "tone": "neutral",
+                    "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
+                }
+            ],
             "scope": "system",
             "class_file": "src/Tasks/System/LibraryScanSystemTask.php",
             "launch": {
@@ -13886,8 +13980,8 @@
                     "when": "No Sonarr or Radarr connection has a root folder over the title, or the one that does has no title at its folder. Its answer follows the reason."
                 },
                 {
-                    "reason": "{manager} suggests no file names",
-                    "when": "The media manager that owns the title offers no rename preview for its kind of title."
+                    "reason": "Tabularr renames files through Sonarr and Radarr, not {manager}",
+                    "when": "The title belongs to Lidarr. Lidarr suggests file names too, but Tabularr renames files only through Sonarr and Radarr."
                 },
                 {
                     "reason": "The rescan did not finish",
@@ -14141,7 +14235,13 @@
             "description": "The files on disk are compared with the library's records, and each new or changed title is filled in from MediaInfo, Sonarr, Radarr, Lidarr, the media servers, TMDB, and TVDB, with a title that no source names matched by its name.",
             "notice": "",
             "category": "system",
-            "labels": [],
+            "labels": [
+                {
+                    "text": "Library data",
+                    "tone": "neutral",
+                    "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
+                }
+            ],
             "scope": "system",
             "class_file": "src/Tasks/System/LibraryScanSystemTask.php",
             "launch": {
@@ -15785,8 +15885,8 @@
                     "when": "No Sonarr or Radarr connection has a root folder over the title, or the one that does has no title at its folder. Its answer follows the reason."
                 },
                 {
-                    "reason": "{manager} suggests no file names",
-                    "when": "The media manager that owns the title offers no rename preview for its kind of title."
+                    "reason": "Tabularr renames files through Sonarr and Radarr, not {manager}",
+                    "when": "The title belongs to Lidarr. Lidarr suggests file names too, but Tabularr renames files only through Sonarr and Radarr."
                 },
                 {
                     "reason": "The rescan did not finish",
@@ -17568,7 +17668,13 @@
             "description": "Titles each metadata provider changed since the last refresh are fetched again, read from the provider's change feed. Nothing runs when no metadata provider connection is enabled.",
             "notice": "",
             "category": "system",
-            "labels": [],
+            "labels": [
+                {
+                    "text": "Library data",
+                    "tone": "neutral",
+                    "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
+                }
+            ],
             "scope": "system",
             "class_file": "src/Tasks/System/LibraryScanSystemTask.php",
             "launch": {
@@ -17639,7 +17745,13 @@
             "description": "Files are reconciled, missing MediaInfo is filled, and every title is refreshed from the media managers, the media servers, TMDB, and TVDB. Jellyfin and Emby are read only for what changed since their last full read.",
             "notice": "",
             "category": "system",
-            "labels": [],
+            "labels": [
+                {
+                    "text": "Library data",
+                    "tone": "neutral",
+                    "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
+                }
+            ],
             "scope": "system",
             "class_file": "src/Tasks/System/LibraryScanSystemTask.php",
             "launch": {
@@ -18694,7 +18806,13 @@
             "description": "Music credits are rebuilt from stored tags for albums with conflicting artist IDs and titles linked to repaired people.",
             "notice": "",
             "category": "system",
-            "labels": [],
+            "labels": [
+                {
+                    "text": "Library data",
+                    "tone": "neutral",
+                    "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
+                }
+            ],
             "scope": "system",
             "class_file": "src/Tasks/System/RebuildMusicCreditsSystemTask.php",
             "launch": {
@@ -18745,7 +18863,13 @@
             "description": "Every title takes its details again from the sources Tabularr already holds, in the order of Metadata Priority on the Settings → Metadata page. Tabularr asks no media manager or media server, and no sync is needed.",
             "notice": "",
             "category": "system",
-            "labels": [],
+            "labels": [
+                {
+                    "text": "Library data",
+                    "tone": "neutral",
+                    "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
+                }
+            ],
             "scope": "system",
             "class_file": "src/Tasks/System/RebuildTitleMetadataSystemTask.php",
             "launch": {
@@ -18796,7 +18920,13 @@
             "description": "What each person has watched on Plex, Jellyfin, and Emby is saved to a file only Tabularr can read: the watched marks, play counts, last play, position, and star rating. Nothing changes on the server.",
             "notice": "",
             "category": "system",
-            "labels": [],
+            "labels": [
+                {
+                    "text": "Adds files",
+                    "tone": "neutral",
+                    "title": "Writes new files and leaves the files it reads as they are."
+                }
+            ],
             "scope": "system",
             "class_file": "src/Tasks/System/WatchHistorySaveSystemTask.php",
             "launch": {
@@ -19342,7 +19472,13 @@
             "description": "Files in the trash that no record names are listed, so Trash can show them. A run can record them, so Restore can put them back, or delete them.",
             "notice": "",
             "category": "system",
-            "labels": [],
+            "labels": [
+                {
+                    "text": "Irreversible",
+                    "tone": "warning",
+                    "title": "Changes each file where it stands, keeps no copy of the original, and has no undo."
+                }
+            ],
             "scope": "system",
             "class_file": "src/Tasks/System/FindUnrecordedTrashSystemTask.php",
             "launch": {

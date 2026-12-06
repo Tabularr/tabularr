@@ -153,6 +153,10 @@ final readonly class TaskConnectionPreflight
         if ($role === ConnectionRole::MediaServer && $serverType !== null) {
             return [$serverType];
         }
+        $providerType = $definition->getProviderType();
+        if ($role === ConnectionRole::MetadataProvider && $providerType !== null) {
+            return [$providerType];
+        }
         $kinds = $definition->getConnectionKinds();
         if ($role !== ConnectionRole::MediaManager || $kinds === []) {
             return $role->types();

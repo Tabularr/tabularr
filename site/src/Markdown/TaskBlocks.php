@@ -36,6 +36,7 @@ final readonly class TaskBlocks
         'Modifies'       => 'It changes the files you give it and keeps a way back: the original goes to the trash, the run can be undone, or Restore in File History writes its edits back.',
         'Adds files'     => 'It adds new files and never changes the ones it reads.',
         'Connected apps' => 'It works on %s and changes none of your files.',
+        'Library data'   => 'It updates what Tabularr knows of your library and changes none of your files.',
         'Report only'    => 'It only reads your files and reports what it finds.',
     ];
 
