@@ -429,7 +429,7 @@ class JellyfinFamilyApiClient
      *        `RecursiveItemCount`. See {@see MUSIC_FIELDS_WITHOUT_COUNTS} for what they cost.
      * @param string|null $sortBy the `SortBy` names, in ascending order, such as
      *        {@see self::WALK_ORDER}, or null to ask no order
-     * @return Result<array{items: list<array<array-key, mixed>>, total: int, offset?: int}>
+     * @return Result<array{items: list<array<array-key, mixed>>, total: int, bytes: int, offset?: int}>
      */
     public function getItems(
         string  $baseUrl,
@@ -480,12 +480,12 @@ class JellyfinFamilyApiClient
         }
         $path = '/Items?' . http_build_query($query);
 
-        $result = $this->getJson($baseUrl, $token, $path);
+        $result = $this->getJsonWithHeaders($baseUrl, $token, $path);
         if ($result->isFailure()) {
             return Result::runtimeFailure($result->getMessage(), LogLevel::Warning);
         }
 
-        $body = $result->getValue();
+        $body = $result->getValue()['data'];
         $items = [];
         $raw = $body['Items'] ?? null;
         if (is_array($raw)) {
@@ -509,9 +509,12 @@ class JellyfinFamilyApiClient
             )->withCategory(LogCategory::forClass(self::class));
         }
 
+        // The bytes of the answer let a walk that grows its page for items that share one sort
+        // key keep the next page within what a worker can hold.
         $page = [
             'items' => $items,
             'total' => Cast::toInt($body['TotalRecordCount']),
+            'bytes' => $result->getValue()['bytes'],
         ];
         // Jellyfin says which offset it answered at and Emby does not, so only Jellyfin's page
         // is held against the offset the pager asked for.
@@ -1514,14 +1517,14 @@ class JellyfinFamilyApiClient
     }
 
     /**
-     * {@see getJson()} plus the response headers, lowercased by name.
+     * {@see getJson()} plus the response headers, lowercased by name, and the size of the body.
      *
      * Separate from `getJson()` rather than replacing it, because one caller,
      * {@see probeLibraryTotal()}, needs one specific header, the server's `Date`. Widening
      * every call's return shape for that would make the headers look like something callers
      * routinely read.
      *
-     * @return Result<array{data: array<array-key, mixed>, headers: array<string, string>}>
+     * @return Result<array{data: array<array-key, mixed>, headers: array<string, string>, bytes: int}>
      */
     private function getJsonWithHeaders(
         string $baseUrl,
@@ -1567,10 +1570,11 @@ class JellyfinFamilyApiClient
                 return Result::runtimeFailure('Non-array JSON body from ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
             }
 
-            /** @var Result<array{data: array<array-key, mixed>, headers: array<string, string>}> */
+            /** @var Result<array{data: array<array-key, mixed>, headers: array<string, string>, bytes: int}> */
             return Result::successWithArray([
                 'data'    => $decoded,
                 'headers' => $response['headers'] ?? [],
+                'bytes'   => strlen($body),
             ]);
         } catch (JsonException $e) {
             return Result::invalidJsonFailure('Invalid JSON from ' . UrlRedactor::redact($url) . ': ' . $e->getMessage())->withCategory(LogCategory::forClass(self::class));

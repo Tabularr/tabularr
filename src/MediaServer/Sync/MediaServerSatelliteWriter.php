@@ -580,7 +580,7 @@ final class MediaServerSatelliteWriter
      * exhausted listing, opens no transaction, because a failed BEGIN over nothing to commit
      * would mark the run partial.
      *
-     * @param callable(int, int): Result<array{items: list<array<array-key, mixed>>, total: int|null, offset?: int}> $fetchPage called with
+     * @param callable(int, int): Result<array{items: list<array<array-key, mixed>>, total: int|null, offset?: int, bytes?: int}> $fetchPage called with
      *        the start offset, and for a listing with `$tieKey` with the number of items to ask for
      * @param callable(array<array-key, mixed>): void $onItem
      * @param callable(array<array-key, mixed>): ?string $itemKey an item's id, or null for an
@@ -719,7 +719,10 @@ final class MediaServerSatelliteWriter
      * page as a set, in any order, followed by the items that sort higher. An item the walk read
      * already is passed over when it belongs to that run. A page that the run fills is asked again
      * from the same place with twice as many items, until the run ends inside a page, up to
-     * {@see self::TIED_PAGE_GROWTH} times the page size, past which the page counts as failed.
+     * {@see self::TIED_PAGE_GROWTH} times the page size, past which the page counts as failed. A page
+     * whose fetch says how many bytes it read is bounded by its bytes too, and the page that would
+     * pass {@see SettingsRegistry::MEDIASERVER_TIED_PAGE_MAX_BYTES} counts as failed as well, so a
+     * run of large items never asks for a page that outgrows the worker's memory.
      *
      * The listing moved when the next page does not open with the run's sort key for as many items
      * as the run held, when the page on which the run ends lacks an item of the run read before,
@@ -735,8 +738,9 @@ final class MediaServerSatelliteWriter
      * so a key that folds case is right for a server that compares case, but a key that compares
      * case is wrong for a server that folds it.
      *
-     * @param callable(int, int): Result<array{items: list<array<array-key, mixed>>, total: int|null, offset?: int}> $fetchPage
-     *        called with the start offset and the number of items to ask for
+     * @param callable(int, int): Result<array{items: list<array<array-key, mixed>>, total: int|null, offset?: int, bytes?: int}> $fetchPage
+     *        called with the start offset and the number of items to ask for, whose answer may say
+     *        how many bytes the page read
      * @param callable(array<array-key, mixed>): void $onItem
      * @param callable(array<array-key, mixed>): ?string $itemKey
      * @param callable(array<array-key, mixed>): string $tieKey
@@ -873,9 +877,9 @@ final class MediaServerSatelliteWriter
             while ($limit <= $runLength) {
                 $limit *= 2;
             }
-            if ($limit > $pageSize * self::TIED_PAGE_GROWTH) {
+            if ($limit > $pageSize * self::TIED_PAGE_GROWTH || self::outgrowsItsBytes($page, $limit, $pageSize)) {
                 $this->logger->warning(sprintf(
-                    'More than %s items in a row share one sort key at offset %d, so the walk cannot check that it read each of them once, and it stops there and counts as partial.',
+                    'More than %s items in a row share one sort key at offset %d, more than one page may hold, so the walk cannot check that it read each of them once, and it stops there and counts as partial.',
                     CountFormatter::format($runLength - 1),
                     $start + $runStart,
                 ), LogCategory::forClass(self::class));
@@ -890,7 +894,30 @@ final class MediaServerSatelliteWriter
             }
             $start += $runStart;
             $first = false;
+            // The page before is let go before the next is asked for, so a worker holds one
+            // grown page at a time rather than two.
+            unset($page, $answered, $batch, $keys, $ids);
         }
+    }
+
+    /**
+     * Whether a page of `$limit` items, the next page of a run of tied items, would pass
+     * {@see SettingsRegistry::MEDIASERVER_TIED_PAGE_MAX_BYTES}, judged by the bytes per item of
+     * `$page`, the page before it, when its fetch says how many bytes it read. A page of the
+     * walk's own size is never refused.
+     *
+     * @param array{items: list<array<array-key, mixed>>, total: int|null, offset?: int, bytes?: int} $page
+     */
+    private static function outgrowsItsBytes(array $page, int $limit, int $pageSize): bool
+    {
+        $bytes = $page['bytes'] ?? null;
+        $items = count($page['items']);
+        if ($limit <= $pageSize || $bytes === null || $items === 0) {
+            return false;
+        }
+
+        // The next page holds the item before the run as well.
+        return $bytes / $items * ($limit + 1) > SettingsRegistry::MEDIASERVER_TIED_PAGE_MAX_BYTES;
     }
 
     /**
@@ -983,8 +1010,8 @@ final class MediaServerSatelliteWriter
      * first failure is logged at the info level, because only the second one decides the page,
      * and the time is that of the answer the walk reads.
      *
-     * @param callable(int, int): Result<array{items: list<array<array-key, mixed>>, total: int|null, offset?: int}> $fetchPage
-     * @return array{0: array{items: list<array<array-key, mixed>>, total: int|null, offset?: int}|null, 1: float}
+     * @param callable(int, int): Result<array{items: list<array<array-key, mixed>>, total: int|null, offset?: int, bytes?: int}> $fetchPage
+     * @return array{0: array{items: list<array<array-key, mixed>>, total: int|null, offset?: int, bytes?: int}|null, 1: float}
      */
     private function timedFetch(callable $fetchPage, int $start, int $limit): array
     {
@@ -1020,7 +1047,7 @@ final class MediaServerSatelliteWriter
      * its answer stands: it failed, or it holds no items although its listing counts more items
      * than its offset.
      *
-     * @param Result<array{items: list<array<array-key, mixed>>, total: int|null, offset?: int}> $result
+     * @param Result<array{items: list<array<array-key, mixed>>, total: int|null, offset?: int, bytes?: int}> $result
      */
     private static function whyAskAgain(Result $result, int $start): ?string
     {

@@ -4561,6 +4561,15 @@ final class SettingsRegistry
     public const int MEDIASERVER_PAGE_RETRY_WAIT_SECONDS = 5;
 
     /**
+     * The most bytes the answer of a page a media server walk grows for a run of items that share
+     * one sort key may take, as the walk judges it from the page before. A page of episodes takes
+     * about five times its bytes once read, and a Jellyfin stand-in whose 17,202 episodes shared
+     * one sort name grew its page to 8,000 items, about 18 MB, and ran Finish Media Server Reads
+     * out of its memory. See {@see \App\MediaServer\Sync\MediaServerSatelliteWriter::eachPage()}.
+     */
+    public const int MEDIASERVER_TIED_PAGE_MAX_BYTES = 8 * 1024 * 1024;
+
+    /**
      * Estimated cost in microseconds of fetching one remote item by id, for a media server type
      * that declares no {@see \App\Connections\Registry\ConnectionScopeCosts}.
      * {@see \App\MediaServer\Support\MediaServerScopeDispatch} weighs it against a walk of the

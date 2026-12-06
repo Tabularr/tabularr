@@ -890,7 +890,8 @@ final class JellyfinFamilyApiClientTest extends TestCase
         $client = $this->recordingClient('{"Items": [{"Id": "a"}], "TotalRecordCount": 501}', $urls);
         $result = $client->getItems('http://host:8096/', 'token', 'parent', ['Episode'], 500, 500, false, ' 2026-08-06T00:00:00.000Z ');
         self::assertTrue($result->isSuccess());
-        self::assertSame(['items' => [['Id' => 'a']], 'total' => 501], $result->getValue());
+        // The page says how many bytes its answer took, which a walk that grows its page reads.
+        self::assertSame(['items' => [['Id' => 'a']], 'total' => 501, 'bytes' => 49], $result->getValue());
         parse_str((string) parse_url($urls[0], PHP_URL_QUERY), $query);
         self::assertSame('500', $query['StartIndex'] ?? null);
         self::assertSame('500', $query['Limit'] ?? null);
