@@ -215,6 +215,27 @@ All notable changes to this project are documented here. The format follows
   run, preset, schedule, or trigger that held the old default takes the new one, and one you set
   keeps its list.
 
+- **Processing — Remove Audio in Other Languages lists only the languages it keeps.** *Audio
+  Languages to Keep* starts on `en` and `mul`. It held `und` too, which changed nothing, because
+  *Remove Undetermined Audio* decides a track tagged `und`, or with no language, before the list is
+  read. A saved run, preset, schedule, or trigger that held the old default takes the new one, and
+  one you set keeps its list.
+
+- **Diagnostics — The actions on the Status page read as buttons do.** Each item's action is in
+  title case, such as *Review Library Paths*, *Edit Path*, *Open Security Settings*, and *Read the
+  Changelog on tabularr.com*, where they read *Review library paths* and *Edit path*.
+
+- **UI — The Libraries menu on the Media Table ends with Edit Libraries…** It read *Edit
+  libraries…*, while the preset menus beside it end with *Edit Column Presets…* and the others.
+
+- **Backup — Back Up Database's closing line and a failed backup's line read as sentences.** A run
+  ends with *Back Up Database made a backup of 1.32 GB, compressed, and keeps the newest 4
+  backups.*, where it read *Database backup created (1.32 GB, compressed); retention applied.* A
+  failed backup's line on the *Backups* page and in the task monitor says what failed and what to
+  do, such as *The backup failed, because a disk was full, so no backup file was kept. Free some
+  space, then run Back Up Database again.*, and the system's own message stays in the run's *Run
+  Info* and in the log.
+
 - **UI — The switch at the top of a settings page reads Show Advanced.** It read *Show advanced*.
 
 - **UI — Menu items and choices take one name each.** The preset menus end with *Edit Column
@@ -1066,6 +1087,17 @@ All notable changes to this project are documented here. The format follows
   and the history of changes made before the first release is gone.
 
 ### Fixed
+
+- **Backup — Create Export finishes on a database whose API tokens already read redacted.** On
+  such a database, such as a copy made for checking, the export failed with *The database reported
+  an error*, because the pass that removes stored secrets from text gave every token one value.
+  The tokens keep their own values, and every secret is still removed from the file.
+
+- **Internal — A `php -S` server keeps its folder checks and the Windows version between
+  requests.** It wrote and read back a file in each of the app's folders and asked the registry
+  for the Windows version on every request, about a second a page on Windows under load, while a
+  FrankenPHP worker asks once. A server now keeps each answer that holds for its later requests,
+  and FrankenPHP checks what it did.
 
 - **Library — Find Mixed Release Groups no longer takes an episode's title for its release group.**
   In a name in Sonarr's default format, such as `Show (2019) - S02E04 - Return [HDTV-1080p].mkv`,
