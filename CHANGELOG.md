@@ -23,6 +23,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Connections — A development install can send TMDB's requests to a stand-in.** While
+  development mode is on, `development.tmdb_base_url` in `config.json` names the address that
+  TMDB's requests and its connection test go to, so a test machine can confirm a match and watch
+  Plex take the new text without TMDB's key or network. Any other install ignores it.
 - **UI — Compare Episodes ends in Set in Tabularr and Set in Plex.** The foot of *Compare
   Episodes* holds *Close*, *Set in Tabularr*, which numbers the series by the order compared and
   turns into *Undo* once pressed, and *Set in Plex*. *Set in Plex* sets the order at once when Plex
@@ -232,6 +236,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Two filters and a column name the episode number they compare.** The filter *Newest
+  Episode Fits* is *Newest Episode at Same Number*, and the column *Next Episode Fit* is *Next
+  Episode at Same Number*. Saved presets and filters that use them keep working.
+- **UI — Dialogs that describe each field are large.** The path, library, schedule, notification,
+  tag, opening rule, title, and metadata choice dialogs give each description room for two or three
+  lines rather than a narrow column. *Default View* says it changes only how the *Media Table*
+  shows a library, because what a folder holds is its path's own *Media Type*.
 - **Performance — Set Episode Order in Plex ends a series as soon as Plex has applied its order.**
   After it changes a series, Tabularr asks Plex every half second whether it is still updating
   metadata, and reads the series once it is done, rather than reading the series every 3 seconds
@@ -1294,6 +1305,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Diagnostics — `/api/health` reads the disk each time it is asked.** A data folder whose disk
+  filled after Tabularr started answers that storage is full, with status 503, rather than the
+  free space it had at the start.
+- **UI — Names that read right to left keep their own direction in more places.** The *Title Tags*
+  page, each subtitle step's video and file names, the file heading of *Edit Tracks*, the sample
+  file of the track preset builder, the names in option lists, and the episode menus of *Compare
+  Episodes* show a Hebrew or Arabic name that ends in digits, such as "4K", with the digits at its
+  end rather than split from it.
+- **UI — Compare Episodes keeps an episode's number with its long name.** A provider's episode
+  name of many characters with no spaces wraps inside its column with the episode number on its
+  first line, rather than leaving the number alone on a line above it.
 - **Connections — A put-back no longer lets the marks of two files meet.** When a series is in
   two libraries, the put-back waits until both show each file as one episode, and asks Plex to
   refresh the series, before it writes a mark.
