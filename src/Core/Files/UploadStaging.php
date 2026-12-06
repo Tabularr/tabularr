@@ -6,6 +6,7 @@ namespace App\Core\Files;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
@@ -88,7 +89,7 @@ final class UploadStaging
         // `x` fails when the file exists, so two uploads can never share a staging file.
         $handle = @fopen($stagingPath, 'xb');
         if ($handle === false) {
-            return Result::fileSystemFailure('Could not create the upload staging file: ' . $stagingPath)
+            return Result::fileSystemFailure('Could not create the upload staging file: ' . LogText::path($stagingPath))
                 ->withCategory(LogCategory::forClass(self::class));
         }
         fclose($handle);
@@ -96,7 +97,7 @@ final class UploadStaging
         if ($expectedSize === 0 && @file_put_contents(self::markerPathFor($stagingPath), '') === false) {
             $this->discard($stagingPath);
 
-            return Result::fileSystemFailure('Could not mark an empty upload complete: ' . $stagingPath)
+            return Result::fileSystemFailure('Could not mark an empty upload complete: ' . LogText::path($stagingPath))
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -159,7 +160,7 @@ final class UploadStaging
 
         $handle = @fopen($stagingPath, 'r+b');
         if ($handle === false) {
-            return Result::fileSystemFailure('Could not open the upload staging file: ' . $stagingPath)
+            return Result::fileSystemFailure('Could not open the upload staging file: ' . LogText::path($stagingPath))
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -193,7 +194,7 @@ final class UploadStaging
     {
         foreach ([$stagingPath, self::markerPathFor($stagingPath)] as $path) {
             if (is_file($path) && !@unlink($path)) {
-                $this->logger->warning('Could not delete the upload staging file ' . $path, LogCategory::forClass(self::class));
+                $this->logger->warning('Could not delete the upload staging file ' . LogText::path($path), LogCategory::forClass(self::class));
             }
         }
 
@@ -220,7 +221,7 @@ final class UploadStaging
         ?int   $declaredLength,
     ): Result {
         if (fseek($handle, $offset) !== 0) {
-            return Result::fileSystemFailure('Could not seek in the upload staging file: ' . $stagingPath)
+            return Result::fileSystemFailure('Could not seek in the upload staging file: ' . LogText::path($stagingPath))
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -251,7 +252,7 @@ final class UploadStaging
                 $this->cutBack($handle, $offset);
 
                 return Result::fileSystemFailure(
-                    'Could not write to the upload staging file, which usually means the disk is full: ' . $stagingPath,
+                    'Could not write to the upload staging file, which usually means the disk is full: ' . LogText::path($stagingPath),
                 )->withCategory(LogCategory::forClass(self::class));
             }
             $written += strlen($buffer);
@@ -265,7 +266,7 @@ final class UploadStaging
                 'Discarded a damaged chunk of %d byte(s) at offset %d of %s.',
                 $written,
                 $offset,
-                $stagingPath,
+                LogText::path($stagingPath),
             ), LogCategory::forClass(self::class));
 
             return $this->receipt(ChunkStatus::ChecksumMismatch, $offset, false);
@@ -281,7 +282,7 @@ final class UploadStaging
         // The last chunk. It reaches the disk before the marker says it did.
         fflush($handle);
         if (!fsync($handle) || @file_put_contents(self::markerPathFor($stagingPath), '') === false) {
-            return Result::fileSystemFailure('Could not finish the upload staging file: ' . $stagingPath)
+            return Result::fileSystemFailure('Could not finish the upload staging file: ' . LogText::path($stagingPath))
                 ->withCategory(LogCategory::forClass(self::class));
         }
 

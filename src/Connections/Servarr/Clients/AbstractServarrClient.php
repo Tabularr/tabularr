@@ -10,6 +10,7 @@ use App\Connections\Servarr\Models\ServarrContext;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
@@ -413,7 +414,7 @@ abstract class AbstractServarrClient
         // Radarr 3.2.2 names no app in its status, which holds the version and the folders it runs from.
         $unnamed = is_array($status) && $appName === '' && isset($status['version'], $status['startupPath'], $status['urlBase']);
         if ($appName !== $context->getType() && !$unnamed) {
-            $this->logger->verbose(sprintf('%s did not answer its status as %s (HTTP %d, appName "%s").', UrlRedactor::redact($url), $context->getType(), $response['status'], $appName), $this->clientCategory());
+            $this->logger->verbose(sprintf('%s did not answer its status as %s (HTTP %d, appName "%s").', UrlRedactor::redact($url), $context->getType(), $response['status'], LogText::name($appName)), $this->clientCategory());
 
             return false;
         }

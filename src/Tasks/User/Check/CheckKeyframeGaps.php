@@ -7,6 +7,7 @@ namespace App\Tasks\User\Check;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -105,7 +106,7 @@ class CheckKeyframeGaps extends AbstractBatchProcessor
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
-        $this->logger->debug('processItem: ' . $taskRunFile->getRealPath(), LogCategory::forClass(self::class));
+        $this->logger->debug('processItem: ' . LogText::path($taskRunFile->getRealPath()), LogCategory::forClass(self::class));
         $limit = max(0.5, Cast::toFloat(
             $this->taskRunOptions->get('max_gap_seconds', self::DEFAULT_MAX_GAP_SECONDS),
             self::DEFAULT_MAX_GAP_SECONDS,

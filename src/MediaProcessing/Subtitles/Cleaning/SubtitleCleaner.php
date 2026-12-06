@@ -10,6 +10,7 @@ use App\Core\Files\FileTransfer;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -84,7 +85,7 @@ class SubtitleCleaner
             return $empty;
         }
         if ($empty->getValue()) {
-            return Result::invalidArgumentFailure('Empty subtitle file: ' . $subtitleFile->getRealPath(), LogLevel::Error);
+            return Result::invalidArgumentFailure('Empty subtitle file: ' . LogText::path($subtitleFile->getRealPath()), LogLevel::Error);
         }
 
         if (empty($subtitleFile->getLines())) {
@@ -117,14 +118,14 @@ class SubtitleCleaner
         if (!$this->runOptions->isSilent()) {
             if ($needsCleaning) {
                 $verb = $this->runOptions->isDryRun() ? 'would change' : 'changed';
-                $this->logger->info($label . ': ' . $verb . ': ' . implode(', ', $changes));
+                $this->logger->info(LogText::name($label) . ': ' . $verb . ': ' . implode(', ', $changes));
             }
             $this->generateReport($subtitleFile, $options);
         }
 
         if (!$needsCleaning) {
             $note = $changes === [] ? '' : ' (' . implode(', ', $changes) . ' only)';
-            return Result::noOp($label . ': already clean' . $note . '.', LogLevel::Verbose);
+            return Result::noOp(LogText::name($label) . ': already clean' . $note . '.', LogLevel::Verbose);
         }
 
         if ($this->runOptions->isDryRun()) {
@@ -331,7 +332,7 @@ class SubtitleCleaner
             return;
         }
         $this->logger->info(PHP_EOL
-            . 'Subtitle: "' . $subtitleFile->getRealPath() . '"');
+            . 'Subtitle: "' . LogText::path($subtitleFile->getRealPath()) . '"');
         if ($this->runOptions->isDryRun()) {
             $this->logger->verbose(str_repeat(' ', $normalPad)
                 . 'Dry run: no subtitle lines change.');

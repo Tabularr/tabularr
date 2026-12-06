@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Splitting;
 use App\Core\Files\ProducedFile;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
@@ -226,7 +227,7 @@ class SplitPartWriter
                     $this->delete($copied);
                 }
 
-                return Result::commandFailure('Could not copy the cover ' . $cover['name'])->withCause($run);
+                return Result::commandFailure('Could not copy the cover ' . LogText::name($cover['name']))->withCause($run);
             }
         }
 
@@ -336,7 +337,7 @@ class SplitPartWriter
     private function delete(string $path): void
     {
         if (is_file(WindowsLongPath::forPhp($path)) && !@unlink(WindowsLongPath::forPhp($path))) {
-            $this->logger->warning('Could not remove a temporary file: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->warning('Could not remove a temporary file: ' . LogText::path($path), LogCategory::forClass(self::class));
         }
     }
 }

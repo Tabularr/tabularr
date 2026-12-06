@@ -10,6 +10,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -74,7 +75,7 @@ class TreeRepository
         bool $naturalSort = false,
         AdditionalFiles $additionalFiles = AdditionalFiles::MatchingFiles,
     ): Result {
-        $this->logger->debug('fetchSubfolders: path=' . $folderPath . ' depth=' . $depth, LogCategory::forClass(self::class));
+        $this->logger->debug('fetchSubfolders: path=' . LogText::path($folderPath) . ' depth=' . $depth, LogCategory::forClass(self::class));
 
         $startedAt = $this->monotonicClock->now();
         $prefix = rtrim($folderPath, '/') . '/';
@@ -120,10 +121,10 @@ class TreeRepository
             $durationMs,
             CountFormatter::format(count($rows)),
             $depth,
-            $folderPath,
+            LogText::path($folderPath),
         ), LogCategory::forClass(self::class));
 
-        return Result::successWithArray($rows, 'Subfolders loaded for ' . $folderPath, LogLevel::Verbose)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($rows, 'Subfolders loaded for ' . LogText::path($folderPath), LogLevel::Verbose)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -169,7 +170,7 @@ class TreeRepository
             $folders[] = ['directory' => RowCast::string($row['group_label'] ?? ''), 'count' => RowCast::int($row['cnt'] ?? 0)];
         }
 
-        return Result::successWithArray($folders, 'Folder structure loaded for ' . $folderPath, LogLevel::Verbose)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($folders, 'Folder structure loaded for ' . LogText::path($folderPath), LogLevel::Verbose)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -186,6 +187,6 @@ class TreeRepository
             return $countResult;
         }
 
-        return Result::successWithBool($countResult->getValue() === 1, 'Folder lookup for ' . $folderPath, LogLevel::Verbose)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithBool($countResult->getValue() === 1, 'Folder lookup for ' . LogText::path($folderPath), LogLevel::Verbose)->withCategory(LogCategory::forClass(self::class));
     }
 }

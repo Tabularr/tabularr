@@ -16,6 +16,7 @@ use App\Core\Files\TransferOptions;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -80,12 +81,12 @@ class TempDirectorySweeper
 
         $tempDir = rtrim($this->config->getTempDir(), '/\\');
         if ($tempDir === '' || !is_dir($tempDir)) {
-            return Result::successWithInt(0, 'No temp folder to sweep: ' . $tempDir, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::successWithInt(0, 'No temp folder to sweep: ' . LogText::path($tempDir), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
         $entries = @FolderListing::scan($tempDir);
         if ($entries === false) {
-            return Result::successWithInt(0, 'Could not read the temp folder: ' . $tempDir, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::successWithInt(0, 'Could not read the temp folder: ' . LogText::path($tempDir), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
         $cutoff = time() - SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS;
@@ -115,7 +116,7 @@ class TempDirectorySweeper
 
             $removedFiles += $this->directoryTools->deleteTree($path)['files'];
             $removedDirs++;
-            $this->logger->debug('Removed abandoned temp folder: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->debug('Removed abandoned temp folder: ' . LogText::path($path), LogCategory::forClass(self::class));
         }
 
         return Result::successWithInt($removedDirs + $removedFiles + $registrySwept, sprintf(
@@ -181,7 +182,7 @@ class TempDirectorySweeper
             // A library set to read only keeps the file and its row for a later sweep.
             $verdict = is_file($phpPath) ? $this->writePolicy->verdictFor($path) : null;
             if ($verdict !== null && $verdict->isRefused()) {
-                $this->logger->notice('Left ' . $path . ' alone: ' . $verdict->message, LogCategory::forClass(self::class));
+                $this->logger->notice('Left ' . LogText::path($path) . ' alone: ' . $verdict->message, LogCategory::forClass(self::class));
                 continue;
             }
 
@@ -191,7 +192,7 @@ class TempDirectorySweeper
             }
 
             if (is_file($phpPath) && !@unlink($phpPath)) {
-                $this->logger->warning('Could not remove an abandoned temp file: ' . $path, LogCategory::forClass(self::class));
+                $this->logger->warning('Could not remove an abandoned temp file: ' . LogText::path($path), LogCategory::forClass(self::class));
                 continue;
             }
 
@@ -201,7 +202,7 @@ class TempDirectorySweeper
                 @rmdir(WindowsLongPath::forPhp($directory));
             }
             $removed++;
-            $this->logger->debug('Removed abandoned output temp file: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->debug('Removed abandoned output temp file: ' . LogText::path($path), LogCategory::forClass(self::class));
         }
 
         return $removed;

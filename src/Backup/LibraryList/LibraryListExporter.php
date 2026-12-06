@@ -9,6 +9,7 @@ use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CsvWriter;
@@ -97,7 +98,7 @@ class LibraryListExporter
     {
         $progress ??= static function (int $percent, string $message): void {};
         $dir = $this->folder->path();
-        $this->logger->info('Writing a library list for ' . $request->forDate . ' into ' . $dir . '.', LogCategory::forClass(self::class));
+        $this->logger->info('Writing a library list for ' . $request->forDate . ' into ' . LogText::path($dir) . '.', LogCategory::forClass(self::class));
 
         $ready = $this->prepareFolder($dir, $request);
         if ($ready->isFailure()) {

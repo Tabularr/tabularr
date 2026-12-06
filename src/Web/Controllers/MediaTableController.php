@@ -12,6 +12,7 @@ use App\Core\Files\UnreachableRootGuard;
 use App\Core\Http\RequestJson;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\ByteFormatter;
@@ -367,7 +368,7 @@ class MediaTableController
         $pathIsFile = $this->rootGuard->fileExists($state->path);
         $this->logger->debug(sprintf(
             'path=%s len=%s is_file=%s',
-            $state->path,
+            LogText::path($state->path),
             CountFormatter::format(strlen($state->path)),
             $pathIsFile === null ? 'not checked' : ($pathIsFile ? 'true' : 'false'),
         ), LogCategory::forClass(self::class));
@@ -411,9 +412,9 @@ class MediaTableController
         $this->logger->debug(sprintf(
             '%s original=%s filename=%s dir=%s',
             $reason,
-            $fullPath,
-            $filename,
-            $dirPath,
+            LogText::path($fullPath),
+            LogText::name($filename),
+            LogText::path($dirPath),
         ), LogCategory::forClass(self::class));
 
         return $highlight;

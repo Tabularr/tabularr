@@ -10,6 +10,7 @@ use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -157,7 +158,7 @@ class CheckBrowserStreamSkips extends AbstractBatchProcessor
     public function processItem(TaskRunFile $taskRunFile): Result
     {
         $path = $taskRunFile->getRealPath();
-        $this->logger->debug('processItem: ' . $path, LogCategory::forClass(self::class));
+        $this->logger->debug('processItem: ' . LogText::path($path), LogCategory::forClass(self::class));
 
         $track = $this->keyframeIndex->videoTrack($path);
         if ($track->isFailure()) {

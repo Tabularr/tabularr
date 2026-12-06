@@ -9,6 +9,7 @@ use App\Connections\Plex\Clients\PlexApiClient;
 use App\Connections\Plex\Support\PlexItemMapper;
 use App\Connections\Registry\Connection;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -166,7 +167,7 @@ final class PlexShowOrders implements MediaServerShowOrders
     public function setOrder(Connection $connection, string $baseUrl, ServerShow $show, string $orderId): Result
     {
         if (!$show->offers($orderId)) {
-            return Result::invalidArgumentFailure('Plex does not offer this order for ' . $show->label() . '.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure('Plex does not offer this order for ' . LogText::name($show->label()) . '.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
         $set = $this->plex->putShowOrder($baseUrl, $connection->apiKey, $show->remoteId, $orderId);
 

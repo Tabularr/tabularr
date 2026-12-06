@@ -109,9 +109,9 @@ class SharedCounts
                 return $stored['result'];
             }
         }
-        [$result, $readAt] = $this->count($key, $read, $unwatched);
+        [$result, $readAt, $stored] = $this->count($key, $read, $unwatched);
         if ($counted !== null && $result->isSuccess()) {
-            $this->settle($key, $result->getValue(), $readAt, $counted);
+            $this->settle($key, $result->getValue(), $readAt, $counted, $stored);
         }
 
         return $result;
@@ -119,28 +119,36 @@ class SharedCounts
 
     /**
      * Runs `$counted` with a value read now, in a write transaction, when no table the value read
-     * has changed since `$readAt`, and drops the stored value when it does not run or fails. A
-     * value no change count covers, or one read inside a transaction, has no `$readAt`, and then
-     * `$counted` runs as it is, because nothing tells whether a write landed since.
+     * has changed since `$readAt`, and drops the value `$stored` says this read stored when it
+     * does not run or fails. A value no change count covers, or one read inside a transaction, has
+     * no `$readAt`, and then `$counted` runs as it is, because nothing tells whether a write landed
+     * since. A value this read did not store needs no drop, because the row left in its place,
+     * if any, was counted at change counts that have moved since, so the next page counts it again.
      *
      * @template T
      * @param T $value
      * @param array<string, int>|null $readAt
      * @param callable(T): bool $counted
      */
-    private function settle(string $key, mixed $value, ?array $readAt, callable $counted): void
+    private function settle(string $key, mixed $value, ?array $readAt, callable $counted, bool $stored): void
     {
         if ($readAt === null) {
             $counted($value);
 
             return;
         }
-        $settled = $this->transactions->runImmediate(function () use ($value, $readAt, $counted): bool {
+        $settle = function () use ($value, $readAt, $counted): bool {
             $now = $this->probe->changeCounts();
 
             return $now !== null && ConnectionChangeProbe::unchanged($readAt, $now) && $counted($value);
-        }, 'settle shared count');
-        if ($settled !== true) {
+        };
+        // A value that read only the main database locks only the main database, so another
+        // process that holds runtime.db does not hold every page that counts it.
+        $readsOnlyMain = array_filter(array_keys($readAt), static fn(string $table): bool => !str_starts_with($table, 'main.') && !str_starts_with($table, 'temp.')) === [];
+        $settled = $readsOnlyMain
+            ? $this->transactions->runImmediateOnKey('main', 'app_table_changes', 'name', $settle, 'settle shared count')
+            : $this->transactions->runImmediate($settle, 'settle shared count');
+        if ($settled !== true && $stored) {
             $this->forget($key);
         }
     }
@@ -260,7 +268,13 @@ class SharedCounts
      * @template T
      * @param callable(): Result<T> $read
      * @param list<string> $unwatched
-     * @return array{0: Result<T>, 1: array<string, int>|null}
+     * The value is stored for every worker in a write that waits at most
+     * {@see SettingsRegistry::RUNTIME_CACHE_WRITE_WAIT_MS} for runtime.db's write lock and is left
+     * out after it, because the next page that asks counts it again, and a page that waited out
+     * the whole busy timeout for it held the Media page for over a minute while another process
+     * held runtime.db. The third value says whether it was stored.
+     *
+     * @return array{0: Result<T>, 1: array<string, int>|null, 2: bool}
      */
     private function count(string $key, callable $read, array $unwatched): array
     {
@@ -275,7 +289,7 @@ class SharedCounts
             $this->recountMilliseconds += max(0.0, (hrtime(true) - $started) / 1_000_000);
         }
         if ($result->isFailure() || $this->probe->inTransaction()) {
-            return [$result, null];
+            return [$result, null, false];
         }
         $value = $result->getValue();
         $readAt = is_int($value) || is_array($value) ? $this->probe->watchedSince($before, $texts) : null;
@@ -283,9 +297,9 @@ class SharedCounts
         $valueJson = $watched === null ? null : Json::encodeValue($value);
         $watchedJson = $watched === null ? null : Json::encodeValue($watched);
         if ($valueJson === null || $watchedJson === null) {
-            return [$result, $readAt];
+            return [$result, $readAt, false];
         }
-        $this->runner->execute(
+        $stored = $this->transactions->runImmediateOnUnlessBusy('runtime', 'cache_shared_counts', fn(): bool => $this->runner->execute(
             'INSERT INTO "runtime"."cache_shared_counts" (count_key, value_json, watched_json, counted_at) VALUES (:key, :value, :watched, :at)
              ON CONFLICT (count_key) DO UPDATE SET value_json = excluded.value_json, watched_json = excluded.watched_json, counted_at = excluded.counted_at',
             [
@@ -296,9 +310,9 @@ class SharedCounts
             ],
             'store shared count',
             LogCategory::forClass(self::class),
-        )->log($this->resultHandler, __METHOD__);
+        )->log($this->resultHandler, __METHOD__)->isSuccess(), 'store shared count', SettingsRegistry::RUNTIME_CACHE_WRITE_WAIT_MS, 'count_key');
 
-        return [$result, $readAt];
+        return [$result, $readAt, $stored === true];
     }
 
     /**

@@ -8,6 +8,7 @@ use App\Connections\Servarr\Clients\LidarrTrackFileClient;
 use App\Connections\Servarr\Clients\ServarrItemClient;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Services\ServarrContextProcessor;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -44,7 +45,7 @@ final readonly class ServarrTitleListing implements MediaManagerTitleListing
         $context = $this->contexts->create($folder);
         $connectionId = $context?->getDbId() ?? 0;
         if ($context === null || $connectionId < 1) {
-            return Result::successWithBool(false, 'No media manager connection serves "' . $folder . '".', LogLevel::Debug);
+            return Result::successWithBool(false, 'No media manager connection serves "' . LogText::path($folder) . '".', LogLevel::Debug);
         }
 
         $stored = $this->satellites->findTitleByPath($titlePath, $connectionId)->log($this->resultHandler, __METHOD__);
@@ -54,14 +55,14 @@ final readonly class ServarrTitleListing implements MediaManagerTitleListing
         $row = $stored->getValue();
         $remoteId = $row['servarr_title_id'] ?? 0;
         if ($row === null || $row['connection_id'] !== $connectionId || $remoteId < 1) {
-            return Result::successWithBool(false, $context->getConnectionName() . ' holds no item for "' . $titlePath . '".', LogLevel::Debug);
+            return Result::successWithBool(false, LogText::name($context->getConnectionName()) . ' holds no item for "' . LogText::path($titlePath) . '".', LogLevel::Debug);
         }
 
         $paths = (new ServarrTitlePath($context->getPathMappings(), $this->contexts->coveredLibraryPaths()))->withRefusalLog($this->resultHandler, __METHOD__);
         if ($context->isLidarr()) {
             return Result::successWithBool(
                 $this->listsAlbumAt($context, $remoteId, $row['servarr_artist_id'] ?? 0, $paths, $folder),
-                'Read where ' . $context->getConnectionName() . ' lists album ' . $remoteId . '.',
+                'Read where ' . LogText::name($context->getConnectionName()) . ' lists album ' . $remoteId . '.',
                 LogLevel::Debug,
             );
         }
@@ -77,7 +78,7 @@ final readonly class ServarrTitleListing implements MediaManagerTitleListing
 
         return Result::successWithBool(
             $servicePath !== '' && $paths->serviceHoldsTitleAt($servicePath, $folder),
-            $context->getConnectionName() . ' lists ' . $context->getEntityLabel() . ' ' . $remoteId . ' at "' . $servicePath . '".',
+            LogText::name($context->getConnectionName()) . ' lists ' . LogText::name($context->getEntityLabel()) . ' ' . $remoteId . ' at "' . LogText::path($servicePath) . '".',
             LogLevel::Debug,
         );
     }

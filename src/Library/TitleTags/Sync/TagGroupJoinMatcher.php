@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags\Sync;
 
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -33,7 +34,7 @@ final readonly class TagGroupJoinMatcher
             if ($filters->isFailure()) {
                 return Result::invalidArgumentFailure(sprintf(
                     'The group %s has an invalid join filter. %s',
-                    $group->name,
+                    LogText::name($group->name),
                     ReaderMessage::of($filters),
                 ), LogLevel::Error)->withCause($filters);
             }

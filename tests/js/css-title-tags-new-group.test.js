@@ -10,7 +10,7 @@ import {describe, expect, it} from "vitest";
  * room around its glyph, and the glyph's right edge lands on the counts' right edge.
  */
 const nav = readFileSync(path.resolve("src/Web/Views/partials/settings/tags/nav.php"), "utf8");
-const css = readFileSync(path.resolve("web/assets/css/app/title-tag-editor.css"), "utf8");
+const css = readFileSync(path.resolve("web/assets/css/app/settings-title-tags-page.css"), "utf8");
 
 function declared(selector) {
     const values = {};

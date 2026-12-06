@@ -12,6 +12,7 @@ use App\Connections\Servarr\Clients\ServarrTitleAddClient;
 use App\Connections\Servarr\Models\ServarrAddDestination;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -83,7 +84,7 @@ final readonly class ServarrTitleAdder implements MediaManagerTitleAdder
 
         return Result::successWithObject(
             new ServarrAddDestination($context, $roots->getValue(), $profiles->getValue(), $metadataProfiles),
-            'Read where ' . $connection->name . ' adds titles.',
+            'Read where ' . LogText::name($connection->name) . ' adds titles.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }
@@ -118,7 +119,7 @@ final readonly class ServarrTitleAdder implements MediaManagerTitleAdder
             return $this->failure(sprintf('%s found nothing with %s ID %s.', $name, self::idName($context), $id));
         }
         if (Cast::toInt($record['id'] ?? 0) > 0) {
-            return Result::noOp(sprintf('%s holds %s already.', $name, Cast::toString($record[$context->isLidarr() ? 'artistName' : 'title'] ?? $addition->title)), LogLevel::Info)
+            return Result::noOp(sprintf('%s holds %s already.', LogText::name($name), Cast::toString($record[$context->isLidarr() ? 'artistName' : 'title'] ?? $addition->title)), LogLevel::Info)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -138,7 +139,7 @@ final readonly class ServarrTitleAdder implements MediaManagerTitleAdder
 
         $record = self::recordToAdd($context, $record, $addition, $profileId, $root['path'], $metadataProfileId);
         if ($dryRun) {
-            return Result::successWithInt(0, sprintf('%s would add %s under %s.', $name, $addition->title, $root['path']), LogLevel::Info);
+            return Result::successWithInt(0, sprintf('%s would add %s under %s.', LogText::name($name), LogText::name($addition->title), LogText::path($root['path'])), LogLevel::Info);
         }
 
         $added = $this->addClient->create($context, $record)->log($this->resultHandler, __METHOD__);
@@ -146,7 +147,7 @@ final readonly class ServarrTitleAdder implements MediaManagerTitleAdder
             return $added;
         }
 
-        return Result::successWithInt($added->getValue(), sprintf('%s added %s under %s.', $name, $addition->title, $root['path']), LogLevel::Info)
+        return Result::successWithInt($added->getValue(), sprintf('%s added %s under %s.', LogText::name($name), LogText::name($addition->title), LogText::path($root['path'])), LogLevel::Info)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

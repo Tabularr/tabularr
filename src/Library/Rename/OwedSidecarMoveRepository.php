@@ -10,6 +10,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ProcessIdentity;
@@ -48,7 +49,7 @@ final class OwedSidecarMoveRepository
         $category = LogCategory::forClass(self::class);
         $json = Json::encodeStored(OwedSidecarMoves::stored($moves));
         if ($json === null) {
-            return Result::invalidJsonFailure('The sidecar moves of ' . $videoPath . ' could not be written as JSON: ' . json_last_error_msg())->withCategory($category);
+            return Result::invalidJsonFailure('The sidecar moves of ' . LogText::path($videoPath) . ' could not be written as JSON: ' . json_last_error_msg())->withCategory($category);
         }
         $rows = $this->runner->executeReturning(
             'INSERT INTO "runtime"."media_file_owed_sidecar_moves" (video_path, new_video_path, moves_json, worker_pid, worker_start_mark, written_at)
@@ -70,7 +71,7 @@ final class OwedSidecarMoveRepository
         }
         $id = RowCast::int($rows->getValue()[0]['id'] ?? 0);
 
-        return Result::successWithInt($id, count($moves) . ' sidecar moves of ' . $videoPath . ' written down.', LogLevel::Debug)->withCategory($category);
+        return Result::successWithInt($id, count($moves) . ' sidecar moves of ' . LogText::path($videoPath) . ' written down.', LogLevel::Debug)->withCategory($category);
     }
 
     /**

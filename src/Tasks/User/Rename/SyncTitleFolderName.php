@@ -11,6 +11,7 @@ use App\Core\Files\FileTransfer;
 use App\Core\Files\RemoteRenameWait;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
@@ -189,7 +190,7 @@ class SyncTitleFolderName extends AbstractBatchProcessor
             return;
         }
 
-        $this->logger->debug('beforeBatch: titlePath=' . $titlePath . ' files=' . count($itemsForTitle), LogCategory::forClass(self::class));
+        $this->logger->debug('beforeBatch: titlePath=' . LogText::path($titlePath) . ' files=' . count($itemsForTitle), LogCategory::forClass(self::class));
 
         $this->presenter->setShowItemPath(false);
 

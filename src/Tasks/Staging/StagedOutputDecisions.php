@@ -10,6 +10,7 @@ use App\Core\Files\TempDirectoryNames;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -216,7 +217,7 @@ class StagedOutputDecisions
                 JobFileEffect::Rejected,
                 StagedDecisionReport::rejected($row->report, $skipOnLaterRuns)->toJson(),
             )->log($this->resultHandler, __METHOD__);
-            $this->logger->info('Rejected the staged output of ' . $row->sourcePath, LogCategory::forClass(self::CATEGORY));
+            $this->logger->info('Rejected the staged output of ' . LogText::path($row->sourcePath), LogCategory::forClass(self::CATEGORY));
             $rejected++;
         }
 
@@ -329,19 +330,19 @@ class StagedOutputDecisions
                 continue;
             }
             if (!is_file(WindowsLongPath::forPhp($file->tempPath))) {
-                return Result::fileSystemFailure(basename($row->sourcePath) . ': The staged output is not a file: ' . $file->tempPath)
+                return Result::fileSystemFailure(LogText::name(basename($row->sourcePath)) . ': The staged output is not a file: ' . LogText::path($file->tempPath))
                     ->withCategory(LogCategory::forClass(self::CATEGORY));
             }
             $resolved = PathNormalizer::resolveReal($file->tempPath);
             if (!TempDirectoryNames::isOutputTempDirectory(dirname($file->tempPath))
                 || $resolved === false
                 || !TempDirectoryNames::isOutputTempDirectory(dirname(PathNormalizer::normalize($resolved)))) {
-                return Result::fileSystemFailure(basename($row->sourcePath) . ': The staged output is outside the output temp folder: ' . $file->tempPath)
+                return Result::fileSystemFailure(LogText::name(basename($row->sourcePath)) . ': The staged output is outside the output temp folder: ' . LogText::path($file->tempPath))
                     ->withCategory(LogCategory::forClass(self::CATEGORY));
             }
             $noTrash = $toTrashOnly ? $this->trashPaths->unavailableReason($file->finalPath) : '';
             if ($noTrash !== '') {
-                return Result::fileSystemFailure(basename($row->sourcePath) . ': The output was kept, because its trash cannot be used now. ' . $noTrash)
+                return Result::fileSystemFailure(LogText::name(basename($row->sourcePath)) . ': The output was kept, because its trash cannot be used now. ' . $noTrash)
                     ->withCategory(LogCategory::forClass(self::CATEGORY));
             }
         }
@@ -349,7 +350,7 @@ class StagedOutputDecisions
         foreach ($row->files as $file) {
             // An Accept that was cut off may have copied a joined part to the trash, with no record.
             if (StagedOutputInstaller::isCopiedAhead($file) && !@unlink(WindowsLongPath::forPhp($file->finalPath))) {
-                $this->logger->warning('Could not remove a copy from the trash: ' . $file->finalPath, LogCategory::forClass(self::CATEGORY));
+                $this->logger->warning('Could not remove a copy from the trash: ' . LogText::path($file->finalPath), LogCategory::forClass(self::CATEGORY));
             }
             if (!$file->role->holdsTemp()) {
                 continue;
@@ -361,7 +362,7 @@ class StagedOutputDecisions
 
             $removed = $this->trashPaths->unavailableReason($file->finalPath) === '' ? $this->moveToTrash($file, $row) : $this->unlink($file);
             if ($removed->isFailure()) {
-                return Result::fileSystemFailure(basename($row->sourcePath) . ': ' . ReaderMessage::of($removed))->withCause($removed)
+                return Result::fileSystemFailure(LogText::name(basename($row->sourcePath)) . ': ' . ReaderMessage::of($removed))->withCause($removed)
                     ->withCategory(LogCategory::forClass(self::CATEGORY));
             }
             $this->outputTemps->release($file->tempPath);
@@ -422,7 +423,7 @@ class StagedOutputDecisions
     private function unlink(StagedFile $file): Result
     {
         if (!@unlink(WindowsLongPath::forPhp($file->tempPath)) && is_file(WindowsLongPath::forPhp($file->tempPath))) {
-            return Result::fileSystemFailure('The staged output could not be deleted: ' . $file->tempPath);
+            return Result::fileSystemFailure('The staged output could not be deleted: ' . LogText::path($file->tempPath));
         }
 
         return Result::success();

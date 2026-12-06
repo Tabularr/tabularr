@@ -7,6 +7,7 @@ namespace App\Tasks\Execution;
 use App\Core\Logging\LiveLogSink;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ProcessIdentity;
@@ -71,7 +72,7 @@ final class TaskJobLifecycle
         ]);
 
         if ($jobResult->isFailure()) {
-            $this->logger->warning('Failed to create a run for ' . ($definition?->getLabel() ?? $taskKey), LogCategory::forClass(self::class));
+            $this->logger->warning('Failed to create a run for ' . (LogText::name($definition?->getLabel() ?? $taskKey)), LogCategory::forClass(self::class));
             $this->resultHandler->log($jobResult, __METHOD__);
             return $jobResult;
         }

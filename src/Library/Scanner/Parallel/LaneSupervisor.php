@@ -12,6 +12,7 @@ use App\Core\Files\PhpErrorMessage;
 use App\Core\Logging\ConsoleOutput;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\CommandLine;
@@ -194,13 +195,13 @@ final class LaneSupervisor
                 return $encoded;
             }
             if (@file_put_contents($scopeFile, $encoded->getValue()) === false) {
-                return Result::fileSystemFailure('Failed to write lane scope file: ' . $scopeFile . ': ' . PhpErrorMessage::last('the system gave no reason'))->withCategory(LogCategory::forClass(self::class));
+                return Result::fileSystemFailure('Failed to write lane scope file: ' . LogText::path($scopeFile) . ': ' . PhpErrorMessage::last('the system gave no reason'))->withCategory(LogCategory::forClass(self::class));
             }
             if (@file_put_contents($scope->progressFile, '') === false) {
-                return Result::fileSystemFailure('Failed to initialize lane progress file: ' . $scope->progressFile . ': ' . PhpErrorMessage::last('the system gave no reason'))->withCategory(LogCategory::forClass(self::class));
+                return Result::fileSystemFailure('Failed to initialize lane progress file: ' . LogText::path($scope->progressFile) . ': ' . PhpErrorMessage::last('the system gave no reason'))->withCategory(LogCategory::forClass(self::class));
             }
             if ($scope->inboxFile !== '' && @file_put_contents($scope->inboxFile, '') === false) {
-                return Result::fileSystemFailure('Failed to initialize lane inbox file: ' . $scope->inboxFile . ': ' . PhpErrorMessage::last('the system gave no reason'))->withCategory(LogCategory::forClass(self::class));
+                return Result::fileSystemFailure('Failed to initialize lane inbox file: ' . LogText::path($scope->inboxFile) . ': ' . PhpErrorMessage::last('the system gave no reason'))->withCategory(LogCategory::forClass(self::class));
             }
             $prepared[] = ['scope' => $scope, 'scopeFile' => $scopeFile];
         }
@@ -307,7 +308,7 @@ final class LaneSupervisor
         $environment = $this->buildEnvironment($scopeFile, $pass);
         if ($environment->isFailure()) {
             return Result::commandFailure(
-                'Failed to start the ' . $scope->lane->label() . ' lane: ' . $environment->getMessage(),
+                'Failed to start the ' . LogText::name($scope->lane->label()) . ' lane: ' . $environment->getMessage(),
             )->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -321,7 +322,7 @@ final class LaneSupervisor
         );
 
         if (!is_resource($process)) {
-            return Result::commandFailure('Failed to start the ' . $scope->lane->label() . ' lane.')->withCategory(LogCategory::forClass(self::class));
+            return Result::commandFailure('Failed to start the ' . LogText::name($scope->lane->label()) . ' lane.')->withCategory(LogCategory::forClass(self::class));
         }
 
         $status = proc_get_status($process);
@@ -336,7 +337,7 @@ final class LaneSupervisor
             $this->children[$index] = $previous;
             $this->logger->verbose(sprintf(
                 '%s lane started again for its pass %d (pid=%d).',
-                $scope->lane->label(),
+                LogText::name($scope->lane->label()),
                 $pass,
                 (int) $status['pid'],
             ), LogCategory::forClass(self::class));
@@ -373,7 +374,7 @@ final class LaneSupervisor
 
         $this->logger->verbose(sprintf(
             '%s lane started (pid=%d, %s).',
-            $scope->lane->label(),
+            LogText::name($scope->lane->label()),
             (int) $status['pid'],
             CountFormatter::withNoun(count($scope->titlePaths), 'title folder', 'title folders'),
         ), LogCategory::forClass(self::class));
@@ -413,7 +414,7 @@ final class LaneSupervisor
                 $this->neverStarted[] = ['lane' => $entry['scope']->lane, 'message' => $started->getMessage()];
                 $this->logger->warning(sprintf(
                     'The %s lane could not start. The scan continues without it. %s',
-                    $entry['scope']->lane->label(),
+                    LogText::name($entry['scope']->lane->label()),
                     $started->getMessage(),
                 ), LogCategory::forClass(self::class));
             }
@@ -486,7 +487,7 @@ final class LaneSupervisor
             // missed titles never fetches them, so its outcome is not complete. A drain writes
             // its copy of each child back, so the miss is kept beside the children.
             $this->missedInbox[$child['lane']->value] = $posted->getMessage();
-            $this->logger->warning($child['lane']->label() . ' lane: ' . $posted->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->warning(LogText::name($child['lane']->label()) . ' lane: ' . $posted->getMessage(), LogCategory::forClass(self::class));
         }
     }
 
@@ -528,7 +529,7 @@ final class LaneSupervisor
                 $child['ok'] = false;
                 $child['message'] = 'It could not start again: ' . $started->getMessage();
                 $this->children[$index] = $child;
-                $this->logger->warning($child['lane']->label() . ' lane could not start again, so the scan owes its titles. ' . $started->getMessage(), LogCategory::forClass(self::class));
+                $this->logger->warning(LogText::name($child['lane']->label()) . ' lane could not start again, so the scan owes its titles. ' . $started->getMessage(), LogCategory::forClass(self::class));
                 continue;
             }
             foreach ($events as $event) {
@@ -750,7 +751,7 @@ final class LaneSupervisor
                 continue;
             }
 
-            $this->logger->warning('Terminating the ' . $child['lane']->label() . ' lane (pid=' . $child['pid'] . ').', LogCategory::forClass(self::class));
+            $this->logger->warning('Terminating the ' . LogText::name($child['lane']->label()) . ' lane (pid=' . $child['pid'] . ').', LogCategory::forClass(self::class));
             @proc_terminate($child['process']);
             usleep(SettingsRegistry::SCAN_LANE_TERMINATE_GRACE_MICROSECONDS);
 
@@ -844,7 +845,7 @@ final class LaneSupervisor
                 $child['message'] = $tail !== '' ? $tail : 'exited with code ' . $child['exitCode'];
                 $this->logger->warning(sprintf(
                     '%s lane exited with code %d. The scan continues without it. %s',
-                    $child['lane']->label(),
+                    LogText::name($child['lane']->label()),
                     $child['exitCode'],
                     $child['message'],
                 ), LogCategory::forClass(self::class));
@@ -875,11 +876,11 @@ final class LaneSupervisor
             }
             $this->logger->verbose(sprintf(
                 '%s lane ended its process after its pass %d, to wait until the scan has something to tell it.',
-                $child['lane']->label(),
+                LogText::name($child['lane']->label()),
                 $child['pass'],
             ), LogCategory::forClass(self::class));
         } else {
-            $this->logger->verbose($child['lane']->label() . ' lane completed.', LogCategory::forClass(self::class));
+            $this->logger->verbose(LogText::name($child['lane']->label()) . ' lane completed.', LogCategory::forClass(self::class));
         }
         $this->children[$index] = $child;
     }

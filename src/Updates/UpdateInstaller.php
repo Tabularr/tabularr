@@ -12,6 +12,7 @@ use App\Core\Lifecycle\AdministratorToken;
 use App\Core\Lifecycle\InstallShape;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
@@ -292,7 +293,7 @@ class UpdateInstaller
     public function launch(string $installerPath): Result
     {
         if (!is_file($installerPath)) {
-            return Result::fileNotFoundFailure('The verified installer is gone: ' . $installerPath)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileNotFoundFailure('The verified installer is gone: ' . LogText::path($installerPath))->withCategory(LogCategory::forClass(self::class));
         }
 
         // Only a positive answer refuses. An install that advertises nothing and a token that
@@ -301,7 +302,7 @@ class UpdateInstaller
         if ($reason !== null) {
             return Result::invalidArgumentFailure(
                 $reason . ', so it cannot start an installer that needs administrator rights. '
-                . 'The update was downloaded and verified: run it yourself from ' . $installerPath,
+                . 'The update was downloaded and verified: run it yourself from ' . LogText::path($installerPath),
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }

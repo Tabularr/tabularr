@@ -14,6 +14,7 @@ use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -85,7 +86,7 @@ final class MediaManagerScanRequestsMigration
 
         foreach ($written->getValue()['connections'] as $connection) {
             if (ConnectionRole::forType($connection->type) === ConnectionRole::MediaManager) {
-                $this->logger->info($connection->name . ': Scan requests set to ' . $connection->scanRequests->value . '.', LogCategory::forClass(self::class));
+                $this->logger->info(LogText::name($connection->name) . ': Scan requests set to ' . $connection->scanRequests->value . '.', LogCategory::forClass(self::class));
             }
         }
 

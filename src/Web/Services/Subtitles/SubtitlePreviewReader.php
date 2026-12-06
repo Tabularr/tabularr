@@ -7,6 +7,7 @@ namespace App\Web\Services\Subtitles;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Cues\CueFactory;
@@ -124,7 +125,7 @@ final readonly class SubtitlePreviewReader
     {
         $contents = OpenedFile::contentsOf(WindowsLongPath::forPhp($realPath), true, SettingsRegistry::SUBTITLE_PREVIEW_MAX_FILE_BYTES);
         if ($contents === false) {
-            $this->logger->warning('Subtitle preview cannot read ' . $source->path, LogChannel::SUBTITLE_PREVIEW);
+            $this->logger->warning('Subtitle preview cannot read ' . LogText::path($source->path), LogChannel::SUBTITLE_PREVIEW);
 
             return SubtitlePreviewContent::failed('The file cannot be read.');
         }
@@ -148,7 +149,7 @@ final readonly class SubtitlePreviewReader
     {
         $file = OpenedFile::open(WindowsLongPath::forPhp($realPath), true);
         if (!$file instanceof OpenedFile) {
-            $this->logger->warning('Subtitle preview cannot read ' . $path, LogChannel::SUBTITLE_PREVIEW);
+            $this->logger->warning('Subtitle preview cannot read ' . LogText::path($path), LogChannel::SUBTITLE_PREVIEW);
 
             return SubtitlePreviewContent::failed('The file cannot be read.');
         }

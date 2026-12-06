@@ -9,6 +9,7 @@ use App\Config\Config;
 use App\Core\Database\MainDatabase;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -59,7 +60,7 @@ final readonly class PreUpdateBackupCompression
                 $startedAt = hrtime(true);
                 if (BackupArchive::compress($path, $this->logger) !== $path) {
                     $compressed++;
-                    $this->logger->info(sprintf('Compressed the backup from before the update in %.1f s: %s', (hrtime(true) - $startedAt) / 1e9, $path . GzipFile::SUFFIX), LogCategory::forClass(self::class));
+                    $this->logger->info(sprintf('Compressed the backup from before the update in %.1f s: %s', (hrtime(true) - $startedAt) / 1e9, LogText::path($path) . GzipFile::SUFFIX), LogCategory::forClass(self::class));
                 }
             }
 

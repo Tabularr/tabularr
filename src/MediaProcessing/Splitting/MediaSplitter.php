@@ -11,6 +11,7 @@ use App\Core\Files\LongNamePolicy;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandRedactor;
@@ -77,7 +78,7 @@ final class MediaSplitter
     public function cut(string $file, array $cutTimes, array $episodes, float $durationSeconds, SplitOptions $options, array $sidecarSuffixes = []): Result
     {
         if (!file_exists(WindowsLongPath::forPhp($file))) {
-            return Result::fileNotFoundFailure('File not found: ' . $file);
+            return Result::fileNotFoundFailure('File not found: ' . LogText::path($file));
         }
 
         $finalPaths = [];
@@ -241,7 +242,7 @@ final class MediaSplitter
     {
         foreach ($segments as $segment) {
             if (is_file(WindowsLongPath::forPhp($segment->tempPath)) && !@unlink(WindowsLongPath::forPhp($segment->tempPath))) {
-                $this->logger->warning('Could not remove a split segment: ' . $segment->tempPath);
+                $this->logger->warning('Could not remove a split segment: ' . LogText::path($segment->tempPath));
             }
             $this->outputTemps->release($segment->tempPath);
         }
@@ -335,7 +336,7 @@ final class MediaSplitter
     private function deleteSegmentList(string $listPath): void
     {
         if (is_file(WindowsLongPath::forPhp($listPath)) && !@unlink(WindowsLongPath::forPhp($listPath))) {
-            $this->logger->warning('Could not remove the split segment list: ' . $listPath);
+            $this->logger->warning('Could not remove the split segment list: ' . LogText::path($listPath));
         }
     }
 

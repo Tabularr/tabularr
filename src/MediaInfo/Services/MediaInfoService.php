@@ -10,6 +10,7 @@ use App\Core\Files\HeldFileProbe;
 use App\Core\Files\PathAnswerWait;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandRunner;
@@ -209,10 +210,10 @@ class MediaInfoService
     public function getMediaInfo(TaskRunFile $taskRunFile): Result
     {
         $filePath = $taskRunFile->getRealPath();
-        $this->logger->debug('getMediaInfo request for path: ' . $filePath, LogCategory::forClass(self::class));
+        $this->logger->debug('getMediaInfo request for path: ' . LogText::path($filePath), LogCategory::forClass(self::class));
         $mediaFile = $this->mediainfoRepository->findLiveMediaFileByPath($filePath);
         if ($mediaFile === null) {
-            return Result::invalidMetadataFailure('No live media_files row found for path: ' . $filePath);
+            return Result::invalidMetadataFailure('No live media_files row found for path: ' . LogText::path($filePath));
         }
 
         $getResult = $this->getMediaInfoForMediaFile((int) $mediaFile['id'], $filePath)->log($this->resultHandler, __METHOD__);
@@ -221,7 +222,7 @@ class MediaInfoService
         }
         $mediainfoRecord = $getResult->getValue();
         if ($mediainfoRecord === null) {
-            return Result::invalidMetadataFailure('No MediaInfo record found for: ' . $filePath);
+            return Result::invalidMetadataFailure('No MediaInfo record found for: ' . LogText::path($filePath));
         }
         /** @var MediaInfoRecord $mediainfoRecord */
         return Result::successWithObject($mediainfoRecord);
@@ -252,7 +253,7 @@ class MediaInfoService
     public function getMediaInfoWithInMemoryFallback(TaskRunFile $taskRunFile): Result
     {
         $filePath = $taskRunFile->getRealPath();
-        $this->logger->debug('getMediaInfoWithInMemoryFallback request for path: ' . $filePath, LogCategory::forClass(self::class));
+        $this->logger->debug('getMediaInfoWithInMemoryFallback request for path: ' . LogText::path($filePath), LogCategory::forClass(self::class));
 
         $mediaFile = $this->mediainfoRepository->findLiveMediaFileByPath($filePath);
         if ($mediaFile !== null) {
@@ -273,21 +274,21 @@ class MediaInfoService
      */
     public function getMediaInfoForPathInMemory(string $filePath): Result
     {
-        $this->logger->debug('getMediaInfoForPathInMemory request for path: ' . $filePath, LogCategory::forClass(self::class));
+        $this->logger->debug('getMediaInfoForPathInMemory request for path: ' . LogText::path($filePath), LogCategory::forClass(self::class));
 
         $phpPath = WindowsLongPath::forPhp($filePath);
         if (!is_file($phpPath)) {
-            return Result::fileNotFoundFailure('File not found for in-memory MediaInfo read: ' . $filePath);
+            return Result::fileNotFoundFailure('File not found for in-memory MediaInfo read: ' . LogText::path($filePath));
         }
 
         $sourceSize = @filesize($phpPath);
         if ($sourceSize === false) {
-            return Result::fileSystemFailure('Unable to read file size for in-memory mediainfo: ' . $filePath);
+            return Result::fileSystemFailure('Unable to read file size for in-memory mediainfo: ' . LogText::path($filePath));
         }
 
         $sourceMtime = @filemtime($phpPath);
         if ($sourceMtime === false) {
-            return Result::fileSystemFailure('Unable to read file mtime for in-memory mediainfo: ' . $filePath);
+            return Result::fileSystemFailure('Unable to read file mtime for in-memory mediainfo: ' . LogText::path($filePath));
         }
 
         // Always the detailed read: a task acts on what this returns, such as a delay it expects
@@ -1070,7 +1071,7 @@ class MediaInfoService
         $stats['processed']++;
         if ($wasRefreshed) {
             $stats['refreshed']++;
-            $this->logger->verbose('Generated MediaInfo for: ' . $filePath, LogCategory::forClass(self::class));
+            $this->logger->verbose('Generated MediaInfo for: ' . LogText::path($filePath), LogCategory::forClass(self::class));
         } else {
             $stats['skipped']++;
         }
@@ -1113,7 +1114,7 @@ class MediaInfoService
             'Applying payload media_file_id=%d status=%s path=%s',
             $mediaFileId,
             $status,
-            $filePath,
+            LogText::path($filePath),
         ), LogCategory::forClass(self::class));
 
         // Nothing under a share the run stopped waiting on is applied, not even a good read,
@@ -1135,7 +1136,7 @@ class MediaInfoService
                 $mediaFileId,
                 $filePath,
                 $forceRefresh,
-                Result::commandFailure('Failed MediaInfo populate for ' . $filePath . ': ' . (string) ($payload['error'] ?? 'Unknown read error'), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class)),
+                Result::commandFailure('Failed MediaInfo populate for ' . LogText::path($filePath) . ': ' . (string) ($payload['error'] ?? 'Unknown read error'), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class)),
             );
 
             return $this->countReadAgain($stats, $readResult, $filePath);
@@ -1176,7 +1177,7 @@ class MediaInfoService
             // ffprobe's record nor a verdict should stand in for a read.
             $this->logger->notice(sprintf(
                 'MediaInfo answered nothing for %s while its share was silent. It is read again now.',
-                $filePath,
+                LogText::path($filePath),
             ), LogCategory::forClass(self::LOG_CATEGORY));
             $readResult = $this->refreshIfStale($mediaFileId, $filePath, $forceRefresh);
             if ($readResult->isFailure()) {
@@ -1206,7 +1207,7 @@ class MediaInfoService
         $wasRefreshed = $refreshResult->getValue();
         if ($wasRefreshed) {
             $stats['refreshed']++;
-            $this->logger->verbose('Generated MediaInfo for: ' . $filePath, LogCategory::forClass(self::class));
+            $this->logger->verbose('Generated MediaInfo for: ' . LogText::path($filePath), LogCategory::forClass(self::class));
             return Result::success();
         }
 
@@ -1246,7 +1247,7 @@ class MediaInfoService
             if ($reads >= self::MAX_READS_PER_FILE) {
                 return Result::commandFailure(sprintf(
                     'MediaInfo could not read %s, because its folder stopped answering during each of %d reads. No verdict is stored, so the next scan reads it again.',
-                    $filePath,
+                    LogText::path($filePath),
                     $reads,
                 ), LogLevel::Warning)->withCategory(LogCategory::forClass(self::LOG_CATEGORY))->withCause($last);
             }
@@ -1254,7 +1255,7 @@ class MediaInfoService
             $last->withLogLevel(LogLevel::Verbose)->log($this->resultHandler, __METHOD__);
             $this->logger->notice(sprintf(
                 'MediaInfo could not read %s while its folder did not answer. It is read again now.',
-                $filePath,
+                LogText::path($filePath),
             ), LogCategory::forClass(self::LOG_CATEGORY));
             $reads++;
             $last = $this->refreshIfStale($mediaFileId, $filePath, $forceRefresh);
@@ -1326,7 +1327,7 @@ class MediaInfoService
             $shares->waiting('');
             $this->logger->verbose(sprintf(
                 '%s answered after %s while reads on it go on ending, so the wait does not count as silence.',
-                $folder,
+                LogText::path($folder),
                 PathAnswerWait::elapsed($wait['silentSeconds']),
             ), LogCategory::forClass(self::LOG_CATEGORY));
 
@@ -1635,7 +1636,7 @@ class MediaInfoService
             $workItems[] = $workItem;
         } catch (\Throwable $throwable) {
             $stats['failed']++;
-            $this->logger->warning('Failed MediaInfo populate for ' . $filePath . ': ' . $throwable->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->warning('Failed MediaInfo populate for ' . LogText::path($filePath) . ': ' . $throwable->getMessage(), LogCategory::forClass(self::class));
         }
     }
 
@@ -1724,7 +1725,7 @@ class MediaInfoService
             [$currentSize, $currentMtime] = $readResult->getValue();
 
             if ($currentSize !== $sourceSize || $currentMtime !== $sourceMtime) {
-                $this->logger->warning('Source changed while awaiting write, regenerating serially for: ' . $filePath, LogCategory::forClass(self::class));
+                $this->logger->warning('Source changed while awaiting write, regenerating serially for: ' . LogText::path($filePath), LogCategory::forClass(self::class));
 
                 return $this->refreshIfStale($mediaFileId, $filePath);
             }
@@ -1776,7 +1777,7 @@ class MediaInfoService
 
         $this->logger->warning(sprintf(
             'MediaInfo read nothing from %s (media_file_id=%d); ffprobe supplied the record instead.',
-            $filePath,
+            LogText::path($filePath),
             $mediaFileId,
         ), LogCategory::forClass(self::class));
 
@@ -1872,7 +1873,7 @@ class MediaInfoService
         }
         $failure->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
         $this->logger->info(
-            $filePath . ' was replaced or removed before its media info was read.',
+            LogText::path($filePath) . ' was replaced or removed before its media info was read.',
             LogCategory::forClass(self::LOG_CATEGORY),
         );
         // Skipped counts every file that was not refreshed, as it does for a failure.
@@ -1891,7 +1892,7 @@ class MediaInfoService
     {
         if ($this->shares !== null && !$this->answersBeforeStat($this->shares, $filePath)) {
             return Result::fileSystemFailure(
-                'MediaInfo did not read ' . $filePath . ', because its share stopped answering during the media info pass.',
+                'MediaInfo did not read ' . LogText::path($filePath) . ', because its share stopped answering during the media info pass.',
                 LogLevel::Verbose,
             )->withCategory(LogCategory::forClass(self::LOG_CATEGORY));
         }
@@ -1902,14 +1903,14 @@ class MediaInfoService
             $this->shares?->statHeld($filePath, $this->monotonicClock->now() - $statStartedAt);
 
             return $folder === null
-                ? Result::fileNotFoundFailure('File does not exist: ' . $filePath)
+                ? Result::fileNotFoundFailure('File does not exist: ' . LogText::path($filePath))
                 : $this->unopenableFolderFailure($filePath, $folder);
         }
 
         $sourceSize = @filesize($phpPath);
         $sourceMtime = @filemtime($phpPath);
         if ($sourceSize === false || $sourceMtime === false) {
-            return Result::fileNotFoundFailure('Failed to read file stat for: ' . $filePath);
+            return Result::fileNotFoundFailure('Failed to read file stat for: ' . LogText::path($filePath));
         }
 
         /** @var array{int, int} $tuple */
@@ -1934,7 +1935,7 @@ class MediaInfoService
 
         if ($reported) {
             return Result::fileSystemFailure(
-                'MediaInfo cannot read ' . $filePath . ', because this account is not allowed to open ' . $folder . '.',
+                'MediaInfo cannot read ' . LogText::path($filePath) . ', because this account is not allowed to open ' . LogText::path($folder) . '.',
                 LogLevel::Verbose,
             )->withCategory(LogCategory::forClass(self::LOG_CATEGORY));
         }
@@ -1943,7 +1944,7 @@ class MediaInfoService
             'MediaInfo cannot read the files in %s, because this account is not allowed to open that folder. '
             . 'Check its ownership and permissions, and which account Tabularr runs as. The first is %s.',
             PathNormalizer::forDisplay($folder),
-            $filePath,
+            LogText::path($filePath),
         ), LogLevel::Warning)->withCategory(LogCategory::forClass(self::LOG_CATEGORY));
     }
 
@@ -1998,7 +1999,7 @@ class MediaInfoService
         if ($refreshResult->isFileInUseNoOp()) {
             return Result::fileSystemFailure(sprintf(
                 'MediaInfo cannot read %s, because another program has it open without sharing reads.',
-                $filePath,
+                LogText::path($filePath),
             ), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -2010,7 +2011,7 @@ class MediaInfoService
         $record = $fetchRecordResult->getValue();
 
         if ($record === null || $record->general === null) {
-            return Result::invalidMetadataFailure('Unable to load MediaInfo after refresh for: ' . $filePath);
+            return Result::invalidMetadataFailure('Unable to load MediaInfo after refresh for: ' . LogText::path($filePath));
         }
 
         $this->logger->debug('Returning MediaInfo record for media_file_id=' . $mediaFileId, LogCategory::forClass(self::class));
@@ -2124,7 +2125,7 @@ class MediaInfoService
         if ($this->keepsTimedOutVerdict($mediaFileId, $sourceMtime, $sourceSize)) {
             $this->logger->notice(sprintf(
                 'MediaInfo timed out again on %s, so the file stays marked as unreadable. The next Scan & Update reads it once more, and a plain scan skips it until the file changes.',
-                $filePath,
+                LogText::path($filePath),
             ), LogCategory::forClass(self::LOG_CATEGORY));
 
             return Result::successWithBool(false);
@@ -2157,7 +2158,7 @@ class MediaInfoService
 
                 return Result::commandFailure(sprintf(
                     'MediaInfo could not read %s, because its folder stopped answering during each of %d reads. No verdict is stored, so the next scan reads it again.',
-                    $filePath,
+                    LogText::path($filePath),
                     $reads,
                 ), LogLevel::Warning)->withCategory(LogCategory::forClass(self::LOG_CATEGORY))->withCause($last);
             }
@@ -2165,7 +2166,7 @@ class MediaInfoService
             $last->withLogLevel(LogLevel::Verbose)->log($this->resultHandler, __METHOD__);
             $this->logger->notice(sprintf(
                 'MediaInfo timed out on %s, and %s. It is read again now.',
-                $filePath,
+                LogText::path($filePath),
                 $waited ? 'its folder did not answer until now' : 'its folder answers',
             ), LogCategory::forClass(self::LOG_CATEGORY));
             $reads++;
@@ -2457,7 +2458,7 @@ class MediaInfoService
     {
         return Result::fileInUseNoOp(sprintf(
             'MediaInfo did not read %s, because another program has it open without sharing reads. No verdict is stored, so the next scan reads it again.',
-            $filePath,
+            LogText::path($filePath),
         ), LogLevel::Verbose)->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -2484,7 +2485,7 @@ class MediaInfoService
         $refusal = $this->mediainfoReadPool->refusal($filePath);
         if ($refusal !== null) {
             $this->execCommand->clearOutput();
-            $this->logger->warning('MediaInfo was not given the file. ' . $refusal . ' ' . $filePath, LogCategory::forClass(self::class));
+            $this->logger->warning('MediaInfo was not given the file. ' . $refusal . ' ' . LogText::path($filePath), LogCategory::forClass(self::class));
 
             return Result::successWithString(MediaInfoReadCommand::NOTHING_READ);
         }
@@ -2500,12 +2501,12 @@ class MediaInfoService
         if ($this->execCommand->outputLimitReached() || $this->execCommand->crashed()) {
             $this->logger->warning(($this->execCommand->crashed()
                 ? 'MediaInfo stopped on an error of its own while it read the file. '
-                : 'MediaInfo wrote more than it may about the file, so it was ended. ') . $filePath, LogCategory::forClass(self::class));
+                : 'MediaInfo wrote more than it may about the file, so it was ended. ') . LogText::path($filePath), LogCategory::forClass(self::class));
 
             return Result::successWithString(MediaInfoReadCommand::NOTHING_READ);
         }
         if ($execResult->isFailure()) {
-            return Result::invalidMetadataFailure('MediaInfo could not read ' . $filePath)->withCause($execResult);
+            return Result::invalidMetadataFailure('MediaInfo could not read ' . LogText::path($filePath))->withCause($execResult);
         }
 
         return Result::successWithString($this->execCommand->output());
@@ -2848,7 +2849,7 @@ class MediaInfoService
             if ($this->awaitFolderOf($filePath)) {
                 $onRead($mediaFileId, $filePath, $shares->holds($filePath)
                     ? self::givenUpShareFailure($filePath)
-                    : Result::commandFailure('MediaInfo could not read the Detailed MediaInfo of ' . $filePath . ', so the file keeps what the fast read found. Its folder did not answer, so it is read again later.', LogLevel::Notice)
+                    : Result::commandFailure('MediaInfo could not read the Detailed MediaInfo of ' . LogText::path($filePath) . ', so the file keeps what the fast read found. Its folder did not answer, so it is read again later.', LogLevel::Notice)
                         ->withCategory(LogCategory::forClass(self::LOG_CATEGORY)));
 
                 return;
@@ -2884,7 +2885,7 @@ class MediaInfoService
     private static function givenUpShareFailure(string $filePath): Result
     {
         return Result::fileSystemFailure(
-            'MediaInfo did not read the Detailed MediaInfo of ' . $filePath . ', because its share stopped answering earlier in this run.',
+            'MediaInfo did not read the Detailed MediaInfo of ' . LogText::path($filePath) . ', because its share stopped answering earlier in this run.',
             LogLevel::Verbose,
         )->withCategory(LogCategory::forClass(self::LOG_CATEGORY));
     }
@@ -2968,11 +2969,11 @@ class MediaInfoService
             return $replaceResult;
         }
         if ($replaceResult->getValue() !== true) {
-            $this->logger->verbose('The Detailed MediaInfo of ' . $filePath . ' was not stored, because its stored MediaInfo was written again while it was read.', LogCategory::forClass(self::class));
+            $this->logger->verbose('The Detailed MediaInfo of ' . LogText::path($filePath) . ' was not stored, because its stored MediaInfo was written again while it was read.', LogCategory::forClass(self::class));
 
             return Result::successWithBool(false);
         }
-        $this->logger->verbose('Read the Detailed MediaInfo of ' . $filePath, LogCategory::forClass(self::class));
+        $this->logger->verbose('Read the Detailed MediaInfo of ' . LogText::path($filePath), LogCategory::forClass(self::class));
 
         return Result::successWithBool(true);
     }
@@ -3084,7 +3085,7 @@ class MediaInfoService
         $this->logger->verbose(sprintf(
             'No prober could describe media_file_id=%d (%s): %s',
             $mediaFileId,
-            $filePath,
+            LogText::path($filePath),
             $probeResult->getMessage(),
         ), LogCategory::forClass(self::class));
 

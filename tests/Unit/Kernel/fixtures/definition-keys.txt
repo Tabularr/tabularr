@@ -563,6 +563,7 @@ App\Web\Services\SubtitleManager\SubtitleSourceDetailsReader
 App\Web\Services\SubtitleManager\SubtitleTreePresenter
 App\Web\Services\SubtitleManager\SubtitleTreeService
 App\Web\Services\SubtitleManager\SubtitleViewState
+App\Web\Services\SupportExportListing
 App\Web\Services\TopbarCounts
 App\Web\Services\TrackEditor\TrackEditPreviewService
 App\Web\Services\TrackEditor\TrackEditorPresenter

@@ -6,6 +6,7 @@ namespace App\Library\Cleanup;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -129,9 +130,9 @@ class LibraryDataPurger
         if ($keptPaths !== []) {
             $this->logger->info(sprintf(
                 'The purge of "%s" leaves %s inside it alone: %s.',
-                $path,
+                LogText::path($path),
                 CountFormatter::withNoun(count($keptPaths), 'other library path', 'other library paths'),
-                implode(', ', $keptPaths),
+                implode(', ', array_map(LogText::path(...), $keptPaths)),
             ), LogCategory::forClass(self::class));
         }
 
@@ -689,7 +690,7 @@ class LibraryDataPurger
         $purgeIdentity = $identityFileIds !== [] || $scopeTitleIds !== [];
 
         if ($fileIds === [] && $scopeTitleIds === []) {
-            $this->logger->debug($scopeLabel . ' — nothing to purge.', LogCategory::forClass(self::class));
+            $this->logger->debug(LogText::name($scopeLabel) . ' — nothing to purge.', LogCategory::forClass(self::class));
             $forgotten = $forgetFirstScans === null ? null : $this->forgetFirstScans($forgetFirstScans);
             if ($forgotten !== null && $forgotten->isFailure()) {
                 return $forgotten;
@@ -902,13 +903,13 @@ class LibraryDataPurger
 
             $this->logger->info(sprintf(
                 '%s purge complete. Removed %d files and %d titles from the library.',
-                $scopeLabel,
+                LogText::name($scopeLabel),
                 $filesDeleted,
                 $titlesDeleted,
             ), LogCategory::forClass(self::class));
             $this->logger->debug(sprintf(
                 '%s purge also removed %d items, %d entries, %d volumes, %d people, %d events, %d last-run rows and %d job file rows.',
-                $scopeLabel,
+                LogText::name($scopeLabel),
                 $itemsDeleted,
                 $entriesDeleted,
                 $volumesDeleted,
@@ -943,6 +944,6 @@ class LibraryDataPurger
             $this->searchIndexCompactor->compactAfterRemoving($searchRowsBefore)->log($this->resultHandler, __METHOD__);
         }
 
-        return $result ?? Result::databaseFailure($scopeLabel . ': purge transaction returned null.')->withCategory(LogCategory::forClass(self::class));
+        return $result ?? Result::databaseFailure(LogText::name($scopeLabel) . ': purge transaction returned null.')->withCategory(LogCategory::forClass(self::class));
     }
 }

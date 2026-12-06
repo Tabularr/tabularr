@@ -6,6 +6,7 @@ namespace App\MediaInfo\Services;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
@@ -58,7 +59,7 @@ class FfprobeFallbackProber
         $this->logger->verbose(sprintf(
             'mediainfo read nothing for media_file_id=%d; trying ffprobe: %s',
             $mediaFileId,
-            $filePath,
+            LogText::path($filePath),
         ), LogCategory::forClass(self::class));
 
         $runResult = $this->commandRunner->run($filePath)->log($this->resultHandler, __METHOD__);
@@ -69,13 +70,13 @@ class FfprobeFallbackProber
         $decoded = Json::decodeValue($runResult->getValue(), $jsonError, true, 512, JSON_BIGINT_AS_STRING);
         if ($jsonError !== null) {
             return Result::invalidJsonFailure(
-                'Unparseable ffprobe output for ' . $filePath . ': ' . $jsonError,
+                'Unparseable ffprobe output for ' . LogText::path($filePath) . ': ' . $jsonError,
             )->withCategory(LogCategory::forClass(self::class));
         }
 
         if (!is_array($decoded)) {
             return Result::invalidMetadataFailure(
-                'ffprobe output was not a JSON object for: ' . $filePath,
+                'ffprobe output was not a JSON object for: ' . LogText::path($filePath),
             )->withCategory(LogCategory::forClass(self::class));
         }
         /** @var array<string, mixed> $decoded */
@@ -84,7 +85,7 @@ class FfprobeFallbackProber
 
         if ($record->describesNoContent()) {
             return Result::invalidMetadataFailure(
-                'ffprobe read no content either for: ' . $filePath,
+                'ffprobe read no content either for: ' . LogText::path($filePath),
                 LogLevel::Debug,
             )->withCategory(LogCategory::forClass(self::class));
         }

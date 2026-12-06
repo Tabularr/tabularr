@@ -15,6 +15,7 @@ use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -90,7 +91,7 @@ class TaskRunHistory implements DatabaseInterface, TaskFileHistoryPurge
 
         $mediaFileId = $inputMediaFileId ?? $currentFileId;
         if ($mediaFileId === null) {
-            $this->logger->debug('Skipping run history: no media_file_id on item ' . $taskRunFile->getRealPath(), LogCategory::forClass(self::class));
+            $this->logger->debug('Skipping run history: no media_file_id on item ' . LogText::path($taskRunFile->getRealPath()), LogCategory::forClass(self::class));
             return Result::noOp('Skipping: no media_file_id.')->withCategory(LogCategory::forClass(self::class));
         }
 

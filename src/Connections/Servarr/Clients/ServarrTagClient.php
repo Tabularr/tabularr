@@ -9,6 +9,7 @@ use App\Connections\Servarr\Models\ServarrContext;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
@@ -121,14 +122,14 @@ class ServarrTagClient extends AbstractServarrClient
      */
     public function findTagIdByLabel(ServarrContext $context, string $label): ?int
     {
-        $this->logger->debug(sprintf('findTagIdByLabel: searching for "%s"', $label), LogCategory::forClass(self::class));
+        $this->logger->debug(sprintf('findTagIdByLabel: searching for "%s"', LogText::name($label)), LogCategory::forClass(self::class));
         foreach ($this->getAllTags($context) as $tag) {
             if (strtolower(Cast::toString($tag['label'] ?? '')) === strtolower($label)) {
-                $this->logger->debug(sprintf('findTagIdByLabel: found "%s" → id=%d', $label, Cast::toInt($tag['id'])), LogCategory::forClass(self::class));
+                $this->logger->debug(sprintf('findTagIdByLabel: found "%s" → id=%d', LogText::name($label), Cast::toInt($tag['id'])), LogCategory::forClass(self::class));
                 return Cast::toInt($tag['id']);
             }
         }
-        $this->logger->debug(sprintf('findTagIdByLabel: "%s" not found', $label), LogCategory::forClass(self::class));
+        $this->logger->debug(sprintf('findTagIdByLabel: "%s" not found', LogText::name($label)), LogCategory::forClass(self::class));
         return null;
     }
 
@@ -147,7 +148,7 @@ class ServarrTagClient extends AbstractServarrClient
         $rows = $this->getJsonList($context, $url, 'Error fetching tag detail');
         if ($rows === null) {
             return Result::commandFailure(
-                'Could not read the tag catalog from ' . $context->getConnectionName() . '.',
+                'Could not read the tag catalog from ' . LogText::name($context->getConnectionName()) . '.',
             )->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -180,7 +181,7 @@ class ServarrTagClient extends AbstractServarrClient
         $headers = ['X-Api-Key: ' . $context->getApiKey()];
         $response = $this->httpClient->get($url, $headers, ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]);
         if ($response['status'] === 404) {
-            return Result::successWithArray([], $context->getConnectionName() . ' has no auto tagging rules.', LogLevel::Debug)
+            return Result::successWithArray([], LogText::name($context->getConnectionName()) . ' has no auto tagging rules.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -249,7 +250,7 @@ class ServarrTagClient extends AbstractServarrClient
             $this->logger->warning(sprintf(
                 'Could not read the %s names of %s: %s',
                 str_replace('_', ' ', $role->value),
-                $context->getConnectionName(),
+                LogText::name($context->getConnectionName()),
                 $reason,
             ), LogCategory::forClass(self::class));
             return [];
@@ -314,7 +315,7 @@ class ServarrTagClient extends AbstractServarrClient
         $id = Cast::toInt($written->getValue()['id'] ?? 0);
         if ($id < 1) {
             return Result::commandFailure(
-                'Creating the tag "' . $label . '" on ' . $context->getConnectionName()
+                'Creating the tag "' . LogText::name($label) . '" on ' . LogText::name($context->getConnectionName())
                 . ' returned no ID.',
             )->withCategory(LogCategory::forClass(self::class));
         }

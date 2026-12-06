@@ -85,6 +85,11 @@ caches in `runtime.db` wait at most `RUNTIME_CACHE_WRITE_WAIT_MS`, 250 ms, becau
 waited out the busy timeout for each of them held a Folder view for about two minutes while
 another process held runtime.db, and a task's progress between its milestones waits at most
 `TASK_PROGRESS_WRITE_WAIT_MS`, 100 ms, because the next progress write carries the same row.
+The counts `SharedCounts` stores for other pages and a worker's record of each data folder's
+write check at its start wait the same 250 ms, because a count is still answered from its own
+query and a check left out is stored at the next start. A count's settle locks `main` alone when
+every change it reads is in `main`, so a held `runtime.db` never holds it up. The flushes of the
+Events page's buffer between requests wait `EVENTS_FLUSH_WAIT_MS`, see LOGGING.md.
 
 At `synchronous = NORMAL` a power cut can lose the last commits, while a file the app moved and
 synced stays moved. A record that must be on disk before a file changes, as the owed trash

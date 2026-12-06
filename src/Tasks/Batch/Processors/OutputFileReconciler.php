@@ -6,6 +6,7 @@ namespace App\Tasks\Batch\Processors;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -215,7 +216,7 @@ class OutputFileReconciler
                     $this->logger->warning(sprintf(
                         'recorded a file replacement but the file was not marked changed: %s. '
                         . 'Processing continues with the derived lineage because the install record is physical evidence.',
-                        basename($originalPath),
+                        LogText::name(basename($originalPath)),
                     ), LogCategory::forClass(self::class));
                 }
             } elseif (count($fateOutputs) > 1) {
@@ -326,7 +327,7 @@ class OutputFileReconciler
             foreach ($untrackedOutputs as $untracked) {
                 $this->logger->verbose(sprintf(
                     'Untracked output (outside every library, no row created): %s',
-                    $untracked->path,
+                    LogText::path($untracked->path),
                 ), LogCategory::forClass(self::class));
             }
 
@@ -414,7 +415,7 @@ class OutputFileReconciler
         if ($newId > 0) {
             $this->logger->verbose(sprintf(
                 'Add output registered: %s (source=%d new=%d)',
-                basename($path),
+                LogText::name(basename($path)),
                 $sourceId,
                 $newId,
             ), LogCategory::forClass(self::class));
@@ -435,19 +436,19 @@ class OutputFileReconciler
     {
         $titlePath = $this->titlePathResolver->getTitlePath($path);
         if ($titlePath === '') {
-            $this->logger->notice('Independent output is outside every library, no row created: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->notice('Independent output is outside every library, no row created: ' . LogText::path($path), LogCategory::forClass(self::class));
             return 0;
         }
         $row = $this->liveFileRegistrar->register($path, $titlePath);
         if ($row === null) {
-            $this->logger->warning('Independent add registration failed: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->warning('Independent add registration failed: ' . LogText::path($path), LogCategory::forClass(self::class));
             return 0;
         }
         $newId = RowCast::int($row['media_file_id'] ?? null);
         if ($newId > 0) {
             $this->logger->verbose(sprintf(
                 'Independent output registered: %s (new=%d)',
-                basename($path),
+                LogText::name(basename($path)),
                 $newId,
             ), LogCategory::forClass(self::class));
         }
@@ -500,8 +501,8 @@ class OutputFileReconciler
         $this->reattachResolver($taskRunFile, $installedPath);
         $this->logger->verbose(sprintf(
             'File replaced: %s to %s (old=%d new=%d)',
-            basename($originalPath),
-            basename($installedPath),
+            LogText::name(basename($originalPath)),
+            LogText::name(basename($installedPath)),
             $ids['old_media_file_id'],
             $ids['new_media_file_id'],
         ), LogCategory::forClass(self::class));
@@ -575,8 +576,8 @@ class OutputFileReconciler
             $this->reattachResolver($taskRunFile, $fateOutput->path);
             $this->logger->verbose(sprintf(
                 'File moved: %s to %s (old=%d new=%d)',
-                basename($originalPath),
-                basename($fateOutput->path),
+                LogText::name(basename($originalPath)),
+                LogText::name(basename($fateOutput->path)),
                 $ids['old_media_file_id'],
                 $ids['new_media_file_id'],
             ), LogCategory::forClass(self::class));
@@ -609,7 +610,7 @@ class OutputFileReconciler
         ];
         $this->logger->verbose(sprintf(
             'File trashed: %s',
-            basename($originalPath),
+            LogText::name(basename($originalPath)),
         ), LogCategory::forClass(self::class));
         return true;
     }
@@ -637,7 +638,7 @@ class OutputFileReconciler
         }
         $identity = $read->getValue();
         if ($identity === null) {
-            $this->logger->verbose('Consumed file not tracked (no row to soft-delete): ' . basename($path), LogCategory::forClass(self::class));
+            $this->logger->verbose('Consumed file not tracked (no row to soft-delete): ' . LogText::name(basename($path)), LogCategory::forClass(self::class));
             return self::removedId(null);
         }
 
@@ -646,7 +647,7 @@ class OutputFileReconciler
             return self::removedId(null);
         }
         $this->resultHandler->log($this->regenerableCleaner->purgeByMediaFileIds([$identity['id']]), __METHOD__);
-        $this->logger->verbose('Consumed file soft-deleted: ' . basename($path), LogCategory::forClass(self::class));
+        $this->logger->verbose('Consumed file soft-deleted: ' . LogText::name(basename($path)), LogCategory::forClass(self::class));
 
         return self::removedId($identity['id'] > 0 ? $identity['id'] : null);
     }
@@ -676,11 +677,11 @@ class OutputFileReconciler
         }
         $oldId = RowCast::int($row?->getValue()['media_file_id'] ?? 0);
         if ($oldId <= 0) {
-            $this->logger->verbose('Auxiliary file not tracked (no row to move): ' . basename($fromPath), LogCategory::forClass(self::class));
+            $this->logger->verbose('Auxiliary file not tracked (no row to move): ' . LogText::name(basename($fromPath)), LogCategory::forClass(self::class));
             return self::fact(null);
         }
         if (!is_file(WindowsLongPath::forPhp($output->path))) {
-            $this->logger->warning('An auxiliary file is no longer at the path its move gave it: ' . $output->path, LogCategory::forClass(self::class));
+            $this->logger->warning('An auxiliary file is no longer at the path its move gave it: ' . LogText::path($output->path), LogCategory::forClass(self::class));
             return self::fact(null);
         }
 
@@ -694,8 +695,8 @@ class OutputFileReconciler
         $mediaFileIdsToRepopulate[] = $ids['new_media_file_id'];
         $this->logger->verbose(sprintf(
             'Auxiliary file moved: %s to %s (old=%d new=%d)',
-            basename($fromPath),
-            basename($output->path),
+            LogText::name(basename($fromPath)),
+            LogText::name(basename($output->path)),
             $ids['old_media_file_id'],
             $ids['new_media_file_id'],
         ), LogCategory::forClass(self::class));
@@ -718,8 +719,8 @@ class OutputFileReconciler
     {
         $this->logger->error(sprintf(
             'The database did not answer about %s, so its row was not updated (%s).',
-            $path,
-            basename($originalPath),
+            LogText::path($path),
+            LogText::name(basename($originalPath)),
         ), LogCategory::forClass(self::class));
         $batchContext->setOutcome($taskRunFile, ProcessOutcome::failed()->withReport(FileReport::summary(sprintf(
             'The database did not answer about the file %s, so Tabularr still lists it where it was.',
@@ -738,7 +739,7 @@ class OutputFileReconciler
         $this->logger->error(sprintf(
             'output-identity contract violated: %s (%s).',
             $reason,
-            basename($originalPath),
+            LogText::name(basename($originalPath)),
         ), LogCategory::forClass(self::class));
         $batchContext->setOutcome($taskRunFile, ProcessOutcome::failed()->withReport(FileReport::summary(
             'The task produced a file Tabularr could not account for: ' . $reason,

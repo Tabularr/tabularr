@@ -14,6 +14,7 @@ use App\Core\Files\TransferOptions;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\DbClock;
@@ -198,7 +199,7 @@ class UploadSubtitles extends AbstractBatchProcessor implements ProvidesOwnFiles
         $path = $taskRunFile->getRealPath();
         $entry = $this->installedEntries[PathNormalizer::onDiskKey($path)] ?? null;
         if ($entry === null) {
-            return Result::logicFailure("The upload has no entry for this file\n" . $path);
+            return Result::logicFailure("The upload has no entry for this file\n" . LogText::path($path));
         }
 
         return Result::successWithObject((new ProcessOutcomeBuilder())
@@ -228,7 +229,7 @@ class UploadSubtitles extends AbstractBatchProcessor implements ProvidesOwnFiles
         }
         $received = $found->getValue();
         if (!$this->sourceMatches($entry, $received)) {
-            $this->logger->error('Received subtitle changed since it was reviewed: ' . $entry->sourceName, LogCategory::forClass(self::class));
+            $this->logger->error('Received subtitle changed since it was reviewed: ' . LogText::name($entry->sourceName), LogCategory::forClass(self::class));
             return $this->notPlaced('The received file changed after the review');
         }
         $videoRead = $this->mediaFileRepository->findMediaFileById($entry->videoId)->log($this->resultHandler, __METHOD__);
@@ -238,13 +239,13 @@ class UploadSubtitles extends AbstractBatchProcessor implements ProvidesOwnFiles
         $video = $videoRead->getValue();
         if ($video === null || $video['deleted_at'] !== null || $video['file_path'] !== $entry->videoPath
             || !is_file(WindowsLongPath::forPhp($entry->videoPath))) {
-            $this->logger->warning('Video changed since the subtitle was reviewed: ' . $entry->videoPath, LogCategory::forClass(self::class));
+            $this->logger->warning('Video changed since the subtitle was reviewed: ' . LogText::path($entry->videoPath), LogCategory::forClass(self::class));
             return $this->notPlaced('The video moved or changed after the upload matched it');
         }
         $folder = dirname($entry->videoPath);
         if (!$this->libraryPathGuard->isWithin($folder, $this->libraryPathGuard->libraryRoots())
             || $this->writePolicy->verdictFor($folder)->isRefused()) {
-            $this->logger->warning('Subtitle destination is not writable: ' . $folder, LogCategory::forClass(self::class));
+            $this->logger->warning('Subtitle destination is not writable: ' . LogText::path($folder), LogCategory::forClass(self::class));
             return $this->notPlaced("The video's folder is outside every library or read-only");
         }
 
@@ -286,7 +287,7 @@ class UploadSubtitles extends AbstractBatchProcessor implements ProvidesOwnFiles
             }
             $named = $protection->getValue();
             if ($named !== null) {
-                $this->logger->notice('Skipped received subtitle because the safety policy "' . $named->policyName . '" protects ' . $target, LogCategory::forClass(self::class));
+                $this->logger->notice('Skipped received subtitle because the safety policy "' . LogText::name($named->policyName) . '" protects ' . $target, LogCategory::forClass(self::class));
                 $this->staging->discard($received);
                 $this->lastRefusal = ProcessOutcome::skippedProtected($named->policyName)->withReport(FileReport::protectedBy($named->policyName));
                 return null;
@@ -338,7 +339,7 @@ class UploadSubtitles extends AbstractBatchProcessor implements ProvidesOwnFiles
         }
         $tempDir = TempDirectoryNames::outputTempDirectoryFor(dirname($target));
         if ($this->fileTransfer->createDirectory($tempDir)->log($this->resultHandler, __METHOD__)->isFailure()) {
-            $this->logger->error('Could not create subtitle temp folder: ' . $tempDir, LogCategory::forClass(self::class));
+            $this->logger->error('Could not create subtitle temp folder: ' . LogText::path($tempDir), LogCategory::forClass(self::class));
             return $this->notPlaced('Could not create a work folder beside the video');
         }
         $sourceExtension = strtolower(pathinfo($entry->sourceName, PATHINFO_EXTENSION));
@@ -388,7 +389,7 @@ class UploadSubtitles extends AbstractBatchProcessor implements ProvidesOwnFiles
                     $restored = $this->fileTransfer->move($trashPath, $target, TransferOptions::labeled('subtitle-upload-restore'))
                         ->log($this->resultHandler, __METHOD__);
                     if ($restored->isFailure()) {
-                        $this->logger->error('The replaced subtitle remains in the trash: ' . $trashPath, LogCategory::forClass(self::class));
+                        $this->logger->error('The replaced subtitle remains in the trash: ' . LogText::path($trashPath), LogCategory::forClass(self::class));
                     }
                 }
                 $this->logger->error('Cannot install subtitle: ' . $installed->getMessage(), LogCategory::forClass(self::class));

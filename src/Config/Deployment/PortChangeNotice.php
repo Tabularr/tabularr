@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Config\Deployment;
 
 use App\Config\AppDataRoot;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
@@ -53,7 +54,7 @@ final class PortChangeNotice
         }
         $folder = dirname($this->path);
         if (!is_dir($folder) && !@mkdir($folder, 0750, true) && !is_dir($folder)) {
-            return Result::fileSystemFailure('Could not create ' . $folder . ' for the record of the port change.');
+            return Result::fileSystemFailure('Could not create ' . LogText::path($folder) . ' for the record of the port change.');
         }
         $written = $this->write(['from' => $former, 'to' => $to, 'at' => $at->format(DateTimeInterface::ATOM), 'reached' => []]);
 
@@ -90,7 +91,7 @@ final class PortChangeNotice
         $text = Json::encodeValue($record) ?? '';
         // A write cut short leaves a file that reads as no record, which costs the offer and nothing else.
         if ($text === '' || @file_put_contents($this->path, $text . "\n", LOCK_EX) === false) {
-            return Result::fileSystemFailure('Could not write the record of the port change ' . $this->path . '.');
+            return Result::fileSystemFailure('Could not write the record of the port change ' . LogText::path($this->path) . '.');
         }
 
         return Result::success();
@@ -137,7 +138,7 @@ final class PortChangeNotice
     {
         clearstatcache(true, $this->path);
         if (is_file($this->path) && !@unlink($this->path)) {
-            return Result::fileSystemFailure('Could not remove the record of the port change ' . $this->path . '.');
+            return Result::fileSystemFailure('Could not remove the record of the port change ' . LogText::path($this->path) . '.');
         }
 
         return Result::success('No port change waits.', LogLevel::Debug);

@@ -66,6 +66,15 @@ describe("General settings path translation", () => {
         expect(inputs[1].getAttribute("aria-label")).toBe("Client root");
     });
 
+    /** A path holds folder names, so it reads in the direction of its own first letter. */
+    it("adds inputs that take their direction from the path in them", () => {
+        initPathTranslation();
+        addBtn().click();
+        const inputs = document.querySelector(".path-mapping-row").querySelectorAll("input");
+        expect(inputs[0].getAttribute("dir")).toBe("auto");
+        expect(inputs[1].getAttribute("dir")).toBe("auto");
+    });
+
     describe("Save button state", () => {
         it("stays disabled on an untouched page", () => {
             render(row("/srv/library/media", "z:"));

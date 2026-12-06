@@ -8,6 +8,7 @@ use App\Config\Automatic\AutomaticSettings;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
@@ -142,7 +143,7 @@ final class LongNamePolicy
             $compoundExtension,
         );
         if ($fitted->isFailure()) {
-            return Result::fileSystemFailure('The name ' . $name . ' cannot be written. ' . $fitted->getMessage())
+            return Result::fileSystemFailure('The name ' . LogText::name($name) . ' cannot be written. ' . $fitted->getMessage())
                 ->withFailureReason(LongNameFailure::Refused)
                 ->withCategory(LogCategory::forClass(self::class));
         }
@@ -151,7 +152,7 @@ final class LongNamePolicy
 
         return Result::successWithString(
             $fittedPath,
-            $fittedPath === $path ? 'The name fits.' : 'The name ' . $name . ' was shortened to ' . basename($fittedPath) . '.',
+            $fittedPath === $path ? 'The name fits.' : 'The name ' . LogText::name($name) . ' was shortened to ' . LogText::name(basename($fittedPath)) . '.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }

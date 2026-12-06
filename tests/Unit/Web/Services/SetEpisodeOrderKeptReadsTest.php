@@ -235,18 +235,6 @@ final class SetEpisodeOrderKeptReadsTest extends EpisodeOrderDatabaseTest
         self::assertSame([], $this->orders->reads);
     }
 
-    /** A read kept before the dialog stopped reading watch history still holds marks, which nothing reads now. */
-    public function testKeptOnlyDrawsAReadThatStillHoldsMarksOfAnEarlierVersion(): void
-    {
-        $this->read('order:tvdbDvd');
-        $this->exec("UPDATE runtime.mediaserver_order_reads SET marks_json = '{\"names\":{\"1\":\"Alex\"},\"states\":{},\"unread\":[]}', accounts = '1,2'");
-        $this->forgetReads();
-
-        self::assertCount(1, $this->service()->readMany($this->plex(), [1 => OrderWish::of('order:tvdbDvd')], keptOnly: true)->getValue());
-        self::assertSame([], $this->server->reads);
-        self::assertSame([], $this->orders->reads);
-    }
-
     public function testARefreshInPlexForgetsTheKeptRead(): void
     {
         $this->read('order:tvdbDvd');

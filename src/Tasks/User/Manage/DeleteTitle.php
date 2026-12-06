@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Core\Files\FilesystemLink;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
@@ -264,7 +265,7 @@ class DeleteTitle extends AbstractBatchProcessor
                     continue;
                 }
                 $this->logger->info(
-                    'Dry run: would remove "' . $title['titlePath'] . '" from ' . $this->router->connectionName($title['titlePath'])
+                    'Dry run: would remove "' . LogText::path($title['titlePath']) . '" from ' . $this->router->connectionName($title['titlePath'])
                     . ($addExclusion ? ' with an import-list exclusion' : '')
                     . '.',
                 );
@@ -275,7 +276,7 @@ class DeleteTitle extends AbstractBatchProcessor
         foreach ($titles as $key => $title) {
             $remover = $this->router->serviceFor($this->removers, $title['titlePath']);
             if ($remover === null) {
-                $this->logger->info('No media manager covers ' . $title['titlePath']);
+                $this->logger->info('No media manager covers ' . LogText::path($title['titlePath']));
                 continue;
             }
             $plan = $remover->plan($title['titlePath'], $addExclusion)->log($this->resultHandler, __METHOD__);
@@ -405,7 +406,7 @@ class DeleteTitle extends AbstractBatchProcessor
 
         $remover = $this->removers->forType($plan->type());
         $removal = ($remover === null
-            ? Result::runtimeFailure("The media manager cannot remove this title\n" . $plan->titlePath())
+            ? Result::runtimeFailure("The media manager cannot remove this title\n" . LogText::path($plan->titlePath()))
             : $remover->remove($plan))->log($this->resultHandler, __METHOD__);
         if ($removal->isFailure()) {
             $this->putBack($batch, $files, $removal->getMessage() . ' Its files were put back, so nothing of "' . $plan->titlePath() . '" was deleted.');
@@ -506,7 +507,7 @@ class DeleteTitle extends AbstractBatchProcessor
     public function processItem(TaskRunFile $taskRunFile): Result
     {
         $realPath = $taskRunFile->getRealPath();
-        $this->logger->debug('processItem: ' . $realPath, LogCategory::forClass(self::class));
+        $this->logger->debug('processItem: ' . LogText::path($realPath), LogCategory::forClass(self::class));
 
         $targetResult = $this->trashFileMover->resolveTarget($realPath, TrashFolder::of(self::class));
         if ($targetResult->isFailure()) {

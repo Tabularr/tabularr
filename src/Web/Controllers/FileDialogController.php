@@ -12,6 +12,7 @@ use App\Core\Files\UnreachableRootGuard;
 use App\Core\Http\RequestJson;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -162,7 +163,7 @@ final class FileDialogController
         $fileIds = $resolved->getValue();
         $count = count($fileIds);
         $threshold = $this->config->settingInt('ui.bulk_rename_confirm_threshold');
-        $this->logger->debug('folderFileCount folder=' . $folderPath
+        $this->logger->debug('folderFileCount folder=' . LogText::path($folderPath)
             . ' files=' . $count . ' threshold=' . $threshold, LogCategory::forClass(self::class));
 
         if ($count === 0) {

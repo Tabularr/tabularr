@@ -10,6 +10,7 @@ use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Connections\Registry\SignIn\SignInRequest;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -79,7 +80,7 @@ final readonly class JellyfinFamilyApiKeys
         if ($key === '') {
             return self::leftBehind($label, $request, true);
         }
-        $this->logger->info('A sign-in created an API key in ' . $label . ' for the saved connection.', LogCategory::forClass(self::class));
+        $this->logger->info('A sign-in created an API key in ' . LogText::name($label) . ' for the saved connection.', LogCategory::forClass(self::class));
 
         return Result::successWithString($key, '', LogLevel::Debug);
     }
@@ -128,7 +129,7 @@ final readonly class JellyfinFamilyApiKeys
         if ($sent->isSuccess() && ($sent->getValue()['ok'] || $sent->getValue()['status'] === 401)) {
             return;
         }
-        $this->logger->warning('The sign-in session was not signed out of ' . $label . ', which lists it under Devices.', LogCategory::forClass(self::class));
+        $this->logger->warning('The sign-in session was not signed out of ' . LogText::name($label) . ', which lists it under Devices.', LogCategory::forClass(self::class));
     }
 
     /** @return list<string> the headers that name the app to the server, with the session token once there is one */

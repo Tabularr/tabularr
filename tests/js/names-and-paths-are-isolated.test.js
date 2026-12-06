@@ -38,6 +38,7 @@ const EXEMPT = {
     'color-picker.js name': "The name is a color of Tabularr's palette, such as Red.",
     'core.js escapeHtml(name)': 'optionNameHtml() writes the name of a Tabularr option.',
     'empty-state.js escapeHtml(title)': 'The title is a sentence Tabularr writes for an empty list.',
+    'empty-state.js markup ? title : escapeHtml(title)': 'The title is a sentence Tabularr writes for an empty list, or markup its caller built and escaped.',
     'preset-browser-details.js escapeHtml(details.file)': 'The value is the text of a preset file, which shows as written.',
     'preset-collection.js escapeHtml(subtitle)': 'The value is a sentence Tabularr writes about the collection.',
     'preset-merge.js escapeHtml(title)': "The title is a category of Tabularr's own templates.",

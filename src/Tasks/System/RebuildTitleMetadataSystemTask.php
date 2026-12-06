@@ -9,7 +9,6 @@ use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
-use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
@@ -112,7 +111,7 @@ class RebuildTitleMetadataSystemTask implements ExecutableTask
 
         $mergeResult = $this->metadataMergeService->mergeAll();
         if ($mergeResult->isFailure()) {
-            $reporter->emit('failed', 0, 'Canonical metadata merge failed: ' . ReaderMessage::of($mergeResult), null, 'error');
+            $reporter->emit('failed', 0, FailedRunLine::of('Rebuilding the title metadata', 'the titles keep the metadata they had', 'Rebuild Title Metadata', $mergeResult), null, 'error');
             return $mergeResult;
         }
 
@@ -158,7 +157,7 @@ class RebuildTitleMetadataSystemTask implements ExecutableTask
             return !$reporter->isCancelRequested();
         });
         if ($repaid->isFailure()) {
-            $reporter->emit('failed', 0, 'The titles waiting for a merge could not all be merged: ' . ReaderMessage::of($repaid), null, 'error');
+            $reporter->emit('failed', 0, FailedRunLine::of('Merging the titles waiting for a merge', 'some of them still wait', 'Rebuild Title Metadata', $repaid), null, 'error');
 
             return $repaid;
         }

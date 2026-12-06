@@ -10,6 +10,7 @@ use App\Core\Files\OutputTempPathProvider;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -301,7 +302,7 @@ class SplitSubtitleCutter
         $bytes = SubtitleBytes::read($file->path);
         $partnerBytes = $file->partner === null ? '' : SubtitleBytes::read($file->partner);
         if ($bytes === false || $partnerBytes === false) {
-            return Result::fileSystemFailure('The subtitle ' . basename($file->path) . ' could not be read.', LogLevel::Warning)
+            return Result::fileSystemFailure('The subtitle ' . LogText::name(basename($file->path)) . ' could not be read.', LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         if ($extension !== 'sup' && $extension !== 'idx') {
@@ -366,7 +367,7 @@ class SplitSubtitleCutter
     {
         foreach ($parts as $part) {
             if (is_file(WindowsLongPath::forPhp($part->tempPath)) && !@unlink(WindowsLongPath::forPhp($part->tempPath))) {
-                $this->logger->warning('Could not remove a part\'s subtitle: ' . $part->tempPath, LogCategory::forClass(self::class));
+                $this->logger->warning('Could not remove a part\'s subtitle: ' . LogText::path($part->tempPath), LogCategory::forClass(self::class));
             }
             $this->outputTemps->release($part->tempPath);
         }

@@ -7,6 +7,7 @@ namespace App\Library\Scanner\Parallel;
 use App\Core\Cache\VersionedCache;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\CountFormatter;
 use App\Library\Identity\ChangedRows;
 use App\Library\Merge\DeferredMerge;
@@ -81,7 +82,7 @@ final class EnrichmentLaneRunner
 
         $this->logger->verbose(sprintf(
             '%s lane started (%s shape): %s, %s, %d deferred.',
-            $scope->lane->label(),
+            LogText::name($scope->lane->label()),
             $scope->force ? 'force' : 'quick',
             CountFormatter::withNoun(count($scope->titlePaths), 'title folder', 'title folders'),
             CountFormatter::withNoun(count($scope->scanDirectories), 'scan folder', 'scan folders'),
@@ -98,7 +99,7 @@ final class EnrichmentLaneRunner
         } catch (Throwable $throwable) {
             // Reported rather than rethrown, because the parent reads this summary and
             // degrades the scan rather than failing it.
-            $this->logger->error($scope->lane->label() . ' lane failed: ' . $throwable->getMessage(), LogChannel::SCAN_ENRICH_LANE);
+            $this->logger->error(LogText::name($scope->lane->label()) . ' lane failed: ' . $throwable->getMessage(), LogChannel::SCAN_ENRICH_LANE);
             $writer->summary([], false, $throwable->getMessage(), $deferredMerge->titleIds(), $changedRows);
             return 1;
         }
@@ -118,7 +119,7 @@ final class EnrichmentLaneRunner
             $waveTwo,
         );
 
-        $this->logger->verbose($scope->lane->label() . ' lane finished.', LogChannel::SCAN_ENRICH_LANE);
+        $this->logger->verbose(LogText::name($scope->lane->label()) . ' lane finished.', LogChannel::SCAN_ENRICH_LANE);
         return 0;
     }
 
@@ -265,7 +266,7 @@ final class EnrichmentLaneRunner
                 $changedRows->absorb($stats->changedRows());
                 $this->logger->verbose(sprintf(
                     '%s scoped pass (%s): titles=%s files=%d fresh=%d',
-                    $phase->label(),
+                    LogText::name($phase->label()),
                     $connectionId,
                     CountFormatter::format($stats->getTitles()),
                     $stats->getFiles(),
@@ -274,7 +275,7 @@ final class EnrichmentLaneRunner
             }
         } catch (Throwable $throwable) {
             $this->logger->warning(
-                $phase->label() . ' failed (the scan continues): ' . $throwable->getMessage(),
+                LogText::name($phase->label()) . ' failed (the scan continues): ' . $throwable->getMessage(),
                 LogChannel::SCAN_ENRICH_LANE,
             );
         }
@@ -372,7 +373,7 @@ final class EnrichmentLaneRunner
             ), $pass->pendingTitlePaths);
         } catch (Throwable $throwable) {
             $this->logger->warning(
-                $phase->label() . ' failed (the scan continues): ' . $throwable->getMessage(),
+                LogText::name($phase->label()) . ' failed (the scan continues): ' . $throwable->getMessage(),
                 LogChannel::SCAN_ENRICH_LANE,
             );
 
@@ -381,7 +382,7 @@ final class EnrichmentLaneRunner
         foreach ($statsByConnection as $connectionId => $stats) {
             $this->logger->verbose(sprintf(
                 '%s wave 2 %s pass (%s): titles=%s files=%d fresh=%d swept=%d',
-                $phase->label(),
+                LogText::name($phase->label()),
                 $pass->kind->value,
                 $connectionId,
                 CountFormatter::format($stats->getTitles()),

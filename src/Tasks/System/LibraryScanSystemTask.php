@@ -225,7 +225,7 @@ class LibraryScanSystemTask implements ExecutableTask
             );
         } catch (\Throwable $e) {
             $this->logger->error('Scan threw: ' . $e->getMessage(), LogCategory::forClass(self::class));
-            $reporter->emit('failed', 0, 'Library scan failed: ' . $e->getMessage(), null, 'error');
+            $reporter->emit('failed', 0, FailedRunLine::of('The library scan', 'it stopped before it finished', 'the scan', Result::runtimeFailure($e->getMessage())), null, 'error');
             return Result::runtimeFailure($e->getMessage())->withCategory(LogCategory::forClass(self::class));
         } finally {
             $this->libraryScanner->listNewSubtitlesAs(NewSubtitleSource::Scan);
@@ -245,7 +245,7 @@ class LibraryScanSystemTask implements ExecutableTask
                 ->withCategory(LogCategory::forClass(self::class));
         }
         if ($scanResult->isFailure()) {
-            $reporter->emit('failed', 0, 'Library scan failed: ' . ReaderMessage::of($scanResult), null, 'error');
+            $reporter->emit('failed', 0, FailedRunLine::of('The library scan', 'it stopped before it finished', 'the scan', $scanResult), null, 'error');
             // The scan's own level travels on, so a notice it chose, such as a scope with
             // nothing to open, stays one Events row rather than three.
             return Result::runtimeFailure(ReaderMessage::of($scanResult), $scanResult->getLogLevel())->withCause($scanResult)->withCategory(LogCategory::forClass(self::class));

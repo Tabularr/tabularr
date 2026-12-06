@@ -6,6 +6,7 @@ namespace App\Core\Database;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
@@ -56,13 +57,13 @@ class SqliteIntegrityCheck
             'SqliteIntegrityCheck quick_check',
         );
         if ($rows->isFailure() && in_array($db->lastErrorCode() & 0xFF, self::DAMAGE_CODES, true)) {
-            return Result::successWithArray([$db->lastErrorMsg()], 'SQLite stopped the check of ' . $name . ' as damaged.', LogLevel::Debug)
+            return Result::successWithArray([$db->lastErrorMsg()], 'SQLite stopped the check of ' . LogText::name($name) . ' as damaged.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         if ($rows->isFailure()) {
             return Result::databaseFailure(sprintf(
                 'The integrity check of %s could not run: %s',
-                $name,
+                LogText::name($name),
                 $rows->getMessage(),
             ))->withCategory(LogCategory::forClass(self::class))->withCause($rows);
         }
@@ -80,7 +81,7 @@ class SqliteIntegrityCheck
             }
         }
 
-        return Result::successWithArray($problems, 'Checked ' . $name . '.', LogLevel::Debug)
+        return Result::successWithArray($problems, 'Checked ' . LogText::name($name) . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -122,7 +123,7 @@ class SqliteIntegrityCheck
         try {
             $db = new SqliteConnection($path, SQLITE3_OPEN_READONLY);
         } catch (\Exception $e) {
-            return Result::databaseFailure('Could not open ' . $path . ' to check it: ' . $e->getMessage())
+            return Result::databaseFailure('Could not open ' . LogText::path($path) . ' to check it: ' . $e->getMessage())
                 ->withCategory(LogCategory::forClass(self::class));
         }
 

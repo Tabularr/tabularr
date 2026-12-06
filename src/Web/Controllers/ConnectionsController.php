@@ -26,6 +26,7 @@ use App\Connections\Registry\WebUrlIdentityVerdict;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -1133,7 +1134,7 @@ final class ConnectionsController
         $label = ConnectionTypeCatalog::label($type);
         $deleted = $this->signInSessions->deleteEarlierKey(trim(Cast::toString($body['api_key_grant'] ?? '')), $key);
         if ($deleted->isSuccess()) {
-            $this->logger->info('The earlier key of the connection ' . $name . ' is deleted from ' . $label . ', because Tabularr created it by a sign-in.', LogCategory::forClass(self::class));
+            $this->logger->info('The earlier key of the connection ' . LogText::name($name) . ' is deleted from ' . LogText::name($label) . ', because Tabularr created it by a sign-in.', LogCategory::forClass(self::class));
 
             return ['said' => 'Its earlier key is deleted from ' . $label . "'s list of API keys, because Tabularr created that key when you signed in before.", 'warns' => false];
         }
@@ -1141,7 +1142,7 @@ final class ConnectionsController
         $steps = ConnectionTypeCatalog::apiKeyLocations()[$type]['steps'] ?? 'API Keys';
         $where = 'To delete it yourself, open ' . $steps . ' in ' . $label . ' and delete the older key named Tabularr, because the newest one is the key this connection uses now.';
         Result::dependencyFailure(
-            'The earlier key of the connection ' . $name . ' is still in ' . $label . "'s list of API keys, because " . $label . ' did not delete it. ' . $where,
+            'The earlier key of the connection ' . LogText::name($name) . ' is still in ' . LogText::name($label) . "'s list of API keys, because " . LogText::name($label) . ' did not delete it. ' . $where,
             LogLevel::Warning,
         )->withCause($deleted)->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
 
@@ -1199,19 +1200,19 @@ final class ConnectionsController
 
         $removed = $this->signInSessions->removeEarlierDevice(trim(Cast::toString($body['api_key_grant'] ?? '')), $device);
         if ($removed->isSuccess() && $removed->getValue() === true) {
-            $this->logger->info('The earlier device of the connection ' . $name . ' is removed from Authorized Devices on plex.tv, because Tabularr created it by a sign-in.', LogCategory::forClass(self::class));
+            $this->logger->info('The earlier device of the connection ' . LogText::name($name) . ' is removed from Authorized Devices on plex.tv, because Tabularr created it by a sign-in.', LogCategory::forClass(self::class));
 
             return ['said' => 'Its earlier device named Tabularr is removed from Authorized Devices on plex.tv, because Tabularr created that device when you signed in before.', 'warns' => false];
         }
         if ($removed->isSuccess()) {
-            $this->logger->info('plex.tv lists no device of the earlier sign-in of the connection ' . $name . ' under the account that signed in now, so nothing is removed.', LogCategory::forClass(self::class));
+            $this->logger->info('plex.tv lists no device of the earlier sign-in of the connection ' . LogText::name($name) . ' under the account that signed in now, so nothing is removed.', LogCategory::forClass(self::class));
 
             return null;
         }
 
         $where = 'To remove it yourself, ' . $this->signInSessions->deviceRemovalSteps($type) . '.';
         Result::dependencyFailure(
-            'The earlier device of the connection ' . $name . ' is still listed under Authorized Devices on plex.tv, because plex.tv did not remove it. ' . $where,
+            'The earlier device of the connection ' . LogText::name($name) . ' is still listed under Authorized Devices on plex.tv, because plex.tv did not remove it. ' . $where,
             LogLevel::Warning,
         )->withCause($removed)->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
 

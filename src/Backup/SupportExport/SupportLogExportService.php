@@ -14,6 +14,7 @@ use App\Core\Files\PhpErrorMessage;
 use App\Core\Logging\BootErrorLog;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\AddressRedactor;
@@ -63,7 +64,7 @@ final readonly class SupportLogExportService
     {
         $dir = $this->getExportDir();
         if (!is_dir($dir) && !@mkdir($dir, 0777, true) && !is_dir($dir)) {
-            return Result::fileSystemFailure('Failed to create the support export folder: ' . $dir)
+            return Result::fileSystemFailure('Failed to create the support export folder: ' . LogText::path($dir))
                 ->withCategory(LogCategory::forClass(self::class));
         }
 

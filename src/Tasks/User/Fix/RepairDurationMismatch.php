@@ -9,6 +9,7 @@ use App\Config\Config;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
@@ -157,7 +158,7 @@ class RepairDurationMismatch extends AbstractBatchProcessor
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
-        $this->logger->debug('processItem: ' . $taskRunFile->getRealPath(), LogCategory::forClass(self::class));
+        $this->logger->debug('processItem: ' . LogText::path($taskRunFile->getRealPath()), LogCategory::forClass(self::class));
         $originalResult = $this->mediainfoService->getMediaInfoWithInMemoryFallback($taskRunFile)
             ->log($this->resultHandler, __METHOD__);
         if ($originalResult->isFailure()) {
@@ -197,7 +198,7 @@ class RepairDurationMismatch extends AbstractBatchProcessor
         $durationData = $this->dataToDurationArray($originalResult->getValue());
 
         if ($durationData['mkv'] === 0.0 || $this->getLongestDuration($durationData['video']) === 0.0) {
-            $this->logger->error($taskRunFile->getRealPath());
+            $this->logger->error(LogText::path($taskRunFile->getRealPath()));
             return Result::invalidMetadataFailure('Could not read the durations');
         }
 

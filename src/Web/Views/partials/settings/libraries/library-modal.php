@@ -35,7 +35,7 @@ use App\Web\Presenters\OptionName;
                 <input type="hidden" id="library-edit-index" name="_prev_id" value="">
                 <div class="field modal-form-row">
                     <div class="modal-form-key"><label class="modal-form-label" for="library-name">Library Name</label></div>
-                    <div class="modal-form-control"><input type="text" id="library-name" name="name" required></div>
+                    <div class="modal-form-control"><input type="text" dir="auto" id="library-name" name="name" required></div>
                 </div>
                 <div class="field modal-form-row">
                     <div class="modal-form-key"><label class="modal-form-label" for="library-description">Description</label></div>

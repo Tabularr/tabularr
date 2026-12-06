@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Setup;
 
 use App\Config\AppDataRoot;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
@@ -202,20 +203,20 @@ final readonly class SetupWebhookJobs
         $path = $this->path($kind);
         $folder = dirname($path);
         if (!is_dir($folder) && !@mkdir($folder, 0750, true) && !is_dir($folder)) {
-            return Result::fileSystemFailure('Could not create ' . $folder . ' for the record of the webhooks Setup writes.');
+            return Result::fileSystemFailure('Could not create ' . LogText::path($folder) . ' for the record of the webhooks Setup writes.');
         }
         $handle = @fopen($path, 'c+');
         if ($handle === false) {
-            return Result::fileSystemFailure('Could not open the record of the webhooks Setup writes, ' . $path . '.');
+            return Result::fileSystemFailure('Could not open the record of the webhooks Setup writes, ' . LogText::path($path) . '.');
         }
         try {
             if (!flock($handle, LOCK_EX)) {
-                return Result::fileSystemFailure('Could not lock the record of the webhooks Setup writes, ' . $path . '.');
+                return Result::fileSystemFailure('Could not lock the record of the webhooks Setup writes, ' . LogText::path($path) . '.');
             }
             $run = $change(SetupWebhookRun::fromArray(Json::decodeObjectOrEmpty((string) stream_get_contents($handle))));
             $text = $run === null ? '' : (Json::encodeValue($run->toArray()) ?? '') . "\n";
             if (!ftruncate($handle, 0) || !rewind($handle) || ($text !== '' && fwrite($handle, $text) !== strlen($text))) {
-                return Result::fileSystemFailure('Could not write the record of the webhooks Setup writes, ' . $path . '.');
+                return Result::fileSystemFailure('Could not write the record of the webhooks Setup writes, ' . LogText::path($path) . '.');
             }
             fflush($handle);
 

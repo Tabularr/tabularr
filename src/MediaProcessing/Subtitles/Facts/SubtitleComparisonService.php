@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Subtitles\Facts;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
@@ -256,7 +257,7 @@ class SubtitleComparisonService
                     $unsure ??= $comparison;
                 }
             } else {
-                $this->logger->verbose('New Subtitles could not extract the subtitles of ' . $video->path . ' to compare timing: ' . $lookup->reason, LogCategory::forClass(self::class));
+                $this->logger->verbose('New Subtitles could not extract the subtitles of ' . LogText::path($video->path) . ' to compare timing: ' . $lookup->reason, LogCategory::forClass(self::class));
             }
         }
 
@@ -293,7 +294,7 @@ class SubtitleComparisonService
     {
         $cues = $this->cueLoader->fromPath($path);
         if ($cues->isFailure()) {
-            $this->logger->verbose('New Subtitles could not read ' . $path . ' to compare timing: ' . $cues->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->verbose('New Subtitles could not read ' . LogText::path($path) . ' to compare timing: ' . $cues->getMessage(), LogCategory::forClass(self::class));
 
             return null;
         }

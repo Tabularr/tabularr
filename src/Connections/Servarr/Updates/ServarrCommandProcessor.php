@@ -14,6 +14,7 @@ use App\Connections\Servarr\Models\ServarrContext;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 
@@ -115,10 +116,10 @@ class ServarrCommandProcessor
         $command = $sent->getValue();
         $this->logger->verbose(sprintf(
             'Waiting for %s command %d (%s) for %s ID %d.',
-            $context->getConnectionName(),
+            LogText::name($context->getConnectionName()),
             $command->id,
-            $command->name,
-            $context->getEntityLabel(),
+            LogText::name($command->name),
+            LogText::name($context->getEntityLabel()),
             $itemId,
         ));
 
@@ -150,9 +151,9 @@ class ServarrCommandProcessor
         $command = $sent->getValue();
         $this->logger->verbose(sprintf(
             'Waiting for %s command %d (%s) over %d folder(s).',
-            $context->getConnectionName(),
+            LogText::name($context->getConnectionName()),
             $command->id,
-            $command->name,
+            LogText::name($command->name),
             count($folders),
         ));
 
@@ -161,7 +162,7 @@ class ServarrCommandProcessor
 
     public function sendRescanCommand(ServarrContext $context, int $itemId, string $commandName): bool
     {
-        $this->logger->debug('sendRescanCommand: itemId=' . $itemId . ' command=' . $commandName, LogCategory::forClass(self::class));
+        $this->logger->debug('sendRescanCommand: itemId=' . $itemId . ' command=' . LogText::name($commandName), LogCategory::forClass(self::class));
 
         $url = $context->getApiPrefix() . '/command';
         $payload = [

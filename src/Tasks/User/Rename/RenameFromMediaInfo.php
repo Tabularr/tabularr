@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Core\Files\FileTransfer;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
@@ -237,7 +238,7 @@ class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidec
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
-        $this->logger->debug('processItem: ' . $taskRunFile->getRealPath(), LogCategory::forClass(self::class));
+        $this->logger->debug('processItem: ' . LogText::path($taskRunFile->getRealPath()), LogCategory::forClass(self::class));
         $mediainfoResult = $this->mediainfoService->getMediaInfoWithInMemoryFallback($taskRunFile)
             ->log($this->resultHandler, __METHOD__);
         if ($mediainfoResult->isFailure()) {
@@ -383,8 +384,8 @@ class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidec
 
         if ($this->runOptions->isDryRun()) {
             $this->logger->verbose('');
-            $this->logger->echo('Old Name: ' . $taskRunFile->getRealPath());
-            $this->logger->echo('New Name: ' . $new_file);
+            $this->logger->echo('Old Name: ' . LogText::path($taskRunFile->getRealPath()));
+            $this->logger->echo('New Name: ' . LogText::path($new_file));
             $sidecars = $this->sidecarFiles->wouldRenameWith($taskRunFile->getRealPath(), $new_file, $override)->log($this->resultHandler, __METHOD__);
 
             return Result::successWithObject(
@@ -417,8 +418,8 @@ class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidec
             }
 
             $this->logger->verbose('The file is renamed.');
-            $this->logger->info('Old Name: ' . $taskRunFile->getRealPath());
-            $this->logger->info('New Name: ' . $new_file);
+            $this->logger->info('Old Name: ' . LogText::path($taskRunFile->getRealPath()));
+            $this->logger->info('New Name: ' . LogText::path($new_file));
 
             $sidecars = $this->sidecarFiles->renameWith($taskRunFile->getRealPath(), $new_file, $override)->log($this->resultHandler, __METHOD__);
             $this->sidecarFiles->followed($owed->getValue());

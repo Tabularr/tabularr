@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Subtitles\Embedding;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandRunner;
@@ -49,7 +50,7 @@ class BlankForcedSubtitleInserter
         }
         $subtitlePath = $this->tempPaths->getProcessTempDir() . '/blank-forced-' . bin2hex(random_bytes(8)) . '.' . $format->value;
         if (@file_put_contents(WindowsLongPath::forPhp($subtitlePath), $format->contents()) === false) {
-            return Result::fileSystemFailure('Could not write the blank subtitle: ' . $subtitlePath);
+            return Result::fileSystemFailure('Could not write the blank subtitle: ' . LogText::path($subtitlePath));
         }
         $outputPath = null;
         $verified = false;
@@ -97,7 +98,7 @@ class BlankForcedSubtitleInserter
     private function removeTemp(string $path): void
     {
         if (is_file(WindowsLongPath::forPhp($path)) && !@unlink(WindowsLongPath::forPhp($path))) {
-            $this->logger->warning('Could not remove the subtitle task temp file: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->warning('Could not remove the subtitle task temp file: ' . LogText::path($path), LogCategory::forClass(self::class));
         }
     }
 }

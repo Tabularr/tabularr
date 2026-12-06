@@ -9,6 +9,7 @@ use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Connections\Registry\SignIn\ConnectionPasswordSignIn;
 use App\Connections\Registry\SignIn\SignInRequest;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -56,7 +57,7 @@ final readonly class JellyfinFamilyPasswordSignIn implements ConnectionPasswordS
         $answer = ConnectionHttp::decode($response['body']);
         $session = Cast::toString($answer['AccessToken'] ?? '');
         if (!$response['ok'] || $session === '') {
-            return Result::dependencyFailure(sprintf('%s did not sign in and answered HTTP %d.', $label, $response['status']), LogLevel::Warning)
+            return Result::dependencyFailure(sprintf('%s did not sign in and answered HTTP %d.', LogText::name($label), $response['status']), LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $user = is_array($answer['User'] ?? null) ? $answer['User'] : [];

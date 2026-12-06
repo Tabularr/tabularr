@@ -9,6 +9,7 @@ use App\Connections\Servarr\Clients\ServarrRenamePreviewClient;
 use App\Connections\Servarr\Models\ServarrApiFile;
 use App\Connections\Servarr\Models\ServarrTitleRef;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -66,9 +67,9 @@ class ServarrFileRenameProcessor
         if ($preview === null) {
             return Result::commandFailure(sprintf(
                 'Could not read the rename suggestions for %s ID %d from %s.',
-                $context->getEntityLabel(),
+                LogText::name($context->getEntityLabel()),
                 $title->itemId,
-                $context->getConnectionName(),
+                LogText::name($context->getConnectionName()),
             ));
         }
 
@@ -270,7 +271,7 @@ class ServarrFileRenameProcessor
     {
         $renames = array_values(array_filter($plan, static fn(MediaManagerFileRename $rename): bool => $rename->skipReason === null));
         if ($renames === []) {
-            $this->logger->verbose(sprintf('No files need renaming for %s ID %d.', $title->context->getEntityLabel(), $title->itemId));
+            $this->logger->verbose(sprintf('No files need renaming for %s ID %d.', LogText::name($title->context->getEntityLabel()), $title->itemId));
             return;
         }
 
@@ -278,7 +279,7 @@ class ServarrFileRenameProcessor
         $this->logger->info(sprintf(
             '%s to rename in %s ID %d:',
             CountFormatter::withNoun($count, 'file', 'files'),
-            $title->context->getEntityLabel(),
+            LogText::name($title->context->getEntityLabel()),
             $title->itemId,
         ));
         $padding = strlen((string) $count) + 4;
@@ -286,9 +287,9 @@ class ServarrFileRenameProcessor
             $this->logger->info(sprintf(
                 "  %s%s\n%s%s",
                 str_pad(($index + 1) . '.', $padding - 2),
-                $rename->oldPath,
+                LogText::path($rename->oldPath),
                 str_pad('', $padding),
-                $rename->newPath,
+                LogText::path($rename->newPath),
             ));
         }
     }

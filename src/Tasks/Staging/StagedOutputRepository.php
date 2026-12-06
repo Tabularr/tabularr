@@ -11,6 +11,7 @@ use App\Core\Database\SqliteStatementRunner;
 use App\Core\Files\HeldOutputTemps;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
@@ -120,7 +121,7 @@ class StagedOutputRepository implements HeldOutputTemps
         }
         if ($insertResult->getValue() === 0) {
             return Result::logicFailure(
-                'This task already holds a staged output for ' . $sourcePath . '.',
+                'This task already holds a staged output for ' . LogText::path($sourcePath) . '.',
             )->withCategory(LogCategory::forClass(self::CATEGORY));
         }
 

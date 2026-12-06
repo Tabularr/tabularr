@@ -6,6 +6,7 @@ namespace App\Scheduling;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -125,16 +126,16 @@ class ScheduledTaskLauncher
             // The refusal was logged above as its one Events row, so the restatement that
             // names the schedule is a debug line.
             if ($launchResult->getStatus() === ResultStatus::Failure) {
-                return Result::runtimeFailure('Launch failed for schedule "' . $schedule->scheduleName . '": ' . ReaderMessage::of($launchResult), LogLevel::Debug)->withCause($launchResult)->withCategory(LogCategory::forClass(self::class));
+                return Result::runtimeFailure('Launch failed for schedule "' . LogText::name($schedule->scheduleName) . '": ' . ReaderMessage::of($launchResult), LogLevel::Debug)->withCause($launchResult)->withCategory(LogCategory::forClass(self::class));
             }
             // This is a no-op, because the task engine reports the work is already active,
             // and the scheduler treats it as an overlap skip with a job id of 0.
-            return Result::successWithInt(0, 'Launch was a no-op for schedule "' . $schedule->scheduleName . '" (work already active).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::successWithInt(0, 'Launch was a no-op for schedule "' . LogText::name($schedule->scheduleName) . '" (work already active).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
         $payload = $launchResult->getValue();
         $jobId = is_array($payload) ? Cast::toInt($payload['job_id'] ?? 0) : 0;
-        return Result::successWithInt($jobId, 'Schedule "' . $schedule->scheduleName . '" launched job #' . $jobId . '.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithInt($jobId, 'Schedule "' . LogText::name($schedule->scheduleName) . '" launched job #' . $jobId . '.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -167,7 +168,7 @@ class ScheduledTaskLauncher
 
         $paths = $pathsResult->getValue();
         if ($paths === []) {
-            $this->logger->warning('No active library paths for scan schedule "' . $schedule->scheduleName . '".', LogCategory::forClass(self::class));
+            $this->logger->warning('No active library paths for scan schedule "' . LogText::name($schedule->scheduleName) . '".', LogCategory::forClass(self::class));
             return Result::invalidArgumentFailure('No active library paths to scan.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
 

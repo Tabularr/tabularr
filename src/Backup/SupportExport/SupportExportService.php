@@ -13,6 +13,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Files\PrivateDataFile;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\AddressStandIns;
@@ -116,7 +117,7 @@ class SupportExportService
     {
         $dir = $this->getExportDir();
         if (!is_dir($dir) && !@mkdir($dir, 0777, true) && !is_dir($dir)) {
-            return Result::fileSystemFailure('Failed to create the support export folder: ' . $dir)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Failed to create the support export folder: ' . LogText::path($dir))->withCategory(LogCategory::forClass(self::class));
         }
 
         // Collect working files an earlier run was killed before it could remove. Nothing
@@ -173,7 +174,7 @@ class SupportExportService
         }
 
         $size = is_file($finalPath) ? (int) @filesize($finalPath) : 0;
-        $this->logger->info('Support export created: ' . $finalPath . ' (' . $size . ' bytes)', LogCategory::forClass(self::class));
+        $this->logger->info('Support export created: ' . LogText::path($finalPath) . ' (' . $size . ' bytes)', LogCategory::forClass(self::class));
 
         // The library file is on disk and safe to hand over from here on, so the task-log
         // half can only add to the export or leave it as it is.
@@ -274,7 +275,7 @@ class SupportExportService
             return '';
         }
 
-        $this->logger->info('Task log export created: ' . $finalPath, LogCategory::forClass(self::class));
+        $this->logger->info('Task log export created: ' . LogText::path($finalPath), LogCategory::forClass(self::class));
 
         return $finalPath;
     }
@@ -307,7 +308,7 @@ class SupportExportService
 
         return Result::fileSystemFailure(sprintf(
             'Not enough free space for a support export in %s: about %s is needed and %s is free.',
-            $dir,
+            LogText::path($dir),
             $this->byteFormatter->format($needed),
             $this->byteFormatter->format((int) $free),
         ))->withCategory(LogCategory::forClass(self::class));
@@ -361,7 +362,7 @@ class SupportExportService
     {
         foreach (glob($dir . '/*' . self::SCRATCH_SUFFIX . '*') ?: [] as $path) {
             if (is_file($path) && @unlink($path)) {
-                $this->logger->debug('Removed an abandoned working file: ' . $path, LogCategory::forClass(self::class));
+                $this->logger->debug('Removed an abandoned working file: ' . LogText::path($path), LogCategory::forClass(self::class));
             }
         }
     }
@@ -398,7 +399,7 @@ class SupportExportService
                 }
                 if (@unlink($path)) {
                     $removed++;
-                    $this->logger->debug('Removed a superseded support export: ' . $path, LogCategory::forClass(self::class));
+                    $this->logger->debug('Removed a superseded support export: ' . LogText::path($path), LogCategory::forClass(self::class));
                 }
             }
         }

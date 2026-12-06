@@ -6,6 +6,7 @@ namespace App\Connections\Servarr\Clients;
 
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Connections\Servarr\Models\ServarrContext;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -139,19 +140,19 @@ class ServarrMonitorClient extends AbstractServarrClient
         $name = ConnectionTypeCatalog::label($context->getType());
         $row = $this->getJsonArray($context, $context->getApiPrefix() . '/' . $route . '/' . $id, 'Could not read ' . $route . ' ' . $id);
         if ($row === null || Cast::toInt($row['id'] ?? 0) !== $id) {
-            return Result::dependencyFailure($name . ' did not answer with ' . $route . ' ' . $id . '.');
+            return Result::dependencyFailure(LogText::name($name) . ' did not answer with ' . $route . ' ' . $id . '.');
         }
         if ($parentKey !== null) {
             $parentId = Cast::toInt($row[$parentKey] ?? 0);
             $row = $parentId < 1 ? null : $this->getJsonArray($context, $context->getApiPrefix() . '/' . $parentRoute . '/' . $parentId, 'Could not read ' . $parentRoute . ' ' . $parentId);
             if ($row === null || Cast::toInt($row['id'] ?? 0) !== $parentId) {
-                return Result::dependencyFailure($name . ' did not answer with the ' . $parentRoute . ' of ' . $route . ' ' . $id . '.');
+                return Result::dependencyFailure(LogText::name($name) . ' did not answer with the ' . $parentRoute . ' of ' . $route . ' ' . $id . '.');
             }
         }
         $path = Cast::toString($row['path'] ?? '');
 
         return $path === ''
-            ? Result::dependencyFailure($name . ' did not say which folder holds ' . $route . ' ' . $id . '.')
+            ? Result::dependencyFailure(LogText::name($name) . ' did not say which folder holds ' . $route . ' ' . $id . '.')
             : Result::successWithString($path, '', LogLevel::Debug);
     }
 

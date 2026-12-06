@@ -7,6 +7,7 @@ namespace App\Streaming;
 use App\Core\Files\PhpErrorMessage;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -117,7 +118,7 @@ final class MatroskaKeyframeIndex
             $result->isFailure() => $result->getMessage(),
             $index === null      => 'no usable index',
             default              => count($index->cueTimes ?? []) . ' cue times',
-        } . ' in ' . $realFilePath, LogChannel::HLS);
+        } . ' in ' . LogText::path($realFilePath), LogChannel::HLS);
 
         return $result;
     }

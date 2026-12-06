@@ -6,6 +6,7 @@ namespace App\Library\Services;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\DbClock;
@@ -193,10 +194,10 @@ class LiveFileRegistrar
         $scanned = $this->buildScannedFile($filePath, $titlePath, false);
         [$mediaItemId] = $scanned === null ? [0] : $this->resolveItem($scanned, $titleId, $relocatedFileId);
         if ($mediaItemId < 1) {
-            $this->logger->warning('Kept the source item of a file moved into another title, because no item resolved there: ' . $filePath, LogCategory::forClass(self::class));
+            $this->logger->warning('Kept the source item of a file moved into another title, because no item resolved there: ' . LogText::path($filePath), LogCategory::forClass(self::class));
             return $sourceItemId;
         }
-        $this->logger->verbose(sprintf('A moved file joins title %d as item %d: %s', $titleId, $mediaItemId, $filePath), LogCategory::forClass(self::class));
+        $this->logger->verbose(sprintf('A moved file joins title %d as item %d: %s', $titleId, $mediaItemId, LogText::path($filePath)), LogCategory::forClass(self::class));
 
         return $mediaItemId;
     }
@@ -244,7 +245,7 @@ class LiveFileRegistrar
     public function register(string $filePath, string $titlePath, ?\Closure $onInserted = null): ?array
     {
         if ($titlePath === '') {
-            $this->logger->notice('Not registered, outside every library: ' . $filePath, LogCategory::forClass(self::class));
+            $this->logger->notice('Not registered, outside every library: ' . LogText::path($filePath), LogCategory::forClass(self::class));
             return null;
         }
 
@@ -259,7 +260,7 @@ class LiveFileRegistrar
             return $row;
         }
 
-        $this->logger->verbose('Auto-registering untracked file: ' . $filePath, LogCategory::forClass(self::class));
+        $this->logger->verbose('Auto-registering untracked file: ' . LogText::path($filePath), LogCategory::forClass(self::class));
 
         try {
             $result = $this->mediaWriteTransaction->run(function () use ($filePath, $titlePath): array|Result {
@@ -287,7 +288,7 @@ class LiveFileRegistrar
                 ];
             });
         } catch (Throwable $e) {
-            $this->logger->error('Failed to auto-register file: ' . $filePath . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->error('Failed to auto-register file: ' . LogText::path($filePath) . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
             return null;
         }
 

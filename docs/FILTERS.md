@@ -452,8 +452,9 @@ rule with `by` as `name` holds names alone.
 
 A rule on `file.library_folder` stores the `library_paths` ID of each folder a person picked, so a
 folder that moves keeps its rules, because the move rewrites the folder's path in its row. The
-builder lists the folders of every library under the library's name, as `library_folders` in the
-lookup data, and reads typed text as a folder's path. A file's Library Folder is the deepest live
+builder lists the folders of every library in one list, each path with its library's name beside
+it, from `library_folders` in the lookup data, so a search for a library's name finds its folders,
+and it reads typed text as a folder's path. A file's Library Folder is the deepest live
 folder whose path holds the file, compared without regard to case, which
 `LibraryOfPathSql::libraryFolderIdOf()` works out from the file path. The comparison takes the
 folder's characters as they are, as `LibraryPathAffinitySql::pathLiesIn()` decides it for a file's
@@ -464,6 +465,14 @@ Folder, as a removed library does. The column shows the folder's path through
 `libraryFolderPathOf()`, follows `ui.path_display` as the other path columns do, and sorts by the
 file path, which keeps each folder's files together. A style on the column compares the folder's
 path, because `StyleEvaluator` reads each ID it names as the folder's path.
+
+A Media Table condition on the field does not name each file's folder, which reads every library
+folder for every file of the library. `LibraryOfPathSql::rowLiesInFolders()` finds the live files
+of each chosen folder through ranges of their folders, which `idx_media_files_group_dir_sorted`
+seeks without regard to case, less the files of a deeper library folder, and
+`rowLiesInNoFolder()` finds the files no folder holds between the folders' ranges of
+`idx_media_files_path_range`. Both answer what `libraryFolderIdOf()` answers, for paths with an
+`_` or a `%` too, and a file a scan found gone is still asked about by its path.
 
 A file, a settings file, and a share to the presets website carry each folder by its path, with
 `by` as `name`, as they carry a library by its name. `LibraryRuleReferences` reads the kind of each

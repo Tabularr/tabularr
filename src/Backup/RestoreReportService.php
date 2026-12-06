@@ -8,6 +8,7 @@ use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -101,7 +102,7 @@ class RestoreReportService
         }
         if (@file_put_contents($this->reportPath, $json, LOCK_EX) === false) {
             return Result::fileSystemFailure(
-                'Could not write the restore report to ' . $this->reportPath . '.',
+                'Could not write the restore report to ' . LogText::path($this->reportPath) . '.',
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }
@@ -125,7 +126,7 @@ class RestoreReportService
         $payload = Json::decodeValue($raw, $jsonError);
         if (!is_array($payload)) {
             $this->logger->warning(
-                $this->reportPath . ' is not readable as a restore report; discarding it.',
+                LogText::path($this->reportPath) . ' is not readable as a restore report; discarding it.',
                 LogCategory::forClass(self::class),
             );
             $this->dismiss();
@@ -141,7 +142,7 @@ class RestoreReportService
     public function dismiss(): void
     {
         if (is_file($this->reportPath) && !@unlink($this->reportPath)) {
-            $this->logger->warning('Could not remove ' . $this->reportPath . '.', LogCategory::forClass(self::class));
+            $this->logger->warning('Could not remove ' . LogText::path($this->reportPath) . '.', LogCategory::forClass(self::class));
         }
     }
 

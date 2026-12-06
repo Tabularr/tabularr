@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Process;
 
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ProcessUtils;
@@ -154,7 +155,7 @@ final class DetachedProcess
         // only record, and the missing half is every progress line it wrote.
         $log = @fopen($logFile, 'ab');
         if (!is_resource($log)) {
-            return Result::commandFailure('Could not open the detached log file: ' . $logFile)->withCategory(LogCategory::forClass(self::class));
+            return Result::commandFailure('Could not open the detached log file: ' . LogText::path($logFile))->withCategory(LogCategory::forClass(self::class));
         }
 
         // Append mode is a property of PHP's stream rather than of the OS handle the child
@@ -208,7 +209,7 @@ final class DetachedProcess
         // wait, as the class docblock's measurements show.
         return Result::successWithInt(
             $pid,
-            'Spawned detached process (pid=' . $pid . ', log=' . $logFile . ').',
+            'Spawned detached process (pid=' . $pid . ', log=' . LogText::path($logFile) . ').',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }

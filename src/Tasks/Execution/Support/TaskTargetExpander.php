@@ -7,6 +7,7 @@ namespace App\Tasks\Execution\Support;
 use App\Core\Files\FolderListing;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
 
 /**
@@ -94,7 +95,7 @@ final class TaskTargetExpander
                 // a Health condition.
                 $this->logger->debug(sprintf(
                     'The sidecar task has nothing to process. It received "%s" but found no adjacent %s file sharing its name.',
-                    $path,
+                    LogText::path($path),
                     implode('/', array_keys($extSet)),
                 ), LogCategory::forClass(self::class));
                 continue;
@@ -128,7 +129,7 @@ final class TaskTargetExpander
         $entries = $this->readDirectory($dir);
         if ($entries === false) {
             $this->logger->warning(
-                'Could not inspect the folder for optional sidecars: ' . $dir . '.',
+                'Could not inspect the folder for optional sidecars: ' . LogText::path($dir) . '.',
                 LogCategory::forClass(self::class),
             );
             return [];
@@ -145,7 +146,7 @@ final class TaskTargetExpander
         foreach ($entries as $entry) {
             if (!is_string($entry)) {
                 $this->logger->warning(
-                    'Ignored a malformed folder entry while looking for sidecars beside ' . $filePath . '.',
+                    'Ignored a malformed folder entry while looking for sidecars beside ' . LogText::path($filePath) . '.',
                     LogCategory::forClass(self::class),
                 );
                 continue;

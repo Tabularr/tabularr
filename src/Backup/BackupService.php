@@ -33,6 +33,7 @@ use App\Core\Lifecycle\PowerAction;
 use App\Core\Lifecycle\PowerIntentFile;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
@@ -167,7 +168,7 @@ class BackupService
             // the day it is kept, so a person sees that it did not finish and why. {@see BackupEnd}
             $ended = BackupStatus::tryFrom($backup->status)?->endedWithoutBackup() ?? false;
             if ($backup->backupPath !== '' && $backup->status !== BackupStatus::Creating->value && !$ended && !is_file($backup->backupPath)) {
-                $this->logger->debug('listBackups: skipping missing file id=' . $backup->id . ' path=' . $backup->backupPath, LogCategory::forClass(self::class));
+                $this->logger->debug('listBackups: skipping missing file id=' . $backup->id . ' path=' . LogText::path($backup->backupPath), LogCategory::forClass(self::class));
                 continue;
             }
             $rows[] = $backup;
@@ -350,7 +351,7 @@ class BackupService
                     $healedStatus = 'created';
                 } else {
                     $this->logger->notice(
-                        'Backup stays creating because its SQLite header does not confirm a complete file: ' . $path,
+                        'Backup stays creating because its SQLite header does not confirm a complete file: ' . LogText::path($path),
                         LogCategory::forClass(self::class),
                     );
                 }
@@ -535,7 +536,7 @@ class BackupService
             if ($runner->executeWrite($statement, 'BackupService judgeAdoptedRows') === false) {
                 $this->logger->warning('Could not judge backup row id=' . $backup->id . '.', LogCategory::forClass(self::class));
             } elseif (!$own) {
-                $this->logger->info('Left out of the backups, because it is not Tabularr\'s: ' . $backup->backupPath, LogCategory::forClass(self::class));
+                $this->logger->info('Left out of the backups, because it is not Tabularr\'s: ' . LogText::path($backup->backupPath), LogCategory::forClass(self::class));
             }
         }
     }
@@ -589,7 +590,7 @@ class BackupService
                 (:backup_name, :backup_path, :size, :status, :metadata_json, :created_at)',
         );
         if ($stmt === false) {
-            $this->logger->warning('Failed to prepare adoption insert for ' . $path, LogCategory::forClass(self::class));
+            $this->logger->warning('Failed to prepare adoption insert for ' . LogText::path($path), LogCategory::forClass(self::class));
             return;
         }
 
@@ -607,11 +608,11 @@ class BackupService
 
         if ($this->sqliteRunnerFactory->createStatementRunner($db, $this->logger)
                 ->executeWrite($stmt, 'BackupService adoptBackupFile') === false) {
-            $this->logger->warning('Failed to index backup file ' . $path . ': ' . $db->lastErrorMsg(), LogCategory::forClass(self::class));
+            $this->logger->warning('Failed to index backup file ' . LogText::path($path) . ': ' . $db->lastErrorMsg(), LogCategory::forClass(self::class));
             return;
         }
 
-        $this->logger->info('Indexed a backup file found on disk: ' . $path, LogCategory::forClass(self::class));
+        $this->logger->info('Indexed a backup file found on disk: ' . LogText::path($path), LogCategory::forClass(self::class));
     }
 
     /**
@@ -664,11 +665,11 @@ class BackupService
      */
     private function createBackupInternal(?string $name, int $protectedBackupId, int $jobId = 0, ?\Closure $onProgress = null): Result
     {
-        $this->logger->debug('createBackup: name=' . ($name ?? 'auto'), LogCategory::forClass(self::class));
+        $this->logger->debug('createBackup: name=' . (LogText::name($name ?? 'auto')), LogCategory::forClass(self::class));
         $db = $this->mainDatabase->getDb();
         $backupDir = $this->getBackupDir();
         if (!is_dir($backupDir) && !@mkdir($backupDir, 0777, true) && !is_dir($backupDir)) {
-            return Result::fileSystemFailure('Failed to create backup folder: ' . $backupDir . ': ' . PhpErrorMessage::last('the system gave no reason'))->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Failed to create backup folder: ' . LogText::path($backupDir) . ': ' . PhpErrorMessage::last('the system gave no reason'))->withCategory(LogCategory::forClass(self::class));
         }
 
         // Refused before the copy rather than during it. A backup of a real library is
@@ -680,7 +681,7 @@ class BackupService
                 'The backup folder cannot be written: %s%s No backup can be created until '
                 . 'that is fixed. Check ownership and permissions on it, or set a different '
                 . 'backup folder in ' . SettingsPath::Backups->value . '.',
-                $backupDir,
+                LogText::path($backupDir),
                 $notWritable === '' ? '.' : ': ' . $notWritable . '.',
             ))->withCategory(LogCategory::forClass(self::class));
         }
@@ -818,7 +819,7 @@ class BackupService
         if ($run === null) {
             $this->cleanupFailedBackup($db, $backupId, 'Tabularr could not create the working folder for the copy.');
 
-            return Result::fileSystemFailure('The backup was not made, because its working folder could not be created: ' . $workingFolder
+            return Result::fileSystemFailure('The backup was not made, because its working folder could not be created: ' . LogText::path($workingFolder)
                 . ': ' . PhpErrorMessage::last('the system gave no reason'))->withCategory(LogCategory::forClass(self::class));
         }
         $working = $run . '/' . basename($backupPath);
@@ -870,7 +871,7 @@ class BackupService
         $prune = true;
         if ($found->isFailure()) {
             $this->logger->warning(
-                'Kept the backup ' . $backupPath . ' without pruning older ones, because its integrity check could not run: '
+                'Kept the backup ' . LogText::path($backupPath) . ' without pruning older ones, because its integrity check could not run: '
                 . $found->getMessage(),
                 LogCategory::forClass(self::class),
             );
@@ -900,7 +901,7 @@ class BackupService
                 ? BackupEnd::DISK_FULL
                 : 'Tabularr could not move the copy into the backup folder.');
 
-            return Result::fileSystemFailure('The backup could not be moved into the backup folder ' . $backupDir . '. ' . ReaderMessage::of($placed))
+            return Result::fileSystemFailure('The backup could not be moved into the backup folder ' . LogText::path($backupDir) . '. ' . ReaderMessage::of($placed))
                 ->withCause($placed)->withCategory(LogCategory::forClass(self::class));
         }
         $backupPath = $placed->getValue();
@@ -927,7 +928,7 @@ class BackupService
             $this->logger->warning('Failed to prepare the backup finalize update: ' . $db->lastErrorMsg(), LogCategory::forClass(self::class));
         }
 
-        $this->logger->info('Created backup #' . $backupId . ': ' . $backupPath, LogCategory::forClass(self::class));
+        $this->logger->info('Created backup #' . $backupId . ': ' . LogText::path($backupPath), LogCategory::forClass(self::class));
 
         if ($prune) {
             $this->pruneOldBackups($db, $protectedBackupId);
@@ -1114,7 +1115,7 @@ class BackupService
                 continue;
             }
             if (@unlink($path)) {
-                $this->logger->debug('Removed abandoned backup working file: ' . $path, LogCategory::forClass(self::class));
+                $this->logger->debug('Removed abandoned backup working file: ' . LogText::path($path), LogCategory::forClass(self::class));
             }
         }
     }
@@ -1284,7 +1285,7 @@ class BackupService
             return $unfinished;
         }
         if ($backup->backupPath === '' || !is_file($backup->backupPath)) {
-            return Result::fileNotFoundFailure('Backup file missing: ' . $backup->backupPath, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileNotFoundFailure('Backup file missing: ' . LogText::path($backup->backupPath), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
 
         // A worker that runs on keeps writing to the database the restore replaces, so what it
@@ -2090,7 +2091,7 @@ class BackupService
             // A file retention may not delete takes no place among the N either, so a row that
             // names one pushes no real backup out. Its row stays, and so does the file.
             if ($backup->backupPath !== '' && is_file($backup->backupPath) && !$this->isPrunableBackupFile($backup->backupPath)) {
-                $this->logger->verbose('Retention leaves backup #' . $backup->id . ' alone, because its file is not a backup in the backup folder: ' . $backup->backupPath, LogCategory::forClass(self::class));
+                $this->logger->verbose('Retention leaves backup #' . $backup->id . ' alone, because its file is not a backup in the backup folder: ' . LogText::path($backup->backupPath), LogCategory::forClass(self::class));
                 continue;
             }
             // A file Restore would refuse is no backup to count, and counted it pushes a good one
@@ -2099,7 +2100,7 @@ class BackupService
             $refusal = $backup->isRestorable() && is_file($backup->backupPath) ? $this->fileProbe->versionRefusal($backup->backupPath) : null;
             if ($refusal !== null) {
                 $staying[PathNormalizer::onDiskKey($backup->backupPath)] = true;
-                $this->logger->verbose('Retention does not count backup #' . $backup->id . ', because Restore would refuse it: ' . $refusal . ': ' . $backup->backupPath, LogCategory::forClass(self::class));
+                $this->logger->verbose('Retention does not count backup #' . $backup->id . ', because Restore would refuse it: ' . $refusal . ': ' . LogText::path($backup->backupPath), LogCategory::forClass(self::class));
                 continue;
             }
             $counted[] = $backup;
@@ -2113,7 +2114,7 @@ class BackupService
         foreach ($counted as $backup) {
             if ($backup === $keptUpdateBackup) {
                 $staying[PathNormalizer::onDiskKey($backup->backupPath)] = true;
-                $this->logger->verbose('Retention keeps backup #' . $backup->id . ' outside the count, because it is the newest backup made before an update: ' . $backup->backupPath, LogCategory::forClass(self::class));
+                $this->logger->verbose('Retention keeps backup #' . $backup->id . ' outside the count, because it is the newest backup made before an update: ' . LogText::path($backup->backupPath), LogCategory::forClass(self::class));
                 continue;
             }
             // A stopped backup is no backup either, so it pushes no whole one out. It goes once
@@ -2151,7 +2152,7 @@ class BackupService
                 $del->bindValue(':id', $backup->id, SQLITE3_INTEGER);
                 $del->execute();
             }
-            $this->logger->info('Pruned old backup #' . $backup->id . ': ' . $backup->backupPath, LogCategory::forClass(self::class));
+            $this->logger->info('Pruned old backup #' . $backup->id . ': ' . LogText::path($backup->backupPath), LogCategory::forClass(self::class));
         }
     }
 
@@ -2336,7 +2337,7 @@ class BackupService
     {
         if (!is_dir(dirname($path))) {
             $this->logger->warning(
-                'Could not recover the backup config: ' . dirname($path) . ' does not exist.',
+                'Could not recover the backup config: ' . LogText::path(dirname($path)) . ' does not exist.',
                 LogCategory::forClass(self::class),
             );
             return null;
@@ -2345,7 +2346,7 @@ class BackupService
         if (!is_file($path)) {
             $handle = @fopen($path, 'x');
             if ($handle === false) {
-                $this->logger->warning('Could not create the recovered config at ' . $path, LogCategory::forClass(self::class));
+                $this->logger->warning('Could not create the recovered config at ' . LogText::path($path), LogCategory::forClass(self::class));
                 return null;
             }
             fclose($handle);
@@ -2353,7 +2354,7 @@ class BackupService
         }
 
         if (@file_put_contents($path, $content) === false) {
-            $this->logger->warning('Could not write the recovered config at ' . $path, LogCategory::forClass(self::class));
+            $this->logger->warning('Could not write the recovered config at ' . LogText::path($path), LogCategory::forClass(self::class));
             return null;
         }
 

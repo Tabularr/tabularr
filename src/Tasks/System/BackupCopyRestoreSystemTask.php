@@ -7,6 +7,7 @@ namespace App\Tasks\System;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -111,7 +112,7 @@ final class BackupCopyRestoreSystemTask implements ExecutableTask
         $path = Cast::toString(Cast::toStringKeyedArray($restored->getValue())['restored_path'] ?? '');
         $scan = $this->launcher->scanFolder(dirname($path));
         if ($scan->isFailureOrNoOp()) {
-            $this->logger->warning('The scan of ' . dirname($path) . ' could not be queued: ' . $scan->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->warning('The scan of ' . LogText::path(dirname($path)) . ' could not be queued: ' . $scan->getMessage(), LogCategory::forClass(self::class));
         }
         $message = 'Restored ' . $path . '.';
 

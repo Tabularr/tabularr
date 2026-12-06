@@ -9,6 +9,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Cache\CachePaths;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\Json;
 
 /**
@@ -76,7 +77,7 @@ final readonly class OnlinePresetListStore
             && (is_dir($directory) || @mkdir($directory, 0o775, true) || is_dir($directory))
             && @file_put_contents($path, $json, LOCK_EX) === strlen($json);
         if (!$isKept) {
-            $this->logger->notice('The list of online presets could not be kept at ' . $path . '.', LogCategory::forClass(self::class));
+            $this->logger->notice('The list of online presets could not be kept at ' . LogText::path($path) . '.', LogCategory::forClass(self::class));
         }
 
         return $isKept;
@@ -103,7 +104,7 @@ final readonly class OnlinePresetListStore
             && (is_dir($directory) || @mkdir($directory, 0o775, true) || is_dir($directory))
             && @file_put_contents($path, $json, LOCK_EX) === strlen($json);
         if (!$isKept) {
-            $this->logger->notice('The wait after a failed read of the online presets could not be kept at ' . $path . '.', LogCategory::forClass(self::class));
+            $this->logger->notice('The wait after a failed read of the online presets could not be kept at ' . LogText::path($path) . '.', LogCategory::forClass(self::class));
         }
     }
 
@@ -137,7 +138,7 @@ final readonly class OnlinePresetListStore
             if ($path === '' || !is_file($path) || @unlink($path) || !is_file($path)) {
                 continue;
             }
-            $this->logger->warning('The kept list of online presets could not be deleted: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->warning('The kept list of online presets could not be deleted: ' . LogText::path($path), LogCategory::forClass(self::class));
             $isGone = false;
         }
 
@@ -172,7 +173,7 @@ final readonly class OnlinePresetListStore
             $json = Json::encodeValue(['read_at' => $readAt, 'build' => $build, 'cards' => $made]);
             $isKept = $json !== null && @file_put_contents($path, $json, LOCK_EX) === strlen($json);
             if (!$isKept) {
-                $this->logger->notice('The cards of the online presets could not be kept at ' . $path . '.', LogCategory::forClass(self::class));
+                $this->logger->notice('The cards of the online presets could not be kept at ' . LogText::path($path) . '.', LogCategory::forClass(self::class));
             }
             if (!is_file($this->path())) {
                 // The list went while this was made, when the setting was turned off.

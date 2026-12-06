@@ -10,6 +10,7 @@ use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\ResultHandler;
@@ -98,7 +99,7 @@ class FixIsStreamable extends AbstractBatchProcessor
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
-        $this->logger->debug('processItem: ' . $taskRunFile->getRealPath(), LogCategory::forClass(self::class));
+        $this->logger->debug('processItem: ' . LogText::path($taskRunFile->getRealPath()), LogCategory::forClass(self::class));
         $originalPath = $taskRunFile->getRealPath();
         if (!$this->shouldSkipFiltering()) {
             $getMediaInfoResult = $this->mediainfoService->getMediaInfo($taskRunFile)

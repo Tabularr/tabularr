@@ -67,7 +67,7 @@ class MeasureFolderSizesSystemTask implements ExecutableTask
 
         $result = $this->directorySizeMeter->run();
         if ($result->isFailure()) {
-            $reporter->emit('failed', 100, 'Could not measure the data folders: ' . ReaderMessage::of($result), null, 'error');
+            $reporter->emit('failed', 100, FailedRunLine::of('Measuring the data folders', 'no folder size was updated', 'Measure Folder Sizes', $result), null, 'error');
             return Result::runtimeFailure(ReaderMessage::of($result))->withCause($result)->withCategory(LogCategory::forClass(self::class));
         }
 

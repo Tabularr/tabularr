@@ -12,6 +12,7 @@ use App\Config\Registry\LibraryRegistry;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -113,7 +114,7 @@ class WorkFolderService
 
         foreach ($createdResult->getValue() as $workFolder) {
             $this->logger->info(
-                'Created the work folder "' . $workFolder->name . '" at ' . self::pathOf($workFolder) . '.',
+                'Created the work folder "' . LogText::name($workFolder->name) . '" at ' . self::pathOf($workFolder) . '.',
                 LogCategory::forClass(self::class),
             );
         }

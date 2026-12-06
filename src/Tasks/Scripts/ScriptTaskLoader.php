@@ -6,6 +6,7 @@ namespace App\Tasks\Scripts;
 
 use App\Core\DataFolder\HandFilledFolder;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -61,11 +62,11 @@ class ScriptTaskLoader
         try {
             $task = $this->taskInstantiator->instantiate($className);
         } catch (\Throwable $error) {
-            return Result::logicFailure('Could not build the task ' . $definition->getLabel() . ': ' . $error->getMessage())
+            return Result::logicFailure('Could not build the task ' . LogText::name($definition->getLabel()) . ': ' . $error->getMessage())
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::successWithObject($task, 'Built the task ' . $definition->getLabel() . '.', LogLevel::Debug)
+        return Result::successWithObject($task, 'Built the task ' . LogText::name($definition->getLabel()) . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -118,7 +119,7 @@ class ScriptTaskLoader
             return $this->refusal($fileName . ' does not declare the class ' . $className . '.');
         }
 
-        return Result::success('Loaded ' . $fileName . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::success('Loaded ' . LogText::name($fileName) . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** @return Result<never> */

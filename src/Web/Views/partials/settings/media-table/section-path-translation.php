@@ -71,9 +71,9 @@ $clientFilesystem = ClientFilesystem::tryFrom($client_filesystem) ?? ClientFiles
             <div id="path-translation-rows">
                 <?php foreach ($client_mounts as $clientPrefix => $serverPath): ?>
                     <div class="path-mapping-row">
-                        <input type="text" class="control" name="server_path[]" value="<?= ViewEscape::escape($serverPath) ?>" aria-label="Server path">
+                        <input type="text" dir="auto" class="control" name="server_path[]" value="<?= ViewEscape::escape($serverPath) ?>" aria-label="Server path">
                         <span class="path-mapping-arrow" aria-hidden="true"><?= Icon::PathMapping->html() ?></span>
-                        <input type="text" class="control" name="client_prefix[]" value="<?= ViewEscape::escape($clientPrefix) ?>" aria-label="Client root">
+                        <input type="text" dir="auto" class="control" name="client_prefix[]" value="<?= ViewEscape::escape($clientPrefix) ?>" aria-label="Client root">
                         <button type="button" class="btn btn--ghost path-mapping-remove" aria-label="Remove mapping"><i class="<?= Icon::RemoveItem->classes() ?>"></i></button>
                     </div>
                 <?php endforeach; ?>

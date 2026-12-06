@@ -12,6 +12,7 @@ use App\Core\Files\WriteRefusal;
 use App\Core\Logging\ConsoleLabel;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ResultHandler;
@@ -284,12 +285,12 @@ class FixSubtitleFiles extends AbstractBatchProcessor
     public function processItem(TaskRunFile $taskRunFile): Result
     {
         $realPath = $taskRunFile->getRealPath();
-        $this->logger->debug('processItem: ' . $realPath, LogChannel::SUBFIXER);
+        $this->logger->debug('processItem: ' . LogText::path($realPath), LogChannel::SUBFIXER);
 
         // This runs before anything touches the file. Every file call of this task suppresses
         // its warning, because the worker and the command line end the process on one.
         if (!is_file(WindowsLongPath::forPhp($realPath))) {
-            return Result::fileNotFoundFailure("The subtitle is not a file\n" . $realPath)->withCategory(LogChannel::SUBFIXER)
+            return Result::fileNotFoundFailure("The subtitle is not a file\n" . LogText::path($realPath))->withCategory(LogChannel::SUBFIXER)
                 ->log($this->resultHandler, __METHOD__);
         }
 
@@ -380,7 +381,7 @@ class FixSubtitleFiles extends AbstractBatchProcessor
             }
 
             if (@file_put_contents(WindowsLongPath::forPhp($tempPath), $srtText) === false) {
-                return Result::fileSystemFailure("Could not write the staged subtitle\n" . $tempPath)
+                return Result::fileSystemFailure("Could not write the staged subtitle\n" . LogText::path($tempPath))
                     ->withCategory(LogChannel::SUBFIXER);
             }
             $keepTemp = true;
@@ -438,7 +439,7 @@ class FixSubtitleFiles extends AbstractBatchProcessor
                 $originalCues = count($subtitleFile->getOriginalLines());
                 if ($cleanResult->isDryRunNoOp() && $cleanedFile !== null
                     && @file_put_contents(WindowsLongPath::forPhp($tempPath), $cleanedFile->getContents()) === false) {
-                    return Result::fileSystemFailure("Could not write the working subtitle\n" . $tempPath);
+                    return Result::fileSystemFailure("Could not write the working subtitle\n" . LogText::path($tempPath));
                 }
             }
         }
@@ -525,7 +526,7 @@ class FixSubtitleFiles extends AbstractBatchProcessor
             : $this->fileTransfer->copy($realPath, $trashFile, TransferOptions::labeled('trash-original-subtitle'))->log($this->resultHandler, __METHOD__);
         if ($archived->isFailure()) {
             return Result::fileSystemFailure(
-                "Could not archive the original subtitle\n" . $trashFile,
+                "Could not archive the original subtitle\n" . LogText::path($trashFile),
             )->withCause($archived)->withCategory(LogChannel::SUBFIXER)->log($this->resultHandler, __METHOD__);
         }
         // This stores the trash-relative path rather than the basename. Per-title
@@ -540,7 +541,7 @@ class FixSubtitleFiles extends AbstractBatchProcessor
             return Result::fileSystemFailure('Could not write the fixed subtitle')->withCause($written);
         }
 
-        $this->logger->info('"' . $trashFile . '"', ConsoleLabel::ORIGINAL_COPY);
+        $this->logger->info('"' . LogText::path($trashFile) . '"', ConsoleLabel::ORIGINAL_COPY);
 
         // The file was rewritten in place, and the orchestrator has to be told. Without
         // this the reconciler sees a `changed` item with no evidence and fails it. See the
@@ -567,7 +568,7 @@ class FixSubtitleFiles extends AbstractBatchProcessor
     private function logReport(array $sections): void
     {
         foreach ($sections as $title => $body) {
-            $this->logger->info($title . ':' . PHP_EOL . trim($body), LogChannel::SUBFIXER);
+            $this->logger->info(LogText::name($title) . ':' . PHP_EOL . trim($body), LogChannel::SUBFIXER);
         }
     }
 }

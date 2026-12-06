@@ -11,6 +11,7 @@ use App\Core\Cache\LruMemoryCache;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
@@ -55,7 +56,7 @@ class ServarrLookupClient extends AbstractServarrClient
 
         if (empty($result) || !isset($result[0]['id'])) {
             $this->logger->info(
-                self::serverName($context) . ' has no ' . $context->getEntityLabel() . ' with '
+                self::serverName($context) . ' has no ' . LogText::name($context->getEntityLabel()) . ' with '
                 . self::idLabel(self::lookupIdType($context, $externalId)) . ' ID ' . $externalId . '.',
             );
             return null;
@@ -77,7 +78,7 @@ class ServarrLookupClient extends AbstractServarrClient
         if ($result === null) {
             return Result::runtimeFailure(sprintf(
                 '%s did not answer the lookup of %s ID %s. The task log has the error.',
-                $context->getConnectionName(),
+                LogText::name($context->getConnectionName()),
                 self::lookupIdType($context, $externalId),
                 $externalId,
             ), LogLevel::Warning);
@@ -87,7 +88,7 @@ class ServarrLookupClient extends AbstractServarrClient
             return Result::noOp(sprintf(
                 '%s has no %s with %s ID %s.',
                 self::serverName($context),
-                $context->getEntityLabel(),
+                LogText::name($context->getEntityLabel()),
                 self::idLabel(self::lookupIdType($context, $externalId)),
                 $externalId,
             ), LogLevel::Info);
@@ -280,8 +281,8 @@ class ServarrLookupClient extends AbstractServarrClient
             $externalId,
             self::lookupIdType($context, $externalId),
             $replacementId,
-            $context->getConnectionName(),
-            $context->getEntityLabel(),
+            LogText::name($context->getConnectionName()),
+            LogText::name($context->getEntityLabel()),
             Cast::toString($replaced[0]['id']),
         ), LogCategory::forClass(self::class));
         return $replaced;

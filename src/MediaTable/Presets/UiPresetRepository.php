@@ -12,6 +12,7 @@ use App\Core\Database\SqliteStatementRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -117,7 +118,7 @@ class UiPresetRepository implements TitleTagReferenceStore
 
         if ($sanitized === []) {
             return Result::invalidArgumentFailure(
-                'Preset "' . $name . '" has no known columns; nothing was saved.',
+                'Preset "' . LogText::name($name) . '" has no known columns; nothing was saved.',
                 LogLevel::Notice,
             )->withCategory(LogCategory::forClass(self::class));
         }
@@ -1164,7 +1165,7 @@ class UiPresetRepository implements TitleTagReferenceStore
 
             if ($saved->isFailure()) {
                 $this->logger->warning(
-                    'Import skipped ' . $type . ' preset "' . $name . '": ' . $saved->getMessage(),
+                    'Import skipped ' . $type . ' preset "' . LogText::name($name) . '": ' . $saved->getMessage(),
                     LogCategory::forClass(self::class),
                 );
                 $skipped[] = self::importLabel($type, $name) . ' was left out. ' . ReaderMessage::of($saved);
@@ -1192,7 +1193,7 @@ class UiPresetRepository implements TitleTagReferenceStore
             }
             if ($notes !== []) {
                 $changes = implode(' ', PresetNote::sentences($notes));
-                $this->logger->warning('Import changed ' . $type . ' preset "' . $name . '": ' . $changes, LogCategory::forClass(self::class));
+                $this->logger->warning('Import changed ' . $type . ' preset "' . LogText::name($name) . '": ' . $changes, LogCategory::forClass(self::class));
                 $skipped[] = self::importLabel($type, $name) . ' was changed. ' . $changes;
             }
 

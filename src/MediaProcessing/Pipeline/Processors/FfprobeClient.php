@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Pipeline\Processors;
 
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandRunner;
@@ -58,7 +59,7 @@ class FfprobeClient
         // goes back to the caller, which validates the content.
         if ($execResult->isFailure() && $output === '') {
             $this->resultHandler->log($execResult, __METHOD__);
-            return Result::commandFailure('ffprobe produced no output for: ' . $path);
+            return Result::commandFailure('ffprobe produced no output for: ' . LogText::path($path));
         }
 
         return Result::successWithString($output, 'showStreams', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -97,13 +98,13 @@ class FfprobeClient
         $this->execCommand->clearOutput();
         if ($execResult->isFailure()) {
             $this->resultHandler->log($execResult, __METHOD__);
-            return Result::commandFailure('ffprobe could not read the chapters of: ' . $path);
+            return Result::commandFailure('ffprobe could not read the chapters of: ' . LogText::path($path));
         }
 
         /** @var array{chapters?: array<int, array<string, mixed>>}|null $decoded */
         $decoded = Json::decodeValue($stdout, $jsonError);
         if (!is_array($decoded) || !is_array($decoded['chapters'] ?? null)) {
-            return Result::invalidJsonFailure('ffprobe returned invalid chapter data for: ' . $path);
+            return Result::invalidJsonFailure('ffprobe returned invalid chapter data for: ' . LogText::path($path));
         }
 
         $chapters = [];
@@ -138,13 +139,13 @@ class FfprobeClient
 
         if ($execResult->isFailure() && $output === '') {
             $this->resultHandler->log($execResult, __METHOD__);
-            return Result::commandFailure('ffprobe (json) produced no output for: ' . $path);
+            return Result::commandFailure('ffprobe (json) produced no output for: ' . LogText::path($path));
         }
 
         /** @var array{streams?: array<int, array<string, mixed>>}|null $decoded */
         $decoded = Json::decodeValue($stdout, $jsonError);
         if (!is_array($decoded) || !isset($decoded['streams']) || !is_array($decoded['streams'])) {
-            return Result::commandFailure('ffprobe returned no audio streams for: ' . $path);
+            return Result::commandFailure('ffprobe returned no audio streams for: ' . LogText::path($path));
         }
 
         return Result::successWithArray(array_values($decoded['streams']), 'audioStreams', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -166,13 +167,13 @@ class FfprobeClient
         $this->execCommand->clearOutput();
         if ($execResult->isFailure()) {
             $this->resultHandler->log($execResult, __METHOD__);
-            return Result::commandFailure('ffprobe could not read the subtitle streams of: ' . $path);
+            return Result::commandFailure('ffprobe could not read the subtitle streams of: ' . LogText::path($path));
         }
 
         /** @var array{streams?: array<int, array<string, mixed>>}|null $decoded */
         $decoded = Json::decodeValue($stdout, $jsonError);
         if (!is_array($decoded) || !is_array($decoded['streams'] ?? null)) {
-            return Result::invalidJsonFailure('ffprobe returned invalid subtitle stream data for: ' . $path);
+            return Result::invalidJsonFailure('ffprobe returned invalid subtitle stream data for: ' . LogText::path($path));
         }
 
         return Result::successWithArray(array_values($decoded['streams']), 'subtitleStreams', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -207,17 +208,17 @@ class FfprobeClient
         $this->execCommand->clearOutput();
         if ($requireSuccessfulExit && $execResult->isFailure()) {
             $this->resultHandler->log($execResult, __METHOD__);
-            return Result::commandFailure('ffprobe could not verify the stream data of ' . $path . ': ' . $execResult->getMessage());
+            return Result::commandFailure('ffprobe could not verify the stream data of ' . LogText::path($path) . ': ' . $execResult->getMessage());
         }
         if ($execResult->isFailure() && $output === '') {
             $this->resultHandler->log($execResult, __METHOD__);
-            return Result::commandFailure('ffprobe produced no stream data for: ' . $path);
+            return Result::commandFailure('ffprobe produced no stream data for: ' . LogText::path($path));
         }
 
         /** @var array{streams?: array<int, array<string, mixed>>, format?: array<string, mixed>}|null $decoded */
         $decoded = Json::decodeValue($stdout, $jsonError);
         if (!is_array($decoded) || !is_array($decoded['streams'] ?? null)) {
-            return Result::invalidJsonFailure('ffprobe returned invalid stream data for: ' . $path);
+            return Result::invalidJsonFailure('ffprobe returned invalid stream data for: ' . LogText::path($path));
         }
         $tags = is_array($decoded['format']['tags'] ?? null) ? $decoded['format']['tags'] : [];
 

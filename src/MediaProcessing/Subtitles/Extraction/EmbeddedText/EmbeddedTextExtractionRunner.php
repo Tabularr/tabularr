@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Subtitles\Extraction\EmbeddedText;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
@@ -44,14 +45,14 @@ final class EmbeddedTextExtractionRunner
     {
         $key = EmbeddedTextKey::fromDirectoryName($directoryName);
         if ($key === null) {
-            $this->logger->error('Not an embedded text entry: ' . $directoryName, LogCategory::forClass(self::class));
+            $this->logger->error('Not an embedded text entry: ' . LogText::name($directoryName), LogCategory::forClass(self::class));
 
             return self::EXIT_USAGE;
         }
 
         $lock = $this->store->tryLock($key);
         if ($lock === null) {
-            $this->logger->debug('Another process holds the lock for ' . $directoryName, LogCategory::forClass(self::class));
+            $this->logger->debug('Another process holds the lock for ' . LogText::name($directoryName), LogCategory::forClass(self::class));
 
             return self::EXIT_OK;
         }
@@ -128,7 +129,7 @@ final class EmbeddedTextExtractionRunner
     /** Records the failure, drops any partial output and publishes the outcome. */
     private function fail(EmbeddedTextKey $key, string $reason): int
     {
-        $this->logger->warning('Embedded text extraction failed for ' . $key->directoryName() . ': ' . $reason, LogCategory::forClass(self::class));
+        $this->logger->warning('Embedded text extraction failed for ' . LogText::name($key->directoryName()) . ': ' . $reason, LogCategory::forClass(self::class));
         $this->store->clearExtractedFiles($key);
         $this->store->recordFailure($key, $reason)->log($this->resultHandler, __METHOD__);
         $this->publisher->publishEvent(MercureTopics::embeddedText($key->mediaFileId), EmbeddedTextExtractedEvent::failed($key->mediaFileId, $reason, $key->directoryName()))

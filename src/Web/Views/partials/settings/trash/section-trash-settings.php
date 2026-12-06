@@ -47,7 +47,7 @@ $trashDirHint = SettingsDefaultHint::of('trash_dir', '', 'Inside each library');
                 <div class="dir-status-wrap">
                     <div class="control-join settings-directory-control" data-directory-control>
                         <div class="control-affix"<?= $trashDirHint->wrapperAttributesHtml ?>>
-                            <input type="text" id="trash-dir" class="control control--mono settings-input-path" name="trash_dir"
+                            <input type="text" dir="auto" id="trash-dir" class="control control--mono settings-input-path" name="trash_dir"
                                    value="<?= ViewEscape::escape($val('trash_dir') ?? '') ?>"<?= $trashDirHint->inputAttributesHtml ?>
                                    hx-post="/settings/validate-directory" hx-trigger="input changed delay:500ms"
                                    hx-params="trash_dir" hx-target="#trash-dir-status">

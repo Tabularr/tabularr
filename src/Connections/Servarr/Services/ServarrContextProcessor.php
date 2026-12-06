@@ -12,6 +12,7 @@ use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Models\ServarrTypeMeta;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Scanner\FolderIdParser;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
@@ -38,7 +39,7 @@ class ServarrContextProcessor
         if ($meta === null) {
             $this->logger->debug(
                 'Unsupported connection type "'
-                . $type . '" for path: ' . $titlePath,
+                . $type . '" for path: ' . LogText::path($titlePath),
                 LogCategory::forClass(self::class),
             );
             return null;

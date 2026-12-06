@@ -7,6 +7,7 @@ namespace App\Library\TitleTags\TagSets;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -98,13 +99,13 @@ final readonly class IncludedTagSets
         $raw = @file_get_contents($path);
         $template = $raw === false ? null : Json::decodeValue($raw, $jsonError);
         if (!is_array($template)) {
-            $this->logger->debug(sprintf('Skipping the included tag set %s, because it is not JSON.', $path), LogCategory::forClass(self::class));
+            $this->logger->debug(sprintf('Skipping the included tag set %s, because it is not JSON.', LogText::path($path)), LogCategory::forClass(self::class));
 
             return null;
         }
         $read = $this->reader->read(Json::encodeValue(self::fileOf($template)) ?? '');
         if ($read->isFailure()) {
-            $this->logger->debug(sprintf('Skipping the included tag set %s. %s', $path, ReaderMessage::of($read)), LogCategory::forClass(self::class));
+            $this->logger->debug(sprintf('Skipping the included tag set %s. %s', LogText::path($path), ReaderMessage::of($read)), LogCategory::forClass(self::class));
 
             return null;
         }

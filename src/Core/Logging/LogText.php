@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Logging;
 
+use App\Core\ScriptTaskApi;
 use App\Core\Utils\InvalidUtf8;
 use App\Core\Utils\RightToLeft;
 
@@ -21,6 +22,7 @@ use App\Core\Utils\RightToLeft;
  * Invariant: a returned line is valid UTF-8 and holds no newline and no control character except a
  * tab and the color sequences {@see \App\Core\Utils\DisplayUtils} writes.
  */
+#[ScriptTaskApi('A line writes a file or folder name through it, so a right-to-left name keeps the words around it in their order.')]
 final class LogText
 {
     /** Starts each line of a message after its first. */

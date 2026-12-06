@@ -9,6 +9,7 @@ use App\Core\Files\DirectoryWriteProbe;
 use App\Core\Files\PrivateDataFile;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\UnicodeLower;
 
@@ -256,8 +257,8 @@ final class SqliteConnectionFactory
             if ($attach === false || $attach->execute() === false) {
                 $logger->error(sprintf(
                     'Failed to re-ATTACH "%s" (%s) after reopening the connection: %s',
-                    $name,
-                    $path,
+                    LogText::name($name),
+                    LogText::path($path),
                     $db->lastErrorMsg(),
                 ), LogCategory::forClass(self::class));
                 continue;
@@ -270,7 +271,7 @@ final class SqliteConnectionFactory
             if ($db->exec('PRAGMA ' . SqlIdentifier::quote($name) . '.synchronous=NORMAL') === false) {
                 $logger->error(sprintf(
                     'PRAGMA synchronous on re-attached "%s" failed: %s',
-                    $name,
+                    LogText::name($name),
                     $db->lastErrorMsg(),
                 ), LogCategory::forClass(self::class));
             }
@@ -334,7 +335,7 @@ final class SqliteConnectionFactory
         $logger->warning(sprintf(
             '%s is not writable by this process (euid=%s): %s. In WAL mode the DB file, '
             . 'its folder, and the -wal/-shm sidecars must all be writable. Check cross-user file ownership.',
-            basename($dbPath),
+            LogText::name(basename($dbPath)),
             $uid,
             implode(', ', $problems),
         ), LogCategory::forClass(self::class));

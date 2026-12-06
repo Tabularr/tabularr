@@ -8,6 +8,7 @@ use App\Connections\Registry\ConnectionPort;
 use App\Connections\Registry\ConnectionPortRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 
 /**
  * Finds the service a keyed media manager port has for the connection that covers a path.
@@ -43,7 +44,7 @@ final readonly class MediaManagerPathRouter
         $context = $this->pathContexts->contextFor($path);
         if ($context === null) {
             if ($operation !== null) {
-                $this->logger->debug(sprintf('Skipping %s for unsupported media path: %s', $operation, $path), LogCategory::forClass(self::class));
+                $this->logger->debug(sprintf('Skipping %s for unsupported media path: %s', $operation, LogText::path($path)), LogCategory::forClass(self::class));
             }
             return null;
         }

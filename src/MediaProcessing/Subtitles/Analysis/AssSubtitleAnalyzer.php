@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Analysis;
 
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\StringUtils;
@@ -140,7 +141,7 @@ class AssSubtitleAnalyzer
 
         foreach ($styles as $styleName => $style) {
             if ($styleName !== 'Default') {
-                $this->logger->verbose('Non-default style name: ' . $styleName);
+                $this->logger->verbose('Non-default style name: ' . LogText::name($styleName));
                 $hasNonDefaultStyles = true;
             }
 
@@ -169,7 +170,7 @@ class AssSubtitleAnalyzer
 
         foreach ($assArray['Events'] as $eventName => $lines) {
             if ($eventName !== 'Dialogue') {
-                return Result::unexpectedValueFailure('Unexpected event name : ' . $eventName);
+                return Result::unexpectedValueFailure('Unexpected event name : ' . LogText::name($eventName));
             }
 
             foreach ($lines as $lineNum => $line) {
@@ -224,7 +225,7 @@ class AssSubtitleAnalyzer
 
         foreach ($assArray['Events'] as $eventName => $lines) {
             if ($eventName !== 'Dialogue') {
-                return Result::unexpectedValueFailure('Unexpected event name : ' . $eventName);
+                return Result::unexpectedValueFailure('Unexpected event name : ' . LogText::name($eventName));
             }
 
             foreach ($lines as $lineNum => $line) {

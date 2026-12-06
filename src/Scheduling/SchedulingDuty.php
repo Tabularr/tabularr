@@ -10,6 +10,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Background\BackgroundDuty;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
@@ -221,7 +222,7 @@ class SchedulingDuty implements BackgroundDuty
         }
         $turnedOff = $this->scheduleRepository->setEnabled($schedule->id, false)->log($this->resultHandler, __METHOD__);
         if ($turnedOff->isSuccess()) {
-            $this->logger->warning(sprintf('The schedule "%s" is turned off. %s', $schedule->scheduleName, $reason), LogCategory::forClass(self::class));
+            $this->logger->warning(sprintf('The schedule "%s" is turned off. %s', LogText::name($schedule->scheduleName), $reason), LogCategory::forClass(self::class));
         }
 
         return true;
@@ -317,7 +318,7 @@ class SchedulingDuty implements BackgroundDuty
 
         $this->logger->verbose(sprintf(
             'Running missed schedule "%s" now (was due %s UTC, held %d min after startup).',
-            $schedule->scheduleName,
+            LogText::name($schedule->scheduleName),
             $schedule->nextDueAt,
             (int) round(SettingsRegistry::SCHEDULE_MISSED_CATCHUP_DELAY_SECONDS / 60),
         ), LogCategory::forClass(self::class));
@@ -335,7 +336,7 @@ class SchedulingDuty implements BackgroundDuty
         $this->scheduleRepository->advanceNextDue($schedule->id, $nextDue)->log($this->resultHandler, __METHOD__);
         $this->logger->verbose(sprintf(
             '"%s" %s. Next run %s UTC.',
-            $schedule->scheduleName,
+            LogText::name($schedule->scheduleName),
             $reason,
             $nextDue,
         ), LogCategory::forClass(self::class));
@@ -377,7 +378,7 @@ class SchedulingDuty implements BackgroundDuty
         $this->scheduleRepository->advanceNextDue($schedule->id, $nextDue, $derived)->log($this->resultHandler, __METHOD__);
         $this->logger->notice(sprintf(
             '"%s" was due %s UTC, farther away than its interval allows, so the clock was set back. Next run %s UTC.',
-            $schedule->scheduleName,
+            LogText::name($schedule->scheduleName),
             $schedule->nextDueAt,
             $nextDue,
         ), LogCategory::forClass(self::class));
@@ -397,7 +398,7 @@ class SchedulingDuty implements BackgroundDuty
 
         $this->logger->verbose(sprintf(
             '"%s" was missed while Tabularr was down (due %s UTC). Holding its catch-up run until %s UTC.',
-            $schedule->scheduleName,
+            LogText::name($schedule->scheduleName),
             $schedule->nextDueAt,
             DbClock::fromTimestamp($releaseTs),
         ), LogCategory::forClass(self::class));
@@ -421,7 +422,7 @@ class SchedulingDuty implements BackgroundDuty
         $removed = $this->removedTasks->reasonFor($schedule);
         if ($removed !== '') {
             $this->scheduleRepository->advanceNextDue($schedule->id, $nextDue, $derivedCadence)->log($this->resultHandler, __METHOD__);
-            $this->logger->debug(sprintf('"%s": %s Next due %s UTC.', $schedule->scheduleName, $removed, $nextDue), LogCategory::forClass(self::class));
+            $this->logger->debug(sprintf('"%s": %s Next due %s UTC.', LogText::name($schedule->scheduleName), $removed, $nextDue), LogCategory::forClass(self::class));
             return;
         }
 
@@ -430,14 +431,14 @@ class SchedulingDuty implements BackgroundDuty
         $optionSkip = $this->unschedulable->optionReason($schedule);
         if ($optionSkip !== '') {
             $this->scheduleRepository->advanceNextDue($schedule->id, $nextDue, $derivedCadence)->log($this->resultHandler, __METHOD__);
-            $this->logger->verbose(sprintf('"%s": %s Next due %s UTC.', $schedule->scheduleName, $optionSkip, $nextDue), LogCategory::forClass(self::class));
+            $this->logger->verbose(sprintf('"%s": %s Next due %s UTC.', LogText::name($schedule->scheduleName), $optionSkip, $nextDue), LogCategory::forClass(self::class));
             return;
         }
 
         $scanSkip = $this->scanSkips->reasonFor($schedule, $now)->log($this->resultHandler, __METHOD__);
         if ($scanSkip->isSuccess() && $scanSkip->getValue() !== '') {
             $this->scheduleRepository->advanceNextDue($schedule->id, $nextDue, $derivedCadence)->log($this->resultHandler, __METHOD__);
-            $this->logger->verbose(sprintf('"%s": %s Next due %s UTC.', $schedule->scheduleName, $scanSkip->getValue(), $nextDue), LogCategory::forClass(self::class));
+            $this->logger->verbose(sprintf('"%s": %s Next due %s UTC.', LogText::name($schedule->scheduleName), $scanSkip->getValue(), $nextDue), LogCategory::forClass(self::class));
             return;
         }
 
@@ -445,7 +446,7 @@ class SchedulingDuty implements BackgroundDuty
         $recentSkip = $this->recentChangesSkips->reasonFor($schedule)->log($this->resultHandler, __METHOD__);
         if ($recentSkip->isSuccess() && $recentSkip->getValue() !== '') {
             $this->scheduleRepository->advanceNextDue($schedule->id, $nextDue, $derivedCadence)->log($this->resultHandler, __METHOD__);
-            $this->logger->debug(sprintf('"%s": %s Next due %s UTC.', $schedule->scheduleName, $recentSkip->getValue(), $nextDue), LogCategory::forClass(self::class));
+            $this->logger->debug(sprintf('"%s": %s Next due %s UTC.', LogText::name($schedule->scheduleName), $recentSkip->getValue(), $nextDue), LogCategory::forClass(self::class));
             return;
         }
 
@@ -454,7 +455,7 @@ class SchedulingDuty implements BackgroundDuty
         $detailedSkip = $this->detailedMediaInfoSkips->reasonFor($schedule)->log($this->resultHandler, __METHOD__);
         if ($detailedSkip->isSuccess() && $detailedSkip->getValue() !== '') {
             $this->scheduleRepository->advanceNextDue($schedule->id, $nextDue, $derivedCadence)->log($this->resultHandler, __METHOD__);
-            $this->logger->debug(sprintf('"%s": %s Next due %s UTC.', $schedule->scheduleName, $detailedSkip->getValue(), $nextDue), LogCategory::forClass(self::class));
+            $this->logger->debug(sprintf('"%s": %s Next due %s UTC.', LogText::name($schedule->scheduleName), $detailedSkip->getValue(), $nextDue), LogCategory::forClass(self::class));
             return;
         }
 
@@ -463,14 +464,14 @@ class SchedulingDuty implements BackgroundDuty
         $skipped = $this->tagSyncSkips->reasonFor($schedule)->log($this->resultHandler, __METHOD__);
         if ($skipped->isSuccess() && $skipped->getValue() !== '') {
             $this->scheduleRepository->advanceNextDue($schedule->id, $nextDue, $derivedCadence)->log($this->resultHandler, __METHOD__);
-            $this->logger->debug(sprintf('"%s": %s Next due %s UTC.', $schedule->scheduleName, $skipped->getValue(), $nextDue), LogCategory::forClass(self::class));
+            $this->logger->debug(sprintf('"%s": %s Next due %s UTC.', LogText::name($schedule->scheduleName), $skipped->getValue(), $nextDue), LogCategory::forClass(self::class));
             return;
         }
 
         if ($this->isPreviousRunActive($schedule)) {
             $this->logger->debug(sprintf(
                 'Skipping "%s" — previous run job #%d still active. Advancing next due.',
-                $schedule->scheduleName,
+                LogText::name($schedule->scheduleName),
                 $schedule->lastJobId ?? 0,
             ), LogCategory::forClass(self::class));
             $this->scheduleRepository->advanceNextDue($schedule->id, $nextDue, $derivedCadence)->log($this->resultHandler, __METHOD__);
@@ -486,7 +487,7 @@ class SchedulingDuty implements BackgroundDuty
         if (!$claim->getValue()) {
             $this->logger->debug(sprintf(
                 '"%s" was due %s UTC, and another runner has already fired or moved it.',
-                $schedule->scheduleName,
+                LogText::name($schedule->scheduleName),
                 $schedule->nextDueAt,
             ), LogCategory::forClass(self::class));
             return;
@@ -509,7 +510,7 @@ class SchedulingDuty implements BackgroundDuty
         }
 
         $this->scheduleRepository->markFired($schedule->id, $nextDue, $jobId, $derivedCadence)->log($this->resultHandler, __METHOD__);
-        $this->logger->debug(sprintf('Fired "%s" → job #%d (next due %s UTC).', $schedule->scheduleName, $jobId, $nextDue), LogCategory::forClass(self::class));
+        $this->logger->debug(sprintf('Fired "%s" → job #%d (next due %s UTC).', LogText::name($schedule->scheduleName), $jobId, $nextDue), LogCategory::forClass(self::class));
     }
 
     /** Whether the schedule's most recent job is still queued, starting, running or canceling. */

@@ -13,6 +13,7 @@ use App\Connections\Registry\ConnectionRole;
 use App\Core\Http\TransferFailure;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationWords;
@@ -199,14 +200,14 @@ class RecentChangesSync
             null,
         );
         if (is_string($read)) {
-            $this->logger->notice('A scan read no recent change of ' . $connection->name . ': ' . $read, LogCategory::forClass(self::class));
+            $this->logger->notice('A scan read no recent change of ' . LogText::name($connection->name) . ': ' . $read, LogCategory::forClass(self::class));
 
             return $nothing;
         }
         if ($read->savedAgain !== null) {
             $this->logger->verbose(sprintf(
                 '%s saved %s of the %s items it holds again, so the scan reads none of its changes and leaves them to Get Recent Changes from Managers and Servers.',
-                $connection->name,
+                LogText::name($connection->name),
                 CountFormatter::format($read->savedAgain->saved),
                 CountFormatter::format($read->savedAgain->held),
             ), LogCategory::forClass(self::class));
@@ -222,7 +223,7 @@ class RecentChangesSync
         if ($leftOut > 0) {
             $this->logger->verbose(sprintf(
                 'The recent changes of %s name %s outside the scanned folders, so this scan reads none of %s and keeps the saved position of the changes, and Get Recent Changes from Managers and Servers reads them.',
-                $connection->name,
+                LogText::name($connection->name),
                 CountFormatter::withNoun($leftOut, 'title', 'titles'),
                 $leftOut === 1 ? 'it' : 'them',
             ), LogCategory::forClass(self::class));
@@ -240,7 +241,7 @@ class RecentChangesSync
             $this->logger->verbose(sprintf(
                 'A scan read %s of %s%s: %s to read in the scan, and %s queued for a scan of its own.',
                 CountFormatter::withNoun($read->changes, 'recent change', 'recent changes'),
-                $connection->name,
+                LogText::name($connection->name),
                 $upToPresent ? ' up to the present' : ', a part of them',
                 CountFormatter::withNoun(count($read->readTitles), 'title', 'titles'),
                 CountFormatter::withNoun($outcome->scannedFolders, 'folder', 'folders'),
@@ -501,7 +502,7 @@ class RecentChangesSync
         }
         $cursor = $found->getValue();
         if ($cursor === null) {
-            $this->logger->verbose('Recent changes of ' . $connection->name . ' are read from an hour ago on.', LogCategory::forClass(self::class));
+            $this->logger->verbose('Recent changes of ' . LogText::name($connection->name) . ' are read from an hour ago on.', LogCategory::forClass(self::class));
 
             return new RecentChangeRead($connection, new ConnectionChangeCursor($now - SettingsRegistry::RECENT_CHANGES_FIRST_READ_LOOKBACK_SECONDS), asked: false);
         }
@@ -540,7 +541,7 @@ class RecentChangesSync
         $is = $answer->state[ConnectionChangeFeed::SERVER_STATE] ?? '';
         if ($was !== '' && $is !== '' && $was !== $is) {
             // Its changes were stamped by another server's clock, and their keys are that server's.
-            $this->logger->notice($connection->name . ' answers as another server than its last read, so its recent changes are read from an hour ago on.', LogCategory::forClass(self::class));
+            $this->logger->notice(LogText::name($connection->name) . ' answers as another server than its last read, so its recent changes are read from an hour ago on.', LogCategory::forClass(self::class));
 
             return new RecentChangeRead($connection, new ConnectionChangeCursor($now - SettingsRegistry::RECENT_CHANGES_FIRST_READ_LOOKBACK_SECONDS, [], [ConnectionChangeFeed::SERVER_STATE => $is]), asked: false);
         }
@@ -567,7 +568,7 @@ class RecentChangesSync
             $savedAgain = new SavedLibraries($answer->savedAgain->saved, $answer->savedAgain->held, $held);
             $this->logger->verbose(sprintf(
                 '%s saved %s of the %s items it holds again, in its libraries %s, so those Tabularr holds are read once rather than each change.',
-                $connection->name,
+                LogText::name($connection->name),
                 CountFormatter::format($answer->savedAgain->saved),
                 CountFormatter::format($answer->savedAgain->held),
                 ListWords::joined(array_map(strval(...), array_keys($answer->savedAgain->folders))),
@@ -580,7 +581,7 @@ class RecentChangesSync
         $seen = array_fill_keys($cursor->seen, true) + $cursor->taken;
         $fresh = array_values(array_filter($answer->changes, static fn(ConnectionChange $change): bool => !array_key_exists($change->key, $seen)));
         if ($fresh === [] && $answer->state === $cursor->state && $answer->complete) {
-            $this->logger->debug($connection->name . ' reported no change.', LogCategory::forClass(self::class));
+            $this->logger->debug(LogText::name($connection->name) . ' reported no change.', LogCategory::forClass(self::class));
 
             // A read that ran out of time before this one is saved without its count, so a later
             // one starts a new row.
@@ -597,7 +598,7 @@ class RecentChangesSync
         if ($fresh !== []) {
             $this->logger->verbose(sprintf(
                 '%s reported %s: %s to read, %s to scan.',
-                $connection->name,
+                LogText::name($connection->name),
                 CountFormatter::withNoun(count($fresh), 'change', 'changes'),
                 CountFormatter::withNoun(count($readTitles), 'title', 'titles'),
                 CountFormatter::withNoun(count($scanTitles), 'folder', 'folders'),
@@ -636,7 +637,7 @@ class RecentChangesSync
             ->log($this->resultHandler, __METHOD__);
         $this->logger->notice(sprintf(
             'The recent changes of %s took longer than %s to arrive in %d runs in a row, so they are read from an hour ago on.',
-            $connection->name,
+            LogText::name($connection->name),
             $limit,
             $count,
         ), LogCategory::forClass(self::class));

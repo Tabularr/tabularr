@@ -16,6 +16,7 @@ declare(strict_types=1);
  * command that starts PHP, runs the command with this console, and exits with its code. `tools/preview-server-core.php` holds the rules.
  */
 
+use App\Core\Lifecycle\ServerProcessMemo;
 use App\Core\Platform\HostPlatform;
 
 require_once __DIR__ . '/../vendor/autoload.php';
@@ -78,7 +79,13 @@ if ($privateConfig !== null) {
     file_put_contents($dataRoot . '/config.json', json_encode($privateConfig, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 }
 
-$env = [...getenv(), ...PreviewServer::environment($asked), 'TABULARR_DATA_DIR' => $dataRoot];
+// The server's start names its memo file, so a later server given the same process ID reads none of its answers.
+$env = [
+    ...getenv(),
+    ...PreviewServer::environment($asked),
+    'TABULARR_DATA_DIR' => $dataRoot,
+    ServerProcessMemo::STARTED_ENV => ServerProcessMemo::startStamp(microtime(true)),
+];
 fwrite(STDERR, "preview-server: TABULARR_DATA_DIR={$dataRoot}\n");
 fwrite(STDERR, 'preview-server: ' . PreviewServer::summary($asked) . "\n");
 

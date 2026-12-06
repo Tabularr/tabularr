@@ -245,20 +245,6 @@
     outline-offset: 2px;
 }
 
-.ttag-nav-heading--action {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-block: var(--space-5) 0;
-}
-
-/* New Group is a plain + like the list's icons, and its glyph ends where the counts below it end.
-   The glyph is 0.875em wide and centered in the square button, and its bar stops 1/32 em short of
-   its right side, so the box is pulled past the heading's edge by the rest of the room. */
-.ttag-nav-add {
-    margin-inline-end: calc((var(--ctl-height-xs) - 0.875em) / -2 - 1em / 32);
-}
-
 .ttag-editor-appearance-choice[inert] {
     opacity: .45;
 }

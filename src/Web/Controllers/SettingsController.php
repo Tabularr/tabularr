@@ -17,6 +17,7 @@ use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\MissingApiKeyText;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\Logger;
+use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DateFormatterFactory;
@@ -542,7 +543,7 @@ class SettingsController
         // API error responses.
         $this->logger->notice(
             'Developer surface requested while development_mode is off path='
-            . $request->getPath(),
+            . LogText::path($request->getPath()),
             LogCategory::forClass(self::class),
         );
 

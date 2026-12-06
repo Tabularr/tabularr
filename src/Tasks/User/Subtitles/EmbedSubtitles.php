@@ -11,6 +11,7 @@ use App\Core\Files\ProducedFile;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
@@ -360,7 +361,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         foreach ($this->sidecarScanner->orderSrtLast($found) as $sidecar) {
             if ($sourceExtension === 'mp4' && !$convertToMkv
                 && !in_array($sidecar['extension'], self::TEXT_SUBTITLE_EXTS, true)) {
-                $this->logger->info('Not embedded in MP4 because this subtitle format is not text: ' . basename($sidecar['path']), LogCategory::forClass(self::class));
+                $this->logger->info('Not embedded in MP4 because this subtitle format is not text: ' . LogText::name(basename($sidecar['path'])), LogCategory::forClass(self::class));
                 continue;
             }
             if ($planned === null && $sidecar['language'] === '') {
@@ -374,7 +375,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
             }
             $companion = $sidecar['extension'] === 'idx' ? $this->vobSubCompanion($sidecar['path']) : '';
             if ($companion === null) {
-                $this->logger->info('Not embedded, because a VobSub index needs its .sub beside it: ' . basename($sidecar['path']), LogCategory::forClass(self::class));
+                $this->logger->info('Not embedded, because a VobSub index needs its .sub beside it: ' . LogText::name(basename($sidecar['path'])), LogCategory::forClass(self::class));
                 continue;
             }
             $sidecars[] = $sidecar + ['companion' => $companion];
@@ -454,7 +455,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
             if ($sidecar['language'] !== '') {
                 $track->setLanguage($sidecar['language']);
             } elseif (!isset($sidecar['languageResolution'])) {
-                $this->logger->verbose('No language in the name of ' . basename($sidecar['path']) . ', so it embeds as undetermined.', LogCategory::forClass(self::class));
+                $this->logger->verbose('No language in the name of ' . LogText::name(basename($sidecar['path'])) . ', so it embeds as undetermined.', LogCategory::forClass(self::class));
             }
             $track->setForced($sidecar['forced']);
             $track->setHearingImpaired($sidecar['hearing']);
@@ -519,7 +520,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         }
         $outcomeBuilder->report($this->embeddedReport($sidecars, $carried, $convertToMkv, false));
 
-        $this->logger->info('Embedded ' . CountFormatter::withNoun(count($sidecars), 'subtitle file', 'subtitle files') . ' into ' . basename($installedPath), LogCategory::forClass(self::class));
+        $this->logger->info('Embedded ' . CountFormatter::withNoun(count($sidecars), 'subtitle file', 'subtitle files') . ' into ' . LogText::name(basename($installedPath)), LogCategory::forClass(self::class));
 
         return Result::successWithObject($outcomeBuilder->build());
     }
@@ -693,7 +694,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         $language = strtolower($iso2);
         $detail = $this->languageUtils->displayName($language) . ', detected from the text'
             . self::confidence($detection->confidence);
-        $this->logger->verbose(basename($path) . ': ' . $detail . '.', LogCategory::forClass(self::class));
+        $this->logger->verbose(LogText::name(basename($path)) . ': ' . $detail . '.', LogCategory::forClass(self::class));
 
         return [$language, $detail];
     }
@@ -706,7 +707,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
     private function undeterminedLanguage(string $path, string $reason, ?float $confidence): array
     {
         $detail = 'Undetermined, ' . $reason . ($confidence === null ? '' : self::confidence($confidence));
-        $this->logger->verbose(basename($path) . ': ' . $detail . '.', LogCategory::forClass(self::class));
+        $this->logger->verbose(LogText::name(basename($path)) . ': ' . $detail . '.', LogCategory::forClass(self::class));
 
         return ['', $detail];
     }
@@ -758,7 +759,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
 
         $tempPath = $this->tempPathProvider->getProcessTempDir() . DIRECTORY_SEPARATOR . basename($sidecarPath);
         if (@file_put_contents(WindowsLongPath::forPhp($tempPath), $subtitleFile->getContents()) === false) {
-            $this->logger->warning('Could not write UTF-8 temp for sidecar: ' . $sidecarPath, LogCategory::forClass(self::class));
+            $this->logger->warning('Could not write UTF-8 temp for sidecar: ' . LogText::path($sidecarPath), LogCategory::forClass(self::class));
             return $sidecarPath;
         }
 
@@ -771,7 +772,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
             )->log($this->resultHandler, __METHOD__);
         }
 
-        $this->logger->debug('Prepared sidecar (utf8' . ($cleanText ? '+clean' : '') . '): ' . basename($sidecarPath), LogCategory::forClass(self::class));
+        $this->logger->debug('Prepared sidecar (utf8' . ($cleanText ? '+clean' : '') . '): ' . LogText::name(basename($sidecarPath)), LogCategory::forClass(self::class));
         return $tempPath;
     }
 
@@ -903,7 +904,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         if ($trashFileResult->isFailure()) {
             // The cleanup is best-effort. With the trash unavailable the consumed sidecar
             // stays in place next to the video, and the line carries the reason.
-            $this->logger->warning('The trash is unavailable, so the consumed sidecar stays in place: ' . $path
+            $this->logger->warning('The trash is unavailable, so the consumed sidecar stays in place: ' . LogText::path($path)
                 . '. ' . $trashFileResult->getMessage(), LogCategory::forClass(self::class));
             return false;
         }
@@ -911,14 +912,14 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         $trashDir = dirname($trashFile);
         $folder = $this->fileTransfer->createDirectory($trashDir)->log($this->resultHandler, __METHOD__);
         if ($folder->isFailure()) {
-            $this->logger->warning('Could not create trash dir for consumed sidecar: ' . $trashDir, LogCategory::forClass(self::class));
+            $this->logger->warning('Could not create trash dir for consumed sidecar: ' . LogText::path($trashDir), LogCategory::forClass(self::class));
             return false;
         }
         $trashed = $this->fileTransfer->move($path, $trashFile, TransferOptions::labeled('trash-consumed-sidecar'))
             ->log($this->resultHandler, __METHOD__);
         if ($trashed->isFailure()) {
             $this->logger->warning(
-                'Could not trash consumed sidecar: ' . $path . ' - ' . $trashed->getMessage(),
+                'Could not trash consumed sidecar: ' . LogText::path($path) . ' - ' . $trashed->getMessage(),
                 LogCategory::forClass(self::class),
             );
             return false;

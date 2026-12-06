@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Subtitles\Embedding;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
@@ -66,7 +67,7 @@ class EmbeddedTrackRewriter
         $format = ContainerFormat::fromExtension($video->getExtension());
         if ($format === null) {
             return Result::invalidArgumentFailure(
-                'Subtitle tracks can be rewritten only inside MKV, MP4, M4V, and MOV files: ' . $sourcePath,
+                'Subtitle tracks can be rewritten only inside MKV, MP4, M4V, and MOV files: ' . LogText::path($sourcePath),
                 LogLevel::Error,
             )->withCategory(LogCategory::forClass(self::class));
         }
@@ -79,7 +80,7 @@ class EmbeddedTrackRewriter
 
         $refusal = $this->refusal($layout);
         if ($refusal !== null) {
-            return Result::invalidArgumentFailure($refusal . ': ' . $sourcePath, LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure($refusal . ': ' . LogText::path($sourcePath), LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
         }
 
         $planResult = PlannedTrack::forLayout($layout, $rewrites)->log($this->resultHandler, __METHOD__);
@@ -89,7 +90,7 @@ class EmbeddedTrackRewriter
         $plan = $planResult->getValue();
         $changed = array_filter($plan, static fn(PlannedTrack $track): bool => $track->isChanged());
         if ($changed === []) {
-            return Result::noOp('No subtitle track changes: ' . $sourcePath);
+            return Result::noOp('No subtitle track changes: ' . LogText::path($sourcePath));
         }
         foreach ($changed as $track) {
             $missing = $this->missingContent($track);
@@ -149,7 +150,7 @@ class EmbeddedTrackRewriter
         }
         $contentPath = (string) $track->contentPath;
         if (!is_file(WindowsLongPath::forPhp($contentPath))) {
-            return Result::fileNotFoundFailure('Subtitle file does not exist: ' . $contentPath);
+            return Result::fileNotFoundFailure('Subtitle file does not exist: ' . LogText::path($contentPath));
         }
         if (strtolower(pathinfo($contentPath, PATHINFO_EXTENSION)) === 'srt') {
             // mkvmerge and ffmpeg both refuse an empty SRT file, and a track cleaned of every
@@ -196,7 +197,7 @@ class EmbeddedTrackRewriter
 
         foreach ($trackFiles as $trackFile) {
             if (is_file(WindowsLongPath::forPhp($trackFile)) && !@unlink(WindowsLongPath::forPhp($trackFile))) {
-                $this->logger->warning('Could not remove a track file: ' . $trackFile, LogCategory::forClass(self::class));
+                $this->logger->warning('Could not remove a track file: ' . LogText::path($trackFile), LogCategory::forClass(self::class));
             }
         }
 
@@ -252,7 +253,7 @@ class EmbeddedTrackRewriter
     private function prove(ContainerLayout $source, array $plan, string $outputPath, ContainerFormat $format): Result
     {
         if (!is_file(WindowsLongPath::forPhp($outputPath))) {
-            return Result::fileSystemFailure('The rewritten file was not written: ' . $outputPath);
+            return Result::fileSystemFailure('The rewritten file was not written: ' . LogText::path($outputPath));
         }
         $outputLayout = $this->layoutReader->read($outputPath, $format)->log($this->resultHandler, __METHOD__);
         if ($outputLayout->isFailure()) {
@@ -265,7 +266,7 @@ class EmbeddedTrackRewriter
     private function discard(string $outputPath): void
     {
         if (is_file(WindowsLongPath::forPhp($outputPath)) && !@unlink(WindowsLongPath::forPhp($outputPath))) {
-            $this->logger->warning('Could not remove a failed rewrite output: ' . $outputPath, LogCategory::forClass(self::class));
+            $this->logger->warning('Could not remove a failed rewrite output: ' . LogText::path($outputPath), LogCategory::forClass(self::class));
         }
         $this->outputTempPaths->release($outputPath);
     }

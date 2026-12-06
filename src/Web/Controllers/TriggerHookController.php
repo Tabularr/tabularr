@@ -14,6 +14,7 @@ use App\Core\Events\EventType;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -197,7 +198,7 @@ final class TriggerHookController
         $id = $trigger->id;
 
         if ($trigger->tokenId !== $token->id) {
-            $this->logger->notice('A hook refused trigger id=' . $id . ' for token "' . $token->label . '"', LogCategory::forClass(self::class));
+            $this->logger->notice('A hook refused trigger id=' . $id . ' for token "' . LogText::name($token->label) . '"', LogCategory::forClass(self::class));
             $this->reject($trigger, null, 0, 'the request carried another token');
             $this->countRefusal($id, TriggerRefusalCause::OtherToken);
             return V1Responder::problem($request, new Problem(ErrorCode::Forbidden, 'This token cannot fire this trigger.'));
@@ -219,7 +220,7 @@ final class TriggerHookController
         $offReason = TriggerTaskRefusal::forTask($this->taskRegistry, $trigger->taskKey);
         if ($offReason !== '') {
             $this->triggerRepository->setEnabled($trigger->id, false)->log($this->resultHandler, __METHOD__);
-            $this->logger->warning('Trigger "' . $trigger->name . '" was turned off. ' . $offReason, LogCategory::forClass(self::class));
+            $this->logger->warning('Trigger "' . LogText::name($trigger->name) . '" was turned off. ' . $offReason, LogCategory::forClass(self::class));
             $this->recordReceipt($trigger, TriggerOutcome::Ignored, null, 0, $offReason);
             return V1Responder::data($request, ['ignored' => true, 'reason' => $offReason]);
         }
@@ -319,7 +320,7 @@ final class TriggerHookController
         }
         $fired = array_values(array_filter($all->getValue(), static fn(Trigger $trigger): bool => $trigger->tokenId === $token->id));
         if ($fired === []) {
-            $this->logger->notice('The hook test found no trigger for token "' . $token->label . '"', LogCategory::forClass(self::class));
+            $this->logger->notice('The hook test found no trigger for token "' . LogText::name($token->label) . '"', LogCategory::forClass(self::class));
             $this->eventRecorder->record(EventType::WebhookRejected, sprintf('Incoming webhook test rejected because the token "%s" fires no trigger.', $token->label));
             return V1Responder::problem($request, new Problem(ErrorCode::NotFound, 'This token fires no trigger.'));
         }
@@ -478,7 +479,7 @@ final class TriggerHookController
 
         $event = $call->action !== '' ? $call->action : null;
         if ($call->isDeletion()) {
-            $this->logger->verbose('A Bazarr hook ignored a deleted subtitle in ' . $path, LogCategory::forClass(self::class));
+            $this->logger->verbose('A Bazarr hook ignored a deleted subtitle in ' . LogText::path($path), LogCategory::forClass(self::class));
             $this->recordReceipt($trigger, TriggerOutcome::Ignored, $event, 0, 'Bazarr deleted a subtitle, which starts no task.');
             return V1Responder::data($request, ['ignored' => true, 'reason' => 'Bazarr reported a deleted subtitle.']);
         }
@@ -516,7 +517,7 @@ final class TriggerHookController
 
                 return $this->launchResponse($request, $trigger, $event, 1, $result, 200);
             }
-            $this->logger->notice('A Bazarr hook found no file at ' . $file . ', so the task runs on its folder after the settle wait', LogCategory::forClass(self::class));
+            $this->logger->notice('A Bazarr hook found no file at ' . LogText::path($file) . ', so the task runs on its folder after the settle wait', LogCategory::forClass(self::class));
         }
 
         $paths = $this->callerPathTranslator->toServer([$path], $token);
@@ -703,7 +704,7 @@ final class TriggerHookController
             ], SettingsRegistry::MEDIA_MANAGER_RELINK_SETTLE_SECONDS);
             $this->logLaunch($result);
             if ($result->isFailure()) {
-                $this->logger->notice('A hook could not queue the rescan of ' . $title . ': ' . $result->getMessage(), LogCategory::forClass(self::class));
+                $this->logger->notice('A hook could not queue the rescan of ' . LogText::name($title) . ': ' . $result->getMessage(), LogCategory::forClass(self::class));
                 $this->reject($trigger, $event, count($missing), 'the rescan of a title it reported missing could not be queued', ReaderMessage::of($result));
                 return V1Responder::problem($request, new Problem(ErrorCode::TaskLaunchFailed, ReaderMessage::of($result)));
             }
@@ -712,7 +713,7 @@ final class TriggerHookController
             $jobIds[] = $jobId;
             // Verbose, because a title's reports arrive one per file and all extend one job,
             // which the task list shows.
-            $this->logger->verbose(ConnectionTypeCatalog::label($arr) . ' reported a file of ' . $title . ' missing while it is on disk, so a rescan is queued.', LogCategory::forClass(self::class));
+            $this->logger->verbose(ConnectionTypeCatalog::label($arr) . ' reported a file of ' . LogText::name($title) . ' missing while it is on disk, so a rescan is queued.', LogCategory::forClass(self::class));
         }
         $this->recordReceipt($trigger, TriggerOutcome::Queued, $event, count($missing), null, $jobIds[0]);
 

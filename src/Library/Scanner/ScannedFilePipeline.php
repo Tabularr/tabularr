@@ -15,6 +15,7 @@ use App\Core\Files\FolderListing;
 use App\Core\Files\OrphanedOutputTempSweeper;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -603,7 +604,7 @@ class ScannedFilePipeline
             $this->logger->notice(sprintf(
                 '%s could not be read: %s',
                 CountFormatter::withNoun(count($paths), 'folder', 'folders'),
-                implode(', ', $paths),
+                implode(', ', array_map(LogText::path(...), $paths)),
             ), LogChannel::LIBRARY_SCAN);
             if ($collidedDirectories !== []) {
                 $pairs = [];
@@ -924,7 +925,7 @@ class ScannedFilePipeline
             case FileClass::Unanswered:
                 // The classifier logged the failed read. The file was counted as seen above, so
                 // its row is not marked missing, and the next scan classifies it again.
-                $this->logger->verbose('Left as it is, because the database did not answer about it: ' . $filePath, LogChannel::LIBRARY_SCAN);
+                $this->logger->verbose('Left as it is, because the database did not answer about it: ' . LogText::path($filePath), LogChannel::LIBRARY_SCAN);
                 return;
 
             case FileClass::FastPath:
@@ -935,16 +936,16 @@ class ScannedFilePipeline
                         $this->reparseAbsoluteNumbers($filePath, $mediaFileId);
                     }
                 }
-                $this->logger->debug('Fast path hit (unchanged): ' . basename($filePath), LogChannel::LIBRARY_SCAN);
+                $this->logger->debug('Fast path hit (unchanged): ' . LogText::name(basename($filePath)), LogChannel::LIBRARY_SCAN);
                 return;
 
             case FileClass::Restored:
                 \assert($classification->restoredId !== null);
                 $this->writeNewFiles($state);
                 $state->incrementSlowPathChecks();
-                $this->logger->verbose('Slow path for: ' . $filePath, LogChannel::LIBRARY_SCAN);
+                $this->logger->verbose('Slow path for: ' . LogText::path($filePath), LogChannel::LIBRARY_SCAN);
                 $restoredId = $classification->restoredId;
-                $this->logger->info('File restored from deleted state: ' . $filePath, LogChannel::LIBRARY_SCAN);
+                $this->logger->info('File restored from deleted state: ' . LogText::path($filePath), LogChannel::LIBRARY_SCAN);
 
                 $restoredTitlePath = $this->scanTitlePathCache->resolve($filePath);
                 $this->openMediaServerFill($filePath, $state);
@@ -970,7 +971,7 @@ class ScannedFilePipeline
 
         // The slow path, for a renamed, moved, relinked, changed or new file.
         $state->incrementSlowPathChecks();
-        $this->logger->verbose('Slow path for: ' . $filePath, LogChannel::LIBRARY_SCAN);
+        $this->logger->verbose('Slow path for: ' . LogText::path($filePath), LogChannel::LIBRARY_SCAN);
 
         \assert($classification->scannedFile !== null);
         // A rename, move, relink, or change can name a title or an item a pending new file
@@ -1268,7 +1269,7 @@ class ScannedFilePipeline
             }
             $titlePath = $this->scanTitlePathCache->resolve($path);
             $state->noteGoneFolder($titlePath !== '' ? $titlePath : $folder);
-            $this->logger->info($path . ' was replaced or removed after the walk listed it.', LogChannel::LIBRARY_SCAN);
+            $this->logger->info(LogText::path($path) . ' was replaced or removed after the walk listed it.', LogChannel::LIBRARY_SCAN);
         }
         $state->stats()->countUnreadableAsGone($gone, $unindexed);
 
@@ -1305,7 +1306,7 @@ class ScannedFilePipeline
 
         $this->logger->log(
             $isNews ? LogLevel::Warning : LogLevel::Info,
-            'Cannot read file stats, skipping: ' . $filePath . ($reason === '' ? '' : ': ' . $reason),
+            'Cannot read file stats, skipping: ' . LogText::path($filePath) . ($reason === '' ? '' : ': ' . $reason),
             LogChannel::LIBRARY_SCAN,
         );
     }
@@ -1396,7 +1397,7 @@ class ScannedFilePipeline
     {
         $this->logger->warning(
             'No configured library owns this path, so it has no title to belong to: '
-            . $consequence . ': ' . $filePath,
+            . $consequence . ': ' . LogText::path($filePath),
             LogChannel::LIBRARY_SCAN,
         );
         $state->incrementUnownedFiles();
@@ -1421,7 +1422,7 @@ class ScannedFilePipeline
         $entries = $this->mediaKindEntryParsers->parse($mediaKind, $scanned->filePath);
 
         if ($mediaKind === null) {
-            $this->logger->debug('Unknown media type for file, storing as unknown: ' . $scanned->filePath, LogChannel::LIBRARY_SCAN);
+            $this->logger->debug('Unknown media type for file, storing as unknown: ' . LogText::path($scanned->filePath), LogChannel::LIBRARY_SCAN);
         }
 
         return $scanned->withParsedMetadata(
@@ -1498,8 +1499,8 @@ class ScannedFilePipeline
             $this->logger->info(sprintf(
                 'Indexed %s as a new file, though it matches the indexed %s, because the storage holding that file lists nothing.'
                 . ' The indexed file is kept until its storage is back.',
-                $newPath,
-                $oldPath,
+                LogText::path($newPath),
+                LogText::path($oldPath),
             ), LogChannel::LIBRARY_SCAN);
         }
 
@@ -1524,8 +1525,8 @@ class ScannedFilePipeline
         $this->logger->verbose(sprintf(
             'File %s detected: "%s" → "%s"',
             $reason,
-            basename($matchedLive['file_path']),
-            basename($scanned->filePath),
+            LogText::name(basename($matchedLive['file_path'])),
+            LogText::name(basename($scanned->filePath)),
         ), LogChannel::LIBRARY_SCAN);
 
         $superseded = $this->supersedeLiveRow($scanned, $matchedLive, $reason, true, $state);
@@ -1563,10 +1564,10 @@ class ScannedFilePipeline
         }
 
         if ($reason === DeleteReason::RENAMED) {
-            $this->logger->info('Renamed file added: ' . $scanned->filePath, LogChannel::LIBRARY_SCAN);
+            $this->logger->info('Renamed file added: ' . LogText::path($scanned->filePath), LogChannel::LIBRARY_SCAN);
             $state->incrementRenamed();
         } else {
-            $this->logger->info('Moved file added: ' . $scanned->filePath, LogChannel::LIBRARY_SCAN);
+            $this->logger->info('Moved file added: ' . LogText::path($scanned->filePath), LogChannel::LIBRARY_SCAN);
             $state->incrementMoved();
         }
     }
@@ -1590,7 +1591,7 @@ class ScannedFilePipeline
 
         $this->logger->debug(sprintf(
             'Relinking file to corrected title_path: %s (id=%d)',
-            basename($scanned->filePath),
+            LogText::name(basename($scanned->filePath)),
             $oldMediaFileId,
         ), LogChannel::LIBRARY_SCAN);
 
@@ -1668,7 +1669,7 @@ class ScannedFilePipeline
         $state->incrementRelinked();
         $state->noteRelinkedFromItem($read->getValue()->mediaItemId ?? 0);
         $this->rowUpdatePublisher->publishFileUpdated($mediaFileId);
-        $this->logger->verbose('No title holds the new title path, so the file has none now: ' . $scanned->filePath, LogChannel::LIBRARY_SCAN);
+        $this->logger->verbose('No title holds the new title path, so the file has none now: ' . LogText::path($scanned->filePath), LogChannel::LIBRARY_SCAN);
     }
 
     /**
@@ -1695,7 +1696,7 @@ class ScannedFilePipeline
         }
         $state->incrementChanged();
 
-        $this->logger->info('Changed file added: ' . $scanned->filePath, LogChannel::LIBRARY_SCAN);
+        $this->logger->info('Changed file added: ' . LogText::path($scanned->filePath), LogChannel::LIBRARY_SCAN);
     }
 
     /**
@@ -1961,7 +1962,7 @@ class ScannedFilePipeline
     {
         \assert($scanned->titlePath !== '', 'processFile() refuses an unowned file before dispatch');
 
-        $this->logger->verbose('New file: ' . $scanned->filePath, LogChannel::LIBRARY_SCAN);
+        $this->logger->verbose('New file: ' . LogText::path($scanned->filePath), LogChannel::LIBRARY_SCAN);
 
         // A file that is its own title, a film kept loose, is written at once, because the next
         // part of the same film finds its title through this file's row. See LooseSideFileTitles.
@@ -2046,7 +2047,7 @@ class ScannedFilePipeline
             ),
         );
         if ($inserted === null) {
-            $this->logger->error('New file insert transaction failed: ' . $scanned->filePath, LogChannel::LIBRARY_SCAN);
+            $this->logger->error('New file insert transaction failed: ' . LogText::path($scanned->filePath), LogChannel::LIBRARY_SCAN);
             return;
         }
 
@@ -2077,7 +2078,7 @@ class ScannedFilePipeline
             $state->noteChangedTitlePath($scanned->titlePath, ScanPhase::changedFileCategory($scanned->fileExtension));
         }
 
-        $this->logger->info('New file added: ' . $scanned->filePath, LogChannel::LIBRARY_SCAN);
+        $this->logger->info('New file added: ' . LogText::path($scanned->filePath), LogChannel::LIBRARY_SCAN);
         $state->incrementNewFiles();
     }
 
@@ -2109,7 +2110,7 @@ class ScannedFilePipeline
     private function queueMediaInfoUnlessSuppressed(ScanState $state, int $mediaFileId, string $filePath): void
     {
         if ($this->exclusions->suppressesEnrichment($filePath)) {
-            $this->logger->debug('Enrichment suppressed by library exclusion rule: ' . $filePath, LogChannel::LIBRARY_SCAN);
+            $this->logger->debug('Enrichment suppressed by library exclusion rule: ' . LogText::path($filePath), LogChannel::LIBRARY_SCAN);
             return;
         }
 
@@ -2908,7 +2909,7 @@ class ScannedFilePipeline
         }
 
         foreach ($excludedPaths as $path) {
-            $this->logger->debug('Retiring indexed file covered by an exclusion rule: ' . $path, LogChannel::LIBRARY_SCAN);
+            $this->logger->debug('Retiring indexed file covered by an exclusion rule: ' . LogText::path($path), LogChannel::LIBRARY_SCAN);
         }
 
         $retired = $this->mediaWriteTransaction->run(fn(): Result => $this->liveFileSnapshotRepository->markMissingLivePathsDeleted(
@@ -3055,7 +3056,7 @@ class ScannedFilePipeline
 
         $this->logger->debug(sprintf(
             'Restored file has NULL media_item_id. Re-resolving identity for: %s (id=%d)',
-            basename($filePath),
+            LogText::name(basename($filePath)),
             $restoredId,
         ), LogChannel::LIBRARY_SCAN);
 
@@ -3094,7 +3095,7 @@ class ScannedFilePipeline
         );
 
         if ($mediaItemId === null) {
-            $this->logger->verbose('Restored file stays without a title: ' . $filePath, LogChannel::LIBRARY_SCAN);
+            $this->logger->verbose('Restored file stays without a title: ' . LogText::path($filePath), LogChannel::LIBRARY_SCAN);
             return false;
         }
 
@@ -3110,7 +3111,7 @@ class ScannedFilePipeline
             return true;
         }
 
-        $this->logger->verbose('Restored file linked to its media entry: ' . $filePath, LogChannel::LIBRARY_SCAN);
+        $this->logger->verbose('Restored file linked to its media entry: ' . LogText::path($filePath), LogChannel::LIBRARY_SCAN);
         return true;
     }
 

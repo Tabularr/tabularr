@@ -28,7 +28,7 @@ require __DIR__ . '/_path-display.php';
 <label class="ctx-dialog-label" for="<?= ViewEscape::escape($destInputId) ?>">Destination Path</label>
 <div class="ctx-dialog-dest-tools" data-dest-input="<?= ViewEscape::escape($destInputId) ?>" data-dest-status="<?= ViewEscape::escape($destStatusId) ?>">
     <div class="control-join has-end">
-        <input type="text"
+        <input type="text" dir="auto"
                id="<?= ViewEscape::escape($destInputId) ?>"
                name="destination_path"
                class="control ctx-dialog-input"

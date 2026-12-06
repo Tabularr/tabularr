@@ -14,6 +14,7 @@ use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\SqliteTransactionRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
@@ -67,7 +68,7 @@ class NotificationTargetRepository
         $secretsJson = Json::encodeValue((object) $secrets);
         $pathMappingsJson = Json::encodeValue($pathMappings);
         if ($settingsJson === null || $secretsJson === null || $pathMappingsJson === null) {
-            return Result::invalidArgumentFailure('The notification target "' . $name . '" has settings that cannot be stored as JSON.', LogLevel::Error)
+            return Result::invalidArgumentFailure('The notification target "' . LogText::name($name) . '" has settings that cannot be stored as JSON.', LogLevel::Error)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -94,7 +95,7 @@ class NotificationTargetRepository
         $id = $this->db->lastInsertRowID();
         $this->bump();
 
-        return Result::successWithInt($id, 'Created notification target "' . trim($name) . '".', LogLevel::Info)
+        return Result::successWithInt($id, 'Created notification target "' . LogText::name(trim($name)) . '".', LogLevel::Info)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -119,7 +120,7 @@ class NotificationTargetRepository
         $secretsJson = Json::encodeValue((object) $secrets);
         $pathMappingsJson = Json::encodeValue($pathMappings);
         if ($settingsJson === null || $secretsJson === null || $pathMappingsJson === null) {
-            return Result::invalidArgumentFailure('The notification target "' . $name . '" has settings that cannot be stored as JSON.', LogLevel::Error)
+            return Result::invalidArgumentFailure('The notification target "' . LogText::name($name) . '" has settings that cannot be stored as JSON.', LogLevel::Error)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -146,7 +147,7 @@ class NotificationTargetRepository
         }
         $this->bump();
 
-        return Result::success('Updated notification target "' . trim($name) . '".', LogLevel::Info)
+        return Result::success('Updated notification target "' . LogText::name(trim($name)) . '".', LogLevel::Info)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

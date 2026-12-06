@@ -6,6 +6,7 @@ namespace App\Core\Database;
 
 use App\Core\Lifecycle\LaunchId;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
@@ -90,7 +91,7 @@ final class LandedRestoreFile
 
             return Result::successWithBool(
                 false,
-                'Removed ' . $path . ', because ' . $count . ' starts stopped while applying it.',
+                'Removed ' . LogText::path($path) . ', because ' . $count . ' starts stopped while applying it.',
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }
@@ -141,7 +142,7 @@ final class LandedRestoreFile
     {
         return Result::successWithBool(
             false,
-            'Could not remove ' . $path . ', so it is not applied on every start.',
+            'Could not remove ' . LogText::path($path) . ', so it is not applied on every start.',
             LogLevel::Warning,
         )->withCategory(LogCategory::forClass(self::class));
     }

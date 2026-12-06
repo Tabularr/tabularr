@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
@@ -76,7 +77,7 @@ class ReleaseEditService
                 if ($choice !== null) {
                     $filePatch = [...$filePatch, ...$choice->releasePatch()];
                 } elseif ($target !== null && $updateRemote) {
-                    return Result::invalidArgumentFailure('The selected quality is unavailable in ' . $target->connectionName() . '.');
+                    return Result::invalidArgumentFailure('The selected quality is unavailable in ' . LogText::name($target->connectionName()) . '.');
                 }
             }
             $facts = $facts->withChanged($filePatch);

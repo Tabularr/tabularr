@@ -8,6 +8,7 @@ use App\Core\Database\Migration\MigrationLock;
 use App\Core\Database\Migration\RuntimeSchemaMigrator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
@@ -163,7 +164,7 @@ class RuntimeDatabase
         // one.
         $dbDir = dirname($dbPath);
         if (!is_dir($dbDir) && !mkdir($dbDir, 0755, true) && !is_dir($dbDir)) {
-            return Result::fileSystemFailure(sprintf('Folder "%s" was not created', $dbDir));
+            return Result::fileSystemFailure(sprintf('Folder "%s" was not created', LogText::path($dbDir)));
         }
 
         if (!is_file($dbPath)) {
@@ -176,7 +177,7 @@ class RuntimeDatabase
             // An ATTACH takes the open flags of its connection, and the main one does not
             // create files. SQLite reads a file of no bytes as a new database.
             if (!@touch($dbPath)) {
-                return Result::fileSystemFailure('Could not create the runtime database: ' . $dbPath);
+                return Result::fileSystemFailure('Could not create the runtime database: ' . LogText::path($dbPath));
             }
         }
 
@@ -288,7 +289,7 @@ class RuntimeDatabase
 
         $this->attachments[$main] = ['identity' => $this->attachments[$main]['identity'], 'ready' => true];
 
-        $this->logger->verbose('runtime.db attached and schema ensured: ' . $dbPath, LogCategory::forClass(self::class));
+        $this->logger->verbose('runtime.db attached and schema ensured: ' . LogText::path($dbPath), LogCategory::forClass(self::class));
 
         return Result::success('runtime.db attached.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
@@ -421,7 +422,7 @@ class RuntimeDatabase
             foreach (['', '-wal', '-shm'] as $suffix) {
                 $path = $this->dbDir . '/' . $fileName . $suffix;
                 if (is_file($path) && !@unlink($path)) {
-                    $this->logger->warning('Could not remove retired metadata cache file: ' . $path, LogCategory::forClass(self::class));
+                    $this->logger->warning('Could not remove retired metadata cache file: ' . LogText::path($path), LogCategory::forClass(self::class));
                 }
             }
         }

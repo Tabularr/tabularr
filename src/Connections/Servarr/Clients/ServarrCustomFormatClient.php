@@ -9,6 +9,7 @@ use App\Connections\Servarr\Models\ServarrContext;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
 use App\Core\Utils\Cast;
@@ -41,7 +42,7 @@ class ServarrCustomFormatClient
         if (!array_is_list($value)) {
             return Result::commandFailure(
                 'Custom format list from '
-                . $context->getConnectionName() . ' was not a JSON array.',
+                . LogText::name($context->getConnectionName()) . ' was not a JSON array.',
             )->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -133,7 +134,7 @@ class ServarrCustomFormatClient
         if ($response['status'] === 404) {
             return Result::commandFailure(
                 'Sonarr v4 is required to create custom formats ('
-                . $context->getConnectionName() . ').',
+                . LogText::name($context->getConnectionName()) . ').',
             );
         }
 

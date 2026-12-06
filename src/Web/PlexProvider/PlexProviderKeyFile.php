@@ -7,6 +7,7 @@ namespace App\Web\PlexProvider;
 use App\Config\SettingsRegistry;
 use App\Core\Files\PrivateDataFile;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\SecretPath;
@@ -82,7 +83,7 @@ class PlexProviderKeyFile
         $this->privateFile->createEmpty($this->path);
         $handle = @fopen($this->path, 'c+b');
         if ($handle === false || !flock($handle, LOCK_EX)) {
-            return Result::fileSystemFailure('The address could not be kept in ' . $this->path . '.')->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('The address could not be kept in ' . LogText::path($this->path) . '.')->withCategory(LogCategory::forClass(self::class));
         }
         $this->privateFile->restrict($this->path);
         $before = (string) stream_get_contents($handle);
@@ -103,7 +104,7 @@ class PlexProviderKeyFile
 
         return $written
             ? Result::successWithObject($key, '', LogLevel::Debug)
-            : Result::fileSystemFailure('The address could not be kept in ' . $this->path . '.')->withCategory(LogCategory::forClass(self::class));
+            : Result::fileSystemFailure('The address could not be kept in ' . LogText::path($this->path) . '.')->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

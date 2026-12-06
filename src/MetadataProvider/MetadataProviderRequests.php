@@ -7,6 +7,7 @@ namespace App\MetadataProvider;
 use App\Config\SettingsRegistry;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use Closure;
@@ -164,7 +165,7 @@ final readonly class MetadataProviderRequests
     private function pauseForRetry(MetadataProviderRequester $requester, array $response, string $what, int $retry): void
     {
         $wait = self::retryAfterSeconds($response);
-        $this->logger->info(sprintf('%s answered 429 to %s. Retry %d waits %d s.', $requester->name, $what, $retry, $wait), $requester->category);
+        $this->logger->info(sprintf('%s answered 429 to %s. Retry %d waits %d s.', LogText::name($requester->name), $what, $retry, $wait), $requester->category);
         $this->limiters->for($requester->type)->pause($wait);
     }
 

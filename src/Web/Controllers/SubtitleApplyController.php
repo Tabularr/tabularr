@@ -6,6 +6,7 @@ namespace App\Web\Controllers;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\SubtitleApply\SubtitleApplyAction;
@@ -112,7 +113,7 @@ final readonly class SubtitleApplyController
         $actionName = $request->getStringRoute('action');
         $action = SubtitleApplyAction::tryFrom($actionName);
         if ($action === null) {
-            $this->logger->notice('Apply refused an unknown action: ' . $actionName, LogCategory::forClass(self::CATEGORY));
+            $this->logger->notice('Apply refused an unknown action: ' . LogText::name($actionName), LogCategory::forClass(self::CATEGORY));
             return ApiResponder::error('Unknown action: ' . $actionName, 404, 'not_found');
         }
 

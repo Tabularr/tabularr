@@ -6,6 +6,7 @@ namespace App\Core\Database;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -145,7 +146,7 @@ class PlannerStatisticsRefresher
             $analyzed,
             $elapsedMs,
             $longestMs,
-            $longestName === '' ? 'none' : $longestName,
+            $longestName === '' ? 'none' : LogText::name($longestName),
             count($schemas),
         ), LogCategory::forClass(self::class));
 

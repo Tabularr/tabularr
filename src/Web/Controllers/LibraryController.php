@@ -27,6 +27,7 @@ use App\Core\Files\WriteProbeStatus;
 use App\Core\Http\RequestJson;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -624,7 +625,7 @@ class LibraryController
         if ($answers->unchecked !== []) {
             $this->logger->notice(sprintf(
                 'The process that asks whether %s answers did not start within %d s, so the library path field shows it as not checked yet.',
-                $path,
+                LogText::path($path),
                 (int) $patience,
             ), LogCategory::forClass(self::class));
 
@@ -709,7 +710,7 @@ class LibraryController
 
         $result = $this->mediaServerFolderCheck->forPath($path)->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
-            $this->logger->notice('mediaServerFolders refused path="' . $path . '" error=' . $result->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->notice('mediaServerFolders refused path="' . LogText::path($path) . '" error=' . $result->getMessage(), LogCategory::forClass(self::class));
             return Response::json(['ok' => false, 'error' => ReaderMessage::of($result)], 400);
         }
 
@@ -1104,7 +1105,7 @@ class LibraryController
                 }
             }
             if ($existingIdx === null) {
-                $this->logger->notice('upsertPath edit target path not found path=' . $origPath, LogCategory::forClass(self::class));
+                $this->logger->notice('upsertPath edit target path not found path=' . LogText::path($origPath), LogCategory::forClass(self::class));
                 return Response::json(['ok' => false, 'error' => 'The path being edited no longer exists.'], 400);
             }
         }
@@ -1290,7 +1291,7 @@ class LibraryController
                 }
             }
             if ($libraryIndex === null || $pathIndex === null) {
-                $this->logger->notice('updatePaths selected path not found path=' . $target['path'], LogCategory::forClass(self::class));
+                $this->logger->notice('updatePaths selected path not found path=' . LogText::path($target['path']), LogCategory::forClass(self::class));
                 return Response::json([
                     'ok'    => false,
                     'error' => 'A selected path is no longer in ' . SettingsPath::Libraries->value . ': ' . $target['path'] . '. Close the dialog and select the paths again.',
@@ -1638,14 +1639,14 @@ class LibraryController
             fn(array $p): bool => PathNormalizer::normalize(Cast::toString($p['path'] ?? '')) !== $origPath,
         ));
         if (count($paths) === $before) {
-            $this->logger->notice('deletePath path not found path=' . $origPath, LogCategory::forClass(self::class));
+            $this->logger->notice('deletePath path not found path=' . LogText::path($origPath), LogCategory::forClass(self::class));
             return Response::json(['ok' => false, 'error' => 'Path not found.'], 400);
         }
 
         $purged = false;
         if ($this->wantsPurge($request)) {
             if ($matchedPath === '') {
-                $this->logger->notice('deletePath purge requested but path row is blank path=' . $origPath, LogCategory::forClass(self::class));
+                $this->logger->notice('deletePath purge requested but path row is blank path=' . LogText::path($origPath), LogCategory::forClass(self::class));
                 return Response::json(['ok' => false, 'error' => 'Path not found.'], 400);
             }
             $purgeResult = $this->libraryDataPurger->purgeByPath($matchedPath)
@@ -1762,7 +1763,7 @@ class LibraryController
             }
         }
         if ($moved === null) {
-            $this->logger->notice('movePath path not found path=' . $origPath, LogCategory::forClass(self::class));
+            $this->logger->notice('movePath path not found path=' . LogText::path($origPath), LogCategory::forClass(self::class));
             return Response::json(['ok' => false, 'error' => 'Path not found.'], 400);
         }
         $source['paths'] = array_values($sourcePaths);
@@ -1787,7 +1788,7 @@ class LibraryController
         $savedValue = $result->getValue();
         $affinityPaths = Cast::toStringList(is_array($savedValue) ? $savedValue['affinity_paths'] ?? [] : []);
         $configHash = Cast::toString(is_array($savedValue) ? $savedValue['config_hash'] ?? '' : '');
-        $this->logger->info(sprintf('Moved the library path "%s" from the library "%s" to the library "%s".', $origPath, $libraryKey, $targetKey), LogCategory::forClass(self::class));
+        $this->logger->info(sprintf('Moved the library path "%s" from the library "%s" to the library "%s".', LogText::path($origPath), $libraryKey, $targetKey), LogCategory::forClass(self::class));
         $targetName = Cast::toString($libraries[$targetIndex]['name'] ?? '');
         $saved = sprintf('The path "%s" is moved to the library "%s"', Cast::toString($moved['path'] ?? $origPath), $targetName !== '' ? $targetName : $targetKey);
 

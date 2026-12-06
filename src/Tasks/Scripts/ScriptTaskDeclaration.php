@@ -7,6 +7,7 @@ namespace App\Tasks\Scripts;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
@@ -82,7 +83,7 @@ final readonly class ScriptTaskDeclaration
         // Each argument matched its parameter's type above, so building the attribute cannot fail.
         $task = (new ReflectionClass(Task::class))->newInstanceArgs($arguments);
 
-        return Result::successWithObject(new self($className, $task), 'Read the declaration of ' . $className . '.', LogLevel::Debug)
+        return Result::successWithObject(new self($className, $task), 'Read the declaration of ' . LogText::name($className) . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

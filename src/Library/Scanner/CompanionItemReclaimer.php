@@ -6,6 +6,7 @@ namespace App\Library\Scanner;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Progress\NullWorkProgress;
@@ -138,7 +139,7 @@ final class CompanionItemReclaimer
             }
             $this->logger->verbose(sprintf(
                 'Moved %s onto media_item %d, which its media created.',
-                basename($candidate['file_path']),
+                LogText::name(basename($candidate['file_path'])),
                 $foundItemId,
             ), LogCategory::forClass(self::class));
             $moved++;

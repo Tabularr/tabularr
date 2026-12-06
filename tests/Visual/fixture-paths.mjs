@@ -89,8 +89,9 @@ process.env.VISUAL_WORKERS = String(visualWorkerCount);
 export const visualSlots = Array.from({length: visualWorkerCount}, (_, slot) => slot);
 
 /**
- * The TABULARR_DATA_DIR of one worker slot's fixture server, which `prepare.mjs` hands to the
- * seeder and `playwright.config.mjs` to the server through the environment, as it hands the port.
+ * The TABULARR_DATA_DIR of one worker slot's fixture server, which `playwright.config.mjs` hands
+ * to the server through the environment, as it hands the port, and which `fixture-server.mjs`
+ * seeds before it starts PHP.
  * The app data root is TABULARR_DATA_DIR or `<app>/data`, and nothing else.
  */
 export function visualFixtureDirFor(slot) {

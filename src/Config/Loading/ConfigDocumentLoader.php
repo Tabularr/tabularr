@@ -7,6 +7,7 @@ namespace App\Config\Loading;
 use App\Core\Files\TempPlacement;
 use App\Core\Logging\BootError;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
@@ -83,10 +84,10 @@ final class ConfigDocumentLoader
             $raw = file_get_contents($configJsonPath);
         }
         if (!is_string($raw)) {
-            return Result::fileSystemFailure('Failed to read config file: ' . $configJsonPath)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Failed to read config file: ' . LogText::path($configJsonPath))->withCategory(LogCategory::forClass(self::class));
         }
         if ($raw === '') {
-            return Result::fileSystemFailure('Config file is empty after waiting 2 seconds: ' . $configJsonPath)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Config file is empty after waiting 2 seconds: ' . LogText::path($configJsonPath))->withCategory(LogCategory::forClass(self::class));
         }
 
         $document = Json::decodeValue(Json::withoutBom($raw), $jsonError);
@@ -123,15 +124,15 @@ final class ConfigDocumentLoader
     private function bootstrapFromTemplate(string $configJsonPath, ?string $templatePath): Result
     {
         if ($templatePath === null) {
-            return Result::fileNotFoundFailure('Config file not found: ' . $configJsonPath)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileNotFoundFailure('Config file not found: ' . LogText::path($configJsonPath))->withCategory(LogCategory::forClass(self::class));
         }
         if (!file_exists($templatePath)) {
-            return Result::fileNotFoundFailure('Template config file not found at: ' . $templatePath)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileNotFoundFailure('Template config file not found at: ' . LogText::path($templatePath))->withCategory(LogCategory::forClass(self::class));
         }
 
         $templateContent = file_get_contents($templatePath);
         if (!is_string($templateContent)) {
-            return Result::fileSystemFailure('Failed to read template config file: ' . $templatePath)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Failed to read template config file: ' . LogText::path($templatePath))->withCategory(LogCategory::forClass(self::class));
         }
 
         $templateContent = self::withoutPinnedDirectories($templateContent);
@@ -141,7 +142,7 @@ final class ConfigDocumentLoader
         // created owner-only, since the root goes on to hold the databases and the logs.
         $configDir = dirname($configJsonPath);
         if (!is_dir($configDir) && !@mkdir($configDir, self::PRIVATE_DIR_MODE, true) && !is_dir($configDir)) {
-            return Result::fileSystemFailure('Failed to create config folder: ' . $configDir)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Failed to create config folder: ' . LogText::path($configDir))->withCategory(LogCategory::forClass(self::class));
         }
 
         $reserved = self::reservePrivateFile($configJsonPath);
@@ -153,7 +154,7 @@ final class ConfigDocumentLoader
         }
 
         if (file_put_contents($configJsonPath, $templateContent) === false) {
-            return Result::fileSystemFailure('Failed to create config file at: ' . $configJsonPath)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Failed to create config file at: ' . LogText::path($configJsonPath))->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::success('Config file created from template.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -180,7 +181,7 @@ final class ConfigDocumentLoader
         if ($handle === false) {
             return is_file($configJsonPath)
                 ? Result::successWithBool(false, 'Config file already created by another process.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
-                : Result::fileSystemFailure('Failed to create config file at: ' . $configJsonPath)->withCategory(LogCategory::forClass(self::class));
+                : Result::fileSystemFailure('Failed to create config file at: ' . LogText::path($configJsonPath))->withCategory(LogCategory::forClass(self::class));
         }
         fclose($handle);
 

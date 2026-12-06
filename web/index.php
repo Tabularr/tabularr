@@ -259,6 +259,7 @@ if (FrankenPhpRuntime::extensionAvailable()) {
             // Work happens inside the frankenphp_handle_request() call.
         }
         $servedAsWorker = true;
+        $kernel->flushEventsBeforeExit();
     } catch (Throwable $throwable) {
         if ($requestsServed > 0) {
             // A genuine failure of a loop that was working. Let it out: FrankenPHP

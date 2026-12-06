@@ -6,6 +6,7 @@ namespace App\Tasks\Execution\Support;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
@@ -94,7 +95,7 @@ final class StaleTargetResolver
         }
         $identity = $identityRead->getValue();
         if ($identity === null) {
-            $this->logger->info('give up: no media_files row for missing target ' . $path . '.', LogCategory::forClass(self::class));
+            $this->logger->info('give up: no media_files row for missing target ' . LogText::path($path) . '.', LogCategory::forClass(self::class));
             return $path;
         }
 
@@ -123,7 +124,7 @@ final class StaleTargetResolver
 
         $this->logger->info(sprintf(
             'give up: no unambiguous live file for %s (media_item_id=%d).',
-            $path,
+            LogText::path($path),
             $mediaItemId,
         ), LogCategory::forClass(self::class));
         return $path;
@@ -158,7 +159,7 @@ final class StaleTargetResolver
                 $this->logger->warning(sprintf(
                     'event-chain loop at file ID %d for %s; giving up chain.',
                     $next,
-                    $originalPath,
+                    LogText::path($originalPath),
                 ), LogCategory::forClass(self::class));
                 return Result::success();
             }
@@ -166,7 +167,7 @@ final class StaleTargetResolver
                 $this->logger->warning(sprintf(
                     'event-chain exceeded %s hops for %s; giving up chain.',
                     CountFormatter::format(self::MAX_CHAIN_HOPS),
-                    $originalPath,
+                    LogText::path($originalPath),
                 ), LogCategory::forClass(self::class));
                 return Result::success();
             }
@@ -235,8 +236,8 @@ final class StaleTargetResolver
         if ($conflict->isFailure()) {
             $this->logger->warning(sprintf(
                 'Queue lookup failed for %s. The original target %s is kept.',
-                $newPath,
-                $oldPath,
+                LogText::path($newPath),
+                LogText::path($oldPath),
             ), LogCategory::forClass(self::class));
             return $oldPath;
         }
@@ -244,14 +245,14 @@ final class StaleTargetResolver
             $this->logger->info('Another running task holds the replacement file, so the original target is kept for skipping.', LogCategory::forClass(self::class));
             $this->logger->debug(sprintf(
                 'Replacement held: %s to %s (%s).',
-                $oldPath,
-                $newPath,
+                LogText::path($oldPath),
+                LogText::path($newPath),
                 $rule,
             ), LogCategory::forClass(self::class));
             return $oldPath;
         }
 
-        $this->logger->verbose('Resolved the moved or renamed target ' . $oldPath . ' to ' . $newPath . '.', LogCategory::forClass(self::class));
+        $this->logger->verbose('Resolved the moved or renamed target ' . LogText::path($oldPath) . ' to ' . LogText::path($newPath) . '.', LogCategory::forClass(self::class));
         return $newPath;
     }
 }

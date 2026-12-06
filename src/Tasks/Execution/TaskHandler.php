@@ -10,6 +10,7 @@ use App\Core\Files\AppFileBoundary;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\Result;
@@ -293,12 +294,12 @@ class TaskHandler
         $planClass = $definition->getPlanClass();
 
         if ($definition->requiresPlan() && $rawPlan === []) {
-            $this->logger->notice($definition->getLabel() . ' requires a plan but none was supplied.', LogCategory::forClass(self::class));
-            return Result::invalidArgumentFailure($definition->getLabel() . ' cannot be launched without a plan.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            $this->logger->notice(LogText::name($definition->getLabel()) . ' requires a plan but none was supplied.', LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(LogText::name($definition->getLabel()) . ' cannot be launched without a plan.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
         if ($rawPlan !== [] && $planClass === null) {
-            $this->logger->notice($definition->getLabel() . ' does not accept a plan but one was supplied.', LogCategory::forClass(self::class));
-            return Result::invalidArgumentFailure($definition->getLabel() . ' does not accept a plan.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            $this->logger->notice(LogText::name($definition->getLabel()) . ' does not accept a plan but one was supplied.', LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(LogText::name($definition->getLabel()) . ' does not accept a plan.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
 
         $planTargetPaths = [];
@@ -306,8 +307,8 @@ class TaskHandler
         $destinationFolder = null;
         if ($rawPlan !== [] && $planClass !== null) {
             if (!is_a($planClass, PlanInterface::class, true)) {
-                $this->logger->error('planClass ' . $planClass . ' declared by ' . $definition->getLabel() . ' does not implement PlanInterface.', LogCategory::forClass(self::class));
-                return Result::invalidArgumentFailure($definition->getLabel() . ' has a misconfigured plan class.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+                $this->logger->error('planClass ' . $planClass . ' declared by ' . LogText::name($definition->getLabel()) . ' does not implement PlanInterface.', LogCategory::forClass(self::class));
+                return Result::invalidArgumentFailure(LogText::name($definition->getLabel()) . ' has a misconfigured plan class.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
             }
             $planResult = $planClass::fromArray($rawPlan);
             if ($planResult->isFailure()) {
@@ -467,7 +468,7 @@ class TaskHandler
                 // and the path is the only thing that tells the two apart. A notice, because
                 // the returned warning is the refusal's one Events row.
                 $this->logger->notice(
-                    'Refused a launch of ' . $definition->getLabel() . ' naming ' . CountFormatter::withNoun(count($outside), 'path', 'paths')
+                    'Refused a launch of ' . LogText::name($definition->getLabel()) . ' naming ' . CountFormatter::withNoun(count($outside), 'path', 'paths')
                     . ' outside every library root: ' . implode(', ', array_slice($outside, 0, 5)),
                     LogCategory::forClass(self::class),
                 );
@@ -689,7 +690,7 @@ class TaskHandler
             'Launch decision task_key=%s preset_ids=%s target_paths=[%s] active_path_conflict=%s active_count=%s running_count=%s parallel_limit=%d allow_duplicate=%s system_task=%s queue=%s queue_reasons=%s.',
             $taskKey,
             $presetIds === [] ? 'none' : implode(',', $presetIds),
-            implode(', ', $targetPaths) ?: 'none',
+            implode(', ', array_map(LogText::path(...), $targetPaths)) ?: 'none',
             $activePathConflict ? 'true' : 'false',
             CountFormatter::format($activeCount),
             CountFormatter::format($runningCount),
@@ -801,7 +802,7 @@ class TaskHandler
                     $this->taskJobLifecycleRepository->updateTargetSummary($existingJobId, Cast::toString($input['target_summary']))
                         ->log($this->resultHandler, __METHOD__);
                 }
-                $this->logger->verbose(sprintf('Reused queued job #%3$d for %1$s because the same work is already queued for %2$s paths.', $definition->getLabel(), CountFormatter::format(count($targetPaths)), $existingJobId), LogCategory::forClass(self::class));
+                $this->logger->verbose(sprintf('Reused queued job #%3$d for %1$s because the same work is already queued for %2$s paths.', LogText::name($definition->getLabel()), CountFormatter::format(count($targetPaths)), $existingJobId), LogCategory::forClass(self::class));
 
                 return Result::successWithArray([
                     'job_id' => $existingJobId,
@@ -834,7 +835,7 @@ class TaskHandler
                 ->log($this->resultHandler, __METHOD__);
             $existingJobId = $dupResult->isSuccess() ? $dupResult->getValue() : 0;
             if ($existingJobId > 0 && $this->foldsInto($existingJobId, $scanPreset, $origin, $handsOver)) {
-                $this->logger->verbose(sprintf('Reused queued job #%3$d for %1$s because the same work is already queued for %2$s.', $definition->getLabel(), $targetPaths[0], $existingJobId), LogCategory::forClass(self::class));
+                $this->logger->verbose(sprintf('Reused queued job #%3$d for %1$s because the same work is already queued for %2$s.', LogText::name($definition->getLabel()), $targetPaths[0], $existingJobId), LogCategory::forClass(self::class));
                 return Result::successWithArray([
                     'job_id' => $existingJobId,
                     'status' => 'queued',
@@ -873,7 +874,7 @@ class TaskHandler
                     $joinedScan->grew ? 'Added' : 'Found',
                     CountFormatter::withNoun(count($targetPaths), 'path', 'paths'),
                     $joinedScan->jobId,
-                    $definition->getLabel(),
+                    LogText::name($definition->getLabel()),
                 ), LogCategory::forClass(self::class));
 
                 return Result::successWithArray([
@@ -958,16 +959,16 @@ class TaskHandler
         }
 
         if ($launchedNow) {
-            $this->logger->info('Launched job #' . $jobId . ' for ' . $definition->getLabel() . '.', LogCategory::forClass(self::class));
+            $this->logger->info('Launched job #' . $jobId . ' for ' . LogText::name($definition->getLabel()) . '.', LogCategory::forClass(self::class));
         } elseif ($this->notBefore !== null) {
-            $this->logger->info(sprintf('Queued job #%d for %s. It starts after %s.', $jobId, $definition->getLabel(), $this->notBefore), LogCategory::forClass(self::class));
+            $this->logger->info(sprintf('Queued job #%d for %s. It starts after %s.', $jobId, LogText::name($definition->getLabel()), $this->notBefore), LogCategory::forClass(self::class));
         } elseif ($this->deferDrainAndPublish) {
-            $this->logger->info(sprintf('Queued job #%d for %s. It waits for the next drain of the queue.', $jobId, $definition->getLabel()), LogCategory::forClass(self::class));
+            $this->logger->info(sprintf('Queued job #%d for %s. It waits for the next drain of the queue.', $jobId, LogText::name($definition->getLabel())), LogCategory::forClass(self::class));
         } else {
             $this->logger->info(sprintf(
                 'Queued job #%d for %s. It is waiting because %s.',
                 $jobId,
-                $definition->getLabel(),
+                LogText::name($definition->getLabel()),
                 $queueReasons === [] ? 'worker capacity is full' : implode('; ', array_map(
                     static fn(string $reason): string => match ($reason) {
                         'active_path_conflict' => 'another job is using the same path',

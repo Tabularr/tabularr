@@ -62,7 +62,7 @@ class MediaInfoSyncSystemTask implements ExecutableTask
         // child would inherit that and write nothing to the pipe this run reads its lines from.
         $environment = ProcessEnvironment::forChild([ConsoleOutput::ENV_VAR => '0']);
         if ($environment->isFailure()) {
-            $reporter->emit('failed', 0, 'MediaInfo sync could not start: ' . ReaderMessage::of($environment), null, 'error');
+            $reporter->emit('failed', 0, FailedRunLine::of('Reading MediaInfo', 'it read no file', 'Read Missing MediaInfo', $environment), null, 'error');
             return Result::runtimeFailure('MediaInfo sync could not start: ' . ReaderMessage::of($environment))->withCause($environment)
                 ->withCategory(LogCategory::forClass(self::class));
         }
@@ -116,7 +116,7 @@ class MediaInfoSyncSystemTask implements ExecutableTask
         }
 
         if ($result->isFailure()) {
-            $reporter->emit('failed', 0, 'MediaInfo sync failed with exit code ' . $exitCode, null, 'error', ['raw_output' => $failureOutput]);
+            $reporter->emit('failed', 0, FailedRunLine::of('Reading MediaInfo', 'it stopped before it finished', 'Read Missing MediaInfo', $result), null, 'error', ['raw_output' => $failureOutput]);
             return Result::commandFailure(ToolOutputExcerpt::failureMessage('MediaInfo sync', $exitCode, $failureOutput))
                 ->withCategory(LogCategory::forClass(self::class))
                 ->withCause($result);

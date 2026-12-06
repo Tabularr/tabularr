@@ -367,6 +367,7 @@ final class EventFlusherTest extends TestCase
         );
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::never())->method('warning');
+        $clock = new SettableMonotonicClock();
         $flusher = new EventFlusher(
             $buffer,
             $repository,
@@ -374,11 +375,12 @@ final class EventFlusherTest extends TestCase
             self::createStub(OutboxFlush::class),
             new ResultHandler(self::createStub(LoggerInterface::class)),
             $logger,
-            new SystemMonotonicClock(),
+            $clock,
         );
 
         $flusher->flushDuringRun();
         $buffer->write(new LogRecord(LogLevel::Warning, 'Second warning', 't', 's', 1));
+        $clock->advance(SettingsRegistry::EVENTS_BUSY_RETRY_SECONDS);
         $flusher->flushDuringRun();
 
         self::assertSame(2, $calls);
@@ -386,6 +388,86 @@ final class EventFlusherTest extends TestCase
             ['MediaInfo could not read /media/a.mkv', 'Second warning'],
             $written,
         );
+    }
+
+    /**
+     * Between two requests a worker waits only briefly for runtime.db, because the flush runs on
+     * the thread that answers the next page, and while another process holds runtime.db the events
+     * stay in the buffer and land at the next flush, rather than costing the page the whole busy
+     * timeout and then being dropped.
+     */
+    public function testAFlushBetweenRequestsKeepsTheEventsAfterAShortWaitWhileAnotherProcessHoldsRuntimeDatabase(): void
+    {
+        $buffer = new EventBuffer();
+        $buffer->write(new LogRecord(LogLevel::Warning, 'A page took longer than expected to respond.', 't', 's', 1));
+        $clock = new SettableMonotonicClock();
+        $flusher = $this->flusher($buffer, $this->realRepository(), self::createStub(OutboxFlush::class), $clock);
+        $holder = $this->runtimeHolder();
+
+        $started = hrtime(true);
+        $flusher->flushBetweenRequests();
+        $seconds = (hrtime(true) - $started) / 1e9;
+
+        self::assertLessThan(5.0, $seconds, sprintf('The flush waited %.1f s for the held runtime.db.', $seconds));
+        self::assertTrue($holder->exec('ROLLBACK'));
+        self::assertSame(0, $this->db()->querySingle('SELECT COUNT(*) FROM runtime.events'));
+
+        $clock->advance(SettingsRegistry::EVENTS_BUSY_RETRY_SECONDS);
+        $flusher->flushBetweenRequests();
+        self::assertSame(1, $this->db()->querySingle("SELECT COUNT(*) FROM runtime.events WHERE message = 'A page took longer than expected to respond.'"));
+        $holder->close();
+    }
+
+    /**
+     * After one short wait for a held runtime.db the flushes of the next few seconds leave the
+     * events in the buffer without asking for the lock, so a long hold costs a worker's pages that
+     * wait once in that time rather than on every request.
+     */
+    public function testFlushesBetweenRequestsLeaveTheEventsAloneForAFewSecondsAfterRuntimeDatabaseWasHeld(): void
+    {
+        $buffer = new EventBuffer();
+        $buffer->write(new LogRecord(LogLevel::Warning, 'A page took longer than expected to respond.', 't', 's', 1));
+        $clock = new SettableMonotonicClock();
+        $flusher = $this->flusher($buffer, $this->realRepository(), self::createStub(OutboxFlush::class), $clock);
+        $holder = $this->runtimeHolder();
+        $flusher->flushBetweenRequests();
+
+        $started = hrtime(true);
+        for ($request = 0; $request < 8; $request++) {
+            $flusher->flushBetweenRequests();
+            self::assertFalse($flusher->flushDuringRun());
+        }
+        $seconds = (hrtime(true) - $started) / 1e9;
+
+        self::assertLessThan(0.2, $seconds, sprintf('Eight requests waited %.2f s for the held runtime.db.', $seconds));
+        self::assertTrue($holder->exec('ROLLBACK'));
+        $flusher->flushBetweenRequests();
+        self::assertSame(0, $this->db()->querySingle('SELECT COUNT(*) FROM runtime.events'));
+        $clock->advance(SettingsRegistry::EVENTS_BUSY_RETRY_SECONDS);
+        $flusher->flushBetweenRequests();
+        self::assertSame(1, $this->db()->querySingle('SELECT COUNT(*) FROM runtime.events'));
+        $holder->close();
+    }
+
+    /** A task's mid-run flush waits only briefly too, and keeps its events for the next flush. */
+    public function testAFlushDuringRunKeepsTheEventsAfterAShortWaitWhileAnotherProcessHoldsRuntimeDatabase(): void
+    {
+        $buffer = new EventBuffer();
+        $buffer->record(EventType::TaskStarted, "Started 'Library Scan'.", 'task-worker', 1, 18);
+        $clock = new SettableMonotonicClock();
+        $flusher = $this->flusher($buffer, $this->realRepository(), self::createStub(OutboxFlush::class), $clock);
+        $holder = $this->runtimeHolder();
+
+        $started = hrtime(true);
+        self::assertFalse($flusher->flushDuringRun());
+        $seconds = (hrtime(true) - $started) / 1e9;
+
+        self::assertLessThan(5.0, $seconds, sprintf('The flush waited %.1f s for the held runtime.db.', $seconds));
+        self::assertTrue($holder->exec('ROLLBACK'));
+        $clock->advance(SettingsRegistry::EVENTS_BUSY_RETRY_SECONDS);
+        self::assertTrue($flusher->flushDuringRun());
+        self::assertSame(1, $this->db()->querySingle("SELECT COUNT(*) FROM runtime.events WHERE kind = 'task.started' AND job_id = 18"));
+        $holder->close();
     }
 
     /** Requeued entries keep their place ahead of newer ones, and the cap still holds. */
@@ -534,6 +616,22 @@ final class EventFlusherTest extends TestCase
     }
 
     /** An event repository on a temporary main database with `runtime.db` attached. */
+    /**
+     * A second connection holding runtime.db's write lock, as another process does, with
+     * runtime.db in WAL mode as the app runs it, so the flush's connection can still read.
+     */
+    private function runtimeHolder(): SqliteConnection
+    {
+        self::assertSame('wal', $this->db()->querySingle('PRAGMA runtime.journal_mode = WAL'));
+        $file = $this->db()->querySingle("SELECT file FROM pragma_database_list WHERE name = 'runtime'");
+        self::assertIsString($file);
+        $holder = new SqliteConnection($file);
+        $holder->busyTimeout(1000);
+        self::assertTrue($holder->exec('BEGIN IMMEDIATE'));
+
+        return $holder;
+    }
+
     private function realRepository(): EventRepository
     {
         $dir = $this->createTemporaryDirectory('event-flusher');

@@ -7,6 +7,7 @@ namespace App\MediaServer\Plexmatch;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -61,7 +62,7 @@ final class PlexmatchPlaces
             $libraries = $this->librariesOf($connection, $baseUrl, $reader);
             $show = $libraries->isFailure() ? $libraries : $reader->show($connection, $baseUrl, $item['remote_id'])->log($this->resultHandler, __METHOD__);
             if ($show->isFailure()) {
-                return Result::dependencyFailure($connection->name . ' did not answer.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->withCause($show);
+                return Result::dependencyFailure(LogText::name($connection->name) . ' did not answer.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->withCause($show);
             }
             $asked++;
             $found = $show->getValue();

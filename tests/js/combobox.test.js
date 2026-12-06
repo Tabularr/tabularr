@@ -39,6 +39,21 @@ describe('createComboBox()', () => {
     });
 
     /**
+     * A combobox's text is often a name, such as a library's, and the field cannot hold isolate
+     * marks, so it reads in the direction of its own first letter.
+     */
+    it('takes the direction of its text from the text itself', () => {
+        container = document.createElement('div');
+        document.body.appendChild(container);
+
+        createComboBox({container, options: [{value: 'a', label: 'סדרות'}], selectedValue: 'a'});
+
+        const input = container.querySelector('.combobox-input');
+        expect(input.getAttribute('dir')).toBe('auto');
+        expect(input.value).toBe('סדרות');
+    });
+
+    /**
      * WebKit resets every autocomplete="off" input to its default value when Back restores a
      * page from the back-forward cache, as a form reset does, so each dropdown read empty.
      */

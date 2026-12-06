@@ -6,6 +6,7 @@ namespace App\Library\Identity;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
@@ -98,7 +99,7 @@ class MovedTitleClaims
             if (count($titleIds) !== 1) {
                 $this->logger->warning(sprintf(
                     'No title moved to "%s", because its media manager lists %d titles whose folders are gone there.',
-                    $folder,
+                    LogText::path($folder),
                     count($titleIds),
                 ), LogCategory::forClass(self::class));
                 continue;
@@ -107,7 +108,7 @@ class MovedTitleClaims
                 $this->logger->warning(sprintf(
                     'Title %d did not move to "%s", because its media manager lists it at %d new folders.',
                     $titleId,
-                    $folder,
+                    LogText::path($folder),
                     count($foldersByTitle[$titleId]),
                 ), LogCategory::forClass(self::class));
                 continue;
@@ -198,7 +199,7 @@ class MovedTitleClaims
             $this->logger->error(sprintf(
                 'Title %d was not moved to "%s": %s',
                 $titleId,
-                $folder,
+                LogText::path($folder),
                 $moved instanceof Result ? $moved->getMessage() : 'the write did not commit.',
             ), LogCategory::forClass(self::class));
             return false;
@@ -207,8 +208,8 @@ class MovedTitleClaims
         $this->logger->info(sprintf(
             'Title %d moved with its folder, where its media manager lists it: "%s" to "%s".',
             $titleId,
-            $oldPath,
-            $folder,
+            LogText::path($oldPath),
+            LogText::path($folder),
         ), LogCategory::forClass(self::class));
 
         return true;

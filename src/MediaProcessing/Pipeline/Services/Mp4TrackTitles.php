@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Pipeline\Services;
 
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\CommandLine;
@@ -74,7 +75,7 @@ class Mp4TrackTitles
     {
         $refusal = MediaFileReferences::reasonOn($this->platform, $path);
         if ($refusal !== null) {
-            return Result::invalidMetadataFailure('MediaInfo is not run on ' . $path . '. ' . $refusal)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidMetadataFailure('MediaInfo is not run on ' . LogText::path($path) . '. ' . $refusal)->withCategory(LogCategory::forClass(self::class));
         }
         $command = $this->toolPaths->commandLine(ExternalTool::MediaInfo)
             ->with('--Output=JSON', WindowsLongPath::forToolArgument($path));
@@ -86,14 +87,14 @@ class Mp4TrackTitles
         $output = $this->commandRunner->stdout();
         $this->commandRunner->clearOutput();
         if ($run->isFailure()) {
-            return Result::commandFailure('MediaInfo could not read the track titles of ' . $path)->withCause($run)
+            return Result::commandFailure('MediaInfo could not read the track titles of ' . LogText::path($path))->withCause($run)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $json = Json::decodeValue($output, $jsonError, true, 512, JSON_BIGINT_AS_STRING);
         $media = is_array($json) ? ($json['media'] ?? null) : null;
         $tracks = is_array($media) ? ($media['track'] ?? null) : null;
         if (!is_array($tracks)) {
-            return Result::invalidJsonFailure('MediaInfo listed no tracks of ' . $path)
+            return Result::invalidJsonFailure('MediaInfo listed no tracks of ' . LogText::path($path))
                 ->withCategory(LogCategory::forClass(self::class));
         }
 

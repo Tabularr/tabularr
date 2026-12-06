@@ -13,6 +13,7 @@ use App\Connections\Registry\RemotePathRefresh;
 use App\Connections\Registry\RemotePathSnapshot;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Net\UrlRedactor;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
@@ -203,10 +204,10 @@ class TdarrProcessor
         // The snapshot reports the first failure of an outage once, so the warning logs once
         // per outage rather than once per file.
         if ($refresh === RemotePathRefresh::Refreshed) {
-            $this->logger->debug('TdarrProcessor: cached ' . $label . ' paths of ' . $connection->name . ' count=' . $snapshot->count());
+            $this->logger->debug('TdarrProcessor: cached ' . LogText::name($label) . ' paths of ' . LogText::name($connection->name) . ' count=' . $snapshot->count());
         } elseif ($refresh === RemotePathRefresh::OutageStarted) {
             $this->logger->warning(
-                'TdarrProcessor: ' . $connection->name . ' is unreachable. File-in-use answers fall back to the remaining probes '
+                'TdarrProcessor: ' . LogText::name($connection->name) . ' is unreachable. File-in-use answers fall back to the remaining probes '
                 . 'until it responds again.',
             );
         }
@@ -321,7 +322,7 @@ class TdarrProcessor
 
             $rows = $data['array'] ?? null;
             if (!is_array($rows) || !array_is_list($rows)) {
-                $this->logger->debug('TdarrProcessor: queue response has no list in array for ' . $path);
+                $this->logger->debug('TdarrProcessor: queue response has no list in array for ' . LogText::path($path));
 
                 return null;
             }
@@ -345,7 +346,7 @@ class TdarrProcessor
         // size is no answer at all.
         $this->logger->warning(sprintf(
             'TdarrProcessor: %s exceeded %d pages. The fetch is treated as failed because the queue is truncated.',
-            $path,
+            LogText::path($path),
             self::MAX_PAGES,
         ));
         return null;

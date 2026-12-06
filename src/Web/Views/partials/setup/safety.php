@@ -156,7 +156,7 @@ foreach ($choiceGroups as $choiceName => $cards) {
         <div class="setup-narrow" data-setup-muted-when="library_read_only=1">
             <div class="dir-status-wrap">
                 <div class="control-join settings-directory-control" data-directory-control>
-                    <input type="text" id="setup-trash-dir" class="control control--mono" name="trash_dir"
+                    <input type="text" dir="auto" id="setup-trash-dir" class="control control--mono" name="trash_dir"
                            value="<?= ViewEscape::escape($safety['trashDir']) ?>" placeholder="Inside each library"
                            hx-post="/settings/validate-directory" hx-trigger="input changed delay:500ms"
                            hx-params="trash_dir" hx-target="#setup-trash-dir-status">

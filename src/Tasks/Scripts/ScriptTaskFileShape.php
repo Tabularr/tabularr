@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Scripts;
 
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\ScriptTaskApi;
@@ -106,7 +107,7 @@ final class ScriptTaskFileShape
         try {
             $all = PhpToken::tokenize($source, TOKEN_PARSE);
         } catch (\ParseError $error) {
-            return Result::parsingFailure($fileName . ' is not valid PHP: ' . $error->getMessage() . ' on line ' . $error->getLine() . '.', LogLevel::Warning)
+            return Result::parsingFailure(LogText::name($fileName) . ' is not valid PHP: ' . $error->getMessage() . ' on line ' . $error->getLine() . '.', LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -126,7 +127,7 @@ final class ScriptTaskFileShape
             return $this->refusal($fileName . " is not a script task:\n" . implode("\n", array_slice($this->problems, 0, self::MAX_PROBLEMS)));
         }
 
-        return Result::successWithString(self::CLASS_NAMESPACE . '\\' . $this->className, $fileName . ' has the shape of a script task.', LogLevel::Debug)
+        return Result::successWithString(self::CLASS_NAMESPACE . '\\' . $this->className, LogText::name($fileName) . ' has the shape of a script task.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

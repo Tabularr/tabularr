@@ -7,6 +7,7 @@ namespace App\Library\Extensions;
 use App\Config\AppSettingsRepository;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 
@@ -152,7 +153,7 @@ class ExtensionGroupService implements ExtensionGroups
         $merged = ExtensionGroupDefaults::merge($overrides);
 
         if (array_key_exists($name, $merged)) {
-            return Result::invalidArgumentFailure('Group "' . $name . '" already exists.');
+            return Result::invalidArgumentFailure('Group "' . LogText::name($name) . '" already exists.');
         }
 
         $overrides[$name] = $exts;
@@ -179,7 +180,7 @@ class ExtensionGroupService implements ExtensionGroups
 
         $merged = ExtensionGroupDefaults::merge($this->getOverrides());
         if (!array_key_exists($name, $merged)) {
-            return Result::invalidArgumentFailure('Group "' . $name . '" not found.');
+            return Result::invalidArgumentFailure('Group "' . LogText::name($name) . '" not found.');
         }
 
         $overrides = $this->getOverrides();
@@ -200,7 +201,7 @@ class ExtensionGroupService implements ExtensionGroups
         $merged = ExtensionGroupDefaults::merge($overrides);
 
         if (!array_key_exists($name, $merged)) {
-            return Result::invalidArgumentFailure('Group "' . $name . '" not found.');
+            return Result::invalidArgumentFailure('Group "' . LogText::name($name) . '" not found.');
         }
 
         unset($overrides[$name]);

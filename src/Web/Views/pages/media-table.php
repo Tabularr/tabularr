@@ -453,8 +453,10 @@ $panelFlag = static fn(string $key, bool $default = true): string => ($panelOpti
                     <?php // The statistics cover libraries only, so a work folder view names the folder instead.?>
                     <?= EmptyState::open(plain: true) ?>
                         <i class="<?= Icon::FolderOpen->classes() ?> empty-state__icon" aria-hidden="true"></i>
-                        <p class="empty-state__title">Work folder "<?= ViewEscape::name($workFolderName) ?>"</p>
-                        <p class="empty-state__hint">Its files show only here and in the results of its tasks. <?= AppLink::html(SettingsDestination::Libraries, section: 'work-folders') ?> lists and removes it.</p>
+                        <?= EmptyState::textOpen() ?>
+                            <p class="empty-state__title">Work folder "<?= ViewEscape::name($workFolderName) ?>"</p>
+                            <p class="empty-state__hint">Its files show only here and in the results of its tasks. <?= AppLink::html(SettingsDestination::Libraries, section: 'work-folders') ?> lists and removes it.</p>
+                        <?= EmptyState::textClose() ?>
                     <?= EmptyState::close() ?>
                 <?php else: ?>
                     <?php include __DIR__ . '/../partials/media-panel-idle.php'; ?>

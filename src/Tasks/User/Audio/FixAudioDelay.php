@@ -12,6 +12,7 @@ use App\Core\Files\TransferOptions;
 use App\Core\Logging\ConsoleLabel;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
@@ -435,8 +436,8 @@ class FixAudioDelay extends AbstractBatchProcessor
                 @touch(WindowsLongPath::forPhp($trashFile));
                 // TrashRetentionSweeper expires only what a ledger names, so the output is recorded.
                 $taskRunFile->addTrashFile(TrashCopyRole::FAILED_OUTPUT, $this->trashPathProvider->toTrashRelative($trashFile));
-                $this->logger->info('Rejected output kept for inspection: ' . $trashFile);
-                $this->logger->info(': ' . $taskRunFile->getRealPath(), ConsoleLabel::ORIGINAL_LEFT_IN_PLACE);
+                $this->logger->info('Rejected output kept for inspection: ' . LogText::path($trashFile));
+                $this->logger->info(': ' . LogText::path($taskRunFile->getRealPath()), ConsoleLabel::ORIGINAL_LEFT_IN_PLACE);
             }
 
             return $verifyResult;
@@ -461,7 +462,7 @@ class FixAudioDelay extends AbstractBatchProcessor
 
         $this->logger->echo('');
         $this->logger->verbose(['Audio track delays are fixed and the duration is verified.']);
-        $this->logger->info('New file: ' . $taskRunFile->getEffectivePath(), LogCategory::forClass(self::class));
+        $this->logger->info('New file: ' . LogText::path($taskRunFile->getEffectivePath()), LogCategory::forClass(self::class));
         $report = $this->delayReport($originalDelay, $convertToMkv, false);
         $outcome = (new ProcessOutcomeBuilder())
             ->markChanged()
@@ -733,13 +734,13 @@ class FixAudioDelay extends AbstractBatchProcessor
 
             $mediaInfoTitle = trim($mediaInfoTrack->title ?? '');
 
-            $this->logger->debug("mkvmerge track #$mkvTrackNumber title: " . $mkvMergeTitle);
-            $this->logger->debug("MediaInfo track #$mkvTrackNumber title: " . $mediaInfoTitle);
+            $this->logger->debug("mkvmerge track #$mkvTrackNumber title: " . LogText::name($mkvMergeTitle));
+            $this->logger->debug("MediaInfo track #$mkvTrackNumber title: " . LogText::name($mediaInfoTitle));
 
             if ($mkvMergeTitle !== $mediaInfoTitle && $mkvCombinedTitle !== $mediaInfoTitle) {
                 return Result::invalidMetadataFailure(
                     "Could not align the audio tracks\n" . "Track title mismatch for track number $mkvTrackNumber: "
-                    . "mkvmerge title '$mkvMergeTitle' does not match MediaInfo title '$mediaInfoTitle'",
+                    . "mkvmerge title '" . LogText::name($mkvMergeTitle) . "' does not match MediaInfo title '" . LogText::name($mediaInfoTitle) . "'",
                 );
             }
 
@@ -824,12 +825,12 @@ class FixAudioDelay extends AbstractBatchProcessor
         }
 
         if ($outputTracks->isFailure()) {
-            return Result::invalidMetadataFailure("Could not read the output tracks\n" . $tempFile)->withCause($outputTracks);
+            return Result::invalidMetadataFailure("Could not read the output tracks\n" . LogText::path($tempFile))->withCause($outputTracks);
         }
         /** @var MkvMergeMetadata $mkvMergeData */
         $mkvMergeData = $outputTracks->getValue();
         if (!isset($mkvMergeData['tracks'])) {
-            return Result::invalidMetadataFailure("Could not read the output tracks\n" . $tempFile);
+            return Result::invalidMetadataFailure("Could not read the output tracks\n" . LogText::path($tempFile));
         }
 
         // Verify that the audio delays are gone in both sources.
@@ -890,7 +891,7 @@ class FixAudioDelay extends AbstractBatchProcessor
         // Verify the duration.
         $newDuration = $this->getDurationFromMetadata($mkvMergeData);
         if ($newDuration === null) {
-            return Result::invalidMetadataFailure("Could not read the output duration\n" . $tempFile);
+            return Result::invalidMetadataFailure("Could not read the output duration\n" . LogText::path($tempFile));
         }
 
         $this->logger->verbose([

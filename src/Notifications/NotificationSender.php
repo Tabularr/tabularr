@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
@@ -273,7 +274,7 @@ class NotificationSender
                 // attempt carries the outcome.
                 $sent = $response['status'] >= 200 && $response['status'] < 300;
                 $this->logger->notice(
-                    'The ' . $item['delivery']->eventKind . ' notification to ' . $item['target']->name . ' was ' . ($sent ? 'sent' : 'sent again') . ' without its poster, because the receiver answered HTTP ' . $responses[$id]['status'] . ' to the poster.',
+                    'The ' . $item['delivery']->eventKind . ' notification to ' . LogText::name($item['target']->name) . ' was ' . ($sent ? 'sent' : 'sent again') . ' without its poster, because the receiver answered HTTP ' . $responses[$id]['status'] . ' to the poster.',
                     LogCategory::forClass(self::class),
                 );
                 $responses[$id] = $response;

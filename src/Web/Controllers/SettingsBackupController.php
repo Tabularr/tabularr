@@ -11,11 +11,13 @@ use App\Backup\LibraryList\LibraryListFolder;
 use App\Backup\RestoreReportService;
 use App\Backup\SettingsBundle\SettingsBundleService;
 use App\Backup\SupportExport\SupportExportFiles;
+use App\Backup\SupportExport\SupportLogExportService;
 use App\Core\Events\EventRecorder;
 use App\Core\Events\EventType;
 use App\Core\Http\RequestJson;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
@@ -48,6 +50,7 @@ use App\Web\Security\NetworkAccessGuard;
 use App\Web\Security\PlainHttpVisitor;
 use App\Web\Services\DatabaseStorageService;
 use App\Web\Services\HeldLibrariesAnswers;
+use App\Web\Services\SupportExportListing;
 use App\Web\Templating\ViewRenderer;
 
 /**
@@ -77,8 +80,11 @@ class SettingsBackupController
     /** Shown when a backup download is asked for without the current password. */
     private const string CURRENT_PASSWORD_FOR_DOWNLOAD = 'Type the current password to download a backup.';
 
-    /** The answer for a support export file that is not in the support folder now. */
-    private const string SUPPORT_FILE_GONE = 'That support export file is not there anymore, because a newer export replaced it. Reload the Logs page.';
+    /**
+     * The answer for a support file that is not in the support folder now, because a newer
+     * export replaced it or the folder was removed, which names the button that writes a new one.
+     */
+    private const string SUPPORT_FILE_GONE = 'That support file is gone from the support folder. Choose %s in the Support section of the Logs page in Settings to write a new one.';
 
     /** The refusal of a support export download without the current password while sign-in is on. */
     private const string CURRENT_PASSWORD_FOR_SUPPORT_DOWNLOAD = 'Type the current password to download a support export.';
@@ -110,6 +116,7 @@ class SettingsBackupController
         private readonly HeldLibrariesAnswers $heldLibraries,
         private readonly DownloadTicket $downloadTicket,
         private readonly SupportExportFiles $supportExportFiles,
+        private readonly SupportExportListing $supportExportListing,
     ) {}
 
     /**
@@ -597,7 +604,7 @@ class SettingsBackupController
         $file = $request->getStringRoute('file');
         $path = $this->libraryListArchive->downloadPath($folder, $file);
         if ($path === null) {
-            $this->logger->notice('libraryListDownload: no library list file ' . $folder . '/' . $file . '.', LogCategory::forClass(self::class));
+            $this->logger->notice('libraryListDownload: no library list file ' . LogText::path($folder) . '/' . LogText::path($file) . '.', LogCategory::forClass(self::class));
             return ApiResponder::error('That library list file is not there. It may have been deleted by retention.', 404, 'not_found');
         }
 
@@ -663,7 +670,7 @@ class SettingsBackupController
         }
         $path = $found->getValue()->backupPath;
         $fileName = basename($path);
-        $this->logger->notice('Sent backup ' . $fileName . ' as a download.', LogCategory::forClass(self::class));
+        $this->logger->notice('Sent backup ' . LogText::name($fileName) . ' as a download.', LogCategory::forClass(self::class));
 
         // no-store, because the file is the whole database, the account and the keys included.
         return Response::serveFile($path, str_ends_with($fileName, '.gz') ? 'application/gzip' : 'application/vnd.sqlite3', 0, $request->getHeader('range'))
@@ -688,7 +695,7 @@ class SettingsBackupController
 
         return Response::html($this->viewRenderer->render('partials/settings/logs/support-export-files.php', [
             'supportKind'  => $kind,
-            'supportFiles' => $kind === 'logs' ? $this->supportExportFiles->logs() : $this->supportExportFiles->database(),
+            'supportFiles' => $kind === 'logs' ? $this->supportExportListing->logs() : $this->supportExportListing->database(),
         ]));
     }
 
@@ -709,7 +716,7 @@ class SettingsBackupController
             return ApiResponder::error($refusal, 403, 'current_password_needed');
         }
         if ($this->supportExportFiles->downloadPath($name) === null) {
-            return ApiResponder::error(self::SUPPORT_FILE_GONE, 404, 'not_found');
+            return ApiResponder::error(self::supportFileGone($name), 404, 'not_found');
         }
         $ticket = $this->downloadTicket->issue(self::supportDownloadSubject($name), session_id() ?: '');
         if ($ticket === '') {
@@ -731,18 +738,24 @@ class SettingsBackupController
     {
         $name = $request->getStringRoute('file');
         if (!$this->downloadTicket->opens($request->getStringQuery('ticket'), self::supportDownloadSubject($name), session_id() ?: '')) {
-            $this->logger->notice('supportExportDownload refused ' . $name . ': the ticket is missing, expired, or for another file or session.', LogCategory::forClass(self::class));
+            $this->logger->notice('supportExportDownload refused ' . LogText::name($name) . ': the ticket is missing, expired, or for another file or session.', LogCategory::forClass(self::class));
             return ApiResponder::error('This download link has expired. Choose Download again in the Support section of the Logs page in Settings.', 403, 'download_ticket_refused');
         }
         $path = $this->supportExportFiles->downloadPath($name);
         if ($path === null) {
-            return ApiResponder::error(self::SUPPORT_FILE_GONE, 404, 'not_found');
+            return ApiResponder::error(self::supportFileGone($name), 404, 'not_found');
         }
-        $this->logger->notice('Sent the support export file ' . $name . ' as a download.', LogCategory::forClass(self::class));
+        $this->logger->notice('Sent the support export file ' . LogText::name($name) . ' as a download.', LogCategory::forClass(self::class));
 
         return Response::serveFile($path, str_ends_with($name, '.gz') ? 'application/gzip' : 'application/vnd.sqlite3', 0, $request->getHeader('range'))
             ->withHeader('Content-Disposition', 'attachment; filename="' . $name . '"')
             ->withHeader('Cache-Control', 'no-store');
+    }
+
+    /** The answer for a support file that is gone, with the button that writes a new one of its kind. */
+    private static function supportFileGone(string $name): string
+    {
+        return sprintf(self::SUPPORT_FILE_GONE, str_starts_with($name, SupportLogExportService::NAME_PREFIX) ? 'Create Log Export' : 'Create Export');
     }
 
     /** What a download ticket for one support export file names, so it opens no other file. */

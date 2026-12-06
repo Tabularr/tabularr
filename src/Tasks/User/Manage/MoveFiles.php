@@ -12,6 +12,7 @@ use App\Core\Files\FolderListing;
 use App\Core\Files\PhpErrorMessage;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -188,7 +189,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
 
         $entry = $this->taskPlanRegistry->entryForPath($realPath);
         if (!$entry instanceof FileOpEntry) {
-            $this->logger->warning('No plan entry for ' . $realPath . '; skipping.', LogCategory::forClass(self::class));
+            $this->logger->warning('No plan entry for ' . LogText::path($realPath) . '; skipping.', LogCategory::forClass(self::class));
             return ItemResult::skippedReason(TaskSkip::of(self::NO_PLAN_ENTRY))->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -232,7 +233,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             return $this->moveLink($taskRunFile, $realPath, $newPath, $plan, $requestedPath);
         }
         if (!is_file(WindowsLongPath::forPhp($realPath))) {
-            $this->logger->warning('Source not found on disk: ' . $realPath, LogCategory::forClass(self::class));
+            $this->logger->warning('Source not found on disk: ' . LogText::path($realPath), LogCategory::forClass(self::class));
             return ItemResult::skippedReason(TaskSkip::of(self::SOURCE_MISSING))->withCategory(LogCategory::forClass(self::class));
         }
         if (PathNormalizer::equalsOnDisk($realPath, $newPath)) {
@@ -243,7 +244,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         $stopped = file_exists(WindowsLongPath::forPhp($newPath)) && $this->fileTransfer->isStoppedMove($realPath, $newPath);
         if (!$stopped && file_exists(WindowsLongPath::forPhp($newPath))) {
             $this->logger->info('The destination already contains this file name, so the file is skipped.', LogCategory::forClass(self::class));
-            $this->logger->debug('Destination: ' . $newPath, LogCategory::forClass(self::class));
+            $this->logger->debug('Destination: ' . LogText::path($newPath), LogCategory::forClass(self::class));
             return ItemResult::skippedReason(TaskSkip::of(self::NAME_TAKEN))->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -280,7 +281,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         }
         $folder = $this->fileTransfer->createDirectory($destinationDir)->log($this->resultHandler, __METHOD__);
         if ($folder->isFailure()) {
-            return Result::fileSystemFailure("Could not create the destination folder\n" . $destinationDir)
+            return Result::fileSystemFailure("Could not create the destination folder\n" . LogText::path($destinationDir))
                 ->withCause($folder)->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -318,7 +319,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
 
             $this->taskPlanRegistry->recordDestination($realPath, $newPath);
 
-            $this->logger->info('Moved ' . $realPath . ' to ' . $newPath, LogCategory::forClass(self::class));
+            $this->logger->info('Moved ' . LogText::path($realPath) . ' to ' . LogText::path($newPath), LogCategory::forClass(self::class));
 
             $moved = $this->followingSidecars->move($sidecars);
             $this->followingSidecars->followed($owed->getValue());
@@ -351,7 +352,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
     {
         $target = @readlink(WindowsLongPath::forPhp($realPath));
         if ($target === false) {
-            return Result::fileSystemFailure("Could not read where the link points, so it stays where it is\n" . $realPath)
+            return Result::fileSystemFailure("Could not read where the link points, so it stays where it is\n" . LogText::path($realPath))
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $pointsTo = self::linkTarget(dirname($realPath), $target);
@@ -360,10 +361,10 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         if (!PathNormalizer::equalsOnDisk($after, $expected)) {
             return Result::fileSystemFailure("The link would point to a different file, so it stays where it is\n" . sprintf(
                 "%s points to %s as \"%s\", which from %s would reach %s instead",
-                $realPath,
+                LogText::path($realPath),
                 $pointsTo,
                 $target,
-                dirname($newPath),
+                LogText::path(dirname($newPath)),
                 $after,
             ))->withCategory(LogCategory::forClass(self::class));
         }
@@ -381,7 +382,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         }
         $folder = $this->fileTransfer->createDirectory(dirname($newPath))->log($this->resultHandler, __METHOD__);
         if ($folder->isFailure()) {
-            return Result::fileSystemFailure("Could not create the destination folder\n" . dirname($newPath))
+            return Result::fileSystemFailure("Could not create the destination folder\n" . LogText::path(dirname($newPath)))
                 ->withCause($folder)->withCategory(LogCategory::forClass(self::class));
         }
         $claim = $this->claimFileForMutation($taskRunFile);
@@ -395,7 +396,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
 
         $this->taskPlanRegistry->recordDestination($realPath, $newPath);
 
-        $this->logger->info('Moved the link ' . $realPath . ' to ' . $newPath . ', still pointing to "' . $target . '"', LogCategory::forClass(self::class));
+        $this->logger->info('Moved the link ' . LogText::path($realPath) . ' to ' . LogText::path($newPath) . ', still pointing to "' . $target . '"', LogCategory::forClass(self::class));
 
         return Result::successWithObject(
             (new ProcessOutcomeBuilder())
@@ -665,7 +666,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             $this->logger->info(($moved ? 'Moved' : 'Renamed') . ' the folder link ' . $link . ' to ' . $newLink . ', still pointing to the same folder', LogCategory::forClass(self::class));
         }
         if (!is_file(WindowsLongPath::forPhp($newPath))) {
-            $this->logger->warning('Source not found on disk: ' . $realPath, LogCategory::forClass(self::class));
+            $this->logger->warning('Source not found on disk: ' . LogText::path($realPath), LogCategory::forClass(self::class));
             return ItemResult::skippedReason(TaskSkip::of(self::SOURCE_MISSING))->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -951,7 +952,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         error_clear_last();
         $entries = @FolderListing::scan(WindowsLongPath::forPhp($dir));
         if ($entries === false) {
-            $this->logger->verbose('Left a source folder that could not be listed: ' . $dir . ': ' . PhpErrorMessage::last('the system gave no reason'), LogCategory::forClass(self::class));
+            $this->logger->verbose('Left a source folder that could not be listed: ' . LogText::path($dir) . ': ' . PhpErrorMessage::last('the system gave no reason'), LogCategory::forClass(self::class));
 
             return;
         }
@@ -967,7 +968,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         // rmdir succeeds only on an empty directory, so a folder still holding untracked
         // files is left untouched.
         if (@rmdir(WindowsLongPath::forPhp($dir))) {
-            $this->logger->debug('Pruned empty source folder: ' . $dir, LogCategory::forClass(self::class));
+            $this->logger->debug('Pruned empty source folder: ' . LogText::path($dir), LogCategory::forClass(self::class));
         }
     }
 }

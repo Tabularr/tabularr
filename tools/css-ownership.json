@@ -157,7 +157,7 @@
 
   "features": {
     "auth": {"consumers": ["src/Web/Views/layout-auth.php", "src/Web/Views/pages/login.php", "src/Web/Views/pages/claim.php", "src/Web/Views/pages/connection-sign-in-return.php"]},
-    "gate": {"consumers": ["src/Web/Views/layout-gate.php", "src/Web/Views/pages/migration.php", "src/Web/Views/pages/config-schema.php", "src/Web/Views/pages/database-renamed.php", "src/Web/Views/pages/database-unavailable.php", "src/Web/Views/pages/no-account.php", "src/Web/Views/pages/restore-offer.php", "src/Web/Views/pages/startup-failed.php"]},
+    "gate": {"consumers": ["src/Web/Views/layout-gate.php", "src/Web/Views/pages/migration.php", "src/Web/Views/pages/config-schema.php", "src/Web/Views/pages/database-renamed.php", "src/Web/Views/pages/disk-full.php", "src/Web/Views/pages/database-unavailable.php", "src/Web/Views/pages/no-account.php", "src/Web/Views/pages/restore-offer.php", "src/Web/Views/pages/startup-failed.php"]},
     "column-builder": {"consumers": ["src/Web/Views/partials/media-table/column-builder-modal.php", "web/assets/js/app/column-builder.js"]},
     "filter-builder": {"consumers": ["src/Web/Views/partials/media-table/filter-builder-modal.php", "web/assets/js/app/filter-builder.js"]},
     "preset-merge": {"consumers": ["src/Web/Views/partials/media-table/builder-merge-view.php", "web/assets/js/app/preset-merge.js"]},
@@ -280,7 +280,7 @@
     "ProviderCredit": "provider-credit",
     "OrDivider": "shared-builder-divider",
     "InlineStatus": "inline-status", "inlineStatusHtml": "inline-status",
-    "EmptyState": "empty-state", "emptyLineHtml": "empty-state", "loadingStateHtml": "empty-state", "busyTitleHtml": "empty-state", "emptyLineClass": "empty-state",
+    "EmptyState": "empty-state", "emptyLineHtml": "empty-state", "loadingStateHtml": "empty-state", "busyTitleHtml": "empty-state", "emptyLineClass": "empty-state", "emptyStateTextHtml": "empty-state",
     "HiddenLine": "hidden-line",
     "Spinner": "spinner", "spinnerHtml": "spinner",
     "Progress": "progress", "progressHtml": "progress",

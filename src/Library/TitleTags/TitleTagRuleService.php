@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\TitleTags;
 
 use App\Config\SettingsRegistry;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
@@ -650,7 +651,7 @@ final class TitleTagRuleService implements ChangedTitleTagQueue
 
             return $stopped === null
                 ? Result::invalidArgumentFailure('The rule no longer exists.')
-                : Result::successWithObject($stopped, sprintf('%s is off.', $rule->name));
+                : Result::successWithObject($stopped, sprintf('%s is off.', LogText::name($rule->name)));
         }
         $saved = $this->save(
             $rule->id,
@@ -663,14 +664,14 @@ final class TitleTagRuleService implements ChangedTitleTagQueue
             $rule->tagIds,
         );
         if ($saved->isInvalidArgumentFailure()) {
-            return Result::invalidArgumentFailure(sprintf('%s did not turn on. %s', $rule->name, ReaderMessage::of($saved)))->withCause($saved);
+            return Result::invalidArgumentFailure(sprintf('%s did not turn on. %s', LogText::name($rule->name), ReaderMessage::of($saved)))->withCause($saved);
         }
         if ($saved->isFailure()) {
             // A database or other failure keeps its kind, so its caller still tells it apart.
             return $saved;
         }
 
-        return Result::successWithObject($saved->getValue(), sprintf('%s is on. The next Sync Title Tags run applies it.', $rule->name));
+        return Result::successWithObject($saved->getValue(), sprintf('%s is on. The next Sync Title Tags run applies it.', LogText::name($rule->name)));
     }
 
     /**

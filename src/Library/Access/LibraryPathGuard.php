@@ -11,6 +11,7 @@ use App\Core\Files\TrashDirectoryNames;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
@@ -650,7 +651,7 @@ final class LibraryPathGuard
             return [];
         }
         if (!is_array($entries)) {
-            $this->logger->warning('listChildDirectories: scandir failed for ' . $path, LogCategory::forClass(self::class));
+            $this->logger->warning('listChildDirectories: scandir failed for ' . LogText::path($path), LogCategory::forClass(self::class));
             return [];
         }
 

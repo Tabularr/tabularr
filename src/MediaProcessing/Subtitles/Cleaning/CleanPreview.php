@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Cleaning;
 
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
 use App\Core\Utils\ResultHandler;
@@ -46,7 +47,7 @@ final readonly class CleanPreview
             return Result::invalidFileExtensionFailure('The subtitle must be an SRT or ASS file.');
         }
         if (strlen($text) <= 4) {
-            return Result::invalidArgumentFailure('Empty subtitle file: ' . $name);
+            return Result::invalidArgumentFailure('Empty subtitle file: ' . LogText::name($name));
         }
 
         $normalization = $this->normalizer->normalizeWithReasons($text, $name);

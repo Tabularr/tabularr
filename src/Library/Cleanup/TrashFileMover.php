@@ -10,6 +10,7 @@ use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNamePolicy;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -140,7 +141,7 @@ class TrashFileMover
             }
             if (PathNormalizer::isAncestorOrEqualOnDisk($dir, $titlePath) && !PathNormalizer::equalsOnDisk($dir, $titlePath)) {
                 return Result::fileSystemFailure(
-                    'The folder ' . $dir . ' holds more than the title ' . basename($titlePath)
+                    'The folder ' . LogText::path($dir) . ' holds more than the title ' . LogText::name(basename($titlePath))
                     . ', so its files stay where they are. Choose the titles, or the folder of one title.',
                 );
             }
@@ -205,7 +206,7 @@ class TrashFileMover
         $trashDir = dirname($trashFile);
         $folder = $this->trashPathProvider->prepareFolder($realPath, $trashFile, $hint)->log($this->resultHandler, __METHOD__);
         if ($folder->isFailure()) {
-            return Result::fileSystemFailure('Failed to create trash folder: ' . $trashDir)->withCause($folder);
+            return Result::fileSystemFailure('Failed to create trash folder: ' . LogText::path($trashDir))->withCause($folder);
         }
         $created = $folder->getValue();
 
@@ -229,7 +230,7 @@ class TrashFileMover
             return Result::fileSystemFailure('Failed to move the file to trash: ' . $moved->getMessage());
         }
 
-        $this->logger->info('Moved to: ' . $trashFile);
+        $this->logger->info('Moved to: ' . LogText::path($trashFile));
 
         return Result::successWithArray($created, '', LogLevel::Debug);
     }
@@ -260,24 +261,24 @@ class TrashFileMover
         // The original name comes back exactly, so it is checked against the name limit alone.
         $overlong = LongNamePolicy::exactNameRefusal($realPath);
         if ($overlong !== '') {
-            return Result::fileSystemFailure($overlong . ' The file stays at ' . $trashFile . '.');
+            return Result::fileSystemFailure($overlong . ' The file stays at ' . LogText::path($trashFile) . '.');
         }
         if (file_exists(WindowsLongPath::forPhp($realPath))) {
-            return Result::fileSystemFailure('Something else is at ' . $realPath . ' now, so the file stays at ' . $trashFile . '.');
+            return Result::fileSystemFailure('Something else is at ' . LogText::path($realPath) . ' now, so the file stays at ' . LogText::path($trashFile) . '.');
         }
         $folder = $this->fileTransfer->createDirectory(dirname($realPath))->log($this->resultHandler, __METHOD__);
         if ($folder->isFailure()) {
-            return Result::fileSystemFailure('Could not recreate the folder ' . dirname($realPath) . ', so the file stays at ' . $trashFile . '.')
+            return Result::fileSystemFailure('Could not recreate the folder ' . LogText::path(dirname($realPath)) . ', so the file stays at ' . LogText::path($trashFile) . '.')
                 ->withCause($folder);
         }
         $moved = $this->fileTransfer->move($trashFile, $realPath, TransferOptions::labeled('put back'))
             ->log($this->resultHandler, __METHOD__);
         if ($moved->isFailure()) {
-            return Result::fileSystemFailure('Could not move the file back from ' . $trashFile . ': ' . $moved->getMessage());
+            return Result::fileSystemFailure('Could not move the file back from ' . LogText::path($trashFile) . ': ' . $moved->getMessage());
         }
 
         $this->trashPathProvider->forgetMove($trashFile);
-        $this->logger->info('Put back: ' . $realPath);
+        $this->logger->info('Put back: ' . LogText::path($realPath));
 
         return Result::success();
     }

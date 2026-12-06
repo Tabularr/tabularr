@@ -108,7 +108,7 @@ $kindCombo = [
             <form id="setup-library-form" class="modal-form-grid modal-form-grid--described" data-setup-library-form novalidate>
                 <div class="field modal-form-row">
                     <div class="modal-form-key"><label class="modal-form-label" for="setup-library-name">Library Name</label></div>
-                    <div class="modal-form-control"><input type="text" id="setup-library-name" name="name" class="control" required autocomplete="off"></div>
+                    <div class="modal-form-control"><input type="text" dir="auto" id="setup-library-name" name="name" class="control" required autocomplete="off"></div>
                 </div>
                 <div class="field modal-form-row">
                     <div class="modal-form-key">
@@ -133,7 +133,7 @@ $kindCombo = [
                     </div>
                     <div class="modal-form-control">
                         <span class="control-join" data-directory-control>
-                            <input type="text" id="setup-library-folder" name="path" class="control control--mono" required autocomplete="off" spellcheck="false"
+                            <input type="text" dir="auto" id="setup-library-folder" name="path" class="control control--mono" required autocomplete="off" spellcheck="false"
                                    hx-post="/setup/libraries/folder" hx-trigger="input changed delay:500ms" hx-params="path,new"
                                    hx-vals="<?= ViewEscape::jsonAttribute(['new' => '1']) ?>" hx-target="#setup-library-check" hx-swap="innerHTML">
                             <button type="button" class="btn btn--icon control-join__end" data-directory-picker hidden data-directory-scope="library-path"

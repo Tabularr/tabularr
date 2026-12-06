@@ -16,6 +16,7 @@ use App\Core\Database\SqliteTransactionRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\FailureCause;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -984,6 +985,30 @@ class TaskJobRepository
     }
 
     /**
+     * Whether the newest run of a task that has ended failed. A task with no ended run has not
+     * failed.
+     *
+     * @return Result<bool>
+     */
+    public function lastEndedRunFailed(string $taskKey): Result
+    {
+        $row = $this->sqliteStatementRunner->fetchOne(
+            'SELECT status FROM "jobs" WHERE task_key = :task_key AND finished_at IS NOT NULL ORDER BY id DESC',
+            [':task_key' => [$taskKey, SQLITE3_TEXT]],
+            'lastEndedRunFailed',
+            LogCategory::forClass(self::class),
+        );
+        if ($row->isFailure()) {
+            return $row;
+        }
+        $found = $row->getValue();
+        $failed = $found !== null && RowCast::string($found['status'] ?? null) === JobLifecycle::Failed->value;
+
+        return Result::successWithBool($failed, 'The newest ended run of the task read.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * How many runs wait in the queue and how many are working, which counts starting and
      * winding down. Both seek `idx_jobs_status`.
      *
@@ -1711,7 +1736,7 @@ class TaskJobRepository
             $this->logger->error(sprintf(
                 'Database is read-only. Check file permissions. '
                 . 'DB path: %s, operation: %s, SQLite error: (%d) %s',
-                $dbPath,
+                LogText::path($dbPath),
                 $operation,
                 $errorCode,
                 $rawMessage,
@@ -1720,7 +1745,7 @@ class TaskJobRepository
             $this->logger->error(sprintf(
                 'Database error during "%s" on %s: (%d) %s',
                 $operation,
-                $dbPath,
+                LogText::path($dbPath),
                 $errorCode,
                 $rawMessage,
             ), LogCategory::forClass(self::class));

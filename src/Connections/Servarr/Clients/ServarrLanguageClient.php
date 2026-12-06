@@ -6,6 +6,7 @@ namespace App\Connections\Servarr\Clients;
 
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -28,7 +29,7 @@ class ServarrLanguageClient extends AbstractServarrClient
     {
         $rows = $this->getJsonList($context, $context->getApiPrefix() . '/language', 'Error fetching the languages');
         if ($rows === null) {
-            return Result::dependencyFailure($context->getConnectionName() . ' did not answer its languages.')
+            return Result::dependencyFailure(LogText::name($context->getConnectionName()) . ' did not answer its languages.')
                 ->withCategory(LogCategory::forClass(self::class));
         }
 

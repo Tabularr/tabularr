@@ -10,6 +10,7 @@ use App\Connections\Registry\ConnectionRepository;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\MediaManager\Models\MonitorTarget;
@@ -73,7 +74,7 @@ class TrashUnmonitorCoordinator
         $context = $this->pathContexts->contextFor($plan->titlePath);
         $unmonitor = $context === null ? null : $this->unmonitors->forType($context->type);
         if ($unmonitor === null) {
-            return Result::runtimeFailure('The media manager connection for "' . $plan->titlePath . '" went away before the unmonitor. The file stays in place.');
+            return Result::runtimeFailure('The media manager connection for "' . LogText::path($plan->titlePath) . '" went away before the unmonitor. The file stays in place.');
         }
 
         return $unmonitor->apply($plan);

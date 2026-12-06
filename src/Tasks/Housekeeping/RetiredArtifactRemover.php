@@ -9,6 +9,7 @@ use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DirectoryTools;
@@ -81,17 +82,17 @@ class RetiredArtifactRemover
 
             $newest = $this->directoryTools->newestMtime($path);
             if ($newest !== null && $newest >= $cutoff) {
-                $this->logger->debug('Still recently written, leaving: ' . $path, LogCategory::forClass(self::class));
+                $this->logger->debug('Still recently written, leaving: ' . LogText::path($path), LogCategory::forClass(self::class));
                 continue;
             }
 
             if ($this->directoryTools->deleteTree($path)['removed']) {
                 $removed++;
-                $this->logger->info('Removed retired runtime folder: ' . $path, LogCategory::forClass(self::class));
+                $this->logger->info('Removed retired runtime folder: ' . LogText::path($path), LogCategory::forClass(self::class));
                 continue;
             }
 
-            $this->logger->warning('Could not fully remove: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->warning('Could not fully remove: ' . LogText::path($path), LogCategory::forClass(self::class));
         }
 
         $logDir = rtrim($this->config->getLogDir(), '/');
@@ -104,17 +105,17 @@ class RetiredArtifactRemover
 
                 $mtime = @filemtime($path);
                 if ($mtime !== false && $mtime >= $cutoff) {
-                    $this->logger->debug('Still recently written, leaving: ' . $path, LogCategory::forClass(self::class));
+                    $this->logger->debug('Still recently written, leaving: ' . LogText::path($path), LogCategory::forClass(self::class));
                     continue;
                 }
 
                 if (@unlink($path)) {
                     $removed++;
-                    $this->logger->info('Removed retired log: ' . $path, LogCategory::forClass(self::class));
+                    $this->logger->info('Removed retired log: ' . LogText::path($path), LogCategory::forClass(self::class));
                     continue;
                 }
 
-                $this->logger->warning('Could not remove retired log: ' . $path, LogCategory::forClass(self::class));
+                $this->logger->warning('Could not remove retired log: ' . LogText::path($path), LogCategory::forClass(self::class));
             }
         }
 

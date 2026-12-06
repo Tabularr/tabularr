@@ -3,8 +3,12 @@
 
    `App\Web\Presenters\EmptyState` and `app/empty-state` draw every one. The box is
    `.empty-state`, holding an optional `.empty-state__icon` or `.empty-state__art` around an
-   `.empty-state__illustration`, a `.empty-state__title`, an optional `.empty-state__hint`, and
-   optional `.empty-state__actions` buttons.
+   `.empty-state__illustration`, the `.empty-state__text` group of a `.empty-state__title` and an
+   optional `.empty-state__hint`, and optional `.empty-state__actions` buttons.
+
+   The box spaces its groups apart by one gap, and no piece carries a margin of its own, so the
+   picture, the heading with the line under it, the filter chips of the Media Table, and the
+   buttons each stand apart as a group, while the line stays close under the heading it explains.
 
    The default is a dashed box for an empty section of a page or a dialog. `--lg` is a whole
    panel with nothing in it, such as the media table and the task monitor's file list, and
@@ -18,13 +22,16 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: var(--space-2);
+    gap: var(--space-8);
     margin: 0;
     padding: var(--space-12) var(--space-8);
     border: 1px dashed var(--border);
     border-radius: var(--radius-lg);
     color: var(--text);
     text-align: center;
+    /* A name with no space in it, such as a long library or folder name, breaks inside the box
+       rather than running off it. */
+    overflow-wrap: anywhere;
     /* An empty state that stands where a grid of cards would stand, such as the app cards of
        Settings → Title Tags, takes the whole row, because one card's column squeezed its
        sentence into a narrow stack of lines. Outside a grid the property does nothing. */
@@ -38,7 +45,6 @@
 }
 
 .empty-state__icon {
-    margin-bottom: var(--space-2);
     color: var(--text-muted);
     font-size: var(--icon-lg);
 }
@@ -50,8 +56,17 @@
     font-weight: 600;
 }
 
+/* The heading and the line under it, one group with no gap inside it. */
+.empty-state__text {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: 100%;
+}
+
+/* The line keeps its own small space under the heading it explains. */
 .empty-state__hint {
-    margin: 0;
+    margin: var(--space-2) 0 0;
     color: var(--text);
     font-size: var(--text-sm);
     line-height: 1.5;
@@ -63,7 +78,6 @@
     flex-wrap: wrap;
     justify-content: center;
     gap: var(--space-2);
-    margin-top: var(--space-2);
 }
 
 /* The robot sits in `.empty-state__art`. The art's box is the robot's 5 by 3 artboard, so
@@ -88,14 +102,7 @@
     border: 0;
 }
 
-/* A whole panel. The robot shrinks before the text does, so a short panel keeps its
-   words. Its clamp is on height, because a short wide panel has room to spare along its
-   width and a width clamp grew the image as a dialog widened. It stops at 150px, near the
-   138px of a confirm dialog's robot, so a panel's robot is no larger than the others. */
-.empty-state--lg {
-    gap: var(--space-4);
-}
-
+/* A whole panel, whose icon and words are larger. */
 .empty-state--lg .empty-state__icon {
     font-size: var(--text-xl);
 }
@@ -125,10 +132,13 @@
     margin-top: calc((1lh - var(--spinner-size)) / 2);
 }
 
+/* The robot of a whole panel shrinks before the text does, so a short panel keeps its
+   words. Its clamp is on height, because a short wide panel has room to spare along its
+   width and a width clamp grew the image as a dialog widened. It stops at 150px, near the
+   138px of a confirm dialog's robot, so a panel's robot is no larger than the others. */
 .empty-state--lg .empty-state__art {
     height: clamp(100px, 35vh, 150px);
     min-height: 0;
-    margin-bottom: var(--space-2);
     flex-shrink: 1;
 }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tools\Provisioning;
 
 use App\Config\AppDataRoot;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
 
@@ -51,7 +52,7 @@ final class SevenZipExtractor implements ArchiveExtractor
         }
 
         if (!is_file($archivePath)) {
-            return Result::fileNotFoundFailure("Archive to extract does not exist: {$archivePath}");
+            return Result::fileNotFoundFailure("Archive to extract does not exist: " . LogText::path($archivePath));
         }
 
         // `x` keeps the archive's directory structure, where `e` would flatten it and
@@ -89,12 +90,12 @@ final class SevenZipExtractor implements ArchiveExtractor
             $detail = trim($output);
 
             return Result::commandFailure(
-                "Extracting {$archivePath} failed (7-Zip exit {$exitCode})"
+                "Extracting " . LogText::path($archivePath) . " failed (7-Zip exit " . $exitCode . ")"
                 . ($detail === '' ? '.' : ": {$detail}"),
             );
         }
 
-        return Result::success("Extracted {$archivePath}");
+        return Result::success("Extracted " . LogText::path($archivePath));
     }
 
     /**

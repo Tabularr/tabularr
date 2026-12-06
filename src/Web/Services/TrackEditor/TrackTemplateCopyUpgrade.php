@@ -7,6 +7,7 @@ namespace App\Web\Services\TrackEditor;
 use App\Config\AppSettingsRepository;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -192,8 +193,8 @@ final readonly class TrackTemplateCopyUpgrade
         }
         $this->logger->info(sprintf(
             'The Edit Tracks preset "%s" was an unchanged copy of the template "%s", so it now has the template\'s present order and description.',
-            $preset->presetName,
-            $template['name'],
+            LogText::name($preset->presetName),
+            LogText::name($template['name']),
         ), LogCategory::forClass(self::class));
 
         return true;

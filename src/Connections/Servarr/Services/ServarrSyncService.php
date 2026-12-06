@@ -33,6 +33,7 @@ use App\Connections\Servarr\Updates\ServarrOwedPathSender;
 use App\Core\Logging\ConsoleLabel;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
@@ -272,7 +273,7 @@ class ServarrSyncService implements MediaManagerScanSync
         $this->logger->warning(sprintf(
             'Incomplete sync for media_title_id=%d ("%s"). A Servarr fetch failed, so its satellite data may be missing rows. The freshness stamp is withdrawn. The next quick sync retries it.',
             $mediaTitleId,
-            $titlePath,
+            LogText::path($titlePath),
         ), LogCategory::forClass(self::class));
     }
 
@@ -292,7 +293,7 @@ class ServarrSyncService implements MediaManagerScanSync
         $this->logger->warning(sprintf(
             'Incomplete sync for %s title(s) under %s. A Servarr fetch failed, so their satellite data may be missing rows. Freshness stamps are withdrawn. The next quick sync retries them.',
             CountFormatter::format(count($mediaTitleIds)),
-            $scopeLabel,
+            LogText::name($scopeLabel),
         ), LogCategory::forClass(self::class));
     }
 
@@ -978,13 +979,13 @@ class ServarrSyncService implements MediaManagerScanSync
                     $servicePath = Cast::toString($apiItem['path'] ?? '');
                     if ($servicePath !== '' && !$this->titlePathFor($context)->serviceHoldsTitleAt($servicePath, $titlePath)) {
                         $this->logger->debug(
-                            'The stored ID ' . $storedId . ' names an item this connection now holds at ' . $servicePath
-                            . ', not at this title, so the other lookups decide: ' . basename($titlePath),
+                            'The stored ID ' . $storedId . ' names an item this connection now holds at ' . LogText::path($servicePath)
+                            . ', not at this title, so the other lookups decide: ' . LogText::name(basename($titlePath)),
                             LogCategory::forClass(self::class),
                         );
                         $apiItem = null;
                     } else {
-                        $this->logger->debug('Targeted ID fetch for: ' . basename($titlePath), LogCategory::forClass(self::class));
+                        $this->logger->debug('Targeted ID fetch for: ' . LogText::name(basename($titlePath)), LogCategory::forClass(self::class));
                     }
                 }
             }
@@ -1007,7 +1008,7 @@ class ServarrSyncService implements MediaManagerScanSync
                     $consultedFailedBulkMap = $bulkMapFailed[$typeKey];
                     $apiItem = $this->findInBulkMap($bulkMaps[$typeKey], $context, $titlePath);
                     if ($apiItem !== null) {
-                        $this->logger->debug('Bulk path match for: ' . basename($titlePath), LogCategory::forClass(self::class));
+                        $this->logger->debug('Bulk path match for: ' . LogText::name(basename($titlePath)), LogCategory::forClass(self::class));
                     }
                 }
 
@@ -1043,7 +1044,7 @@ class ServarrSyncService implements MediaManagerScanSync
                     // A scan over selected paths downloads no catalog for a title outside the
                     // libraries it holds whole, so the title stays owed for the next run that
                     // covers its library, and nothing is concluded.
-                    $this->logger->verbose('Left for the next scan of its library, because a scan over selected paths downloads no catalog: ' . $titlePath, LogCategory::forClass(self::class));
+                    $this->logger->verbose('Left for the next scan of its library, because a scan over selected paths downloads no catalog: ' . LogText::path($titlePath), LogCategory::forClass(self::class));
                     $unansweredTitleIds[(int) $titleRow['id']] = true;
                     $completeTitle(basename($titlePath));
                     continue;
@@ -1064,7 +1065,7 @@ class ServarrSyncService implements MediaManagerScanSync
                     $consultedFailedBulkMap = $bulkMapFailed[$typeKey];
                     $apiItem = $this->findInBulkMap($bulkMaps[$typeKey], $context, $titlePath);
                     if ($apiItem !== null) {
-                        $this->logger->debug('Bulk path fallback match for: ' . basename($titlePath), LogCategory::forClass(self::class));
+                        $this->logger->debug('Bulk path fallback match for: ' . LogText::name(basename($titlePath)), LogCategory::forClass(self::class));
                     }
                 }
             }
@@ -1078,7 +1079,7 @@ class ServarrSyncService implements MediaManagerScanSync
 
             if ($apiItem === null || $consultedFailedBulkMap) {
                 $this->logger->verbose(
-                    ($consultedFailedBulkMap ? 'Bulk catalog lookup failed for: ' : 'API lookup returned null for: ') . $titlePath,
+                    ($consultedFailedBulkMap ? 'Bulk catalog lookup failed for: ' : 'API lookup returned null for: ') . LogText::path($titlePath),
                     LogCategory::forClass(self::class),
                 );
                 // Two different things land here: the service answered and has no such item,
@@ -1165,7 +1166,7 @@ class ServarrSyncService implements MediaManagerScanSync
                 $this->logger->error(sprintf(
                     'Source title write failed; canonical merge skipped: media_title_id=%d path="%s"',
                     $mediaTitleId,
-                    $titlePath,
+                    LogText::path($titlePath),
                 ), LogCategory::forClass(self::class));
                 $stats->noteFailure(basename($titlePath), "Tabularr could not save what it read, which the line above names");
                 $unansweredTitleIds[$mediaTitleId] = true;
@@ -1178,15 +1179,15 @@ class ServarrSyncService implements MediaManagerScanSync
             if ($isChanged) {
                 $this->logger->verbose(sprintf(
                     'Refreshed source title="%s" media_title_id=%d source=mediamanager_titles changed_fields=%s changed_values=%s',
-                    (string) ($mappedData['title'] ?? basename($titlePath)),
+                    LogText::name(RowCast::string($mappedData['title'] ?? basename($titlePath))),
                     $mediaTitleId,
                     $changedFields === [] ? 'none' : implode(',', $changedFields),
                     $this->formatChangedFieldDiffs($changedDiffs),
                 ), ConsoleLabel::SUCCESS, 'ServarrSyncService');
             } elseif ($rowChanged) {
-                $this->logger->verbose('Refreshed the media manager row of title="' . (string) ($mappedData['title'] ?? basename($titlePath)) . '" media_title_id=' . $mediaTitleId . ' without canonical changes.', LogCategory::forClass(self::class));
+                $this->logger->verbose('Refreshed the media manager row of title="' . LogText::name(RowCast::string($mappedData['title'] ?? basename($titlePath))) . '" media_title_id=' . $mediaTitleId . ' without canonical changes.', LogCategory::forClass(self::class));
             } else {
-                $this->logger->debug('No source diff detected; the source row already holds it: ' . basename($titlePath), LogCategory::forClass(self::class));
+                $this->logger->debug('No source diff detected; the source row already holds it: ' . LogText::name(basename($titlePath)), LogCategory::forClass(self::class));
             }
             $stats->recordSyncedTitle($mediaTitleId, $isChanged || $rowChanged);
             if ($stats->carriesRenamedTag($resolvedConnectionId, Cast::toPositiveIntList($mappedData['tags'] ?? null))) {
@@ -1218,7 +1219,7 @@ class ServarrSyncService implements MediaManagerScanSync
                     ? 'Found %s in the history of %s, and its catalog was downloaded for the titles the history did not name.'
                     : 'Found %s in the history of %s, so its catalog was not downloaded.',
                 CountFormatter::withNoun($found, 'title', 'titles'),
-                $name,
+                LogText::name($name),
             ), LogCategory::forClass(self::class));
         }
         $this->warnIfNoTitleMatched($titleVerdicts);
@@ -2066,7 +2067,7 @@ class ServarrSyncService implements MediaManagerScanSync
             '%s holds %s at %s, where another title stands, so this title in another spelling stays unmatched.',
             self::connectionName($context),
             Cast::toString($apiItem['title'] ?? ''),
-            $servicePath,
+            LogText::path($servicePath),
         ), LogCategory::forClass(self::class));
 
         return true;
@@ -2121,7 +2122,7 @@ class ServarrSyncService implements MediaManagerScanSync
         if (!$this->pathMapperFor($context)->coversLocalPath($titlePath)) {
             $this->logger->debug(
                 'External ID ' . $externalId . ' found in a path this connection does not map, treating as unmatched: '
-                . basename($titlePath),
+                . LogText::name(basename($titlePath)),
                 LogCategory::forClass(self::class),
             );
             return null;
@@ -2136,9 +2137,9 @@ class ServarrSyncService implements MediaManagerScanSync
                 $idLabel = ServarrLookupClient::idLabel($context->getIdType());
                 $this->logger->notice(sprintf(
                     '%s did not answer a lookup by %s ID, so this pass asks it no more lookups by %s ID and looks for the other %s in its history and its catalog.',
-                    $name,
-                    $idLabel,
-                    $idLabel,
+                    LogText::name($name),
+                    LogText::name($idLabel),
+                    LogText::name($idLabel),
                     self::pluralEntity($context),
                 ), LogCategory::forClass(self::class));
             }
@@ -2149,14 +2150,14 @@ class ServarrSyncService implements MediaManagerScanSync
         $servicePath = Cast::toString($apiItem['path'] ?? '');
         if ($servicePath !== '' && !$this->titlePathFor($context)->serviceHoldsTitleAt($servicePath, $titlePath)) {
             $this->logger->debug(
-                'External ID ' . $externalId . ' names an item this connection holds at ' . $servicePath
-                . ', not at this title, treating as unmatched: ' . basename($titlePath),
+                'External ID ' . $externalId . ' names an item this connection holds at ' . LogText::path($servicePath)
+                . ', not at this title, treating as unmatched: ' . LogText::name(basename($titlePath)),
                 LogCategory::forClass(self::class),
             );
             return null;
         }
 
-        $this->logger->debug('External ID fallback match for: ' . basename($titlePath), LogCategory::forClass(self::class));
+        $this->logger->debug('External ID fallback match for: ' . LogText::name(basename($titlePath)), LogCategory::forClass(self::class));
 
         return $apiItem;
     }
@@ -2190,14 +2191,14 @@ class ServarrSyncService implements MediaManagerScanSync
         $servicePath = Cast::toString($apiItem['path'] ?? '');
         if ($servicePath === '' || !$this->titlePathFor($context)->serviceHoldsTitleAt($servicePath, $titlePath)) {
             $this->logger->debug(
-                'The history names ' . $context->getEntityLabel() . ' ' . $itemId . ' under ' . basename($titlePath)
-                . ', which the service now holds at ' . ($servicePath !== '' ? $servicePath : 'no folder') . ', so the catalog decides.',
+                'The history names ' . LogText::name($context->getEntityLabel()) . ' ' . $itemId . ' under ' . LogText::name(basename($titlePath))
+                . ', which the service now holds at ' . ($servicePath !== '' ? LogText::path($servicePath) : 'no folder') . ', so the catalog decides.',
                 LogCategory::forClass(self::class),
             );
             return null;
         }
 
-        $this->logger->debug('History match for: ' . basename($titlePath), LogCategory::forClass(self::class));
+        $this->logger->debug('History match for: ' . LogText::name(basename($titlePath)), LogCategory::forClass(self::class));
 
         return $apiItem;
     }
@@ -2216,7 +2217,7 @@ class ServarrSyncService implements MediaManagerScanSync
                 $count === 1
                     ? '%s did not answer %s lookup by ID. Its title is read again on a later scan.'
                     : '%s did not answer %s lookups by ID. Their titles are read again on a later scan.',
-                $name,
+                LogText::name($name),
                 CountFormatter::format($count),
             ), LogCategory::forClass(self::class));
         }
@@ -2343,7 +2344,7 @@ class ServarrSyncService implements MediaManagerScanSync
                 }
             }
             if ($suppressedPath !== null) {
-                $this->logger->debug('Enrichment suppressed by library exclusion rule: ' . $suppressedPath, LogCategory::forClass(self::class));
+                $this->logger->debug('Enrichment suppressed by library exclusion rule: ' . LogText::path($suppressedPath), LogCategory::forClass(self::class));
                 continue;
             }
 
@@ -2360,7 +2361,7 @@ class ServarrSyncService implements MediaManagerScanSync
             if ($mediaFileId === 0 && $result->isSuccess() && $this->namesRetiredFile($localCandidates)) {
                 $stats->incrementFilesStale();
                 $this->logger->debug(
-                    'File record ' . $filePath . ' names a file Tabularr indexed and saw leave. The media manager updates it at its next rescan.',
+                    'File record ' . LogText::path($filePath) . ' names a file Tabularr indexed and saw leave. The media manager updates it at its next rescan.',
                     LogCategory::forClass(self::class),
                 );
                 continue;
@@ -2371,7 +2372,7 @@ class ServarrSyncService implements MediaManagerScanSync
                 // looks reasonable, and so does the library.
                 $this->logger->debug(sprintf(
                     'No media_file match for %s — looked for %s.',
-                    $filePath,
+                    LogText::path($filePath),
                     implode(', ', $localCandidates),
                 ), LogCategory::forClass(self::class));
                 continue;
@@ -2527,7 +2528,7 @@ class ServarrSyncService implements MediaManagerScanSync
         $found = $spellings[$setKey]->find($localCandidates);
         if ($found !== null) {
             $this->logger->debug(
-                'File record ' . $remotePath . ' matches ' . $found['file_path'] . ' in another spelling.',
+                'File record ' . LogText::path($remotePath) . ' matches ' . LogText::path($found['file_path']) . ' in another spelling.',
                 LogCategory::forClass(self::class),
             );
         }
@@ -2927,7 +2928,7 @@ class ServarrSyncService implements MediaManagerScanSync
                         'None of %s for artist %d matches an indexed file. One artist without a match is normal because a nominated candidate can fail to match. If this repeats across many artists, Lidarr\'s paths no longer match the indexed paths, such as "%s".',
                         CountFormatter::withNoun($pathsSeen, 'track file path', 'track file paths'),
                         $artistId,
-                        $samplePath,
+                        LogText::path($samplePath),
                     ), LogCategory::forClass(self::class));
                 }
 

@@ -8,6 +8,7 @@ use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\AppVersion;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -174,13 +175,13 @@ final readonly class HeldSignIns
         $label = ConnectionTypeCatalog::label($type);
         if ($removed->isSuccess()) {
             if ($removed->getValue() === true) {
-                $this->logger->info('The device named Tabularr that a ' . $label . ' sign-in registered is removed from the ' . $label . ' account, because no connection saved that sign-in.', LogCategory::forClass(self::class));
+                $this->logger->info('The device named Tabularr that a ' . LogText::name($label) . ' sign-in registered is removed from the ' . LogText::name($label) . ' account, because no connection saved that sign-in.', LogCategory::forClass(self::class));
             }
 
             return;
         }
         Result::dependencyFailure(
-            'A device named Tabularr that a ' . $label . ' sign-in registered is still listed in the ' . $label . ' account, because no connection saved that sign-in and the account did not remove the device. To remove it yourself, ' . $devices->removalSteps(saved: false) . '.',
+            'A device named Tabularr that a ' . LogText::name($label) . ' sign-in registered is still listed in the ' . LogText::name($label) . ' account, because no connection saved that sign-in and the account did not remove the device. To remove it yourself, ' . $devices->removalSteps(saved: false) . '.',
             LogLevel::Warning,
         )->withCause($removed)->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
     }

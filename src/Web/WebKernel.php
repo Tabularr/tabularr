@@ -67,6 +67,7 @@ use App\Web\Controllers\UploadController;
 use App\Web\Controllers\VersionTagSettingsController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
+use App\Web\Http\SessionStartFailure;
 use App\Web\Presenters\StatusCallout;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Routing\Router;
@@ -307,11 +308,11 @@ class WebKernel
         if ($work === []) {
             return;
         }
+        $container = $this->bootstrap->getContainer();
         if (session_status() === PHP_SESSION_ACTIVE) {
-            session_write_close();
+            $this->closeSession($container);
         }
         self::releaseClient();
-        $container = $this->bootstrap->getContainer();
         $requestLog = $this->resolve($container, RequestLogContext::class);
         $requestLog->open($request->requestId());
         try {
@@ -327,7 +328,7 @@ class WebKernel
                     ), LogCategory::forClass(self::class));
                 }
             }
-            $this->resolve($container, \App\Core\Events\EventFlusher::class)->flush();
+            $this->flushEvents($container);
         } finally {
             $this->logInputNulByteRefusals($container);
             $requestLog->close();
@@ -554,6 +555,28 @@ class WebKernel
         return Response::html($html, 503)->withHeader('Cache-Control', 'no-store');
     }
 
+    /**
+     * Writes the session and closes it. PHP warns when the write fails, as on a full disk, and
+     * development mode would print that warning into the answer, so it goes to the log instead.
+     */
+    private function closeSession(Container $container): void
+    {
+        $warning = '';
+        set_error_handler(static function (int $level, string $text) use (&$warning): bool {
+            $warning .= ($warning === '' ? '' : ' ') . $text;
+
+            return true;
+        });
+        try {
+            session_write_close();
+        } finally {
+            restore_error_handler();
+        }
+        if ($warning !== '') {
+            $this->resolve($container, \App\Core\Logging\LoggerInterface::class)->warning('The session could not be written: ' . $warning, LogCategory::forClass(self::class));
+        }
+    }
+
     /** The 500 for a session that could not be started, in the shape the caller reads. */
     private static function sessionFailureResponse(Request $request): Response
     {
@@ -677,7 +700,7 @@ class WebKernel
         // The start's events land now. Left to the first request's flush, a worker that waits
         // an hour for one wrote "Application started" an hour late, past the repeat window, as
         // a second row beside the one its sibling workers had already counted.
-        $this->resolve($this->bootstrap->getContainer(), \App\Core\Events\EventFlusher::class)->flush();
+        $this->flushEvents($this->bootstrap->getContainer());
     }
 
     /**
@@ -1061,7 +1084,9 @@ class WebKernel
                     'Session initialization failed: ' . $exception->getMessage(),
                     LogCategory::forClass(self::class),
                 );
-                $sessionFailure = self::sessionFailureResponse($request);
+                $sessionFailure = SessionStartFailure::diskIsFull($exception->getMessage(), @disk_free_space((string) ini_get('session.save_path')))
+                    ? self::preContainerRefusalBody($request, SessionStartFailure::ADVICE, 'disk_full', 'disk_full', 'The disk is full', 'pages/disk-full.php', $cspNonce)
+                    : self::sessionFailureResponse($request);
                 $this->afterRequest($container);
                 $this->logRequestTiming($container, $reqStart, $request, $sessionFailure->getStatusCode());
 
@@ -1550,6 +1575,36 @@ class WebKernel
     }
 
     /**
+     * Lands the events this request or this start buffered. A worker that serves many requests
+     * waits only briefly for runtime.db and keeps the events for its next flush while another
+     * process holds it, because the flush runs on the thread that answers the next page. A
+     * process that serves one request waits the whole busy timeout, because nothing flushes
+     * after it, and so does a worker's last flush, see {@see flushEventsBeforeExit()}.
+     */
+    private function flushEvents(\DI\Container $container): void
+    {
+        $flusher = $this->resolve($container, \App\Core\Events\EventFlusher::class);
+        if (FrankenPhpRuntime::isWorkerMode()) {
+            $flusher->flushBetweenRequests();
+            return;
+        }
+        $flusher->flush();
+    }
+
+    /**
+     * Lands the events a worker still holds when its request loop ends, waiting the whole busy
+     * timeout for runtime.db, because a flush between requests leaves its events in the buffer
+     * while another process holds runtime.db and nothing flushes after this one.
+     */
+    public function flushEventsBeforeExit(): void
+    {
+        if (!$this->booted) {
+            return;
+        }
+        $this->resolve($this->bootstrap->getContainer(), \App\Core\Events\EventFlusher::class)->flush();
+    }
+
+    /**
      * Per-request cleanup for FrankenPHP worker mode.
      *
      * Logger is a process-level static singleton. See Bootstrap. Every info, warning and
@@ -1569,7 +1624,7 @@ class WebKernel
         // Discard the web-path log lines, because the job buffer means something only for
         // a CLI run.
         $this->resolve($container, \App\Core\Logging\TaskLogCapture::class)->resetJobBuffer();
-        $this->resolve($container, \App\Core\Events\EventFlusher::class)->flush();
+        $this->flushEvents($container);
 
         // A share child kept for later requests exits when it has waited long enough, and this
         // thread reaps it here, so it does not stay a zombie.
@@ -1834,10 +1889,20 @@ class WebKernel
         if (session_status() !== PHP_SESSION_ACTIVE) {
             $this->applySessionCookiePolicy();
             $incoming = $_COOKIE[session_name()] ?? '';
-            $started = session_start();
+            $warning = '';
+            set_error_handler(static function (int $level, string $text) use (&$warning): bool {
+                $warning .= ($warning === '' ? '' : ' ') . $text;
+
+                return true;
+            });
+            try {
+                $started = session_start();
+            } finally {
+                restore_error_handler();
+            }
             if (!$started || session_id() === '') {
                 $path = (string) ini_get('session.save_path');
-                throw new \RuntimeException('Could not start PHP session (session.save_path=' . $path . ').');
+                throw new \RuntimeException('Could not start PHP session (session.save_path=' . $path . ').' . ($warning === '' ? '' : ' ' . $warning));
             }
             // Strict mode answers an unknown id with a new one, so a changed id is a new session.
             $this->sessionIsNew = !is_string($incoming) || $incoming === '' || $incoming !== session_id();
@@ -1945,7 +2010,7 @@ class WebKernel
         }
 
         $this->resolve($container, \App\Web\Security\CsrfService::class)->ensureSessionToken();
-        session_write_close();
+        $this->closeSession($container);
     }
 
     /** Whether no route answers the path, as of an address of the Tabularr Metadata Provider that is not its own. */

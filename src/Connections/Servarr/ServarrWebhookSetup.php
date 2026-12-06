@@ -12,6 +12,7 @@ use App\Connections\Servarr\Services\ServarrConnectionContextFactory;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
@@ -86,7 +87,7 @@ final readonly class ServarrWebhookSetup implements MediaManagerWebhookSetup
     {
         $context = $this->contextFactory->fromConnection($connection);
         if ($context === null) {
-            return Result::invalidArgumentFailure($connection->name . ' has no address to ask.', LogLevel::Notice)->withCategory($this->category());
+            return Result::invalidArgumentFailure(LogText::name($connection->name) . ' has no address to ask.', LogLevel::Notice)->withCategory($this->category());
         }
         $body = $this->body($context, $webhook, null);
         if ($body->isFailure()) {
@@ -95,7 +96,7 @@ final readonly class ServarrWebhookSetup implements MediaManagerWebhookSetup
 
         $response = $this->send($context, 'POST', '/notification/test', $body->getValue());
         if ($response['ok']) {
-            return Result::successWithObject(new MediaManagerWebhookCheck(MediaManagerWebhookReach::Reached), $connection->name . ' reached ' . UrlRedactor::redact($webhook->url) . '.', LogLevel::Verbose)
+            return Result::successWithObject(new MediaManagerWebhookCheck(MediaManagerWebhookReach::Reached), LogText::name($connection->name) . ' reached ' . UrlRedactor::redact($webhook->url) . '.', LogLevel::Verbose)
                 ->withCategory($this->category());
         }
 
@@ -106,12 +107,12 @@ final readonly class ServarrWebhookSetup implements MediaManagerWebhookSetup
         if ($response['status'] === 400 && is_array($decoded)) {
             $reason = $this->reason($decoded);
             if (!$this->sentTest($decoded)) {
-                return Result::invalidArgumentFailure(sprintf('%s refused the test: %s', $connection->name, $reason), LogLevel::Notice)
+                return Result::invalidArgumentFailure(sprintf('%s refused the test: %s', LogText::name($connection->name), $reason), LogLevel::Notice)
                     ->withCategory($this->category());
             }
             $reach = preg_match('/\[\d{3}:/', $reason) === 1 ? MediaManagerWebhookReach::Refused : MediaManagerWebhookReach::NoAnswer;
 
-            return Result::successWithObject(new MediaManagerWebhookCheck($reach, $reason), $connection->name . ' sent its test and it failed: ' . $reason, LogLevel::Verbose)
+            return Result::successWithObject(new MediaManagerWebhookCheck($reach, $reason), LogText::name($connection->name) . ' sent its test and it failed: ' . $reason, LogLevel::Verbose)
                 ->withCategory($this->category());
         }
         // A 500 is the app's own failure to connect, such as a refused connection or a name it
@@ -119,11 +120,11 @@ final readonly class ServarrWebhookSetup implements MediaManagerWebhookSetup
         if ($response['status'] === 500 && is_array($decoded) && Cast::toString($decoded['message'] ?? '') !== '') {
             $reason = $this->stripPrefixes(Cast::toString($decoded['message']));
             if (!self::testReachedNothing($decoded)) {
-                return Result::dependencyFailure(sprintf('%s could not send its test message, because it answered with an error of its own: %s', $connection->name, $reason), LogLevel::Notice)
+                return Result::dependencyFailure(sprintf('%s could not send its test message, because it answered with an error of its own: %s', LogText::name($connection->name), $reason), LogLevel::Notice)
                     ->withCategory($this->category());
             }
 
-            return Result::successWithObject(new MediaManagerWebhookCheck(MediaManagerWebhookReach::NoAnswer, $reason), $connection->name . ' could not send its test: ' . $reason, LogLevel::Verbose)
+            return Result::successWithObject(new MediaManagerWebhookCheck(MediaManagerWebhookReach::NoAnswer, $reason), LogText::name($connection->name) . ' could not send its test: ' . $reason, LogLevel::Verbose)
                 ->withCategory($this->category());
         }
         // The app answered the template a moment ago, so a test that outlasts the wait is the app
@@ -142,7 +143,7 @@ final readonly class ServarrWebhookSetup implements MediaManagerWebhookSetup
     {
         $context = $this->contextFactory->fromConnection($connection);
         if ($context === null) {
-            return Result::invalidArgumentFailure($connection->name . ' has no address to write to.', LogLevel::Notice)->withCategory($this->category());
+            return Result::invalidArgumentFailure(LogText::name($connection->name) . ' has no address to write to.', LogLevel::Notice)->withCategory($this->category());
         }
         $existing = $this->findWebhook($connection, $context, $webhook->name);
         if ($existing->isFailure()) {
@@ -159,12 +160,12 @@ final readonly class ServarrWebhookSetup implements MediaManagerWebhookSetup
             ? $this->send($context, 'PUT', '/notification/' . $id, $body->getValue())
             : $this->send($context, 'POST', '/notification', $body->getValue());
         if ($response['ok']) {
-            return Result::success(sprintf('%s the webhook "%s" in %s.', $id > 0 ? 'Updated' : 'Added', $webhook->name, $connection->name))
+            return Result::success(sprintf('%s the webhook "%s" in %s.', $id > 0 ? 'Updated' : 'Added', LogText::name($webhook->name), LogText::name($connection->name)))
                 ->withCategory($this->category());
         }
         $decoded = Json::decodeValue($response['body'], $jsonError);
         if ($response['status'] === 400 && is_array($decoded)) {
-            $refused = Result::invalidArgumentFailure(sprintf('%s refused the webhook: %s', $connection->name, UrlRedactor::originIn($this->reason($decoded), $webhook->url)), LogLevel::Notice)
+            $refused = Result::invalidArgumentFailure(sprintf('%s refused the webhook: %s', LogText::name($connection->name), UrlRedactor::originIn($this->reason($decoded), $webhook->url)), LogLevel::Notice)
                 ->withCategory($this->category());
             // A refusal that names the test message is the app's test of the address failing.
             if ($this->sentTest($decoded)) {
@@ -178,14 +179,14 @@ final readonly class ServarrWebhookSetup implements MediaManagerWebhookSetup
         if ($response['status'] === 500 && is_array($decoded) && Cast::toString($decoded['message'] ?? '') !== '' && !self::testReachedNothing($decoded)) {
             return Result::dependencyFailure(sprintf(
                 '%s saved no webhook, because it answered with an error of its own: %s',
-                $connection->name,
+                LogText::name($connection->name),
                 UrlRedactor::originIn($this->stripPrefixes(Cast::toString($decoded['message'])), $webhook->url),
             ), LogLevel::Notice)->withCategory($this->category());
         }
         if ($response['status'] === 500 && is_array($decoded) && Cast::toString($decoded['message'] ?? '') !== '') {
             return Result::invalidArgumentFailure(sprintf(
                 '%s saved no webhook, because its test got no answer from %s: %s',
-                $connection->name,
+                LogText::name($connection->name),
                 UrlRedactor::origin($webhook->url),
                 UrlRedactor::originIn($this->stripPrefixes(Cast::toString($decoded['message'])), $webhook->url),
             ), LogLevel::Notice)->withFailureReason(MediaManagerWebhookSaveFailure::TestFailed)->withCategory($this->category());
@@ -216,7 +217,7 @@ final readonly class ServarrWebhookSetup implements MediaManagerWebhookSetup
         return Result::dependencyFailure(sprintf(
             '%1$s did not save the webhook within %2$d seconds. %1$s sends a test message to %3$s before it saves a webhook, '
             . 'and that message got no answer, which is what happens when a firewall on the computer that runs Tabularr does not allow port %4$d.',
-            $connection->name,
+            LogText::name($connection->name),
             SettingsRegistry::SERVARR_WEBHOOK_TEST_TIMEOUT_SECONDS,
             $address,
             $port,
@@ -227,7 +228,7 @@ final readonly class ServarrWebhookSetup implements MediaManagerWebhookSetup
     {
         $context = $this->contextFactory->fromConnection($connection);
         if ($context === null) {
-            return Result::successWithString('', $connection->name . ' has no address to ask.', LogLevel::Debug);
+            return Result::successWithString('', LogText::name($connection->name) . ' has no address to ask.', LogLevel::Debug);
         }
         $existing = $this->findWebhook($connection, $context, $name);
         if ($existing->isFailure()) {
@@ -235,14 +236,14 @@ final readonly class ServarrWebhookSetup implements MediaManagerWebhookSetup
         }
         $url = self::urlOf($existing->getValue());
 
-        return Result::successWithString($url, $url === '' ? $connection->name . ' holds no webhook named ' . $name . '.' : $connection->name . ' calls ' . UrlRedactor::origin($url) . '.', LogLevel::Debug);
+        return Result::successWithString($url, $url === '' ? LogText::name($connection->name) . ' holds no webhook named ' . LogText::name($name) . '.' : LogText::name($connection->name) . ' calls ' . UrlRedactor::origin($url) . '.', LogLevel::Debug);
     }
 
     public function webhooks(Connection $connection): Result
     {
         $context = $this->contextFactory->fromConnection($connection);
         if ($context === null) {
-            return Result::invalidArgumentFailure($connection->name . ' has no address to ask.', LogLevel::Notice)->withCategory($this->category());
+            return Result::invalidArgumentFailure(LogText::name($connection->name) . ' has no address to ask.', LogLevel::Notice)->withCategory($this->category());
         }
         $listed = $this->listWebhooks($connection, $context);
         if ($listed->isFailure()) {
@@ -253,19 +254,19 @@ final readonly class ServarrWebhookSetup implements MediaManagerWebhookSetup
             $webhooks[] = ['id' => Cast::toInt($notification['id'] ?? 0), 'name' => Cast::toString($notification['name'] ?? ''), 'url' => self::urlOf($notification)];
         }
 
-        return Result::successWithArray($webhooks, sprintf('%s holds %d webhooks.', $connection->name, count($webhooks)), LogLevel::Debug);
+        return Result::successWithArray($webhooks, sprintf('%s holds %d webhooks.', LogText::name($connection->name), count($webhooks)), LogLevel::Debug);
     }
 
     public function remove(Connection $connection, int $id, string $name): Result
     {
         $context = $this->contextFactory->fromConnection($connection);
         if ($context === null || $id <= 0) {
-            return Result::invalidArgumentFailure($connection->name . ' has no address to ask.', LogLevel::Notice)->withCategory($this->category());
+            return Result::invalidArgumentFailure(LogText::name($connection->name) . ' has no address to ask.', LogLevel::Notice)->withCategory($this->category());
         }
         $response = $this->send($context, 'DELETE', '/notification/' . $id);
         // A webhook that is gone already is what the removal asked for.
         if ($response['ok'] || $response['status'] === 404) {
-            return Result::success(sprintf('Removed the webhook "%s" from %s.', $name, $connection->name))->withCategory($this->category());
+            return Result::success(sprintf('Removed the webhook "%s" from %s.', LogText::name($name), LogText::name($connection->name)))->withCategory($this->category());
         }
 
         return $this->appFailure($connection, $context, $response, 'remove the webhook "' . $name . '"');
@@ -304,7 +305,7 @@ final readonly class ServarrWebhookSetup implements MediaManagerWebhookSetup
         }
         // An answer that is no list says nothing of the webhooks there, and a second one would be added.
         if (!AbstractServarrClient::isJsonList($response['body'])) {
-            return Result::dependencyFailure(sprintf('%s did not list its connections, so no webhook was added or changed.', $connection->name), LogLevel::Warning)
+            return Result::dependencyFailure(sprintf('%s did not list its connections, so no webhook was added or changed.', LogText::name($connection->name)), LogLevel::Warning)
                 ->withCategory($this->category());
         }
         $webhooks = [];
@@ -356,7 +357,7 @@ final readonly class ServarrWebhookSetup implements MediaManagerWebhookSetup
             }
         }
         if ($template === null) {
-            return Result::dependencyFailure($context->getConnectionName() . ' offers no Webhook connection to add.', LogLevel::Warning)->withCategory($this->category());
+            return Result::dependencyFailure(LogText::name($context->getConnectionName()) . ' offers no Webhook connection to add.', LogLevel::Warning)->withCategory($this->category());
         }
 
         $checked = self::CHECKED[$context->getType()] ?? [];
@@ -504,12 +505,12 @@ final readonly class ServarrWebhookSetup implements MediaManagerWebhookSetup
         };
         $this->logger->notice(sprintf(
             'Could not ask %s to %s: %s',
-            $connection->name,
+            LogText::name($connection->name),
             $doing,
             UrlRedactor::redactHttpMessage($response['error'] ?? ('HTTP ' . $response['status']), $context->getBaseUrl(), ['X-Api-Key: ' . $context->getApiKey()]),
         ), $this->category());
 
-        return Result::dependencyFailure(sprintf('Tabularr could not ask %s to %s, because %s.', $connection->name, $doing, $why), LogLevel::Notice)
+        return Result::dependencyFailure(sprintf('Tabularr could not ask %s to %s, because %s.', LogText::name($connection->name), $doing, $why), LogLevel::Notice)
             ->withCategory($this->category());
     }
 

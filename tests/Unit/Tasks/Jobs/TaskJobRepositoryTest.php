@@ -223,6 +223,23 @@ final class TaskJobRepositoryTest extends TestCase
         self::assertSame([3, 2], array_map(static fn(TaskJob $job): int => $job->id, $ended->getValue()));
     }
 
+    /** Whether a task's newest ended run failed, which a run still at work and other tasks' runs leave as it is. */
+    public function testTheNewestEndedRunOfATaskSaysWhetherItFailed(): void
+    {
+        $this->db->exec('DELETE FROM jobs');
+        self::assertFalse($this->repo->lastEndedRunFailed('logs')->getValue(), 'A task with no ended run has not failed.');
+
+        $this->db->exec("INSERT INTO jobs (id, task_key, status, finished_at) VALUES
+            (1, 'logs', 'completed', '2026-12-04 10:00:00'),
+            (2, 'logs', 'failed', '2026-12-04 10:00:20'),
+            (3, 'logs', 'running', NULL),
+            (4, 'other', 'completed', '2026-12-04 10:00:40')");
+        self::assertTrue($this->repo->lastEndedRunFailed('logs')->getValue());
+
+        $this->db->exec("INSERT INTO jobs (id, task_key, status, finished_at) VALUES (5, 'logs', 'completed', '2026-12-04 10:01:00')");
+        self::assertFalse($this->repo->lastEndedRunFailed('logs')->getValue());
+    }
+
     public function testEveryJobReadRetainsStoredDeadlines(): void
     {
         $this->db->exec("UPDATE jobs SET deadline_clock = 900,

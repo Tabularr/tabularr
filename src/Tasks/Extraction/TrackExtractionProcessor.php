@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Extraction;
 
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -129,7 +130,7 @@ class TrackExtractionProcessor
             $outputTracks = $request->video ? $tracks : [$tracks[$index]];
             $label = implode(', ', array_map(static fn(ExtractionTrack $track): string => $track->label, $outputTracks));
             if (PathNormalizer::equalsOnDisk($source, $path)) {
-                return Result::invalidArgumentFailure("The extraction path is the source file\n" . $path, LogLevel::Error);
+                return Result::invalidArgumentFailure("The extraction path is the source file\n" . LogText::path($path), LogLevel::Error);
             }
             if (!$ledger->claim($path, $source)) {
                 $taken++;

@@ -128,7 +128,7 @@ final class BasicSettingsPagesOnTheShellTest extends TestCase
         $section = $this->section($this->render('general', ['dataDir' => 'D:\\Tabularr\\data']), 'install');
 
         self::assertMatchesRegularExpression(
-            '/<div class="control-affix control-affix--readonly settings-readonly" data-tooltip="Read only">\s*<input type="text" class="control control--mono settings-input-path" value="D:\\\\Tabularr\\\\data"\s+readonly/',
+            '/<div class="control-affix control-affix--readonly settings-readonly" data-tooltip="Read only">\s*<input type="text" dir="auto" class="control control--mono settings-input-path" value="D:\\\\Tabularr\\\\data"\s+readonly/',
             $section,
         );
         self::assertStringContainsString('<span class="control-affix__lock" aria-label="Read only"><i class="fa-solid fa-lock"', $section);

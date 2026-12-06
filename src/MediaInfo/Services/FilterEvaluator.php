@@ -7,6 +7,7 @@ namespace App\MediaInfo\Services;
 use App\Config\Cli\RunOptions;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -50,7 +51,7 @@ class FilterEvaluator
      */
     public function evaluate(TaskRunFile $taskRunFile): Result
     {
-        $this->logger->debug('passesFilters: evaluating filters for ' . $taskRunFile->getBaseName(), LogCategory::forClass(self::class));
+        $this->logger->debug('passesFilters: evaluating filters for ' . LogText::name($taskRunFile->getBaseName()), LogCategory::forClass(self::class));
 
         $rawFilters = $this->runOptions->getFilters();
 
@@ -67,7 +68,7 @@ class FilterEvaluator
         $this->fieldsToPrint = array_values($expansion['printed']);
         $this->matchedValues = [];
         foreach ($expansion['unknownPresets'] as $name) {
-            $this->logger->warning("Unknown preset: '{$name}'", LogCategory::forClass(self::class));
+            $this->logger->warning("Unknown preset: '" . LogText::name($name) . "'", LogCategory::forClass(self::class));
         }
         $resolvedFilters = $expansion['conditions'];
         if ($resolvedFilters === [] && $expansion['unknownPresets'] === []) {

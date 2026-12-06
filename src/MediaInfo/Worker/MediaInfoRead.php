@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaInfo\Worker;
 
 use App\Config\SettingsRegistry;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\AbandonedChildren;
@@ -114,7 +115,7 @@ final class MediaInfoRead
 
             return Result::commandFailure(sprintf(
                 'MediaInfo could not be started for %s: %s',
-                $item['filePath'],
+                LogText::path($item['filePath']),
                 error_get_last()['message'] ?? 'proc_open() failed',
             ));
         }

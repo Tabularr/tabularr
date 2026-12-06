@@ -8,6 +8,7 @@ use App\Config\Model\MediaKind;
 use App\Config\Model\MediaKindGrain;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
@@ -106,12 +107,12 @@ class MediaItemIdentityResolver
 
         $read = $this->mediaIdentityRepository->findTitleByPath($titlePath);
         if ($read->isFailure()) {
-            $this->logger->warning('Refused a title, because the database did not answer for its folder: ' . $titlePath . '. ' . $read->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->warning('Refused a title, because the database did not answer for its folder: ' . LogText::path($titlePath) . '. ' . $read->getMessage(), LogCategory::forClass(self::class));
             return new TitleResolution(0, false);
         }
         $titleRow = $read->getValue();
         if ($titleRow === null && !$mayCreate) {
-            $this->logger->debug('No title holds the path, and the file makes none: ' . $titlePath, LogCategory::forClass(self::class));
+            $this->logger->debug('No title holds the path, and the file makes none: ' . LogText::path($titlePath), LogCategory::forClass(self::class));
             return TitleResolution::withheld();
         }
         if ($titleRow === null) {
@@ -120,7 +121,7 @@ class MediaItemIdentityResolver
                 // The move is written inside the caller's open transaction, so it is not cached.
                 return new TitleResolution($movedId, false);
             }
-            $this->logger->verbose('No existing media_title for path, creating: ' . $titlePath, LogCategory::forClass(self::class));
+            $this->logger->verbose('No existing media_title for path, creating: ' . LogText::path($titlePath), LogCategory::forClass(self::class));
             $created = $this->mediaIdentityRepository->createTitle($titleMetadata, $now);
             if ($created->isFailure()) {
                 $this->logger->error($created->getMessage(), LogCategory::forClass(self::class));
@@ -173,8 +174,8 @@ class MediaItemIdentityResolver
         $this->logger->info(sprintf(
             'Title %d moved with its folder: "%s" to "%s".',
             $titleId,
-            $oldPath,
-            $titlePath,
+            LogText::path($oldPath),
+            LogText::path($titlePath),
         ), LogCategory::forClass(self::class));
 
         return $titleId;
@@ -211,7 +212,7 @@ class MediaItemIdentityResolver
         if ($moved->isFailure()) {
             return $moved;
         }
-        $this->logger->verbose(sprintf('A loose film takes title %d to its new name: "%s" to "%s".', $titleId, $oldFilePath, $newTitlePath), LogCategory::forClass(self::class));
+        $this->logger->verbose(sprintf('A loose film takes title %d to its new name: "%s" to "%s".', $titleId, LogText::path($oldFilePath), LogText::path($newTitlePath)), LogCategory::forClass(self::class));
 
         return Result::successWithBool(true);
     }
@@ -368,7 +369,7 @@ class MediaItemIdentityResolver
     {
         $entries = $this->mediaIdentityRepository->findEntriesByAbsoluteNumbers($titleId, $absoluteNumbers);
         if ($entries->isFailure()) {
-            $this->logger->warning('Read no episode by its absolute number for ' . $filePath . ': ' . $entries->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->warning('Read no episode by its absolute number for ' . LogText::path($filePath) . ': ' . $entries->getMessage(), LogCategory::forClass(self::class));
 
             return null;
         }
@@ -400,7 +401,7 @@ class MediaItemIdentityResolver
         }
         $found = $this->mediaIdentityRepository->findExtraItemOfFile($supersededFileId, $titleId);
         if ($found->isFailure()) {
-            $this->logger->warning('Read no extra item for the file ' . $filePath . ' replaced: ' . $found->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->warning('Read no extra item for the file ' . LogText::path($filePath) . ' replaced: ' . $found->getMessage(), LogCategory::forClass(self::class));
             return null;
         }
 
@@ -438,7 +439,7 @@ class MediaItemIdentityResolver
     {
         $found = $this->mediaIdentityRepository->findExtraItemForCompanion($titleId, $this->filmFileRoleParser->extraKey($filePath, $titlePath));
         if ($found->isFailure()) {
-            $this->logger->warning('Read no extra for the companion ' . $filePath . ': ' . $found->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->warning('Read no extra for the companion ' . LogText::path($filePath) . ': ' . $found->getMessage(), LogCategory::forClass(self::class));
             return null;
         }
 

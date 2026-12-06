@@ -8,6 +8,7 @@ use App\Config\AppDataRoot;
 use App\Core\Logging\ConsoleOutput;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
@@ -52,7 +53,7 @@ class EmbeddedTextExtractionLauncher
     {
         $scriptPath = $this->scriptPath();
         if (!is_file($scriptPath)) {
-            return Result::fileNotFoundFailure('Extraction script not found: ' . $scriptPath)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileNotFoundFailure('Extraction script not found: ' . LogText::path($scriptPath))->withCategory(LogCategory::forClass(self::class));
         }
 
         $queued = $this->queue->enqueue($key);
@@ -61,7 +62,7 @@ class EmbeddedTextExtractionLauncher
         }
         $slot = $queued->getValue();
         if ($slot === null) {
-            return Result::success('Extraction queued for ' . $key->directoryName(), LogLevel::Debug);
+            return Result::success('Extraction queued for ' . LogText::name($key->directoryName()), LogLevel::Debug);
         }
 
         // Resolved from this checkout rather than from PHP_BINARY, which under FrankenPHP is
@@ -73,11 +74,11 @@ class EmbeddedTextExtractionLauncher
         $runtimeDir = AppDataRoot::runtimeDir();
         if (!is_dir($runtimeDir) && !@mkdir($runtimeDir, 0o775, true) && !is_dir($runtimeDir)) {
             $this->queue->cancelStart($key, $slot);
-            return Result::fileSystemFailure('Cannot create runtime folder: ' . $runtimeDir)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Cannot create runtime folder: ' . LogText::path($runtimeDir))->withCategory(LogCategory::forClass(self::class));
         }
         $logFile = $runtimeDir . DIRECTORY_SEPARATOR . self::LOG_FILE;
 
-        $this->logger->debug('Starting embedded text extraction for ' . $key->directoryName(), LogCategory::forClass(self::class));
+        $this->logger->debug('Starting embedded text extraction for ' . LogText::name($key->directoryName()), LogCategory::forClass(self::class));
 
         if (HostPlatform::current()->isWindows()) {
             $spawn = DetachedProcess::spawnWindows($command, $logFile, $this->passthroughEnv());
@@ -87,7 +88,7 @@ class EmbeddedTextExtractionLauncher
 
             return $spawn->isFailure()
                 ? $spawn
-                : Result::success('Extraction started for ' . $key->directoryName(), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+                : Result::success('Extraction started for ' . LogText::name($key->directoryName()), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
         // The child outlives the request, so it must inherit none of the request's
@@ -99,7 +100,7 @@ class EmbeddedTextExtractionLauncher
             return Result::commandFailure('The subtitle worker could not start.');
         }
 
-        return Result::success('Extraction started for ' . $key->directoryName() . ' (pid=' . $pid . ').', LogLevel::Debug)
+        return Result::success('Extraction started for ' . LogText::name($key->directoryName()) . ' (pid=' . $pid . ').', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

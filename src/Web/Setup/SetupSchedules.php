@@ -9,6 +9,7 @@ use App\Config\Registry\LibraryRegistry;
 use App\Core\Events\EventRecorder;
 use App\Core\Events\EventType;
 use App\Core\Files\NetworkShareLookup;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\Result;
@@ -137,7 +138,7 @@ final readonly class SetupSchedules
                 continue;
             }
             if (!isset($view[$viewKey]['options'][$value])) {
-                return Result::invalidArgumentFailure($schedule->scheduleName . ' takes one of the intervals the step lists.', LogLevel::Notice);
+                return Result::invalidArgumentFailure(LogText::name($schedule->scheduleName) . ' takes one of the intervals the step lists.', LogLevel::Notice);
             }
             $plans[] = [$schedule, ...$this->intervalPlan($schedule, $value)];
         }
@@ -152,7 +153,7 @@ final readonly class SetupSchedules
         foreach ($plans as [$schedule, $cadence, $enabled]) {
             $refusal = $enabled ? ScheduleIntervalFloor::refusal($cadence, $floor) : '';
             if ($refusal !== '') {
-                return Result::invalidArgumentFailure($schedule->scheduleName . ': ' . $refusal, LogLevel::Notice);
+                return Result::invalidArgumentFailure(LogText::name($schedule->scheduleName) . ': ' . $refusal, LogLevel::Notice);
             }
         }
 
@@ -163,7 +164,7 @@ final readonly class SetupSchedules
             if ($updated->isFailure()) {
                 $this->putBack($written);
 
-                return Result::databaseFailure($schedule->scheduleName . ' could not be saved.')->withFailureReason(MessageAudience::Reader);
+                return Result::databaseFailure(LogText::name($schedule->scheduleName) . ' could not be saved.')->withFailureReason(MessageAudience::Reader);
             }
             $written[] = $schedule;
             $changed[] = $enabled ? sprintf('%s %s.', $schedule->scheduleName, lcfirst($cadence->describe())) : sprintf('%s off.', $schedule->scheduleName);

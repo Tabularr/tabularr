@@ -13,6 +13,7 @@ use App\Core\Database\SqliteTransactionRunner;
 use App\Core\Files\VolumeIdentity;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -452,7 +453,7 @@ class MediaFileLifecycleRepository
             return Result::successWithInt($mediaFileId);
         });
 
-        return $restored ?? Result::databaseFailure('The write transaction that restores "' . $path . '" did not run.')->withCategory($category);
+        return $restored ?? Result::databaseFailure('The write transaction that restores "' . LogText::path($path) . '" did not run.')->withCategory($category);
     }
 
     /**
@@ -510,7 +511,7 @@ class MediaFileLifecycleRepository
 
         $newStat = @stat(WindowsLongPath::forPhp($newPath));
         if ($newStat === false) {
-            return Result::fileSystemFailure('Produced file not found: ' . $newPath);
+            return Result::fileSystemFailure('Produced file not found: ' . LogText::path($newPath));
         }
 
         $newSize = (int) ($newStat['size'] ?? 0);
@@ -560,14 +561,14 @@ class MediaFileLifecycleRepository
             }
             $newId = $inserted->getValue();
             if ($newId < 1) {
-                return Result::databaseFailure('Failed to insert produced media file: ' . $newPath);
+                return Result::databaseFailure('Failed to insert produced media file: ' . LogText::path($newPath));
             }
 
             return Result::successWithArray(['new_media_file_id' => $newId]);
         });
 
         if (!$registration instanceof Result) {
-            return Result::databaseFailure('Failed to register produced media file: ' . $newPath);
+            return Result::databaseFailure('Failed to register produced media file: ' . LogText::path($newPath));
         }
         if ($registration->isFailure()) {
             return $registration;
@@ -601,7 +602,7 @@ class MediaFileLifecycleRepository
         string  $now,
     ): Result {
         $filePath = PathNormalizer::normalize($filePath);
-        $this->logger->debug('Inserting media_file → media_item_id=' . ($mediaItemId ?? 'none') . ' file=' . $filename, LogCategory::forClass(self::class));
+        $this->logger->debug('Inserting media_file → media_item_id=' . ($mediaItemId ?? 'none') . ' file=' . LogText::name($filename), LogCategory::forClass(self::class));
         $libraryId = $this->resolveLibraryIdByPath($filePath);
 
         $stmt = $this->db->prepare(
@@ -660,7 +661,7 @@ class MediaFileLifecycleRepository
         $originalPath = PathNormalizer::normalize($originalPath);
 
         if (!is_file(WindowsLongPath::forPhp($newPath))) {
-            $this->logger->warning('replaceProcessedFile skipped; new file missing: ' . $newPath, LogCategory::forClass(self::class));
+            $this->logger->warning('replaceProcessedFile skipped; new file missing: ' . LogText::path($newPath), LogCategory::forClass(self::class));
             return null;
         }
 
@@ -678,13 +679,13 @@ class MediaFileLifecycleRepository
         $original = $source->getValue();
         if ($original === null) {
             $this->logger->info('The source file is not indexed, so no replacement is recorded.', LogCategory::forClass(self::class));
-            $this->logger->debug('Replacement source: ' . $originalPath, LogCategory::forClass(self::class));
+            $this->logger->debug('Replacement source: ' . LogText::path($originalPath), LogCategory::forClass(self::class));
             return null;
         }
 
         $newStat = @stat(WindowsLongPath::forPhp($newPath));
         if (!is_array($newStat)) {
-            $this->logger->error('Failed to stat processed output file: ' . $newPath, LogCategory::forClass(self::class));
+            $this->logger->error('Failed to stat processed output file: ' . LogText::path($newPath), LogCategory::forClass(self::class));
             return null;
         }
 
@@ -736,7 +737,7 @@ class MediaFileLifecycleRepository
             $mediaItemId = $item->getValue();
             if ($mediaItemId === null) {
                 $this->logger->info('The source file is not indexed, so no replacement is recorded.', LogCategory::forClass(self::class));
-                $this->logger->debug('Replacement source: ' . $originalPath, LogCategory::forClass(self::class));
+                $this->logger->debug('Replacement source: ' . LogText::path($originalPath), LogCategory::forClass(self::class));
 
                 return null;
             }
@@ -744,7 +745,7 @@ class MediaFileLifecycleRepository
             // its replacement has none either, as a scan of the new file would give it.
             if ($mediaItemId < 1) {
                 $mediaItemId = null;
-                $this->logger->debug('The source file has no title, so its replacement has none: ' . $originalPath, LogCategory::forClass(self::class));
+                $this->logger->debug('The source file has no title, so its replacement has none: ' . LogText::path($originalPath), LogCategory::forClass(self::class));
             }
             // An already-deleted row is untouched, because of the `deleted_at IS NULL` guard,
             // and $trashedPath is still recorded, which the scan's missing-mark never knew.
@@ -839,7 +840,7 @@ class MediaFileLifecycleRepository
                     $this->logger->warning(sprintf(
                         'replaceProcessedFile: id=%d is no longer live; continuing lineage from the frozen source id: %s',
                         $oldMediaFileId,
-                        $originalPath,
+                        LogText::path($originalPath),
                     ), LogCategory::forClass(self::class));
                 }
 
@@ -848,7 +849,7 @@ class MediaFileLifecycleRepository
             $this->logger->warning(sprintf(
                 'replaceProcessedFile: no row for id=%d; falling back to path lookup: %s',
                 $oldMediaFileId,
-                $originalPath,
+                LogText::path($originalPath),
             ), LogCategory::forClass(self::class));
         }
 
@@ -978,7 +979,7 @@ class MediaFileLifecycleRepository
                 $newId,
                 $mediaItemId,
                 $newItemId,
-                $newPath,
+                LogText::path($newPath),
             ), LogCategory::forClass(self::class));
             return ['ok' => true, 'old_id' => $oldMediaFileId, 'new_id' => $newId, 'media_item_id' => $newItemId];
         });

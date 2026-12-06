@@ -17,6 +17,7 @@ use App\Core\Files\PathAnswerWait;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\DurationWords;
 use App\Core\Utils\MonotonicClock;
@@ -450,7 +451,7 @@ final class ScanScopeResolver
         $this->logger->notice(sprintf(
             'The scan waited %s for %s to answer before it walked it, and went on once it did.',
             DurationWords::format((int) round($pause)),
-            $opening['path'],
+            LogText::path($opening['path']),
         ), LogChannel::LIBRARY_SCAN);
     }
 
@@ -634,7 +635,7 @@ final class ScanScopeResolver
         $result = $this->mediaFileScopeRepository->isStoredFile($path);
         if ($result->isFailure()) {
             $this->logger->warning(
-                'Could not check whether ' . $path . ' is an indexed file: ' . $result->getMessage()
+                'Could not check whether ' . LogText::path($path) . ' is an indexed file: ' . $result->getMessage()
                 . '. Reconciling it as a deleted folder.',
                 LogCategory::forClass(self::class),
             );

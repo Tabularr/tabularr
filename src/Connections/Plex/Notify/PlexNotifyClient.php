@@ -9,6 +9,7 @@ use App\Connections\Plex\Services\PlexSectionIndex;
 use App\Connections\Registry\Connection;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\Notify\MediaServerNotifyClient;
@@ -177,7 +178,7 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
             return true;
         }
         $this->logger->warning(
-            'Skipping a Plex scan of section ' . $sectionKey . ': ' . $connection->name . ' no longer lists it, or does not answer.',
+            'Skipping a Plex scan of section ' . $sectionKey . ': ' . LogText::name($connection->name) . ' no longer lists it, or does not answer.',
             LogCategory::forClass(self::class),
         );
 
@@ -218,7 +219,7 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
         $keys = PlexSectionIndex::matchingSectionKeys($path, $sections);
         if ($keys === []) {
             $this->logger->warning(
-                'Skipping Plex notification for ' . $path . ': no section location contains it.',
+                'Skipping Plex notification for ' . LogText::path($path) . ': no section location contains it.',
                 LogCategory::forClass(self::class),
             );
         }

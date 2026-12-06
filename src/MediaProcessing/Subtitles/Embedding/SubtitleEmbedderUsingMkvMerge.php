@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Subtitles\Embedding;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
@@ -91,7 +92,7 @@ class SubtitleEmbedderUsingMkvMerge
         foreach ($tracks as $track) {
             $subtitlePath = $track->getSubtitleFile()->getRealPath();
             if (!file_exists(WindowsLongPath::forPhp($subtitlePath))) {
-                return Result::fileNotFoundFailure('Subtitle file does not exist: ' . $subtitlePath);
+                return Result::fileNotFoundFailure('Subtitle file does not exist: ' . LogText::path($subtitlePath));
             }
             if ($track->getExtension() === 'srt' && @filesize(WindowsLongPath::forPhp($subtitlePath)) === 0) {
                 // mkvmerge refuses an empty SRT file, so placeholder cues in the app's scratch space stand in for it.
@@ -99,7 +100,7 @@ class SubtitleEmbedderUsingMkvMerge
                 $this->subtitleHelper->addTempFile($placeholder);
                 if (!$this->subtitleHelper->writePlaceholderScratch($placeholder)) {
                     $this->subtitleHelper->deleteTempFiles($taskRunFile, null);
-                    return Result::fileSystemFailure('Could not write placeholder cues for the empty subtitle ' . $subtitlePath);
+                    return Result::fileSystemFailure('Could not write placeholder cues for the empty subtitle ' . LogText::path($subtitlePath));
                 }
                 $placeholders[] = $placeholder;
                 $subtitlePath = $placeholder;

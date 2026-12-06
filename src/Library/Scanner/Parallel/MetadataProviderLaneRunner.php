@@ -10,6 +10,7 @@ use App\Connections\Registry\Connection;
 use App\Core\Diagnostics\MemoryReclaimer;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Process\ProcessIdentity;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
@@ -96,7 +97,7 @@ class MetadataProviderLaneRunner
         } else {
             if ($pass > 1) {
                 // The scan deletes a lane's state only when the scan ends, so this is a lost row.
-                $this->logger->warning($scope->lane->label() . ' lane: its saved rounds are missing, so it works every title of its scope again.', LogChannel::SCAN_ENRICH_LANE);
+                $this->logger->warning(LogText::name($scope->lane->label()) . ' lane: its saved rounds are missing, so it works every title of its scope again.', LogChannel::SCAN_ENRICH_LANE);
                 $owesScope = true;
             }
             ['scope' => $titleIds, 'found' => $found, 'wholeLibrary' => $wholeLibrary, 'inside' => $inside] = $this->phases->scopeOf($kind, $scope->fence()->select($scope->titlePaths), $scope->fence());
@@ -205,7 +206,7 @@ class MetadataProviderLaneRunner
         }
         $this->logger->verbose(sprintf(
             '%s lane has nothing due and ends its process until the scan has something to tell it, with %s in its scope and %s left for a later round.',
-            $scope->lane->label(),
+            LogText::name($scope->lane->label()),
             CountFormatter::withNoun(count($rounds->titleIds()), 'title', 'titles'),
             CountFormatter::format(count($rounds->due([]))),
         ), LogChannel::SCAN_ENRICH_LANE);

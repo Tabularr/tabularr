@@ -10,6 +10,7 @@ use App\Core\Events\EventRecorder;
 use App\Core\Events\EventType;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -69,8 +70,8 @@ final readonly class HostNameGuard
             $this->logger->debug(sprintf(
                 'Served %s %s under the host name %s, because it carries a valid API token.',
                 $request->getMethod(),
-                $request->getPath(),
-                $name === '' ? 'that is not a host name' : $name,
+                LogText::path($request->getPath()),
+                $name === '' ? 'that is not a host name' : LogText::name($name),
             ), LogCategory::forClass(self::class));
 
             return null;
@@ -116,7 +117,7 @@ final readonly class HostNameGuard
         }
         $this->refused->forget($name);
 
-        return Result::success(sprintf('Allowed the host name %s.', $name))
+        return Result::success(sprintf('Allowed the host name %s.', LogText::name($name)))
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -236,8 +237,8 @@ final readonly class HostNameGuard
         $logger->debug(sprintf(
             'Refused %s %s under the host name %s.',
             $request->getMethod(),
-            $request->getPath(),
-            $name === '' ? 'that is not a host name' : $name,
+            LogText::path($request->getPath()),
+            $name === '' ? 'that is not a host name' : LogText::name($name),
         ), LogCategory::forClass(self::class));
         $reason = 'This server does not answer to the name in the address. Open it by its IP address, '
             . 'and add the name to the Allowed Host Names setting on the ' . SettingsPath::Security->value . ' page.';

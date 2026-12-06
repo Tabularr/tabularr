@@ -81,7 +81,7 @@ A rule with *contains* or any other operator never shows the icon, because Tabul
 | *Column* | What the rule checks, from the same list as the [column sources](columns.md#sources-and-fields). Each rule checks one column |
 | *Track* | Which track the rule looks at. Only video, audio, and subtitle columns have it |
 | *Operator* | How the value is compared, such as `=`, *contains*, or *is empty* |
-| *Value* | What the value is compared with. Type it, or pick from the values in your library. A *Status* or a *Match Method* is listed by the name its column shows, and *Season / Disc + Episode / Track* takes a code such as S01E05. A *Library* is picked by its name, even one that is a number, and the preset can be saved once the text matches one of your libraries. A *Library Folder* is picked from the folders of your libraries, listed under each library's name |
+| *Value* | What the value is compared with. Type it, or pick from the values in your library. A *Status* or a *Match Method* is listed by the name its column shows, and *Season / Disc + Episode / Track* takes a code such as S01E05. A *Library* is picked by its name, even one that is a number, and the preset can be saved once the text matches one of your libraries. A *Library Folder* is picked from the folders of your libraries, each with its library's name beside it, and typing a library's name finds its folders |
 | *AND/OR* | How the rule combines with the next one |
 
 ### Files with no value

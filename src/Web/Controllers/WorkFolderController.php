@@ -7,6 +7,7 @@ namespace App\Web\Controllers;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\Cast;
 use App\Core\Utils\PathNormalizer;
@@ -109,7 +110,7 @@ final class WorkFolderController
 
         $previewResult = $this->workFolderService->preview($path);
         if ($previewResult->isFailure()) {
-            $this->logger->debug('check: ' . $path . ' refused: ' . $previewResult->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->debug('check: ' . LogText::path($path) . ' refused: ' . $previewResult->getMessage(), LogCategory::forClass(self::class));
 
             return Response::json(['ok' => false, 'allowed' => true, 'status' => 'refused', 'message' => ReaderMessage::of($previewResult)]);
         }

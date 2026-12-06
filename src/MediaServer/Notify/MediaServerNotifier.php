@@ -17,6 +17,7 @@ use App\Connections\Registry\ConnectionTypes;
 use App\Connections\Registry\ScanRequests;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
@@ -171,7 +172,7 @@ class MediaServerNotifier
                 });
             } catch (Throwable $e) {
                 $name = $this->connectionRegistry->getConnection($request->connectionId)->name ?? $request->connectionId;
-                $this->logger->error('Notification failed for ' . $name . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
+                $this->logger->error('Notification failed for ' . LogText::name($name) . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
             }
         }
         $ledger?->finish();
@@ -254,7 +255,7 @@ class MediaServerNotifier
             try {
                 $built = $client->requests($batch['connection'], $baseUrl, $batch['updates']);
             } catch (Throwable $e) {
-                $this->logger->error('Notification failed for ' . $batch['connection']->name . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
+                $this->logger->error('Notification failed for ' . LogText::name($batch['connection']->name) . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
                 continue;
             }
             $isComplete = $isComplete && $built->serverAnswered;
@@ -504,7 +505,7 @@ class MediaServerNotifier
             }
         } catch (UnexpectedValueException $e) {
             // The media manager can be deleting it now.
-            $this->logger->verbose('Taken as gone, because it cannot be read: ' . $folder . '. ' . $e->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->verbose('Taken as gone, because it cannot be read: ' . LogText::path($folder) . '. ' . $e->getMessage(), LogCategory::forClass(self::class));
         }
 
         return true;
@@ -717,19 +718,19 @@ class MediaServerNotifier
         if (!$isAsked) {
             $this->logger->info(sprintf(
                 '%s was not asked to scan, because the scan changed only NFO files or images in %s of its folders, which a %s scan does not read.',
-                $name,
+                LogText::name($name),
                 CountFormatter::format($unread),
-                $label,
+                LogText::name($label),
             ), LogCategory::forClass(self::class));
 
             return;
         }
         $this->logger->verbose(sprintf(
             '%s was asked about the %s and not the %s with only changed NFO files or images, which a %s scan does not read.',
-            $name,
+            LogText::name($name),
             CountFormatter::withNoun(count($batch['media']), 'folder with changed media files', 'folders with changed media files'),
             CountFormatter::format($unread),
-            $label,
+            LogText::name($label),
         ), LogCategory::forClass(self::class));
     }
 
@@ -795,7 +796,7 @@ class MediaServerNotifier
                 }
             } catch (Throwable $e) {
                 $this->logger->error(
-                    'Notification failed for ' . $batch['connection']->name . ': ' . $e->getMessage(),
+                    'Notification failed for ' . LogText::name($batch['connection']->name) . ': ' . $e->getMessage(),
                     LogCategory::forClass(self::class),
                 );
             }
@@ -937,7 +938,7 @@ class MediaServerNotifier
         $client = $this->notifyClients->forType($connection->type);
         if ($client === null) {
             $this->logger->warning(
-                'No media server client speaks type "' . $connection->type . '", so ' . $connection->name . ' was not notified.',
+                'No media server client speaks type "' . $connection->type . '", so ' . LogText::name($connection->name) . ' was not notified.',
                 LogCategory::forClass(self::class),
             );
             return false;
@@ -978,7 +979,7 @@ class MediaServerNotifier
             $this->logger->debug(sprintf(
                 'Waited %.1fs before notifying %s, holding the %dms gap.',
                 $waited / 1_000_000,
-                $connection->name,
+                LogText::name($connection->name),
                 $gapMs,
             ), LogCategory::forClass(self::class));
             return true;
@@ -987,7 +988,7 @@ class MediaServerNotifier
         $this->logger->debug(sprintf(
             'Spaced %s scan requests to %s by %dms, waiting %.1fs in total.',
             CountFormatter::format(count($requests)),
-            $connection->name,
+            LogText::name($connection->name),
             $gapMs,
             $waited / 1_000_000,
         ), LogCategory::forClass(self::class));

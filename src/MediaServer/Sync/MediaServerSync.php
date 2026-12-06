@@ -7,6 +7,7 @@ namespace App\MediaServer\Sync;
 use App\Connections\Registry\Connection;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Library\Scanner\ScanFence;
 use App\Library\Scanner\ScanPaths;
 use App\MediaServer\MediaServerService;
@@ -234,7 +235,7 @@ class MediaServerSync
     {
         $adapter = $this->adapters->forType($service->value);
         if ($adapter === null) {
-            $this->logger->error('No sync adapter serves ' . $service->label() . '.', LogCategory::forClass(self::class));
+            $this->logger->error('No sync adapter serves ' . LogText::name($service->label()) . '.', LogCategory::forClass(self::class));
         }
 
         // @phpstan-ignore return.type (PHPStan cannot bind the options type of an adapter read from the registry's <*, *>)

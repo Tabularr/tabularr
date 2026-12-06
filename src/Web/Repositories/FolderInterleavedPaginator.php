@@ -113,7 +113,7 @@ class FolderInterleavedPaginator
         if ($totalsResult->isFailure()) {
             return $totalsResult;
         }
-        ['files' => $totalFiles, 'folders' => $folderCount, 'ms' => $countMs, 'counted' => $counted] = $totalsResult->getValue();
+        ['files' => $totalFiles, 'folders' => $folderCount, 'ms' => $countMs, 'counted' => $counted, 'kept' => $countedFromKeptView] = $totalsResult->getValue();
         $totalRows = $totalFiles + $folderCount;
         $end = $counted ? min($offset + $perPage, $totalRows) : $offset + $perPage;
         $knownFiles = $counted ? $totalFiles : ($state->isPersistable() ? null : $this->filterBreadth($state));
@@ -130,10 +130,13 @@ class FolderInterleavedPaginator
         $pos = 0;   // interleaved position of the current group's first header
         /** @var list<array{pos: int, label: string, count: int, spellings: int}> $groups The groups the window reaches. */
         $groups = [];
-        // A view kept across writes reads its folders from the folders it keeps, which the count
-        // above read, and any other filtered view keeps its structure, so a later
-        // block reads its folders from it.
-        $keptWindow = $state->naturalSort || !$counted ? null : $this->keptFolderViews->window($state->cacheKey(), $totalFiles, $offset, $end);
+        // A view kept across writes reads its folders from the folders it keeps when the count
+        // above came from them, and any other filtered view keeps its structure, so a later
+        // block reads its folders from it. A count made the usual way, because the kept view
+        // could not be brought up to date, such as while another connection held runtime.db,
+        // never reads the kept folders, which still hold the files as they were before the
+        // writes it missed, and a move from one folder to another keeps the number of files.
+        $keptWindow = $state->naturalSort || !$countedFromKeptView ? null : $this->keptFolderViews->window($state->cacheKey(), $totalFiles, $offset, $end);
         $kept = $keptWindow !== null ? Result::successWithArray($keptWindow) : $this->structures->window(
             $state,
             fn(?string $after): \App\Core\Database\BuiltQuery => $this->folderGroupQueryBuilder->buildGroupStructureQuery($state, $visibleColumnKeys, $knownFiles, $after),
@@ -244,7 +247,7 @@ class FolderInterleavedPaginator
      * opened the view then, so it is not written down as a page's read, see
      * {@see KeptFolderViews::totals()}.
      *
-     * @return Result<array{files: int, folders: int, ms: float, counted: bool}>
+     * @return Result<array{files: int, folders: int, ms: float, counted: bool, kept: bool}>
      */
     public function countView(MediaQueryState $state, bool $keep = false): Result
     {
@@ -301,7 +304,7 @@ class FolderInterleavedPaginator
      * and `$pageRead` false says the count is not a page's read, so the view's read is not written.
      *
      * @param string[] $visibleColumnKeys
-     * @return Result<array{files: int, folders: int, ms: float, counted: bool}>
+     * @return Result<array{files: int, folders: int, ms: float, counted: bool, kept: bool}>
      */
     private function groupTotals(MediaQueryState $state, array $visibleColumnKeys, bool $countIfMissing = true, bool $keep = false, bool $pageRead = true): Result
     {
@@ -314,7 +317,7 @@ class FolderInterleavedPaginator
         if ($cacheKey === $rowKey && self::keepsAcrossWrites($state)) {
             $kept = $this->keptTotals($state, $rowKey, $keep, $pageRead);
             if ($kept !== null) {
-                return $this->totalsRead($kept, $countT0, 'Group count read from the kept view in %.2fms (files=%s dirs=%s).');
+                return $this->totalsRead($kept, $countT0, 'Group count read from the kept view in %.2fms (files=%s dirs=%s).', true);
             }
         }
         $persistable = $state->isPersistable();
@@ -350,7 +353,7 @@ class FolderInterleavedPaginator
             $this->logger->debug('No group count is kept, so the page lists its folders before the view is counted.', LogCategory::forClass(self::class));
 
             return Result::successWithArray(
-                ['files' => 0, 'folders' => 0, 'ms' => ($this->monotonicClock->now() - $countT0) * 1000, 'counted' => false],
+                ['files' => 0, 'folders' => 0, 'ms' => ($this->monotonicClock->now() - $countT0) * 1000, 'counted' => false, 'kept' => false],
                 'Folder totals not counted yet.',
                 LogLevel::Debug,
             )->withCategory(LogCategory::forClass(self::class));
@@ -456,7 +459,7 @@ class FolderInterleavedPaginator
     /**
      * Counts the files and folders of a view whose count no one kept, and keeps the count.
      *
-     * @return Result<array{files: int, folders: int, ms: float, counted: bool}>
+     * @return Result<array{files: int, folders: int, ms: float, counted: bool, kept: bool}>
      */
     private function countLive(string $cacheKey, string $rowKey, bool $persistable, ?int $stamp, ?ConnectionChangeMarks $marks, BuiltQuery $countQuery, float $countT0): Result
     {
@@ -495,17 +498,19 @@ class FolderInterleavedPaginator
                 ->log($this->resultHandler, __METHOD__);
         }
 
-        return Result::successWithArray(['files' => $totalFiles, 'folders' => $folderCount, 'ms' => $countMs, 'counted' => true], 'Folder totals read.', LogLevel::Debug)
+        return Result::successWithArray(['files' => $totalFiles, 'folders' => $folderCount, 'ms' => $countMs, 'counted' => true, 'kept' => false], 'Folder totals read.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
-     * The totals of a count kept earlier, logged with `$message`.
+     * The totals of a count kept earlier, logged with `$message`, with `kept` true when they are
+     * the totals {@see KeptFolderViews} brought up to date for this request, whose folders the
+     * page may then read in place of grouping the files again.
      *
      * @param array{total_files: int, total_dirs: int} $kept
-     * @return Result<array{files: int, folders: int, ms: float, counted: bool}>
+     * @return Result<array{files: int, folders: int, ms: float, counted: bool, kept: bool}>
      */
-    private function totalsRead(array $kept, float $countT0, string $message): Result
+    private function totalsRead(array $kept, float $countT0, string $message, bool $fromKeptView = false): Result
     {
         $countMs = ($this->monotonicClock->now() - $countT0) * 1000;
         $this->logger->debug(sprintf(
@@ -515,7 +520,7 @@ class FolderInterleavedPaginator
             CountFormatter::format($kept['total_dirs']),
         ), LogCategory::forClass(self::class));
 
-        return Result::successWithArray(['files' => $kept['total_files'], 'folders' => $kept['total_dirs'], 'ms' => $countMs, 'counted' => true], 'Folder totals read.', LogLevel::Debug)
+        return Result::successWithArray(['files' => $kept['total_files'], 'folders' => $kept['total_dirs'], 'ms' => $countMs, 'counted' => true, 'kept' => $fromKeptView], 'Folder totals read.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

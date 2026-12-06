@@ -10,6 +10,7 @@ use App\Core\Http\CurlErrno;
 use App\Core\Http\HttpClient;
 use App\Core\Http\InputNulByteRefusals;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\GzipText;
@@ -362,7 +363,7 @@ final readonly class OnlinePresetClient
 
         return $version > self::VERSION
             ? self::problem(OnlinePresetProblem::Later)
-            : Result::successWithArray(['data' => $data, 'bytes' => strlen($body)], 'Read ' . $path . ' of ' . self::HOST . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            : Result::successWithArray(['data' => $data, 'bytes' => strlen($body)], 'Read ' . LogText::path($path) . ' of ' . self::HOST . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

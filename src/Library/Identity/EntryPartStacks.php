@@ -7,6 +7,7 @@ namespace App\Library\Identity;
 use App\Config\Model\MediaKind;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Extensions\FileTypeService;
@@ -50,7 +51,7 @@ class EntryPartStacks
         $rows = $this->folderVideos($titleId, $path);
         $renumbered = $this->renumberFolder($titleId, $kind, $rows, $basename, $now);
         if ($renumbered->isFailure()) {
-            $this->logger->warning('Renumbered no part beside ' . $path . ': ' . $renumbered->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->warning('Renumbered no part beside ' . LogText::path($path) . ': ' . $renumbered->getMessage(), LogCategory::forClass(self::class));
         }
 
         return $this->mediaPartParser->stackPart($basename, self::basenames($rows), $kind);
@@ -93,7 +94,7 @@ class EntryPartStacks
     {
         $files = $this->mediaIdentityRepository->findLiveTitleFiles($titleId);
         if ($files->isFailure()) {
-            $this->logger->warning('Read no part stack for ' . $path . ': ' . $files->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->warning('Read no part stack for ' . LogText::path($path) . ': ' . $files->getMessage(), LogCategory::forClass(self::class));
             return [];
         }
         $folder = dirname($path);

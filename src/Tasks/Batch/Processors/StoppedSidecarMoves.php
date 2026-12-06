@@ -8,6 +8,7 @@ use App\Core\Files\FileTransfer;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\ProcessIdentity;
 use App\Core\Process\ProcessPresence;
@@ -118,8 +119,8 @@ class StoppedSidecarMoves
             if ($landed['why'] !== null && $owed->unfinishedSince < 1) {
                 $this->logger->info(sprintf(
                     'The sidecars of %s did not reach the video at %s yet, because %s, so a later run of a task that changes files moves them, for up to %d days: %s.',
-                    $owed->videoPath,
-                    $owed->newVideoPath,
+                    LogText::path($owed->videoPath),
+                    LogText::path($owed->newVideoPath),
                     $landed['why'],
                     self::GIVE_UP_DAYS,
                     implode(', ', array_map(static fn(SidecarMove $move): string => $move->oldPath, $owed->moves)),
@@ -168,7 +169,7 @@ class StoppedSidecarMoves
                 if ($this->sidecarFiles->isTaken($move)) {
                     continue;
                 }
-                $this->logger->info('Would move ' . $move->oldPath . ', which a stopped run left at the old name of its video, to ' . $move->newPath . ' beside the video, before this run\'s own files.', LogCategory::forClass(self::class));
+                $this->logger->info('Would move ' . LogText::path($move->oldPath) . ', which a stopped run left at the old name of its video, to ' . LogText::path($move->newPath) . ' beside the video, before this run\'s own files.', LogCategory::forClass(self::class));
                 $this->leaveOut([$move->oldPath]);
             }
         }
@@ -201,8 +202,8 @@ class StoppedSidecarMoves
         $this->leaveOut(self::pathsOf($owed));
         $this->logger->info(sprintf(
             'Another run is moving the sidecars of %s that a stopped run left at %s, so this run leaves the video and those sidecars out of its own files.',
-            $owed->newVideoPath,
-            $owed->videoPath,
+            LogText::path($owed->newVideoPath),
+            LogText::path($owed->videoPath),
         ), LogCategory::forClass(self::class));
     }
 
@@ -240,8 +241,8 @@ class StoppedSidecarMoves
         }
         $this->logger->warning(sprintf(
             'Tabularr stopped trying to move the sidecars of %s beside the video at %s, because it could not move them for %d days, so they stay where they are: %s.',
-            $owed->videoPath,
-            $owed->newVideoPath,
+            LogText::path($owed->videoPath),
+            LogText::path($owed->newVideoPath),
             self::GIVE_UP_DAYS,
             implode(', ', array_map(static fn(SidecarMove $move): string => $move->oldPath, $owed->moves)),
         ), LogCategory::forClass(self::class));
@@ -275,12 +276,12 @@ class StoppedSidecarMoves
         $atNewName = in_array(basename($owed->newVideoPath), $videoNames, true);
         $atOldName = in_array(basename($owed->videoPath), $oldNames, true);
         if ($owed->isHandedOver() && $atOldName && !$atNewName) {
-            $this->logger->debug('The sidecars of ' . $owed->videoPath . ' wait, because the media manager may still rename the video to ' . $owed->newVideoPath . '.', LogCategory::forClass(self::class));
+            $this->logger->debug('The sidecars of ' . LogText::path($owed->videoPath) . ' wait, because the media manager may still rename the video to ' . LogText::path($owed->newVideoPath) . '.', LogCategory::forClass(self::class));
 
             return ['state' => 'wait', 'why' => null];
         }
         if (!$atNewName || $atOldName) {
-            $this->logger->debug('The sidecars of ' . $owed->videoPath . ' stay, because the video is not at ' . $owed->newVideoPath . ' or a video has its old name again.', LogCategory::forClass(self::class));
+            $this->logger->debug('The sidecars of ' . LogText::path($owed->videoPath) . ' stay, because the video is not at ' . LogText::path($owed->newVideoPath) . ' or a video has its old name again.', LogCategory::forClass(self::class));
 
             return ['state' => 'stay', 'why' => null];
         }
@@ -316,7 +317,7 @@ class StoppedSidecarMoves
                 continue;
             }
             if ($this->sidecarFiles->isTaken($move)) {
-                $this->logger->warning('The sidecar ' . $move->oldPath . ' stays, because ' . $move->newPath . ' is taken.', LogCategory::forClass(self::class));
+                $this->logger->warning('The sidecar ' . LogText::path($move->oldPath) . ' stays, because ' . LogText::path($move->newPath) . ' is taken.', LogCategory::forClass(self::class));
                 continue;
             }
             if ($this->transfer($move)->log($this->resultHandler, __METHOD__)->isFailure()) {
@@ -324,7 +325,7 @@ class StoppedSidecarMoves
                 $failed = true;
                 continue;
             }
-            $this->logger->info('Moved ' . $move->oldPath . ', which a stopped run left at the old name of its video, to ' . $move->newPath . ' beside the video.', LogCategory::forClass(self::class));
+            $this->logger->info('Moved ' . LogText::path($move->oldPath) . ', which a stopped run left at the old name of its video, to ' . LogText::path($move->newPath) . ' beside the video.', LogCategory::forClass(self::class));
             $landed[] = $move;
         }
         $this->recordForUndo($owed, [...$made, ...$landed]);

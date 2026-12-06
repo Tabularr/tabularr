@@ -9,6 +9,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -161,7 +162,7 @@ final class PathActionController
             $operationMode,
             CountFormatter::format(count($fileIds)),
             CountFormatter::format(count($operationFolders)),
-            $destinationPath,
+            LogText::path($destinationPath),
             $askConnections ? 'true' : 'false',
         ), LogCategory::forClass(self::class));
 
@@ -327,7 +328,7 @@ final class PathActionController
             $operationMode,
             CountFormatter::format(count($fileIds)),
             CountFormatter::format(count($operationFolders)),
-            $destinationPath,
+            LogText::path($destinationPath),
             $askConnections ? 'true' : 'false',
         ), LogCategory::forClass(self::class));
 
@@ -423,7 +424,7 @@ final class PathActionController
         $askConnections = $request->getBoolInput('ask_connections_to_rescan', false);
         $checkFileUse = $this->postedFileUseChoice($request);
 
-        $this->logger->debug(sprintf('renameDialogPost: kind=%s fileId=%d folderPath=%s newName=%s', $kind, $fileId, $folderPath, $newName), LogCategory::forClass(self::class));
+        $this->logger->debug(sprintf('renameDialogPost: kind=%s fileId=%d folderPath=%s newName=%s', $kind, $fileId, LogText::path($folderPath), LogText::name($newName)), LogCategory::forClass(self::class));
 
         if ($kind === 'folder') {
             if (PathNormalizer::isBlank($folderPath)) {
@@ -520,7 +521,7 @@ final class PathActionController
             }
         }
 
-        $this->logger->info(sprintf('Queued renaming of the %s to "%s".', $kind, $newName), LogCategory::forClass(self::class));
+        $this->logger->info(sprintf('Queued renaming of the %s to "%s".', $kind, LogText::name($newName)), LogCategory::forClass(self::class));
 
         return JsonResponseHeader::apply(Response::html(''), [
             'ctx:pathRenamed' => [

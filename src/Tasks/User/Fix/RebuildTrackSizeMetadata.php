@@ -11,6 +11,7 @@ use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Files\FileRead;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
@@ -188,7 +189,7 @@ class RebuildTrackSizeMetadata extends AbstractBatchProcessor
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
-        $this->logger->debug('processItem: ' . $taskRunFile->getRealPath(), LogCategory::forClass(self::class));
+        $this->logger->debug('processItem: ' . LogText::path($taskRunFile->getRealPath()), LogCategory::forClass(self::class));
         // Check whether the stream size is already valid.
         $mediainfoResult = $this->mediainfoService->getMediaInfoWithInMemoryFallback($taskRunFile)
             ->log($this->resultHandler, __METHOD__);
@@ -301,7 +302,7 @@ class RebuildTrackSizeMetadata extends AbstractBatchProcessor
             $processor->setIsIgnoreErrors($this->runOptions->isIgnoreErrors());
             $processor->setFinalize(false);
 
-            $this->logger->verbose("Attempting remux with {$processorName}...");
+            $this->logger->verbose("Attempting remux with " . LogText::name($processorName) . "...");
 
             // @phpstan-ignore if.alwaysFalse
             if ($this->runOptions->isDryRun()) {
@@ -346,7 +347,7 @@ class RebuildTrackSizeMetadata extends AbstractBatchProcessor
             $isValidStreamSize = $isValidResult->getValue();
 
             if (!$isValidStreamSize) {
-                $this->logger->warning("File stream size was not fixed with {$processorName}.");
+                $this->logger->warning("File stream size was not fixed with " . LogText::name($processorName) . ".");
                 $processor->cleanup(); // Clean up temp file before trying next processor
                 continue;
             }
@@ -369,7 +370,7 @@ class RebuildTrackSizeMetadata extends AbstractBatchProcessor
                 : Result::commandFailure('The track sizes are still wrong after remuxing')->withCause($lastFailure);
         }
 
-        $this->logger->info("File stream size fixed with processor: {$processorName}.");
+        $this->logger->info("File stream size fixed with processor: " . LogText::name($processorName) . ".");
         return Result::successWithObject(
             (new ProcessOutcomeBuilder())
                 ->markChanged()

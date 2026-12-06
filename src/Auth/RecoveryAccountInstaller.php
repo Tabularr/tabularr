@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Auth;
 
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\SettingsPath;
@@ -59,7 +60,7 @@ final readonly class RecoveryAccountInstaller
 
         return Result::successWithBool(
             true,
-            sprintf('Created the sign-in account %s chosen on the database recovery page.', $saved['username']),
+            sprintf('Created the sign-in account %s chosen on the database recovery page.', LogText::name($saved['username'])),
             LogLevel::Notice,
         )->withCategory(LogCategory::forClass(self::class));
     }

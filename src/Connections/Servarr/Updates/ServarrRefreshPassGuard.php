@@ -12,6 +12,7 @@ use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Services\ServarrContextProcessor;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
@@ -92,8 +93,8 @@ class ServarrRefreshPassGuard
                 $passName = $context->getMeta()->refreshCommand;
                 $this->logger->warning(sprintf(
                     'Could not read whether %s began a scheduled %s during the move, so %s %s not rescanned after it.',
-                    $context->getConnectionName(),
-                    $passName,
+                    LogText::name($context->getConnectionName()),
+                    LogText::name($passName),
                     CountFormatter::withNoun(count($paths), 'moved title', 'moved titles'),
                     count($paths) === 1 ? 'is' : 'are',
                 ), LogCategory::forClass(self::class));
@@ -112,8 +113,8 @@ class ServarrRefreshPassGuard
                 }
                 $this->logger->info(sprintf(
                     'Waiting for %s to finish scheduled %s command %d, which began during the move, before rescanning %s.',
-                    $context->getConnectionName(),
-                    $pass->name,
+                    LogText::name($context->getConnectionName()),
+                    LogText::name($pass->name),
                     $pass->id,
                     CountFormatter::withNoun(count($paths), 'moved title', 'moved titles'),
                 ), LogCategory::forClass(self::class));
@@ -131,20 +132,20 @@ class ServarrRefreshPassGuard
                 if ($unended === null) {
                     $this->logger->info(sprintf(
                         'Rescanned %s in %s after a scheduled %s that began during the move.',
-                        $path,
-                        $context->getConnectionName(),
-                        $passes[0]->name,
+                        LogText::path($path),
+                        LogText::name($context->getConnectionName()),
+                        LogText::name($passes[0]->name),
                     ), LogCategory::forClass(self::class));
                     continue;
                 }
                 // A rescan that runs before the pass reaches the title loses to it.
                 $this->logger->warning(sprintf(
                     '%s was rescanned while %s still ran scheduled %s command %d, so it can still lose its file records. Rescan it in %s once that command ends.',
-                    $path,
-                    $context->getConnectionName(),
-                    $unended->name,
+                    LogText::path($path),
+                    LogText::name($context->getConnectionName()),
+                    LogText::name($unended->name),
                     $unended->id,
-                    $context->getConnectionName(),
+                    LogText::name($context->getConnectionName()),
                 ), LogCategory::forClass(self::class));
             }
         }
@@ -178,8 +179,8 @@ class ServarrRefreshPassGuard
                     $announced[$first->id] = true;
                     $this->logger->info(sprintf(
                         'Waiting for %s to finish scheduled %s command %d before moving, because a title moved during it loses its file records.',
-                        $context->getConnectionName(),
-                        $first->name,
+                        LogText::name($context->getConnectionName()),
+                        LogText::name($first->name),
                         $first->id,
                     ), LogCategory::forClass(self::class));
                 }
@@ -193,8 +194,8 @@ class ServarrRefreshPassGuard
 
             $this->logger->info(sprintf(
                 '%s is still running scheduled %s command %d, so the move goes ahead and each moved title is rescanned once the pass ends.',
-                $context->getConnectionName(),
-                $first->name,
+                LogText::name($context->getConnectionName()),
+                LogText::name($first->name),
                 $first->id,
             ), LogCategory::forClass(self::class));
 

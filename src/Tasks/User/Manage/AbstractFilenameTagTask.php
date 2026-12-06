@@ -6,6 +6,7 @@ namespace App\Tasks\User\Manage;
 
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
@@ -105,7 +106,7 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
         $filePath = $taskRunFile->getRealPath();
         $filename = basename($filePath);
 
-        $this->logger->verbose("Processing file: $filename");
+        $this->logger->verbose("Processing file: " . LogText::name($filename));
 
         // Fetch the current tags once.
         $tagger = $this->tagger($filePath, 'getTags');
@@ -189,7 +190,7 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
                     : MetadataChangeFact::mediaManagerTagRemoved($tag));
             }
         }
-        $this->logger->info('Updated the tags for ' . $filePath . '.');
+        $this->logger->info('Updated the tags for ' . LogText::path($filePath) . '.');
 
         // The tags are the change. They leave the file's bytes untouched, so there is no
         // FileReplacement to show for it. The facts above are this item's evidence, and
@@ -282,11 +283,11 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
 
         foreach ($toRemove as $tagLabel) {
             if ($this->runOptions->isDryRun()) {
-                $this->logger->info("Dry run: would remove duplicate tag '$tagLabel'.");
+                $this->logger->info("Dry run: would remove duplicate tag '" . LogText::name($tagLabel) . "'.");
                 $removedTags[] = $tagLabel;
                 continue;
             }
-            $this->logger->verbose("Removing duplicate tag: '$tagLabel'");
+            $this->logger->verbose("Removing duplicate tag: '" . LogText::name($tagLabel) . "'");
 
             $removedTags[] = $tagLabel;
         }

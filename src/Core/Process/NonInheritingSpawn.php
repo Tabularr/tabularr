@@ -6,6 +6,7 @@ namespace App\Core\Process;
 
 use App\Config\AppDataRoot;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
@@ -129,7 +130,7 @@ final class NonInheritingSpawn
             if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $name) !== 1) {
                 return Result::invalidArgumentFailure(
                     'Refusing to forward an environment variable whose name '
-                    . 'would be interpreted as PowerShell: ' . $name,
+                    . 'would be interpreted as PowerShell: ' . LogText::name($name),
                     LogLevel::Error,
                 )->withCategory(LogCategory::forClass(self::class));
             }

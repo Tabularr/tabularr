@@ -37,6 +37,7 @@ final class ScriptTaskApiInventoryTest extends TestCase
         \App\Core\Database\SqlPlaceholderAllocator::class,
         \App\Core\Files\OutputTempPathProvider::class,
         \App\Core\Logging\LogCategory::class,
+        \App\Core\Logging\LogText::class,
         \App\Core\Logging\LoggerInterface::class,
         \App\Core\Models\LogLevel::class,
         \App\Core\Models\Result::class,

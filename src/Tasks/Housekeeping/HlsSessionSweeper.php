@@ -10,6 +10,7 @@ use App\Core\Files\FilesystemLink;
 use App\Core\Files\FolderListing;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DirectoryTools;
@@ -99,7 +100,7 @@ class HlsSessionSweeper
 
             $files += $this->directoryTools->deleteTree($path)['files'];
             $removed++;
-            $this->logger->debug('Removed abandoned HLS session: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->debug('Removed abandoned HLS session: ' . LogText::path($path), LogCategory::forClass(self::class));
         }
 
         return Result::successWithInt($removed, sprintf(

@@ -9,6 +9,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
@@ -404,7 +405,7 @@ class MediaTreeController
         $pathIsFile = $this->rootGuard->fileExists($path);
         $this->logger->debug(sprintf(
             'path=%s len=%s is_file=%s',
-            $path,
+            LogText::path($path),
             CountFormatter::format(strlen($path)),
             $pathIsFile === null ? 'not checked' : ($pathIsFile ? 'true' : 'false'),
         ), LogCategory::forClass(self::class));

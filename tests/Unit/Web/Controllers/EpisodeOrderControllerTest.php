@@ -476,6 +476,35 @@ final class EpisodeOrderControllerTest extends TestCase
     }
 
     /**
+     * A Use that moved the first source from the default posts an empty first source with its
+     * Undo, and the Undo puts the default back, because an empty value is the default and not a
+     * value left out. Read as left out, the series kept the provider first after the Undo, so its
+     * names, seasons, and episodes stayed the provider's.
+     */
+    public function testUndoPutsBackTheDefaultFirstSourceThatAnEmptyValueNames(): void
+    {
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('rowFor')->willReturn(Result::successWithNullableObject(self::card(), EpisodeOrderReviewRow::class, ''));
+        $choices = $this->createMock(EpisodeOrderChoices::class);
+        $choices->expects(self::once())->method('undoUse')->with(1, 'themoviedb', 'auto', self::identicalTo(''))
+            ->willReturn(Result::successWithString('Undone. Tabularr numbers this series as it did before, and TMDB fetches its episodes again in the background.'));
+
+        $this->controller($orders, choices: $choices)->undoUse($this->post(['service' => 'themoviedb', 'order' => 'auto', 'first_source' => '', 'at' => 'way', 'used_service' => 'themoviedb', 'used' => 'alternate:g1']));
+    }
+
+    /** An Undo of a Use that moved no first source leaves the first source alone. */
+    public function testUndoOfAUseThatMovedNoFirstSourceLeavesItAlone(): void
+    {
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('rowFor')->willReturn(Result::successWithNullableObject(self::card(), EpisodeOrderReviewRow::class, ''));
+        $choices = $this->createMock(EpisodeOrderChoices::class);
+        $choices->expects(self::once())->method('undoUse')->with(1, 'themoviedb', 'auto', self::isNull())
+            ->willReturn(Result::successWithString('Undone.'));
+
+        $this->controller($orders, choices: $choices)->undoUse($this->post(['service' => 'themoviedb', 'order' => 'auto', 'at' => 'way', 'used_service' => 'themoviedb', 'used' => 'alternate:g1']));
+    }
+
+    /**
      * Use pressed in an order's menu puts Undo Use in Tabularr in that menu in place of its Use,
      * and the toast stands beside the order's name, so the way's own Use button stays as it was.
      */

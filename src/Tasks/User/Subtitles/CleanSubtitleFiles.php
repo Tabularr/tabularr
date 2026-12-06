@@ -7,6 +7,7 @@ namespace App\Tasks\User\Subtitles;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
@@ -157,7 +158,7 @@ class CleanSubtitleFiles extends AbstractBatchProcessor
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
-        $this->logger->debug('processItem: ' . $taskRunFile->getRealPath(), LogCategory::forClass(self::class));
+        $this->logger->debug('processItem: ' . LogText::path($taskRunFile->getRealPath()), LogCategory::forClass(self::class));
         $refusal = $this->planAdmission->refusal($taskRunFile->getRealPath());
         if ($refusal !== null) {
             return $this->planSkip($refusal, $taskRunFile->getRealPath(), LogCategory::forClass(self::class));

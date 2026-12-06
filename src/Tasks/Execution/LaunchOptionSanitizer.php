@@ -7,6 +7,7 @@ namespace App\Tasks\Execution;
 use App\Config\Cli\OptionValueShape;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\Cast;
 use App\Tasks\Execution\Models\TaskDefinition;
 
@@ -52,7 +53,7 @@ final class LaunchOptionSanitizer
                 $this->logger->warning(sprintf(
                     'Dropping option "%s": task %s does not declare it.',
                     $optionKey,
-                    $definition->getLabel(),
+                    LogText::name($definition->getLabel()),
                 ), LogCategory::forClass(self::class));
                 continue;
             }
@@ -204,7 +205,7 @@ final class LaunchOptionSanitizer
             $this->logger->warning(sprintf(
                 'Clamped option "%s" for task %s: %s -> %s.',
                 $key,
-                $taskLabel,
+                LogText::name($taskLabel),
                 Cast::toString($number),
                 Cast::toString($clamped),
             ), LogCategory::forClass(self::class));
@@ -227,7 +228,7 @@ final class LaunchOptionSanitizer
         $this->logger->warning(sprintf(
             'Cleared option "%s" for task %s: "%s" is not a date in the form YYYY-MM-DD.',
             $key,
-            $taskLabel,
+            LogText::name($taskLabel),
             $text,
         ), LogCategory::forClass(self::class));
 

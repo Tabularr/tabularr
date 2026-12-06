@@ -15,6 +15,7 @@ use App\Core\Files\TempDirectoryNames;
 use App\Core\Files\TrashDirectoryNames;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\DurationWords;
 use App\Core\Utils\MonotonicClock;
@@ -491,14 +492,14 @@ class FileSearch
             // Windows realpath() answers a dangling link's target, so the folder test decides.
             if (is_link(WindowsLongPath::forPhp($dir)) && ($realDir === false || !is_dir(WindowsLongPath::forPhp($dir)))) {
                 $this->danglingLinks[] = LibraryPathSpelling::respell($libraries, $dir);
-                $this->logger->notice('Not walking ' . $dir . ', because the folder it links to is gone.', LogChannel::LIBRARY_SCAN);
+                $this->logger->notice('Not walking ' . LogText::path($dir) . ', because the folder it links to is gone.', LogChannel::LIBRARY_SCAN);
                 continue;
             }
             // A notice, because the scope resolver has already reported every root it could
             // not open, and a folder gone below a root is one a delete or a move removed. The
             // scan's closing sentence says what it did about that folder's files.
             if (!$realDir || !(is_dir($realDir) || LongPathDirectoryIterator::isJunction($realDir))) {
-                $this->logger->notice('Not walking ' . $dir . ', because it is not a folder on disk.', LogChannel::LIBRARY_SCAN);
+                $this->logger->notice('Not walking ' . LogText::path($dir) . ', because it is not a folder on disk.', LogChannel::LIBRARY_SCAN);
                 continue;
             }
             // A slice hands a linked folder to the walk as a root, and the walk decides it as it
@@ -534,11 +535,11 @@ class FileSearch
                 $this->unreadableDirectories[] = $realDir;
                 // A linked folder gets a notice, because the scan warns about it once per state.
                 if (FilesystemLink::isLink($realDir)) {
-                    $this->logger->notice('Not walking ' . $realDir . ', because the folder it links to is gone or cannot be read.', LogChannel::LIBRARY_SCAN);
+                    $this->logger->notice('Not walking ' . LogText::path($realDir) . ', because the folder it links to is gone or cannot be read.', LogChannel::LIBRARY_SCAN);
                 } elseif ($this->callerReportsUnreadable) {
-                    $this->logger->debug('Cannot read folder, skipping its contents: ' . $realDir . ': ' . $exception->getMessage(), LogChannel::LIBRARY_SCAN);
+                    $this->logger->debug('Cannot read folder, skipping its contents: ' . LogText::path($realDir) . ': ' . $exception->getMessage(), LogChannel::LIBRARY_SCAN);
                 } else {
-                    $this->logger->warning("Cannot read folder, skipping its contents: $realDir");
+                    $this->logger->warning("Cannot read folder, skipping its contents: " . LogText::path($realDir));
                 }
                 // A slice's root is often a title folder, whose open waits for a silent server
                 // as a folder met inside the walk does.
@@ -1069,7 +1070,7 @@ class FileSearch
     private function reportBackslashName(string $path): void
     {
         $this->logger->warning(
-            'Skipped ' . $path . ', because its name holds a backslash, which the library cannot store. Rename it without one.',
+            'Skipped ' . LogText::path($path) . ', because its name holds a backslash, which the library cannot store. Rename it without one.',
             LogChannel::LIBRARY_SCAN,
         );
     }

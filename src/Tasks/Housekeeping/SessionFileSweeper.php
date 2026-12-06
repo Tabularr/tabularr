@@ -14,6 +14,7 @@ use App\Core\Files\FileRead;
 use App\Core\Files\PhpErrorMessage;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -128,7 +129,7 @@ class SessionFileSweeper
                 continue;
             }
 
-            $this->logger->debug('Could not delete session file: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->debug('Could not delete session file: ' . LogText::path($path), LogCategory::forClass(self::class));
         }
 
         return Result::successWithInt($deleted, sprintf(
@@ -147,7 +148,7 @@ class SessionFileSweeper
     {
         $data = @file_get_contents($path);
         if ($data === false) {
-            $this->logger->debug('Could not read session file: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->debug('Could not read session file: ' . LogText::path($path), LogCategory::forClass(self::class));
             return null;
         }
 
@@ -193,7 +194,7 @@ class SessionFileSweeper
 
         $handle = @fopen($path, 'r+b');
         if ($handle === false || !flock($handle, LOCK_EX | LOCK_NB)) {
-            $this->logger->debug('Session file is in use, so its expired sign-ins wait for its next page load: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->debug('Session file is in use, so its expired sign-ins wait for its next page load: ' . LogText::path($path), LogCategory::forClass(self::class));
             if ($handle !== false) {
                 fclose($handle);
             }
@@ -204,7 +205,7 @@ class SessionFileSweeper
         try {
             $bytes = FileRead::bytes($handle, SettingsRegistry::TOOL_OUTPUT_MAX_BYTES);
             if ($bytes === null || strlen($bytes) !== (fstat($handle)['size'] ?? null)) {
-                $this->logger->warning('Could not read session file: ' . $path . ': ' . PhpErrorMessage::last('it changed or is too large'), LogCategory::forClass(self::class));
+                $this->logger->warning('Could not read session file: ' . LogText::path($path) . ': ' . PhpErrorMessage::last('it changed or is too large'), LogCategory::forClass(self::class));
 
                 return;
             }
@@ -225,7 +226,7 @@ class SessionFileSweeper
             }
             rewind($handle);
             if (!@ftruncate($handle, 0) || @fwrite($handle, $encoded) !== strlen($encoded)) {
-                $this->logger->warning('Could not rewrite session file: ' . $path, LogCategory::forClass(self::class));
+                $this->logger->warning('Could not rewrite session file: ' . LogText::path($path), LogCategory::forClass(self::class));
             }
         } finally {
             fclose($handle);

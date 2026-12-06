@@ -18,6 +18,7 @@ use App\Connections\Servarr\Services\ServarrContextProcessor;
 use App\Connections\Servarr\Services\ServarrCustomFormatProcessor;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
@@ -106,7 +107,7 @@ class ServarrProcessor
 
         if ($title === null) {
             $this->logger->debug(
-                'syncTitleFolderPath: no local title found at path: ' . $oldTitlePath,
+                'syncTitleFolderPath: no local title found at path: ' . LogText::path($oldTitlePath),
                 LogCategory::forClass(self::class),
             );
             return false;
@@ -128,7 +129,7 @@ class ServarrProcessor
         if ($connectionId === null || $connectionId < 1) {
             $this->logger->warning(
                 'Refusing to update an external title path without a connection-scoped satellite identity: '
-                . $oldTitlePath . ' → ' . $newTitlePath,
+                . LogText::path($oldTitlePath) . ' → ' . LogText::path($newTitlePath),
                 LogCategory::forClass(self::class),
             );
             return false;
@@ -144,7 +145,7 @@ class ServarrProcessor
 
         if ($title['servarr_title_id'] < 1) {
             $this->logger->debug(
-                'syncTitleFolderPath: title was never synced to Servarr at path: ' . $oldTitlePath,
+                'syncTitleFolderPath: title was never synced to Servarr at path: ' . LogText::path($oldTitlePath),
                 LogCategory::forClass(self::class),
             );
             return false;
@@ -158,7 +159,7 @@ class ServarrProcessor
             $this->logger->warning(
                 'Refusing to send Servarr title ID ' . $title['servarr_title_id']
                 . ' to a different connection after a cross-library move: '
-                . $oldTitlePath . ' → ' . $newTitlePath,
+                . LogText::path($oldTitlePath) . ' → ' . LogText::path($newTitlePath),
                 LogCategory::forClass(self::class),
             );
             return false;
@@ -168,7 +169,7 @@ class ServarrProcessor
         $remotePath = $mapper->toUniqueRemote($newTitlePath);
         if ($remotePath === null) {
             $this->logger->warning(
-                'Refusing to update the title path from ' . $oldTitlePath . ' to ' . $newTitlePath
+                'Refusing to update the title path from ' . LogText::path($oldTitlePath) . ' to ' . LogText::path($newTitlePath)
                 . '. Remote path candidates: ' . implode(', ', $mapper->toNormalizedRemoteCandidates($newTitlePath)) . '.',
                 LogCategory::forClass(self::class),
             );
@@ -184,7 +185,7 @@ class ServarrProcessor
                 return false;
             }
             $this->logger->info(
-                $held->getMessage() . ' Only the path here moved, to ' . $newTitlePath . '.',
+                $held->getMessage() . ' Only the path here moved, to ' . LogText::path($newTitlePath) . '.',
                 LogCategory::forClass(self::class),
             );
             return true;
@@ -196,7 +197,7 @@ class ServarrProcessor
             return false;
         }
 
-        $this->logger->info('Synced Servarr title path: ' . $oldTitlePath . ' → ' . $newTitlePath, LogCategory::forClass(self::class));
+        $this->logger->info('Synced Servarr title path: ' . LogText::path($oldTitlePath) . ' → ' . LogText::path($newTitlePath), LogCategory::forClass(self::class));
 
         if ($rescan) {
             return $this->rescan($newTitlePath);
@@ -241,8 +242,8 @@ class ServarrProcessor
         $this->logger->debug($dash);
         $this->logger->info(
             'Rescan command sent successfully for '
-            . $context->getEntityLabel()
-            . ' ID ' . $itemId . ' (path: ' . $titlePath . ')',
+            . LogText::name($context->getEntityLabel())
+            . ' ID ' . $itemId . ' (path: ' . LogText::path($titlePath) . ')',
         );
         $this->logger->debug($dash);
         return true;
@@ -261,10 +262,10 @@ class ServarrProcessor
     {
         $context = $this->resolveContext($titlePath, __FUNCTION__);
         if ($context === null) {
-            return Result::noOp('No Sonarr or Radarr connection covers "' . $titlePath . '".');
+            return Result::noOp('No Sonarr or Radarr connection covers "' . LogText::path($titlePath) . '".');
         }
         if ($context->isLidarr()) {
-            return Result::noOp('Tabularr renames files through Sonarr and Radarr, not Lidarr, so "' . $titlePath . '" is left alone.');
+            return Result::noOp('Tabularr renames files through Sonarr and Radarr, not Lidarr, so "' . LogText::path($titlePath) . '" is left alone.');
         }
 
         $found = $this->titleResolver->resolve($context, $titlePath)->log($this->resultHandler, __METHOD__);
@@ -363,7 +364,7 @@ class ServarrProcessor
     {
         $context = $this->resolveContext($titlePath, __FUNCTION__);
         if ($context === null) {
-            return Result::successWithArray([], 'No media manager covers "' . $titlePath . '".', LogLevel::Debug);
+            return Result::successWithArray([], 'No media manager covers "' . LogText::path($titlePath) . '".', LogLevel::Debug);
         }
 
         $found = $this->titleResolver->resolve($context, $titlePath)->log($this->resultHandler, __METHOD__);
@@ -615,7 +616,7 @@ class ServarrProcessor
         $this->logger->debug(sprintf(
             'Skipping %s for unsupported media path: %s',
             $operation,
-            $titlePath,
+            LogText::path($titlePath),
         ), LogCategory::forClass(self::class));
 
         return null;

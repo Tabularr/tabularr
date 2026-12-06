@@ -9,6 +9,7 @@ use App\Core\Files\FileTransfer;
 use App\Core\Files\PathAnswer;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -100,7 +101,7 @@ class OwedTrashRecordSettler
                 return $this->dropped($record, OwedTrashSettlement::PutBack);
             }
             $this->logger->warning(
-                $record->sourcePath . ' could not go back, so it stays in the trash and is recorded there. ' . $back->getMessage(),
+                LogText::path($record->sourcePath) . ' could not go back, so it stays in the trash and is recorded there. ' . $back->getMessage(),
                 LogCategory::forClass(self::class),
             );
         }
@@ -127,7 +128,7 @@ class OwedTrashRecordSettler
         // A row that another writer had soft-deleted first keeps its own record, so this one
         // is taken back rather than left to be settled again.
         $this->records->forget($record->trashPath)->log($this->resultHandler, __METHOD__);
-        $this->logger->info('Recorded the move of ' . $record->sourcePath . ' to ' . $record->trashPath . '.', LogCategory::forClass(self::class));
+        $this->logger->info('Recorded the move of ' . LogText::path($record->sourcePath) . ' to ' . LogText::path($record->trashPath) . '.', LogCategory::forClass(self::class));
 
         return self::outcome(OwedTrashSettlement::RecordedFile);
     }
@@ -162,7 +163,7 @@ class OwedTrashRecordSettler
             return $written;
         }
         $this->records->forget($record->trashPath)->log($this->resultHandler, __METHOD__);
-        $this->logger->info('Recorded the copy ' . $record->trashPath . ' of ' . $record->sourcePath . '.', LogCategory::forClass(self::class));
+        $this->logger->info('Recorded the copy ' . LogText::path($record->trashPath) . ' of ' . LogText::path($record->sourcePath) . '.', LogCategory::forClass(self::class));
 
         return self::outcome(OwedTrashSettlement::RecordedCopy);
     }

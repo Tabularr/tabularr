@@ -22,6 +22,7 @@ use App\Connections\Servarr\Models\SonarrSeriesFields;
 use App\Connections\Servarr\Resolution\ServarrTitleHolder;
 use App\Connections\Servarr\ServarrModule;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -113,7 +114,7 @@ final class ServarrTitleEdits implements MediaManagerTitleEditor
 
         return Result::successWithObject(
             new MediaManagerTitleForm($context->getConnectionName(), $fields),
-            sprintf('Read the Edit Title form of %s %d from %s.', $context->getEntityLabel(), $itemId, $context->getConnectionName()),
+            sprintf('Read the Edit Title form of %s %d from %s.', LogText::name($context->getEntityLabel()), $itemId, LogText::name($context->getConnectionName())),
             LogLevel::Debug,
         );
     }
@@ -150,9 +151,9 @@ final class ServarrTitleEdits implements MediaManagerTitleEditor
             if (!self::shows($field, $fresh)) {
                 return Result::invalidArgumentFailure(sprintf(
                     '%s keeps no %s for this %s.',
-                    $context->getConnectionName(),
-                    mb_strtolower($field->label()),
-                    $context->getEntityLabel(),
+                    LogText::name($context->getConnectionName()),
+                    LogText::name(mb_strtolower($field->label())),
+                    LogText::name($context->getEntityLabel()),
                 ));
             }
         }
@@ -199,7 +200,7 @@ final class ServarrTitleEdits implements MediaManagerTitleEditor
             if ($reread->isFailure() && $answer === []) {
                 return Result::dependencyFailure(sprintf(
                     '%s accepted the Save and did not answer the read after it.',
-                    $context->getConnectionName(),
+                    LogText::name($context->getConnectionName()),
                 ))->withCause($reread);
             }
             if ($reread->isSuccess()) {
@@ -278,16 +279,16 @@ final class ServarrTitleEdits implements MediaManagerTitleEditor
 
         $connection = $this->registry->getConnection($identity['config_key']);
         if ($connection === null || !$connection->isUsable()) {
-            return Result::commandFailure(sprintf('%s is disabled or has no address or API key.', $connection->name ?? 'The connection that holds this title'), LogLevel::Warning)
+            return Result::commandFailure(sprintf('%s is disabled or has no address or API key.', LogText::name($connection->name ?? 'The connection that holds this title')), LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $context = $this->contexts->fromConnection($connection, $ref->connectionId);
         if ($context === null) {
-            return Result::commandFailure(sprintf('%s has no address.', $connection->name), LogLevel::Warning)
+            return Result::commandFailure(sprintf('%s has no address.', LogText::name($connection->name)), LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::successWithObject($context, 'Resolved ' . $connection->name . '.', LogLevel::Debug);
+        return Result::successWithObject($context, 'Resolved ' . LogText::name($connection->name) . '.', LogLevel::Debug);
     }
 
     /**
@@ -309,10 +310,10 @@ final class ServarrTitleEdits implements MediaManagerTitleEditor
         foreach ($patch->values as $key => $value) {
             $field = $writable[$key] ?? null;
             if ($field === null) {
-                return Result::invalidArgumentFailure(sprintf('Edit Title does not change %s in %s.', $key, $context->getConnectionName()));
+                return Result::invalidArgumentFailure(sprintf('Edit Title does not change %s in %s.', $key, LogText::name($context->getConnectionName())));
             }
             if (is_bool($value) !== ($field->kind() === MediaManagerTitleFieldKind::Toggle)) {
-                return Result::invalidArgumentFailure(sprintf('%s takes a %s.', $field->label(), is_bool($value) ? 'choice' : 'checkbox value'));
+                return Result::invalidArgumentFailure(sprintf('%s takes a %s.', LogText::name($field->label()), is_bool($value) ? 'choice' : 'checkbox value'));
             }
             $patched[$key] = $field;
         }
@@ -694,9 +695,9 @@ final class ServarrTitleEdits implements MediaManagerTitleEditor
             MediaManagerTitleEditOutcome::accepted($context->getConnectionName(), $kept, $refused, $added, $removed, $state, $settled, $values),
             sprintf(
                 'Saved %s %d in %s: %s kept, %s refused, %s tag(s) added and %s removed%s.',
-                $context->getEntityLabel(),
+                LogText::name($context->getEntityLabel()),
                 $itemId,
-                $context->getConnectionName(),
+                LogText::name($context->getConnectionName()),
                 CountFormatter::format(count($kept)),
                 CountFormatter::format(count($refused)),
                 CountFormatter::format(count($added)),

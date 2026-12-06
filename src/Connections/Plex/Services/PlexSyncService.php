@@ -16,6 +16,7 @@ use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionProperty;
 use App\Connections\Registry\ConnectionRepository;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -203,12 +204,12 @@ final class PlexSyncService implements MediaServerSyncAdapter
             }
             $match = self::sameFolderItems($matches, $folders);
             if ($matches !== [] && $match === null) {
-                Result::noOp($run->connection->id . ': ambiguous folder match for ' . $title['title_path'] . '.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
+                Result::noOp($run->connection->id . ': ambiguous folder match for ' . LogText::path($title['title_path']) . '.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
             } elseif (!$failed && $match !== null && (!$truncated || count($matches) === 1)) {
                 // A truncated search proves its one candidate. Another item may sit past its end.
                 $located[$titleId] = $match;
             } elseif ($failed || $truncated) {
-                Result::noOp($run->connection->id . ': the search for ' . $title['title_path'] . ' failed or was cut short, so its folder is not proven absent.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
+                Result::noOp($run->connection->id . ': the search for ' . LogText::path($title['title_path']) . ' failed or was cut short, so its folder is not proven absent.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
             }
         }
         return $located;
@@ -454,7 +455,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
         if ($run->fenced) {
             Result::noOp(sprintf(
                 'Section "%s": the scan reads only its own folders, and Plex could not be asked about them by artist, so this scan reads nothing in the section, and the next run that covers those folders reads them.',
-                $library->label,
+                LogText::name($library->label),
             ), LogLevel::Verbose)->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
             return MediaServerLibraryWalk::narrowed();
         }
@@ -601,7 +602,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
         if ($run->stats->getPagesFailed() !== $failedBefore) {
             Result::noOp(sprintf(
                 'Section "%s": Tabularr could not read the list of its shows with their episode counts, so this run reads nothing more of the section, and the next run checks it again.',
-                $library->label,
+                LogText::name($library->label),
             ), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
 
             return MediaServerLibraryWalk::narrowed();
@@ -615,7 +616,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
         if (!$this->locateNewShows($run, $listed, $rows, $updatedShows, $since)) {
             Result::noOp(sprintf(
                 'Section "%s": Tabularr could not read the folders of the shows Plex added or changed, so this run reads nothing more of the section, and the next run checks it again.',
-                $library->label,
+                LogText::name($library->label),
             ), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
 
             return MediaServerLibraryWalk::narrowed();
@@ -628,7 +629,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
         $total = 0;
         foreach ($listed as $key => $show) {
             if ($show['count'] === null) {
-                Result::noOp(sprintf('Section "%s": Plex gave a show no episode count, so the section is walked in full.', $library->label), LogLevel::Info)
+                Result::noOp(sprintf('Section "%s": Plex gave a show no episode count, so the section is walked in full.', LogText::name($library->label)), LogLevel::Info)
                     ->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
                 return null;
             }
@@ -655,7 +656,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
         if (array_diff_key($undecorated, $covered) !== []) {
             Result::noOp(sprintf(
                 'Section "%s": a title holds a file no row of Plex names yet, and no show Plex lists stands for that title, so the section is walked in full to find it.',
-                $library->label,
+                LogText::name($library->label),
             ), LogLevel::Info)->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
             return null;
         }
@@ -667,7 +668,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
         if ($toReadEpisodes > SettingsRegistry::PLEX_SYNC_PAGE_SIZE && $readMs >= $walkMs) {
             Result::noOp(sprintf(
                 'Section "%s": reading the %s that changed one at a time costs about %s ms, and a walk of the %s in the section about %s ms, so the section is walked in full.',
-                $library->label,
+                LogText::name($library->label),
                 CountFormatter::withNoun(count($toRead), 'show', 'shows'),
                 CountFormatter::format($readMs),
                 CountFormatter::withNoun($total, 'episode', 'episodes'),
@@ -691,7 +692,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
 
         Result::noOp(sprintf(
             'Section "%s": Plex lists %s, and Tabularr read again the %s whose episode count differs or that Plex changed since the last read, in place of a walk of the whole section%s.',
-            $library->label,
+            LogText::name($library->label),
             CountFormatter::withNoun(count($listed), 'show', 'shows'),
             CountFormatter::withNoun(count($toRead), 'show', 'shows'),
             $clean ? '' : ', and a read of a show did not finish, so the next run checks the section again',

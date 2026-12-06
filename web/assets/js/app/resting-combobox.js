@@ -44,7 +44,7 @@ export function restingComboboxHtml({options, value, className, title = "", disa
     const off = disabled ? " disabled" : "";
     return `<div class="combobox ${escapeHtml(className)}${disabled ? " combobox--disabled" : ""}${title !== "" ? " has-prefix" : ""}" data-combobox-rest${freeText ? '="text"' : ""}>`
         + (title !== "" ? `<span class="combobox-title">${escapeHtml(title)}</span>` : "")
-        + '<input class="combobox-input" type="text" readonly autocomplete="off" spellcheck="false" aria-haspopup="listbox" aria-expanded="false"'
+        + '<input class="combobox-input" type="text" dir="auto" readonly autocomplete="off" spellcheck="false" aria-haspopup="listbox" aria-expanded="false"'
         + ` value="${escapeHtml(label)}"${freeText ? "" : valueTitleHtml(label)}${ariaLabel !== "" ? ` aria-label="${escapeHtml(ariaLabel)}"` : ""}${off}>`
         + `<button class="combobox-toggle" type="button" aria-label="Show options"${off}><i class="fa-solid fa-chevron-down"></i></button></div>`;
 }

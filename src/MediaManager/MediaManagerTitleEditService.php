@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaManager;
 
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -123,7 +124,7 @@ final readonly class MediaManagerTitleEditService
         if ($state === null) {
             return Result::successWithObject(
                 new MediaManagerTitleSaveResult($mediaTitleId, $connectionId, $outcome, []),
-                sprintf('%s did not store the Edit Title Save of title %d, and nothing here changed.', $target->connectionName, $mediaTitleId),
+                sprintf('%s did not store the Edit Title Save of title %d, and nothing here changed.', LogText::name($target->connectionName), $mediaTitleId),
                 LogLevel::Debug,
             );
         }
@@ -139,7 +140,7 @@ final readonly class MediaManagerTitleEditService
             sprintf(
                 'Updated title %d here after its Edit Title Save to %s, with %s tag change(s).',
                 $mediaTitleId,
-                $target->connectionName,
+                LogText::name($target->connectionName),
                 CountFormatter::format(count($changes)),
             ),
             LogLevel::Debug,
@@ -166,7 +167,7 @@ final readonly class MediaManagerTitleEditService
         }
         $editor = $this->editors->forType($target->type);
         if ($editor === null) {
-            return Result::invalidArgumentFailure(sprintf('%s has no Edit Title.', $target->connectionName));
+            return Result::invalidArgumentFailure(sprintf('%s has no Edit Title.', LogText::name($target->connectionName)));
         }
 
         return Result::successWithArray(['target' => $target, 'editor' => $editor], 'Resolved the Edit Title target.', LogLevel::Debug);

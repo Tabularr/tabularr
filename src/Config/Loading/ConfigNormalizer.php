@@ -22,6 +22,7 @@ use App\Connections\Registry\ConnectionTypes;
 use App\Connections\Registry\DetailsKept;
 use App\Connections\Registry\ScanRequests;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -424,7 +425,7 @@ final class ConfigNormalizer
 
                 return Result::invalidArgumentFailure(
                     'Library path ' . (PathReachability::refusesAccess($path) ? 'cannot be opened' : 'does not exist on disk')
-                    . ' for library ' . $libraryId . ': ' . $path
+                    . ' for library ' . $libraryId . ': ' . LogText::path($path)
                     . ($reason === '' ? '' : '. ' . $reason),
                     LogLevel::Warning,
                 )->withCategory(LogCategory::forClass(self::class));
@@ -448,10 +449,10 @@ final class ConfigNormalizer
                     // beside the fields they name.
                     return Result::invalidArgumentFailure(sprintf(
                         '%s holds %s, so Media Type of %s must be %s.',
-                        $connections[$connectionId]->name,
+                        LogText::name($connections[$connectionId]->name),
                         $expectedKind->pluralNoun(),
-                        $path,
-                        $expectedKind->label(),
+                        LogText::path($path),
+                        LogText::name($expectedKind->label()),
                     ), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
                 }
             }
@@ -473,7 +474,7 @@ final class ConfigNormalizer
                     return Result::invalidArgumentFailure('Unknown media_servers entry "' . $key . '" in library ' . $libraryId, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
                 }
                 if (isset($connections[$key]) && ConnectionRole::forType($connections[$key]->type) !== ConnectionRole::MediaServer) {
-                    return Result::invalidArgumentFailure('Connection "' . $key . '" is not a media server, so it cannot be bound to path: ' . $path, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+                    return Result::invalidArgumentFailure('Connection "' . $key . '" is not a media server, so it cannot be bound to path: ' . LogText::path($path), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
                 }
                 if (!in_array($key, $mediaServerIds, true)) {
                     $mediaServerIds[] = $key;
@@ -482,7 +483,7 @@ final class ConfigNormalizer
 
             $dedupeKey = strtolower($path);
             if (isset($seenPaths[$dedupeKey])) {
-                return Result::invalidArgumentFailure('Duplicate library path detected for library ' . $libraryId . ': ' . $path, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+                return Result::invalidArgumentFailure('Duplicate library path detected for library ' . $libraryId . ': ' . LogText::path($path), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
             }
 
             $titleDepth = max(1, Cast::toInt($pathDefinition['title_depth'] ?? 1));
@@ -725,10 +726,10 @@ final class ConfigNormalizer
 
                 return Result::invalidArgumentFailure(sprintf(
                     'Library path "%s" (%s) overlaps with "%s" (%s). Paths must be globally unique and cannot be parent/child of another configured path.',
-                    $pathEntries[$i]['path'],
-                    $pathEntries[$i]['library'],
-                    $pathEntries[$j]['path'],
-                    $pathEntries[$j]['library'],
+                    LogText::path($pathEntries[$i]['path']),
+                    LogText::name($pathEntries[$i]['library']),
+                    LogText::path($pathEntries[$j]['path']),
+                    LogText::name($pathEntries[$j]['library']),
                 ), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
             }
         }
@@ -802,7 +803,7 @@ final class ConfigNormalizer
 
             return Result::invalidArgumentFailure(
                 'A path of library ' . $libraryId . ' has media_type "' . $written . '" in config.json, which may be '
-                . implode(', ', $allowed) . ', or ' . MediaKind::UNKNOWN_PATH_TYPE . ': ' . $path,
+                . implode(', ', $allowed) . ', or ' . MediaKind::UNKNOWN_PATH_TYPE . ': ' . LogText::path($path),
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }

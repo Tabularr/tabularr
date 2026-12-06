@@ -12,6 +12,7 @@ use App\Core\Files\PhpErrorMessage;
 use App\Core\Files\PrivateDataFile;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
@@ -102,14 +103,14 @@ final readonly class BackupStaging
                 }
                 if ($pastLimit) {
                     return Result::invalidArgumentFailure(
-                        basename($backupPath) . ' was not restored, because it expands to more than '
+                        LogText::name(basename($backupPath)) . ' was not restored, because it expands to more than '
                         . (new ByteFormatter())->format($limit) . '. A backup made by Tabularr expands to about five times '
                         . 'its size. Nothing was changed.',
                         LogLevel::Warning,
                     )->withCategory(LogCategory::forClass(self::class));
                 }
 
-                return Result::runtimeFailure('Failed to decompress backup: ' . $backupPath)->withCategory(LogCategory::forClass(self::class));
+                return Result::runtimeFailure('Failed to decompress backup: ' . LogText::path($backupPath))->withCategory(LogCategory::forClass(self::class));
             }
 
             return Result::success('Backup expanded for restore.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -126,7 +127,7 @@ final readonly class BackupStaging
 
             return Result::fileSystemFailure(
                 'Failed staging the backup beside the database (is there room on '
-                . dirname($stagingPath) . '?): ' . $reason,
+                . LogText::path(dirname($stagingPath)) . '?): ' . $reason,
             )->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -149,7 +150,7 @@ final readonly class BackupStaging
         }
 
         return Result::fileSystemFailure(
-            basename($backupPath) . ' was not restored, because the disk that holds the database is full. A restore first '
+            LogText::name(basename($backupPath)) . ' was not restored, because the disk that holds the database is full. A restore first '
             . 'makes a copy of the backup of ' . $lack['needed'] . ' beside the database, and ' . $lack['disk'] . ' has '
             . $lack['free'] . ' free. Nothing was changed. Free up space on that disk and restore again.',
             LogLevel::Warning,
@@ -167,7 +168,7 @@ final readonly class BackupStaging
         $free = $this->room->freeBytes(dirname($stagingPath));
 
         return Result::fileSystemFailure(
-            basename($backupPath) . ' was not restored, because the disk that holds the database filled up while the '
+            LogText::name(basename($backupPath)) . ' was not restored, because the disk that holds the database filled up while the '
             . 'restore made a copy of the backup beside the database. ' . ucfirst($this->room->disk(dirname($stagingPath)))
             . ($free === null ? '' : ' has ' . (new ByteFormatter())->format($free) . ' free') . '. Nothing was changed. '
             . 'Free up space on that disk and restore again.',
@@ -228,7 +229,7 @@ final readonly class BackupStaging
         } catch (\Throwable $e) {
             return Result::runtimeFailure(
                 'The backup could not be read as a database (' . $e->getMessage()
-                . '): ' . $backupPath . '. Nothing was changed.',
+                . '): ' . LogText::path($backupPath) . '. Nothing was changed.',
             )->withCategory(LogCategory::forClass(self::class));
         } finally {
             // A damaged backup throws before the close above, which is the case this guard
@@ -240,7 +241,7 @@ final readonly class BackupStaging
         foreach (self::OWN_TABLES as $table) {
             if (!isset($tables[$table])) {
                 return Result::invalidArgumentFailure(
-                    basename($backupPath) . ' is a SQLite database, but not '
+                    LogText::name(basename($backupPath)) . ' is a SQLite database, but not '
                     . 'one of Tabularr\'s (no "' . $table . '" table). Nothing was changed.',
                     LogLevel::Warning,
                 )->withCategory(LogCategory::forClass(self::class));
@@ -252,7 +253,7 @@ final readonly class BackupStaging
         // old only once it is the database.
         if (Cast::toInt($schemaVersion) < 1) {
             return Result::invalidArgumentFailure(
-                basename($backupPath) . ' holds Tabularr\'s tables but has no schema version, as a database from before schema v'
+                LogText::name(basename($backupPath)) . ' holds Tabularr\'s tables but has no schema version, as a database from before schema v'
                 . SchemaMigrator::MIN_SUPPORTED_VERSION . ' does, and this version of Tabularr updates databases from schema v'
                 . SchemaMigrator::MIN_SUPPORTED_VERSION . ' onward. Choose a backup taken at v'
                 . SchemaMigrator::MIN_SUPPORTED_VERSION . ' or newer. Nothing was changed.',
@@ -262,7 +263,7 @@ final readonly class BackupStaging
 
         if (Cast::toString($integrity) !== 'ok') {
             return Result::invalidArgumentFailure(
-                basename($backupPath) . ' is damaged and was not restored ('
+                LogText::name(basename($backupPath)) . ' is damaged and was not restored ('
                 . Cast::toString($integrity) . '). A copy taken while Tabularr was writing can end up like '
                 . 'this; use a backup made from the Backups page. Nothing was changed.',
                 LogLevel::Warning,
@@ -348,7 +349,7 @@ final readonly class BackupStaging
         } catch (\Throwable $e) {
             return Result::runtimeFailure(
                 'The backup could not be read as a database (' . $e->getMessage()
-                . '): ' . $backupPath . '. Nothing was changed.',
+                . '): ' . LogText::path($backupPath) . '. Nothing was changed.',
             )->withCategory(LogCategory::forClass(self::class));
         } finally {
             $staged?->close();
@@ -359,7 +360,7 @@ final readonly class BackupStaging
         $last = array_pop($found);
 
         return Result::invalidArgumentFailure(
-            basename($backupPath) . ' holds ' . number_format($total) . ' paths or settings with a NUL byte, which no file name can hold: '
+            LogText::name(basename($backupPath)) . ' holds ' . number_format($total) . ' paths or settings with a NUL byte, which no file name can hold: '
             . ($found === [] ? $last : implode(', ', $found) . ' and ' . $last)
             . '. It was not restored, so choose another backup. Nothing was changed.',
             LogLevel::Warning,
@@ -434,7 +435,7 @@ final readonly class BackupStaging
             // Reported against the archive, not the staged copy: the staging path is an
             // implementation detail that no longer exists by the time anyone reads this.
             return Result::runtimeFailure(
-                'Backup file is not a readable SQLite database: ' . $backupPath,
+                'Backup file is not a readable SQLite database: ' . LogText::path($backupPath),
             )->withCategory(LogCategory::forClass(self::class));
         }
 

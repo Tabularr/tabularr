@@ -8,6 +8,7 @@ use App\Config\Cli\RunOptions;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\Result;
@@ -129,7 +130,7 @@ class TrackPropertyReverter
         }
 
         if ($this->runOptions->isDryRun()) {
-            return Result::dryRunNoOp('The track properties of ' . $path . ' would be written back.');
+            return Result::dryRunNoOp('The track properties of ' . LogText::path($path) . ' would be written back.');
         }
 
         $written = $this->writeBack($revert, $path);
@@ -174,7 +175,7 @@ class TrackPropertyReverter
         /** @var array<array-key, array<string, bool|string|null>> $snapshot */
         $snapshot = $read->getValue();
         if (!self::holds($revert, $snapshot, 'before')) {
-            return Result::commandFailure('The file does not read back with its earlier track properties: ' . $path)->withCategory(LogCategory::forClass(self::class));
+            return Result::commandFailure('The file does not read back with its earlier track properties: ' . LogText::path($path))->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::success();
@@ -236,7 +237,7 @@ class TrackPropertyReverter
         $now = DbClock::now();
         $replaced = $this->mediaFileLifecycleRepository->replaceProcessedFile($path, $path, DeleteReason::ROLLED_BACK, $now, $this->edgeHashReader->forFile($path), $outputId);
         if ($replaced === null || ($replaced['ok'] ?? true) !== true) {
-            return Result::databaseFailure('The track properties were written back but the library record could not be updated: ' . $path)->withFailureReason(MessageAudience::Reader)
+            return Result::databaseFailure('The track properties were written back but the library record could not be updated: ' . LogText::path($path))->withFailureReason(MessageAudience::Reader)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         /** @var array{old_media_file_id: int, new_media_file_id: int} $replaced */
@@ -248,16 +249,16 @@ class TrackPropertyReverter
 
         $restoredRead = $this->mediaFileRepository->findFileById($newId);
         if ($restoredRead->isFailure()) {
-            return Result::databaseFailure('The track properties were written back, but the database did not answer about the library record of ' . $path . ', so a scan adopts the file.')
+            return Result::databaseFailure('The track properties were written back, but the database did not answer about the library record of ' . LogText::path($path) . ', so a scan adopts the file.')
                 ->withFailureReason(MessageAudience::Reader)->withCause($restoredRead)->withCategory(LogCategory::forClass(self::class));
         }
         $restored = $restoredRead->getValue();
         if ($restored === null) {
-            return Result::databaseFailure('The library lost the row it just wrote for ' . $path)->withCategory(LogCategory::forClass(self::class));
+            return Result::databaseFailure('The library lost the row it just wrote for ' . LogText::path($path))->withCategory(LogCategory::forClass(self::class));
         }
         $this->fileRestoreService->finishRestore($restored, $outputId, factsCarried: $carried->isSuccess());
 
-        $this->logger->info('Wrote the earlier track properties back into ' . $path . '.', LogCategory::forClass(self::class));
+        $this->logger->info('Wrote the earlier track properties back into ' . LogText::path($path) . '.', LogCategory::forClass(self::class));
 
         return Result::successWithArray([
             'restored_media_file_id'   => $newId,

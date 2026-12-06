@@ -14,6 +14,7 @@ use App\Core\Files\TransferOptions;
 use App\Core\Files\UploadStaging;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\DbClock;
@@ -195,7 +196,7 @@ class UploadFiles extends AbstractBatchProcessor implements ProvidesOwnFilesInte
 
         if (!$this->libraryPathGuard->isWithin($plan->destinationDir, $this->libraryPathGuard->libraryRoots())) {
             // Re-checked because a library can leave settings between the launch and now.
-            $this->logger->error('Upload refused: ' . $plan->destinationDir . ' is not inside a library.', LogCategory::forClass(self::class));
+            $this->logger->error('Upload refused: ' . LogText::path($plan->destinationDir) . ' is not inside a library.', LogCategory::forClass(self::class));
             $this->discardFrom($plan, 0);
             $this->countFailed(count($plan->entries()));
             return [];
@@ -230,7 +231,7 @@ class UploadFiles extends AbstractBatchProcessor implements ProvidesOwnFilesInte
             }
             if (!$arrived) {
                 $this->logger->info('The upload was canceled.', LogCategory::forClass(self::class));
-                $this->logger->debug('Canceled upload: ' . $entry->name, LogCategory::forClass(self::class));
+                $this->logger->debug('Canceled upload: ' . LogText::name($entry->name), LogCategory::forClass(self::class));
                 $this->countFailed(1);
                 continue;
             }
@@ -284,7 +285,7 @@ class UploadFiles extends AbstractBatchProcessor implements ProvidesOwnFilesInte
             }
         }
         if (!$entry instanceof UploadEntry) {
-            return Result::logicFailure("The upload has no entry for this file\n" . $realPath)->withCategory(LogCategory::forClass(self::class));
+            return Result::logicFailure("The upload has no entry for this file\n" . LogText::path($realPath))->withCategory(LogCategory::forClass(self::class));
         }
 
         $report = FileReport::summary('Uploaded ' . basename($realPath));
@@ -296,7 +297,7 @@ class UploadFiles extends AbstractBatchProcessor implements ProvidesOwnFilesInte
 
         $report = DestinationReport::withShortenedName($report, $entry->requestedName === null ? $entry->path : dirname($entry->path) . '/' . $entry->requestedName, $realPath);
 
-        $this->logger->info(sprintf('Uploaded %s (%s bytes).', $realPath, number_format($entry->size)), LogCategory::forClass(self::class));
+        $this->logger->info(sprintf('Uploaded %s (%s bytes).', LogText::path($realPath), number_format($entry->size)), LogCategory::forClass(self::class));
 
         return Result::successWithObject(
             (new ProcessOutcomeBuilder())
@@ -378,7 +379,7 @@ class UploadFiles extends AbstractBatchProcessor implements ProvidesOwnFilesInte
         if ($received !== $entry->size) {
             $this->logger->error(sprintf(
                 '%s arrived with %d of %d bytes and was discarded.',
-                $entry->name,
+                LogText::name($entry->name),
                 $received ?? 0,
                 $entry->size,
             ), LogCategory::forClass(self::class));
@@ -395,13 +396,13 @@ class UploadFiles extends AbstractBatchProcessor implements ProvidesOwnFilesInte
         // alone, which serializes the replacement as well, so the upload is not thrown away.
         $row = $this->mediaFileRepository->findLiveFileByPath($claimPath)->log($this->resultHandler, __METHOD__);
         $mediaFileId = $row->isSuccess() ? RowCast::int($row->getValue()['media_file_id'] ?? null) : 0;
-        $this->logger->debug('Claiming ' . $entry->path . ' before the upload replaces it.', LogCategory::forClass(self::class));
+        $this->logger->debug('Claiming ' . LogText::path($entry->path) . ' before the upload replaces it.', LogCategory::forClass(self::class));
         $claimed = $claim->acquire($mediaFileId, $claimPath, $this->config->settingInt('tasks.file_lock_timeout_seconds'));
         $this->resultHandler->log($claimed, __METHOD__);
         if ($claimed->isFailure()) {
             $this->logger->error(sprintf(
                 '%s was not replaced, because another task was still changing it: %s',
-                $entry->path,
+                LogText::path($entry->path),
                 $claimed->getMessage(),
             ), LogCategory::forClass(self::class));
             $this->uploadStaging->discard($stagingPath);
@@ -426,7 +427,7 @@ class UploadFiles extends AbstractBatchProcessor implements ProvidesOwnFilesInte
         if ($replacing && ($plan->onConflict !== UploadConflictPolicy::Replace || is_dir(WindowsLongPath::forPhp($entry->path)))) {
             // The name was free at the launch, or it holds a folder. Whatever took it is
             // not this run's file and is never replaced.
-            $this->logger->error('A file named ' . $entry->path . ' appeared during the upload, so the upload was discarded.', LogCategory::forClass(self::class));
+            $this->logger->error('A file named ' . LogText::path($entry->path) . ' appeared during the upload, so the upload was discarded.', LogCategory::forClass(self::class));
             $this->uploadStaging->discard($stagingPath);
             return null;
         }
@@ -439,8 +440,8 @@ class UploadFiles extends AbstractBatchProcessor implements ProvidesOwnFilesInte
             $named = $protection->isFailure() ? null : $protection->getValue();
             if ($protection->isFailure() || $named !== null) {
                 $this->logger->error($named === null
-                    ? $entry->path . ' was not replaced, because the safety policies could not be read.'
-                    : $entry->path . ' was not replaced, because the safety policy "' . $named->policyName . '" protects it.', LogCategory::forClass(self::class));
+                    ? LogText::path($entry->path) . ' was not replaced, because the safety policies could not be read.'
+                    : LogText::path($entry->path) . ' was not replaced, because the safety policy "' . LogText::name($named->policyName) . '" protects it.', LogCategory::forClass(self::class));
                 $this->uploadStaging->discard($stagingPath);
                 return null;
             }
@@ -449,7 +450,7 @@ class UploadFiles extends AbstractBatchProcessor implements ProvidesOwnFilesInte
         // The sender's modification time, so the file reads as the one the user has rather
         // than as one made now.
         if ($entry->mtime !== null && !@touch(WindowsLongPath::forPhp($stagingPath), $entry->mtime)) {
-            $this->logger->debug('Could not carry the modification time onto ' . $entry->name, LogCategory::forClass(self::class));
+            $this->logger->debug('Could not carry the modification time onto ' . LogText::name($entry->name), LogCategory::forClass(self::class));
         }
 
         $trashFile = null;
@@ -481,8 +482,8 @@ class UploadFiles extends AbstractBatchProcessor implements ProvidesOwnFilesInte
 
         if ($replacing) {
             $this->logger->info(
-                'Replaced ' . $entry->path . ' with the uploaded file'
-                . ($trashFile === null ? '.' : '; the replaced file is in the trash at ' . $trashFile . '.'),
+                'Replaced ' . LogText::path($entry->path) . ' with the uploaded file'
+                . ($trashFile === null ? '.' : '; the replaced file is in the trash at ' . LogText::path($trashFile) . '.'),
                 LogCategory::forClass(self::class),
             );
             $this->replacedPaths[$entry->path] = $trashFile;
@@ -502,7 +503,7 @@ class UploadFiles extends AbstractBatchProcessor implements ProvidesOwnFilesInte
         if ($target->isFailure()) {
             $this->logger->error(sprintf(
                 '%s was not replaced, because it could not go to the trash: %s',
-                $entry->path,
+                LogText::path($entry->path),
                 $target->getMessage(),
             ), LogCategory::forClass(self::class));
             return null;
@@ -512,7 +513,7 @@ class UploadFiles extends AbstractBatchProcessor implements ProvidesOwnFilesInte
         $moved = $this->trashFileMover->moveToTrash($entry->path, $trashFile);
         $this->resultHandler->log($moved, __METHOD__);
         if ($moved->isFailure()) {
-            $this->logger->error($entry->path . ' was not replaced: ' . $moved->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->error(LogText::path($entry->path) . ' was not replaced: ' . $moved->getMessage(), LogCategory::forClass(self::class));
             return null;
         }
 
@@ -527,8 +528,8 @@ class UploadFiles extends AbstractBatchProcessor implements ProvidesOwnFilesInte
         if ($restored->isFailure()) {
             $this->logger->error(sprintf(
                 'The upload could not replace %s, and the file it would have replaced could not be put back. It is in the trash at %s.',
-                $path,
-                $trashFile,
+                LogText::path($path),
+                LogText::path($trashFile),
             ), LogCategory::forClass(self::class));
         }
     }
@@ -628,7 +629,7 @@ class UploadFiles extends AbstractBatchProcessor implements ProvidesOwnFilesInte
     {
         foreach ($paths as $path) {
             if ($this->liveFileRegistrar->register($path, $this->titlePathResolver->getTitlePath($path)) === null) {
-                $this->logger->warning('Could not register ' . $path . ' before processing it.', LogCategory::forClass(self::class));
+                $this->logger->warning('Could not register ' . LogText::path($path) . ' before processing it.', LogCategory::forClass(self::class));
             }
         }
 

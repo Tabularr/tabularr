@@ -8,6 +8,7 @@ use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -185,7 +186,7 @@ class PreparedSortFiles
         $lines[1] = Json::encodeValue($steps->getReturn()) ?? 'null';
         $text = implode("\n", $lines);
         if (@file_put_contents($this->path($key), strlen($text) . "\n" . $text, LOCK_EX) === false) {
-            return Result::fileSystemFailure('The values of the sort could not be written to ' . $this->folder . '.')->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('The values of the sort could not be written to ' . LogText::path($this->folder) . '.')->withCategory(LogCategory::forClass(self::class));
         }
         $this->logger->debug(sprintf(
             'Sort prepared in %s steps and %.1fms: %s.',

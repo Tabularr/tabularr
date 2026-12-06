@@ -73,6 +73,11 @@ such as a file name, a title, and a tool's output, so a newline in it starts a l
 without the mark. A carriage return, an escape sequence other than a color, every other control
 character, a Unicode line separator, a character that changes text direction, and a byte that is not
 UTF-8 are written as their escapes, so a log is always UTF-8 text. `EventRecorder` and `BootError` use the same class.
+A name a line joins goes through `LogText::name()`, which puts it between a first-strong isolate
+and the mark that closes it, and a path through `LogText::path()`, which does so for each folder
+name between its separators. Those two marks are kept while
+every other direction character in the name is escaped, so a name written right to left reads in
+its own direction without turning the words around it, in a log file and on the Events page.
 A run's sentence takes the direction characters alone through `LogText::directionSafe()` where it
 is stored, shown, and sent in a Mercure message, because a name that holds a right-to-left
 override would otherwise turn around the rest of the sentence on the Task Dashboard row, in Run
@@ -226,6 +231,16 @@ alone. `runtime.db` is attached to the main connection, where `BEGIN IMMEDIATE` 
 lock `tabularr.db` and hold up its writers, such as a scan, for the flush. It begins deferred
 and runs a no-row update on `runtime.events` first, so it holds the write lock before its
 coalescing lookup reads anything.
+
+A flush between two requests of a FrankenPHP worker, through `flushBetweenRequests()`, and a
+running task's `flushDuringRun()` wait at most `SettingsRegistry::EVENTS_FLUSH_WAIT_MS`, 250 ms,
+for that lock, because each runs on the thread that answers the next page or carries on the task,
+and a page that logged a warning while another process held `runtime.db` held its worker for the
+whole busy timeout. While the lock stays held, the entries go back to the buffer, and the flushes
+of the next `SettingsRegistry::EVENTS_BUSY_RETRY_SECONDS` leave them there without asking again.
+A process that serves one request, a command-line process's closing flush, and the last flush of
+a worker whose request loop ends, through `WebKernel::flushEventsBeforeExit()`, wait the whole
+busy timeout, because nothing flushes after them.
 
 Each flush first writes the notification outbox through the
 `OutboxFlush` port, so a warning about dropped notifications lands in the same flush. A batch

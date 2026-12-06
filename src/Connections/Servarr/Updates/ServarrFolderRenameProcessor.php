@@ -13,6 +13,7 @@ use App\Connections\Servarr\Models\ServarrContext;
 use App\Core\Files\FileTransfer;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
@@ -66,11 +67,11 @@ class ServarrFolderRenameProcessor
         if ($suggestion->holdsAnotherTitle()) {
             $this->logger->info(sprintf(
                 'Refusing to rename the title folder %s: its ID %s-%s names %s, and the media manager holds %s, %s-%s.',
-                $currentTitlePath,
+                LogText::path($currentTitlePath),
                 $suggestion->idType,
                 $suggestion->folderId,
-                $suggestion->folderIdTitle ?? '',
-                $suggestion->heldTitle,
+                LogText::name($suggestion->folderIdTitle ?? ''),
+                LogText::name($suggestion->heldTitle),
                 $suggestion->idType,
                 $suggestion->managerId,
             ), LogCategory::forClass(self::class));
@@ -84,10 +85,10 @@ class ServarrFolderRenameProcessor
         if (!ServarrRenamePath::isPlainFolderName($targetFolder)) {
             $this->logger->warning(sprintf(
                 'Refusing to rename the title folder %s to "%s", because the suggestion is not one folder name.',
-                $currentTitlePath,
-                $targetFolder,
+                LogText::path($currentTitlePath),
+                LogText::path($targetFolder),
             ), LogCategory::forClass(self::class));
-            return Result::dependencyFailure('The suggested title folder is not one folder name: ' . $targetFolder);
+            return Result::dependencyFailure('The suggested title folder is not one folder name: ' . LogText::path($targetFolder));
         }
 
         if ($currentFolder === $targetFolder) {
@@ -110,7 +111,7 @@ class ServarrFolderRenameProcessor
     {
         $currentTitlePath = PathNormalizer::normalize($context->getTitlePath());
         if (!ServarrRenamePath::isPlainFolderName($targetFolder)) {
-            return Result::invalidArgumentFailure('The new title folder is not one folder name: ' . $targetFolder);
+            return Result::invalidArgumentFailure('The new title folder is not one folder name: ' . LogText::path($targetFolder));
         }
         $externalId = Cast::toString($item[$context->getMeta()->externalIdField] ?? '');
         $managerId = $externalId === '' || $externalId === '0' ? '' : $context->getIdType() . '-' . $externalId;
@@ -142,20 +143,20 @@ class ServarrFolderRenameProcessor
         if (!FileTransfer::isCaseOnlyRename($currentTitlePath, $newTitlePath) && file_exists(WindowsLongPath::forPhp($newTitlePath))) {
             $this->logger->warning(sprintf(
                 'Refusing to rename the title folder %s to "%s", because a folder or file of that name is already there, and the media manager would move the title\'s files into it and replace any file of the same name.',
-                $currentTitlePath,
-                $targetFolder,
+                LogText::path($currentTitlePath),
+                LogText::path($targetFolder),
             ), LogCategory::forClass(self::class));
 
             return Result::fileSystemFailure(sprintf(
                 'A folder or file named "%s" is already there, and moving the title folder onto it would put its files into that folder and replace any file of the same name.',
-                $targetFolder,
+                LogText::path($targetFolder),
             ));
         }
 
         if ($this->runOptions->isDryRun()) {
             $this->logger->info('DRY RUN: would rename title folder:');
-            $this->logger->info($currentTitlePath);
-            $this->logger->info($newTitlePath);
+            $this->logger->info(LogText::path($currentTitlePath));
+            $this->logger->info(LogText::path($newTitlePath));
             return Result::successWithObject(new MediaManagerFolderRename($targetFolder, MediaManagerFolderRenameState::Requested, newTitlePath: $newTitlePath, managerId: $managerId));
         }
 
@@ -163,11 +164,11 @@ class ServarrFolderRenameProcessor
         $remotePath = $mapper->toUniqueRemote($newTitlePath);
         if ($remotePath === null) {
             $this->logger->warning(
-                'Refusing to rename the title folder from ' . $currentTitlePath . ' to ' . $newTitlePath
+                'Refusing to rename the title folder from ' . LogText::path($currentTitlePath) . ' to ' . LogText::path($newTitlePath)
                 . '. Remote path candidates: ' . implode(', ', $mapper->toNormalizedRemoteCandidates($newTitlePath)) . '.',
                 LogCategory::forClass(self::class),
             );
-            return Result::fileSystemFailure("The title folder has no unique remote path\n" . $newTitlePath);
+            return Result::fileSystemFailure("The title folder has no unique remote path\n" . LogText::path($newTitlePath));
         }
 
         if (PathNormalizer::normalize(Cast::toString($item['path'] ?? $context->getTitlePath())) === PathNormalizer::normalize($remotePath)) {
@@ -181,8 +182,8 @@ class ServarrFolderRenameProcessor
         }
 
         $this->logger->info('Renamed title folder:');
-        $this->logger->info($currentTitlePath);
-        $this->logger->info($newTitlePath);
+        $this->logger->info(LogText::path($currentTitlePath));
+        $this->logger->info(LogText::path($newTitlePath));
 
         return Result::successWithObject(new MediaManagerFolderRename($targetFolder, MediaManagerFolderRenameState::Requested, newTitlePath: $newTitlePath, itemId: $itemId, managerId: $managerId));
     }

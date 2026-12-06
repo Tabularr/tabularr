@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Extraction\EmbeddedText;
 
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
@@ -42,13 +43,13 @@ final readonly class EmbeddedTextCueReader
     {
         $pairs = Json::decodeValue((string) @file_get_contents($path), $jsonError);
         if (!is_array($pairs)) {
-            return Result::parsingFailure('The cached timing cannot be read: ' . $path)->withCategory(LogCategory::forClass(self::class));
+            return Result::parsingFailure('The cached timing cannot be read: ' . LogText::path($path))->withCategory(LogCategory::forClass(self::class));
         }
 
         $cues = [];
         foreach (array_values($pairs) as $position => $pair) {
             if (!is_array($pair) || !is_int($pair[0] ?? null) || !is_int($pair[1] ?? null)) {
-                return Result::parsingFailure('The cached timing is malformed: ' . $path)->withCategory(LogCategory::forClass(self::class));
+                return Result::parsingFailure('The cached timing is malformed: ' . LogText::path($path))->withCategory(LogCategory::forClass(self::class));
             }
             $cues[] = $this->cueFactory->create($position + 1, $pair[0], $pair[1], '');
         }

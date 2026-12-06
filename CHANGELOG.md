@@ -236,6 +236,35 @@ All notable changes to this project are documented here. The format follows
   Title Tags* reads the labels of every enabled Plex connection, whatever its sync mode, so the
   Plex dialogs list them after one run.
 
+- **Performance — The Library Folder condition answers at once.** A filter on *Library Folder*
+  finds the files of each chosen folder through the index of the folders the files are in, so an
+  empty *Media Table* with the condition answered in about 0.2 seconds against about 25 seconds on
+  a library of a million files, with the same files as before.
+- **Performance — Set Episode Order in Plex asks plex.tv for the accounts once a run.** The save of
+  the watch history, each read just before a change, and the put-back share one list of the
+  accounts, so a run asks plex.tv three times rather than nine. An account that left the server
+  during the run is still named as gone.
+- **UI — The Library Folder values name their library.** In the *Filter Preset Builder*, the value
+  list of a *File > Library Folder* condition shows each library folder's library beside its path,
+  and a search for a library's name finds its folders. A path typed by hand still works.
+- **Internal — runtime.db drops two columns nothing reads.** Step 103 drops the `accounts` and
+  `marks_json` columns of the kept episode order reads.
+- **Internal — A development server's answer memo names the time the server started.** A new
+  `php -S` server that is given an old one's process ID reads none of its answers.
+- **UI — An empty list keeps its heading and the line under it together.** Every empty list and
+  panel, such as the empty Media Table in each view, the task monitor, and the dashed box of a
+  dialog, sets its picture, its heading with the line under it, its filter chips, and its buttons
+  apart by one even gap, and the line under the heading stays close under it.
+- **UI — A library chip shows only its name.** When the library list of *Settings → Libraries*
+  becomes a row of chips on a narrower window, every chip, the selected one and *All Libraries*
+  included, shows the library's name alone, so the rows of chips stand evenly apart. The list at
+  the left of a wider window keeps the paths, files, and size under each name.
+- **Tasks — Seven system tasks say what failed in a sentence.** A failed run of *Back Up
+  Database*, *Export Library List*, a library scan, *Read Missing MediaInfo*, *Rebuild Title
+  Metadata*, a media server sync, or *Measure Folder Sizes* says in a whole sentence what went
+  wrong, and *Run Info* keeps the system's own message. A support download whose file is gone says
+  so and names the button that makes a new one, and a kind whose newest export failed shows no
+  *Download* button.
 - **UI — No dot sets two parts of a line apart.** A line of parts, such as a size, a date, and a
   count, sets them apart by a gap, and parts inside one sentence read as words. The top bar's
   *Tasks* shows its name at all times, as *Settings* does, with the count beside it while tasks
@@ -1217,6 +1246,47 @@ All notable changes to this project are documented here. The format follows
   several apps answered at the same moment, the step could keep waiting for the last of them until
   the job limit passed.
 
+- **UI — *Undo* after *Use in Tabularr* puts back the series' first source.** On an episode
+  order card of *Metadata Matches*, a *Use* that made TMDB the first source of a series whose first
+  source was the default kept TMDB first after its *Undo*, so the series kept TMDB's name, season
+  names, episode names, genres, and certification. *Undo* now puts the default back.
+- **UI — *Undo* after *Use in Tabularr* says when its refetch could not be queued, and the toast of
+  the *Use* leaves.** The toast of an *Undo* said that the series' episodes were fetched again even
+  when the refetch could not be queued, and the toast of the *Use* it reversed stayed beside it. The
+  *Undo*'s toast now says that the refetch could not be queued and why, and the toast of the *Use*
+  leaves when the *Undo* answers.
+- **UI — A long record name stays inside its card on *Metadata Matches*.** A TMDB or TVDB record
+  whose name holds a long word with no spaces ran past the card in *To Decide* and in the card
+  *Confirm* draws, and gave the page a sideways scrollbar. The name now breaks at the card's edge.
+- **Library — A Jellyfin or Emby library with thousands of items of one sort name is read in
+  full.** A Jellyfin walk sorts by sort name, name, and date added, and an Emby walk by sort name
+  and item id, so a music library of 7,000 tracks with one sort name is stored and counted rather
+  than left partial at every scan.
+- **UI — A full disk gets a page that says so.** While the disk that holds Tabularr's data is full,
+  a visitor who has not signed in yet reads a page that says the disk is full and what to do, in
+  place of an error, and with development mode on no warning of PHP is printed into an answer.
+- **UI — The Result column of Set Episode Order in Plex keeps a pill on one line.** The column is as
+  wide as its longest pill, such as "No TMDB order is counted for this series yet".
+- **UI — Name and path fields read in their own direction.** A field that holds a name or a path,
+  such as a library's name, a destination folder, or a path translation, shows a name written right
+  to left in its own direction while a person types it and after, and the saved value is unchanged.
+- **UI — A long name breaks instead of running off the page.** A library name of hundreds of
+  letters with no space breaks inside the empty Media Table's message and the library list of
+  *Settings → Libraries*.
+- **UI — A popover places itself again when it grows or shrinks.** A folder picker that opens a
+  folder near the bottom of the window moves above its button when it no longer fits below, keeps
+  its side while it fits there, and keeps its header and *Choose This Folder* in the window while
+  only its list scrolls.
+- **UI — Status messages on settings pages have room above them.** The messages under *Support
+  Export* and *Support Logs* on *Settings → Logs*, and the status lines of backups, database
+  maintenance, and media tools, stand a clear gap under the text above them, and the list of
+  support downloads is hidden while it is empty.
+- **UI — The Groups heading of Title Tags stands as far down as the other headings.** On
+  *Settings → Title Tags*, the side list's *Groups* heading has the same space above it as
+  *Connections*, *Media Panel*, and *Automation*, in the wide list and in the narrow menu.
+- **Diagnostics — Names in the log read in their own direction.** Every name and path a log line
+  or an error message joins is isolated, so a name written right to left no longer turns the
+  words around it on the *Events* page and in the log files.
 - **UI — Names read in their own direction, and small tables keep even rows.** Every name a page
   shows, such as a library, a title, a tag, or a file, and every name a task's log line joins, is
   isolated, so a name written right to left no longer turns the words around it. The small tables
@@ -1252,6 +1322,26 @@ All notable changes to this project are documented here. The format follows
   whole 30 s busy timeout, and a failed write to runtime.db reopened the main database's
   connection. Those writes now wait at most a quarter of a second and are left out after it, so the
   views answer in about a second, as they do with runtime.db free.
+- **UI — The Folder view shows a file moved to another folder in its new folder after runtime.db
+  was busy.** When another process held runtime.db while a file moved to another folder, the Folder
+  view's later pages still showed the file under its old folder, and an emptied folder stayed
+  listed, as long as the number of files was the same. Those pages now read the folders the view
+  keeps only when that kept view is up to date, and count them afresh otherwise.
+- **Performance — The Media page and a new worker no longer wait for a busy runtime.db.** While
+  another process held runtime.db, the Media page waited more than two minutes, because the counts
+  it shares with other pages waited out the whole 30 s busy timeout each time they were stored or
+  settled, and a worker that had just started waited about three and a half minutes before its
+  first page, because it recorded each data folder's write check the same way. Those writes now
+  wait at most a quarter of a second, a count is still answered from its own query, and a write
+  check that was left out is stored at the next start. A shared filter set whose read time was left
+  out is written again at its next read, so it is no longer cleared as unused while a page uses it.
+- **Performance — A page no longer waits for the Events page's record while runtime.db is busy.**
+  A page that logged a warning while another process held runtime.db, such as one that took longer
+  than expected, held its worker for 31 s while it recorded the warning for the Events page, and the
+  next page waited behind it, and the warning was then lost. A worker now waits at most a quarter of
+  a second and keeps the warning for a later record, which it tries again after 5 seconds, and so
+  does a running task. The last record a process makes before it stops still waits as long as it
+  must.
 
 - **Performance — A scan's MediaInfo reads no longer wait for a media server step's write to move
   the progress bar.** The progress a scan writes between its milestones waited for the database

@@ -8,6 +8,7 @@ use App\Backup\ConnectionServingSave;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\LibraryConnectionServing;
 use App\Library\Libraries\ServedConnection;
@@ -113,7 +114,7 @@ class ConnectionFirstFill implements ConnectionServingSave
             $this->logger->info(sprintf(
                 'A connection started serving %d librar(ies), so %s is queued over them.',
                 count($libraryIds),
-                $gates->presetName(),
+                LogText::name($gates->presetName()),
             ), LogCategory::forClass(self::class));
             $launched = $this->libraryScanService->launchForLibraries($libraryIds, $gates, null, 'auto')
                 ->log($this->resultHandler, __METHOD__);

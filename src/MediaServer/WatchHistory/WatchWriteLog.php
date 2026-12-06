@@ -6,6 +6,7 @@ namespace App\MediaServer\WatchHistory;
 
 use App\Core\Files\PrivateDataFile;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -39,7 +40,7 @@ final class WatchWriteLog
         $known = is_file($path) ? @file_get_contents($path) : '';
         $handle = @fopen($path, 'ab');
         if ($known === false || $handle === false) {
-            return Result::fileSystemFailure('The list of what was written, ' . $path . ', could not be opened, so nothing is written.')->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('The list of what was written, ' . LogText::path($path) . ', could not be opened, so nothing is written.')->withCategory(LogCategory::forClass(self::class));
         }
         $log = new self($handle);
         foreach (explode("\n", $known) as $line) {

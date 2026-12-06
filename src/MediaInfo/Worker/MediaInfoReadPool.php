@@ -7,6 +7,7 @@ namespace App\MediaInfo\Worker;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
@@ -662,7 +663,7 @@ final class MediaInfoReadPool
      */
     private function nothingReadPayload(array $item, string $why): array
     {
-        $this->logger->warning($why . ' ' . $item['filePath'], LogCategory::forClass(self::class));
+        $this->logger->warning($why . ' ' . LogText::path($item['filePath']), LogCategory::forClass(self::class));
 
         return [
             'status'        => 'refreshed',
@@ -686,7 +687,7 @@ final class MediaInfoReadPool
             $this->logger->verbose(sprintf(
                 'MediaInfo (pid=%d) has not ended after its deadline on %s, and is reaped once it does.',
                 $read->pid,
-                $read->item['filePath'],
+                LogText::path($read->item['filePath']),
             ), LogCategory::forClass(self::class));
         }
 

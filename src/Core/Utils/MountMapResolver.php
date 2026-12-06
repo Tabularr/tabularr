@@ -7,6 +7,7 @@ namespace App\Core\Utils;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Platform\HostPlatform;
 
 /**
@@ -114,7 +115,7 @@ final class MountMapResolver
         }
 
         $this->logger->debug(
-            'No client-mount mapping configured for prefix "' . $prefix . '" in path: ' . $path,
+            'No client-mount mapping configured for prefix "' . $prefix . '" in path: ' . LogText::path($path),
             LogCategory::forClass(self::class),
         );
     }

@@ -12,6 +12,7 @@ use App\Core\Lifecycle\InstallShape;
 use App\Core\Lifecycle\LifecycleSupervision;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
@@ -124,7 +125,7 @@ final class ScriptTaskController
             return $this->writeRefusal('switch ' . $fileName, $written);
         }
         if (!$written->isSuccess()) {
-            $this->logger->notice('switch ' . $fileName . ' refused: ' . $written->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->notice('switch ' . LogText::name($fileName) . ' refused: ' . $written->getMessage(), LogCategory::forClass(self::class));
             return ApiResponder::error(ReaderMessage::of($written), 409, 'script_task_unchanged');
         }
 
@@ -144,7 +145,7 @@ final class ScriptTaskController
             return $this->writeRefusal('remove ' . $fileName, $removed);
         }
         if (!$removed->isSuccess()) {
-            $this->logger->notice('remove ' . $fileName . ' refused: ' . $removed->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->notice('remove ' . LogText::name($fileName) . ' refused: ' . $removed->getMessage(), LogCategory::forClass(self::class));
             return ApiResponder::error(ReaderMessage::of($removed), 409, 'script_task_present');
         }
 

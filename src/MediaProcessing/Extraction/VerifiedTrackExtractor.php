@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Extraction;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
@@ -76,7 +77,7 @@ class VerifiedTrackExtractor
     public function release(string $path): void
     {
         if (is_file(WindowsLongPath::forPhp($path)) && !@unlink(WindowsLongPath::forPhp($path))) {
-            $this->logger->warning('Could not remove extraction temp file: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->warning('Could not remove extraction temp file: ' . LogText::path($path), LogCategory::forClass(self::class));
             return;
         }
         $this->tempPaths->release($path);

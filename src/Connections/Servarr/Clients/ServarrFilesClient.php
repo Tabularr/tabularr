@@ -11,6 +11,7 @@ use App\Core\Cache\LruMemoryCache;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 
 /**
@@ -141,7 +142,7 @@ class ServarrFilesClient extends AbstractServarrClient
             $query = implode('&', array_map(static fn(int $id): string => $parameter . '=' . $id, $chunk));
             $data = $this->getJsonList($context, $context->getApiPrefix() . $context->getFileApiPath() . '?' . $query, 'Could not load selected files');
             if ($data === null || !array_is_list($data)) {
-                return Result::commandFailure('Files could not be loaded from ' . $context->getConnectionName() . '.');
+                return Result::commandFailure('Files could not be loaded from ' . LogText::name($context->getConnectionName()) . '.');
             }
             array_push($files, ...$this->hydrateFiles($context, $data));
         }

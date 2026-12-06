@@ -150,11 +150,6 @@
     transform: translateY(calc(var(--ctl-height) / -2));
 }
 
-/* Get Started keeps the space the overlay's other links take above them. */
-.media-table-overlay-start {
-    margin-top: var(--space-4);
-}
-
 /* The overlay's spinner and text each sit on a compositor layer of their own, with the
    text antialiased, as they did before the overlay drew the shared empty state. */
 .media-table-overlay .fa-spin {
@@ -178,7 +173,7 @@
     flex-wrap: wrap;
     justify-content: center;
     max-width: 520px;
-    gap: var(--space-2);
+    gap: 0 var(--space-2);
 }
 
 /* Suppress chip hover backgrounds inside the overlay. The pencil is listed alongside the X:

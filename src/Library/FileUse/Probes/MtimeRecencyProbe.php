@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
@@ -140,7 +141,7 @@ final class MtimeRecencyProbe implements FileUseProbe
                 // would look like a quiet afternoon.
                 $this->logger->debug(sprintf(
                     'Handover admits %s: modified %d s ago, before the launch that vouched for it.',
-                    $path,
+                    LogText::path($path),
                     $age,
                 ), LogCategory::forClass(self::class));
 
@@ -174,7 +175,7 @@ final class MtimeRecencyProbe implements FileUseProbe
             if ($completeness === CompletenessVerdict::Complete) {
                 $this->logger->debug(sprintf(
                     '%s was modified %d s ago but decodes to its declared end, so it is complete.',
-                    $path,
+                    LogText::path($path),
                     $age,
                 ), LogCategory::forClass(self::class));
 

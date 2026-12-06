@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -111,7 +112,7 @@ final class MediaManagerRescanLauncher implements MediaManagerRescanRequest
         } catch (\UnexpectedValueException $e) {
             // A folder that vanished or cannot be read mid-walk holds nothing back. The rescan
             // that follows reads what is there.
-            $this->logger->debug('The walk of ' . $titlePath . ' for a file in use stopped: ' . $e->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->debug('The walk of ' . LogText::path($titlePath) . ' for a file in use stopped: ' . $e->getMessage(), LogCategory::forClass(self::class));
 
             return null;
         }

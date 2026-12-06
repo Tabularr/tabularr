@@ -223,7 +223,14 @@
     white-space: nowrap;
 }
 
-.media-panel-shell[data-band="slim"] .media-panel-view--idle > .empty-state > * {
+/* The work folder's name and the line under it stand side by side on that line. */
+.media-panel-shell[data-band="slim"] .media-panel-view--idle .empty-state__text {
+    flex-direction: row;
+    gap: var(--space-5);
+}
+
+.media-panel-shell[data-band="slim"] .media-panel-view--idle > .empty-state > *,
+.media-panel-shell[data-band="slim"] .media-panel-view--idle .empty-state__text > * {
     flex: 0 1 auto;
     min-width: 0;
     margin: 0;

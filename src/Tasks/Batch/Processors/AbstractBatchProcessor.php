@@ -12,6 +12,7 @@ use App\Core\Files\TransferFailure;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
@@ -160,7 +161,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
             $refusal = $this->readOnlyRefusal($taskRunFile, $batch);
             if ($refusal !== null) {
                 $this->logger->debug(
-                    'Skipping "' . $taskRunFile->getRealPath() . '": ' . $refusal,
+                    'Skipping "' . LogText::path($taskRunFile->getRealPath()) . '": ' . $refusal,
                     LogCategory::forClass(self::class),
                 );
                 $batch->setOutcome($taskRunFile, ProcessOutcome::skippedReadOnly()->withReport(FileReport::summary($refusal)));
@@ -239,7 +240,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                         $this->logger->warning(sprintf(
                             '%s changed "%s" without claimFileForMutation(). The mutation runs unserialized.',
                             static::class,
-                            $taskRunFile->getRealPath(),
+                            LogText::path($taskRunFile->getRealPath()),
                         ), LogCategory::forClass(self::class));
                     }
                 }
@@ -560,7 +561,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         if ($currentPath !== '' && !file_exists(WindowsLongPath::forPhp($currentPath)) && !is_link(WindowsLongPath::forPhp($currentPath))) {
             $this->itemGoneBeforeChange = true;
             return Result::noOp(
-                'File changed since evaluation ("' . $path . '"). Mutation is skipped.',
+                'File changed since evaluation ("' . LogText::path($path) . '"). Mutation is skipped.',
             )->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -580,7 +581,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
             if ($verdict !== null) {
                 $this->itemFileUseVerdict = $verdict;
                 return Result::fileInUseNoOp(
-                    'Skipping mutation of "' . $path . '": ' . $verdict->describe() . '.',
+                    'Skipping mutation of "' . LogText::path($path) . '": ' . $verdict->describe() . '.',
                 )->withCategory(LogCategory::forClass(self::class));
             }
         }
@@ -608,7 +609,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
             }
             $this->itemProtection = $protection->getValue();
             if ($this->itemProtection !== null) {
-                return Result::noOp(sprintf('Skipping the change to "%s": the safety policy "%s" protects it.', $path, $this->itemProtection->policyName))
+                return Result::noOp(sprintf('Skipping the change to "%s": the safety policy "%s" protects it.', LogText::path($path), LogText::name($this->itemProtection->policyName)))
                     ->withCategory(LogCategory::forClass(self::class));
             }
         }

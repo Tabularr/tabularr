@@ -6,6 +6,7 @@ namespace App\Core\DataFolder;
 
 use App\Core\Files\FolderListing;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Models\ResultSubtype;
@@ -81,13 +82,13 @@ final class HandFilledFolder
 
         $folder = PathNormalizer::landingPath($this->directory);
         if ($folder === false || !is_dir($folder)) {
-            return Result::fileNotFoundFailure('The folder ' . $this->path() . ' does not exist.', LogLevel::Warning)
+            return Result::fileNotFoundFailure('The folder ' . LogText::path($this->path()) . ' does not exist.', LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
         $path = PathNormalizer::join($folder, $name);
         if (!file_exists($path) && !is_link($path)) {
-            return Result::fileNotFoundFailure('No file named ' . $name . ' is in ' . $this->path() . '.', LogLevel::Warning)
+            return Result::fileNotFoundFailure('No file named ' . LogText::name($name) . ' is in ' . LogText::path($this->path()) . '.', LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -112,7 +113,7 @@ final class HandFilledFolder
             return $this->refusal($name . ' is not a regular file.');
         }
 
-        return Result::successWithString(PathNormalizer::normalize($real), 'Resolved ' . $name . '.', LogLevel::Debug)
+        return Result::successWithString(PathNormalizer::normalize($real), 'Resolved ' . LogText::name($name) . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -135,7 +136,7 @@ final class HandFilledFolder
 
         return Result::successWithObject(
             new HandFilledFile($name, $path->getValue(), $contents, hash(self::FINGERPRINT_ALGORITHM, $contents)),
-            'Read ' . $name . '.',
+            'Read ' . LogText::name($name) . '.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }
@@ -157,7 +158,7 @@ final class HandFilledFolder
             return $this->unreadable($name);
         }
 
-        return Result::successWithString($hash, 'Fingerprinted ' . $name . '.', LogLevel::Debug)
+        return Result::successWithString($hash, 'Fingerprinted ' . LogText::name($name) . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -180,7 +181,7 @@ final class HandFilledFolder
      */
     private function unreadable(string $name): Result
     {
-        return Result::fileSystemFailure('Could not read ' . $name . ' in ' . $this->path() . '.', LogLevel::Warning)
+        return Result::fileSystemFailure('Could not read ' . LogText::name($name) . ' in ' . LogText::path($this->path()) . '.', LogLevel::Warning)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

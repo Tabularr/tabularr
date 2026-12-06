@@ -10,6 +10,7 @@ use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\AppAddress;
 use App\Core\Http\HttpClient;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
@@ -106,7 +107,7 @@ final readonly class AppReachCheck
     {
         $setup = $this->webhookSetups->forType($connection->type);
         if ($setup === null) {
-            return Result::invalidArgumentFailure('Tabularr cannot ask ' . $connection->name . ' to send a test message.', LogLevel::Notice);
+            return Result::invalidArgumentFailure('Tabularr cannot ask ' . LogText::name($connection->name) . ' to send a test message.', LogLevel::Notice);
         }
 
         $code = $this->checkCode->issue();

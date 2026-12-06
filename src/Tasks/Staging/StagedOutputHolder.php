@@ -8,6 +8,7 @@ use App\Core\Files\FileStamp;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
@@ -58,10 +59,10 @@ class StagedOutputHolder
         }
 
         if (is_file(WindowsLongPath::forPhp($held->tempPath)) && !@unlink(WindowsLongPath::forPhp($held->tempPath))) {
-            $this->logger->warning('Could not remove a held output: ' . $held->tempPath, LogCategory::forClass(self::class));
+            $this->logger->warning('Could not remove a held output: ' . LogText::path($held->tempPath), LogCategory::forClass(self::class));
         }
         $this->outputTemps->release($held->tempPath);
-        $this->logger->warning('The held output was deleted, because the file did not finish: ' . basename($held->finalPath), LogCategory::forClass(self::class));
+        $this->logger->warning('The held output was deleted, because the file did not finish: ' . LogText::name(basename($held->finalPath)), LogCategory::forClass(self::class));
 
         return null;
     }
@@ -117,7 +118,7 @@ class StagedOutputHolder
         $this->logger->info(sprintf(
             'Staged %s output file(s) for %s. Accept or reject them in Staged Files.',
             CountFormatter::format($outputs),
-            basename($sourcePath),
+            LogText::name(basename($sourcePath)),
         ), LogCategory::forClass(self::class));
         $this->notifier->changed();
 
@@ -221,7 +222,7 @@ class StagedOutputHolder
                 continue;
             }
             if (is_file(WindowsLongPath::forPhp($file->tempPath)) && !@unlink(WindowsLongPath::forPhp($file->tempPath))) {
-                $this->logger->warning('Could not remove an unrecorded staged output: ' . $file->tempPath, LogCategory::forClass(self::class));
+                $this->logger->warning('Could not remove an unrecorded staged output: ' . LogText::path($file->tempPath), LogCategory::forClass(self::class));
                 continue;
             }
             $this->outputTemps->release($file->tempPath);

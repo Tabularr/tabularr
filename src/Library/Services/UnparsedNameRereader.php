@@ -6,6 +6,7 @@ namespace App\Library\Services;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -119,7 +120,7 @@ class UnparsedNameRereader
             ->log($this->resultHandler, __METHOD__);
         if ($relinkResult->isFailure()) {
             $this->logger->warning(
-                'Could not link ' . $filePath . ': ' . $relinkResult->getMessage(),
+                'Could not link ' . LogText::path($filePath) . ': ' . $relinkResult->getMessage(),
                 LogCategory::forClass(self::class),
             );
 

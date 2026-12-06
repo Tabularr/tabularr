@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\DataFolder\HandFilledFolder;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
@@ -167,7 +168,7 @@ final class ScriptTargetSender implements ProcessNotificationTargetSender
     /** @return Result<never> */
     private function noScript(NotificationTarget $target): Result
     {
-        return Result::invalidArgumentFailure('The script target "' . $target->name . '" names no script.', LogLevel::Notice)
+        return Result::invalidArgumentFailure('The script target "' . LogText::name($target->name) . '" names no script.', LogLevel::Notice)
             ->withCategory(LogCategory::forClass(self::class));
     }
 }

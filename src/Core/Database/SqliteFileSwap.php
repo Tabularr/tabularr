@@ -6,6 +6,7 @@ namespace App\Core\Database;
 
 use App\Core\Files\PrivateDataFile;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
@@ -335,7 +336,7 @@ final class SqliteFileSwap
     {
         if (!is_file($stagingPath)) {
             return Result::fileNotFoundFailure(
-                'Nothing staged to swap in at ' . $stagingPath . '.',
+                'Nothing staged to swap in at ' . LogText::path($stagingPath) . '.',
             )->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -1180,7 +1181,7 @@ final class SqliteFileSwap
         }
         $raw = @file_get_contents($path);
         if ($raw === false) {
-            return Result::fileSystemFailure('Could not read ' . $path . ', so no waiting restore is applied.')
+            return Result::fileSystemFailure('Could not read ' . LogText::path($path) . ', so no waiting restore is applied.')
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $journal = Json::decodeArrayOrEmpty($raw);
@@ -1409,12 +1410,12 @@ final class SqliteFileSwap
                 continue;
             }
             if (file_exists($dbPath . $suffix) || !@rename($from, $dbPath . $suffix)) {
-                return Result::fileSystemFailure('Could not move ' . $from . ' back to ' . $dbPath . $suffix . ', so it is kept there.')
+                return Result::fileSystemFailure('Could not move ' . $from . ' back to ' . LogText::path($dbPath) . $suffix . ', so it is kept there.')
                     ->withCategory(LogCategory::forClass(self::class));
             }
         }
 
-        return Result::success('Moved ' . $setAsidePath . ' back to ' . $dbPath . '.', LogLevel::Info)
+        return Result::success('Moved ' . LogText::path($setAsidePath) . ' back to ' . LogText::path($dbPath) . '.', LogLevel::Info)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -1494,7 +1495,7 @@ final class SqliteFileSwap
             if (!@link($dbPath, $incoming) && !@rename($dbPath, $incoming)) {
                 return Result::fileSystemFailure(
                     'Could not remove the sidecar at ' . $sidecarFailure . '. Could not return the incoming database from '
-                    . $dbPath . ' to ' . $incoming . '. The outgoing files remain at ' . implode(', ', $moved) . '.',
+                    . LogText::path($dbPath) . ' to ' . $incoming . '. The outgoing files remain at ' . implode(', ', $moved) . '.',
                 )->withCategory(LogCategory::forClass(self::class));
             }
 

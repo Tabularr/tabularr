@@ -7,6 +7,7 @@ namespace App\Backup;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\GzipFile;
 
 /**
@@ -56,13 +57,13 @@ final class BackupArchive
         $target = $backupPath . GzipFile::SUFFIX;
         if (!GzipFile::compress($backupPath, $working, SettingsRegistry::ARCHIVE_COMPRESSION_LEVEL, onRead: $onRead)) {
             @unlink($working);
-            $logger->warning('Could not compress backup, keeping it uncompressed: ' . $backupPath, LogCategory::forClass(BackupService::class));
+            $logger->warning('Could not compress backup, keeping it uncompressed: ' . LogText::path($backupPath), LogCategory::forClass(BackupService::class));
 
             return $backupPath;
         }
         if (!self::finish($working, $target)) {
             @unlink($working);
-            $logger->warning('Could not move the compressed backup into place, keeping it uncompressed: ' . $backupPath, LogCategory::forClass(BackupService::class));
+            $logger->warning('Could not move the compressed backup into place, keeping it uncompressed: ' . LogText::path($backupPath), LogCategory::forClass(BackupService::class));
 
             return $backupPath;
         }
@@ -77,7 +78,7 @@ final class BackupArchive
             // counts it once, and the plain copy is the one nothing references. Drop the
             // archive instead and stay on the uncompressed file.
             @unlink($target);
-            $logger->warning('Could not remove the uncompressed backup, keeping it: ' . $backupPath, LogCategory::forClass(BackupService::class));
+            $logger->warning('Could not remove the uncompressed backup, keeping it: ' . LogText::path($backupPath), LogCategory::forClass(BackupService::class));
 
             return $backupPath;
         }

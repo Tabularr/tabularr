@@ -13,6 +13,7 @@ use App\Core\Files\WritePolicy;
 use App\Core\Files\WriteRefusal;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\Cast;
@@ -76,7 +77,7 @@ final class UploadController
     public function dialogPartial(Request $request): Response
     {
         $folderPath = PathNormalizer::normalize($request->getStringQuery('folder_path'));
-        $this->logger->debug('dialogPartial: folder=' . $folderPath, LogCategory::forClass(self::class));
+        $this->logger->debug('dialogPartial: folder=' . LogText::path($folderPath), LogCategory::forClass(self::class));
 
         $askConnectionsData = $this->askConnectionsOptions->resolve([$folderPath]);
         $verdict = $this->writePolicy->verdictFor($folderPath);
@@ -147,7 +148,7 @@ final class UploadController
             $jobId,
             CountFormatter::format($summary['files']),
             $summary['bytes'],
-            $uploadPlan->destinationDir,
+            LogText::path($uploadPlan->destinationDir),
         ), LogCategory::forClass(self::class));
 
         return Response::json([
@@ -210,7 +211,7 @@ final class UploadController
         $stagingPath = $plan->stagingPathFor($entry);
         $this->rootGuard->retryNow([$stagingPath]);
         if ($this->rootGuard->fileExists($stagingPath) === null) {
-            $this->logger->notice(sprintf('Chunk for upload #%d waits: the drive that holds %s is not answering.', $jobId, $stagingPath), LogCategory::forClass(self::class));
+            $this->logger->notice(sprintf('Chunk for upload #%d waits: the drive that holds %s is not answering.', $jobId, LogText::path($stagingPath)), LogCategory::forClass(self::class));
             return Response::json(['ok' => false, 'error' => 'The drive that holds this folder is not answering.'], 503);
         }
 

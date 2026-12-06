@@ -6,6 +6,7 @@ namespace App\Tasks\TrackEdit;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -92,7 +93,7 @@ final class TrackEditApplier
 
         $mode = $this->decideMode($container, $entry, $record);
 
-        $this->logger->debug('mode=' . $mode . ' for ' . $item->getRealPath(), LogCategory::forClass(self::class));
+        $this->logger->debug('mode=' . $mode . ' for ' . LogText::path($item->getRealPath()), LogCategory::forClass(self::class));
 
         return match ($mode) {
             self::MODE_SKIP => Result::successWithObject(TrackEditDisposition::Skipped, 'Track edits skip the "' . $container . '" container. Convert to MKV first.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class)),

@@ -9,6 +9,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Files\FileRead;
 use App\Core\Files\PhpErrorMessage;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
@@ -55,7 +56,7 @@ final class MediaLocationMoveJournal
 
         $handle = $this->open();
         if ($handle === null) {
-            return Result::fileSystemFailure(sprintf('Could not open the media location move record %s.', $this->path))
+            return Result::fileSystemFailure(sprintf('Could not open the media location move record %s.', LogText::path($this->path)))
                 ->withCategory(LogCategory::forClass(self::class));
         }
         if (!flock($handle, LOCK_EX | LOCK_NB)) {
@@ -69,7 +70,7 @@ final class MediaLocationMoveJournal
             flock($handle, LOCK_UN);
             fclose($handle);
 
-            return Result::fileSystemFailure(sprintf('Could not write the media location move record %s.', $this->path))
+            return Result::fileSystemFailure(sprintf('Could not write the media location move record %s.', LogText::path($this->path)))
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $this->handle = $handle;
@@ -115,7 +116,7 @@ final class MediaLocationMoveJournal
         }
         $handle = $this->open();
         if ($handle === null) {
-            return Result::fileSystemFailure(sprintf('Could not open the media location move record %s.', $this->path))
+            return Result::fileSystemFailure(sprintf('Could not open the media location move record %s.', LogText::path($this->path)))
                 ->withCategory(LogCategory::forClass(self::class));
         }
         if (!flock($handle, LOCK_EX | LOCK_NB)) {
@@ -128,7 +129,7 @@ final class MediaLocationMoveJournal
         try {
             $contents = FileRead::bytes($handle, SettingsRegistry::TOOL_OUTPUT_MAX_BYTES);
             if ($contents === null) {
-                return Result::fileSystemFailure(sprintf("Could not read the media location move record\n%s: %s", $this->path, PhpErrorMessage::last('the system gave no reason')))
+                return Result::fileSystemFailure(sprintf("Could not read the media location move record\n%s: %s", LogText::path($this->path), PhpErrorMessage::last('the system gave no reason')))
                     ->withCategory(LogCategory::forClass(self::class));
             }
             $error = null;

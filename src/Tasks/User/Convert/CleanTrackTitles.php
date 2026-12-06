@@ -9,6 +9,7 @@ use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
@@ -202,17 +203,17 @@ class CleanTrackTitles extends AbstractBatchProcessor
         $this->logger->echo('');
         foreach ($updates as $update) {
             if ($update['streamType'] === 'g') {
-                $this->logger->verbose(sprintf('Modifying %s title', $update['trackLabel']));
+                $this->logger->verbose(sprintf('Modifying %s title', LogText::name($update['trackLabel'])));
             } else {
                 $this->logger->verbose(sprintf(
                     'Modifying track %s:%d (%s) title',
                     $update['streamType'],
                     $update['streamIndex'] ?? 0,
-                    $update['trackLabel'],
+                    LogText::name($update['trackLabel']),
                 ));
             }
-            $this->logger->verbose('Old: ' . $update['oldTitle']);
-            $this->logger->verbose('New: ' . $update['newTitle']);
+            $this->logger->verbose('Old: ' . LogText::name($update['oldTitle']));
+            $this->logger->verbose('New: ' . LogText::name($update['newTitle']));
             $this->logger->echo('');
         }
 
@@ -340,7 +341,7 @@ class CleanTrackTitles extends AbstractBatchProcessor
                 // leaving the title dirty without a word.
                 $this->logger->warning(sprintf(
                     'The %s track has no UID. Its title cannot be edited in place and stays unchanged.',
-                    $update['trackLabel'],
+                    LogText::name($update['trackLabel']),
                 ));
                 continue;
             }
@@ -517,7 +518,7 @@ class CleanTrackTitles extends AbstractBatchProcessor
 
             $streamOrder = Cast::toString($track->streamOrder ?? '');
             if (!preg_match('/^\d+$/', $streamOrder)) {
-                $this->logger->verbose("Invalid StreamOrder '$streamOrder' for $trackLabel track, skipping.");
+                $this->logger->verbose("Invalid StreamOrder '" . $streamOrder . "' for " . LogText::name($trackLabel) . " track, skipping.");
                 continue;
             }
 

@@ -18,8 +18,8 @@ import {requestJson} from "app/json-request";
  * @typedef {{entries: CatalogEntry[], library: string[] | null, groups?: CatalogEntry[], hidden?: CatalogEntry[], hideValues?: boolean, gone?: string}} Catalog
  * @typedef {{value: string, label: string, code: string, tooltip?: string, badge?: string}} MenuItem
  * @typedef {{heading: string, items: MenuItem[]}} MenuGroup
- * @typedef {{value: string, label?: string}} LibraryItem
- * @typedef {{items: LibraryItem[], heading?: string, groups?: Array<{heading: string, items: LibraryItem[]}>}} LibraryResult
+ * @typedef {{value: string, label?: string, detail?: string}} LibraryItem
+ * @typedef {{items: LibraryItem[], heading?: string}} LibraryResult
  */
 
 /** The catalogs whose values are row ids, as ValueCatalog::holdsRowIds() names them. */
@@ -321,11 +321,16 @@ export function libraryGroups(catalog, library, chosen, query, showOutside, cata
     const finish = (entries) => rankedMatches(entries, taken, q, namesOnly)
         .map((entry) => ({value: entry.value, label: entry.label, code: entry.code}));
 
-    // A host whose entries belong to groups, such as each library's folders, keeps its groups.
-    if (catalog === null && library.groups) {
-        return library.groups
-            .map((group) => ({heading: group.heading, items: finish(group.items.map((item) => ({value: item.value, label: item.label || item.value, aliases: [], code: ""})))}))
-            .filter((group) => group.items.length > 0);
+    // A host whose entries each name what holds them, such as a library folder its library, keeps
+    // its own order and shows that name beside each entry, where a query finds it too.
+    if (catalog === null && library.items.some((item) => item.detail)) {
+        const items = finish(library.items.map((item) => ({
+            value: item.value,
+            label: item.label || item.value,
+            aliases: item.detail ? [item.detail] : [],
+            code: item.detail || "",
+        })));
+        return items.length > 0 ? [{heading: library.heading || "", items}] : [];
     }
     const stored = byCatalogName(library.items, catalog).map((item) => {
         const entry = catalogEntryFor(catalog, item.value);

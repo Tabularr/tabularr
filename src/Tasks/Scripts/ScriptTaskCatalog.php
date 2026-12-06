@@ -8,6 +8,7 @@ use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\Models\TaskDefinition;
 
@@ -202,7 +203,7 @@ class ScriptTaskCatalog
             $owner = $owners['key:' . $definition->getKey()] ?? $owners['handle:' . $definition->handle()] ?? null;
             if ($owner !== null) {
                 $this->logger->warning(
-                    'The script task ' . $row->fileName . ' does not run, because ' . $owner . ' already has its key or name.',
+                    'The script task ' . LogText::name($row->fileName) . ' does not run, because ' . $owner . ' already has its key or name.',
                     LogCategory::forClass(self::class),
                 );
                 continue;

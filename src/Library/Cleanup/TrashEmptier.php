@@ -7,6 +7,7 @@ namespace App\Library\Cleanup;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -127,7 +128,7 @@ class TrashEmptier
                     TrashSurveyAnswer::OUTSIDE => 'Refused trash copy outside its root: ',
                     TrashSurveyAnswer::REFUSED => 'Refused trash copy that is a link or not a regular file: ',
                     default => 'Could not empty trash copy: ',
-                } . $copy['path'], LogCategory::forClass(self::class));
+                } . LogText::path($copy['path']), LogCategory::forClass(self::class));
                 $counts[$verdict === TrashSurveyAnswer::OUTSIDE && !$copy['backup'] ? 'outside' : 'failed']++;
                 continue;
             }

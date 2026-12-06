@@ -17,6 +17,7 @@ use App\Core\Database\SqliteTransactionRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
@@ -723,7 +724,7 @@ class PeopleRepository
                 foreach ($credits as $credit) {
                     $personId = $this->findOrCreateNamedPerson($credit['name'], $now);
                     if ($personId < 1) {
-                        $failure = Result::databaseFailure('The person "' . $credit['name'] . '" could not be resolved.')->withCategory(LogCategory::forClass(self::class));
+                        $failure = Result::databaseFailure('The person "' . LogText::name($credit['name']) . '" could not be resolved.')->withCategory(LogCategory::forClass(self::class));
 
                         return false;
                     }
@@ -914,7 +915,7 @@ class PeopleRepository
             foreach ($other->getValue() ? [] : $credits as $credit) {
                 $personId = $this->findOrCreateNamedPerson($credit['name'], $now);
                 if ($personId < 1) {
-                    return Result::databaseFailure('The person "' . $credit['name'] . '" could not be resolved.')->withCategory(LogCategory::forClass(self::class));
+                    return Result::databaseFailure('The person "' . LogText::name($credit['name']) . '" could not be resolved.')->withCategory(LogCategory::forClass(self::class));
                 }
                 $sort = $sortByRole[$credit['role_kind']] ?? 0;
                 $sortByRole[$credit['role_kind']] = $sort + 1;
@@ -1042,7 +1043,7 @@ class PeopleRepository
                 foreach ($credits as $credit) {
                     $personId = $people[$credit['name']] ??= $this->findOrCreateNamedPerson($credit['name'], $now);
                     if ($personId < 1) {
-                        return Result::databaseFailure('The person "' . $credit['name'] . '" could not be resolved.')->withCategory(LogCategory::forClass(self::class));
+                        return Result::databaseFailure('The person "' . LogText::name($credit['name']) . '" could not be resolved.')->withCategory(LogCategory::forClass(self::class));
                     }
                     $sort = $sortByRole[$credit['role_kind']] ?? 0;
                     $sortByRole[$credit['role_kind']] = $sort + 1;

@@ -11,6 +11,7 @@ use App\Connections\Jellyfin\Support\JellyfinFamilyItemMapper;
 use App\Connections\Registry\Connection;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
@@ -207,12 +208,12 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
                 }
             }
             if (count($matches) > 1) {
-                $this->logger->notice($run->connection->id . ': ambiguous folder match for ' . $title['title_path'] . '.', LogCategory::forClass(self::class));
+                $this->logger->notice($run->connection->id . ': ambiguous folder match for ' . LogText::path($title['title_path']) . '.', LogCategory::forClass(self::class));
             } elseif (!$failed && count($matches) === 1) {
                 // A truncated search proves the one match it read, and a failed one may hide a second.
                 $located[$titleId] = [array_values($matches)[0]];
             } elseif ($failed || $truncated) {
-                $this->logger->info($run->connection->id . ': the search for ' . $title['title_path'] . ' failed or was cut short, so its folder is not proven absent.', LogCategory::forClass(self::class));
+                $this->logger->info($run->connection->id . ': the search for ' . LogText::path($title['title_path']) . ' failed or was cut short, so its folder is not proven absent.', LogCategory::forClass(self::class));
             }
         }
         return $located;
@@ -483,7 +484,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         if ($run->fenced) {
             $this->logger->verbose(sprintf(
                 'Library "%s": the scan reads only its own folders, and the server could not be asked about them by artist, so this scan reads nothing in the library, and the next run that covers those folders reads them.',
-                $library->label,
+                LogText::name($library->label),
             ), LogCategory::forClass(self::class));
             return MediaServerLibraryWalk::narrowed();
         }
@@ -548,7 +549,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         if ($proof === JellyfinFamilyFullWalkProof::CountButStaleRows && $session->sweepsAfterCountCheck && $filtered->startedByTheCountCheck()) {
             $this->logger->verbose(sprintf(
                 'library "%s": the full walk the count check started saw all %s items the server holds, so this pass removes the rows of items it no longer lists and records the count.',
-                $library->label,
+                LogText::name($library->label),
                 CountFormatter::format($tally->seen()),
             ), LogCategory::forClass(self::class));
             return MediaServerLibraryWalk::completeAndSweepable($kept, $proposed);
@@ -575,7 +576,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         if ($movesAtStart === $movesBefore) {
             $this->logger->info(sprintf(
                 'Library "%s": the server changed the listing while the full walk read it, so the library is walked once more.',
-                $library->label,
+                LogText::name($library->label),
             ), LogCategory::forClass(self::class));
             $movesAtStart = $run->stats->getListingsMoved();
             $tally = new IncrementalWalkTally(0);
@@ -586,7 +587,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         }
         $this->logger->warning(sprintf(
             'Library "%s": the server changed the listing again while the library was read once more, so Tabularr read the rest of the library as it stood, and this walk counts as incomplete, so nothing in the library is removed or recorded.',
-            $library->label,
+            LogText::name($library->label),
         ), LogCategory::forClass(self::class));
         $run->stats->incrementPagesFailed();
 
@@ -619,26 +620,26 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         if ($tally->seen() !== $baseline['total']) {
             $this->logger->info(sprintf(
                 'library "%s": the walk saw %s and the server counted %s before it, so no incremental baseline is recorded and the next scan walks it in full.',
-                $library->label,
+                LogText::name($library->label),
                 CountFormatter::withNoun($tally->seen(), 'item', 'items'),
                 CountFormatter::withNoun($baseline['total'], 'item', 'items'),
             ), LogCategory::forClass(self::class));
             return JellyfinFamilyFullWalkProof::Nothing;
         }
         if ($this->sweepRepository->hasStaleRows($run->connectionId, $run->runNow, $library->id)) {
-            $this->logger->debug(sprintf('library "%s": rows a sweep would delete remain, so a pass that does not sweep records no incremental baseline.', $library->label), LogCategory::forClass(self::class));
+            $this->logger->debug(sprintf('library "%s": rows a sweep would delete remain, so a pass that does not sweep records no incremental baseline.', LogText::name($library->label)), LogCategory::forClass(self::class));
             return JellyfinFamilyFullWalkProof::CountButStaleRows;
         }
         $storedTotal = $stored !== null && $stored->hasIncrementalBaseline() ? $stored->walkedEntryTotal : null;
         $this->logger->verbose($storedTotal === null
             ? sprintf(
                 'library "%s": the walk saw all %s items the server holds and left nothing to sweep, so it records the incremental baseline.',
-                $library->label,
+                LogText::name($library->label),
                 CountFormatter::format($tally->seen()),
             )
             : sprintf(
                 'library "%s": the walk saw all %s items the server holds and left nothing to sweep, so its count replaces the %s stored.',
-                $library->label,
+                LogText::name($library->label),
                 CountFormatter::format($tally->seen()),
                 CountFormatter::format($storedTotal),
             ), LogCategory::forClass(self::class));
@@ -841,7 +842,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         if ($providers->isFailure() || $providers->getValue() === []) {
             $this->logger->debug(sprintf(
                 '%s lists no media segment provider, so the intro and credits markers of %s stay empty.',
-                $run->serverName(),
+                LogText::name($run->serverName()),
                 CountFormatter::withNoun(count($episodes), 'episode', 'episodes'),
             ), LogCategory::forClass(self::class));
             return;
@@ -872,7 +873,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         }
         $this->logger->verbose(sprintf(
             '%s: read the media segments of %s from %s%s%s.',
-            $run->serverName(),
+            LogText::name($run->serverName()),
             CountFormatter::withNoun($asked - $failed, 'episode', 'episodes'),
             implode(', ', $providers->getValue()),
             $failed > 0 ? sprintf(', and %s could not be read, so the next pass asks about them again', CountFormatter::withNoun($failed, 'episode', 'episodes')) : '',
@@ -1028,7 +1029,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
     ): bool {
         $userId = $session->userId;
         if ($userId === null) {
-            $this->logger->info(sprintf('Library "%s": the server named no administrator to count the episodes of each show as, so the library is walked in full.', $library->label), LogCategory::forClass(self::class));
+            $this->logger->info(sprintf('Library "%s": the server named no administrator to count the episodes of each show as, so the library is walked in full.', LogText::name($library->label)), LogCategory::forClass(self::class));
             return false;
         }
         /** @var int $watermark */
@@ -1037,7 +1038,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         if ($undecorated === null) {
             $this->logger->info(sprintf(
                 'Library "%s": Tabularr has no full walk of it to tell which files the server may have saved before the last read, so the library is walked in full.',
-                $library->label,
+                LogText::name($library->label),
             ), LogCategory::forClass(self::class));
             return false;
         }
@@ -1085,14 +1086,14 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         if ($run->stats->getPagesFailed() !== $listingFailedBefore) {
             $this->logger->warning(sprintf(
                 'Library "%s": Tabularr could not read the list of its shows with their episode counts, so this run reads nothing more of the library, and the next run checks it again.',
-                $library->label,
+                LogText::name($library->label),
             ), LogCategory::forClass(self::class));
             return true;
         }
         $listedTotal = 0;
         foreach ($listed as $show) {
             if ($show['count'] === null) {
-                $this->logger->info(sprintf('Library "%s": the server gave a show no episode count, so the library is walked in full.', $library->label), LogCategory::forClass(self::class));
+                $this->logger->info(sprintf('Library "%s": the server gave a show no episode count, so the library is walked in full.', LogText::name($library->label)), LogCategory::forClass(self::class));
                 return false;
             }
             $listedTotal += $show['count'];
@@ -1100,7 +1101,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         if ($listedTotal !== $baseline['total']) {
             $this->logger->info(sprintf(
                 'Library "%s": the shows the server lists hold %s, and the library counted %s, so the library is walked in full.',
-                $library->label,
+                LogText::name($library->label),
                 CountFormatter::withNoun($listedTotal, 'episode', 'episodes'),
                 CountFormatter::format($baseline['total']),
             ), LogCategory::forClass(self::class));
@@ -1145,7 +1146,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         if ($toReadEpisodes > SettingsRegistry::JELLYFIN_FAMILY_SYNC_PAGE_SIZE && $toReadEpisodes * 2 > $baseline['total']) {
             $this->logger->info(sprintf(
                 'Library "%s": the %s whose count differs hold %s of the %s in the library, so the library is walked in full, which costs about as much.',
-                $library->label,
+                LogText::name($library->label),
                 CountFormatter::withNoun(count($toRead), 'show', 'shows'),
                 CountFormatter::withNoun($toReadEpisodes, 'episode', 'episodes'),
                 CountFormatter::format($baseline['total']),
@@ -1181,7 +1182,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
 
         $this->logger->verbose(sprintf(
             'Library "%s": the server lists %s, and Tabularr read again the %s whose count differs and removed %s of episodes the server no longer holds%s.',
-            $library->label,
+            LogText::name($library->label),
             CountFormatter::withNoun(count($listed), 'show', 'shows'),
             CountFormatter::withNoun(count($toRead), 'show', 'shows'),
             CountFormatter::withNoun($removed, 'row', 'rows'),
@@ -1195,7 +1196,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
             default                         => null,
         };
         if ($unsettled !== null) {
-            $this->logger->info(sprintf('Library "%s": %s, so the stored count stays, and the next run checks the library again.', $library->label, $unsettled), LogCategory::forClass(self::class));
+            $this->logger->info(sprintf('Library "%s": %s, so the stored count stays, and the next run checks the library again.', LogText::name($library->label), $unsettled), LogCategory::forClass(self::class));
             return true;
         }
 
@@ -1281,7 +1282,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         if ($probe->isFailure()) {
             $this->logger->debug(sprintf(
                 'library "%s": count probe failed — no incremental baseline this run. %s',
-                $library->label,
+                LogText::name($library->label),
                 $probe->getMessage(),
             ), LogCategory::forClass(self::class));
             return null;
@@ -1295,7 +1296,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
             // error would be the host-to-host skew, invisible and permanent once written.
             $this->logger->debug(sprintf(
                 'library "%s": server sent no usable Date header — no incremental baseline this run.',
-                $library->label,
+                LogText::name($library->label),
             ), LogCategory::forClass(self::class));
             return null;
         }
@@ -1346,14 +1347,14 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         int                          $movesBefore,
     ): JellyfinFamilyFilteredWalk {
         if ($fullWalk) {
-            $this->logger->debug(sprintf('library "%s": deep refresh requested — full walk.', $library->label), LogCategory::forClass(self::class));
+            $this->logger->debug(sprintf('library "%s": deep refresh requested — full walk.', LogText::name($library->label)), LogCategory::forClass(self::class));
             return JellyfinFamilyFilteredWalk::NotProven;
         }
         if ($baseline === null) {
             return JellyfinFamilyFilteredWalk::NotProven;
         }
         if ($stored === null || !$stored->hasIncrementalBaseline()) {
-            $this->logger->debug(sprintf('library "%s": no stored incremental baseline — full walk%s.', $library->label, $run->sweep ? ' (this run seeds one)' : ''), LogCategory::forClass(self::class));
+            $this->logger->debug(sprintf('library "%s": no stored incremental baseline — full walk%s.', LogText::name($library->label), $run->sweep ? ' (this run seeds one)' : ''), LogCategory::forClass(self::class));
             return JellyfinFamilyFilteredWalk::NotProven;
         }
         /** @var int $watermark */
@@ -1375,7 +1376,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         if ($tally->turnedDownTheListing()) {
             $this->logger->info(sprintf(
                 'Library "%s": the items saved since the last read are more than half of the %s items the server holds, so the library is walked in full at once.',
-                $library->label,
+                LogText::name($library->label),
                 CountFormatter::format($baseline['total']),
             ), LogCategory::forClass(self::class));
             return JellyfinFamilyFilteredWalk::MostOfLibrary;
@@ -1384,7 +1385,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         if ($run->stats->getPagesFailed() !== $pagesFailedBefore) {
             $this->logger->warning(sprintf(
                 'Library "%s": a full walk runs because a page failed during the incremental walk.',
-                $library->label,
+                LogText::name($library->label),
             ), LogCategory::forClass(self::class));
             return JellyfinFamilyFilteredWalk::NotProven;
         }
@@ -1392,7 +1393,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         if ($run->stats->getListingsMoved() !== $movesBefore) {
             $this->logger->info(sprintf(
                 'Library "%s": the server changed the listing during the incremental walk, so the library is walked in full.',
-                $library->label,
+                LogText::name($library->label),
             ), LogCategory::forClass(self::class));
             return JellyfinFamilyFilteredWalk::NotProven;
         }
@@ -1407,7 +1408,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
             if ($movedIn > 0) {
                 $this->logger->debug(sprintf(
                     'library "%s": %s of the items saved since the last read carry a file time older than it and were first read after it, so they count as new.',
-                    $library->label,
+                    LogText::name($library->label),
                     CountFormatter::format($movedIn),
                 ), LogCategory::forClass(self::class));
             }
@@ -1426,7 +1427,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         if ($this->appScopeLacksDecorationSince($run, $library, $stored->lastWalkedAt, $watermark)) {
             $this->logger->info(sprintf(
                 'library "%s": files tracked since the last full walk are still undecorated, and the server may have saved them before the last read — full walk.',
-                $library->label,
+                LogText::name($library->label),
             ), LogCategory::forClass(self::class));
             return JellyfinFamilyFilteredWalk::NotProven;
         }
@@ -1450,7 +1451,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         $run->stats->incrementSectionsFresh();
         $this->logger->verbose(sprintf(
             'library "%s": incremental walk complete — %s changed item(s) (%d new) of %s, no full re-read needed.',
-            $library->label,
+            LogText::name($library->label),
             CountFormatter::format($tally->seen()),
             $tally->additions(),
             CountFormatter::format($baseline['total']),
@@ -1586,14 +1587,14 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         if ($scoped['folders'] === []) {
             $this->logger->debug(sprintf(
                 'library "%s": scope does not resolve to artist folders — full walk.',
-                $library->label,
+                LogText::name($library->label),
             ), LogCategory::forClass(self::class));
             return false;
         }
         if (count($scoped['folders']) > SettingsRegistry::MEDIASERVER_MAX_SCOPED_MUSIC_ARTISTS) {
             $this->logger->debug(sprintf(
                 'library "%s": %s artist folder(s) in scope exceeds the scoped-pass bound of %d — full walk.',
-                $library->label,
+                LogText::name($library->label),
                 CountFormatter::format(count($scoped['folders'])),
                 SettingsRegistry::MEDIASERVER_MAX_SCOPED_MUSIC_ARTISTS,
             ), LogCategory::forClass(self::class));
@@ -1607,7 +1608,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
             // believed.
             $this->logger->debug(sprintf(
                 'library "%s": no album titles in scope to verify a scoped pass against — full walk.',
-                $library->label,
+                LogText::name($library->label),
             ), LogCategory::forClass(self::class));
             return false;
         }
@@ -1617,7 +1618,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         if ($waiting !== []) {
             $this->logger->verbose(sprintf(
                 'library "%s": %s in scope %s only files newer than the server\'s last scan of the library, so the library is not walked in full when the server does not list %s yet: %s',
-                $library->label,
+                LogText::name($library->label),
                 CountFormatter::withNoun(count($waiting), 'album', 'albums'),
                 count($waiting) === 1 ? 'holds' : 'hold',
                 count($waiting) === 1 ? 'it' : 'them',
@@ -1647,14 +1648,14 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         if ($run->stats->getPagesFailed() !== $pagesFailedBefore) {
             $this->logger->warning(sprintf(
                 'Library "%s": a full walk runs because a page failed during the artist-scoped pass.',
-                $library->label,
+                LogText::name($library->label),
             ), LogCategory::forClass(self::class));
             return false;
         }
         if ($run->stats->getListingsMoved() !== $movesBefore) {
             $this->logger->info(sprintf(
                 'Library "%s": the server changed the listing during the artist-scoped pass, so the library is walked in full.',
-                $library->label,
+                LogText::name($library->label),
             ), LogCategory::forClass(self::class));
             return false;
         }
@@ -1672,13 +1673,13 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         if ($missing !== []) {
             $this->logger->verbose(sprintf(
                 'library "%s": artist-scoped pass covered %s of %s album(s) in scope — walking in full. Uncovered: %s',
-                $library->label,
+                LogText::name($library->label),
                 CountFormatter::format(count($expected) - count($missing)),
                 CountFormatter::format(count($expected)),
                 ListWords::firstAndMore($missing),
             ), LogCategory::forClass(self::class));
             if (count($missing) > ListWords::LISTED) {
-                $this->logger->verbose(sprintf('library "%s": every uncovered album: %s', $library->label, implode(', ', $missing)), LogCategory::forClass(self::class));
+                $this->logger->verbose(sprintf('library "%s": every uncovered album: %s', LogText::name($library->label), implode(', ', $missing)), LogCategory::forClass(self::class));
             }
             return false;
         }
@@ -1697,7 +1698,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         $run->stats->incrementSectionsFresh();
         $this->logger->verbose(sprintf(
             'library "%s": artist-scoped pass complete — %s album(s) across %s artist folder(s) (%d server artist id(s)), no full walk needed.%s',
-            $library->label,
+            LogText::name($library->label),
             CountFormatter::format(count($expected)),
             CountFormatter::format(count($scoped['folders'])),
             count($artistIds),
@@ -1746,7 +1747,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
     ): bool {
         $short = $this->albumsShortOfTracks($run, $expected, $scannedThrough, $lastWalkedAt);
         if ($short === null) {
-            $this->logger->debug(sprintf('library "%s": the tracks of the albums in scope could not be compared with the server\'s listing, so the library is walked in full.', $library->label), LogCategory::forClass(self::class));
+            $this->logger->debug(sprintf('library "%s": the tracks of the albums in scope could not be compared with the server\'s listing, so the library is walked in full.', LogText::name($library->label)), LogCategory::forClass(self::class));
             return false;
         }
         if ($short === []) {
@@ -1761,7 +1762,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         if (in_array(null, $short, true) || count($siblings) > SettingsRegistry::MEDIASERVER_MAX_SCOPED_MUSIC_ARTISTS) {
             $this->logger->verbose(sprintf(
                 'library "%s": %s came back short of tracks, and the pass cannot find the server\'s album of each missing track, so the library is walked in full: %s',
-                $library->label,
+                LogText::name($library->label),
                 CountFormatter::withNoun(count($short), 'album', 'albums'),
                 ListWords::firstAndMore($paths),
             ), LogCategory::forClass(self::class));
@@ -1777,13 +1778,13 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         if ($run->stats->getPagesFailed() !== $pagesFailedBefore || $albumIds === []) {
             $this->logger->warning(sprintf(
                 'Library "%s": a full walk runs because the server did not answer which album holds the tracks beside a missing track.',
-                $library->label,
+                LogText::name($library->label),
             ), LogCategory::forClass(self::class));
             return false;
         }
         $this->logger->verbose(sprintf(
             'library "%s": %s came back short of tracks from the listing by album artist, so the server\'s %s holding the missing tracks %s read by ID: %s',
-            $library->label,
+            LogText::name($library->label),
             CountFormatter::withNoun(count($short), 'album', 'albums'),
             CountFormatter::withNoun(count($albumIds), 'album', 'albums'),
             count($albumIds) === 1 ? 'is' : 'are',
@@ -1795,7 +1796,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         if ($run->stats->getPagesFailed() !== $pagesFailedBefore || $run->stats->getListingsMoved() !== $movesBefore) {
             $this->logger->warning(sprintf(
                 'Library "%s": a full walk runs because the read of an album by its own ID failed or the listing changed during it.',
-                $library->label,
+                LogText::name($library->label),
             ), LogCategory::forClass(self::class));
             return false;
         }
@@ -1803,7 +1804,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         if ($still !== []) {
             $this->logger->verbose(sprintf(
                 'library "%s": %s still short of tracks after the read by its own ID, so the library is walked in full: %s',
-                $library->label,
+                LogText::name($library->label),
                 CountFormatter::withNoun(count($still ?? $short), 'album is', 'albums are'),
                 ListWords::firstAndMore(array_values(array_intersect_key($expected, $still ?? $short))),
             ), LogCategory::forClass(self::class));
@@ -1959,8 +1960,8 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
             if ($result->isFailure()) {
                 $this->logger->debug(sprintf(
                     'library "%s": artist lookup failed for "%s" — full walk. %s',
-                    $libraryLabel,
-                    $folder,
+                    LogText::name($libraryLabel),
+                    LogText::path($folder),
                     $result->getMessage(),
                 ), LogCategory::forClass(self::class));
                 return null;
@@ -1970,16 +1971,16 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
             if ($matches === [] && isset($onlyNewAlbums[$folder])) {
                 $this->logger->debug(sprintf(
                     'library "%s": no artist named "%s" on the server yet, and every album under the folder is newer than the server\'s last scan, so the folder is passed over until the server scans it.',
-                    $libraryLabel,
-                    $folder,
+                    LogText::name($libraryLabel),
+                    LogText::path($folder),
                 ), LogCategory::forClass(self::class));
                 continue;
             }
             if ($matches === []) {
                 $this->logger->debug(sprintf(
                     'library "%s": no artist named "%s" on the server — full walk.',
-                    $libraryLabel,
-                    $folder,
+                    LogText::name($libraryLabel),
+                    LogText::path($folder),
                 ), LogCategory::forClass(self::class));
                 return null;
             }
@@ -2257,7 +2258,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
             if ($items === [] && !$noneIsFailure) {
                 $this->logger->verbose(sprintf(
                     'library "%s": Jellyfin answered none of the %s asked for by ID.',
-                    $ctx->libraryName,
+                    LogText::name($ctx->libraryName),
                     CountFormatter::withNoun(count($batch), $unit === 'seasons' ? 'season' : 'item', $unit),
                 ), LogCategory::forClass(self::class));
                 continue;
@@ -2279,7 +2280,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
                 $run->stats->incrementPagesFailed();
                 $this->logger->warning(sprintf(
                     'library "%s": targeted %s fetch returned none of its %s requested id(s).',
-                    $ctx->libraryName,
+                    LogText::name($ctx->libraryName),
                     $unit,
                     CountFormatter::format(count($batch)),
                 ), LogCategory::forClass(self::class));
@@ -2465,7 +2466,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         if ($unlisted !== []) {
             $this->logger->verbose(sprintf(
                 'library "%s": %s that episodes name %s missing from the list of seasons, so Tabularr read %s by ID.',
-                $ctx->libraryName,
+                LogText::name($ctx->libraryName),
                 CountFormatter::withNoun(count($unlisted), 'season', 'seasons'),
                 count($unlisted) === 1 ? 'was' : 'were',
                 count($unlisted) === 1 ? 'it' : 'them',
@@ -2601,20 +2602,34 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
             },
             $tally === null ? null : $tally->acceptsListingOf(...),
             $ctx->readsOnPastMoves,
-            self::sortKey(...),
+            $run->service->value === 'emby' ? self::embySortKey(...) : self::sortKey(...),
         );
     }
 
     /**
-     * An item's sort key, which the walk asks the order of and checks the listing by, folded to
-     * lower case, so two items the server sorts as equal always share it. See
-     * {@see JellyfinFamilyApiClient::WALK_ORDER}.
+     * An item's key in the order a Jellyfin walk asks for, {@see JellyfinFamilyApiClient::WALK_ORDER},
+     * its sort name, name, and date added, which the walk checks the listing by. The names are
+     * folded to lower case, so two items the server sorts as equal always share the key.
      *
      * @param array<array-key, mixed> $item
      */
     private static function sortKey(array $item): string
     {
-        return mb_strtolower(Cast::toString($item['SortName'] ?? ''));
+        return mb_strtolower(Cast::toString($item['SortName'] ?? '')) . ""
+            . mb_strtolower(Cast::toString($item['Name'] ?? '')) . ""
+            . Cast::toString($item['DateCreated'] ?? '');
+    }
+
+    /**
+     * An item's key in the order an Emby walk asks for, {@see JellyfinFamilyApiClient::WALK_ORDER_EMBY},
+     * its sort name folded to lower case and its id, which no other item shares, so a page never
+     * grows for a run of items that share one sort name.
+     *
+     * @param array<array-key, mixed> $item
+     */
+    private static function embySortKey(array $item): string
+    {
+        return mb_strtolower(Cast::toString($item['SortName'] ?? '')) . "" . Cast::toString($item['Id'] ?? '');
     }
 
     /**
@@ -2728,7 +2743,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         }
         $this->logger->info(sprintf(
             'Library "%s": the server counts %s more than expected, and it holds %s it created since the last read and has not saved yet, so the stored count stays, the library is not walked in full, and the next run reads them once the server saved them.',
-            $library->label,
+            LogText::name($library->label),
             CountFormatter::withNoun($missing, 'item', 'items'),
             CountFormatter::withNoun($unsaved, 'item', 'items'),
         ), LogCategory::forClass(self::class));

@@ -7,6 +7,7 @@ namespace App\Tasks\Batch\Locking;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Tasks\Jobs\TaskQueueRepository;
@@ -73,7 +74,7 @@ final class FileMutationClaim
                 // file's identity goes on the second.
                 return Result::runtimeFailure(
                     'Another task kept the file locked for ' . $timeoutSeconds . " s\n"
-                    . ($mediaFileId > 0 ? 'media_file_id ' . $mediaFileId : (string) $filePath),
+                    . ($mediaFileId > 0 ? 'media_file_id ' . $mediaFileId : LogText::path((string) $filePath)),
                 )->withCategory(LogCategory::forClass(self::class));
             }
             usleep((int) min($this->pollIntervalMicros, max(0.0, ($deadline - hrtime(true) / 1_000_000_000) * 1_000_000)));

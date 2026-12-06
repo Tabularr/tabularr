@@ -12,6 +12,7 @@ use App\Connections\Registry\ConnectionHealthLedger;
 use App\Connections\Registry\ConnectionRepository;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Progress\ChangeCountListener;
@@ -197,7 +198,7 @@ class MetadataProviderTitleSync
     {
         $connectionId = $this->connectionRepository->getIdByConfigKey($connection->id)->log($this->resultHandler, __METHOD__);
         if ($connectionId->isFailure() || $connectionId->getValue() < 1) {
-            return Result::databaseFailure('The connection ' . $connection->name . ' has no row to write against.')->withCategory(LogCategory::forClass(self::class));
+            return Result::databaseFailure('The connection ' . LogText::name($connection->name) . ' has no row to write against.')->withCategory(LogCategory::forClass(self::class));
         }
         $choices = $this->metadataChoices->forEveryTitle()->log($this->resultHandler, __METHOD__);
         if ($choices->isFailure()) {
@@ -427,7 +428,7 @@ class MetadataProviderTitleSync
 
         $connectionId = $this->connectionRepository->getIdByConfigKey($connection->id)->log($this->resultHandler, __METHOD__);
         if ($connectionId->isFailure() || $connectionId->getValue() < 1) {
-            return Result::databaseFailure('The connection ' . $connection->name . ' has no row to write against.')->withCategory(LogCategory::forClass(self::class));
+            return Result::databaseFailure('The connection ' . LogText::name($connection->name) . ' has no row to write against.')->withCategory(LogCategory::forClass(self::class));
         }
 
         $outages = $this->healthLedger->outages([$connection])->log($this->resultHandler, __METHOD__);
@@ -833,9 +834,9 @@ class MetadataProviderTitleSync
         $said = $answer === '' || $reason === MetadataProviderFailure::NotFound ? '' : ' (' . rtrim($answer, '.') . ')';
         $this->logger->verbose(sprintf(
             '%s could not look up the title in the folder "%s" under the %s ID %s, because %s%s. %s',
-            $name,
-            $sources->titlePath,
-            $scheme->label(),
+            LogText::name($name),
+            LogText::path($sources->titlePath),
+            LogText::name($scheme->label()),
             $askedId,
             $reason->reason($name),
             $said,
@@ -1169,7 +1170,7 @@ class MetadataProviderTitleSync
         if ($settled->isSuccess() && $settled->getValue() > 0) {
             $this->logger->info(sprintf(
                 '%s answered %d title(s) with a failure %d times, so they are no longer owed. Scan & Update asks for them again.',
-                $context->connection->name,
+                LogText::name($context->connection->name),
                 $settled->getValue(),
                 SettingsRegistry::METADATA_PROVIDER_OWED_FETCH_FAILURE_LIMIT,
             ), LogCategory::forClass(self::class));

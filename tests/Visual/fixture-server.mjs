@@ -16,13 +16,20 @@
  * the reporter. The whole stream is on disk either way, so a run that still ends up puzzling
  * has the unabridged copy.
  *
+ * Before it starts PHP it seeds its slot's data root with `prepare-fixture.php`, so the server
+ * always serves the fixture, however the run was started. A server whose data root was never
+ * seeded makes a new install from the template on its first request, with no library and Library
+ * Access read only, and every picture of the run then shows that install. That happened to a run
+ * started with `npx playwright test`, which skips the seeding of `npm run test:visual`, and to a
+ * run with more workers than the last seeding had.
+ *
  * See docs/TESTING.md "The visual suite".
  */
 
-import {spawn} from "node:child_process";
+import {spawn, spawnSync} from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import {rootDir, systemTempDir, visualPortForSlot, visualServerLogFor} from "./fixture-paths.mjs";
+import {rootDir, systemTempDir, visualFixtureDirFor, visualPortForSlot, visualServerLogFor} from "./fixture-paths.mjs";
 import {fixturePhpArguments} from "./fixture-php.mjs";
 
 // The worker slot this server answers, told by `playwright.config.mjs` through the environment.
@@ -47,8 +54,42 @@ function isNoise(line) {
     return match[1] === undefined || Number(match[1]) < 400;
 }
 
+/**
+ * How long the seeding of the slot may run. A seed takes under a second, and it starts with the
+ * reaper, whose `netstat` and `Get-CimInstance` calls have no limit of their own. It stays well
+ * under the 120 s Playwright gives a server to answer.
+ */
+const SEED_TIMEOUT_MS = 90_000;
+
+/** Seeds this slot's data root with the fixture, or ends the server with the reason. */
+function seedSlot() {
+    const seeded = spawnSync(
+        process.env.VISUAL_PHP || "php",
+        [path.join(rootDir, "tests", "Visual", "prepare-fixture.php")],
+        {
+            cwd: rootDir,
+            encoding: "utf8",
+            timeout: SEED_TIMEOUT_MS,
+            windowsHide: true,
+            env: {...process.env, VISUAL_PORT: String(port), VISUAL_FIXTURE_DIR: visualFixtureDirFor(slot)},
+        },
+    );
+    const said = `${seeded.stdout ?? ""}${seeded.stderr ?? ""}`;
+    if (seeded.error || seeded.status !== 0) {
+        const reason = seeded.error?.message ?? `exit ${seeded.status}`;
+        process.stderr.write(`${said}The visual fixture for slot ${slot} could not be seeded (${reason}).
+`);
+        process.exit(1);
+    }
+
+    return said;
+}
+
+const seedOutput = seedSlot();
+
 fs.mkdirSync(path.dirname(logPath), {recursive: true});
 const log = fs.createWriteStream(logPath, {flags: "w"});
+log.write(seedOutput);
 
 // ABSOLUTE document root and router, for two unrelated reasons. `-t web` resolved against the
 // wrong working directory serves the MAIN checkout while every other part of the run points at

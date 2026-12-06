@@ -11,6 +11,7 @@ use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionTypeDescriptor;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -136,7 +137,7 @@ final class JellyfinFamilyChangeFeed implements ConnectionChangeFeed
                 }
                 $userId = $user->getValue();
                 if ($userId === null || $userId === '') {
-                    return Result::commandFailure($connection->name . ' has no full-access user to read saved items as.', LogLevel::Warning)
+                    return Result::commandFailure(LogText::name($connection->name) . ' has no full-access user to read saved items as.', LogLevel::Warning)
                         ->withCategory(LogCategory::forClass(self::class));
                 }
                 $read = $this->read($baseUrl, $token, $userId, $query, $since, $start, $through, $seen, false);
@@ -156,7 +157,7 @@ final class JellyfinFamilyChangeFeed implements ConnectionChangeFeed
                 $state[self::LIBRARIES_THROUGH_STATE] = (string) $through;
             }
 
-            return Result::successWithObject(new ConnectionChangePage([], $through, $state, true, $savedAgain), $connection->name . ' saved most of what it holds again.', LogLevel::Debug)
+            return Result::successWithObject(new ConnectionChangePage([], $through, $state, true, $savedAgain), LogText::name($connection->name) . ' saved most of what it holds again.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         if ($next !== null) {

@@ -9,6 +9,7 @@ use App\Core\Files\DirectoryWriteProbe;
 use App\Core\Files\FolderListing;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
@@ -217,7 +218,7 @@ class CommandRunner
     private function outputLimitFailure(): ?Result
     {
         return $this->outputLimitReached
-            ? Result::commandFailure($this->toolLabel() . ' wrote more output than it may, so it was ended.')
+            ? Result::commandFailure(LogText::name($this->toolLabel()) . ' wrote more output than it may, so it was ended.')
             : null;
     }
 
@@ -270,7 +271,7 @@ class CommandRunner
         if ($this->returnCode === self::MKVTOOLNIX_WARNINGS && $this->invokedTool()?->isMkvToolNix() === true) {
             $warnings = ToolOutputExcerpt::lines($this->output);
             $this->logger->notice(
-                $this->toolLabel() . ' finished with warnings' . ($warnings === [] ? '.' : ': ' . implode("\n", $warnings)),
+                LogText::name($this->toolLabel()) . ' finished with warnings' . ($warnings === [] ? '.' : ': ' . implode("\n", $warnings)),
                 LogCategory::forClass(self::class),
             );
 
@@ -583,7 +584,7 @@ class CommandRunner
     {
         $tool = $this->invokedTool();
         if ($tool === ExternalTool::MediaInfo || $tool === ExternalTool::Ffprobe) {
-            $this->logger->debug($tool->label() . ' output is not included in logging.');
+            $this->logger->debug(LogText::name($tool->label()) . ' output is not included in logging.');
         } else {
             $this->logger->debug($output);
         }

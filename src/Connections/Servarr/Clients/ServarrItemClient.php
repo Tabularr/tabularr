@@ -12,6 +12,7 @@ use App\Core\Cache\LruMemoryCache;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
@@ -99,7 +100,7 @@ class ServarrItemClient extends AbstractServarrClient
         $this->logger->debug('findItem: GET ' . UrlRedactor::redact($url), LogCategory::forClass(self::class));
         $response = $this->httpClient->get($url, $headers, ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]);
         if ($response['status'] === 404 && $this->answersAsItself($context)) {
-            return Result::noOp($context->getConnectionName() . ' no longer holds ' . $label . '.', LogLevel::Debug)
+            return Result::noOp(LogText::name($context->getConnectionName()) . ' no longer holds ' . LogText::name($label) . '.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         if ($response['status'] === 404) {
@@ -109,20 +110,20 @@ class ServarrItemClient extends AbstractServarrClient
         if (!$response['ok']) {
             $this->fetchFailures->recordFailure();
             $detail = UrlRedactor::redactHttpMessage($response['error'] ?? ('HTTP ' . $response['status']), $url, $headers);
-            return Result::dependencyFailure($context->getConnectionName() . ' did not answer ' . $label . ': ' . $detail)
+            return Result::dependencyFailure(LogText::name($context->getConnectionName()) . ' did not answer ' . LogText::name($label) . ': ' . $detail)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
         $item = Json::decodeValue($response['body'], $error);
         if ($error !== null || !is_array($item) || array_is_list($item) || Cast::toInt($item['id'] ?? 0) !== $itemId) {
             $this->fetchFailures->recordFailure();
-            return Result::dependencyFailure($context->getConnectionName() . ' did not answer ' . $label . ' with its record: ' . ($error ?? 'unexpected record'))
+            return Result::dependencyFailure(LogText::name($context->getConnectionName()) . ' did not answer ' . LogText::name($label) . ' with its record: ' . ($error ?? 'unexpected record'))
                 ->withCategory(LogCategory::forClass(self::class));
         }
         /** @var array<string, mixed> $item */
         $this->cache->put($context->getBaseUrl() . '_' . $itemId, $item);
 
-        return Result::successWithArray($item, 'Read ' . $label . '.', LogLevel::Debug);
+        return Result::successWithArray($item, 'Read ' . LogText::name($label) . '.', LogLevel::Debug);
     }
 
     /**
@@ -196,7 +197,7 @@ class ServarrItemClient extends AbstractServarrClient
                     ServarrValidationError::listFromBody($response['body']),
                     $refusal === '' ? 'HTTP 400' : $refusal,
                 ),
-                sprintf('%s refused the %s %d update: %s', $context->getConnectionName(), $context->getEndpoint(), $itemId, $refusal),
+                sprintf('%s refused the %s %d update: %s', LogText::name($context->getConnectionName()), $context->getEndpoint(), $itemId, $refusal),
                 LogLevel::Notice,
             )->withCategory(LogCategory::forClass(self::class));
         }
@@ -208,7 +209,7 @@ class ServarrItemClient extends AbstractServarrClient
 
             return Result::commandFailure(sprintf(
                 '%s did not accept the %s %d update (HTTP %d): %s',
-                $context->getConnectionName(),
+                LogText::name($context->getConnectionName()),
                 $context->getEndpoint(),
                 $itemId,
                 $response['status'],

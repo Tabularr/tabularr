@@ -15,6 +15,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -506,7 +507,7 @@ class MediaDetailRepository
         $this->logger->debug(sprintf(
             'Title-by-path query completed in %.2fms (path=%s rows=%s).',
             ($this->monotonicClock->now() - $startedAt) * 1000,
-            $normalizedPath,
+            LogText::path($normalizedPath),
             CountFormatter::format(count($items)),
         ), LogCategory::forClass(self::class));
 

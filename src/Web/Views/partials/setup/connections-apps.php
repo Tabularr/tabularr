@@ -58,8 +58,10 @@ $linkAddress = static fn(string $host, int $port): string => $address(
     <?php if ($apps === [] && $found === []): ?>
         <?= EmptyState::open() ?>
             <?= Icon::Connection->html('empty-state__icon') ?>
-            <p class="empty-state__title">No apps answered on this computer</p>
-            <p class="empty-state__hint">Tabularr looked for Plex, Sonarr, Radarr, Lidarr, Bazarr, Jellyfin, and Emby at their usual ports. An app in a container or on another computer is added by its address.</p>
+            <?= EmptyState::textOpen() ?>
+                <p class="empty-state__title">No apps answered on this computer</p>
+                <p class="empty-state__hint">Tabularr looked for Plex, Sonarr, Radarr, Lidarr, Bazarr, Jellyfin, and Emby at their usual ports. An app in a container or on another computer is added by its address.</p>
+            <?= EmptyState::textClose() ?>
             <button type="button" class="btn btn--primary setup-conns__add" data-action="setup.add-connection"><?= Icon::AddItem->html() ?> Add Connection</button>
         <?= EmptyState::close() ?>
     <?php endif; ?>

@@ -10,6 +10,7 @@ use App\Connections\Plex\ProviderSetup\PlexMetadataAgentClient;
 use App\Connections\Plex\Services\PlexSectionIndex;
 use App\Connections\Registry\Connection;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\MonotonicClock;
@@ -59,7 +60,7 @@ final class PlexNfoReader implements MediaServerNfoReader
         $folders = (new PathMapper($connection->pathMappings))->toRemoteCandidates($title->folder);
         $sections = $this->sectionIndex->sections($connection, $baseUrl, $folders);
         if ($sections === null) {
-            return Result::dependencyFailure($connection->name . ' did not list its libraries.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            return Result::dependencyFailure(LogText::name($connection->name) . ' did not list its libraries.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
         $reading = $this->nfoLibraries($connection, $baseUrl);
         if ($reading->isFailure()) {

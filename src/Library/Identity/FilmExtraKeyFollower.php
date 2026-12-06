@@ -6,6 +6,7 @@ namespace App\Library\Identity;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Library\Extensions\FileTypeService;
 use App\Library\Scanner\FilmFileRoleParser;
 
@@ -34,7 +35,7 @@ class FilmExtraKeyFollower
         }
         $found = $this->mediaIdentityRepository->findExtraKeyOfFile($mediaFileId);
         if ($found->isFailure()) {
-            $this->logger->warning('Read no extra key for ' . $filePath . ': ' . $found->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->warning('Read no extra key for ' . LogText::path($filePath) . ': ' . $found->getMessage(), LogCategory::forClass(self::class));
             return;
         }
         $extra = $found->getValue();

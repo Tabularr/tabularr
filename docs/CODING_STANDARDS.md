@@ -1163,10 +1163,13 @@ series once read it once for each of the server's 64 accounts, one request after
 took 24.7 seconds, while every other page waited for a web worker. Such a read follows these
 rules.
 
-1. It is never made on a page load, a partial a page draws by itself, or a preview, which is
-   what a person reads before deciding. A preview says what can happen from what Tabularr
-   already holds or reads in a few requests, such as the files whose marks would move if an
-   account had watched them.
+1. A read once for each account is never made on a page load, a partial a page draws by
+   itself, or a preview, which is what a person reads before deciding. A preview says what can
+   happen from what Tabularr already holds or reads in a few requests, such as the files whose
+   marks would move if an account had watched them. A read once for each season, episode, or
+   item serves a preview of the series a person opened only when it follows rule 3, as the Set
+   Episode Order in Plex preview reads Plex's metadata service for a series' seasons four at a
+   time, and never on a page load or a partial a page draws by itself.
 2. It runs in a job, or in the action a person starts that needs it, such as Set Order, which
    reads the accounts' watch history when it saves it.
 3. Its requests go a few at a time, never one after another and never all at once. The number
@@ -1181,7 +1184,10 @@ rules.
 `RequestsReadNoAccountOneByOneTest` refuses a class a web request reaches that takes a reader of
 every account's watch history, such as `MediaServerWatchHistories` or `WatchHistorySaver`, or that
 asks one for an account's marks, and names the few classes it allows with the reason each reads
-no account's marks.
+no account's marks. It follows a class it reaches to every class that implements an interface
+the class names and to the services a `ConnectionPortRegistry` it names holds, so a reader
+behind a port is refused as one in plain sight is, and it names the few calls a class may make
+on a reader with the reason each asks for no account's marks.
 
 ---
 
@@ -1657,10 +1663,12 @@ connection, can be written right to left or hold a direction mark such as U+202E
 into a sentence it turns the rest of the sentence around, and written alone, as a library chip or
 a group header, a number after it moves to its other side, so "סדרות 4K" reads "4 סדרותK". A view
 writes every such name it shows through `ViewEscape::name()`, and a script through `nameHtml()`,
-or `isolate()` of `app/core` for plain text such as a toast. A task's line, which a task card shows
-as its Log line and Run Info shows when the run ends, writes a name through `LogText::name()` and
-a path through `LogText::path()`, which put a first-strong isolate around a name that holds a
-right-to-left character or a direction mark and leave every other name as it is. A path shown as the disk has it goes through `ViewEscape::shownPath()`
+or `isolate()` of `app/core` for plain text such as a toast. A message a person reads, which is a
+task's line that a task card shows as its Log line and Run Info shows when the run ends, a log
+line that the Logs page shows, and the message of a `Result` that a run's error, a toast, and the
+Events page show, writes a name through `LogText::name()` and a path through `LogText::path()`,
+which put a first-strong isolate around a name that holds a right-to-left character or a
+direction mark and leave every other name as it is. A path shown as the disk has it goes through `ViewEscape::shownPath()`
 or `pathHtml()`, which isolates each name between its separators, so the path still reads left
 to right and copies exactly as it is on disk. Each puts the value in a `<bdi>` element, and a
 value that opens an isolate and never closes it, or closes one it never opened, gets the missing
@@ -1668,9 +1676,10 @@ marks from generated content that base.css draws from `data-bidi-close` and `dat
 which a browser shows and leaves out of what a person copies.
 
 Enforced: `NamesAndPathsAreIsolatedTest` and `tests/js/names-and-paths-are-isolated.test.js`
-find a shown name and a shown path that skip these helpers, `NamesInTaskLinesAreIsolatedTest` a
-name that an `emit()` message joins without `LogText`, and an echo that only looks like one, such
-as a count of files, is allowed by an entry that says why. Text inside an option of a select holds
+find a shown name and a shown path that skip these helpers, `NamesInMessagesAreIsolatedTest` a
+name that an `emit()` line, a logger's line, or a `Result` joins without `LogText`, and an echo
+that only looks like one, such as a season number, is allowed by an entry that says why. A plural
+such as `$files` is read as a count, unless it is the list an `implode()` joins. Text inside an option of a select holds
 no element, so a name there is written as it is.
 
 ### Alert labels
