@@ -9,6 +9,7 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\HelpIcon;
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\ServiceMark;
 use App\Web\Presenters\TagGroupLetters;
 use App\Web\Presenters\TagRowMenu;
@@ -60,15 +61,12 @@ $linksShown = 4;
 require __DIR__ . '/_pane-sort.php';
 /** @var callable(string, string, string, string=): string $sortHeader */
 
-$pills = static function (TagViewTagRow $row): string {
-    $html = '';
-    if ($row->ruleAssignmentCount > 0) {
-        $html .= Badge::html('Rule', BadgeTone::Accent);
-    }
-    if ($row->manualAssignmentCount > 0) {
-        $html .= Badge::html('Manual');
-    }
-    return $html;
+// Rule and Manual say how a tag is given, as the parts of one line with the marks before them.
+$pills = static function (TagViewTagRow $row): array {
+    return [
+        ...($row->ruleAssignmentCount > 0 ? [['text' => 'Rule', 'tone' => BadgeTone::Accent]] : []),
+        ...($row->manualAssignmentCount > 0 ? [['text' => 'Manual', 'tone' => BadgeTone::Neutral]] : []),
+    ];
 };
 $groupDot = static fn(?string $color): string => $color === null
     ? '<span class="ttag-group-dot ttag-group-dot--none" aria-hidden="true"></span>'
@@ -145,11 +143,12 @@ $headerCellsHtml = ($selectable ? '<th class="ttag-col-select data-table__select
                         </td>
                     <?php endif; ?>
                     <td class="data-table__fit data-table__main ttag-cell-tag">
-                        <button type="button" class="ttag-tag-open" aria-label="Edit <?= ViewEscape::escape($row->tag->label) ?>"<?= $selectable ? ' draggable="true" data-ttag-drag' : '' ?>
-                                hx-get="/partials/tags/editor?id=<?= (int) $row->tag->id ?>" hx-target="#ctx-dialog-anchor"
-                                hx-swap="innerHTML"><?= TitleTagChip::render($row->tag) ?></button>
-                        <?php if (!$row->tag->showInMediaPanel): ?><?= Badge::html('Hidden in panel') ?><?php endif; ?>
-                        <?php if (!$isLocal && !$isArchived): ?><?= $pills($row) ?><?php endif; ?>
+                        <?php
+                        // The tag's chip and its marks are the parts of one line, set apart by the gap every line of parts uses.
+                        $open = '<button type="button" class="ttag-tag-open" aria-label="Edit ' . ViewEscape::escape($row->tag->label) . '"' . ($selectable ? ' draggable="true" data-ttag-drag' : '')
+                            . ' hx-get="/partials/tags/editor?id=' . (int) $row->tag->id . '" hx-target="#ctx-dialog-anchor" hx-swap="innerHTML">' . TitleTagChip::render($row->tag) . '</button>';
+                        ?>
+                        <span class="parts parts--inline ttag-cell-parts"><?= LineParts::htmlOf([$open, $row->tag->showInMediaPanel ? '' : Badge::html('Hidden in panel'), $isLocal || $isArchived ? '' : Badge::parts($pills($row))]) ?></span>
                     </td>
                     <?php if ($isArchived): ?>
                         <td class="data-table__fill data-table__muted" data-label="Why">
@@ -171,7 +170,7 @@ $headerCellsHtml = ($selectable ? '<th class="ttag-col-select data-table__select
                             </button>
                         </td>
                     <?php elseif ($isLocal): ?>
-                        <td class="data-table__fill"><?= $pills($row) ?: '<span class="data-table__none">Nothing</span>' ?></td>
+                        <td class="data-table__fill"><?= $pills($row) !== [] ? Badge::parts($pills($row)) : '<span class="data-table__none">Nothing</span>' ?></td>
                     <?php else: ?>
                         <td class="data-table__fill ttag-cell-links"><span class="ttag-cell-links-list<?= count($row->links) > $linksShown ? ' is-long' : '' ?>">
                             <?php if ($row->links === []): ?>

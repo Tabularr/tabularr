@@ -358,7 +358,8 @@ final class ProviderMatchController
     /** POST /ui/title/{id}/provider-match/clear, clearing a person's decision. */
     public function clear(Request $request): Response
     {
-        return $this->act($request, fn(int $titleId, string $service): Result => $this->review->clear($titleId, $service), takesOff: false);
+        // On Your Matches a cleared title leaves the view, so the page is drawn again in place.
+        return $this->act($request, fn(int $titleId, string $service): Result => $this->review->clear($titleId, $service), refills: $request->getStringInput('refill') === '1', takesOff: false);
     }
 
     /** POST /ui/title/{id}/provider-match/hide, hiding a title from Metadata Matches for a provider. */

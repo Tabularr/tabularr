@@ -16,6 +16,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
+use App\Library\Merge\MetadataSourceCounts;
 use App\MetadataProvider\Matching\MatchEvidence;
 
 /**
@@ -67,6 +68,37 @@ class MatchEvidenceRepository
         }
 
         return Result::successWithArray($out, 'Match evidence read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * How many of each title's details each source gave in its last merge, the most first, keyed
+     * by title id, which the comparisons with a provider's record name in the heading of what
+     * Tabularr knows. A title merged before the sources were counted answers none.
+     *
+     * @param list<int> $titleIds
+     * @return Result<array<int, array<string, int>>>
+     */
+    public function metadataSources(array $titleIds): Result
+    {
+        if ($titleIds === []) {
+            return Result::successWithArray([], 'No titles to read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $in = SqlFragment::inList('media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        $rows = $this->runner->fetchAll(
+            'SELECT media_title_id, metadata_sources_json FROM media_title_details WHERE ' . $in->sql . ' AND metadata_sources_json IS NOT NULL',
+            $in->bindings,
+            'metadata sources of titles',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $out = [];
+        foreach ($rows->getValue() as $row) {
+            $out[RowCast::int($row['media_title_id'] ?? null)] = MetadataSourceCounts::decode($row['metadata_sources_json'] ?? null);
+        }
+
+        return Result::successWithArray($out, 'Metadata sources read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

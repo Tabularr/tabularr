@@ -8,6 +8,7 @@ use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\ConfirmedMatchDifferences;
 use App\Web\Presenters\InlineStatus;
+use App\Web\Presenters\InTabularrHeading;
 use App\Web\Presenters\ProviderMark;
 use App\Web\Presenters\ReviewMatchDetails;
 use App\Web\Presenters\StatusTone;
@@ -68,7 +69,7 @@ $headed = $differences?->headsBox() ?? false;
                     <thead>
                         <tr>
                             <th scope="col">Signal</th>
-                            <th scope="col">In Tabularr</th>
+                            <?php $inTabularr = $differences->inTabularr(); ?><?= $inTabularr->headingHtml() ?>
                             <th class="pm-details-gap" aria-hidden="true"></th>
                             <th scope="col"><?= ProviderMark::html($differences->service) ?></th>
                             <th class="pm-details-gap" aria-hidden="true"></th>
@@ -78,7 +79,7 @@ $headed = $differences?->headsBox() ?? false;
                     </thead>
                     <tbody>
                         <?php foreach ($differences->rows as $line): ?>
-                            <tr><th scope="row"><?= ViewEscape::escape($line['what']) ?></th>
+                            <tr><?= InTabularrHeading::rowHeading($line['what']) ?>
                                 <?php $cut = !ReviewMatchDetails::wraps($line['what']); ?>
                                 <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"><?php $idLinks = $line['titleLinks']; $idText = $line['title']; $idCut = $cut; require __DIR__ . '/provider-match-id-lines.php'; ?></td>
                                 <td class="pm-details-arrow"><?= Icon::SignalSides->html() ?></td>

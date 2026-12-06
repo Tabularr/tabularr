@@ -51,26 +51,25 @@
     white-space: nowrap;
 }
 
-/* The arrow before a series' name, which opens its episodes, is a bare arrow without a border. */
-.so-expand {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    border: 0;
-    border-radius: var(--radius-md);
-    background: none;
-    color: var(--text-muted);
-    cursor: pointer;
+/* Review at the end of a series' row opens the series' page, with the arrow after the word. */
+.so-review {
+    text-align: end;
+    white-space: nowrap;
 }
 
-.so-expand:hover,
-.so-expand:focus-visible {
-    background: var(--bg-hover);
-    color: var(--accent-text);
+/* Choose Several stands before the filters, on their line. */
+.so-pick {
+    flex: none;
+}
+
+/*
+ * While the dialog chooses one series at a time it has no boxes, so the column they stand in goes,
+ * and Look for New Orders, which works on the checked series, stays on the series' page.
+ */
+[data-set-order-pick="one"] .so-check,
+[data-set-order-pick="one"] .so-series__check,
+[data-set-order-pick="one"] [data-set-order-on-pick="several"] {
+    display: none;
 }
 
 /* Order Now takes up to two lines, so a long order wraps where it was cut before. */
@@ -89,6 +88,19 @@
     color: var(--text-muted);
     font-size: var(--text-caption);
     line-height: 1.3;
+}
+
+/* Why a series cannot be set, a sentence in its Result cell, muted as Order Now's note is and cut
+   to two lines, so a long reason never grows its row past the others. The whole of it shows on hover. */
+.so-result__note {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    line-height: 1.3;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
 }
 
 /* An order's name in step two breaks only before its parenthesis, so "The Movie Database" stands
@@ -199,6 +211,10 @@
         width: 16.5rem;
     }
 
+    .so-series__review {
+        width: 7rem;
+    }
+
     .so-confirm__name {
         width: 30%;
     }
@@ -251,13 +267,6 @@
 
     /* The reason a series cannot be set is cut to two lines, which the row's 50 pixels hold, and
        its badge carries the whole reason on hover. */
-    .so-series .so-result__text {
-        display: -webkit-box;
-        overflow: hidden;
-        white-space: normal;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
-    }
 
     /* Episodes holds one line, the count of files that are not right and of how many, so a badge
        never pushes its row taller than its neighbors. */

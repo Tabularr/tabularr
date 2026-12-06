@@ -32,14 +32,14 @@ final class OrderPreviewTest extends TestCase
         self::assertSame('order:tvdbDvd', $preview->wish());
     }
 
-    /** The list of several series sums a series up on one line, the files not right of every file first. */
+    /** The list of several series sums a series up in one chip, which holds the whole count, the files not right of every file first. */
     public function testTheEpisodesLineCountsTheFilesNotRightThenNotKnownThenSaysAllAreRight(): void
     {
         $notRight = $this->preview([self::planned('1', 'A', 'A', 'A'), self::planned('2', 'B', 'X', 'B'), self::planned('3', 'C', 'C', null)]);
-        self::assertSame(['text' => '1 not right', 'tone' => BadgeTone::Danger, 'of' => 'of 3'], $notRight->episodesLine());
+        self::assertSame(['text' => '1 of 3 not right', 'tone' => BadgeTone::Danger], $notRight->episodesLine());
 
         $right = $this->preview([self::planned('1', 'A', 'A', 'A'), self::planned('2', 'B', 'X', 'B')]);
-        self::assertSame(['text' => 'All 2 right', 'tone' => BadgeTone::Success, 'of' => ''], $right->episodesLine());
+        self::assertSame(['text' => 'All 2 right', 'tone' => BadgeTone::Success], $right->episodesLine());
         self::assertSame('The file is right', $this->preview([self::planned('1', 'A', 'A', 'A')])->episodesLine()['text'] ?? null);
 
         $same = new EpisodeOrderPlan(1, [self::show('900', '1', 'tvdbDvd')], 'tvdbDvd', []);
@@ -155,6 +155,26 @@ final class OrderPreviewTest extends TestCase
             ['value' => 'order:tvdbDvd', 'label' => 'TheTVDB (DVD)', 'selected' => true],
             ['value' => 'library', 'label' => 'Library Default', 'selected' => false],
         ], $this->preview([])->choices());
+    }
+
+    /**
+     * An order Plex stopped offering carries the words Order Now says of it, so the menu and both
+     * columns agree before a person chooses it.
+     */
+    public function testAnOrderPlexStoppedOfferingSaysSoInTheMenu(): void
+    {
+        $show = new ServerShow('900', 'plex://show/5d9c', 'Some Show', 2019, '1', 'Library 1', 'tvdbAiring', [
+            new ShowOrder('tvdbAiring', 'TheTVDB (Aired)', stopped: true),
+            new ShowOrder('tvdbDvd', 'TheTVDB (DVD)', stopped: true),
+            new ShowOrder('tmdbAiring', 'The Movie Database (Aired)'),
+        ], 'tmdbAiring', null, 3);
+
+        self::assertSame([
+            'TheTVDB (Aired), Plex stopped offering it',
+            'TheTVDB (DVD), Plex stopped offering it',
+            'The Movie Database (Aired)',
+            'Library Default',
+        ], array_column((new OrderPreview(1, 'Some Show', [$show], 'tvdbDvd', '', null))->choices(), 'label'));
     }
 
     /** @param list<PlannedEpisode> $episodes */

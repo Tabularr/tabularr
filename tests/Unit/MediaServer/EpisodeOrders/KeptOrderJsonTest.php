@@ -36,6 +36,29 @@ final class KeptOrderJsonTest extends TestCase
         self::assertSame($read->fingerprint(), $back?->fingerprint());
     }
 
+    /**
+     * A read kept before Tabularr took Plex's mark out of an order's name still holds "Deprecated -
+     * TheTVDB (Aired)" with no stopped flag. It comes back with the order's own name and the flag,
+     * whether the show lists the library's order under the library's id `aired`, as a show Plex
+     * scanned and did not refresh does, or under `tvdbAiring`, as a refreshed show does, so Order Now
+     * reads "TheTVDB (Aired), the library's default" with "Plex stopped offering it" under it.
+     */
+    public function testAnOrderKeptWithPlexsMarkComesBackWithItsOwnNameAndStopped(): void
+    {
+        foreach (['aired', 'tvdbAiring'] as $listedAs) {
+            $kept = '[{"remoteId":"900","guid":"plex://show/abc","title":"Some Show","year":2019,"libraryId":"1","libraryName":"Anime","orderId":"",'
+                . '"orders":[["tmdbAiring","The Movie Database (Aired)","aired",false],["' . $listedAs . '","Deprecated - TheTVDB (Aired)","",false]],'
+                . '"libraryOrderId":"' . $listedAs . '","refreshedAt":null,"episodes":4,"fingerprint":"print-900"}]';
+
+            $show = KeptOrderJson::read('server-a', 5, $kept, '{}')->shows[0] ?? null;
+
+            self::assertInstanceOf(ServerShow::class, $show, $listedAs);
+            self::assertSame('TheTVDB (Aired), the library\'s default', $show->orderNameFirst(''), $listedAs);
+            self::assertTrue($show->stoppedOffering(''), $listedAs);
+            self::assertSame(['The Movie Database (Aired)', false], [$show->orders[0]->name, $show->orders[0]->stopped], $listedAs);
+        }
+    }
+
     public function testAReadWithoutEpisodesKeepsItsShows(): void
     {
         $read = new KeptOrderRead('server-a', 5, [new ServerShow('900', 'plex://show/abc', 'Some Show', 2019, '1', 'Anime', '', [], 'tmdbAiring', null, 4, 'p')], []);

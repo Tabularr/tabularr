@@ -564,14 +564,16 @@
     border-style: dashed;
 }
 
+/* The way's name and its chip, which stand inside it as a line of parts. */
 .pm-way__name {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
     margin: 0;
     color: var(--text-emphasis);
     font-weight: 600;
+}
+
+/* The order a way sets, or Set in Tabularr names, in the accent's text color after what it does. */
+.pm-way__order {
+    color: var(--accent-text);
 }
 
 .pm-way__why {

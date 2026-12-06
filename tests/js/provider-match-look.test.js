@@ -233,7 +233,7 @@ describe("the order in use on the episode order card", () => {
         document.head.append(style);
         document.body.innerHTML = `
             <table class="pm-seasons pm-seasons--orders"><tbody>
-                <tr class="${rowClass}"><th scope="row" class="pm-seasons__name"><span class="pm-seasons__label">TMDB Aired</span> <small>Fits Best</small> <small class="pm-seasons__used">Used in Tabularr (from Sonarr)</small></th>
+                <tr class="${rowClass}"><th scope="row" class="pm-seasons__name"><span class="pm-seasons__label">TMDB Aired</span> <small>Closest</small> <small class="pm-seasons__used">Used in Tabularr (from Sonarr)</small></th>
                 <td class="pm-seasons__fit">12 of 12</td><td class="pm-seasons__plex">Offered</td><td data-season="1">10</td><td data-season="2">12</td></tr>
             </tbody></table>`;
         const row = document.querySelector("tr");

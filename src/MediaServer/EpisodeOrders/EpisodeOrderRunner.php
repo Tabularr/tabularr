@@ -274,6 +274,7 @@ final class EpisodeOrderRunner
         }
         $outcome = $done->getValue();
         $report->set[] = $target->name;
+        $report->setIds[] = $target->titleId;
         $report->outcomes[$target->name] = $outcome;
         $say($target->name . ' is set.' . ($outcome->text !== '' ? ' ' . $outcome->text . '.' : ''), $percent);
     }

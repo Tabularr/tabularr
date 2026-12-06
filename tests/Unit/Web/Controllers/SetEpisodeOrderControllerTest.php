@@ -13,6 +13,7 @@ use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
+use App\MediaServer\EpisodeOrders\OrderTarget;
 use App\MediaServer\WatchHistory\WatchState;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -53,6 +54,22 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertStringNotContainsString('Dry Run', $html);
     }
 
+    /**
+     * OWNER-COMPARE-THEN-SET item 2: one series opened without an order, as from the Order tab or a
+     * card's way out, starts on its Closest order rather than on Choose, where Tabularr counted one.
+     */
+    public function testOneSeriesWithACountedOrderOpensOnItsClosestOrder(): void
+    {
+        $counted = new OrderTarget(1, 'Some Show', ['900'], 'aired');
+        $uncounted = new OrderTarget(2, 'Other Show', ['901']);
+
+        self::assertSame('best', SetEpisodeOrderController::defaultWish(SetEpisodeOrderController::SET, [$counted]));
+        self::assertSame('', SetEpisodeOrderController::defaultWish(SetEpisodeOrderController::SET, [$uncounted]), 'With no counted order there is none to name.');
+        self::assertSame('best', SetEpisodeOrderController::defaultWish(SetEpisodeOrderController::SET, [$uncounted, $counted]));
+        self::assertSame('pin', SetEpisodeOrderController::defaultWish(SetEpisodeOrderController::PIN, [$counted]));
+        self::assertStringContainsString('data-set-order-wish="order:tvdbDvd"', $this->dialog(['titles' => '1', 'wish' => 'order:tvdbDvd']), 'An order asked for is kept.');
+    }
+
     /** F331 item 6: the line that says one series is being read is a loading line, with the busy spinner beside its words. */
     public function testOneSeriesIsReadBesideTheBusySpinner(): void
     {
@@ -81,9 +98,9 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, guid, created_at, updated_at) VALUES (2, 2, 'plex', '777', 'plex://show/ffff', '" . self::NOW . "', '" . self::NOW . "')");
         $html = $this->dialog(['titles' => '1,2']);
 
-        self::assertStringContainsString('<colgroup><col class="so-series__check"><col class="so-series__name"><col class="so-series__now"><col class="so-series__new"><col class="so-series__episodes"></colgroup>', $html);
+        self::assertStringContainsString('<colgroup><col class="so-series__check"><col class="so-series__name"><col class="so-series__now"><col class="so-series__new"><col class="so-series__episodes"><col class="so-series__review"></colgroup>', $html);
         self::assertMatchesRegularExpression('#<th class="data-table__fit so-check"><input type="checkbox" id="set-episode-order-select-all" aria-label="Check every series the filter shows"[^>]* data-set-order-check-all data-action-change="set-episode-order.check-all"></th>#', $html);
-        self::assertStringContainsString('<th>New Order</th><th>Result</th></tr></thead>', $html);
+        self::assertStringContainsString('<th>New Order</th><th>Result</th><th><span class="sr-only">Review</span></th></tr></thead>', $html);
         self::assertStringNotContainsString('<input type="checkbox" checked', $html, 'Every series starts unchecked.');
         self::assertStringContainsString('<td class="so-name"><span class="so-name__text" title="Zebra" data-title-value><bdi>Zebra</bdi></span></td>', $html);
         self::assertStringContainsString('<select class="control control--sm so-wish" aria-label="Order for every series"', $html);
@@ -91,7 +108,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $read = $this->drawRows('1=order:tvdbDvd', kept: false);
         self::assertMatchesRegularExpression('#<span class="so-name__text" title="([^"]+)" data-title-value><bdi>\1</bdi></span>#', $read);
         self::assertStringContainsString('<td class="so-now" title="The Movie Database (Aired), the library&#039;s default" data-title-value data-so-label="Order Now"><span class="so-now__text">The Movie Database (Aired), the library&#039;s default</span></td>', $read, 'Order Now gives the name of the order first.');
-        self::assertMatchesRegularExpression('#<td class="so-episodes" data-so-label="Result">\s*<span class="badge badge--sm">4 not known</span> <span class="data-table__muted">of 4</span>\s*</td>#', $read);
+        self::assertMatchesRegularExpression('#<td class="so-episodes" data-so-label="Result">\s*<span class="badge badge--sm">4 of 4 not known</span>\s*</td>#', $read);
     }
 
     /**
@@ -280,14 +297,18 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertMatchesRegularExpression('/\.so-library \+ \.so-library::before \{\s*content: ", ";\s*\}/', $css, 'Where the columns do not fit, the libraries read as a list.');
     }
 
-    /** The arrow that opens a row's episodes in place of the list is a bare arrow without a border. */
-    public function testTheArrowThatOpensARowsEpisodesHasNoBorder(): void
+    /**
+     * Review at the end of a row opens the series' page, with the arrow after the word, and the list
+     * hides the boxes, their column, and Look for New Orders while it chooses one series at a time.
+     */
+    public function testReviewAtTheEndOfARowOpensTheSeriesPage(): void
     {
         $read = $this->drawRows('1=order:tvdbDvd', kept: false);
 
-        self::assertMatchesRegularExpression('/<button type="button" class="so-expand" aria-label="Episodes of [^"]*"[^>]*data-action="set-episode-order\.open-series"><i class="fa-solid fa-arrow-right"/', $read);
+        self::assertMatchesRegularExpression('~<td class="so-review">\s*(<\?php[^>]*>\s*)?<button type="button" class="btn btn--sm so-review__btn" data-action="set-episode-order\.open-series" aria-label="Review [^"]*">Review <i class="fa-solid fa-arrow-right"~', $read);
+        self::assertStringNotContainsString('so-expand', $read);
         $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/set-episode-order.css');
-        self::assertMatchesRegularExpression('/\.so-expand \{[^}]*border: 0;[^}]*background: none;/s', $css);
+        self::assertMatchesRegularExpression('/\[data-set-order-pick="one"\] \.so-check,\s*\[data-set-order-pick="one"\] \.so-series__check,\s*\[data-set-order-pick="one"\] \[data-set-order-on-pick="several"\] \{\s*display: none;/', $css);
     }
 
     public function testASeriesInTwoLibrariesSaysWhatThatMeans(): void
@@ -328,6 +349,46 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertSame(200, $response->getStatusCode());
         self::assertSame(TaskKeys::of(SetEpisodeOrderSystemTask::class), $this->launched[0]['task_key'] ?? null);
         self::assertSame(['connection_ids' => [2], 'series' => ['1=best', '1=order:tvdbDvd'], 'save_first' => true, 'put_back' => true, 'preserve' => [1], 'dry_run' => false], $this->launched[0]['options'] ?? null);
+    }
+
+    /**
+     * OWNER-COMPARE-THEN-SET: Set in Plex in Compare Episodes reads the series from Plex in the order,
+     * and an order whose change can move watch marks opens Set Episode Order in Plex with the reason
+     * instead of setting it at once, so no run starts.
+     */
+    public function testSetInPlexFromCompareOpensTheDialogWhenWatchMarksCanMove(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders, ConnectionChange::WatchHistory];
+        $response = $this->controller()->direct(self::routed('POST', [], ['wish' => 'order:tvdbDvd', 'name' => 'TVDB DVD']));
+        $data = self::decoded($response->getBody())['data'] ?? null;
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertIsArray($data);
+        self::assertSame('Setting TVDB DVD can move watch marks, so Set Episode Order in Plex lists the files that change and saves the watch history before you set it.', $data['review'] ?? null);
+        self::assertSame('plex-1', $data['connection'] ?? null);
+        self::assertSame([], $this->launched);
+    }
+
+    /** Without an order Plex offers, nothing is read or set, because the dialog would open on Choose. */
+    public function testSetInPlexFromCompareNeedsAnOrder(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders];
+        $response = $this->controller()->direct(self::routed('POST', [], ['wish' => 'library']));
+
+        self::assertSame(400, $response->getStatusCode());
+        self::assertSame([], $this->launched);
+    }
+
+    /** With Episode Orders off in the connection the answer says so and opens the dialog, which shows where to turn it on. */
+    public function testSetInPlexFromCompareWithoutThePermissionSaysWhy(): void
+    {
+        $this->allowed = [];
+        $data = self::decoded($this->controller()->direct(self::routed('POST', [], ['wish' => 'order:tvdbDvd']))->getBody())['data'] ?? null;
+
+        self::assertIsArray($data);
+        self::assertIsString($data['review'] ?? null);
+        self::assertStringContainsString('Episode Orders', (string) $data['review']);
+        self::assertSame([], $this->launched);
     }
 
     public function testSeveralSeriesShowAPageAtATimeAndCountWhatWasKept(): void

@@ -12,14 +12,19 @@ use App\MetadataProvider\Matching\MatchCandidate;
 use App\MetadataProvider\Matching\MatchCandidateFacts;
 use App\MetadataProvider\Matching\MatchEvidence;
 use App\MetadataProvider\Matching\MatchSignal;
+use App\MetadataProvider\Models\EpisodeOrder;
+use App\MetadataProvider\Models\PersonDecision;
+use App\MetadataProvider\Models\PersonOrderChoice;
 use App\MetadataProvider\Models\ProviderRecordFacts;
 use App\Web\Config\Icon;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeServerShows;
+use App\Web\Presenters\ReviewMatchDetails;
 use App\Web\Presenters\ReviewMatchesQuery;
 use App\Web\Presenters\ReviewMatchRow;
+use App\Web\Presenters\YourMatchRow;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 
@@ -156,12 +161,12 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('data-set-order-wish="order:tvdbAiring"', $html);
         self::assertStringContainsString('<span class="pm-seasons__label">On Disk</span>', $html, 'On Disk is no order to set.');
         self::assertStringNotContainsString('pm-season-marks', $html, 'The card draws no chips under its header, because its table shows what they said.');
-        self::assertStringNotContainsString('All 2 episodes fit TMDB Seasons', $html);
+        self::assertStringNotContainsString('All 2 at the same episode number TMDB Seasons', $html);
         self::assertStringNotContainsString('class="pm-badges"', $html);
         self::assertStringContainsString('<span class="pm-way__mark">' . Icon::EpisodeWayUseOrder->html() . '</span>', $html);
         self::assertStringContainsString('<span class="pm-way__mark">' . Icon::EpisodeWayRename->html() . '</span>', $html);
-        self::assertStringContainsString(' Use TMDB Seasons in Tabularr</button>', $html);
-        self::assertStringContainsString('<p class="pm-way__name"><bdi>Use TMDB Seasons in Tabularr and in Plex</bdi>', $html);
+        self::assertStringContainsString(' Set in Tabularr</button>', $html);
+        self::assertStringContainsString('<p class="pm-way__name"><span class="parts"><span><bdi>Set Episode Order in Tabularr and Plex</bdi>: <span class="pm-way__order"><bdi>TMDB Seasons</bdi></span></span>', $html);
         self::assertStringContainsString('<span class="pm-shows__right">' . Icon::StatusCompleted->html('pm-shows__check') . ' ', $html);
     }
 
@@ -194,7 +199,7 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
 
-        self::assertMatchesRegularExpression('~<tr class="is-used" data-season-row="best"[^>]*>.*?<small>Fits Best</small> <small class="pm-seasons__used">Used in Tabularr \(<bdi>from Sonarr</bdi>\)</small>~s', $html);
+        self::assertMatchesRegularExpression('~<tr class="is-used" data-season-row="best"[^>]*>.*?<small data-tooltip="The TMDB order with the most files at the same episode number">Closest</small> <small class="pm-seasons__used">Used in Tabularr \(<bdi>from Sonarr</bdi>\)</small>~s', $html);
         self::assertSame(1, preg_match('~<p class="pm-row-facts">(.*?)</p>~s', $html, $facts));
         self::assertStringNotContainsString('Plex:', $facts[1] ?? '');
         self::assertStringNotContainsString('manages it', $facts[1] ?? '');
@@ -610,6 +615,34 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
+     * OWNER-IN-TABULARR-NAMES-SOURCE: the column of what Tabularr knows names the source that gave
+     * the most of the title's details, "In Tabularr (from Sonarr)", with every source's count in
+     * its tooltip, and the heading of a row read from the files names the files in its tooltip. A title
+     * whose sources were never counted keeps "In Tabularr". The candidates' Details and the
+     * confirmed match's differences head the column the same way.
+     */
+    public function testTheColumnOfWhatTabularrKnowsNamesWhereItCameFrom(): void
+    {
+        $record = new ProviderRecordFacts('251622', 'Towa no Quon', 2011, 2700.0, 'ja', [], [1 => 6]);
+        $row = new ReviewMatchRow(7, 'thetvdb', 'TVDB', 'Towa no Quon', 'Towa no Quon (2011)', MediaKind::Series, 2011, '', new MatchEvidence(runtimeSeconds: 2940.0), [], [], 'matched', true, [], records: ['thetvdb' => $record], sources: ['sonarr' => 14, 'themoviedb' => 6, 'plex' => 2]);
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $html = $renderer->render('partials/review-matches-comparison.php', ['row' => $row, 'comparison' => $row->comparison()]);
+
+        self::assertStringContainsString('<th scope="col" data-tooltip="Sonarr gave 14 of this title&#039;s details, TMDB 6, and Plex 2. The seasons, the runtime, and the languages come from your files.">In Tabularr (from Sonarr)</th>', $html);
+        self::assertStringContainsString('<tr><th scope="row" data-tooltip="Tabularr reads this from your files.">Runtime</th>', $html);
+        self::assertStringContainsString('<tr><th scope="row">Title</th>', $html, 'A merged value names no source of its own, because the merge counts sources and not the source of each field.');
+
+        $unknown = new ReviewMatchRow(7, 'thetvdb', 'TVDB', 'Towa no Quon', 'Towa no Quon (2011)', MediaKind::Series, 2011, '', new MatchEvidence(), [], [], 'matched', true, [], records: ['thetvdb' => $record]);
+        self::assertStringContainsString('<th scope="col">In Tabularr</th>', $renderer->render('partials/review-matches-comparison.php', ['row' => $unknown, 'comparison' => $unknown->comparison()]));
+
+        $candidates = $renderer->render('partials/provider-match-candidates.php', [
+            'titleId' => 7, 'service' => 'themoviedb', 'titleKind' => 'movie', 'posters' => false, 'candidates' => self::row('review')->candidates, 'from' => 'review', 'empty' => '',
+            'details' => new ReviewMatchDetails('themoviedb', 'TMDB', MediaKind::Movie, new MatchEvidence(), [], [], 'tmdb_id', sources: ['radarr' => 9]),
+        ]);
+        self::assertStringContainsString('>In Tabularr (from Radarr)</th>', $candidates);
+    }
+
+    /**
      * A title that only one provider's record covers is compared with that record alone: the
      * table draws one record column, at the place of a possible match's provider column, and a
      * line under it says which provider Tabularr holds no record from, rather than a column of
@@ -735,6 +768,101 @@ final class ReviewMatchesContentViewTest extends TestCase
         return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
             'review' => ['rows' => [], 'pairs' => [], 'orders' => $orders, 'changes' => [], 'wrong' => [], 'groups' => $groups, 'series' => '', 'total' => count($orders), 'page' => 1, 'pages' => 1, 'error' => ''],
             'query' => $query,
+        ]);
+    }
+
+    /**
+     * Your Matches names itself with its count and lists each decision with its provider, the record
+     * confirmed or that the provider does not hold the title, and when, with Clear Decision, which
+     * draws the page again once it answers. A long or right-to-left name is isolated and breaks
+     * inside the row, and the view offers no Details, because a decision holds no candidates.
+     */
+    public function testYourMatchesListsEachDecisionWithClearDecision(): void
+    {
+        $long = str_repeat('Supercalifragilistic', 15);
+        $rows = [
+            new YourMatchRow(new PersonDecision(2, 'thetvdb', 'series', 'שעת נעילה', '/tv/Neilah', 2022, '', true, '2026-12-03 09:00:00'), 'TVDB', ''),
+            new YourMatchRow(new PersonDecision(1, 'themoviedb', 'movie', $long, '/movies/Long', 1995, '949', false, '2026-12-01 10:00:00', 'Heat'), 'TMDB', '/poster/1'),
+        ];
+
+        $html = $this->renderYours($rows, 2);
+
+        self::assertStringContainsString('<h2 class="pm-view-name">Your Matches <span class="pm-view-count" id="review-matches-total">2</span></h2>', $html);
+        self::assertStringContainsString('Each title listed here has a match you decided on one provider', $html);
+        self::assertStringNotContainsString('Details for every title', $html);
+        self::assertSame(2, substr_count($html, 'data-row-action="clear-decision"'));
+        self::assertStringContainsString('hx-post="/ui/title/2/provider-match/clear" hx-vals="{&quot;service&quot;:&quot;thetvdb&quot;,&quot;from&quot;:&quot;review&quot;,&quot;refill&quot;:&quot;1&quot;}"', $html);
+        self::assertStringContainsString('Not on TVDB', $html);
+        self::assertStringContainsString('You chose that TVDB does not hold this title', $html);
+        self::assertStringContainsString('<bdi>שעת נעילה (2022)</bdi>', $html);
+        self::assertStringContainsString('Matched on TMDB', $html);
+        self::assertStringContainsString('You confirmed', $html);
+        self::assertStringContainsString('949', $html);
+        self::assertStringContainsString('<span class="pm-decision__record"><bdi>Heat</bdi></span>', $html);
+        self::assertStringContainsString('<bdi>' . $long . ' (1995)</bdi>', $html);
+        self::assertLessThan((int) strpos($html, 'Heat</bdi>'), (int) strpos($html, 'שעת נעילה'), 'The newest decision comes first, as the page lists them.');
+        self::assertSame(2, substr_count($html, 'Decided <'));
+    }
+
+    /** With no decision, Your Matches says in a sentence where a decision is made that it lists. */
+    public function testYourMatchesWithNoDecisionSaysWhereOneIsMade(): void
+    {
+        $html = $this->renderYours([], 0);
+
+        self::assertStringContainsString('You have decided no title match yet.', $html);
+        self::assertStringContainsString('A match you confirm, or a Mark as Not on you choose, in the To Decide or Not Found view or in the Metadata Matches dialog of a title is listed here.', $html);
+    }
+
+    /**
+     * Set in Tabularr lists each series whose episode order a person set in Tabularr, newest
+     * first, naming the order and when it was set, with Undo on each row, which hands the series
+     * back to the order Tabularr chooses itself and draws the page again once it answers. A long or
+     * right-to-left name is isolated and breaks inside the row.
+     */
+    public function testSetInTabularrListsEachOrderAPersonSetWithUndo(): void
+    {
+        $long = str_repeat('Supercalifragilistic', 15);
+        $chosen = [
+            ['choice' => new PersonOrderChoice(2, 'themoviedb', 'שעת נעילה', '/tv/Neilah', 2022, EpisodeOrder::Alternate, '62e3', 'Seasons', '2026-12-03 09:00:00'), 'provider' => 'TMDB', 'poster' => ''],
+            ['choice' => new PersonOrderChoice(1, 'themoviedb', $long, '/tv/Long', 1995, EpisodeOrder::Aired, '', '', '2026-12-01 10:00:00'), 'provider' => 'TMDB', 'poster' => '/poster/1'],
+        ];
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'chosen' => $chosen, 'wrong' => [], 'groups' => ['chosen' => 2], 'series' => '', 'total' => 2, 'page' => 1, 'pages' => 1, 'error' => ''],
+            'query' => new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Chosen->value, providers: self::PROVIDERS),
+        ]);
+
+        self::assertStringContainsString('<h2 class="pm-view-name">Set in Tabularr <span class="pm-view-count" id="review-matches-total">2</span></h2>', $html);
+        self::assertStringContainsString('Each series listed here has an episode order that you set in Tabularr', $html);
+        self::assertSame(2, substr_count($html, 'data-row-action="undo-set-in-tabularr"'));
+        self::assertStringContainsString('hx-post="/ui/title/2/episode-orders/undo-use" hx-vals="{&quot;service&quot;:&quot;themoviedb&quot;,&quot;order&quot;:&quot;auto&quot;,&quot;from&quot;:&quot;review&quot;,&quot;refill&quot;:&quot;1&quot;}"', $html);
+        self::assertStringContainsString('<bdi>שעת נעילה (2022)</bdi>', $html);
+        self::assertStringContainsString('<bdi>' . $long . ' (1995)</bdi>', $html);
+        self::assertStringContainsString('You set <span class="pm-way__order"><bdi>TMDB Seasons</bdi></span>', $html);
+        self::assertStringContainsString('You set <span class="pm-way__order"><bdi>TMDB Aired</bdi></span>', $html);
+        self::assertSame(2, substr_count($html, '<span>Set <'));
+        self::assertLessThan((int) strpos($html, $long), (int) strpos($html, 'שעת נעילה'), 'The newest order set comes first, as the page lists them.');
+        self::assertStringNotContainsString('Export Table as CSV', $html, 'The view has no CSV file, as Set in Plex has none.');
+    }
+
+    /** With no order set, Set in Tabularr says in a sentence where an order is set that it lists. */
+    public function testSetInTabularrWithNoOrderSaysWhereOneIsSet(): void
+    {
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'chosen' => [], 'wrong' => [], 'groups' => [], 'series' => '', 'total' => 0, 'page' => 1, 'pages' => 1, 'error' => ''],
+            'query' => new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Chosen->value, providers: self::PROVIDERS),
+        ]);
+
+        self::assertStringContainsString('You have set no episode order in Tabularr.', $html);
+        self::assertStringContainsString('Set in Tabularr on a series of Episode Matching, or on the Order tab of a series, sets the order Tabularr numbers its episodes by, and the series is listed here with its Undo.', $html);
+    }
+
+    /** @param list<YourMatchRow> $rows */
+    private function renderYours(array $rows, int $total): string
+    {
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'yours' => $rows, 'groups' => [], 'series' => '', 'total' => $total, 'page' => 1, 'pages' => 1, 'label' => 'Your Matches', 'kinds' => [], 'error' => ''],
+            'query' => new ReviewMatchesQuery(ReviewMatchesQuery::YOURS, providers: self::PROVIDERS),
         ]);
     }
 

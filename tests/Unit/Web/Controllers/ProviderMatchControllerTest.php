@@ -489,6 +489,25 @@ final class ProviderMatchControllerTest extends TestCase
     }
 
     /**
+     * Clear Decision on Your Matches takes the title off the view, so its answer swaps nothing and
+     * draws the page again in place, while Clear Decision on another view answers in its row.
+     */
+    public function testClearDecisionOnYourMatchesDrawsThePageAgainInPlace(): void
+    {
+        $review = self::createStub(ProviderMatchReview::class);
+        $review->method('clear')->willReturn(Result::successWithString('Decision cleared.', '', LogLevel::Debug));
+
+        $refilled = $this->controller($review)->clear($this->post(['service' => 'thetvdb', 'from' => 'review', 'refill' => '1']));
+        $inRow = $this->controller($review)->clear($this->post(['service' => 'thetvdb', 'from' => 'review']));
+
+        self::assertSame('', $refilled->getBody());
+        self::assertSame(ProviderMatchController::CHANGED_EVENT . ', ' . ProviderMatchesNotifier::REFILL_EVENT, $refilled->getHeaders()['HX-Trigger'] ?? null);
+        self::assertSame('none', $refilled->getHeaders()['HX-Reswap'] ?? null);
+        self::assertStringContainsString('Decision cleared.', $inRow->getBody());
+        self::assertArrayNotHasKey('HX-Reswap', $inRow->getHeaders());
+    }
+
+    /**
      * Hide and Unhide on a view of Metadata Matches take the title off the page, so their answer
      * swaps nothing and asks the tab to draw the same page again in place, where the later rows
      * move up, and tells every open page so the counts follow. A Hide that failed answers with its

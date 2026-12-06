@@ -30,7 +30,7 @@ To see which order a show has, look in two places.
 | An episode is called Episode 5, with no summary | Plex has no episode with that number in the order it uses |
 | An episode has the name and summary of another one | The number exists in both orders and belongs to another episode. Plex shows no warning |
 
-If you use Tabularr with a TMDB connection, *Episode Matching* on {page:ReviewMatches} compares your files with TMDB's orders for every series, and says which order fits each. [Episode orders](/manual/media-table/episode-orders) explains it.
+If you use Tabularr with a TMDB connection, *Episode Matching* on {page:ReviewMatches} compares your files with TMDB's orders for every series, and says how many files of each series every order has at the same episode number. [Episode orders](/manual/media-table/episode-orders) explains it.
 
 ### Find the episodes Plex could not match
 
@@ -161,7 +161,7 @@ Plex recommends in [its announcement](https://forums.plex.tv/t/upcoming-change-t
 3. In Plex, open the library's menu, choose *Manage Library* and then *Edit Library*, and open *Advanced*. Set Episode ordering to "The Movie Database", and save the library.
 4. Find the shows that have an order of their own, because a show's own order wins over its library's. Edit each show in the library, open *Advanced*, and look at Episode ordering. A show that says "TheTVDB (Aired)", "TheTVDB (DVD)", or "TheTVDB (Absolute)" keeps that order after step 3, so set it to "The Movie Database (Aired)" or to Library default, and save the show.
 5. Choose *Manage Library* and then *Refresh All Metadata* in the library's menu. A new library default changes nothing until the library is refreshed, and a scan does not refresh it.
-6. Look for the episodes that Plex could not match, with the filter that [Find the episodes Plex could not match](#find-the-episodes-plex-could-not-match) describes. In Tabularr, the *Episode Matching* views on {page:ReviewMatches} show which order fits the files of each series.
+6. Look for the episodes that Plex could not match, with the filter that [Find the episodes Plex could not match](#find-the-episodes-plex-could-not-match) describes. In Tabularr, the *Episode Matching* views on {page:ReviewMatches} show which order has the most files of each series at the same episode number.
 7. Run [Restore Watch History](/manual/system-tasks/restore-watch-history) as a dry run with the save from step 2. It lists every watched mark that the move changed, and a run that is not a dry run puts them back.
 
 Saving the new order and a scan change nothing, and only *Refresh All Metadata* puts the new order to use. In a library of 22 shows, for example, the refresh changed one show, in which one episode became Episode 22 with no summary. The Unmatched filter listed exactly that episode, and the watched marks stayed where they were.

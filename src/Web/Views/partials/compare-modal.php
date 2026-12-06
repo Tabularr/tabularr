@@ -10,6 +10,7 @@ use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\Diff\CueDiff;
 use App\Web\Presenters\EmptyState;
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\MediaInfoCompare\CompareSource;
 use App\Web\Presenters\MediaInfoCompare\MediaInfoCompare;
 use App\Web\Presenters\ModalChrome;
@@ -109,7 +110,7 @@ $beforeKept = ($compare['before']['is_live'] ?? true) === false && ($compare['be
             <div class="compare-files">
                 <?php foreach ($heads as $head): ?>
                     <?php $side = $head['side']; $part = $head['part']; ?>
-                    <span class="compare-files__side"<?= $part === null ? '' : ' data-compare-part="' . (int) $part . '"' . ($part === $open ? '' : ' hidden') ?>><?= ViewEscape::escape($side['label']) ?><?php if ($side['version'] !== ''): ?> <?= Badge::html($side['version'], small: true) ?><?php endif; ?></span>
+                    <span class="compare-files__side"<?= $part === null ? '' : ' data-compare-part="' . (int) $part . '"' . ($part === $open ? '' : ' hidden') ?>><span class="parts parts--inline"><?= LineParts::htmlOf([ViewEscape::escape($side['label']), $side['version'] === '' ? '' : Badge::html($side['version'], small: true)]) ?></span></span>
                     <span class="compare-files__name"<?= ValueTitle::attribute($side['name']) ?><?= $part === null ? '' : ' data-compare-part="' . (int) $part . '"' . ($part === $open ? '' : ' hidden') ?>><?= ViewEscape::name($side['name']) ?></span>
                     <span class="compare-files__meta"<?= $part === null ? '' : ' data-compare-part="' . (int) $part . '"' . ($part === $open ? '' : ' hidden') ?>><?php foreach ($side['meta'] as $metaPart): ?><span><?= ViewEscape::escape($metaPart) ?></span><?php endforeach; ?></span>
                 <?php endforeach; ?>

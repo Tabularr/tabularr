@@ -137,6 +137,18 @@ export function partsHtml(parts) {
 }
 
 /**
+ * The parts of one line as `partsHtml()` writes them, for parts that are already HTML, such as a
+ * name written by `nameHtml()` or a chip written by `badgeHtml()`, as
+ * `App\Web\Presenters\LineParts::htmlOf()` writes them in PHP.
+ *
+ * @param {Array<string>} htmlParts
+ * @returns {string}
+ */
+export function partsHtmlOf(htmlParts) {
+    return htmlParts.filter((part) => String(part ?? "").trim() !== "").map((part) => `<span>${part}</span>`).join(" ");
+}
+
+/**
  * The name of a field with the group it belongs to, such as "Video Width" or "Audio Track 2
  * Language", as `App\Web\Presenters\FieldName::of()` writes it in PHP. The words of the parts
  * follow one another with a space, and a word that ends one part and starts the next is said

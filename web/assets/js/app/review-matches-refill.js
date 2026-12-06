@@ -16,6 +16,10 @@
  * here for a second Confirm. The tab that decided puts a line saying what happened in place of the
  * card, which names no title, so that line stays. The live update can reach that tab before the
  * answer does, so the card a decision is sent from stays until its answer replaces it.
+ *
+ * A run of Set Episode Order in Plex names the series it set with `redraw`, because a series it set
+ * may still belong to the view it is on, so a view that shows one of them is drawn again in place
+ * and the server says which cards stay.
  */
 
 /** The body event a Hide, a Hide All, or an Unhide that took rows off the page raises. */
@@ -103,6 +107,13 @@ export function dropDecidedCards(event) {
     const titleIds = detail && Array.isArray(detail.titleIds) ? detail.titleIds : [];
     const box = document.getElementById("review-matches");
     if (titleIds.length === 0 || !(box instanceof HTMLElement)) {
+        return;
+    }
+    if (detail.redraw === true) {
+        const htmx = /** @type {{htmx?: HtmxAjax}} */ (/** @type {unknown} */ (window)).htmx;
+        if (htmx && titleIds.some((id) => box.querySelector(`[data-match-title="${Number(id)}"]`) !== null)) {
+            void refillPage(htmx);
+        }
         return;
     }
     for (const id of titleIds) {

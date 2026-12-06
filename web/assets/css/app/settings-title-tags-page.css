@@ -264,8 +264,9 @@ a.ttag-sync-app-when--review:hover {
     border-radius: var(--radius-lg);
 }
 
-.ttag-cell-tag > .badge {
-    margin-left: var(--space-3);
+/* A long tag's chip may narrow inside its line of parts, so its name is cut rather than the row widened. */
+.ttag-cell-parts > * {
+    min-width: 0;
 }
 
 .ttag-cell-links-list {
@@ -579,10 +580,6 @@ a.ttag-sync-app-when--review:hover {
 
     .ttag-list--tags .ttag-cell-tag {
         overflow: hidden;
-    }
-
-    .ttag-list--tags .ttag-cell-tag > .badge {
-        margin-left: 0;
     }
 
     .ttag-list--tags .ttag-tag-open,

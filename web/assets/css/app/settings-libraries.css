@@ -662,11 +662,6 @@
     padding-bottom: 0;
 }
 
-/* The library paths, folded, as the folder each keeps under the new location in columns. */
-.media-location-paths > summary > .badge {
-    margin-left: var(--space-3);
-}
-
 .media-location-paths > .field-help {
     margin: var(--space-2) 0 var(--space-4);
 }

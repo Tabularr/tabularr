@@ -60,6 +60,9 @@ final class FakeWatchHistory implements MediaServerWatchHistory
 
     public bool $forgets = false;
 
+    /** Whether every write fails and changes nothing, as a server that refuses marks does. */
+    public bool $refuses = false;
+
     /** @var array<array-key, list<string>> library ids by account id, every library when an account has none here */
     public array $sees = [];
 
@@ -79,6 +82,14 @@ final class FakeWatchHistory implements MediaServerWatchHistory
     public function add(string $id, string $path, int $season, int $episode, string $name, string $key = '', string $series = '900', string $library = '1'): void
     {
         $this->items[$id] = ['key' => $key === '' ? $id : $key, 'title' => 'Some Show', 'name' => $name, 'season' => $season, 'episode' => $episode, 'paths' => [$path], 'series' => $series, 'library' => $library];
+    }
+
+    /** Shows an item as another episode, by the state key of that episode, as a server does after an order changes. */
+    public function showAs(string $id, string $key): void
+    {
+        if (isset($this->items[$id])) {
+            $this->items[$id]['key'] = $key;
+        }
     }
 
     public function mark(string $accountId, string $key, WatchState $state): void
@@ -170,6 +181,16 @@ final class FakeWatchHistory implements MediaServerWatchHistory
     public function readSeries(Connection $connection, string $baseUrl, WatchAccount $account, array $seriesIds): Result
     {
         $this->reads[] = 'readSeries ' . $account->id;
+
+        return $this->seriesOf($connection, $baseUrl, $account, $seriesIds);
+    }
+
+    /**
+     * @param list<string> $seriesIds
+     * @return Result<list<WatchItem>>
+     */
+    private function seriesOf(Connection $connection, string $baseUrl, WatchAccount $account, array $seriesIds): Result
+    {
         $hidden = $this->hides[$account->id] ?? [];
         $items = array_filter($this->items, fn(array $item): bool => in_array($item['series'], $seriesIds, true) && !in_array($item['series'], [...$hidden, ...$this->gone], true));
 
@@ -184,7 +205,7 @@ final class FakeWatchHistory implements MediaServerWatchHistory
         return array_map(function (WatchAccount $account) use ($connection, $baseUrl, $seriesIds): Result {
             $bySeries = [];
             foreach ($seriesIds as $seriesId) {
-                $read = $this->readSeries($connection, $baseUrl, $account, [$seriesId]);
+                $read = $this->seriesOf($connection, $baseUrl, $account, [$seriesId]);
                 if ($read->isFailure()) {
                     return $read;
                 }
@@ -217,6 +238,9 @@ final class FakeWatchHistory implements MediaServerWatchHistory
         $this->writes[] = $account->name . ' ' . $now->remoteId;
         if ($this->forgets) {
             return Result::success();
+        }
+        if ($this->refuses) {
+            return Result::dependencyFailure('The server refused the mark.');
         }
         if ($this->diesAfterPlays !== null) {
             $this->states[$account->id][$now->stateKey] = new WatchState($this->diesAfterPlays > 0, $this->diesAfterPlays, $this->diesAfterPlays > 0 ? $this->clock : null);

@@ -175,6 +175,21 @@ final class ViewEchoScannerTest extends TestCase
             ViewEchoScanner::UNEXPLAINED,
         ];
 
+        yield 'a line of parts whose every element is escaped' => [
+            '<?= LineParts::htmlOf([Badge::html("Sure"), $ok ? "" : ViewEscape::escape($_GET["q"])]) ?>',
+            ViewEchoScanner::ESCAPED,
+        ];
+
+        yield 'a line of parts is as raw as its rawest element' => [
+            '<?= LineParts::htmlOf([Badge::html("Sure"), $_GET["q"]]) ?>',
+            ViewEchoScanner::UNEXPLAINED,
+        ];
+
+        yield 'a line of parts from a variable is not proved' => [
+            '<?= LineParts::htmlOf($parts) ?>',
+            ViewEchoScanner::UNEXPLAINED,
+        ];
+
         yield 'an accumulator built out of itself and escaped parts' => [
             '<?php $o = "<ul>"; $o .= "<li>" . htmlspecialchars($_GET["q"], ENT_QUOTES, "UTF-8") . "</li>";'
             . ' $o .= "</ul>"; ?><?= $o ?>',

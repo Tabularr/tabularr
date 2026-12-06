@@ -13,7 +13,7 @@ help:
 
 ## When to use it
 
-Reach for it when a series no longer needs the file that [Write .plexmatch Files](/manual/metadata-tasks/write-plexmatch-files) wrote, as after you set an order in Plex that fits, or when you want Plex as it was.
+Reach for it when a series no longer needs the file that [Write .plexmatch Files](/manual/metadata-tasks/write-plexmatch-files) wrote, as after you set an order in Plex that has the files at the same episode numbers, or when you want Plex as it was.
 
 ## What it does
 

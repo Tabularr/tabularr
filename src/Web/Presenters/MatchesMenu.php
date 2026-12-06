@@ -9,8 +9,8 @@ use App\Web\Config\AppDestination;
 /**
  * The Matches list down the left side of every Metadata Matches page, in the sidebar the settings
  * pages use: Overview first, then each area's name over its views, each view with its count, and
- * Hidden as a link at the end. The Titles views end with each provider's Matched view, whose count
- * stays quiet, because a matched title waits for nothing. Below 960 pixels the same list is drawn as two rows of tabs above
+ * Hidden as a link at the end. The Titles views end with each provider's Matched view and Your
+ * Matches, whose counts stay quiet, because a matched or decided title waits for nothing. Below 960 pixels the same list is drawn as two rows of tabs above
  * the page, the areas with what waits in each, then the current area's views.
  *
  * A view's count is colored by its tone while it holds something: the accent for what waits for
@@ -54,6 +54,7 @@ final readonly class MatchesMenu
             $view = ReviewMatchesQuery::MATCHED_PREFIX . $matched['service'];
             $titles[] = self::view('Matched ' . $matched['label'], $matched['count'], MatchesTone::Quiet, $view, $here($view));
         }
+        $titles[] = self::view('Your Matches', $figures->yours, MatchesTone::Quiet, ReviewMatchesQuery::YOURS, $here(ReviewMatchesQuery::YOURS));
         $episodes = [];
         foreach (EpisodeOrderGroup::cases() as $group) {
             $count = $figures->group($group);

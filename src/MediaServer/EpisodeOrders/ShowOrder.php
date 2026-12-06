@@ -39,6 +39,22 @@ final readonly class ShowOrder
     public function __construct(public string $id, public string $name, public string $tmdb = '', public bool $stopped = false) {}
 
     /**
+     * An order as a server names it, with the mark a server puts before the name of an order it no
+     * longer offers taken out and kept as `stopped` instead. Plex signed in to plex.tv names such an
+     * order "Deprecated - TheTVDB (Aired)", and a list or a read Tabularr kept before it took the
+     * mark out still holds that name, so every path that makes an order makes it here and one
+     * order has one name everywhere.
+     */
+    public static function of(string $id, string $name, string $tmdb = '', bool $stopped = false): self
+    {
+        $id = trim($id);
+        $name = trim($name);
+        $own = trim((string) preg_replace('/\ADeprecated\s*[-\x{2013}\x{2014}:]\s*/iu', '', $name));
+
+        return new self($id, $own !== '' ? $own : $id, $tmdb, $stopped || $own !== $name);
+    }
+
+    /**
      * The orders as `mediaserver_titles.remote_episode_orders_json` keeps them, which the Episodes
      * area of Metadata Matches compares with TMDB's orders, or null for none. A scan and a read of the
      * show for the Set Episode Order in Plex dialog both write it, in this one shape.
@@ -65,7 +81,7 @@ final readonly class ShowOrder
         $id = self::LIBRARY_ORDERS[$libraryOrder] ?? $libraryOrder;
         foreach (Json::decodeArrayOrEmpty($listJson ?? '') as $one) {
             if (is_array($one) && ($one['id'] ?? null) === $id && is_string($one['name'] ?? null) && trim($one['name']) !== '') {
-                return trim($one['name']);
+                return self::of($id, $one['name'])->name;
             }
         }
 

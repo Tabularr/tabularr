@@ -119,13 +119,13 @@
     gap: 0 var(--space-6);
 }
 
-/* A row is as tall as its Compare and Use buttons with a little room, so the Order tab shows
-   more orders. */
+/* A row is as tall as its Compare and Set in Tabularr buttons with a little room, so the Order
+   tab shows more orders. */
 .eo-orders td {
     padding-block: var(--space-1);
 }
 
-/* Compare and Use are columns of their own, as narrow as their buttons. */
+/* Compare and Set in Tabularr are columns of their own, as narrow as their buttons. */
 .eo-orders .eo-action {
     width: 1%;
     padding-inline: 2px;
@@ -148,10 +148,12 @@
     gap: var(--space-8);
 }
 
+/* The order picker of Compare Episodes is as wide as its longest sentence up to 540px, so a
+   sentence that ends with how many files are to review stays whole beside the filters. */
 .eo-order {
     flex: none;
     width: auto;
-    max-width: 420px;
+    max-width: 540px;
 }
 
 .eo-choice {
@@ -211,6 +213,12 @@
     white-space: nowrap;
 }
 
+/* The state's chip and the note that says why the row is marked, a line of parts kept on one
+   line, so the row keeps the height of the rows that have no note. */
+.eo-state {
+    flex-wrap: nowrap;
+}
+
 /* On a stacked row the episode takes the room its line has left. */
 @container data-table-stack (width < 720px) {
     .eo-compare > tbody > tr > .eo-episode {
@@ -246,6 +254,13 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-6);
+}
+
+/* The provider's episode shrinks beside Change and breaks a word with no spaces, so a long name
+   wraps inside its column instead of widening it and pushing the columns after it out of view. */
+.eo-sure-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .eo-date {

@@ -9,6 +9,7 @@ use App\Web\Presenters\Badge;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\HeldLibrariesLink;
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\MediaLocationReviewPresenter;
 use App\Web\Presenters\NoBreakText;
 use App\Web\Presenters\ValueTitle;
@@ -133,7 +134,7 @@ $hasChecks = $preview->sampled > 0 || $preview->hazards !== [] || $preview->disa
 
     <?php if ($review['libraryPaths'] !== []): ?>
         <details class="reference-disclosure media-location-paths">
-            <summary>Library Paths <?= Badge::html(CountFormatter::format(count($review['libraryPaths'])), small: true) ?></summary>
+            <summary><span class="parts parts--inline"><?= LineParts::htmlOf(['Library Paths', Badge::html(CountFormatter::format(count($review['libraryPaths'])), small: true)]) ?></span></summary>
             <p class="field-help"><?= ViewEscape::escape(sprintf('Each library path keeps its folder under %s.', $move->newPrefix)) ?></p>
             <ul class="media-location-path-names">
                 <?php foreach ($review['libraryPaths'] as $libraryPath): ?>
