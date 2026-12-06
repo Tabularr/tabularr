@@ -57,7 +57,7 @@ class CreateSupportExportSystemTask implements ExecutableTask
         $result = $this->supportExportService->createExport();
         $this->resultHandler->log($result, __METHOD__);
         if ($result->isFailure()) {
-            $reporter->emit('failed', 100, 'Support export failed: ' . ReaderMessage::of($result), null, 'error');
+            $reporter->emit('failed', 100, FailedRunLine::of('The support export', 'it wrote no new file', 'Export Support Database', $result), null, 'error');
             return Result::runtimeFailure(ReaderMessage::of($result))->withCause($result)->withCategory(LogCategory::forClass(self::class));
         }
 

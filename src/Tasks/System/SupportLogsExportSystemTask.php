@@ -40,7 +40,7 @@ final readonly class SupportLogsExportSystemTask implements ExecutableTask
         $reporter->emit('running', 20, 'Collecting recent support logs.', null, 'info');
         $result = $this->exportService->createExport();
         if ($result->isFailure()) {
-            $reporter->emit('failed', 100, 'Support log export failed: ' . ReaderMessage::of($result), null, 'error');
+            $reporter->emit('failed', 100, FailedRunLine::of('The support log export', 'it wrote no new file', 'Export Support Logs', $result), null, 'error');
             return Result::runtimeFailure(ReaderMessage::of($result))->withCause($result)->withCategory(LogCategory::forClass(self::class));
         }
 
