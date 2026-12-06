@@ -103,7 +103,7 @@ Looking for every stored key in every text value of the copy makes an export tak
 
 ### A half export is a failure
 
-If anything goes wrong, the task fails rather than leave a file that may still hold something it should have taken out.
+If anything goes wrong, the task fails rather than leave a file that may still hold something it should have taken out. The Support section of the Logs page then says what failed in a sentence, such as a full disk or a folder Tabularr could not use, and the run's Run Info on the Task Dashboard names the folder and gives the reason the system reported.
 
 ## Examples
 

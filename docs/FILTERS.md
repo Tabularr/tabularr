@@ -455,8 +455,10 @@ folder that moves keeps its rules, because the move rewrites the folder's path i
 builder lists the folders of every library under the library's name, as `library_folders` in the
 lookup data, and reads typed text as a folder's path. A file's Library Folder is the deepest live
 folder whose path holds the file, compared without regard to case, which
-`LibraryOfPathSql::libraryFolderIdOf()` works out from the file path, so it is the folder of the
-library `libraryIdOf()` gives the file, and `media_files` holds no column for it. The ID is text, so
+`LibraryOfPathSql::libraryFolderIdOf()` works out from the file path. The comparison takes the
+folder's characters as they are, as `LibraryPathAffinitySql::pathLiesIn()` decides it for a file's
+library and for a purge, so an `_` or a `%` in a folder's name is never a wildcard. The folder is
+therefore one of the library `libraryIdOf()` gives the file, and `media_files` holds no column for it. The ID is text, so
 it compares with the stored values, and a removed folder's ID matches no file and shows as Removed
 Folder, as a removed library does. The column shows the folder's path through
 `libraryFolderPathOf()`, follows `ui.path_display` as the other path columns do, and sorts by the
