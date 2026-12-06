@@ -119,12 +119,6 @@ final readonly class EpisodeOrderReviewRow
         ], static fn(string $fact): bool => $fact !== ''));
     }
 
-    /** The tag of the TMDB order Tabularr numbers the series by, which names where it came from, such as "Used in Tabularr (from Sonarr)". */
-    public function usedTag(): string
-    {
-        return 'Used in Tabularr' . ($this->orderSource === '' ? '' : ' (' . $this->orderSource . ')');
-    }
-
     /**
      * The line that says why the fetch failed, or why some of TMDB's orders could not be fetched,
      * or ''. What Plex cannot do with the best order is said by the ways out.

@@ -221,8 +221,8 @@ final class EpisodeOrderReviewRowTest extends TestCase
         // The facts leave out what the table shows: the order Plex shows, the order Tabularr uses, and who manages the files.
         $row = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', EpisodeOrderGroup::Switch, [1 => 3], $lines, "Plex: the library's default, The Movie Database (Aired)", '', '', false, true, managedBy: 'Sonarr', orderSource: 'from Sonarr');
         self::assertSame(['Ended', '1 season, 3 episodes'], $row->facts());
-        self::assertSame('Used in Tabularr (from Sonarr)', $row->usedTag(), 'The tag of the order Tabularr uses says where it came from.');
-        self::assertSame('Used in Tabularr', self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines)->usedTag(), 'An order whose source is not known is tagged alone.');
+        self::assertSame('from Sonarr', $row->orderSource, 'The tag of the order Tabularr uses says where it came from.');
+        self::assertSame('', self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines)->orderSource, 'An order whose source is not known is tagged alone.');
     }
 
     /**

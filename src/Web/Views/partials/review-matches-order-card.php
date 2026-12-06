@@ -112,7 +112,7 @@ $placed = $seasonDoneIndex !== null || ($doneAt !== 'menu' && ($wayUndo || $wayU
         </div>
     <?php endif; ?>
     <?php
-    $seasonUsedTag = $row->usedTag();
+    $seasonUsedSource = $row->orderSource;
     $seasonTitleId = $row->titleId;
     $seasonOrderMenus = true;
     $seasonDoneAttrs = $seasonDoneIndex === null ? '' : $doneAttrs;

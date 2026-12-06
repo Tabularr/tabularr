@@ -29,19 +29,21 @@ use App\Web\Presenters\ViewEscape;
  * Two columns after the names say how many files each order holds at their own numbers and
  * whether Plex offers it, so a person sees why the best one wins, and which order Plex shows the
  * series in now. The row of the TMDB order Tabularr numbers the series by is in bold and tagged
- * with `$seasonUsedTag`, such as "Used in Tabularr (from Sonarr)", while its Fits Best tag keeps
+ * Used in Tabularr with `$seasonUsedSource` in parentheses, such as "Used in Tabularr (from
+ * Sonarr)", where the source, which can hold a connection's own name, is isolated from the words
+ * around it, while its Fits Best tag keeps
  * the normal weight. The card's table draws no marks above it, because its columns and the blue
  * cells say what they would.
  *
  * @var array{seasons: list<int>, rows: list<array{label: string, keys: list<string>, best: bool, cells: list<int>, wish?: string, fit?: string, fits?: bool, inPlex?: string, plexNow?: string, tvdb?: bool, inUse?: bool, used?: bool, service?: string, value?: string}>} $seasonTable
- * @var string $seasonUsedTag The tag of the row of the order Tabularr uses, such as "Used in Tabularr (your choice)".
+ * @var string $seasonUsedSource Where the order Tabularr uses came from, such as "from Sonarr" or "your choice", or '' when it is not known.
  * @var int $seasonTitleId The series the orders belong to, which a row that names an order opens the dialog for.
  * @var bool $seasonOrderMenus Whether each order's name opens its menu and the two order columns show.
  * @var int|null $seasonDoneIndex The row whose menu's Use in Tabularr the person pressed, or null.
  * @var string $seasonDoneAttrs The attributes that show what Use or its Undo did as a toast beside that row's name, or ''.
  * @var string $seasonUndoVals What the Undo in that row's menu posts, in place of its Use in Tabularr, or '' for none.
  */
-$seasonUsedTag ??= 'Used in Tabularr';
+$seasonUsedSource ??= '';
 $seasonTitleId ??= 0;
 $seasonOrderMenus ??= false;
 $seasonDoneIndex ??= null;
@@ -88,7 +90,7 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                         <?php else: ?>
                             <span class="pm-seasons__label"><?= ViewEscape::escape($line['label']) ?></span>
                         <?php endif; ?>
-                        <?php if ($line['best']): ?> <small>Fits Best</small><?php endif; ?><?php if ($menus && ($line['used'] ?? false)): ?> <small class="pm-seasons__used"><?= ViewEscape::escape($seasonUsedTag) ?></small><?php endif; ?> <small class="pm-seasons__tag" data-season-tag></small>
+                        <?php if ($line['best']): ?> <small>Fits Best</small><?php endif; ?><?php if ($menus && ($line['used'] ?? false)): ?> <small class="pm-seasons__used">Used in Tabularr<?php if ($seasonUsedSource !== ''): ?> (<?= ViewEscape::name($seasonUsedSource) ?>)<?php endif; ?></small><?php endif; ?> <small class="pm-seasons__tag" data-season-tag></small>
                     </th>
                     <?php if ($menus): ?>
                         <td class="pm-seasons__fit<?= ($line['fits'] ?? false) ? ' is-all' : '' ?>"><?= ViewEscape::escape($line['fit'] ?? '') ?></td>

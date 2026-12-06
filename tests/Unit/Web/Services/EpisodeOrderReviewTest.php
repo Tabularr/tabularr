@@ -625,7 +625,6 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertSame(['', EpisodeOrderLine::PLEX_LIBRARY, ''], array_map(static fn(EpisodeOrderLine $line): string => $line->inPlexNow, $row()->lines));
         self::assertSame("Plex: the library's default, The Movie Database (Aired)", $row()->serverOrder);
         self::assertSame('from the media manager', $row()->orderSource, 'No media manager names the files here, so its name is not known.');
-        self::assertSame('Used in Tabularr (from the media manager)', $row()->usedTag());
 
         $this->exec("UPDATE mediaserver_titles SET remote_episode_order = 'tmdbGroup-g1', episode_order_group = 'g1'");
         $this->exec("UPDATE metadataprovider_titles SET episode_order_source = 'user' WHERE service = 'themoviedb'");
