@@ -3860,9 +3860,89 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         $stats = $this->syncIncremental($api);
 
         self::assertSame([0, 0], [$stats->getPagesFailed(), $stats->getListingsMoved()]);
-        self::assertSame(['SortName'], array_values(array_unique($orders)), 'Jellyfin is asked to sort by sort name, and not by Id, which it ignores');
+        self::assertSame([JellyfinFamilyApiClient::WALK_ORDER], array_values(array_unique($orders)), 'Jellyfin is asked to sort by sort name, and not by Id, which it ignores');
         self::assertSame(700, $this->intScalar('SELECT walked_entry_total FROM mediaserver_libraries WHERE connection_id = 1'), 'The walk saw every item once and records the count.');
         self::assertSame(1, $this->intScalar("SELECT COUNT(*) FROM mediaserver_files WHERE remote_id = 'jf-1'"));
+    }
+
+    /**
+     * A Jellyfin library of 3,000 items that share one sort name, more than a page of 8 MB holds at
+     * 4,000 bytes an item, is read in full and counted, because Jellyfin is asked to sort them by
+     * name and date added as well, and the walk checks its pages by all three. Only the items
+     * that share all three come back in another order on each page, as the lab measured on
+     * guest 1008 with 6,998 tracks of one sort name that a walk by sort name alone left partial.
+     */
+    public function testAJellyfinWalkReadsARunOfOneSortNameLongerThanAPageHolds(): void
+    {
+        $listing = [];
+        for ($n = 0; $n < 3000; $n++) {
+            $listing[] = ['SortName' => 'tied', 'Name' => sprintf('Track %04d', $n)] + $this->movieItem('tie-' . $n, '/elsewhere/t' . $n . '/movie.mkv');
+        }
+        $listing[] = ['SortName' => 'tied', 'Name' => 'Track 0042'] + $this->movieItem('jf-1', '/media/Movies/Movie/movie.mkv');
+        $orders = [];
+        $api = $this->apiServingSortedPages($listing, $orders, static fn(array $item, string $sortBy): array => [
+            $item['SortName'],
+            $item['Name'],
+            str_contains($sortBy, 'DateCreated') ? $item['DateCreated'] : '',
+        ]);
+        $stats = $this->syncIncremental($api);
+
+        self::assertSame([0, 0], [$stats->getPagesFailed(), $stats->getListingsMoved()]);
+        self::assertSame([JellyfinFamilyApiClient::WALK_ORDER], array_values(array_unique($orders)));
+        self::assertSame('SortName,Name,DateCreated', JellyfinFamilyApiClient::WALK_ORDER);
+        self::assertSame(3001, $this->intScalar('SELECT walked_entry_total FROM mediaserver_libraries WHERE connection_id = 1'), 'The walk saw every item once and records the count.');
+        self::assertSame(1, $this->intScalar("SELECT COUNT(*) FROM mediaserver_files WHERE remote_id = 'jf-1'"));
+    }
+
+    /**
+     * An Emby library of 3,000 items that share one sort name and one name is read in full, because
+     * Emby sorts by the item id after the sort name, so no two items tie and the walk never grows
+     * a page past what 8 MB holds.
+     */
+    public function testAnEmbyWalkReadsARunOfOneSortNameLongerThanAPageHolds(): void
+    {
+        $listing = [];
+        for ($n = 0; $n < 3000; $n++) {
+            $listing[] = ['SortName' => 'tied'] + $this->embyMovieItem(sprintf('%d', 500000 + $n), '/elsewhere/t' . $n . '/movie.mkv');
+        }
+        $listing[] = ['SortName' => 'tied'] + $this->embyMovieItem('218242', '/media/Movies/Movie/movie.mkv');
+        $orders = [];
+        $api = $this->apiServingSortedPages($listing, $orders, static fn(array $item, string $sortBy): array => [$item['SortName'], $item['Id']]);
+        $stats = $this->syncConnection($this->service($api, $this->embyConnection()), $this->embyConnection(), null, false, false, null, false);
+
+        self::assertSame([0, 0], [$stats->getPagesFailed(), $stats->getListingsMoved()]);
+        self::assertSame([JellyfinFamilyApiClient::WALK_ORDER_EMBY], array_values(array_unique($orders)));
+        self::assertSame(3001, $this->intScalar('SELECT MAX(walked_entry_total) FROM mediaserver_libraries'));
+        self::assertSame(1, $this->intScalar("SELECT COUNT(*) FROM mediaserver_files WHERE remote_id = '218242'"));
+    }
+
+    /**
+     * A server that sorts the listing by the key `$sortKey` gives an item for the order asked, and
+     * returns the items that share it in another order on each page, as Jellyfin 10.11 does. Each
+     * page says it read 4,000 bytes an item, so a page of more than about 2,000 items passes 8 MB.
+     *
+     * @param list<array<string, mixed>> $listing
+     * @param list<string|null> $orders the orders the walk asked for
+     * @param callable(array<string, mixed>, string): list<mixed> $sortKey
+     */
+    private function apiServingSortedPages(array $listing, array &$orders, callable $sortKey): JellyfinFamilyApiClient&MockObject
+    {
+        $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getLibraries')->willReturn($this->librariesPayload());
+        $api->method('probeLibraryTotal')->willReturn(Result::successWithArray(['total' => count($listing), 'server_time' => 1786009999]));
+        $api->method('getItems')->willReturnCallback(
+            static function (string $b, string $t, string $p, array $types, int $start, int $limit, bool $music = false, ?string $bound = null, ?string $user = null, array $artists = [], bool $counts = true, ?string $sortBy = null) use ($listing, &$orders, $sortKey): Result {
+                $orders[] = $sortBy;
+                $sorted = $listing;
+                usort($sorted, static fn(array $x, array $y): int => ($sortKey($x, (string) $sortBy) <=> $sortKey($y, (string) $sortBy))
+                    ?: strcmp(md5(Cast::toString($x['Id']) . ($start + $limit)), md5(Cast::toString($y['Id']) . ($start + $limit))));
+                $items = array_slice($sorted, $start, $limit);
+
+                return Result::successWithArray(['items' => $items, 'total' => count($listing), 'bytes' => 4000 * count($items)]);
+            },
+        );
+
+        return $api;
     }
 
     /** A listing that moves in both walks of one library counts as one failed page. */

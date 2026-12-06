@@ -69,7 +69,7 @@ final class JellyfinSyncCoverageTest extends RecordedSyncDatabaseTest
         $stats = $sync->syncAll(MediaServerService::from('jellyfin'));
 
         self::assertSame([2, Cast::toString($this->movies[1]['Name'])], [$stats['jellyfin']->getTitles(), $this->db->querySingle('SELECT title FROM mediaserver_titles WHERE media_title_id = 2')]);
-        self::assertSame([['ParentId' => $this->libraryId, 'IncludeItemTypes' => 'Movie', 'StartIndex' => '0', 'Limit' => '500', 'SortBy' => 'SortName', 'SortOrder' => 'Ascending']], $this->itemQueries());
+        self::assertSame([['ParentId' => $this->libraryId, 'IncludeItemTypes' => 'Movie', 'StartIndex' => '0', 'Limit' => '500', 'SortBy' => 'SortName,Name,DateCreated', 'SortOrder' => 'Ascending']], $this->itemQueries());
     }
 
     /** A clean empty response permits a title-scoped sweep and preserves the neighbor. */

@@ -10,6 +10,7 @@ use App\Core\Utils\Cast;
 use App\Library\Exclusions\ScanExclusionPolicy;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
 use App\Library\Extensions\FileTypeName;
+use App\Library\Files\LibraryOfPathSql;
 use App\MediaTable\Fields\CalculatedFieldCatalog;
 use App\MediaTable\Fields\FieldComparisonCatalog;
 use App\MediaTable\Fields\FieldComparisonRuleValidator;
@@ -722,6 +723,15 @@ class FilterConditionBuilder
             }
         }
 
+        // A page of known files names the folder of each of its files, which costs less than
+        // listing every file of the folders it asks about.
+        if ($source === 'file' && $field === 'library_folder' && !$onePage) {
+            $byFolderRange = self::buildLibraryFolderCondition($alias, $operator, FilterValueParser::normalizeValuesForField($values, $fieldMeta, false), $alloc);
+            if ($byFolderRange !== null) {
+                return $byFolderRange;
+            }
+        }
+
         if ($source === 'file' && $field === 'file_type' && $operator === 'eq') {
             $byExtension = self::buildFileTypeIsCondition($alias, $values, $fieldMeta, $alloc);
             if ($byExtension !== null) {
@@ -780,6 +790,38 @@ class FilterConditionBuilder
             "{$alias}.file_extension COLLATE NOCASE IN (" . implode(', ', $placeholders) . ')',
             $bindings,
         );
+    }
+
+    /**
+     * A Library Folder rule through ranges of the folders' paths, which an index seeks, rather
+     * than through the folder each file's path names, which reads every file of the library on every
+     * request: on a library of about a million files the count took about 13 to 17 seconds, and an
+     * empty Media Table with the rule about a minute, against 1 to 240 ms. Each form answers what
+     * {@see LibraryOfPathSql::libraryFolderIdOf()} answers. Null for an operator it has no form for,
+     * which leaves the plain comparison.
+     *
+     * @param string[] $values
+     */
+    private static function buildLibraryFolderCondition(string $alias, string $operator, array $values, SqlPlaceholderAllocator $alloc): ?SqlFragment
+    {
+        if ($operator === 'is_null' || $operator === 'is_not_null') {
+            $none = LibraryOfPathSql::rowLiesInNoFolder($alias);
+
+            return SqlFragment::raw($operator === 'is_null' ? $none : 'NOT ' . $none);
+        }
+        if (($operator !== 'eq' && $operator !== 'neq') || $values === []) {
+            return null;
+        }
+        $names = [];
+        $bindings = [];
+        foreach (array_values($values) as $value) {
+            $name = $alloc->next();
+            $names[] = $name;
+            $bindings[$name] = [$value, SQLITE3_TEXT];
+        }
+        $inFolders = LibraryOfPathSql::rowLiesInFolders($alias, '(' . implode(', ', $names) . ')');
+
+        return new SqlFragment($operator === 'eq' ? $inFolders : 'NOT ' . $inFolders, $bindings);
     }
 
     /**

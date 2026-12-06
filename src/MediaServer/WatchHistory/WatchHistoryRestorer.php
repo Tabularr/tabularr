@@ -56,16 +56,19 @@ final class WatchHistoryRestorer
      * @param null|callable(WatchRestoreLine): void $each Called with every mark that is not already so.
      * @param null|callable(): bool $stop Whether the run was canceled, asked between batches.
      * @param null|callable(string, int, int): void $progress Called with the account and how many of its marks are done, of how many.
+     * @param RunWatchAccounts|null $listed The accounts as the run listed them. An account whose marks fail is looked for in a new listing,
+     *        so one that left the server during the run is told as gone.
      * @return Result<WatchRestoreReport>
      */
-    public function restore(WatchHistorySave $save, Connection $connection, WatchRestoreRequest $request, ?callable $each = null, ?callable $stop = null, ?callable $progress = null): Result
+    public function restore(WatchHistorySave $save, Connection $connection, WatchRestoreRequest $request, ?callable $each = null, ?callable $stop = null, ?callable $progress = null, ?RunWatchAccounts $listed = null): Result
     {
         $history = $this->histories->forType($connection->type);
         $baseUrl = $this->connections->buildConnectionBaseUrl($connection);
         if ($history === null || $connection->type !== $save->service || $baseUrl === '' || !$connection->hasUsableApiKey()) {
             return Result::invalidArgumentFailure($connection->name . ' cannot take this watch history.')->withCategory(LogCategory::forClass(self::class));
         }
-        $accounts = $history->accounts($connection, $baseUrl)->log($this->resultHandler, __METHOD__);
+        $listed ??= new RunWatchAccounts();
+        $accounts = $listed->of($history, $connection, $baseUrl)->log($this->resultHandler, __METHOD__);
         if ($accounts->isFailure()) {
             return $accounts;
         }
@@ -123,7 +126,11 @@ final class WatchHistoryRestorer
             $report->begin($account->id, $account->name);
             $done = $this->restoreAccount($run, $account, $marks->getValue()['asked'], $marks->getValue()['others'], $stop, $progress)->log($this->resultHandler, __METHOD__);
             if ($done->isFailure()) {
-                $report->addUnread(new UnreadWatchAccount($name, ReaderMessage::of($done), $account->id, true));
+                // The run's list may be older than the failure, so an account that left the server since is told as gone.
+                $now = $listed->again($history, $connection, $baseUrl)->log($this->resultHandler, __METHOD__);
+                $report->addUnread($now->isSuccess() && $now->getValue()->find($id) === null
+                    ? $this->whyUnread($id, $name, $now->getValue())
+                    : new UnreadWatchAccount($name, ReaderMessage::of($done), $account->id, true));
             }
             if ($stop !== null && $stop()) {
                 break;

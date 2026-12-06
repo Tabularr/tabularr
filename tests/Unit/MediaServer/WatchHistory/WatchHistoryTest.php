@@ -6,6 +6,7 @@ namespace Tests\Unit\MediaServer\WatchHistory;
 
 use App\Config\AppDataRoot;
 use App\Core\Files\PrivateDataFile;
+use App\MediaServer\WatchHistory\RunWatchAccounts;
 use App\MediaServer\WatchHistory\UnreadWatchAccount;
 use App\MediaServer\WatchHistory\WatchHistoryRestorer;
 use App\MediaServer\WatchHistory\WatchHistorySave;
@@ -721,6 +722,30 @@ final class WatchHistoryTest extends WatchHistoryDatabaseTest
         $this->server->silent = [];
         $this->restore($save, new WatchRestoreRequest(exact: true));
         self::assertSame([], $this->server->writes, 'What was not read is not taken for what was not watched.');
+    }
+
+    /**
+     * A run that saves and restores with the accounts it listed once asks the server for them once,
+     * and an account that left the server after that listing, whose reads then fail, is named as
+     * gone rather than as an account that failed, because the failure has the restore list the
+     * accounts again.
+     */
+    public function testARunListsTheAccountsOnceAndStillNoticesAnAccountThatLeft(): void
+    {
+        $this->server->mark('1', '5101', new WatchState(true, 1));
+        $this->server->mark('2', '5101', new WatchState(true, 1));
+        $listed = new RunWatchAccounts();
+        $save = $this->saver()->save($this->connection(), 'test', listed: $listed)->getValue();
+        $this->server->states = [];
+        $this->server->reads = [];
+        unset($this->server->names['2']);
+        $this->server->silent = ['2'];
+
+        $restored = $this->restorer()->restore($save, $this->connection(), new WatchRestoreRequest(), null, null, null, $listed);
+
+        self::assertTrue($restored->isSuccess());
+        self::assertSame(['Sam The server no longer has this account.'], array_map(static fn(UnreadWatchAccount $account): string => $account->name . ' ' . $account->reason, $restored->getValue()->unread()));
+        self::assertSame(1, count(array_keys($this->server->reads, 'accounts', true)), 'The restore lists the accounts again only when the marks of Sam fail.');
     }
 
     public function testAnAccountWhosePersonCannotBeCheckedTakesNoneOfTheSavedPersonsMarks(): void

@@ -49,8 +49,9 @@ final class LibraryPathAffinitySql
     }
 
     /**
-     * Whether `$pathExpression` is the library path `lp.path` or lies under it, with ASCII letters
-     * compared without regard to case, as a parenthesized condition.
+     * Whether `$pathExpression` is the library path `$folderPath`, `lp.path` unless another is
+     * named, or lies under it, with ASCII letters compared without regard to case, as a
+     * parenthesized condition.
      *
      * The path is compared with the folder's own characters rather than by `LIKE`, because `LIKE`
      * reads an `_` or a `%` in the folder's name as a wildcard, so a library folder named
@@ -59,10 +60,10 @@ final class LibraryPathAffinitySql
      * comparison is the folder followed by a slash at the start of the path, so `/media/movies2`
      * never lies under `/media/movies`.
      */
-    public static function pathLiesIn(string $pathExpression): string
+    public static function pathLiesIn(string $pathExpression, string $folderPath = 'lp.path'): string
     {
-        return "( {$pathExpression} = lp.path COLLATE NOCASE
-                 OR substr({$pathExpression}, 1, length(rtrim(lp.path, '/')) + 1) = rtrim(lp.path, '/') || '/' COLLATE NOCASE )";
+        return "( {$pathExpression} = {$folderPath} COLLATE NOCASE
+                 OR substr({$pathExpression}, 1, length(rtrim({$folderPath}, '/')) + 1) = rtrim({$folderPath}, '/') || '/' COLLATE NOCASE )";
     }
 
     /**

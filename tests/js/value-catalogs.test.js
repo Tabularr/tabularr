@@ -195,6 +195,29 @@ describe("libraryGroups", () => {
         expect(codes(groups)).toEqual([["Templates", ["1GB|", "Movies|"]]]);
     });
 
+    // The Library Folder field: every folder by its path, with its library's name beside it.
+    it("lists each library folder by its path with its library's name beside it, in the host's order", () => {
+        const library = {items: [
+            {value: "4", label: "/media/movies", detail: "Movies"},
+            {value: "5", label: "/media/movies-hq", detail: "Movies"},
+            {value: "9", label: "/media/kids", detail: "Kids Shows"},
+        ]};
+        expect(codes(libraryGroups(null, library, [], "", false, undefined, true))).toEqual([
+            ["", ["/media/movies|Movies", "/media/movies-hq|Movies", "/media/kids|Kids Shows"]],
+        ]);
+    });
+
+    it("finds a library folder by its path or by its library's name, never by its id", () => {
+        const library = {items: [
+            {value: "4", label: "/media/movies", detail: "Movies"},
+            {value: "9", label: "/media/kids", detail: "Kids Shows"},
+        ]};
+        expect(values(libraryGroups(null, library, [], "kids sh", false, undefined, true))).toEqual([["", ["9"]]]);
+        expect(values(libraryGroups(null, library, [], "/media/mov", false, undefined, true))).toEqual([["", ["4"]]]);
+        expect(values(libraryGroups(null, library, [], "4", false, undefined, true))).toEqual([]);
+        expect(values(libraryGroups(null, library, ["4"], "", false, undefined, true))).toEqual([["", ["9"]]]);
+    });
+
     it("leaves out chosen values and finds the rest by name, alias or value", () => {
         const library = {items: [{value: "EN"}, {value: "DE"}]};
         expect(values(libraryGroups(LANGUAGES, library, ["en"], "", false))).toEqual([["", ["DE"]]]);

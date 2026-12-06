@@ -18,6 +18,7 @@ use App\MediaServer\Sync\MediaServerSync;
 use App\MediaServer\Sync\MediaServerSyncRequest;
 use App\MediaServer\WatchHistory\PutBack\WatchPutBackLedger;
 use App\MediaServer\WatchHistory\PutBack\WatchPutBackService;
+use App\MediaServer\WatchHistory\RunWatchAccounts;
 use App\MediaServer\WatchHistory\UnreadWatchAccount;
 use App\MediaServer\WatchHistory\WatchHistoryRestorer;
 use App\MediaServer\WatchHistory\WatchHistorySave;
@@ -108,13 +109,15 @@ final class EpisodeOrderRunner
 
         $save = null;
         $ledger = null;
+        // The run lists the server's accounts once, for the save, each read again, and the put-back.
+        $accounts = new RunWatchAccounts();
         // Only the series whose change can move watch marks are saved, and the rest are set without a save.
         // A pin keeps the order a series follows, so it moves no episode in a library of one, and
         // only the refresh of a second library can move marks there.
         $saving = array_values(array_filter($todo, static fn(PendingOrder $pending): bool => $request->preserves($pending->target->titleId)
             && ($request->wishes[$pending->target->titleId]->kind !== OrderWishKind::Pin || count($pending->shows) > 1)));
         if (!$request->dryRun && $saving !== []) {
-            $saved = $this->save($connection, $saving, $say, $stop)->log($this->resultHandler, __METHOD__);
+            $saved = $this->save($connection, $saving, $say, $stop, $accounts)->log($this->resultHandler, __METHOD__);
             if ($saved->isFailure()) {
                 return Result::dependencyFailure('The watch history was not saved, so no order was set. ' . ReaderMessage::of($saved))->withCategory(LogCategory::forClass(self::class))->withCause($saved);
             }
@@ -122,7 +125,7 @@ final class EpisodeOrderRunner
             $report->save = $save->name;
             $report->unsaved = array_map(static fn(UnreadWatchAccount $account): string => $account->name, $save->unread);
             if ($request->putBack) {
-                $kept = $this->keep($connection, $saving, $save)->log($this->resultHandler, __METHOD__);
+                $kept = $this->keep($connection, $saving, $save, $accounts)->log($this->resultHandler, __METHOD__);
                 if ($kept->isFailure()) {
                     return Result::dependencyFailure('No order was set. ' . ReaderMessage::of($kept))->withCategory(LogCategory::forClass(self::class))->withCause($kept);
                 }
@@ -142,7 +145,7 @@ final class EpisodeOrderRunner
             $say('Setting ' . $pending->target->name . ' to ' . $pending->shows[0]->orderText($pending->orderId) . '.', $percent);
             $saved = in_array($pending, $saving, true);
             // Every series before this one, saved or not, is time in which its marks can change.
-            $this->change($server, $pending, $request, $rowId->getValue(), $saved ? $save : null, $saved ? $ledger : null, $report, $say, $stop, $percent, count($todo) > 1);
+            $this->change($server, $pending, $request, $rowId->getValue(), $saved ? $save : null, $saved ? $ledger : null, $report, $say, $stop, $percent, count($todo) > 1, $accounts);
         }
         $report->owed = $report->owed || array_any($report->outcomes, static fn(OrderOutcome $outcome): bool => !$outcome->settled);
         $report->owed ? $ledger?->release() : $ledger?->finish();
@@ -154,7 +157,7 @@ final class EpisodeOrderRunner
      * @param non-empty-list<PendingOrder> $todo
      * @return Result<WatchPutBackLedger>
      */
-    private function keep(Connection $connection, array $todo, WatchHistorySave $save): Result
+    private function keep(Connection $connection, array $todo, WatchHistorySave $save, RunWatchAccounts $accounts): Result
     {
         $paths = [];
         foreach ($todo as $pending) {
@@ -165,7 +168,7 @@ final class EpisodeOrderRunner
             $paths = [...$paths, ...$of->getValue()];
         }
 
-        return $this->putBack->keep(array_values(array_unique($paths)), $connection, $save);
+        return $this->putBack->keep(array_values(array_unique($paths)), $connection, $save, $accounts);
     }
 
     /**
@@ -209,7 +212,7 @@ final class EpisodeOrderRunner
      * @param callable(): bool $stop
      * @return Result<WatchHistorySave>
      */
-    private function save(Connection $connection, array $todo, callable $say, callable $stop): Result
+    private function save(Connection $connection, array $todo, callable $say, callable $stop, RunWatchAccounts $accounts): Result
     {
         $series = [];
         foreach ($todo as $pending) {
@@ -226,6 +229,7 @@ final class EpisodeOrderRunner
             static fn(string $account, int $done, int $of) => $say('Saving the watch history of ' . $account . '.', 20 + (int) floor(5 * $done / max(1, $of))),
             $stop,
             whole: true,
+            listed: $accounts,
         );
     }
 
@@ -255,10 +259,10 @@ final class EpisodeOrderRunner
      * @param callable(): bool $stop
      * @param bool $again Whether the marks are read again first, because other series came before this one.
      */
-    private function change(OrderServer $server, PendingOrder $pending, OrderRequest $request, int $connectionId, ?WatchHistorySave $save, ?WatchPutBackLedger $ledger, OrderRunReport $report, callable $say, callable $stop, int $percent, bool $again): void
+    private function change(OrderServer $server, PendingOrder $pending, OrderRequest $request, int $connectionId, ?WatchHistorySave $save, ?WatchPutBackLedger $ledger, OrderRunReport $report, callable $say, callable $stop, int $percent, bool $again, RunWatchAccounts $accounts): void
     {
         $target = $pending->target;
-        $done = $this->changeOne($server, $pending, $request, $connectionId, $save, $ledger, $stop, $again)->log($this->resultHandler, __METHOD__);
+        $done = $this->changeOne($server, $pending, $request, $connectionId, $save, $ledger, $stop, $again, $accounts)->log($this->resultHandler, __METHOD__);
         if ($done->isFailure()) {
             $report->left[$target->name] = ReaderMessage::of($done);
             // A server that does not say whether it took the order may have moved the marks.
@@ -277,7 +281,7 @@ final class EpisodeOrderRunner
      * @param callable(): bool $stop
      * @return Result<OrderOutcome>
      */
-    private function changeOne(OrderServer $server, PendingOrder $pending, OrderRequest $request, int $connectionId, ?WatchHistorySave $save, ?WatchPutBackLedger $ledger, callable $stop, bool $again): Result
+    private function changeOne(OrderServer $server, PendingOrder $pending, OrderRequest $request, int $connectionId, ?WatchHistorySave $save, ?WatchPutBackLedger $ledger, callable $stop, bool $again, RunWatchAccounts $accounts): Result
     {
         $paths = $this->targets->titlePaths($server->connection, $pending->shows[0]->guid);
         if ($paths->isFailure()) {
@@ -292,7 +296,7 @@ final class EpisodeOrderRunner
         }
         $claim = $opened->getValue();
         try {
-            return $this->changeClaimed($server, $pending, $paths->getValue(), $request, $connectionId, $save, $ledger, $stop, $again);
+            return $this->changeClaimed($server, $pending, $paths->getValue(), $request, $connectionId, $save, $ledger, $stop, $again, $accounts);
         } finally {
             $claim->release();
         }
@@ -303,7 +307,7 @@ final class EpisodeOrderRunner
      * @param callable(): bool $stop
      * @return Result<OrderOutcome>
      */
-    private function changeClaimed(OrderServer $server, PendingOrder $pending, array $titlePaths, OrderRequest $request, int $connectionId, ?WatchHistorySave $save, ?WatchPutBackLedger $ledger, callable $stop, bool $again): Result
+    private function changeClaimed(OrderServer $server, PendingOrder $pending, array $titlePaths, OrderRequest $request, int $connectionId, ?WatchHistorySave $save, ?WatchPutBackLedger $ledger, callable $stop, bool $again, RunWatchAccounts $accounts): Result
     {
         $target = $pending->target;
         $orderId = $pending->orderId;
@@ -320,7 +324,7 @@ final class EpisodeOrderRunner
             return $plan;
         }
         if ($save !== null && $again) {
-            $read = $this->readAgain($server->connection, $titlePaths, $target, $shows, $save, $ledger);
+            $read = $this->readAgain($server->connection, $titlePaths, $target, $shows, $save, $ledger, $accounts);
             if ($read->isFailure()) {
                 return $read;
             }
@@ -339,7 +343,7 @@ final class EpisodeOrderRunner
             return $set;
         }
         // A series set without a save has nothing to put back, whatever the run asks of the others.
-        $outcome = $this->outcome($server, $plan->getValue(), $request->putBack && $save !== null, $save, $stop);
+        $outcome = $this->outcome($server, $plan->getValue(), $request->putBack && $save !== null, $save, $stop, $accounts);
         $this->syncAgain($server, $shows[0]);
         // The order is set by now, so a row that is not written is logged and calls it no other.
         $noted = $request->wishes[$target->titleId]->kind === OrderWishKind::Undo
@@ -358,10 +362,10 @@ final class EpisodeOrderRunner
      * @param non-empty-list<ServerShow> $shows
      * @return Result<WatchHistorySave>
      */
-    private function readAgain(Connection $connection, array $titlePaths, OrderTarget $target, array $shows, WatchHistorySave $save, ?WatchPutBackLedger $ledger): Result
+    private function readAgain(Connection $connection, array $titlePaths, OrderTarget $target, array $shows, WatchHistorySave $save, ?WatchPutBackLedger $ledger, RunWatchAccounts $accounts): Result
     {
         $series = array_fill_keys(array_map(static fn(ServerShow $show): string => $show->remoteId, $shows), $target->name);
-        $again = $this->putBack->readOneAgain($ledger, $connection, $save, $titlePaths, $series);
+        $again = $this->putBack->readOneAgain($ledger, $connection, $save, $titlePaths, $series, $accounts);
 
         return $again->isFailure()
             ? Result::dependencyFailure('Its watch history could not be read again. ' . ReaderMessage::of($again), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->withCause($again)
@@ -419,7 +423,7 @@ final class EpisodeOrderRunner
      *
      * @param callable(): bool $stop
      */
-    private function outcome(OrderServer $server, EpisodeOrderPlan $plan, bool $putBack, ?WatchHistorySave $save, callable $stop): OrderOutcome
+    private function outcome(OrderServer $server, EpisodeOrderPlan $plan, bool $putBack, ?WatchHistorySave $save, callable $stop, RunWatchAccounts $accounts): OrderOutcome
     {
         $differing = $this->settle($server, $plan)->log($this->resultHandler, __METHOD__);
         if ($differing->isFailure()) {
@@ -434,7 +438,7 @@ final class EpisodeOrderRunner
             exact: true,
             dryRun: !$putBack,
             seriesIds: array_map(static fn(ServerShow $show): string => $show->remoteId, $plan->shows),
-        ), null, $stop)->log($this->resultHandler, __METHOD__);
+        ), null, $stop, null, $accounts)->log($this->resultHandler, __METHOD__);
         if ($restored->isFailure()) {
             return new OrderOutcome('The watch history could not be compared', OrderOutcome::WARNING, !$putBack);
         }

@@ -67,6 +67,7 @@ use App\Web\Controllers\UploadController;
 use App\Web\Controllers\VersionTagSettingsController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
+use App\Web\Http\SessionStartFailure;
 use App\Web\Presenters\StatusCallout;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Routing\Router;
@@ -307,11 +308,11 @@ class WebKernel
         if ($work === []) {
             return;
         }
+        $container = $this->bootstrap->getContainer();
         if (session_status() === PHP_SESSION_ACTIVE) {
-            session_write_close();
+            $this->closeSession($container);
         }
         self::releaseClient();
-        $container = $this->bootstrap->getContainer();
         $requestLog = $this->resolve($container, RequestLogContext::class);
         $requestLog->open($request->requestId());
         try {
@@ -552,6 +553,28 @@ class WebKernel
         ]);
 
         return Response::html($html, 503)->withHeader('Cache-Control', 'no-store');
+    }
+
+    /**
+     * Writes the session and closes it. PHP warns when the write fails, as on a full disk, and
+     * development mode would print that warning into the answer, so it goes to the log instead.
+     */
+    private function closeSession(Container $container): void
+    {
+        $warning = '';
+        set_error_handler(static function (int $level, string $text) use (&$warning): bool {
+            $warning .= ($warning === '' ? '' : ' ') . $text;
+
+            return true;
+        });
+        try {
+            session_write_close();
+        } finally {
+            restore_error_handler();
+        }
+        if ($warning !== '') {
+            $this->resolve($container, \App\Core\Logging\LoggerInterface::class)->warning('The session could not be written: ' . $warning, LogCategory::forClass(self::class));
+        }
     }
 
     /** The 500 for a session that could not be started, in the shape the caller reads. */
@@ -1036,7 +1059,9 @@ class WebKernel
                     'Session initialization failed: ' . $exception->getMessage(),
                     LogCategory::forClass(self::class),
                 );
-                $sessionFailure = self::sessionFailureResponse($request);
+                $sessionFailure = SessionStartFailure::diskIsFull($exception->getMessage(), @disk_free_space((string) ini_get('session.save_path')))
+                    ? self::preContainerRefusalBody($request, SessionStartFailure::ADVICE, 'disk_full', 'disk_full', 'The disk is full', 'pages/disk-full.php', $cspNonce)
+                    : self::sessionFailureResponse($request);
                 $this->afterRequest($container);
                 $this->logRequestTiming($container, $reqStart, $request, $sessionFailure->getStatusCode());
 
@@ -1842,10 +1867,20 @@ class WebKernel
         if (session_status() !== PHP_SESSION_ACTIVE) {
             $this->applySessionCookiePolicy();
             $incoming = $_COOKIE[session_name()] ?? '';
-            $started = session_start();
+            $warning = '';
+            set_error_handler(static function (int $level, string $text) use (&$warning): bool {
+                $warning .= ($warning === '' ? '' : ' ') . $text;
+
+                return true;
+            });
+            try {
+                $started = session_start();
+            } finally {
+                restore_error_handler();
+            }
             if (!$started || session_id() === '') {
                 $path = (string) ini_get('session.save_path');
-                throw new \RuntimeException('Could not start PHP session (session.save_path=' . $path . ').');
+                throw new \RuntimeException('Could not start PHP session (session.save_path=' . $path . ').' . ($warning === '' ? '' : ' ' . $warning));
             }
             // Strict mode answers an unknown id with a new one, so a changed id is a new session.
             $this->sessionIsNew = !is_string($incoming) || $incoming === '' || $incoming !== session_id();
@@ -1953,7 +1988,7 @@ class WebKernel
         }
 
         $this->resolve($container, \App\Web\Security\CsrfService::class)->ensureSessionToken();
-        session_write_close();
+        $this->closeSession($container);
     }
 
     /** Whether no route answers the path, as of an address of the Tabularr Metadata Provider that is not its own. */
