@@ -45,7 +45,7 @@ $suggestion = Cast::toString($mediaLocationSuggestion ?? '');
                     <div class="field">
                         <label for="media-location-old">Current Location</label>
                         <p class="field-help">The library paths at or under this folder take the new location.</p>
-                        <input type="text" id="media-location-old" class="control control--mono" name="old_prefix" required
+                        <input type="text" dir="auto" id="media-location-old" class="control control--mono" name="old_prefix" required
                                value="<?= ViewEscape::escape($suggestion) ?>"
                                data-suggested="<?= ViewEscape::escape($suggestion) ?>">
                     </div>
@@ -53,7 +53,7 @@ $suggestion = Cast::toString($mediaLocationSuggestion ?? '');
                     <div class="field">
                         <label for="media-location-new">New Location</label>
                         <p class="field-help">The folder where the same files are now, typed as this server reaches it.</p>
-                        <input type="text" id="media-location-new" class="control control--mono" name="new_prefix" required>
+                        <input type="text" dir="auto" id="media-location-new" class="control control--mono" name="new_prefix" required>
                     </div>
                 </form>
             </div>

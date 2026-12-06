@@ -118,7 +118,7 @@ $titleDepthCombo = [
                     </div>
                     <div class="modal-form-control dir-status-wrap">
                         <div class="control-join" data-directory-control>
-                            <input type="text" id="path-input" class="control control--mono" name="path" required
+                            <input type="text" dir="auto" id="path-input" class="control control--mono" name="path" required
                                    hx-post="/settings/libraries/validate-path"
                                    hx-trigger="input changed delay:500ms, path-recheck"
                                    hx-params="path,orig_path" hx-target="#path-input-status" hx-swap="innerHTML">

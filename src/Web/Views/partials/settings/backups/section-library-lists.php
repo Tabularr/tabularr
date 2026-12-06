@@ -48,7 +48,7 @@ $libraryListDirHint = SettingsDefaultHint::of('library_list_dir', $libraryListDi
                     <div class="dir-status-wrap">
                         <div class="control-join settings-directory-control" data-directory-control>
                             <div class="control-affix"<?= $libraryListDirHint->wrapperAttributesHtml ?>>
-                                <input type="text" id="library-list-dir" class="control control--mono settings-input-path" name="library_list_dir"
+                                <input type="text" dir="auto" id="library-list-dir" class="control control--mono settings-input-path" name="library_list_dir"
                                        value="<?= ViewEscape::escape($val('library_list_dir') ?? '') ?>"<?= $libraryListDirHint->inputAttributesHtml ?>
                                        hx-post="/settings/validate-directory" hx-trigger="input changed delay:500ms"
                                        hx-params="library_list_dir" hx-target="#library-list-dir-status">

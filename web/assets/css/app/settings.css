@@ -571,8 +571,10 @@
 }
 
 
-.database-action-status:not(:empty) {
-    margin-bottom: var(--space-6);
+/* A status line a script or a response fills later takes no room while it is empty, so the gaps
+   between the groups around it do not add up to a double space. */
+.database-action-status:empty {
+    display: none;
 }
 
 /* In a section card the status line sits above the rows of the card, or above the table

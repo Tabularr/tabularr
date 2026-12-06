@@ -154,6 +154,24 @@ a.ttag-sync-app-when--review:hover {
     text-transform: uppercase;
 }
 
+/* A heading with a button at its right end, as Groups has New Group, keeps the padding of every
+   other heading, so it stands as far under the item above it as they do. */
+.ttag-nav-heading--action {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+/* New Group is a plain + like the list's icons, and its glyph ends where the counts below it end.
+   The glyph is 0.875em wide and centered in the square button, and its bar stops 1/32 em short of
+   its right side, so the box is pulled past the heading's edge by the rest of the room. Its
+   negative block margins take its height out of the heading's line, so the button changes
+   nothing but the heading's right end, and it stays centered on the heading's text. */
+.ttag-nav-add {
+    margin-block: calc(var(--ctl-height-xs) / -2);
+    margin-inline-end: calc((var(--ctl-height-xs) - 0.875em) / -2 - 1em / 32);
+}
+
 .ttag-nav-item .settings-mark--sm {
     width: 16px;
     height: 16px;

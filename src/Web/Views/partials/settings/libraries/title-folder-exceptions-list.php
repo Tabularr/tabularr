@@ -55,8 +55,10 @@ foreach ($depthLabels as $depth => $label) {
     ) ?>
 <?php elseif ($folderPage->total === 0): ?>
     <?= EmptyState::open() ?>
-        <p class="empty-state__title">No folder reads differently</p>
-        <p class="empty-state__hint">Every folder under this path takes the path's setting, and its indexed files suggest no change. Search all folders to change one.</p>
+        <?= EmptyState::textOpen() ?>
+            <p class="empty-state__title">No folder reads differently</p>
+            <p class="empty-state__hint">Every folder under this path takes the path's setting, and its indexed files suggest no change. Search all folders to change one.</p>
+        <?= EmptyState::textClose() ?>
         <button type="button" class="btn btn--sm" data-path-title-exceptions-search-all>Search All Folders</button>
     <?= EmptyState::close() ?>
 <?php else: ?>

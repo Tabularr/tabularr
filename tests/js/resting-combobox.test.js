@@ -47,6 +47,11 @@ describe("a combobox at rest", () => {
         expect(wokenComboboxValue(host())).toBeUndefined();
     });
 
+    it("takes the direction of its text from the text itself, as the built one does", () => {
+        draw({value: "bar"});
+        expect(input().getAttribute("dir")).toBe("auto");
+    });
+
     it("shows a free text value no option names, and nothing for a lost one otherwise", () => {
         draw({value: "120px", freeText: true});
         expect(input().value).toBe("120px");

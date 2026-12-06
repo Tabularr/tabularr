@@ -513,6 +513,9 @@ export function createComboBox(config) {
         input.id = registryId + "-input";
     }
     input.type = "text";
+    // The text is often a name, such as a library's, and a field cannot hold isolate marks,
+    // so it takes its direction from its own first letter.
+    input.dir = "auto";
     input.setAttribute("autocomplete", "off");
     input.setAttribute("spellcheck", "false");
     input.setAttribute("aria-haspopup", "listbox");

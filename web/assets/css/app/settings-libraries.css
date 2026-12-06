@@ -63,12 +63,15 @@
     text-transform: none;
 }
 
+/* A long name with no space in it breaks inside the row rather than widening the table. */
 .library-detail-open {
     display: inline-flex;
     gap: var(--space-4);
     align-items: center;
     min-width: 0;
+    overflow-wrap: anywhere;
     padding: 0;
+    text-align: start;
     border: 0;
     background: none;
     color: var(--text-emphasis);

@@ -424,8 +424,10 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
 <?php if (empty($libraries)): ?>
     <?= EmptyState::open() ?>
         <i class="<?= Icon::NoLibraries->classes() ?> empty-state__icon" aria-hidden="true"></i>
-        <p class="empty-state__title">No libraries yet</p>
-        <p class="empty-state__hint">Create a library to group the paths you want scanned.</p>
+        <?= EmptyState::textOpen() ?>
+            <p class="empty-state__title">No libraries yet</p>
+            <p class="empty-state__hint">Create a library to group the paths you want scanned.</p>
+        <?= EmptyState::textClose() ?>
         <button id="add-library-btn" data-setting-key="libraries.add" type="button" class="btn btn--primary"><i
                     class="<?= Icon::AddItem->classes() ?>"
                     aria-hidden="true"></i> Add Library

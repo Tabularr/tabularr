@@ -75,7 +75,7 @@ use App\Web\Presenters\SearchField;
                         <label for="task-picker-outside-path">Folder</label>
                         <span class="field-help">Each folder directly inside it becomes one title. Choose the folder that holds the releases.</span>
                         <div class="control-join task-picker-outside-control" data-directory-control>
-                            <input type="text" id="task-picker-outside-path" class="control control--mono task-picker-outside-input"
+                            <input type="text" dir="auto" id="task-picker-outside-path" class="control control--mono task-picker-outside-input"
                                    autocomplete="off" spellcheck="false"
                                    data-action-input="task-picker.outside-path">
                             <button type="button" class="btn btn--icon control-join__end" data-directory-picker hidden

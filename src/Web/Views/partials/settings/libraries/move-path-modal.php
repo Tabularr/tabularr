@@ -31,7 +31,7 @@ use App\Web\Presenters\ModalChrome;
                 <input type="hidden" id="move-path-orig-path" name="orig_path" value="">
                 <div class="field modal-form-row">
                     <div class="modal-form-key"><label class="modal-form-label" for="move-path-path">Path</label></div>
-                    <div class="modal-form-control"><input type="text" id="move-path-path" class="control control--mono" readonly></div>
+                    <div class="modal-form-control"><input type="text" dir="auto" id="move-path-path" class="control control--mono" readonly></div>
                 </div>
                 <div class="field modal-form-row">
                     <div class="modal-form-key">

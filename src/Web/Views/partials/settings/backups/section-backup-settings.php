@@ -40,7 +40,7 @@ $backupDirHint = SettingsDefaultHint::of(
                 <div class="dir-status-wrap">
                     <div class="control-join settings-directory-control" data-directory-control>
                         <div class="control-affix"<?= $backupDirHint->wrapperAttributesHtml ?>>
-                            <input type="text" id="db-backup-dir" class="control control--mono settings-input-path" name="db_backup_dir"
+                            <input type="text" dir="auto" id="db-backup-dir" class="control control--mono settings-input-path" name="db_backup_dir"
                                    value="<?= ViewEscape::escape($val('db_backup_dir') ?? '') ?>"<?= $backupDirHint->inputAttributesHtml ?>
                                    hx-post="/settings/validate-directory" hx-trigger="input changed delay:500ms"
                                    hx-params="db_backup_dir" hx-target="#db-backup-dir-status">

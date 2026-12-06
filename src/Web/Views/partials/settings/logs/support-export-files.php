@@ -14,8 +14,9 @@ use App\Web\Presenters\ViewEscape;
  * A button opens the Download Support Export dialog, which `app/settings-database` wires. The
  * Logs page asks for the list again when an export of this kind finishes, by the `refresh`
  * event, so the new files show without a reload. It names itself as its target, because the
- * settings form around it targets the Save status in the page header. The list is empty before
- * the first export.
+ * settings form around it targets the Save status in the page header. The list is empty, and
+ * hidden so that it takes no room between the groups of its row, before the first export and
+ * after a failed one.
  *
  * @var string $supportKind `database` or `logs`.
  * @var list<array{name: string, button: string, size_bytes: int}> $supportFiles
@@ -26,7 +27,7 @@ $supportFiles = $supportFiles ?? [];
 /** @var ByteFormatter|null $byteFormatter */
 $byteFormatter = $byteFormatter ?? null;
 ?>
-<div id="support-<?= $supportKind ?>-files" class="settings-item-row"
+<div id="support-<?= $supportKind ?>-files" class="settings-item-row"<?= $supportFiles === [] ? ' hidden' : '' ?>
      hx-get="/partials/settings/support-exports/<?= $supportKind ?>" hx-trigger="refresh" hx-target="this" hx-swap="outerHTML">
     <?php foreach ($supportFiles as $file): ?>
         <?php $size = $byteFormatter !== null ? $byteFormatter->format($file['size_bytes']) : ''; ?>

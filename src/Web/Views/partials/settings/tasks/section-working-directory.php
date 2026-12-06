@@ -72,7 +72,7 @@ $tempDirHint = SettingsDefaultHint::of(
                 <div class="dir-status-wrap">
                     <div class="control-join settings-directory-control" data-directory-control>
                         <div class="control-affix"<?= $tempDirHint->wrapperAttributesHtml ?>>
-                            <input type="text" id="temp-dir" class="control control--mono settings-input-path" name="temp_dir"
+                            <input type="text" dir="auto" id="temp-dir" class="control control--mono settings-input-path" name="temp_dir"
                                    value="<?= ViewEscape::escape($val('temp_dir') ?? '') ?>"<?= $tempDirHint->inputAttributesHtml ?>
                                    hx-post="/settings/validate-directory" hx-trigger="input changed delay:500ms"
                                    hx-params="temp_dir" hx-target="#temp-dir-status">
