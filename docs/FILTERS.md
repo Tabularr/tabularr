@@ -467,6 +467,12 @@ field through `referenceOf()`, `RowReference::LibraryFolder`, and `ReferenceDire
 path to a folder of a library here without regard to case. A path no library here has refuses the
 preset, as a library name does.
 
+The API names a folder by its path in the caller's view, as its kind `library_folder` says, and
+stores the folder's ID, as `library_key` names a library by its key and stores the library's ID.
+`ConditionCatalog` gives the field that kind by its `lookup_type`, because every other `id_map`
+field names a library, and `LibraryKeys` holds each library's folders beside its key, from
+`listLibrariesWithPaths()`, so a preset read through the API shows each folder's path.
+
 ### Path fields
 
 `file.file_path`, `file.folder_path`, and `file.root_dir` show a client path when `ui.path_display`
@@ -659,8 +665,9 @@ elsewhere leaves the table empty. Two things say so.
   and every other operator never decide it, because a folder of a chosen library may hold the text,
   and the empty table's count answers those. The tooltip names the condition and the libraries.
 
-On a library of about 138,000 files in FrankenPHP worker mode, measured 2026-12-06, the count added
-MEASURE_PLACEHOLDER to an empty table.
+On a library of about 690,000 live files in FrankenPHP worker mode, measured 2026-12-06, the first
+count of a filter on Folder Path and Overall Bit Rate took about 605 ms of an empty table's answer,
+and a later empty table read the kept count in 1 to 2 ms.
 
 ## Field comparisons
 

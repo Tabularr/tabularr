@@ -7655,6 +7655,8 @@ components:
           in `2026-10-31 UTC`.
         - `boolean`: `true` or `false`.
         - `library_key`: a library's key, from `GET /libraries`.
+        - `library_folder`: the `path` of a folder of a library, from `GET /libraries`, in the
+          caller's view.
         - `name`: a Sonarr or Radarr tag or custom format by its name.
         - `tag_key`: a tag's `key`, from `GET /tags`.
         - `choice`: one of the key's `choices`.
@@ -7673,6 +7675,7 @@ components:
         file.file_mtime: {kind: timestamp, operators: [eq, neq, gt, gte, lt, lte, is_null, is_not_null], compareTo: true}
         file.created_at: {kind: timestamp, operators: [eq, neq, gt, gte, lt, lte, is_null, is_not_null], compareTo: true}
         file.library_id: {kind: library_key, operators: [eq, neq, is_null, is_not_null]}
+        file.library_folder: {kind: library_folder, operators: [eq, neq, is_null, is_not_null]}
         file.folder_name: {kind: text, operators: [eq, neq, contains, not_contains, starts_with, ends_with, is_null, is_not_null]}
         file.folder_path: {kind: text, operators: [eq, neq, contains, not_contains, starts_with, ends_with, is_null, is_not_null]}
         file.root_dir: {kind: text, operators: [eq, neq, contains, not_contains, starts_with, ends_with, is_null, is_not_null]}

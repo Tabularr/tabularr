@@ -6,6 +6,7 @@ namespace App\Web\Api\V1\Search;
 
 use App\Core\Utils\Cast;
 use App\MediaTable\Fields\MediaTableMetadata;
+use App\MediaTable\Presets\LibraryRuleReferences;
 
 /**
  * The condition keys a v1 search publishes, read from the filter builder's catalog.
@@ -81,6 +82,10 @@ final class ConditionCatalog
                 $kind = self::KINDS[Cast::toString($meta['type'] ?? '')] ?? null;
                 if ($kind === null) {
                     continue;
+                }
+                // An id_map field names libraries, except the Library Folder field, which names a folder of one.
+                if (($meta['lookup_type'] ?? null) === LibraryRuleReferences::FOLDER_LOOKUP) {
+                    $kind = 'library_folder';
                 }
                 $field = Cast::toString($meta['field'] ?? '');
                 $operators = array_values(array_unique(array_map(Cast::toString(...), is_array($meta['operators'] ?? null) ? $meta['operators'] : [])));

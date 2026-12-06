@@ -82,6 +82,7 @@ Each key compares one kind of value. The builder reads what you type in the valu
 | `timestamp` | A date, such as `2024-06-30`, which is [the whole day](../media-table/filters.md#dates), a month or a year, such as `2024-06` or `2024`, which is whole too, a date with a time, or a time before now, such as `30 days ago`, which counts from each time the preset runs | An RFC 3339 instant, such as `2024-06-30T00:00:00Z`, or a day, a month, or a year, such as `2024-06-30`, `2024-06`, or `2024` |
 | `boolean` | `1` for yes or `0` for no | `true` or `false` |
 | `library_key` | A library from the list | A library's key, from `GET /libraries` |
+| `library_folder` | A folder of a library from the list, which keeps working when you move the folder | The folder's `path` as a library in `GET /libraries` lists it, in your view |
 | `name` | A Sonarr or Radarr tag or custom format, by its name | The name |
 | `tag_key` | Tags from the list | A tag's `key`, from `GET /tags` |
 | `choice` | One of the key's values from the list | One of the values the key's row names |

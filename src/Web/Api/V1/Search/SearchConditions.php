@@ -35,6 +35,7 @@ final class SearchConditions
         'choice'          => 'one of the key\'s choices',
         'integer'         => 'a whole number',
         'library_key'     => 'a library key',
+        'library_folder'  => 'the path of a folder of a library',
         'number'          => 'a number',
         'seconds'         => 'a number of seconds',
         'bytes'           => 'a whole number of bytes',
@@ -328,6 +329,7 @@ final class SearchConditions
             'choice' => is_string($value) && in_array($value, $key->choices, true) ? $value : null,
             'integer' => is_int($value) ? (string) $value : null,
             'library_key' => is_string($value) && $libraries->idOf($value) !== null ? (string) $libraries->idOf($value) : null,
+            'library_folder' => is_string($value) && trim($value) !== '' && $libraries->folderIdOf($toServer($value)) !== null ? (string) $libraries->folderIdOf($toServer($value)) : null,
             'bytes', 'bits_per_second' => is_int($value) && $value >= 0 ? (string) $value : null,
             'number', 'seconds' => (is_int($value) || is_float($value)) && is_finite((float) $value) ? self::numberString($value) : null,
             'boolean' => is_bool($value) ? ($value ? '1' : '0') : null,
@@ -362,6 +364,7 @@ final class SearchConditions
         return match ($key->kind) {
             'integer' => preg_match('/^-?[0-9]+$/', trim($stored)) === 1 ? (int) trim($stored) : $stored,
             'library_key' => $libraries->keyOfStored($stored) ?? $stored,
+            'library_folder' => self::folderInCallersView($libraries->folderPathOfStored($stored), $toCaller) ?? $stored,
             'boolean' => match ($stored) {
                 '1' => true,
                 '0' => false,
@@ -369,6 +372,17 @@ final class SearchConditions
             },
             default => $key->holdsPaths() ? $toCaller($stored) : $stored,
         };
+    }
+
+    /**
+     * A library folder's path in the caller's view, or null when the stored value names no folder
+     * a library has, which then shows as the builder stored it.
+     *
+     * @param \Closure(string): string $toCaller
+     */
+    private static function folderInCallersView(?string $path, \Closure $toCaller): ?string
+    {
+        return $path === null ? null : $toCaller($path);
     }
 
     /**
