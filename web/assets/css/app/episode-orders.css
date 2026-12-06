@@ -248,6 +248,13 @@
     gap: var(--space-6);
 }
 
+/* The provider's episode shrinks beside Change and breaks a word with no spaces, so a long name
+   wraps inside its column instead of widening it and pushing the columns after it out of view. */
+.eo-sure-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
 .eo-date {
     white-space: nowrap;
 }

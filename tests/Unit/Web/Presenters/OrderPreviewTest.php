@@ -157,6 +157,26 @@ final class OrderPreviewTest extends TestCase
         ], $this->preview([])->choices());
     }
 
+    /**
+     * An order Plex stopped offering carries the words Order Now says of it, so the menu and both
+     * columns agree before a person chooses it.
+     */
+    public function testAnOrderPlexStoppedOfferingSaysSoInTheMenu(): void
+    {
+        $show = new ServerShow('900', 'plex://show/5d9c', 'Some Show', 2019, '1', 'Library 1', 'tvdbAiring', [
+            new ShowOrder('tvdbAiring', 'TheTVDB (Aired)', stopped: true),
+            new ShowOrder('tvdbDvd', 'TheTVDB (DVD)', stopped: true),
+            new ShowOrder('tmdbAiring', 'The Movie Database (Aired)'),
+        ], 'tmdbAiring', null, 3);
+
+        self::assertSame([
+            'TheTVDB (Aired), Plex stopped offering it',
+            'TheTVDB (DVD), Plex stopped offering it',
+            'The Movie Database (Aired)',
+            'Library Default',
+        ], array_column((new OrderPreview(1, 'Some Show', [$show], 'tvdbDvd', '', null))->choices(), 'label'));
+    }
+
     /** @param list<PlannedEpisode> $episodes */
     private function preview(array $episodes): OrderPreview
     {

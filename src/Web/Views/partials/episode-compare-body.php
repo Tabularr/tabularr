@@ -86,7 +86,7 @@ $entryVals = static fn(int $entryId): string => Json::encodeValue(['service' => 
             <td class="eo-episode<?= $row->state === EpisodeMatchState::Sure ? '' : ' eo-episode--choice' ?>" data-label="<?= ViewEscape::escape($compared['provider']) ?>">
                 <?php if ($row->state === EpisodeMatchState::Sure): ?>
                     <span class="eo-sure">
-                        <?= ViewEscape::escape(trim($row->orderNumber . ' ' . $row->orderName)) ?>
+                        <span class="eo-sure-name"><?= ViewEscape::escape($row->orderNumber) ?><?= $row->orderNumber !== '' && $row->orderName !== '' ? ' ' : '' ?><?= $row->orderName !== '' ? ViewEscape::name($row->orderName) : '' ?></span>
                         <button type="button" class="btn btn--link" data-action="episode-compare.change" aria-label="<?= ViewEscape::escape('Change what ' . $row->number . ' is') ?>">Change</button>
                     </span>
                     <template>

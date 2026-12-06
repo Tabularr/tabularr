@@ -58,7 +58,7 @@ $orderLabel = $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New O
         <span class="so-name__text"<?= ValueTitle::attribute($preview->name) ?>><?= ViewEscape::name($preview->name) ?></span>
         <?php if ($stale): ?><?= Badge::html('Out of Date', BadgeTone::Warning, small: true, attributes: ['data-tooltip' => 'Tabularr read this series from Plex more than a week ago.']) ?><?php endif; ?>
     </div></td>
-    <td class="so-now"<?= ValueTitle::attribute($orderNow) ?> data-so-label="Order Now"><span class="so-now__text"><?= ViewEscape::escape($orderNow) ?></span><?php if ($show?->stoppedOffering() === true): ?> <span class="so-now__note">Plex stopped offering it</span><?php endif; ?></td>
+    <td class="so-now"<?= ValueTitle::attribute($orderNow) ?> data-so-label="Order Now"><span class="so-now__text"><?= ViewEscape::escape($orderNow) ?></span><?php if ($show?->stoppedOffering() === true): ?> <span class="so-now__note"><?= ViewEscape::escape(OrderPreview::STOPPED) ?></span><?php endif; ?></td>
     <td<?= $show === null || ($mode !== SetEpisodeOrderController::SET && $preview->orderId === null) ? '' : ' data-so-label="' . $orderLabel . '"' ?>>
         <?php if ($show !== null && $mode === SetEpisodeOrderController::SET): ?>
             <select class="control control--sm" aria-label="<?= ViewEscape::escape('New order of ' . $preview->name) ?>" data-action-change="set-episode-order.row-wish">

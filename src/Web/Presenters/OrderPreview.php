@@ -23,6 +23,9 @@ use App\MediaServer\EpisodeOrders\ServerShow;
  */
 final readonly class OrderPreview
 {
+    /** What Order Now and the New Order menu say of an order Plex marks as no longer offered. */
+    public const string STOPPED = 'Plex stopped offering it';
+
     /**
      * @param list<ServerShow> $shows The series in each library, none when Plex did not answer.
      * @param string|null $orderId The order the wish means, '' for the library's, null for none.
@@ -92,7 +95,8 @@ final readonly class OrderPreview
     }
 
     /**
-     * The orders to choose from, Library Default last.
+     * The orders to choose from, Library Default last. An order Plex stopped offering says so with
+     * the words Order Now says it with, so the menu and the columns agree.
      *
      * @return list<array{value: string, label: string, selected: bool}>
      */
@@ -100,7 +104,7 @@ final readonly class OrderPreview
     {
         $choices = [];
         foreach ($this->shows === [] ? [] : $this->shows[0]->orders as $order) {
-            $choices[] = ['value' => 'order:' . $order->id, 'label' => $order->name, 'selected' => $order->id === $this->orderId];
+            $choices[] = ['value' => 'order:' . $order->id, 'label' => $order->stopped ? $order->name . ', ' . self::STOPPED : $order->name, 'selected' => $order->id === $this->orderId];
         }
         $choices[] = ['value' => 'library', 'label' => 'Library Default', 'selected' => $this->orderId === ''];
 

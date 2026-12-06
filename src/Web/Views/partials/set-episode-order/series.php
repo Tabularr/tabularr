@@ -68,7 +68,7 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
             <div class="so-plan__cell so-plan__now">
                 <span class="so-plan__label">Order Now</span>
                 <span class="so-plan__value"<?= ValueTitle::attribute($show->orderText($show->orderId)) ?>><?= ViewEscape::escape($show->orderNameFirst($show->orderId)) ?></span>
-                <?php if ($show->stoppedOffering()): ?><span class="so-plan__help">Plex stopped offering it</span><?php endif; ?>
+                <?php if ($show->stoppedOffering()): ?><span class="so-plan__help"><?= ViewEscape::escape(OrderPreview::STOPPED) ?></span><?php endif; ?>
             </div>
             <div class="so-plan__cell so-plan__new">
                 <?php if ($mode === SetEpisodeOrderController::SET): ?>

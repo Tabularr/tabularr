@@ -78,8 +78,8 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
     }
 
     /**
-     * An order Plex no longer offers keeps the one name the New Order menu gives it in Order Now,
-     * and a note under it says that Plex stopped offering it.
+     * An order Plex no longer offers keeps its name in Order Now, with a note under it that says
+     * Plex stopped offering it, and the New Order menu says the same of it after its name.
      */
     public function testOrderNowNamesAnOrderPlexStoppedOfferingAsTheMenuDoesAndSaysSo(): void
     {
@@ -95,7 +95,7 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
 
         preg_match('~<td class="so-now"[^>]*>(.*?)</td>~s', $html, $now);
         self::assertSame('TheTVDB (Aired) Plex stopped offering it', trim((string) preg_replace('~\s+~', ' ', strip_tags($now[1] ?? ''))));
-        self::assertStringContainsString('<option value="order:tvdbAiring">TheTVDB (Aired)</option>', $html);
+        self::assertStringContainsString('<option value="order:tvdbAiring">TheTVDB (Aired), Plex stopped offering it</option>', $html);
         self::assertStringNotContainsString('Deprecated', $html);
     }
 

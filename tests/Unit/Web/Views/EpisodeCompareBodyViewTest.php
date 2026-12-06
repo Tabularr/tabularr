@@ -120,6 +120,22 @@ final class EpisodeCompareBodyViewTest extends TestCase
         self::assertMatchesRegularExpression('~\.eo-clip \{[^}]*overflow: hidden;[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap;~s', $css);
     }
 
+    /**
+     * The provider's episode name is a name like every other the page shows, so it is isolated, and
+     * a long word with no spaces breaks inside its column instead of widening it, so Change, the
+     * dates, the state, and the proofs stay in view.
+     */
+    public function testTheProvidersEpisodeNameIsIsolatedAndBreaksInsideItsColumn(): void
+    {
+        $long = str_repeat('Episode', 42) . 'אחרון';
+        $html = $this->render([new EpisodeCompareRow(1, 'S01E01', 'Pilot', '', 'S04E07', $long, '', EpisodeMatchState::Sure, [], EpisodeOrderFit::Same, [['value' => 'auto', 'label' => 'Automatic']], 'auto')]);
+
+        self::assertStringContainsString('<span class="eo-sure-name">S04E07 ' . ViewEscape::name($long) . '</span>', $html);
+
+        $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/episode-orders.css');
+        self::assertMatchesRegularExpression('~\n\.eo-sure-name \{[^}]*min-width: 0;[^}]*overflow-wrap: anywhere;~s', $css);
+    }
+
     /** @return list<string> */
     private function heads(string $html): array
     {
