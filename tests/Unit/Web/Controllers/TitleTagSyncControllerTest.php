@@ -289,7 +289,7 @@ final class TitleTagSyncControllerTest extends TestCase
 
         $html = $this->controller->dialog($this->request('GET', '/partials/tags/sync/2', 2))->getBody();
 
-        self::assertStringContainsString('Sonarr B sync settings', $html);
+        self::assertStringContainsString('<bdi>Sonarr B</bdi> sync settings', $html);
         self::assertStringContainsString('data-ttag-sync-appearance="color"', $html);
         self::assertStringContainsString('data-ttag-editor-icon-grid', $html);
         self::assertStringContainsString('modal-form-grid modal-form-grid--described', $html);
@@ -561,7 +561,7 @@ final class TitleTagSyncControllerTest extends TestCase
         $response = $this->controller->setMode($this->post('/ui/tags/sync/2/mode', 2, ['mode' => 'automatic']));
 
         self::assertSame('#ctx-dialog-anchor', $response->getHeaders()['HX-Retarget'] ?? null);
-        self::assertStringContainsString('Sonarr B sync', $response->getBody());
+        self::assertStringContainsString('<bdi>Sonarr B</bdi> sync', $response->getBody());
         self::assertStringContainsString('<input type="hidden" name="mode" value="automatic">', $response->getBody());
         self::assertMatchesRegularExpression('/data-name="mode" data-value="automatic"\s+aria-pressed="true"/', $response->getBody());
         self::assertStringContainsString('Imports 5 of 5 tags.', $response->getBody());
@@ -576,7 +576,7 @@ final class TitleTagSyncControllerTest extends TestCase
     {
         $body = $this->controller->setMode($this->post('/ui/tags/sync/2/mode', 2, ['mode' => 'review']))->getBody();
 
-        self::assertStringContainsString('Sonarr B sync', $body);
+        self::assertStringContainsString('<bdi>Sonarr B</bdi> sync', $body);
         self::assertStringContainsString('<input type="hidden" name="mode" value="review">', $body);
         self::assertStringContainsString('<div id="ttag-apps" class="ttag-apps" hx-swap-oob="true"', $body);
         self::assertMatchesRegularExpression(
