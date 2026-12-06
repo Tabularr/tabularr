@@ -164,6 +164,10 @@ Quit, from the Tabularr menu or with Command-Q, closes Tabularr and leaves the s
 The menu bar is the strip along the top of a Mac's screen. Its left end has the menus of the frontmost app, and its right end has small icons beside the clock. Tabularr's icon there shows whether the server is running, and its menu opens a window, starts or stops the server, and quits Tabularr.
 <!-- /fold -->
 
+### Notifications When a Task Ends
+
+While no Tabularr window is in front, the desktop app shows a notification when a task you started finishes, finishes with errors, or fails, so you hear how a long run ended while you work in another app. A task that nobody started, such as one a schedule, the folder watcher, a trigger from Sonarr or Radarr, or Tabularr itself started, shows a notification only when it brings news you act on, which today is *Check for Updates* finding a new version. When such a task finishes with nothing new, or fails, the desktop app shows no notification, and {page:Settings.Events} and the badges in the top bar say what happened. A browser tab shows no notifications for tasks.
+
 ## Title Bar
 
 | Setting | What it does |

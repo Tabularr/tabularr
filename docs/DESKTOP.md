@@ -105,10 +105,20 @@ takes the handle as a parameter, which is also what lets Vitest run them with a 
 | `drop-import.js` | The drop stream, the folder under the pointer, and the Move or Copy question |
 | `desktop-events.js` | Listening to this window's events and not its siblings' |
 | `desktop-open.js` | Play, Open With, and Show in File Manager from the row menu |
-| `desktop-notify.js` | OS notifications for finished tasks while no window has focus |
+| `desktop-notify.js` | OS notifications for finished tasks while no window has focus, for the runs the worker marks with `desktop_notice` |
 | `desktop-history.js` | Back, Forward, and Reload, the buttons and their keys, because the window has no browser controls |
 | `desktop-window.js` | Minimize, Maximize, and Close, moving the window by the top bar and by a dialog's band over it, and the window's theme |
 | `desktop-settings.js` | Settings → Desktop, which saves to the shell rather than the Server |
+
+A task notification is raised for a run a person started, and for a run nobody started, such as
+one a schedule, the folder watcher, a trigger, or Tabularr itself started, only when it brings
+news a person acts on, which today is Check for Updates finding a new version. The worker carries
+the verdict in the run's last progress update as `desktop_notice`, which
+`App\Tasks\Execution\Support\DesktopNotice` decides from the job's origin and
+`TaskOutcome::bringsNews()`, and `desktop-notify.js` raises nothing for an update marked `false`.
+A quiet daily check, and an unattended run that failed, stay on the Events page and the badges,
+because a notification for each of them interrupts a person for nothing. An update without the
+mark comes from a run a person started, such as one the command line finished, and is announced.
 
 ## The bridge
 

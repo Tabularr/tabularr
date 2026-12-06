@@ -41,4 +41,12 @@ interface TaskOutcome
      * of them a day fill the feed with noise.
      */
     public function notable(): bool;
+
+    /**
+     * Whether this run brings news a person acts on, such as Check for Updates finding a new
+     * version, which raises a desktop notification even for a run nobody started. A run a
+     * person started raises one whatever this says, see
+     * {@see \App\Tasks\Execution\Support\DesktopNotice}.
+     */
+    public function bringsNews(): bool;
 }
