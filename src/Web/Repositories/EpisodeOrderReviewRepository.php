@@ -50,6 +50,17 @@ class EpisodeOrderReviewRepository
     }
 
     /**
+     * The group of each of these series that is in one, by the series' ID.
+     *
+     * @param list<int> $titleIds
+     * @return Result<array<int, string>>
+     */
+    public function groupsOf(EpisodeOrderGroupSnapshot $snapshot, array $titleIds): Result
+    {
+        return $this->store->groupsOf($snapshot, $titleIds);
+    }
+
+    /**
      * How many series each group holds, from the stored groups, which an index counts, so the top
      * bar and the overview never group the library.
      *

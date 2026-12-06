@@ -51,6 +51,23 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringContainsString('Plex shows the wrong episode for 2 files.', $body);
     }
 
+    /**
+     * The toast of a finished Set Episode Order in Plex asks where the series it set are listed
+     * now, naming each series once, and a request that names none is refused.
+     */
+    public function testListedSaysWhereTheSeriesAreListedNow(): void
+    {
+        $orders = $this->createMock(EpisodeOrderReview::class);
+        $orders->expects(self::once())->method('listedNow')->with([7, 12])->willReturn(Result::successWithString('They are listed under Shows Right and Set in Plex now.'));
+        $controller = $this->controller($orders);
+
+        $answer = $controller->listed(new Request('GET', '/ui/episode-orders/listed', ['titles' => '7,12,7,x']));
+
+        self::assertSame(200, $answer->getStatusCode());
+        self::assertSame(['sentence' => 'They are listed under Shows Right and Set in Plex now.'], \App\Core\Utils\Json::decodeArrayOrEmpty($answer->getBody())['data'] ?? null);
+        self::assertSame(400, $controller->listed(new Request('GET', '/ui/episode-orders/listed', ['titles' => '']))->getStatusCode());
+    }
+
     /** The counts leave the specials out, and the tab says how many, which the Episodes tab counts. */
     public function testTheTabSaysHowManySpecialsItDoesNotCount(): void
     {

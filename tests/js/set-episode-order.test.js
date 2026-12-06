@@ -96,6 +96,13 @@ function one(id, {wish = "best"} = {}) {
 }
 
 const commit = () => document.querySelector("[data-set-order-commit]");
+/** A button that opens the dialog for series in an order. @param {string} titles @param {string} wish */
+const opener = (titles, wish) => {
+    const button = document.createElement("button");
+    button.dataset.setOrderTitles = titles;
+    button.dataset.setOrderWish = wish;
+    return button;
+};
 const master = () => document.querySelector("[data-set-order-check-all]");
 /** Presses the box in the header, which checks every series the filter shows or unchecks them. */
 const checkAll = (checked = true) => {
@@ -217,6 +224,62 @@ describe("set-episode-order", () => {
         await flush();
         expect(posted.at(-1)).toEqual({url: "/ui/set-episode-order", json: {connection: "plex-1", series: ["1=order:tvdbDvd", "2=order:kept", "3=best"], save_first: true, put_back: true, preserve: ["1", "2", "3"], dry_run: false}});
         expect(toast.info).toHaveBeenCalledWith("Set Episode Order in Plex is queued.");
+    });
+
+    it("keeps the card's Set in Plex pressed and busy while its run goes on, through a redraw of the card, and says where the series is listed once it ends", async () => {
+        const card = () => `<div id="review-matches"><div id="review-matches-params" hidden data-refill-url="/partials/metadata-matches/refresh?view=orders&amp;group=switch"></div><article data-match-title="1">`
+            + `<button type="button" class="btn btn--sm" data-action="set-episode-order.open-dialog" data-set-order-titles="1" data-set-order-wish="">Set in Plex…</button>`
+            + `<button type="button" class="btn btn--sm" data-action="set-episode-order.open-dialog" data-set-order-titles="1" data-set-order-wish="best">Set in Plex…</button></article></div>`;
+        const buttons = () => [...document.querySelectorAll("#review-matches .btn")].map((button) => [button.disabled, button.getAttribute("aria-busy"), button.getAttribute("aria-pressed"), button.querySelector(".spinner") !== null]);
+        actions["set-episode-order.open-dialog"](opener("1", ""));
+        const root = several([1]);
+        document.body.insertAdjacentHTML("beforeend", card());
+        answers = {1: row("order:tvdbDvd")};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        checkAll();
+        actions["set-episode-order.start"](commit());
+        await settle();
+
+        expect(buttons()).toEqual([[true, "true", "true", true], [true, "true", "false", true]]);
+        document.getElementById("review-matches").outerHTML = card();
+        document.body.dispatchEvent(new CustomEvent("htmx:afterSettle", {bubbles: true}));
+        expect(buttons()).toEqual([[true, "true", "true", true], [true, "true", "false", true]]);
+
+        requestJson.mockImplementation((url) => Promise.resolve(url.startsWith("/ui/episode-orders/listed")
+            ? {ok: true, data: {data: {sentence: "It is listed under Shows Right and Set in Plex now."}}}
+            : {ok: true, data: {data: {}}}));
+        const redraws = vi.fn();
+        document.body.addEventListener("review-matches-refill", redraws);
+        followJob.mock.calls[0][1]({status: "completed", message: "The order of 1 series is set."});
+        await settle();
+
+        expect(buttons()).toEqual([[false, null, null, false], [false, null, null, false]]);
+        expect(requestJson).toHaveBeenCalledWith("/ui/episode-orders/listed?titles=1", {method: "GET"});
+        expect(toast.success).toHaveBeenCalledWith("The order of 1 series is set. It is listed under Shows Right and Set in Plex now.");
+        expect(redraws).toHaveBeenCalledTimes(1);
+    });
+
+    it("makes the card's Set in Plex ready again when its run fails or is canceled", async () => {
+        for (const [status, said] of [["failed", toast.error], ["canceled", toast.info]]) {
+            actions["set-episode-order.open-dialog"](opener("1", ""));
+            const root = several([1]);
+            document.body.insertAdjacentHTML("beforeend", `<button type="button" class="btn" data-action="set-episode-order.open-dialog" data-set-order-titles="1" data-set-order-wish="">Set in Plex…</button>`);
+            answers = {1: row("order:tvdbDvd")};
+            actions["set-episode-order.opened"](root);
+            await settle();
+            checkAll();
+            actions["set-episode-order.start"](commit());
+            await settle();
+            const button = document.querySelector("body > .btn");
+            expect(button.disabled).toBe(true);
+
+            followJob.mock.calls.at(-1)[1]({status, message: ""});
+            await settle();
+
+            expect([button.disabled, button.hasAttribute("aria-pressed"), status]).toEqual([false, false, status]);
+            expect(said).toHaveBeenCalled();
+        }
     });
 
     it("reads only the shown page, and reads another page when a person moves to it", async () => {

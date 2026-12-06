@@ -20,7 +20,9 @@ final class ProviderMatchesChangedEventTest extends TestCase
     {
         $payload = (new ProviderMatchesChangedEvent())->toArray();
 
-        self::assertSame(['version', 'event_type', 'title_ids'], array_keys($payload));
+        self::assertSame(['version', 'event_type', 'title_ids', 'redraw'], array_keys($payload));
+        self::assertFalse($payload['redraw'], 'A decision takes its titles off their views.');
+        self::assertTrue((new ProviderMatchesChangedEvent([7], redraw: true))->toArray()['redraw'], 'A run that set an order has each view that shows its titles drawn again.');
         self::assertSame(1, $payload['version']);
         self::assertSame(MercureEvents::PROVIDER_MATCHES_CHANGED, $payload['event_type']);
         self::assertSame([], $payload['title_ids']);

@@ -60,7 +60,7 @@ enum EpisodeOrderGroup: string
             self::NotMatched => 'Waiting for Title Matching',
             self::NotFetched => 'Not Fetched Yet',
             self::NotOnTmdb  => 'Not on TMDB',
-            self::Fits       => 'Fits',
+            self::Fits       => 'Shows Right',
             self::Hidden     => 'Hidden',
             self::Changed    => 'Set in Plex',
         };

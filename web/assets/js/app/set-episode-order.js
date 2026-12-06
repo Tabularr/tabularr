@@ -22,9 +22,16 @@
  * Preserve Watch History shows once a series the dialog would send can have its watch marks moved,
  * which its read says with `data-set-order-preserve`, or is not read yet, and the sentence that
  * watch history stays shows once none can. The save covers only those series.
+ *
+ * While a run this tab started is queued and runs, each button that opens the dialog for its
+ * series, on a card, in the Metadata panel, or in a menu, is disabled and busy, and the one that
+ * opened it stays pressed, through every redraw of the place it stands in. When the run ends, the
+ * buttons are ready again, a view of Metadata Matches is drawn again so a card leaves a view it no
+ * longer belongs to, and the toast says where the series are listed now.
  */
 
 import {registerActions} from "app/actions";
+import {REFILL_EVENT} from "app/review-matches-refill";
 import {countText, formatCount} from "app/count-formatter";
 import {setInlineStatus} from "app/inline-status";
 import {requestJson} from "app/json-request";
@@ -198,6 +205,64 @@ function checkboxOf(part) {
 }
 
 /**
+ * The series of each run this tab started that has not ended, by its job, with the order the button
+ * that opened its dialog asked for, which marks that button as the pressed one.
+ *
+ * @type {Map<string, {titles: Set<string>, wish: string}>}
+ */
+const runs = new Map();
+
+/** The order the button that opened the dialog asked for, '' for the best. */
+let openedFor = "";
+
+/** @param {HTMLElement} button @returns {string[]} The series a button opens the dialog for. */
+function titlesOf(button) {
+    return String(button.dataset.setOrderTitles ?? "").split(",").filter((id) => id !== "");
+}
+
+/**
+ * Marks each button that opens the dialog for series a run sets as disabled and busy, and the one
+ * that opened it as pressed, and makes ready each button whose run ended. It runs again after every
+ * swap, so a card, a panel, or a menu drawn again while the run goes on shows it too.
+ *
+ * @param {ParentNode} [scope]
+ */
+export function markRunning(scope = document) {
+    for (const button of scope.querySelectorAll(".btn[data-action='set-episode-order.open-dialog']")) {
+        if (!(button instanceof HTMLButtonElement)) {
+            continue;
+        }
+        const titles = titlesOf(button);
+        const run = titles.length === 0 ? undefined : [...runs.values()].find((one) => titles.every((id) => one.titles.has(id)));
+        const marked = button.dataset.setOrderRunning !== undefined;
+        if (run && !marked) {
+            button.dataset.setOrderRunning = button.disabled ? "disabled" : "";
+            button.disabled = true;
+            button.setAttribute("aria-busy", "true");
+            button.setAttribute("aria-pressed", String((button.dataset.setOrderWish ?? "") === run.wish));
+            button.insertAdjacentHTML("afterbegin", spinnerHtml());
+        } else if (!run && marked) {
+            button.disabled = button.dataset.setOrderRunning === "disabled";
+            delete button.dataset.setOrderRunning;
+            button.removeAttribute("aria-busy");
+            button.removeAttribute("aria-pressed");
+            button.querySelector(":scope > .spinner")?.remove();
+        }
+    }
+}
+
+/**
+ * Says where the series of a run that ended are listed now, '' when Tabularr cannot say.
+ *
+ * @param {Set<string>} titles
+ * @returns {Promise<string>}
+ */
+async function listedNow(titles) {
+    const answer = await requestJson("/ui/episode-orders/listed?titles=" + [...titles].join(","), {method: "GET"});
+    return answer.ok ? String(answer.data?.data?.sentence ?? "") : "";
+}
+
+/**
  * Opens a dialog for series or for a Metadata Matches group.
  *
  * @param {{mode?: string, titles?: Array<number|string>, group?: string, wish?: string, connection?: string, checked?: string[]}} options
@@ -208,6 +273,7 @@ export function openEpisodeOrder({mode = "set", titles = [], group = "", wish = 
         return Promise.resolve();
     }
     reading++;
+    openedFor = wish;
     const values = {mode, titles: titles.join(","), group, wish, connection};
     return Promise.resolve(/** @type {any} */ (window.htmx).ajax("POST", "/partials/set-episode-order", {
         target: MOUNT,
@@ -1023,10 +1089,13 @@ async function start(dryRun, button) {
         return;
     }
     const jobId = String(response.data?.data?.job_id ?? "");
+    const titles = new Set(series.map((pair) => pair.split("=")[0]));
     if (dryRun) {
         say(root, "The dry run is queued. Its result is in the task's log.", {busy: true});
     } else {
+        runs.set(jobId, {titles, wish: openedFor});
         close();
+        markRunning();
         toast.info(name + " is queued.");
     }
     followJob(jobId, ({status, message}) => {
@@ -1034,15 +1103,29 @@ async function start(dryRun, button) {
             say(root, message || "The dry run did not finish.", {tone: status === "failed" ? "error" : ""});
             return;
         }
-        if (status === "completed") {
-            toast.success(message);
-        } else if (status === "canceled") {
-            toast.info("The run was canceled.");
-        } else {
-            toast.error(message || name + " failed.");
-        }
-        document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true}));
+        void ended(jobId, titles, status, message, name);
     });
+}
+
+/**
+ * Makes the buttons of a run that ended ready again, says how it ended and where its series are
+ * listed now, and has the counts and a view of Metadata Matches follow.
+ *
+ * @param {string} jobId @param {Set<string>} titles @param {string} status @param {string} message @param {string} name
+ */
+async function ended(jobId, titles, status, message, name) {
+    runs.delete(jobId);
+    markRunning();
+    if (status === "completed") {
+        const listed = await listedNow(titles);
+        toast.success(listed === "" ? message : message + " " + listed);
+    } else if (status === "canceled") {
+        toast.info("The run was canceled.");
+    } else {
+        toast.error(message || name + " failed.");
+    }
+    document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true}));
+    document.body.dispatchEvent(new CustomEvent(REFILL_EVENT, {bubbles: true}));
 }
 
 /** Closes the dialog and ends its reading. */
@@ -1093,6 +1176,13 @@ function reopen(root, overrides = {}) {
         ...overrides,
     });
 }
+
+// A card, a panel, or a menu drawn again while a run goes on shows that run on its buttons too.
+document.addEventListener("htmx:afterSettle", () => {
+    if (runs.size > 0) {
+        markRunning();
+    }
+});
 
 registerActions({
     "set-episode-order.open-dialog": (button) => void openEpisodeOrder({

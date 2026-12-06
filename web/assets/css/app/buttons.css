@@ -77,8 +77,11 @@
 /* A button that is pressed while its request runs, such as Search Match, reads as pressed in
    rather than as one that cannot be used: while htmx marks it as the request's indicator and
    keeps it disabled, it keeps the pressed wash, edge, and text of a toggle that is on, sinks by a
-   pixel, and takes an inner shadow, so the press shows until the answer arrives. */
-.btn--holds-press.htmx-request:disabled {
+   pixel, and takes an inner shadow, so the press shows until the answer arrives. A button whose
+   task runs on after it was pressed, such as a card's Set in Plex, is marked pressed and busy
+   while the task runs, and looks the same. */
+.btn--holds-press.htmx-request:disabled,
+.btn:disabled[aria-busy="true"][aria-pressed="true"] {
     cursor: progress;
     color: var(--ctl-pressed-text);
     background: var(--bg-selected);

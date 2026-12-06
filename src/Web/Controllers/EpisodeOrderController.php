@@ -16,6 +16,7 @@ use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ResultHandler;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Web\Config\Icon;
+use App\Web\Http\ApiResponder;
 use App\Web\Http\ContentDisposition;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
@@ -64,6 +65,25 @@ final class EpisodeOrderController
         }
 
         return $this->tabResponse($request, $titleId);
+    }
+
+    /**
+     * GET /ui/episode-orders/listed?titles=1,2, the sentence that says under which views of Episode
+     * Matching the series a finished Set Episode Order in Plex set are listed now.
+     */
+    public function listed(Request $request): Response
+    {
+        $titleIds = array_values(array_unique(array_filter(array_map(intval(...), explode(',', $request->getStringQuery('titles'))), static fn(int $id): bool => $id > 0)));
+        if ($titleIds === []) {
+            $this->logger->notice('listed: no series was named', LogCategory::forClass(self::class));
+
+            return ApiResponder::error('No series was named.', 400, 'invalid_argument');
+        }
+        $listed = $this->orders->listedNow($titleIds)->log($this->resultHandler, __METHOD__);
+
+        return $listed->isFailure()
+            ? ApiResponder::error(ReaderMessage::of($listed), 500, 'db_error')
+            : ApiResponder::ok(['sentence' => $listed->getValue()]);
     }
 
     /** GET /partials/title/{id}/episode-compare, the side by side list in a dialog. */

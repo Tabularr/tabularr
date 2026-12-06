@@ -57,6 +57,7 @@ use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\EpisodeOrderPanel;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeServerShows;
+use App\Web\Presenters\EpisodeOrderListedNow;
 use App\Web\Repositories\EpisodeOrderReviewRepository;
 
 /**
@@ -306,6 +307,35 @@ class EpisodeOrderReview
         }
 
         return Result::successWithArray($rows, 'Episode orders read.', LogLevel::Debug);
+    }
+
+    /**
+     * The sentence that names the views of Episode Matching these series are listed under now,
+     * which the toast of a finished Set Episode Order in Plex adds, '' when none is listed.
+     *
+     * @param list<int> $titleIds
+     * @return Result<string>
+     */
+    public function listedNow(array $titleIds): Result
+    {
+        $snapshot = $this->review->snapshot();
+        if ($snapshot->isFailure()) {
+            return $snapshot;
+        }
+        $groups = $this->review->groupsOf($snapshot->getValue(), $titleIds);
+        if ($groups->isFailure()) {
+            return $groups;
+        }
+        $changed = $this->titleIds(EpisodeOrderGroup::Changed);
+        if ($changed->isFailure()) {
+            return $changed;
+        }
+        $byTitle = [];
+        foreach ($titleIds as $titleId) {
+            $byTitle[$titleId] = EpisodeOrderGroup::tryFrom($groups->getValue()[$titleId] ?? '');
+        }
+
+        return Result::successWithString(EpisodeOrderListedNow::sentence($byTitle, array_values(array_intersect($titleIds, $changed->getValue()))), '', LogLevel::Debug);
     }
 
     /**
