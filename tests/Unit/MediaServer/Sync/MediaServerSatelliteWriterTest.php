@@ -1373,7 +1373,7 @@ final class MediaServerSatelliteWriterTest extends TestCase
             $names = mt_rand(1, 5);
             $pageSize = mt_rand(2, 16);
             $listing = [];
-            foreach (range(0, $count - 1) as $n) {
+            for ($n = 0; $n < $count; $n++) {
                 $listing[] = ['Id' => 'i' . $n, 'SortName' => 'n' . mt_rand(0, $names - 1)];
             }
             usort($listing, static fn(array $a, array $b): int => strcmp($a['SortName'], $b['SortName']));

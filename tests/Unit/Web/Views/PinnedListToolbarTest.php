@@ -96,11 +96,14 @@ final class PinnedListToolbarTest extends TestCase
         $tokens = (string) file_get_contents($root . '/web/assets/css/app/tokens.css');
         $settings = (string) file_get_contents($root . '/web/assets/css/app/settings.css');
 
-        self::assertSame(1, preg_match('/--z-content-header: (\d+);/', $tokens, $row));
-        self::assertSame(1, preg_match('/--z-settings-action-bar: (\d+);/', $tokens, $bar), 'tokens.css ranks the bar that holds Save.');
-        self::assertGreaterThan((int) $row[1], (int) $bar[1]);
-        self::assertSame(1, preg_match('/--z-topbar: (\d+);/', $tokens, $topbar));
-        self::assertLessThan((int) $topbar[1], (int) $bar[1], 'The top bar and its menus still stand over it.');
+        $rank = static function (string $token) use ($tokens): int {
+            self::assertSame(1, preg_match('/--' . $token . ': (\d+);/', $tokens, $found), 'tokens.css ranks --' . $token . '.');
+
+            return (int) ($found[1] ?? 0);
+        };
+        $bar = $rank('z-settings-action-bar');
+        self::assertGreaterThan($rank('z-content-header'), $bar);
+        self::assertLessThan($rank('z-topbar'), $bar, 'The top bar and its menus still stand over it.');
         self::assertMatchesRegularExpression('/\.settings-page \.settings-action-bar \{[^}]*position: sticky;[^}]*z-index: var\(--z-settings-action-bar\);/s', $settings);
     }
 

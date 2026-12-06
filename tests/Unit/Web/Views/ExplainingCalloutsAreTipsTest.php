@@ -30,7 +30,7 @@ final class ExplainingCalloutsAreTipsTest extends TestCase
         $settingsRow = [
             'val' => static fn(string $key): ?string => null,
             'def' => static fn(string $key): string => '',
-            'bound' => static fn(string $key, string $bound, string $fallback = ''): int|string => $fallback,
+            'bound' => static fn(string $key, string $bound, string $fallback = ''): string => $fallback,
             'sectionHead' => static fn(string $key, string $extra = ''): string => '',
         ];
         yield 'the Desktop install\'s note above the schedule lists' => [
