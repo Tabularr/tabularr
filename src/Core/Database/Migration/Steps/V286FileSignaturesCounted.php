@@ -15,7 +15,7 @@ use App\Core\Models\Result;
 
 /**
  * v285 to v286: the change count of `media_files` covers a file's size, modification time, and edge
- * hash, so a Media Table view that reads them is kept across a commit that changes nothing it read,
+ * hash, so a Media page view that reads them is kept across a commit that changes nothing it read,
  * as every other view already is. Such views are a total size, as Total Size in the Posters view
  * and a folder's size show, and the Duplicate Group Size rule, which groups the files by their
  * edge hash and size.
@@ -50,7 +50,7 @@ final class V286FileSignaturesCounted implements MigrationStep
 
     public function describe(): string
     {
-        return 'Counting the sizes, times, and edge hashes of files for the kept views of the Media Table';
+        return 'Counting the sizes, times, and edge hashes of files for the kept views of the Media page';
     }
 
     /** @return Result<null> */

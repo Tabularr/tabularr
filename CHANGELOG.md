@@ -1083,7 +1083,7 @@ All notable changes to this project are documented here. The format follows
   that ended second found the plain copy already removed and then removed its own archive too, so
   the backup made before an update could be left with no copy at all. It now keeps the archive.
 - **UI — The notes about first scans, the line that says the index of the file names was
-  built, and the update steps that index the file names say the Media Table, as the page is
+  built, and the update step that indexes the file names say the Media Table, as the page is
   called.**
 - **Connections — Finish Media Server Reads no longer stops on a Jellyfin or Emby library whose
   items share one sort name.** A walk asks for a larger page while the items at the end of a page
