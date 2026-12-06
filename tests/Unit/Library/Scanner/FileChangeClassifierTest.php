@@ -748,6 +748,7 @@ final class FileChangeClassifierTest extends TestCase
         file_put_contents($scanned, str_repeat('z', 4096));
 
         try {
+            $this->lifecycleRepo->method('tryRestoreDeletedFile')->willReturn(Result::success());
             $this->repo->method('hasLiveExactPathSizeMtime')->willReturn(false);
             $this->repo->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
             $this->repo->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([[
@@ -870,6 +871,7 @@ final class FileChangeClassifierTest extends TestCase
         }
 
         try {
+            $this->lifecycleRepo->method('tryRestoreDeletedFile')->willReturn(Result::success());
             $this->repo->method('hasLiveExactPathSizeMtime')->willReturn(false);
             $this->repo->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
             $this->repo->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([[
@@ -941,6 +943,7 @@ final class FileChangeClassifierTest extends TestCase
             self::markTestSkipped('This account cannot create a symbolic link here; the lab runs this on Linux.');
         }
 
+        $this->lifecycleRepo->method('tryRestoreDeletedFile')->willReturn(Result::success());
         $this->repo->method('hasLiveExactPathSizeMtime')->willReturn(false);
         $this->repo->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
         $this->repo->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([
@@ -962,6 +965,7 @@ final class FileChangeClassifierTest extends TestCase
             self::markTestSkipped('This account cannot create a symbolic link here; the lab runs this on Linux.');
         }
 
+        $this->lifecycleRepo->method('tryRestoreDeletedFile')->willReturn(Result::success());
         $this->repo->method('hasLiveExactPathSizeMtime')->willReturn(false);
         $this->repo->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
         $this->repo->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([
