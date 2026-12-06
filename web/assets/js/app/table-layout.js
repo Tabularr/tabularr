@@ -9,6 +9,7 @@ import {randomIllustration} from "app/illustrations";
 import {appState} from "app/state";
 import {tableScrollSelector} from "app/dom";
 import {keepTreeAcrossReload} from "app/grid-tree";
+import {joinedList} from "app/list-words";
 import {getMediaGrid, onMediaGrid} from "app/media-grid";
 import {scaleAutoWidth} from "app/column-room";
 
@@ -556,6 +557,28 @@ function getLibraryNameMap() {
 }
 
 /**
+ * The empty table's sentence when its filters match files in libraries the Libraries menu leaves
+ * out, such as "No files in Anime match these filters, but 212 files in other libraries do.", or
+ * null. The server counts the filters over all libraries only for an empty table the menu
+ * narrows, and writes the count on the table as `data-all-library-matches`. A count of 0 leaves
+ * the overlay as it is, because no library holds a match.
+ * @returns {string|null}
+ */
+function filesInOtherLibraries() {
+    const shell = /** @type {HTMLElement | null} */ (document.querySelector("#media-table-wrapper .virtual-table-shell"));
+    const count = Number.parseInt(shell?.dataset.allLibraryMatches ?? "", 10);
+    const libraryInput = /** @type {HTMLInputElement | null} */ (document.getElementById("filter-library-ids"));
+    const ids = String(libraryInput?.value ?? "").split(",").map((id) => id.trim()).filter((id) => id !== "" && id !== "__all__");
+    if (!Number.isFinite(count) || count < 1 || ids.length === 0) {
+        return null;
+    }
+    const names = getLibraryNameMap();
+    const libraries = joinedList(ids.map((id) => names[id] || ("#" + id)));
+    const others = count === 1 ? "1 file in another library does" : `${formatCount(count)} files in other libraries do`;
+    return `No files in ${libraries} match these filters, but ${others}.`;
+}
+
+/**
  * Whether a scan job is active, read off the server-rendered scan button,
  * `#scan-libraries-btn[data-scan-active]`.
  *
@@ -610,7 +633,8 @@ let overlayLastScanId = 0;
  * Shows the media table overlay in its empty state. It picks one of five cases, in order.
  *
  * With filters active it shows the filter chips, and a link that clears them all when a filter
- * beyond a task's results is active. On a finder's results it names what the run found in the
+ * beyond a task's results is active. When the filters match files in libraries the Libraries
+ * menu leaves out, it says how many and offers Show All Libraries. On a finder's results it names what the run found in the
  * task's words: a run with no findings says so, and a run whose findings have all left the
  * library says how many there were. With no library configured it says so and links to the
  * libraries settings page. With a scan running it says it is scanning. With a scan completed it
@@ -690,11 +714,19 @@ function showEmptyOverlay() {
                     : `None of the ${formatCount(matchCount)} ${files} are still in the library.`;
             }
         }
+        const elsewhere = resultsChip ? null : filesInOtherLibraries();
+        if (elsewhere) {
+            message = elsewhere;
+        }
         html += overlayImg("media_files_not_found");
         html += `<span class="empty-state__title">${escapeHtml(message)}</span>`;
         html += '<div class="media-table-overlay-filters">';
         html += activeFilters.map((f) => buildFilterChipHtml(f)).join("");
         html += "</div>";
+        if (elsewhere) {
+            // The document's path-nav handler clears the library scope and loads the table again.
+            html += '<button type="button" class="media-table-overlay-link" data-action="path-nav-clear-library">Show All Libraries</button> ';
+        }
         if (hasAdditionalFilters) {
             html += '<a href="#" class="media-table-overlay-link media-table-overlay-clear-link">Clear all filters</a>';
         }

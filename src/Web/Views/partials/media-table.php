@@ -294,6 +294,7 @@ if ($view !== 'tree' && $totalMatches !== null) {
      data-total-rows="<?= Cast::toInt($meta['total_rows'] ?? 0); ?>"
      data-total-files="<?= $totalFiles; ?>"
      <?php if ($totalMatches !== null): ?>data-total-matches="<?= (int) $totalMatches; ?>"<?php endif; ?>
+     <?php if (is_int($meta['all_library_matches'] ?? null)): ?>data-all-library-matches="<?= Cast::toInt($meta['all_library_matches']); ?>"<?php endif; ?>
      <?= $filterNarrows ? 'data-filter-narrows="1"' : ''; ?>
      <?= $additionalFiles !== AdditionalFiles::MatchingFiles ? 'data-additional-files="' . ViewEscape::escape($additionalFiles->value) . '"' : ''; ?>
      data-current-page="<?= Cast::toInt($meta['page'] ?? 1); ?>">

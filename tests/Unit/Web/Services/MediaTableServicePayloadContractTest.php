@@ -147,7 +147,7 @@ final class MediaTableServicePayloadContractTest extends TestCase
 
         self::assertIsArray($rows['meta']);
         self::assertSame(
-            ['page', 'per_page', 'total_rows', 'total_files', 'counted', 'returned_rows', 'returned_files', 'total_matches', 'filter_narrows', 'lists_removed_files', 'total_pages', 'mode', 'shows_titles', 'untitled_files', 'albums_only'],
+            ['page', 'per_page', 'total_rows', 'total_files', 'counted', 'returned_rows', 'returned_files', 'total_matches', 'filter_narrows', 'lists_removed_files', 'total_pages', 'mode', 'shows_titles', 'untitled_files', 'albums_only', 'all_library_matches'],
             array_keys($rows['meta']),
         );
 
