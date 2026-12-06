@@ -362,6 +362,32 @@ describe("What Use in Tabularr or its Undo did on an Episode Matching card", () 
         expect(document.activeElement).toBe(name);
     });
 
+    it("takes away the toast of the Use it undoes, whose card was drawn again, so the two never show together", () => {
+        const button = /** @type {HTMLElement} */ (document.querySelector("button"));
+        button.dataset.doneNotice = "Saved, but the refetch could not be queued. TMDB is now the series' first source.";
+        showDone(button);
+        const used = /** @type {HTMLElement} */ (Array.from(document.querySelectorAll(".toast")).at(-1));
+        // The Undo draws the card again, so the button the Use's toast was shown beside leaves the page.
+        button.replaceWith(Object.assign(document.createElement("button"), {textContent: "Use in Tabularr"}));
+        const again = /** @type {HTMLElement} */ (document.querySelector(".pm-way__act button"));
+        again.dataset.doneNotice = "Undone. Tabularr numbers this series as it did before.";
+        again.dataset.doneTone = "success";
+        showDone(again);
+        expect(used.classList.contains("toast--leaving")).toBe(true, "The Use's toast says what the card no longer shows.");
+        const undone = /** @type {HTMLElement} */ (Array.from(document.querySelectorAll(".toast")).at(-1));
+        expect(undone.textContent).toContain("Undone.");
+        expect(undone.classList.contains("toast--leaving")).toBe(false);
+    });
+
+    it("leaves the toast of another card that was not drawn again", () => {
+        document.body.insertAdjacentHTML("beforeend", '<div class="pm-way__act" id="other"><button type="button" data-done-notice="Saved." data-done-tone="success">Undo</button></div>');
+        const other = /** @type {HTMLElement} */ (document.querySelector("#other button"));
+        showDone(other);
+        const kept = /** @type {HTMLElement} */ (Array.from(document.querySelectorAll(".toast")).at(-1));
+        showDone(/** @type {HTMLElement} */ (document.querySelector("button")));
+        expect(kept.classList.contains("toast--leaving")).toBe(false);
+    });
+
     it("goes to the corner in its tone where the card has no button in that place", () => {
         showDone(/** @type {HTMLElement} */ (document.querySelector("span[hidden]")));
         const shown = Array.from(document.querySelectorAll(".toast")).at(-1);
