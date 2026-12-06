@@ -33,8 +33,9 @@ final readonly class EpisodeOrderReviewRow
      * @param string $managedBy The media manager that names the series' files, '' for none.
      * @param string $tvdbUrl The series' page on TheTVDB, '' when it has none.
      * @param string $tvdbId The series' TheTVDB ID, '' when it has none.
-     * @param string $tabularrOrder The order Tabularr numbers TMDB's episodes by and where it came
-     *                              from, such as "Tabularr: TMDB Aired, from Sonarr", or ''.
+     * @param string $orderSource Where the TMDB order Tabularr numbers the series by came from, in
+     *                            the words the Used in Tabularr tag puts in parentheses after it,
+     *                            such as "from Sonarr" or "your choice", or '' when not known.
      */
     public function __construct(
         public int $titleId,
@@ -62,7 +63,7 @@ final readonly class EpisodeOrderReviewRow
         public string $managedBy = '',
         public string $tvdbUrl = '',
         public string $tvdbId = '',
-        public string $tabularrOrder = '',
+        public string $orderSource = '',
     ) {}
 
     /** The line that says why TheTVDB's episodes wait for a person, or ''. */
@@ -100,7 +101,13 @@ final readonly class EpisodeOrderReviewRow
         };
     }
 
-    /** @return list<string> */
+    /**
+     * The facts under the series' folder: its status and how many seasons and episodes it has on
+     * disk. Which order Plex shows it in and which one Tabularr uses are in the season table, in
+     * its In Plex column and its Used in Tabularr tag, so the facts leave them out.
+     *
+     * @return list<string>
+     */
     public function facts(): array
     {
         $seasons = count(array_filter(array_keys($this->onDisk), static fn(int $season): bool => $season >= 1));
@@ -109,58 +116,13 @@ final readonly class EpisodeOrderReviewRow
         return array_values(array_filter([
             ucfirst($this->status),
             CountFormatter::withNoun($seasons, 'season', 'seasons') . ', ' . CountFormatter::withNoun($episodes, 'episode', 'episodes'),
-            $this->serverOrder,
-            $this->tabularrOrder,
-            $this->managedBy === '' ? '' : $this->managedBy . ' manages it',
         ], static fn(string $fact): bool => $fact !== ''));
     }
 
-    /**
-     * The marks above the season table. Teal marks the order that fits, and every other mark is
-     * neutral, because orange is kept for a media server that shows files as the wrong episode.
-     *
-     * @return list<array{text: string, tone: BadgeTone}>
-     */
-    public function badges(): array
+    /** The tag of the TMDB order Tabularr numbers the series by, which names where it came from, such as "Used in Tabularr (from Sonarr)". */
+    public function usedTag(): string
     {
-        $badges = [];
-        foreach ($this->lines as $line) {
-            $shown = $line->best || ($line === $this->tvdbLine() && $this->group === EpisodeOrderGroup::Ended);
-            if (!$shown || $line->score === null || $line->total() === 0) {
-                continue;
-            }
-            $badges[] = ['text' => $line->sentence() . ' ' . $line->name(), 'tone' => $line->score->fits() ? BadgeTone::Accent : BadgeTone::Neutral];
-            if (!$line->best || $this->group !== EpisodeOrderGroup::Needs) {
-                continue;
-            }
-            if ($line->score->other > 0) {
-                $badges[] = ['text' => CountFormatter::withNoun($line->score->other, 'has a different number', 'have a different number'), 'tone' => BadgeTone::Neutral];
-            }
-            if ($line->score->toReview() > 0) {
-                $badges[] = ['text' => CountFormatter::withNoun($line->score->toReview(), 'needs a review', 'need a review'), 'tone' => BadgeTone::Neutral];
-            }
-            if ($line->score->missing > 0) {
-                $badges[] = ['text' => CountFormatter::withNoun($line->score->missing, 'is', 'are') . ' not in this order', 'tone' => BadgeTone::Neutral];
-            }
-        }
-        $best = $this->best();
-        // Until Plex refreshes a series it lists no TMDB order, so it is said neither to offer nor
-        // to lack one, and the way out says to refresh it.
-        if ($this->group === EpisodeOrderGroup::Switch && $best !== null) {
-            $offered = match ($best->offered) {
-                EpisodeOrderLine::OFFERED => ['text' => 'Plex offers this order', 'tone' => BadgeTone::Accent],
-                EpisodeOrderLine::NOT_OFFERED => ['text' => 'Plex does not offer this order', 'tone' => BadgeTone::Neutral],
-                default => null,
-            };
-            if ($offered !== null) {
-                $badges[] = $offered;
-            }
-        }
-        if ($this->newestDoesNotFit) {
-            $badges[] = ['text' => 'The newest episode does not fit', 'tone' => BadgeTone::Accent];
-        }
-
-        return $badges;
+        return 'Used in Tabularr' . ($this->orderSource === '' ? '' : ' (' . $this->orderSource . ')');
     }
 
     /**
@@ -293,32 +255,6 @@ final readonly class EpisodeOrderReviewRow
         }
 
         return $line->plexWish($line === $this->tvdbLine() ? ExternalIdScheme::Tvdb : ExternalIdScheme::Tmdb);
-    }
-
-    /**
-     * The line that says which seasons hold the files, when the orders list seasons that hold
-     * none, so a long series whose files are in its last seasons says so, or ''.
-     */
-    public function filesIn(): string
-    {
-        $withFiles = array_values(array_filter(array_keys(array_filter($this->onDisk)), static fn(int $season): bool => $season >= 1));
-        sort($withFiles);
-        $listed = [];
-        foreach ($this->lines as $line) {
-            array_push($listed, ...array_filter(array_keys($line->seasons), static fn(int $season): bool => $season >= 1));
-        }
-        $listed = array_values(array_unique([...$listed, ...$withFiles]));
-        if ($withFiles === [] || count($withFiles) >= count($listed)) {
-            return '';
-        }
-        $first = $withFiles[0];
-        $last = $withFiles[count($withFiles) - 1];
-
-        return match (true) {
-            count($withFiles) === 1 => 'Your files are in season ' . $first,
-            $last - $first + 1 === count($withFiles) => 'Your files are in seasons ' . $first . ' to ' . $last,
-            default => 'Your files are in ' . count($withFiles) . ' of the ' . count($listed) . ' seasons',
-        };
     }
 
     /** TheTVDB's line, the last one, or null when the series has none. */

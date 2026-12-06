@@ -8,10 +8,12 @@ use App\MetadataProvider\MetadataProviderFailure;
 
 /**
  * Where the record a person confirmed on Metadata Matches or in a title's Metadata Matches dialog
- * and what Tabularr knows of the title disagree, which is shown under the line that says the match
- * was confirmed. Every row holds the kind of data, what the title says, what the record says, the
- * score of its signal or '', and the provider's edit page for that kind of data. No row means the
- * two agree, unless `unread` holds the line that says why the record could not be compared.
+ * and what Tabularr knows of the title disagree, which the box that says the match was confirmed
+ * lists under its line. Every row holds the kind of data, what the title says, what the record
+ * says, the score of its signal or '', and the provider's edit page for that kind of data. No row
+ * means the two agree, unless `unread` holds the line that says why the record could not be
+ * compared. A record that was read heads the box with its name and its poster, as the candidate
+ * it was did, which {@see headsBox()} says.
  */
 final readonly class ConfirmedMatchDifferences
 {
@@ -20,7 +22,8 @@ final readonly class ConfirmedMatchDifferences
      * @param string $label The provider's name, such as TMDB.
      * @param list<array{what: string, title: string, candidate: string, match: string, fix: string, note: string, titleLinks: list<array{label: string, id: string, url: string, gone: bool}>, candidateLinks: list<array{label: string, id: string, url: string, gone: bool}>}> $rows
      * @param string $unread The line shown in place of the table when the record could not be compared, or ''.
-     * @param string $record The confirmed record's name with its year, such as "Severance (2022)", which the line that says the match was confirmed names, or '' when the record could not be read.
+     * @param string $record The confirmed record's name with its year, such as "Severance (2022)", which heads the box that says the match was confirmed, or '' when the record could not be read.
+     * @param string $posterPath The record's poster on the provider's image host, or '' when it has none or the provider serves no posters.
      */
     public function __construct(
         public string $service,
@@ -28,7 +31,14 @@ final readonly class ConfirmedMatchDifferences
         public array $rows,
         public string $unread = '',
         public string $record = '',
+        public string $posterPath = '',
     ) {}
+
+    /** Whether the record was read, so its name and its poster head the box that says it was confirmed. */
+    public function headsBox(): bool
+    {
+        return $this->unread === '' && $this->record !== '';
+    }
 
     /**
      * A confirm whose record could not be compared, with the line that names the provider and

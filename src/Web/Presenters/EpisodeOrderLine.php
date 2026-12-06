@@ -64,16 +64,17 @@ final readonly class EpisodeOrderLine
      * What the In Plex column of the Episode Matching card says of TheTVDB's order: until when
      * Plex offers it, which Plex shows the series in now, as "Current until December 3", or which
      * its library sets, as "Library Default until December 3". From {@see OFFERED_UNTIL_DAY} on it
-     * says that Plex stopped offering it, as "Current, but Plex stopped offering it on December 3, 2026".
+     * says that Plex stopped offering it, as "Library Default, but Plex stopped offering it",
+     * without the day, which would wrap the narrow column to four lines, and the cell's tooltip
+     * {@see tvdbInPlexTooltip()} names the day.
      */
     public static function tvdbInPlexText(DateFormatter $dates, string $inPlexNow, ?string $today = null): string
     {
-        $stopped = self::stopped($dates, $today);
-        if ($stopped !== null) {
+        if (self::stopped($dates, $today) !== null) {
             return match ($inPlexNow) {
-                self::PLEX_CURRENT => 'Current, but ' . $stopped,
-                self::PLEX_LIBRARY => 'Library Default, but ' . $stopped,
-                default            => $stopped,
+                self::PLEX_CURRENT => 'Current, but Plex stopped offering it',
+                self::PLEX_LIBRARY => 'Library Default, but Plex stopped offering it',
+                default            => 'Plex stopped offering it',
             };
         }
 
@@ -82,6 +83,16 @@ final readonly class EpisodeOrderLine
             self::PLEX_LIBRARY => 'Library Default ' . $dates->untilDay(self::OFFERED_UNTIL_DAY),
             default            => self::offeredUntil($dates, $today),
         };
+    }
+
+    /**
+     * The tooltip of the In Plex cell of TheTVDB's order from {@see OFFERED_UNTIL_DAY} on, which
+     * names the day the cell leaves out, as "Plex stopped offering TVDB's orders on December 3,
+     * 2026.", or '' before that day.
+     */
+    public static function tvdbInPlexTooltip(DateFormatter $dates, ?string $today = null): string
+    {
+        return self::stopped($dates, $today) === null ? '' : 'Plex stopped offering TVDB\'s orders ' . $dates->onPassedDay(self::OFFERED_UNTIL_DAY) . '.';
     }
 
     /** The warning of Set Episode Order in Plex about what happens to TVDB data, before and from {@see OFFERED_UNTIL_DAY}. */

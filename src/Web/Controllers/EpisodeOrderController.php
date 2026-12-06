@@ -148,7 +148,7 @@ final class EpisodeOrderController
     /**
      * POST /ui/title/{id}/episode-orders/undo-use, which takes back a Use on Metadata Matches: it
      * chooses again the order chosen before and saves again the first source Use moved, and the
-     * card draws itself again.
+     * card draws itself again with the Use button back where the Undo stood.
      */
     public function undoUse(Request $request): Response
     {
@@ -158,38 +158,57 @@ final class EpisodeOrderController
         }
         $done = $this->choices->undoUse($titleId, $request->getStringInput('service'), $request->getStringInput('order'), $request->getStringInputOrNull('first_source'))
             ->log($this->resultHandler, __METHOD__);
-        $response = $this->card($titleId, $done->isSuccess() ? $done->getValue() : ReaderMessage::of($done), $done->isFailure(), null);
+        $response = $this->card($titleId, $done->isSuccess() ? $done->getValue() : ReaderMessage::of($done), $done->isFailure(), null, self::pressedAt($request), $request->getStringInput('used_service'), $request->getStringInput('used'));
 
         return $done->isFailure() ? $response : MetadataChoicesController::announceOrder($response, $titleId, $this->logger);
     }
 
     /**
      * Use from a card of Metadata Matches. It reads the order chosen before, so the card's Undo
-     * can choose it again, then draws the card again.
+     * can choose it again, then draws the card again with the Undo where the pressed Use stood.
+     * The Undo carries where that was and which order Use chose, so after the Undo the card
+     * draws the Use button back in its place and says what the Undo did beside it.
      */
     private function useOnCard(Request $request, int $titleId): Response
     {
         $service = $request->getStringInput('service');
+        $order = $request->getStringInput('order');
+        $at = self::pressedAt($request);
         $before = $this->choices->chosenValue($titleId, $service)->log($this->resultHandler, __METHOD__);
-        $chosen = $this->choices->choose($titleId, $service, $request->getStringInput('order'))->log($this->resultHandler, __METHOD__);
+        $chosen = $this->choices->choose($titleId, $service, $order)->log($this->resultHandler, __METHOD__);
         $used = self::used($chosen);
         $moved = $chosen->isSuccess() ? $chosen->getValue()->undo : null;
         // The order is saved even where its episodes wait, so Undo is offered whenever it is.
         $undo = $chosen->isSuccess() && $before->isSuccess()
-            ? array_filter(['service' => $service, 'order' => $before->getValue(), 'first_source' => $moved], static fn(?string $value): bool => $value !== null)
+            ? array_filter(['service' => $service, 'order' => $before->getValue(), 'first_source' => $moved, 'at' => $at, 'used_service' => $service, 'used' => $order], static fn(?string $value): bool => $value !== null)
             : null;
-        $response = $this->card($titleId, $used->isSuccess() ? $used->getValue() : ReaderMessage::of($used), $used->isFailure(), $undo);
+        $response = $this->card($titleId, $used->isSuccess() ? $used->getValue() : ReaderMessage::of($used), $used->isFailure(), $undo, $at, $service, $order);
 
         return $moved === null ? $response : MetadataChoicesController::announceOrder($response, $titleId, $this->logger);
     }
 
     /**
-     * A card of Metadata Matches' Episode Matching area drawn again, with what an action did over
-     * it, or the line alone where the series no longer has a card.
-     *
-     * @param array<string, string>|null $undo What the line's Undo posts, or null for no Undo.
+     * Where on a card of Metadata Matches a person pressed Use: `way` for the button of the ways
+     * out, `menu` for the menu of an order's name, or '' for neither.
      */
-    private function card(int $titleId, string $notice, bool $failed, ?array $undo): Response
+    private static function pressedAt(Request $request): string
+    {
+        $at = $request->getStringInput('at');
+
+        return in_array($at, ['way', 'menu'], true) ? $at : '';
+    }
+
+    /**
+     * A card of Metadata Matches' Episode Matching area drawn again, with what an action did in a
+     * toast beside the button that now stands where the pressed one did, or the line alone where
+     * the series no longer has a card.
+     *
+     * @param array<string, string>|null $undo What the Undo posts, or null for no Undo.
+     * @param string $at Where the person pressed the button, as {@see pressedAt()} reads it.
+     * @param string $usedService The provider type of the order Use chose.
+     * @param string $usedOrder The order Use chose, whose name in the season table the toast stands beside when Use was pressed in its menu.
+     */
+    private function card(int $titleId, string $notice, bool $failed, ?array $undo, string $at = '', string $usedService = '', string $usedOrder = ''): Response
     {
         $row = $this->orders->rowFor($titleId)->log($this->resultHandler, __METHOD__);
         if ($row->isFailure() || $row->getValue() === null) {
@@ -203,7 +222,7 @@ final class EpisodeOrderController
 
         return $this->matchesChanged->answer(Response::html($this->viewRenderer->render('partials/review-matches-order-card.php', [
             'row' => $row->getValue(),
-            'done' => ['notice' => $notice, 'failed' => $failed, 'undo' => $undo],
+            'done' => ['notice' => $notice, 'failed' => $failed, 'undo' => $undo, 'at' => $at, 'usedService' => $usedService, 'used' => $usedOrder],
         ])));
     }
 

@@ -75,17 +75,17 @@ The search field above the list keeps the series of the group you are on whose n
 
 ### The season table
 
-The line under a series' name gives its status, how many seasons and episodes you have, the order Plex shows it in, and the order Tabularr numbers it by, with where Tabularr's order came from, such as "Plex: the library's default, The Movie Database (Aired) · Tabularr: TMDB Aired, from Sonarr". Tabularr's order says "your choice" when you chose it with *Use in Tabularr*, and otherwise names where it came from, such as the media manager that names the files, the media server, or the library path.
+The line under a series' name gives its status, how many seasons and episodes you have, and its TMDB and TVDB IDs. The name before each ID is a link to the series' page on that site, and pointing at an ID shows the button that copies it.
 
-A series that sets no order of its own in Plex follows its library's default, and the line names that order, such as "Plex: the library's default, The Movie Database (Aired)". A Plex library of shows offers two orders, *The Movie Database* and *Alternate*, and the line calls Alternate "Alternate, which is TVDB Aired", because a series on its library's default in an Alternate library follows TVDB's aired order. Plex follows exactly the order its library names, and does not choose an order by your files. Tabularr reads each library's default order when it reads every library of your Plex server, such as in *Get Latest from Plex*, and when it reads a series for [Set Episode Order in Plex](/manual/system-tasks/set-episode-order-in-plex). A first scan and a scan of selected folders read the order of each library of shows they reach whose order Tabularr doesn't know yet, so the line names it right after the first scan. Until a read has stored it, the line says "the library's default order".
+A series that sets no order of its own in Plex follows its library's default, and *In Plex* says "Offered (Library Default)" on that order's row. A Plex library of shows offers two orders, *The Movie Database* and *Alternate*, and a series on its library's default in an Alternate library follows TVDB's aired order, so *Export Table as CSV* names that order "the library's default, Alternate, which is TVDB Aired". Plex follows exactly the order its library names, and does not choose an order by your files. Tabularr reads each library's default order when it reads every library of your Plex server, such as in *Get Latest from Plex*, and when it reads a series for [Set Episode Order in Plex](/manual/system-tasks/set-episode-order-in-plex). A first scan and a scan of selected folders read the order of each library of shows they reach whose order Tabularr doesn't know yet, so the table marks it right after the first scan. Until a read has stored it, the file says "the library's default order".
 
 Each row has a table of the episodes in each season, with a column for each season and *Specials* first. Its rows are *On Disk*, which counts your files, each TMDB order Tabularr has counted, and *TVDB Aired*. The order that fits best says *Fits Best* beside its name. A series with more seasons than fit across the page scrolls sideways inside its table, and the names of the rows stay in place.
 
-*Compare* above the list chooses what the tables mark. Its first menu is the baseline each table is compared against, and its second is the order compared with it. A line under each menu says how its choice shows in the tables: the first menu's row is tagged *Baseline*, and the second menu's row is tagged *Compared*, with its seasons that differ from the baseline in blue. The button between the menus swaps the two. The choice starts on *TVDB Aired* against *TMDB Order That Fits Best*, applies to every table on the page at once, and is remembered in your browser for the next visit. The toolbar that holds *Compare* stays pinned under the top bar while you scroll down the list, so you can change the comparison from anywhere on the page.
+*Compare* above the list chooses what the tables mark. Its first menu is the baseline each table is compared against, and its second is the order compared with it. Both menus start on *Choose an Order*, and the tables mark nothing until you choose in both. Then a line under each menu says how its choice shows in the tables: the first menu's row is tagged *Baseline*, and the second menu's row is tagged *Compared*, with its seasons that differ from the baseline in blue. The button between the menus swaps the two once both are chosen. The pair applies to every table on the page at once and is remembered in your browser for the next visit. The toolbar that holds *Compare* stays pinned under the top bar while you scroll down the list, so you can change the comparison from anywhere on the page.
 
 The marks above each table count the seasons that differ, such as “2 of 40 seasons differ,” and say *The specials differ* when the specials do. A mark beside them says which seasons hold your files. When one of the two choices is *On Disk*, a season is marked only where it holds more files than the order lists, because a file you don't have is no difference in the order, and the marks say which seasons hold more files than the order lists. Specials are left out of how many episodes fit.
 
-The order Tabularr numbers the series by is tagged *Used in Tabularr*. Beside the seasons, *Files at Their Own Numbers* says how many of your files each order holds at their own number, such as "89 of 89", in teal when it holds all of them, and *In Plex* says whether Plex offers the order for the series:
+The row of the order Tabularr numbers the series by is in bold and tagged *Used in Tabularr*, with where that order came from in parentheses, such as "Used in Tabularr (from Sonarr)". It says "(your choice)" when you chose it with *Use in Tabularr*, and otherwise names where it came from, such as the media manager that names the files, the media server, or the library path. Beside the seasons, *Files at Their Own Numbers* says how many of your files each order holds at their own number, such as "89 of 89", in teal when it holds all of them, and *In Plex* says whether Plex offers the order for the series:
 
 | *In Plex* says | Which means |
 |---|---|
@@ -93,9 +93,9 @@ The order Tabularr numbers the series by is tagged *Used in Tabularr*. Beside th
 | "Offered (Library Default)" | The series follows its library's default, which is this order. |
 | *Offered* | Plex offers the order, and the series is not set to it. |
 | *Not offered* | Plex doesn't list the order for the series. |
-| "Plex stopped offering it on" and a day | Plex no longer offers TVDB's orders. "Current, but Plex stopped offering it on" and a day says that the series is still set to TVDB's order, and "Library Default, but Plex stopped offering it on" and a day says the same of a series that follows its library's default. |
+| "Plex stopped offering it" | Plex no longer offers TVDB's orders. "Current, but Plex stopped offering it" says that the series is still set to TVDB's order, and "Library Default, but Plex stopped offering it" says the same of a series that follows its library's default. |
 
-*TVDB Aired* says on which day Plex stopped offering TVDB's orders.
+Pointing at the *In Plex* cell of *TVDB Aired* says on which day Plex stopped offering TVDB's orders.
 
 The name of each order opens a menu, which the arrow beside the name points to, and a note above the table says so until you close it with its X. The menu has three choices:
 
@@ -103,7 +103,7 @@ The name of each order opens a menu, which the arrow beside the name points to, 
 - *Set in Plex…* opens [Set Episode Order in Plex](/manual/system-tasks/set-episode-order-in-plex) with that order chosen, so you see what every episode becomes before Plex changes. It is grayed out with the reason under it when Plex does not offer the order.
 - *Compare Episodes* opens that order beside your files.
 
-The marks under a row's name say how many of your episodes fit each order, whether Plex offers the order, and whether the newest episode fits. If the newest episode of a series that still airs doesn't fit, the next one won't either.
+The table says how many of your episodes fit each order and whether Plex offers it. The *Newest Episode Fits* condition in the [filter builder](filters.md) finds the series whose newest episode doesn't fit, and if the newest episode of a series that still airs doesn't fit, the next one won't either.
 
 Plex offers only some of TMDB's orders, and lists them once it has refreshed the series. *In Plex* says *Not offered* when Plex doesn't list an order: Plex can't be set to that order, but *Use in Tabularr* in its menu still makes Tabularr number TMDB's episodes by it, so your files take their episode names and dates from it.
 
@@ -139,7 +139,7 @@ When a Jellyfin server shows files of the series wrong, a note says where Jellyf
 | Action | Does |
 |---|---|
 | *Compare Episodes* | Opens the episodes side by side |
-| *Use* with the order's name | Numbers TMDB's episodes by that order in Tabularr, the same as choosing it on the [Order tab](the-detail-panel.md#episode-order). It also makes TMDB the series' first source. It changes nothing in Plex. The row stays, with a line at its top that says what changed, so *Set in Plex…* is still there, and *Undo* on that line puts back the order and the first source the series had before |
+| *Use* with the order's name | Numbers TMDB's episodes by that order in Tabularr, the same as choosing it on the [Order tab](the-detail-panel.md#episode-order). It also makes TMDB the series' first source. It changes nothing in Plex. The row stays, so *Set in Plex…* is still there. A message beside what you pressed says what changed, and *Undo* takes the place of *Use*, on the button or in the menu, and puts back the order and the first source the series had before |
 | *Set in Plex…* | Opens [Set Episode Order in Plex](/manual/system-tasks/set-episode-order-in-plex), which shows what every episode becomes before it changes the series in Plex |
 | *TMDB* and *TVDB* | Open the series' page on that site |
 | *Hide* | Takes the series out of its group until you choose *Unhide* under *Hidden* |

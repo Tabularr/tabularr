@@ -7,7 +7,6 @@ use App\Core\Utils\DateFormatter;
 use App\Core\Utils\Json;
 use App\Web\Config\Icon;
 use App\Web\Help\HelpTip;
-use App\Web\Presenters\Badge;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\EpisodeOrderLine;
@@ -16,9 +15,9 @@ use App\Web\Presenters\HelpTipCallout;
 use App\Web\Presenters\ViewEscape;
 
 /**
- * One series' season table: the series' fit chips and the counts of the marks above it, on one
- * line while they fit, then a row name column of one width that stays in place, and every season
- * in a column of one width, packed to the left, inside a box that scrolls sideways. Each row
+ * One series' season table: on Compare Providers the counts of the comparison's marks above it,
+ * then a row name column of one width that stays in place, and every season in a column of one
+ * width, packed to the left, inside a box that scrolls sideways. Each row
  * carries the keys the comparison picker names it by and each cell its count, so
  * `app/review-matches-seasons` marks the cells that differ and writes the counts without asking the
  * server. The name of an order Plex can set for the series opens Set Episode Order in Plex with
@@ -29,27 +28,33 @@ use App\Web\Presenters\ViewEscape;
  * and each row that cannot do one says why. A tip over the table says so until a person hides it.
  * Two columns after the names say how many files each order holds at their own numbers and
  * whether Plex offers it, so a person sees why the best one wins, and which order Plex shows the
- * series in now. The TMDB order Tabularr numbers the series by is tagged Used in Tabularr.
+ * series in now. The row of the TMDB order Tabularr numbers the series by is in bold and tagged
+ * with `$seasonUsedTag`, such as "Used in Tabularr (from Sonarr)", while its Fits Best tag keeps
+ * the normal weight. The card's table draws no marks above it, because its columns and the blue
+ * cells say what they would.
  *
  * @var array{seasons: list<int>, rows: list<array{label: string, keys: list<string>, best: bool, cells: list<int>, wish?: string, fit?: string, fits?: bool, inPlex?: string, plexNow?: string, tvdb?: bool, inUse?: bool, used?: bool, service?: string, value?: string}>} $seasonTable
- * @var string $filesIn The line that says which seasons hold the files, or ''.
- * @var list<array{text: string, tone: \App\Web\Presenters\BadgeTone}> $seasonChips The series' fit chips, which lead the line of the marks, or none.
+ * @var string $seasonUsedTag The tag of the row of the order Tabularr uses, such as "Used in Tabularr (your choice)".
  * @var int $seasonTitleId The series the orders belong to, which a row that names an order opens the dialog for.
  * @var bool $seasonOrderMenus Whether each order's name opens its menu and the two order columns show.
+ * @var int|null $seasonDoneIndex The row whose menu's Use in Tabularr the person pressed, or null.
+ * @var string $seasonDoneAttrs The attributes that show what Use or its Undo did as a toast beside that row's name, or ''.
+ * @var string $seasonUndoVals What the Undo in that row's menu posts, in place of its Use in Tabularr, or '' for none.
  */
-$seasonChips ??= [];
+$seasonUsedTag ??= 'Used in Tabularr';
 $seasonTitleId ??= 0;
 $seasonOrderMenus ??= false;
+$seasonDoneIndex ??= null;
+$seasonDoneAttrs ??= '';
+$seasonUndoVals ??= '';
 $menus = $seasonOrderMenus && $seasonTitleId > 0;
 $plexColumn = $menus && array_any($seasonTable['rows'], static fn(array $line): bool => ($line['inPlex'] ?? '') !== '');
 $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dateFormatter : new DateFormatter();
 ?>
 <div class="pm-season-block" data-season-block data-on-mount="review-matches.seasons-mount">
-    <p class="pm-season-marks">
-        <?php foreach ($seasonChips as $chip): ?><?= Badge::html($chip['text'], $chip['tone'], small: true) ?><?php endforeach; ?>
-        <span class="pm-season-marks__pair" data-season-marks></span>
-        <?php if ($filesIn !== ''): ?><?= Badge::html($filesIn, small: true) ?><?php endif; ?>
-    </p>
+    <?php if (!$menus): ?>
+        <p class="pm-season-marks" data-season-marks></p>
+    <?php endif; ?>
     <?php if ($menus && HelpTipCallout::of($helpTipCallout ?? null)->shows(HelpTip::EpisodeOrderNames)): ?>
         <?= Callout::html('Click an order\'s name to use it in Tabularr, set it in Plex, or compare its episodes.', CalloutTone::Guide, Icon::Guide, small: true, extra: 'pm-order-tip', tip: HelpTip::EpisodeOrderNames) ?>
     <?php endif; ?>
@@ -74,21 +79,22 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                 $tvdbRow = $line['tvdb'] ?? false;
                 $menuId = $menus && ($line['service'] ?? '') !== '' ? 'pm-order-menu-' . (int) $seasonTitleId . '-' . (int) $rowIndex : '';
                 ?>
-                <tr data-season-row="<?= ViewEscape::escape(implode(' ', $line['keys'])) ?>" data-season-name="<?= ViewEscape::escape($line['label']) ?>">
+                <tr<?= $menus && ($line['used'] ?? false) ? ' class="is-used"' : '' ?> data-season-row="<?= ViewEscape::escape(implode(' ', $line['keys'])) ?>" data-season-name="<?= ViewEscape::escape($line['label']) ?>">
                     <th scope="row" class="pm-seasons__name">
                         <?php if ($menuId !== ''): ?>
-                            <button type="button" class="pm-seasons__label pm-seasons__pick pm-seasons__pick--menu" aria-haspopup="menu" aria-expanded="false" aria-controls="<?= ViewEscape::escape($menuId) ?>" data-action="review-matches.order-menu"><span class="pm-seasons__pick-name"><?= ViewEscape::escape($line['label']) ?></span><?= Icon::OpensMenu->html('pm-seasons__caret') ?></button>
+                            <button type="button" class="pm-seasons__label pm-seasons__pick pm-seasons__pick--menu" aria-haspopup="menu" aria-expanded="false" aria-controls="<?= ViewEscape::escape($menuId) ?>" data-action="review-matches.order-menu"<?= $rowIndex === $seasonDoneIndex ? $seasonDoneAttrs : '' ?>><span class="pm-seasons__pick-name"><?= ViewEscape::escape($line['label']) ?></span><?= Icon::OpensMenu->html('pm-seasons__caret') ?></button>
                         <?php elseif ($wish !== '' && $seasonTitleId > 0): ?>
                             <button type="button" class="pm-seasons__label pm-seasons__pick" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="<?= (int) $seasonTitleId ?>" data-set-order-wish="<?= ViewEscape::escape($wish) ?>" data-tooltip="<?= ViewEscape::escape('Opens Set Episode Order in Plex with ' . $line['label'] . ' chosen') ?>"><?= ViewEscape::escape($line['label']) ?></button>
                         <?php else: ?>
                             <span class="pm-seasons__label"><?= ViewEscape::escape($line['label']) ?></span>
                         <?php endif; ?>
-                        <?php if ($line['best']): ?> <small>Fits Best</small><?php endif; ?><?php if ($menus && ($line['used'] ?? false)): ?> <small class="pm-seasons__used">Used in Tabularr</small><?php endif; ?> <small class="pm-seasons__tag" data-season-tag></small>
+                        <?php if ($line['best']): ?> <small>Fits Best</small><?php endif; ?><?php if ($menus && ($line['used'] ?? false)): ?> <small class="pm-seasons__used"><?= ViewEscape::escape($seasonUsedTag) ?></small><?php endif; ?> <small class="pm-seasons__tag" data-season-tag></small>
                     </th>
                     <?php if ($menus): ?>
                         <td class="pm-seasons__fit<?= ($line['fits'] ?? false) ? ' is-all' : '' ?>"><?= ViewEscape::escape($line['fit'] ?? '') ?></td>
                         <?php if ($plexColumn): ?>
-                            <td class="pm-seasons__plex<?= ($line['plexNow'] ?? '') !== '' ? ' is-now' : '' ?>"><?= ViewEscape::escape($tvdbRow ? EpisodeOrderLine::tvdbInPlexText($seasonDates, $line['plexNow'] ?? '') : ($line['inPlex'] ?? '')) ?></td>
+                            <?php $plexTip = $tvdbRow ? EpisodeOrderLine::tvdbInPlexTooltip($seasonDates) : ''; ?>
+                            <td class="pm-seasons__plex<?= ($line['plexNow'] ?? '') !== '' ? ' is-now' : '' ?>"<?= $plexTip === '' ? '' : ' data-tooltip="' . ViewEscape::escape($plexTip) . '"' ?>><?= ViewEscape::escape($tvdbRow ? EpisodeOrderLine::tvdbInPlexText($seasonDates, $line['plexNow'] ?? '') : ($line['inPlex'] ?? '')) ?></td>
                         <?php endif; ?>
                     <?php endif; ?>
                     <?php foreach ($line['cells'] as $index => $count): ?>
@@ -110,11 +116,15 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
         ?>
         <div class="menu menu--fixed pm-order-menu" id="<?= ViewEscape::escape('pm-order-menu-' . (int) $seasonTitleId . '-' . (int) $rowIndex) ?>" role="menu" aria-label="<?= ViewEscape::escape($line['label']) ?>" hidden>
             <?php if ($tvdbRow): ?>
+            <?php elseif ($rowIndex === $seasonDoneIndex && $seasonUndoVals !== ''): ?>
+                <button type="button" class="menu-item" role="menuitem" data-row-action="undo-use" hx-post="/ui/title/<?= (int) $seasonTitleId ?>/episode-orders/undo-use"
+                        hx-vals="<?= ViewEscape::escape($seasonUndoVals) ?>"
+                        hx-target="closest [data-match-target]" hx-swap="outerHTML" hx-indicator="closest [data-match-target]">Undo Use in Tabularr</button>
             <?php elseif ($line['inUse'] ?? false): ?>
                 <div class="menu-item menu-item--described" role="menuitem" aria-disabled="true"><span class="menu-item-label">Use in Tabularr<span class="menu-item-description">Tabularr numbers this series by it already.</span></span></div>
             <?php else: ?>
                 <button type="button" class="menu-item" role="menuitem" data-row-action="use-order" hx-post="/ui/title/<?= (int) $seasonTitleId ?>/episode-orders/use"
-                        hx-vals="<?= ViewEscape::escape(Json::encodeValue(['from' => 'review', 'service' => $line['service'] ?? '', 'order' => $line['value'] ?? '']) ?? '{}') ?>"
+                        hx-vals="<?= ViewEscape::escape(Json::encodeValue(['from' => 'review', 'at' => 'menu', 'service' => $line['service'] ?? '', 'order' => $line['value'] ?? '']) ?? '{}') ?>"
                         hx-target="closest [data-match-target]" hx-swap="outerHTML" hx-indicator="closest [data-match-target]">Use in Tabularr</button>
             <?php endif; ?>
             <?php if ($wish !== ''): ?>

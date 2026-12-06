@@ -193,17 +193,15 @@
     gap: var(--space-4);
 }
 
-/* The series' fit chips and the comparison's marks share one line while they fit. */
-.pm-season-marks,
-.pm-season-marks__pair {
+/* The comparison's marks over a table of Compare Providers, on one line while they fit. */
+.pm-season-marks {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-3);
     margin: 0;
 }
 
-.pm-season-marks:empty,
-.pm-season-marks__pair:empty {
+.pm-season-marks:empty {
     display: none;
 }
 
@@ -287,11 +285,16 @@
     color: var(--info-text);
 }
 
-/* The TMDB order Tabularr numbers the series by, which reads as a fact of the row, not as a mark
-   of the comparison picker. */
-.pm-seasons .pm-seasons__used {
+/* The row of the TMDB order Tabularr numbers the series by is in bold, so the order in use stands
+   out, while its tags keep the normal weight of a tag. Its Used in Tabularr tag reads as a fact of
+   the row in the text's strongest color, not as a mark of the comparison picker. */
+.pm-seasons tr.is-used > .pm-seasons__name {
     color: var(--text-emphasis);
     font-weight: 600;
+}
+
+.pm-seasons .pm-seasons__used {
+    color: var(--text-emphasis);
 }
 
 /* The name of an order Plex can set, which opens Set Episode Order in Plex with it chosen. It reads
@@ -351,12 +354,20 @@
     width: 300px;
 }
 
-/* A card's table names orders with a chevron and their Fits Best mark, so its name column is
-   wider than the comparison's, and a long TMDB group name still shows the mark. */
+/* A card's table names orders with a chevron and their tags, so its name column is wider than the
+   comparison's. The name stays on its line, and tags that do not fit beside it, such as Fits Best,
+   Used in Tabularr with its source, and the picker's tag together, wrap under it rather than end
+   in an ellipsis that hides the picker's tag. */
 .pm-seasons--orders .pm-seasons__name {
     width: 22rem;
     min-width: 22rem;
     max-width: 22rem;
+    line-height: 1.4;
+    white-space: normal;
+}
+
+.pm-seasons--orders .pm-seasons__name > small {
+    white-space: nowrap;
 }
 
 /* How many files each order holds at their own numbers, and whether Plex offers it, after the
@@ -441,6 +452,12 @@
     gap: var(--space-3);
 }
 
+/* The start of a toolbar that holds the picker lines the picker up at its top, as the toolbar's
+   `list-toolbar--top` does the rest, so the notes under the dropdowns hang below the line. */
+.pm-toolbar__start--top {
+    align-items: flex-start;
+}
+
 .pm-picker__label {
     color: var(--text-muted);
     font-size: var(--text-sm);
@@ -458,16 +475,19 @@
     width: 100%;
 }
 
+/* The note reads in the text color, and only the tag's word takes the color of its tag in the
+   tables, because the colored word is what the note explains. */
 .pm-picker__note {
+    color: var(--text);
     font-size: var(--text-caption);
     line-height: 1.3;
 }
 
-.pm-picker__note--baseline {
+.pm-picker__word--baseline {
     color: var(--accent-text);
 }
 
-.pm-picker__note--compared {
+.pm-picker__word--compared {
     color: var(--info-text);
 }
 
@@ -805,19 +825,15 @@
     }
 }
 
-/* The files' runtime, languages and episodes, then the ids, separated by a dot. */
+/* The files' runtime, languages and episodes, then the ids, separated by a space rather than a
+   dot, because a dot joins the parts it stands between while a space sets them apart. */
 .pm-row-facts {
     display: flex;
     flex-wrap: wrap;
+    gap: 0 var(--space-6);
     margin: 0;
     color: var(--text);
     font-size: var(--text-caption);
-}
-
-.pm-row-facts > * + *::before {
-    content: "·";
-    padding-inline: var(--space-3);
-    color: var(--text-muted);
 }
 
 .pm-row-names {
@@ -856,7 +872,12 @@ a.pm-link:hover {
     color: var(--text-emphasis);
 }
 
+/* The kind of title, the view, and the folder, each a part of its own separated by a space, as a
+   row's facts are. */
 .pm-row-folder {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-6);
     margin: 0;
     color: var(--text-muted);
     font-size: var(--text-caption);
@@ -975,15 +996,18 @@ a.pm-link:hover {
 }
 
 /* The other names Search Match offers just under its field, each with room around it and a faint
-   background under the pointer, with no dot between them. */
+   background under the pointer, with no dot between them. The line height is a number rather than
+   the font's own, so a line of Japanese or Chinese names, whose fonts stand taller, is as tall as
+   a line of Latin ones, and the rows of names keep one height and one gap. */
 .pm-try {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: var(--space-2) var(--space-4);
+    gap: var(--space-1) var(--space-4);
     margin: var(--space-1) 0 0;
     color: var(--text-muted);
     font-size: var(--text-caption);
+    line-height: 1.5;
 }
 
 /* Each name is a button that reads as a link, with a little room around it for its background. */
@@ -1002,9 +1026,11 @@ a.pm-link:hover {
     color: var(--accent-text-emphasis);
 }
 
+/* The ring sits against the name's own box, so it fills the gap between two lines of names and
+   never reaches into the line above or below. */
 .pm-try-name:focus-visible {
     outline: 2px solid var(--ctl-focus-border);
-    outline-offset: 1px;
+    outline-offset: 0;
 }
 
 .pm-candidate:first-child {
@@ -1033,7 +1059,11 @@ a.pm-link:hover {
     font-size: var(--text-caption);
 }
 
+/* A candidate's original name, its language, and its ID, separated by a space as a row's facts are. */
 .pm-candidate-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-6);
     margin: 0;
     color: var(--text-muted);
     font-size: var(--text-caption);
@@ -1232,6 +1262,20 @@ a.pm-link:hover {
 
 .pm-details-missing {
     color: var(--text-muted);
+}
+
+/* After a Confirm whose record was read, the success callout laid out as the candidate it was: the
+   poster on the left at a candidate's width and the record's name, the line that says what the
+   Confirm did, and the table of where the record and the title disagree beside it, at the size the
+   candidate's own column draws them. */
+.pm-confirmed {
+    align-items: flex-start;
+    gap: var(--space-6);
+    font-size: inherit;
+}
+
+.pm-confirmed > .pm-candidate-body {
+    flex: 1;
 }
 
 /* After Confirm, the line over the table of where the record and the title disagree, or the line that says they agree

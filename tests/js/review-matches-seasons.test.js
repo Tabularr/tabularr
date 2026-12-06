@@ -7,10 +7,13 @@
 
 import {beforeEach, describe, expect, it} from "vitest";
 
-const {DEFAULT_PAIR, choosePair, closeOrderMenu, currentPair, forgetPair, marksText, markSeasons, seasonDiffers} = await import("app/review-matches-seasons");
+const {BLANK_PAIR, choosePair, closeOrderMenu, currentPair, forgetPair, marksText, markSeasons, seasonDiffers, showDone} = await import("app/review-matches-seasons");
 const {registeredActionNames, installActionDelegation} = await import("app/actions");
 
 installActionDelegation();
+
+/** The pair the tests compare most: TheTVDB Aired against the TMDB order that fits best. */
+const TVDB_BEST = Object.freeze({base: "tvdb", target: "best"});
 
 /**
  * A series' table: On Disk, TMDB Aired that fits best, and TheTVDB Aired, with specials.
@@ -32,9 +35,11 @@ function table(rows) {
 function page() {
     document.body.innerHTML = `
         <div data-season-picker>
-            <select data-season-pick="base" data-action-change="review-matches.season-pick"><option value="disk"></option><option value="tvdb"></option><option value="tmdb"></option><option value="best"></option></select>
-            <button data-action="review-matches.season-swap"></button>
-            <select data-season-pick="target" data-action-change="review-matches.season-pick"><option value="disk"></option><option value="tvdb"></option><option value="tmdb"></option><option value="best"></option></select>
+            <select data-season-pick="base" data-action-change="review-matches.season-pick"><option value="" selected></option><option value="disk"></option><option value="tvdb"></option><option value="tmdb"></option><option value="best"></option></select>
+            <span data-season-note hidden></span>
+            <button data-action="review-matches.season-swap" data-season-swap disabled></button>
+            <select data-season-pick="target" data-action-change="review-matches.season-pick"><option value="" selected></option><option value="disk"></option><option value="tvdb"></option><option value="tmdb"></option><option value="best"></option></select>
+            <span data-season-note hidden></span>
         </div>
         ${table({disk: {37: 33, 38: 32}, "tmdb best": {0: 46, 36: 31, 37: 33, 38: 33}, tvdb: {0: 46, 36: 31, 37: 31, 38: 35}})}
         ${table({disk: {0: 2, 1: 58}, "tmdb best": {1: 58}, tvdb: {0: 2, 1: 58}})}`;
@@ -58,17 +63,60 @@ describe("Metadata Matches comparison picker", () => {
             "review-matches.season-pick",
             "review-matches.season-swap",
             "review-matches.seasons-mount",
+            "review-matches.done-toast",
         ]));
     });
 
-    it("starts on TVDB Aired against the TMDB order that fits best", () => {
-        expect(currentPair()).toEqual(DEFAULT_PAIR);
-        expect(DEFAULT_PAIR).toEqual({base: "tvdb", target: "best"});
+    it("starts blank on both sides, so the tables compare nothing", () => {
+        expect(currentPair()).toEqual(BLANK_PAIR);
+        expect(BLANK_PAIR).toEqual({base: "", target: ""});
+        const [hours] = page();
+        markSeasons(hours, TVDB_BEST);
+        markSeasons(hours, BLANK_PAIR);
+        expect(marked(hours)).toEqual([], "No cell is blue.");
+        expect(badges(hours)).toEqual([], "No count is written.");
+        expect(Array.from(hours.querySelectorAll("[data-season-tag]")).map((tag) => tag.textContent)).toEqual(["", "", ""], "No row is tagged.");
+    });
+
+    it("shows the notes and lets the swap act only once both sides are chosen, and remembers only such a pair", () => {
+        const [hours] = page();
+        const base = /** @type {HTMLSelectElement} */ (document.querySelector("[data-season-pick='base']"));
+        const target = /** @type {HTMLSelectElement} */ (document.querySelector("[data-season-pick='target']"));
+        const swap = /** @type {HTMLButtonElement} */ (document.querySelector("[data-season-swap]"));
+        const notes = () => Array.from(document.querySelectorAll("[data-season-note]")).map((note) => /** @type {HTMLElement} */ (note).hidden);
+
+        base.value = "tvdb";
+        base.dispatchEvent(new Event("change", {bubbles: true}));
+        expect(currentPair()).toEqual({base: "tvdb", target: ""});
+        expect(notes()).toEqual([true, true]);
+        expect(swap.disabled).toBe(true);
+        expect(marked(hours)).toEqual([]);
+        expect(localStorage.getItem("review_matches_compare_pair")).toBeNull();
+
+        target.value = "best";
+        target.dispatchEvent(new Event("change", {bubbles: true}));
+        expect(currentPair()).toEqual(TVDB_BEST);
+        expect(notes()).toEqual([false, false]);
+        expect(swap.disabled).toBe(false);
+        expect(marked(hours)).toEqual(["tmdb best:37", "tmdb best:38"]);
+        expect(localStorage.getItem("review_matches_compare_pair")).toBe("tvdb:best");
+
+        target.value = "";
+        target.dispatchEvent(new Event("change", {bubbles: true}));
+        expect(notes()).toEqual([true, true]);
+        expect(marked(hours)).toEqual([]);
+        expect(localStorage.getItem("review_matches_compare_pair"), "Choose an Order forgets the pair.").toBeNull();
+    });
+
+    it("forgets once a pair stored before the picker started blank", () => {
+        localStorage.setItem("review_matches_compare", "tvdb:best");
+        expect(currentPair()).toEqual(BLANK_PAIR);
+        expect(localStorage.getItem("review_matches_compare")).toBeNull();
     });
 
     it("marks the seasons of the Compared row that differ from the Baseline, and counts them in blue", () => {
         const [hours, hunter] = page();
-        markSeasons(hours, DEFAULT_PAIR);
+        markSeasons(hours, TVDB_BEST);
         expect(marked(hours)).toEqual(["tmdb best:37", "tmdb best:38"]);
         expect(badges(hours)).toEqual([["2 of 3 seasons differ", true]]);
         expect(hours.querySelector(".badge--info")?.textContent).toBe("2 of 3 seasons differ");
@@ -80,9 +128,9 @@ describe("Metadata Matches comparison picker", () => {
         expect(compared?.classList.contains("pm-seasons__tag--compared")).toBe(true);
         markSeasons(hours, {base: "best", target: "tvdb"});
         expect(compared?.classList.contains("pm-seasons__tag--compared")).toBe(false);
-        markSeasons(hours, DEFAULT_PAIR);
+        markSeasons(hours, TVDB_BEST);
 
-        markSeasons(hunter, DEFAULT_PAIR);
+        markSeasons(hunter, TVDB_BEST);
         expect(marked(hunter)).toEqual(["tmdb best:0"]);
         expect(badges(hunter)).toEqual([["The specials differ", true]]);
     });
@@ -105,15 +153,16 @@ describe("Metadata Matches comparison picker", () => {
         expect(badges(hours)).toEqual([["Both choices are \u{2068}TMDB Aired\u{2069} for this series", false]]);
 
         hours.querySelector("tr[data-season-row='tvdb']")?.remove();
-        markSeasons(hours, DEFAULT_PAIR);
+        markSeasons(hours, TVDB_BEST);
         expect(badges(hours)).toEqual([["Tabularr holds no TVDB Aired order for this series", false]]);
     });
 
     it("swaps the two, marks every table again, and remembers the pair", () => {
         const [hours] = page();
+        choosePair(TVDB_BEST);
         document.querySelector("[data-action='review-matches.season-swap']")?.dispatchEvent(new MouseEvent("click", {bubbles: true}));
         expect(currentPair()).toEqual({base: "best", target: "tvdb"});
-        expect(localStorage.getItem("review_matches_compare")).toBe("best:tvdb");
+        expect(localStorage.getItem("review_matches_compare_pair")).toBe("best:tvdb");
         expect(marked(hours)).toEqual(["tvdb:37", "tvdb:38"]);
         expect(/** @type {HTMLSelectElement} */ (document.querySelector("[data-season-pick='base']")).value).toBe("best");
 
@@ -136,8 +185,8 @@ describe("Metadata Matches comparison picker", () => {
     });
 
     it("ignores a remembered pair that names no choice", () => {
-        localStorage.setItem("review_matches_compare", "tvdb:nothing");
-        expect(currentPair()).toEqual(DEFAULT_PAIR);
+        localStorage.setItem("review_matches_compare_pair", "tvdb:nothing");
+        expect(currentPair()).toEqual(BLANK_PAIR);
     });
 
     /**
@@ -150,7 +199,7 @@ describe("Metadata Matches comparison picker", () => {
         const block = /** @type {HTMLElement} */ (document.querySelector("[data-season-block]"));
         const sentence = "The seasons differ from TVDB Aired only in TMDB Aired, the TMDB order Tabularr uses for this series";
 
-        markSeasons(block, DEFAULT_PAIR);
+        markSeasons(block, TVDB_BEST);
         expect(badges(block)).toEqual([[sentence, false]]);
         expect(marked(block)).toEqual([]);
 
@@ -158,7 +207,7 @@ describe("Metadata Matches comparison picker", () => {
         expect(badges(block)).toEqual([[sentence, false]], "The swapped pair says the same.");
 
         document.body.innerHTML = table({disk: {1: 24}, used: {1: 48}, best: {1: 24, 2: 24}, tvdb: {1: 24, 2: 24}});
-        markSeasons(/** @type {HTMLElement} */ (document.querySelector("[data-season-block]")), DEFAULT_PAIR);
+        markSeasons(/** @type {HTMLElement} */ (document.querySelector("[data-season-block]")), TVDB_BEST);
         expect(badges(/** @type {HTMLElement} */ (document.querySelector("[data-season-block]"))))
             .toEqual([["The seasons differ from TVDB Aired only in TMDB DVD, the TMDB order Tabularr uses for this series", false]]);
     });
@@ -166,12 +215,12 @@ describe("Metadata Matches comparison picker", () => {
     it("keeps No season differs where the order Tabularr uses agrees too, or no row is that order", () => {
         document.body.innerHTML = table({disk: {1: 24}, "tmdb best used": {1: 24, 2: 24}, tvdb: {1: 24, 2: 24}});
         const same = /** @type {HTMLElement} */ (document.querySelector("[data-season-block]"));
-        markSeasons(same, DEFAULT_PAIR);
+        markSeasons(same, TVDB_BEST);
         expect(badges(same)).toEqual([["No season differs", false]]);
 
         document.body.innerHTML = table({disk: {1: 24}, "tmdb best": {1: 24, 2: 24}, tvdb: {1: 24, 2: 24}});
         const orders = /** @type {HTMLElement} */ (document.querySelector("[data-season-block]"));
-        markSeasons(orders, DEFAULT_PAIR);
+        markSeasons(orders, TVDB_BEST);
         expect(badges(orders)).toEqual([["No season differs", false]], "The Episode Orders area has no such row.");
     });
 
@@ -257,5 +306,39 @@ describe("The menu of an order's name in an Episode Matching card", () => {
         button.click();
         document.body.dispatchEvent(new MouseEvent("click", {bubbles: true}));
         expect(menu.hidden).toBe(true);
+    });
+});
+
+describe("What Use in Tabularr or its Undo did on an Episode Matching card", () => {
+    beforeEach(() => {
+        document.body.innerHTML = `
+            <div class="pm-way__act"><button type="button" data-row-action="undo-use" data-done-notice="Saved. TMDB fetches this series' episodes again in the background." data-done-tone="success" data-on-mount="review-matches.done-toast">Undo</button></div>
+            <div class="pm-done"><span hidden data-done-notice="The order could not be saved." data-done-tone="error"></span></div>`;
+    });
+
+    it("is a toast beside the button that stands where the pressed one did, which takes the focus, and shows once", () => {
+        const button = /** @type {HTMLElement} */ (document.querySelector("button"));
+        // jsdom lays nothing out, so the button is given the size a page gives it.
+        button.getBoundingClientRect = () => /** @type {DOMRect} */ ({top: 300, bottom: 330, left: 400, right: 500, width: 100, height: 30, x: 400, y: 300, toJSON: () => ({})});
+        showDone(button);
+        const shown = Array.from(document.querySelectorAll(".toast")).at(-1);
+        expect(shown?.textContent).toContain("TMDB fetches this series' episodes again in the background.");
+        expect(shown?.classList.contains("toast--success")).toBe(true);
+        expect(shown?.classList.contains("toast--anchored")).toBe(true);
+        expect(document.activeElement).toBe(button);
+        expect(button.hasAttribute("data-done-notice")).toBe(false);
+        expect(button.hasAttribute("data-on-mount")).toBe(false);
+
+        const before = document.querySelectorAll(".toast").length;
+        showDone(button);
+        expect(document.querySelectorAll(".toast").length).toBe(before, "A later mount of the same card shows nothing again.");
+    });
+
+    it("goes to the corner in its tone where the card has no button in that place", () => {
+        showDone(/** @type {HTMLElement} */ (document.querySelector("span[hidden]")));
+        const shown = Array.from(document.querySelectorAll(".toast")).at(-1);
+        expect(shown?.textContent).toContain("The order could not be saved.");
+        expect(shown?.classList.contains("toast--error")).toBe(true);
+        expect(shown?.classList.contains("toast--anchored")).toBe(false);
     });
 });

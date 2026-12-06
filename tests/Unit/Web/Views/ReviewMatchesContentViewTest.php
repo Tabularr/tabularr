@@ -76,13 +76,17 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         self::assertStringContainsString('<h2 class="pm-view-name">Ready to Switch <span class="pm-view-count" id="review-matches-total">133</span></h2>', $html);
         self::assertStringContainsString('<p class="pm-view-sub" id="review-matches-view-sub">' . EpisodeOrderGroup::Switch->description(), $html);
-        $toolbar = (int) strpos($html, 'class="list-toolbar list-toolbar--pinned pm-toolbar"');
+        $toolbar = (int) strpos($html, 'class="list-toolbar list-toolbar--pinned pm-toolbar list-toolbar--top"');
         self::assertGreaterThan($toolbar, (int) strpos($html, 'data-season-picker'), 'The picker is in the toolbar.');
         self::assertLessThan((int) strpos($html, 'id="review-matches-search"'), (int) strpos($html, 'data-season-picker'), 'The picker is on the left of the search.');
         self::assertStringContainsString('data-action="review-matches.season-swap"', $html);
         self::assertStringContainsString('fa-right-left', $html);
-        self::assertStringContainsString('<option value="tvdb" selected>TVDB Aired</option>', $html);
-        self::assertStringContainsString('<option value="best" selected>TMDB Order That Fits Best</option>', $html);
+        self::assertSame(2, substr_count($html, '<option value="" selected>Choose an Order</option>'), 'Both dropdowns start on a choice that compares nothing.');
+        self::assertStringNotContainsString('<option value="tvdb" selected>', $html);
+        self::assertStringContainsString('data-season-swap disabled', $html, 'The swap waits for two choices.');
+        self::assertSame(2, substr_count($html, '<span class="pm-picker__note" data-season-note hidden>Shown as <span class="pm-picker__word pm-picker__word--'), 'The notes show once both are chosen, with only the tag\'s word in its color.');
+        self::assertStringContainsString('Shown as <span class="pm-picker__word pm-picker__word--baseline">Baseline</span> in each table', $html);
+        self::assertStringContainsString('Shown as <span class="pm-picker__word pm-picker__word--compared">Compared</span> in each table', $html);
         self::assertLessThan($toolbar, (int) strpos($html, 'data-set-order-group="switch"'), 'The button that acts on the group is beside its name.');
         self::assertGreaterThan((int) strpos($html, 'id="review-matches-search"'), (int) strpos($html, 'episode-orders.csv'), 'Export Table as CSV is on the right.');
         self::assertStringContainsString('href="/ui/metadata-matches/episode-orders.csv?group=switch&amp;q=star%20%26%20co" download', $html, 'The CSV keeps the search.');
@@ -151,9 +155,8 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('hx-disabled-elt="this" hx-indicator="closest [data-match-target]"', $html, 'Use marks the card busy while it runs.');
         self::assertStringContainsString('data-set-order-wish="order:tvdbAiring"', $html);
         self::assertStringContainsString('<span class="pm-seasons__label">On Disk</span>', $html, 'On Disk is no order to set.');
-        $marks = (int) strpos($html, 'class="pm-season-marks"');
-        self::assertGreaterThan($marks, (int) strpos($html, 'All 2 episodes fit TMDB Seasons'), 'The fit chips lead the line of the marks.');
-        self::assertLessThan((int) strpos($html, 'pm-seasons-box'), (int) strpos($html, 'All 2 episodes fit TMDB Seasons'));
+        self::assertStringNotContainsString('pm-season-marks', $html, 'The card draws no chips under its header, because its table shows what they said.');
+        self::assertStringNotContainsString('All 2 episodes fit TMDB Seasons', $html);
         self::assertStringNotContainsString('class="pm-badges"', $html);
         self::assertStringContainsString('<span class="pm-way__mark">' . Icon::EpisodeWayUseOrder->html() . '</span>', $html);
         self::assertStringContainsString('<span class="pm-way__mark">' . Icon::EpisodeWayRename->html() . '</span>', $html);
@@ -162,7 +165,10 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('<span class="pm-shows__right">' . Icon::StatusCompleted->html('pm-shows__check') . ' ', $html);
     }
 
-    /** The TMDB and TVDB links of an Episode Matching row name their IDs to a screen reader. */
+    /**
+     * The TMDB and TVDB links of an Episode Matching row name their IDs to a screen reader, and the
+     * line shows each ID with its number and its copy button, as the other rows of the page do.
+     */
     public function testAnEpisodeMatchingRowsSiteLinksNameTheirIds(): void
     {
         $line = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], null, true);
@@ -172,6 +178,27 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         self::assertStringContainsString('<a class="pm-link" href="https://www.themoviedb.org/tv/7" target="_blank" rel="noreferrer noopener" aria-label="Open TMDB 7" data-tooltip="Opens TMDB 7 in a new tab">TMDB</a>', $html);
         self::assertStringContainsString('<a class="pm-link" href="https://thetvdb.com/dereferrer/series/312964" target="_blank" rel="noreferrer noopener" aria-label="Open TVDB 312964" data-tooltip="Opens TVDB 312964 in a new tab">TVDB</a>', $html);
+        self::assertStringContainsString('data-tooltip="Opens TMDB 7 in a new tab">TMDB</a> 7</span>', $html);
+        self::assertStringContainsString('data-tooltip="Opens TVDB 312964 in a new tab">TVDB</a> 312964</span>', $html);
+        self::assertStringContainsString('data-copy-text="312964"', $html);
+    }
+
+    /**
+     * The row of the TMDB order Tabularr uses is in bold and its tag says where the order came from,
+     * and the facts under the folder leave out what the table shows.
+     */
+    public function testTheOrderTabularrUsesIsBoldAndSaysWhereItCameFrom(): void
+    {
+        $seasons = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), true, EpisodeOrderLine::OFFERED, true);
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$seasons], 'Plex: the library\'s default order', '', '', false, true, null, tmdbService: 'themoviedb', managedBy: 'Sonarr', orderSource: 'from Sonarr');
+
+        $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
+
+        self::assertMatchesRegularExpression('~<tr class="is-used" data-season-row="best"[^>]*>.*?<small>Fits Best</small> <small class="pm-seasons__used">Used in Tabularr \(from Sonarr\)</small>~s', $html);
+        self::assertSame(1, preg_match('~<p class="pm-row-facts">(.*?)</p>~s', $html, $facts));
+        self::assertStringNotContainsString('Plex:', $facts[1] ?? '');
+        self::assertStringNotContainsString('manages it', $facts[1] ?? '');
+        self::assertStringNotContainsString('Tabularr:', $facts[1] ?? '');
     }
 
     /**

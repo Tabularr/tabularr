@@ -1106,7 +1106,7 @@ never builds a copy under its own prefix (CO9).
 | [Tabs](#tabs) | `tabs.css` | default |
 | [Progress](#progress) | `progress.css` | `progress--sm`, default; `progress--warning`, `--danger`, `--busy` |
 | [Data table](#data-table) | `data-table.css` | `data-table--sm`, default, `data-table--lg`, the settings list, with `data-table--one-line` for rows of one line, `data-table--log`, a long log; `data-table--inset`, `--flush`, `--grouped`, `--share`, `--sticky`, `--fixed`, `--pin-actions`, `--top`, `--prose`, `--roomy`, `--hover`, `--select` |
-| [List toolbar](#list-toolbar) | `list-toolbar.css` | default, `list-toolbar--inset`, `list-toolbar--dense`, `list-toolbar--pinned` |
+| [List toolbar](#list-toolbar) | `list-toolbar.css` | default, `list-toolbar--inset`, `list-toolbar--dense`, `list-toolbar--pinned`, `list-toolbar--top` |
 | [Card](#card) | `card.css` | `card--xs`, `card--sm`, default, `card--lg`; `card--flush`, `card--clip`, `card--raised`, `card--accent`, `card--danger`, `card--stripe` |
 | [Breakdown](#breakdown) | `breakdown.css` | default |
 | [Media panel](#media-panel) | `media-panel.css` | default; `media-panel-poster--square`, `media-panel-poster--empty` |
@@ -1189,6 +1189,7 @@ gradient on a button.
 | `.btn .btn--holds-press`  | A button that reads as pressed in while the request it sent runs, such as Search Match. While HTMX gives it `htmx-request` and disables it through `hx-disabled-elt`, it takes the `--bg-selected` wash, the pressed edge and text, an inset shadow, and a one pixel drop in place of the flat disabled wash, so it reads as already pressed rather than unavailable. |
 | `.btn .btn--danger-quiet` | Neutral at rest and danger on hover, for a destructive action on every row, such as Revoke or a history row's Delete.                          |
 | `.btn .btn--quiet`        | No fill and no outline until hover, for a column of row actions, a chevron, or a copy glyph.                                                    |
+| `.btn .btn--faint`        | Text and glyph in `--text-muted` at rest and `--text` on hover and focus, for an action that matters less than the name it follows, such as Edit on TMDB on Metadata Matches. |
 | `.btn .btn--overlay`      | A quiet button on artwork, such as the media panel band's options button. The glyph takes `--header-text`, and hover and `aria-expanded="true"` take `--header-control-bg-hover` and `--header-control-border-hover`. |
 | `.btn .btn--link`         | A button that reads as a link inside text: accent, no box, the surrounding type, the stronger accent on hover. Reset All, Create it, Clear.     |
 | `.btn--sm`                | Size 28px (`--ctl-height-sm`), for a dense row, a dialog's inner controls, or a card's actions.                                                  |
@@ -3077,7 +3078,9 @@ and a chip tooltip's tables are a grid in a hover panel.
   tint, over an `--edge` rule. A row is 44px on subtle rules at `--text-label`, which fits two lines. A `th` in the
   body labels its row in `--text-muted`, as the key of a fact, and a table with no head starts
   without a rule.
-- `data-table--sm` is 30px rows padded 4 by 8, for a dialog, a panel, and a popover.
+- `data-table--sm` is 30px rows padded 4 by 8, for a dialog, a panel, and a popover whose cells
+  hold one line each. A table whose cells can wrap, such as Compare Episodes with its two episode
+  titles, keeps the default 44px rows, because a wrapped row then stands as tall as the others.
   `data-table--inset` pads the first and last cell by the card gutter, for a table that fills
   a flush card, which is every settings table. `data-table--flush` pads them by nothing and
   drops the strip, for a table inside a padded box such as a report or the memory panel.
@@ -3226,6 +3229,8 @@ task monitor, and the task log.
   `--list-toolbar-inset` where the container's content keeps another gutter, as the task
   monitor's 16px and the task log's 20px do. In the Narrow tier `list-toolbar--dense` lets the
   end group's controls share the lines of the others, as the task monitor's switches and search do.
+  `list-toolbar--top` lines the controls up at their tops for a row whose controls carry a line
+  under them, as the Compare dropdowns of Metadata Matches do with their notes.
 - A choice in the row is a `combobox--sm` of 170px that gives up width to 120px, and a search is
   `search-field--sm`, 242px down to 150px.
   `list-toolbar__end` pushes a group, usually the search, to the end of the row, and its

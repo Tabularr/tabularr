@@ -204,6 +204,41 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Edit on TMDB and Edit on TVDB are quieter on Metadata Matches.** The button after a
+  candidate's title and in the last column of the table of differences is in the muted text color
+  until you point at it or move to it with the keyboard, when it takes the normal text color, so
+  the candidates' titles and facts stand out first.
+- **UI — A confirmed match looks like the candidate you confirmed.** After Confirm on Metadata
+  Matches or in a title's Metadata Matches dialog, the result keeps the candidate's layout in a
+  green box: the record's poster on the left, its name and year in the same place and size, the
+  confirmation under them in green, and the candidate's table of Signal, In Tabularr, the
+  provider, and Match with only the rows that differ and their Edit on buttons. The confirmation
+  no longer repeats the title, as in "Confirmed as this title's TMDB record.", and names the title
+  Tabularr knows only when its name or year differs from the record's.
+- **UI — The episode order card on Metadata Matches says less, in one place each.** The chips under
+  a series' name are gone, and the line under it says whether the series continues, how many
+  seasons and episodes it has, and its TMDB and TVDB IDs with their links and copy buttons. The
+  row of the order Tabularr uses is in bold, and its Used in Tabularr tag says where that order
+  came from, as in "Used in Tabularr (from Sonarr)" or "(your choice)". The In Plex cell of an
+  order Plex stopped offering reads "Library Default, but Plex stopped offering it", with the date
+  in its tooltip. The two Compare dropdowns start blank, the Baseline and Compared tags, the blue
+  seasons, and the captions under the dropdowns show once both are chosen, only a chosen pair is
+  remembered, and the captions are in the normal text color with only Baseline and Compared in
+  color.
+- **UI — Metadata Matches separates the parts of a line with space.** The facts
+  under a title, a file's folder line, and a candidate's original title, language, and ID are set
+  apart by a gap rather than a middle dot.
+- **UI — Undo takes the place of the button you pressed on an episode order card.** After you use an
+  order in Tabularr, with the button on the card or from an order's menu, Undo stands where you pressed, and the result
+  shows in a message beside the button rather than in a line under the series' name. Undo brings
+  the Use button back with its own message beside it.
+- **UI — The Compare Episodes dialog keeps every row the same height.** Its rows are the app's
+  usual height, tall enough for two lines, so a row whose episode title wraps is as tall as the
+  rest, and the file's column and the provider's episode column share the width alike.
+- **UI — The "Try searching for" names on Metadata Matches are spaced evenly.** The names have a
+  wider gap between them and a small one between lines, and every line is the same height whether
+  its names are in Latin, Japanese, Arabic, or another script.
+
 - **UI — An empty Media table of fewer than all libraries says how many files its filters match in
   the other libraries.** When the Libraries menu names fewer than all libraries and a filter preset
   or a filter leaves the table empty, Tabularr counts the same filters in all your libraries, and

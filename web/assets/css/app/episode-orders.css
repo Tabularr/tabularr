@@ -174,8 +174,10 @@
 }
 
 /* A file's name and its proofs each stay on one line that ends in an ellipsis, and the cell's
-   tooltip holds the whole text. The file's column takes the room the others leave and never
-   less than a short name needs, and the proofs take no more than a few words' room. */
+   tooltip holds the whole text. The file's column and the provider's episode column share the
+   room alike, because each holds a title, so the provider's title wraps no sooner than the file's
+   is cut, and the dates, the state, and the proofs keep the rest. The table's rows are the base
+   44 pixels, two lines tall, so a row whose title wraps is as tall as the others. */
 .eo-clip {
     display: block;
     overflow: hidden;
@@ -184,9 +186,13 @@
 }
 
 .eo-name {
-    width: 45%;
-    min-width: 16rem;
+    width: 30%;
+    min-width: 14rem;
     max-width: 0;
+}
+
+.eo-compare .eo-episode {
+    width: 30%;
 }
 
 .eo-proofs > .eo-clip {

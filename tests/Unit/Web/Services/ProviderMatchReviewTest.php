@@ -453,11 +453,12 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * The notice after Confirm names the record confirmed and the title as Tabularr knows it, with
-     * their years, so a person who confirmed several reads which title each is about. A record
-     * whose name was not read is named by its ID.
+     * The record confirmed heads the box of the notice, so the notice names the title as Tabularr
+     * knows it, with its year, only where that name differs from the record's, and says "this
+     * title" where they are the same. A record whose name was not read heads nothing, so the
+     * notice names it by its ID and names the title.
      */
-    public function testTheConfirmNoticeNamesTheRecordAndTheTitle(): void
+    public function testTheConfirmNoticeNamesTheTitleOnlyWhereTheRecordHeadsAnotherName(): void
     {
         $this->exec("UPDATE media_titles SET title = 'Sunday Best', release_year = 2025 WHERE id = 3");
         $handler = self::createStub(TaskHandler::class);
@@ -465,8 +466,14 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         $review = $this->review($this->scans($handler));
 
         self::assertSame(
-            "Confirmed TMDB's Sunday Best: The Untold Story of Ed Sullivan (2023) for Sunday Best (2025). TMDB fetches this title in the background.",
+            'Confirmed as the TMDB record of the title Tabularr knows as Sunday Best (2025). TMDB fetches this title in the background.',
             $review->confirm(3, self::TMDB, '1140848', 'Sunday Best: The Untold Story of Ed Sullivan (2023)')->getValue(),
+        );
+        $this->exec('DELETE FROM metadataprovider_title_choices');
+        self::assertSame(
+            "Confirmed as this title's TMDB record. TMDB fetches this title in the background.",
+            $review->confirm(3, self::TMDB, '1140848', 'Sunday best (2025)')->getValue(),
+            'A name that differs only in case is the same name.',
         );
         $this->exec('DELETE FROM metadataprovider_title_choices');
         self::assertSame('Confirmed TMDB 1140848 for Sunday Best (2025). TMDB fetches this title in the background.', $review->confirm(3, self::TMDB, '1140848')->getValue());
@@ -498,7 +505,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         $review = $this->review($this->scans($handler));
 
         self::assertSame(
-            "Confirmed TMDB's Heat (1995) for Heat (1995). TMDB fetches this title in the background. Then Plex refreshes the title to take the new text.",
+            "Confirmed as this title's TMDB record. TMDB fetches this title in the background. Then Plex refreshes the title to take the new text.",
             $review->confirm(3, self::TMDB, '949', 'Heat (1995)')->getValue(),
         );
         self::assertSame([[3, '/media/Title 3']], $launched[0]['decided_titles'] ?? null, 'The fetch carries the title, so its scan asks Plex to refresh it.');
@@ -506,12 +513,12 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         $servers = [['connection' => $plex, 'tmdbIds' => ['5000'], 'tvdbIds' => []]];
         $this->exec('DELETE FROM metadataprovider_title_choices');
         self::assertSame(
-            "Confirmed TMDB's Heat (1995) for Heat (1995). TMDB fetches this title in the background. Then Plex refreshes the title to take the new text. Plex matched another movie to this title, and Fix Match in Plex changes it.",
+            "Confirmed as this title's TMDB record. TMDB fetches this title in the background. Then Plex refreshes the title to take the new text. Plex matched another movie to this title, and Fix Match in Plex changes it.",
             $review->confirm(3, self::TMDB, '949', 'Heat (1995)')->getValue(),
         );
         $servers = [];
         $this->exec('DELETE FROM metadataprovider_title_choices');
-        self::assertSame("Confirmed TMDB's Heat (1995) for Heat (1995). TMDB fetches this title in the background.", $review->confirm(3, self::TMDB, '949', 'Heat (1995)')->getValue(), 'Without the provider in a library that holds it, Plex is not named.');
+        self::assertSame("Confirmed as this title's TMDB record. TMDB fetches this title in the background.", $review->confirm(3, self::TMDB, '949', 'Heat (1995)')->getValue(), 'Without the provider in a library that holds it, Plex is not named.');
     }
 
     /**
@@ -535,7 +542,8 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         $again = $review->confirm(3, self::TMDB, '949', 'Heat (1995)');
 
         self::assertTrue($again->isSuccess(), $again->getMessage());
-        self::assertSame("TMDB's Heat (1995) was already confirmed for Heat (1995), so nothing was sent again.", $again->getValue());
+        self::assertSame('This TMDB record was already confirmed for this title, so nothing was sent again.', $again->getValue());
+        self::assertSame('TMDB 949 was already confirmed for Heat (1995), so nothing was sent again.', $review->confirm(3, self::TMDB, '949')->getValue(), 'A record whose name was not read is named by its ID.');
         self::assertSame(1, $launched, 'Only the first Confirm queues the fetch that asks a media server to refresh the title.');
     }
 

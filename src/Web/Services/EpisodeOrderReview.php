@@ -705,29 +705,21 @@ class EpisodeOrderReview
     }
 
     /**
-     * The order Tabularr numbers TMDB's episodes of the series by and where it came from, such as
-     * "Tabularr: TMDB Aired, from Sonarr", or '' when Tabularr has not chosen one yet.
+     * Where the TMDB order Tabularr numbers the series by came from, in the words the Used in
+     * Tabularr tag puts in parentheses after it, such as "from Sonarr" or "your choice", or ''
+     * when Tabularr has not chosen one yet or does not know where it came from.
      *
      * @param array<string, mixed> $row
-     * @param list<EpisodeOrderLine> $lines
      * @param string $managedBy The media manager that names the series' files, '' for none.
      */
-    private function tabularrOrder(array $row, array $lines, string $managedBy): string
+    private static function orderSource(array $row, string $managedBy): string
     {
-        $tmdb = $this->service(ExternalIdScheme::Tmdb);
-        $inUse = array_find($lines, static fn(EpisodeOrderLine $line): bool => $line->inUse && $line->service === $tmdb);
-        $order = EpisodeOrder::tryFrom(RowCast::string($row['episode_order'] ?? null));
-        $named = RowCast::string($row['episode_order_name'] ?? null);
-        $name = match (true) {
-            $inUse !== null => $inUse->name(),
-            $order !== null => self::providerLabel($tmdb) . ' ' . ($named !== '' ? $named : $order->label()),
-            default         => '',
-        };
-        if ($name === '') {
+        if (EpisodeOrder::tryFrom(RowCast::string($row['episode_order'] ?? null)) === null) {
             return '';
         }
         $server = RowCast::nullableString($row['server_service'] ?? null);
-        $from = match (EpisodeOrderSource::tryFrom(RowCast::string($row['episode_order_source'] ?? null))) {
+
+        return match (EpisodeOrderSource::tryFrom(RowCast::string($row['episode_order_source'] ?? null))) {
             EpisodeOrderSource::User         => 'your choice',
             EpisodeOrderSource::MediaManager => 'from ' . ($managedBy !== '' ? $managedBy : 'the media manager'),
             EpisodeOrderSource::MediaServer  => 'from ' . ($server !== null ? ConnectionTypes::find($server)->label ?? 'the media server' : 'the media server'),
@@ -736,8 +728,6 @@ class EpisodeOrderReview
             EpisodeOrderSource::Default      => 'the default',
             null                             => '',
         };
-
-        return 'Tabularr: ' . $name . ($from === '' ? '' : ', ' . $from);
     }
 
     /**
@@ -788,7 +778,7 @@ class EpisodeOrderReview
             $managedBy,
             MetadataProviderTitlePage::url($this->service(ExternalIdScheme::Tvdb), MediaKind::Series->titleKind(), RowCast::string($row['tvdb_provider_id'] ?? null)),
             RowCast::string($row['tvdb_provider_id'] ?? null),
-            $this->tabularrOrder($row, $shown, $managedBy),
+            self::orderSource($row, $managedBy),
         );
     }
 

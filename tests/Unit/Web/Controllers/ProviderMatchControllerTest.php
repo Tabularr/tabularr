@@ -64,30 +64,40 @@ final class ProviderMatchControllerTest extends TestCase
     }
 
     /**
-     * After Confirm, the row says under its notice where the confirmed record and what Tabularr
-     * knows of the title disagree, in a table laid out as the Details table is, with an Edit on TMDB
-     * button on each row that opens the provider's edit page for that kind of data.
+     * After Confirm, the row is a box in the success tone laid out as the candidate it confirmed:
+     * the record's poster, its name and year, the line that says what the Confirm did, and the table
+     * of where the record and what Tabularr knows of the title disagree, laid out as the Details
+     * table is, headed Signal, with an Edit on TMDB button on each row that opens the provider's
+     * edit page for that kind of data.
      */
     public function testConfirmShowsWhereTheRecordAndTheTitleDisagree(): void
     {
         $review = self::createStub(ProviderMatchReview::class);
         $review->method('differences')->willReturn(Result::successWithObject(new ConfirmedMatchDifferences('themoviedb', 'TMDB', [
             ['what' => 'TVDB ID', 'title' => '334824', 'candidate' => 'None', 'match' => '', 'fix' => 'https://www.themoviedb.org/tv/70523/edit?active_nav_item=external_ids', 'note' => '', 'titleLinks' => [['label' => 'TVDB', 'id' => '334824', 'url' => 'https://thetvdb.com/dereferrer/series/334824', 'gone' => false]], 'candidateLinks' => []],
-        ])));
+        ], record: 'Dark (2017)', posterPath: '/dark.jpg')));
         $review->method('confirm')->willReturn(Result::successWithString('Confirmed. TMDB fetches this title in the background.', '', LogLevel::Debug));
         $agrees = self::createStub(ProviderMatchReview::class);
-        $agrees->method('differences')->willReturn(Result::successWithObject(new ConfirmedMatchDifferences('themoviedb', 'TMDB', [])));
+        $agrees->method('differences')->willReturn(Result::successWithObject(new ConfirmedMatchDifferences('themoviedb', 'TMDB', [], record: 'Dark (2017)')));
         $agrees->method('confirm')->willReturn(Result::successWithString('Confirmed. TMDB fetches this title in the background.', '', LogLevel::Debug));
 
         $body = $this->controller($review)->confirm($this->post(['service' => 'themoviedb', 'provider_id' => '70523', 'from' => 'review']))->getBody();
         $same = $this->controller($agrees)->confirm($this->post(['service' => 'themoviedb', 'provider_id' => '70523', 'from' => 'review']))->getBody();
 
-        self::assertLessThan((int) strpos($body, '<table class="pm-details pm-differences">'), (int) strpos($body, 'Confirmed. TMDB fetches this title in the background.'));
+        self::assertStringContainsString('<div class="callout callout--success pm-confirmed" role="status">', $body, 'The box is the success callout.');
+        self::assertStringContainsString('<img src="/ui/provider-match/poster?service=themoviedb&amp;path=%2Fdark.jpg"', $body, 'The record\'s poster stands where the candidate\'s did.');
+        self::assertStringContainsString('<p class="pm-candidate-head"><span class="pm-candidate-title">Dark (2017)</span></p>', $body, 'The record\'s name heads the box where the candidate\'s did.');
+        // The callout keeps a sentence's first word with the next one, so the line is found by its start.
+        self::assertLessThan((int) strpos($body, 'Confirmed. TMDB'), (int) strpos($body, 'pm-candidate-title'));
+        self::assertMatchesRegularExpression('~<div class="inline-status inline-status--success"><i[^>]*></i><span class="inline-status__text">Confirmed\. TMDB&nbsp;fetches this title in the background\.</span></div>~', $body, 'The line is in the success color.');
+        self::assertLessThan((int) strpos($body, '<table class="pm-details pm-differences">'), (int) strpos($body, 'Confirmed. TMDB'));
+        self::assertStringContainsString('<th scope="col">Signal</th>', $body, 'The table is headed as the candidate\'s Details are.');
+        self::assertStringContainsString('media-panel-poster--empty pm-poster', $same, 'A record with no poster keeps the poster\'s place.');
         self::assertSame(1, preg_match('~<thead>(.*?)</thead>~s', $body, $head));
         self::assertStringContainsString('<img class="pm-details-logo" src="/assets/img/tmdb-attribution.svg" alt="TMDB">', $head[1] ?? '');
         self::assertStringContainsString('<th scope="col"><span class="sr-only">Edit on TMDB</span></th>', $head[1] ?? '');
         self::assertStringNotContainsString('Fix', $body, 'The button is named as the Edit on TMDB of each candidate is.');
-        self::assertMatchesRegularExpression('~<tr><th scope="row">TVDB ID</th>\s*<td class="pm-details-side"><span class="pm-id-line"><span class="copy-slot copy-slot--room copy-slot--line"><span><a class="pm-link" href="https://thetvdb\.com/dereferrer/series/334824"[^>]*>TVDB</a> 334824</span><button type="button" class="copy-slot__button" data-action="clipboard\.copy" data-copy-text="334824" data-tooltip="Copy the TVDB ID" aria-label="Copy the TVDB ID">.*?</button></span></span></td>.*?<td class="pm-details-side">None</td>.*?<a class="btn btn--xs btn--quiet pm-site-edit" href="https://www\.themoviedb\.org/tv/70523/edit\?active_nav_item=external_ids" target="_blank" rel="noreferrer noopener" data-tooltip="Correct this record on TMDB for everybody"><i[^>]*></i> Edit on TMDB</a></td>~s', $body);
+        self::assertMatchesRegularExpression('~<tr><th scope="row">TVDB ID</th>\s*<td class="pm-details-side"><span class="pm-id-line"><span class="copy-slot copy-slot--room copy-slot--line"><span><a class="pm-link" href="https://thetvdb\.com/dereferrer/series/334824"[^>]*>TVDB</a> 334824</span><button type="button" class="copy-slot__button" data-action="clipboard\.copy" data-copy-text="334824" data-tooltip="Copy the TVDB ID" aria-label="Copy the TVDB ID">.*?</button></span></span></td>.*?<td class="pm-details-side">None</td>.*?<a class="btn btn--xs btn--quiet btn--faint pm-site-edit" href="https://www\.themoviedb\.org/tv/70523/edit\?active_nav_item=external_ids" target="_blank" rel="noreferrer noopener" data-tooltip="Correct this record on TMDB for everybody"><i[^>]*></i> Edit on TMDB</a></td>~s', $body);
         self::assertStringNotContainsString('<table', $same);
         self::assertStringContainsString('TMDB agrees with everything Tabularr knows of this title.', $same);
     }
@@ -139,7 +149,7 @@ final class ProviderMatchControllerTest extends TestCase
         ));
         $review->method('differences')->willReturn(Result::successWithObject(new ConfirmedMatchDifferences('themoviedb', 'TMDB', [
             ['what' => 'Runtime', 'title' => '2h 51m', 'candidate' => '2h 50m', 'match' => '99%', 'fix' => 'https://www.themoviedb.org/movie/949/edit?active_nav_item=primary_facts', 'note' => '', 'titleLinks' => [], 'candidateLinks' => []],
-        ])));
+        ], record: 'Heat (1995)')));
         $review->method('confirm')->willReturn(Result::successWithString('Confirmed. TMDB fetches this title in the background.', '', LogLevel::Debug));
 
         $dialog = $this->controller($review)->dialog(new Request('GET', '/partials/ctx-dialog/metadata-matches', ['title_id' => '1']))->getBody();
@@ -148,7 +158,8 @@ final class ProviderMatchControllerTest extends TestCase
         self::assertStringContainsString('<button type="button" class="pm-candidate-toggle" aria-expanded="false" aria-label="Details of Heat (1995), TMDB 949"', $dialog);
         self::assertStringContainsString('<table class="pm-details pm-details--signals pm-details-only">', $dialog);
         self::assertStringContainsString('class="pm-block"', $confirmed, 'The dialog draws its match block again.');
-        self::assertLessThan((int) strpos($confirmed, '<table class="pm-details pm-differences">'), (int) strpos($confirmed, 'Confirmed. TMDB fetches this title in the background.'));
+        self::assertLessThan((int) strpos($confirmed, '<table class="pm-details pm-differences">'), (int) strpos($confirmed, 'Confirmed. TMDB'));
+        self::assertStringContainsString('<span class="pm-candidate-title">Heat (1995)</span>', $confirmed, 'The dialog draws the same box as the row.');
         self::assertStringContainsString('<th scope="col"><span class="sr-only">Edit on TMDB</span></th>', $confirmed);
         self::assertStringContainsString('href="https://www.themoviedb.org/movie/949/edit?active_nav_item=primary_facts"', $confirmed);
     }
@@ -261,7 +272,7 @@ final class ProviderMatchControllerTest extends TestCase
         foreach (['page' => $onPage, 'dialog' => $inDialog] as $where => $body) {
             self::assertStringContainsString('<table class="pm-details pm-details--signals pm-details-only">', $body, $where);
             self::assertStringContainsString('<td class="pm-details-side pm-details-cut"><span title="2h 51m" data-title-value>2h 51m</span></td>', $body, $where);
-            self::assertStringContainsString('<a class="btn btn--xs btn--quiet pm-site-edit" href="https://www.themoviedb.org/movie/949/edit"', $body, $where);
+            self::assertStringContainsString('<a class="btn btn--xs btn--quiet btn--faint pm-site-edit" href="https://www.themoviedb.org/movie/949/edit"', $body, $where);
             self::assertStringContainsString('<button type="button" class="pm-candidate-toggle" aria-expanded="false" aria-label="Details of Heat (1995), TMDB 949"', $body, $where);
         }
     }
@@ -286,8 +297,8 @@ final class ProviderMatchControllerTest extends TestCase
 
         self::assertStringContainsString('<td class="pm-details-side pm-details-cut"><span title="2 seasons, 28 episodes" data-title-value>2 seasons, 28 episodes</span></td>', $body);
         self::assertStringContainsString('<td class="pm-details-side pm-details-cut"><span title="2 seasons, 30 episodes" data-title-value>2 seasons, 30 episodes</span></td>', $body);
-        self::assertSame(2, substr_count($body, 'class="btn btn--xs btn--quiet pm-site-edit" href="https://thetvdb.com/series/949/edit"'), 'TheTVDB edits a series by its ID, so every candidate has its Edit on TVDB.');
-        self::assertSame(2, preg_match_all('~<span class="pm-candidate-title">[^<]+</span>\s*<a class="btn btn--xs btn--quiet pm-site-edit"[^>]*>.*?Edit on TVDB</a>~s', $body), 'Edit on the provider follows the candidate\'s name.');
+        self::assertSame(2, substr_count($body, 'class="btn btn--xs btn--quiet btn--faint pm-site-edit" href="https://thetvdb.com/series/949/edit"'), 'TheTVDB edits a series by its ID, so every candidate has its Edit on TVDB.');
+        self::assertSame(2, preg_match_all('~<span class="pm-candidate-title">[^<]+</span>\s*<a class="btn btn--xs btn--quiet btn--faint pm-site-edit"[^>]*>.*?Edit on TVDB</a>~s', $body), 'Edit on the provider follows the candidate\'s name.');
         self::assertStringNotContainsString('pm-edit', $body, 'The table after Confirm took the place of the pencil.');
     }
 

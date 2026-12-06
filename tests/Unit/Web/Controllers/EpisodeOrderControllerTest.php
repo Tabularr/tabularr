@@ -449,11 +449,13 @@ final class EpisodeOrderControllerTest extends TestCase
         $choices->expects(self::once())->method('chosenValue')->with(1, 'themoviedb')->willReturn(Result::successWithString('aired:'));
         $choices->expects(self::once())->method('choose')->with(1, 'themoviedb', 'alternate:g1')
             ->willReturn(Result::successWithObject(new EpisodeOrderPanel(1, 'themoviedb', 'TMDB', [], 'auto', [], 'Saved. TMDB fetches this series\' episodes again in the background.', undo: 'thetvdb')));
-        $body = $this->controller($orders, choices: $choices)->useOrder($this->post(['from' => 'review', 'service' => 'themoviedb', 'order' => 'alternate:g1']))->getBody();
+        $body = $this->controller($orders, choices: $choices)->useOrder($this->post(['from' => 'review', 'at' => 'way', 'service' => 'themoviedb', 'order' => 'alternate:g1']))->getBody();
 
         self::assertStringContainsString('<article class="card card--sm pm-row pm-row--episodes" data-match-target>', $body, 'The card stays.');
-        self::assertStringContainsString('Saved. TMDB fetches this series&#039; episodes again in the background.', $body);
-        self::assertStringContainsString('hx-post="/ui/title/1/episode-orders/undo-use" hx-vals="{&quot;service&quot;:&quot;themoviedb&quot;,&quot;order&quot;:&quot;aired:&quot;,&quot;first_source&quot;:&quot;thetvdb&quot;}"', $body);
+        self::assertStringContainsString('hx-post="/ui/title/1/episode-orders/undo-use" hx-vals="{&quot;service&quot;:&quot;themoviedb&quot;,&quot;order&quot;:&quot;aired:&quot;,&quot;first_source&quot;:&quot;thetvdb&quot;,&quot;at&quot;:&quot;way&quot;,&quot;used_service&quot;:&quot;themoviedb&quot;,&quot;used&quot;:&quot;alternate:g1&quot;}"', $body);
+        self::assertMatchesRegularExpression('~<div class="pm-way__act">\s*<button type="button" class="btn btn--sm btn--holds-press" data-row-action="undo-use"~', $body, 'The Undo stands where the Use button that was pressed stood, first among the way\'s buttons.');
+        self::assertMatchesRegularExpression('~data-row-action="undo-use"[^>]*data-done-notice="Saved\. TMDB fetches this series&#039; episodes again in the background\." data-done-tone="success" data-on-mount="review-matches\.done-toast"~', $body, 'What Use did is a toast beside the Undo.');
+        self::assertStringNotContainsString('class="pm-done"', $body, 'No line under the header says what Use did.');
         self::assertStringContainsString('data-set-order-wish="best">Set in Plex…</button>', $body, 'Set in Plex is still there.');
         self::assertStringNotContainsString('Undo First Source', $body);
     }
@@ -466,11 +468,11 @@ final class EpisodeOrderControllerTest extends TestCase
         $choices = $this->createMock(EpisodeOrderChoices::class);
         $choices->expects(self::once())->method('undoUse')->with(1, 'themoviedb', 'aired:', 'thetvdb')
             ->willReturn(Result::successWithString('Undone. Tabularr numbers this series as it did before, and TMDB fetches its episodes again in the background.'));
-        $body = $this->controller($orders, choices: $choices)->undoUse($this->post(['service' => 'themoviedb', 'order' => 'aired:', 'first_source' => 'thetvdb']))->getBody();
+        $body = $this->controller($orders, choices: $choices)->undoUse($this->post(['service' => 'themoviedb', 'order' => 'aired:', 'first_source' => 'thetvdb', 'at' => 'way', 'used_service' => 'themoviedb', 'used' => 'alternate:g1']))->getBody();
 
         self::assertStringContainsString('data-match-target', $body);
-        self::assertStringContainsString('Undone. Tabularr numbers this series as it did before', $body);
         self::assertStringNotContainsString('episode-orders/undo-use', $body, 'An Undo is not undone again.');
+        self::assertMatchesRegularExpression('~data-row-action="use-order"[^>]*data-done-notice="Undone\. Tabularr numbers this series as it did before~', $body, 'What the Undo did is a toast beside the Use button, which is back in its place.');
     }
 
     /** A series that no longer has a card after Use, such as one whose last file went, says what Use did in a line. */
