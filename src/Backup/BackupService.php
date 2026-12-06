@@ -25,6 +25,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Files\DirectoryWriteAccess;
 use App\Core\Files\FileRead;
 use App\Core\Files\FileTransfer;
+use App\Core\Files\FolderWriteAdvice;
 use App\Core\Files\PhpErrorMessage;
 use App\Core\Files\PrivateDataFile;
 use App\Core\Files\TransferOptions;
@@ -679,10 +680,10 @@ class BackupService
         if ($notWritable !== null) {
             return Result::fileSystemFailure(sprintf(
                 'The backup folder cannot be written: %s%s No backup can be created until '
-                . 'that is fixed. Check ownership and permissions on it, or set a different '
-                . 'backup folder in ' . SettingsPath::Backups->value . '.',
+                . 'that is fixed. %s, or set a different backup folder in ' . SettingsPath::Backups->value . '.',
                 LogText::path($backupDir),
                 $notWritable === '' ? '.' : ': ' . $notWritable . '.',
+                FolderWriteAdvice::forDetail($notWritable),
             ))->withCategory(LogCategory::forClass(self::class));
         }
 

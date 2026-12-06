@@ -175,6 +175,7 @@ import {initSettingsDirectoryPickers} from "app/settings-directory-picker";
 import {installDesktopShell, openPath, openWith, revealPath} from "app/desktop-shell";
 import {installTabClipboard} from "app/tab-clipboard";
 import {initHtmxConfirm} from "app/htmx-confirm";
+import {installRecheckButtons} from "app/recheck-button";
 import {installAfterOptions} from "app/after-options";
 import {initSystemMenu} from "app/system-menu";
 import {initTopbarPages} from "app/topbar-pages";
@@ -652,6 +653,9 @@ initHtmxHooks();
 // Route every hx-confirm through the styled dialog. A native confirm() is kept for a
 // beforeunload page-leave guard alone.
 initHtmxConfirm();
+// A Check Again, Refresh, or Try Again button stays busy for a second at the least, so a check
+// that answers at once still shows it ran. See app/recheck-button.
+installRecheckButtons(document);
 // The Options popover of a dialog footer, which is delegated handlers alone, so it is
 // registered for every page that can open a file operation dialog.
 installAfterOptions();

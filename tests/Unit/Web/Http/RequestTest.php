@@ -179,6 +179,16 @@ final class RequestTest extends TestCase
         self::assertNull($request->getStringInputOrNull('nonexistent'));
     }
 
+    /** An empty field the request sends is kept as empty text, and only a field it leaves out is null. */
+    public function testGetStringInputIfSentTellsAnEmptiedFieldFromAMissingOne(): void
+    {
+        $request = new Request('POST', '/api/test', [], [], ['description' => '', 'name' => 'Nightly']);
+
+        self::assertSame('', $request->getStringInputIfSent('description'));
+        self::assertSame('Nightly', $request->getStringInputIfSent('name'));
+        self::assertNull($request->getStringInputIfSent('missing'));
+    }
+
     public function testGetIntInputOrNullReturnsInt(): void
     {
         $request = new Request('POST', '/api/test', [], [], ['score' => '100']);

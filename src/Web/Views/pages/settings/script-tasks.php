@@ -34,7 +34,7 @@ $isContainer = (bool) ($isContainer ?? false);
             <p class="settings-header-sub">Tasks added as PHP files, which run like any other task once switched on.</p>
         </div>
         <div class="settings-action-bar-actions">
-            <button data-setting-key="script_tasks.check_again" data-setting-section="script-tasks" type="button" class="btn btn--ghost" data-action="script-tasks.check-again">
+            <button data-setting-key="script_tasks.check_again" data-setting-section="script-tasks" type="button" class="btn btn--ghost" data-recheck="script-tasks" data-action="script-tasks.check-again">
                 <i class="fa-solid fa-rotate" aria-hidden="true"></i> Check Again
             </button>
             <button data-setting-key="script_tasks.new_key" data-setting-section="script-tasks" type="button" class="btn btn--ghost" data-action="script-tasks.new-key">

@@ -91,7 +91,7 @@ use App\Web\Presenters\ViewEscape;
                 default => '',
             };
             ?>
-            <?= $copySlot('<h2 class="media-detail__title"' . ValueTitle::attribute($titleName) . '>' . ViewEscape::escape($titleName) . '</h2>', $titleName, 'Copy the title', $titleSlotClass) ?>
+            <?= $copySlot('<h2 class="media-detail__title"' . ValueTitle::attribute($titleName) . '>' . ViewEscape::name($titleName) . '</h2>', $titleName, 'Copy the title', $titleSlotClass) ?>
             <?php if ($alternateTitles !== []): ?>
                 <?php // app/tooltip-edge opens the list on hover, and pins it on a click or Enter.?>
                 <span class="chip-tooltip-host media-detail__aka" role="button" aria-label="Alternate titles" aria-haspopup="true">
@@ -166,7 +166,7 @@ use App\Web\Presenters\ViewEscape;
                     ?>
                 </span>
                 <span class="media-detail__location media-detail__location--full" data-band-part="location-full">
-                    <?= $copySlot('<span class="media-detail__crumb">' . ViewEscape::escape($showPath($folderPath)) . '</span>', $folderPath, 'Copy the folder path') ?>
+                    <?= $copySlot('<span class="media-detail__crumb">' . ViewEscape::shownPath($showPath($folderPath)) . '</span>', $folderPath, 'Copy the folder path') ?>
                 </span>
             <?php endif; ?>
         </div>

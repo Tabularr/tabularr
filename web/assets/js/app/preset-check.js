@@ -225,7 +225,7 @@ function showImportProblem(type, message, retry) {
     }
     const again = message !== "" && retriedAt[type] > 0 ? " " + failedAgainText(retriedAt[type]) : "";
     holder.innerHTML = message === "" ? "" : calloutHtml(message + again, {tone: "danger", icon: "error-alert"})
-        + (retry ? '<button class="btn btn--secondary btn--sm" type="button" data-action="builder.import-retry">Try Again</button>' : "");
+        + (retry ? '<button class="btn btn--secondary btn--sm" type="button" data-recheck="preset-import" data-action="builder.import-retry"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Try Again</button>' : "");
 }
 
 /**

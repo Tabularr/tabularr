@@ -264,15 +264,14 @@ final class LibraryStatsController
      * analyzing them.
      *
      * The session is closed before the task launch, so other requests from the same browser
-     * session, including the concurrent three-second polling GET and any navigation in a
-     * second tab, are not serialized behind the subprocess spawn, which can block for
-     * several hundred milliseconds while the worker boots.
+     * session, such as the panel's own read that follows this answer and any navigation in a
+     * second tab, are not serialized behind the subprocess spawn, which can block for several
+     * hundred milliseconds while the worker boots.
      */
     public function libraryPanelCompute(Request $request): Response
     {
-        // Release the session lock immediately so the polling GET (every 3 s)
-        // and any other-tab requests can proceed without waiting for the
-        // subprocess launch below.
+        // Release the session lock immediately so the panel's next read and any other tab's
+        // requests can proceed without waiting for the subprocess launch below.
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_write_close();
         }

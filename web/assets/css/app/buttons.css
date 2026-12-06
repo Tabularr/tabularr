@@ -77,14 +77,29 @@
 /* A button that is pressed while its request runs, such as Search Match, reads as pressed in
    rather than as one that cannot be used: while htmx marks it as the request's indicator and
    keeps it disabled, it keeps the pressed wash, edge, and text of a toggle that is on, sinks by a
-   pixel, and takes an inner shadow, so the press shows until the answer arrives. */
-.btn--holds-press.htmx-request:disabled {
+   pixel, and takes an inner shadow, so the press shows until the answer arrives. A Check Again,
+   Refresh, or Try Again button looks the same while app/recheck-button keeps it busy. */
+.btn--holds-press.htmx-request:disabled,
+.btn[data-recheck][aria-busy="true"]:disabled {
     cursor: progress;
     color: var(--ctl-pressed-text);
     background: var(--bg-selected);
     border-color: var(--ctl-pressed-border);
     box-shadow: inset 0 var(--space-1) var(--space-2) var(--shadow);
     transform: translateY(1px);
+}
+
+/* A Check Again, Refresh, or Try Again button turns its rotate icon while app/recheck-button
+   keeps it busy, which is a second at the least, so a check that answers at once still shows
+   that it ran. With reduced motion the icon stands still and the pressed look says it. */
+.btn[data-recheck][aria-busy="true"] .fa-rotate {
+    animation: fa-spin 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .btn[data-recheck][aria-busy="true"] .fa-rotate {
+        animation: none;
+    }
 }
 
 /* A button disabled by aria stays in the tab order so its tooltip says why, and the disabled

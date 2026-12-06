@@ -428,10 +428,25 @@ class Request
         return Cast::toBool($this->getInputParam($key, $default), $default);
     }
 
-    /** Null when the field is absent or blank. */
+    /**
+     * Null when the field is absent or blank, so a field a person can empty, whose empty value
+     * means "clear it", reads through getStringInputIfSent() instead.
+     */
     public function getStringInputOrNull(string $key): ?string
     {
         return Cast::toStringOrNull(self::withoutNul($this->getInputParam($key), null));
+    }
+
+    /**
+     * The field as text, an empty one included, or null only when the request leaves it out,
+     * so an edit can tell "keep what is stored" from "the person emptied this field". A value
+     * that holds a NUL byte reads as not sent, as everywhere else.
+     */
+    public function getStringInputIfSent(string $key): ?string
+    {
+        $value = self::withoutNul($this->getInputParam($key), null);
+
+        return $value === null ? null : Cast::toString($value);
     }
 
     /** Null when the field is absent/non-numeric. */

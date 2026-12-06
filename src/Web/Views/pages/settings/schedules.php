@@ -52,7 +52,7 @@ $presetComboData = [
             <p class="settings-header-sub">Your own tasks on a timer. Built-in tasks are on the <?= AppLink::html(SettingsDestination::SystemSchedules) ?> page.</p>
         </div>
         <div class="settings-action-bar-actions">
-            <button type="button" class="btn btn--ghost"
+            <button type="button" class="btn btn--ghost" data-recheck="schedules-list"
                     hx-get="/settings/schedules/list" hx-target="#schedules-list" hx-swap="innerHTML"
                     hx-sync="#schedules-list:queue all">
                 <i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh
