@@ -2923,6 +2923,20 @@ final class SettingsRegistry
     public const int MEDIAINFO_PAYLOAD_PROGRESS_LOG_INTERVAL = 25;
 
     /**
+     * How many files' MediaInfo a scan's reads write in one transaction. Beside the media server
+     * steps of a Scan & Update, one transaction for each file waited for the write lock 9,851
+     * times for 10,000 files, and the reads waited with it, because a write runs in the loop
+     * that starts the next reads.
+     */
+    public const int MEDIAINFO_WRITE_BATCH_FILES = 50;
+
+    /**
+     * The longest, in seconds, a file's MediaInfo waits for {@see MEDIAINFO_WRITE_BATCH_FILES}
+     * others before it is written, so a slow run still shows each file within a second or so.
+     */
+    public const float MEDIAINFO_WRITE_BATCH_SECONDS = 1.0;
+
+    /**
      * How often, in seconds, Read Missing MediaInfo or Re-read MediaInfo writes how many files it
      * has checked to its log. Read Missing MediaInfo's task progress moves on the same line, because
      * it reaches the task through the sync's output.

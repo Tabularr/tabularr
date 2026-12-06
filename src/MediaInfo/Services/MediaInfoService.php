@@ -131,6 +131,13 @@ class MediaInfoService
      */
     private ?\Closure $onChecked = null;
 
+    /**
+     * The records the parallel populate in progress has read and not written yet, with the hook
+     * calls that wait for them, or null outside one, when each record is written as it is
+     * stored. See {@see MediaInfoWriteBatch}.
+     */
+    private ?MediaInfoWriteBatch $writeBatch = null;
+
     public function __construct(
         private readonly MonotonicClock $monotonicClock,
         private readonly Config              $config,
@@ -750,6 +757,25 @@ class MediaInfoService
 */
     private function populateFromRowsParallel(array $rows, int $workerCount, ?callable $onFilePopulated = null, bool $forceRefresh = false, ?callable $onProgress = null, ?callable $nextRows = null): array
     {
+        $this->writeBatch = new MediaInfoWriteBatch();
+        try {
+            return $this->readRowsInParallel($rows, $workerCount, $onFilePopulated, $forceRefresh, $onProgress, $nextRows);
+        } finally {
+            $this->writeBatch = null;
+        }
+    }
+
+    /**
+     * {@see populateFromRowsParallel()} while {@see $writeBatch} holds what its reads found.
+     *
+     * @param array<int, array{id:int,file_path:string,file_size:int,file_mtime:int}> $rows
+     * @param ?callable(int, string): void $onFilePopulated
+     * @param ?callable(int, int): void $onProgress
+     * @param ?callable(): array<int, array{id:int,file_path:string,file_size:int,file_mtime:int}> $nextRows
+     * @return array{processed:int, skipped:int, refreshed:int, failed:int, gone:int}
+     */
+    private function readRowsInParallel(array $rows, int $workerCount, ?callable $onFilePopulated, bool $forceRefresh, ?callable $onProgress, ?callable $nextRows): array
+    {
         $batchStartedAt = $this->monotonicClock->now();
         $total = count($rows);
         $stats = $this->createPopulationStats();
@@ -822,6 +848,7 @@ class MediaInfoService
         ), LogCategory::forClass(self::class));
 
         if ($expectedPayloadCount === 0) {
+            $this->writeHeldRecords($stats, $onFilePopulated, true);
             $this->logPopulationSummary($stats);
 
             $elapsedSeconds = max(0.001, $this->monotonicClock->now() - $batchStartedAt);
@@ -893,10 +920,7 @@ class MediaInfoService
                         ->log($this->resultHandler, __METHOD__);
                     $processedPayloads++;
 
-                    if ($onFilePopulated !== null && $mediaFileIdForCallback > 0) {
-                        $stage = self::stageOf($beforeStats, $stats);
-                        $onFilePopulated($mediaFileIdForCallback, $stage);
-                    }
+                    $this->tellStage($onFilePopulated, $mediaFileIdForCallback, self::stageOf($beforeStats, $stats));
                     if (
                         $processedPayloads === 1
                         || $processedPayloads === $expectedPayloadCount
@@ -910,6 +934,7 @@ class MediaInfoService
                     }
                 }
 
+                $this->writeHeldRecords($stats, $onFilePopulated, false);
                 if ($onProgress !== null) {
                     $onProgress($stats['processed'], $total);
                 }
@@ -948,7 +973,16 @@ class MediaInfoService
             // The files a caller named to read in detail are read in detail, and the others at
             // the level the setting gives each read as it starts.
             $this->readsInDetail ? MediaInfoParseSpeed::detailed() : null,
+            // Records held for a second are written while the reads that follow them run, even
+            // when no read ends meanwhile.
+            function () use (&$stats, $onFilePopulated): void {
+                $this->writeHeldRecords($stats, $onFilePopulated, false);
+            },
         );
+        // Everything the pool's reads found is written before the files whose reads timed out
+        // are read again, and those few are written one by one, each before its hook is told.
+        $this->writeHeldRecords($stats, $onFilePopulated, true);
+        $this->writeBatch = null;
         if ($readPace !== null) {
             $this->logger->verbose($readPace->summary(), LogCategory::forClass(self::class));
         }
@@ -1549,10 +1583,11 @@ class MediaInfoService
                 $queued = count($workItems);
                 $this->prepareParallelWorkItem($row, $stats, $workItems, $forceRefresh);
                 // A file decided here never reaches the pool, so its hooks fire here, or the
-                // caller's count of files stops short of its total.
+                // caller's count of files stops short of its total. A file read here again once
+                // its folder answered may have its record held, and its stage then waits for it.
                 if ($onFilePopulated !== null && count($workItems) === $queued) {
                     $onFilePopulated((int) $row['id'], 'before');
-                    $onFilePopulated((int) $row['id'], self::stageOf($before, $stats));
+                    $this->tellStage($onFilePopulated, (int) $row['id'], self::stageOf($before, $stats));
                 }
             }
         }
@@ -2203,12 +2238,106 @@ class MediaInfoService
             }
         }
 
-        $replaceResult = $this->mediainfoRepository->replaceRecord($record);
+        $replaceResult = $this->storeRecord($record);
         if ($replaceResult->isFailure()) {
             return $replaceResult;
         }
 
         return Result::successWithBool(true);
+    }
+
+    /**
+     * Writes `$record`, or holds it for the write of the parallel populate in progress, which
+     * then reports a file whose record it could not store as failed.
+     *
+     * @return Result<null>
+     */
+    private function storeRecord(MediaInfoRecord $record): Result
+    {
+        if ($this->writeBatch === null) {
+            return $this->mediainfoRepository->replaceRecord($record);
+        }
+        $this->writeBatch->hold($record, $this->monotonicClock->now());
+
+        return Result::success('', LogLevel::Debug);
+    }
+
+    /**
+     * Tells `$onFilePopulated` what happened to a file, at once, or once its record is written
+     * when the parallel populate in progress holds it, so a caller that reads the file's row on
+     * hearing it was read finds the row.
+     *
+     * @param ?callable(int, string): void $onFilePopulated
+     */
+    private function tellStage(?callable $onFilePopulated, int $mediaFileId, string $stage): void
+    {
+        if ($onFilePopulated === null || $mediaFileId <= 0) {
+            return;
+        }
+        if ($this->writeBatch?->holds($mediaFileId) === true) {
+            $this->writeBatch->call($mediaFileId, $stage);
+
+            return;
+        }
+        $onFilePopulated($mediaFileId, $stage);
+    }
+
+    /**
+     * Writes the records the parallel populate in progress holds once they are due, or all of
+     * them when `$finish`, and makes the hook calls that waited for them. A file whose record
+     * was not stored moves from refreshed to failed in `$stats`.
+     *
+     * @param array{processed:int, skipped:int, refreshed:int, failed:int, gone:int} $stats
+     * @param ?callable(int, string): void $onFilePopulated
+     */
+    private function writeHeldRecords(array &$stats, ?callable $onFilePopulated, bool $finish): void
+    {
+        $batch = $this->writeBatch;
+        if ($batch === null || $batch->isEmpty() || (!$finish && !$batch->isDue($this->monotonicClock->now()))) {
+            return;
+        }
+        [$records, $calls] = $batch->take();
+        $unstored = $this->writeRecords($records);
+        foreach ($calls as [$mediaFileId, $stage]) {
+            if ($stage === 'after' && isset($unstored[$mediaFileId])) {
+                $stats['refreshed']--;
+                $stats['failed']++;
+                $stage = 'failed';
+            }
+            if ($onFilePopulated !== null) {
+                $onFilePopulated($mediaFileId, $stage);
+            }
+        }
+    }
+
+    /**
+     * Writes `$records` in one transaction and returns the media file IDs of those not stored.
+     * Each file of a transaction that failed as a whole keeps the MediaInfo it had.
+     *
+     * @param list<MediaInfoRecord> $records
+     * @return array<int, true>
+     */
+    private function writeRecords(array $records): array
+    {
+        if ($records === []) {
+            return [];
+        }
+        $startedAt = $this->monotonicClock->now();
+        $written = $this->mediainfoRepository->replaceRecords($records)->log($this->resultHandler, __METHOD__);
+        $this->logger->debug(sprintf(
+            'Wrote the MediaInfo of %s in one transaction in %.0f ms.',
+            CountFormatter::withNoun(count($records), 'file', 'files'),
+            ($this->monotonicClock->now() - $startedAt) * 1000,
+        ), LogCategory::forClass(self::class));
+        if ($written->isSuccess()) {
+            return array_fill_keys($written->getValue(), true);
+        }
+        $this->logger->warning(sprintf(
+            'The MediaInfo of %s could not be stored, so the next scan reads them again.',
+            CountFormatter::withNoun(count($records), 'file', 'files'),
+        ), LogCategory::forClass(self::class));
+
+        return array_fill_keys(array_map(static fn(MediaInfoRecord $record): int => $record->general->mediaFileId ?? 0, $records), true);
     }
 
     /**
@@ -2276,7 +2405,7 @@ class MediaInfoService
             sourceMtime: $sourceMtime,
             sourceSize : $sourceSize,
         ));
-        $replaceResult = $this->mediainfoRepository->replaceRecord($verdict->withUnreadableMarker($timedOut));
+        $replaceResult = $this->storeRecord($verdict->withUnreadableMarker($timedOut));
         if ($replaceResult->isFailure()) {
             return $replaceResult->withCause(self::unreadableFailure($message, $cause));
         }

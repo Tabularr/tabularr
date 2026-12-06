@@ -838,6 +838,40 @@ class MediaInfoRepository
     }
 
     /**
+     * Stores every record of `$records` in one transaction, each in a savepoint of its own, so a
+     * record the database refuses leaves its file as it was and the others are still stored.
+     *
+     * A scan's reads write through here about fifty files at a time, because one transaction a
+     * file took the write lock once for each and waited for it beside the media server steps.
+     *
+     * @param list<MediaInfoRecord> $records
+     * @return Result<list<int>> The media file IDs whose records were not stored, each failure
+     *         logged. A failure means the transaction itself failed and stored none of them.
+     */
+    public function replaceRecords(array $records): Result
+    {
+        /** @var list<int> $unstored */
+        $unstored = [];
+        $written = $this->transactions->runSavepoint(function () use ($records, &$unstored): Result {
+            // A busy BEGIN or COMMIT runs this again, so it starts from nothing each time.
+            $unstored = [];
+            foreach ($records as $record) {
+                $stored = $this->writeRecord($record, null)->log($this->resultHandler, __METHOD__);
+                if ($stored->isFailure()) {
+                    $unstored[] = $record->general->mediaFileId ?? 0;
+                }
+            }
+
+            return Result::success();
+        }, 'replaceRecords');
+        if ($written->isFailure()) {
+            return $written->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithArray($unstored, '', LogLevel::Debug);
+    }
+
+    /**
      * Stores `$mediainfoRecord` only when the stored row is still the one `$readFrom` describes,
      * checked in the same transaction as the write.
      *
