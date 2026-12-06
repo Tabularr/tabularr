@@ -4,7 +4,8 @@
  * A tooltip that fits on one line stays as it is. One that does not starts each sentence on a
  * line of its own, and no sentence ends with one word alone on its last line. A sentence ends at a
  * period, a question mark, or an exclamation mark that a space and a capital letter follow, so an
- * abbreviation in lower case or a number such as 3.5 does not end one. Where a sentence's last line
+ * abbreviation in lower case or a number such as 3.5 does not end one, and neither does an initial
+ * or a short form that comes before a name, such as "U.S." or "Mr.", so a name stays whole. Where a sentence's last line
  * would hold one word, the tooltip widens just enough to take that word up, up to `WIDEST_TOOLTIP`,
  * and where that is not enough, words move down from the line before, so the last line holds three
  * words, or two when three do not fit. A tooltip whose text holds its own line breaks keeps them.
@@ -36,6 +37,13 @@ const BEST_LAST_WORDS = 3;
  */
 const SENTENCE_END = /([.?!]["”’)]?)\s+(?=["“‘(]?\p{Lu})/gu;
 
+/**
+ * A word whose period marks it as short rather than ending a sentence, when a capital follows: an
+ * initial or a run of them, such as "J." or "U.S.", and the short forms that come before a name,
+ * such as "Mr." or "St.", because titles, people, and places are named that way.
+ */
+const ABBREVIATION = /^(?:(?:\p{L}\.)*\p{L}|Mr|Mrs|Ms|Mx|Dr|St|Jr|Sr|Mt|Ft|Lt|Sgt|Capt|Col|Gen|Gov|Prof|Rev|Hon|Vs|Vol|No|Pt|Ep|Bros)$/u;
+
 /** A no-break space, which holds the two words on either side of it on one line. */
 const NO_BREAK_SPACE = " ";
 
@@ -51,7 +59,11 @@ const NO_BREAK_SPACE = " ";
  * @returns {string[][]}
  */
 export function sentencesOf(text) {
-    return text.trim().replace(SENTENCE_END, "$1\n").split("\n")
+    const trimmed = text.trim();
+    return trimmed.replace(SENTENCE_END, (found, mark, at) => {
+        const word = trimmed.slice(0, at).split(/\s/).pop()?.replace(/^["“‘(]+/, "") ?? "";
+        return mark === "." && ABBREVIATION.test(word) ? found : mark + "\n";
+    }).split("\n")
         .map((sentence) => sentence.split(/\s+/).filter((word) => word !== ""))
         .filter((words) => words.length > 0);
 }
