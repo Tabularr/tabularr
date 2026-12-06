@@ -2928,6 +2928,28 @@ final class SettingsRegistry
     public const int MEDIAINFO_PAYLOAD_PROGRESS_LOG_INTERVAL = 25;
 
     /**
+     * How many files' MediaInfo a scan's reads write in one transaction. Beside the media server
+     * steps of a Scan & Update, one transaction for each file waited for the write lock 9,851
+     * times for 10,000 files, and the reads waited with it, because a write runs in the loop
+     * that starts the next reads.
+     */
+    public const int MEDIAINFO_WRITE_BATCH_FILES = 50;
+
+    /**
+     * The longest, in seconds, a file's MediaInfo waits for {@see MEDIAINFO_WRITE_BATCH_FILES}
+     * others before it is written, so a slow run still shows each file within a second or so.
+     */
+    public const float MEDIAINFO_WRITE_BATCH_SECONDS = 1.0;
+
+    /**
+     * The most files' MediaInfo a scan's reads keep while another connection holds the write
+     * lock. Below it a write that finds the lock taken keeps what it holds and the reads go on,
+     * and at it the write waits for the lock. A process killed meanwhile reads these files again
+     * in the next scan, which at the 25 files a second two reads take is about 20 seconds.
+     */
+    public const int MEDIAINFO_WRITE_HELD_MOST_FILES = 500;
+
+    /**
      * How often, in seconds, Read Missing MediaInfo or Re-read MediaInfo writes how many files it
      * has checked to its log. Read Missing MediaInfo's task progress moves on the same line, because
      * it reaches the task through the sync's output.
@@ -4542,6 +4564,15 @@ final class SettingsRegistry
      * failed. See {@see \App\MediaServer\Sync\MediaServerSatelliteWriter::eachPage()}.
      */
     public const int MEDIASERVER_PAGE_RETRY_WAIT_SECONDS = 5;
+
+    /**
+     * The most bytes the answer of a page a media server walk grows for a run of items that share
+     * one sort key may take, as the walk judges it from the page before. A page of episodes takes
+     * about five times its bytes once read, and a Jellyfin stand-in whose 17,202 episodes shared
+     * one sort name grew its page to 8,000 items, about 18 MB, and ran Finish Media Server Reads
+     * out of its memory. See {@see \App\MediaServer\Sync\MediaServerSatelliteWriter::eachPage()}.
+     */
+    public const int MEDIASERVER_TIED_PAGE_MAX_BYTES = 8 * 1024 * 1024;
 
     /**
      * Estimated cost in microseconds of fetching one remote item by id, for a media server type
