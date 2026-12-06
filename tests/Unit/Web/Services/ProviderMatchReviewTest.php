@@ -178,17 +178,17 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     {
         self::assertSucceeded($this->review()->titleFigures());
         foreach ($this->rows("SELECT count_key, value_json, watched_json, counted_at FROM runtime.cache_shared_counts WHERE count_key LIKE 'title-figures:%'") as $row) {
-            $old = json_decode((string) $row['value_json'], true);
+            $old = json_decode(RowCast::string($row['value_json'] ?? null), true);
             self::assertIsArray($old);
             unset($old['yours']);
-            $key = (string) preg_replace('~^title-figures:\d+:~', 'title-figures:', (string) $row['count_key']);
+            $key = (string) preg_replace('~^title-figures:\d+:~', 'title-figures:', RowCast::string($row['count_key'] ?? null));
             $this->exec('DELETE FROM runtime.cache_shared_counts');
-            $this->exec("INSERT INTO runtime.cache_shared_counts (count_key, value_json, watched_json, counted_at) VALUES ('" . str_replace("'", "''", $key) . "', '" . str_replace("'", "''", (string) json_encode($old)) . "', '" . str_replace("'", "''", (string) $row['watched_json']) . "', " . (int) $row['counted_at'] . ')');
+            $this->exec("INSERT INTO runtime.cache_shared_counts (count_key, value_json, watched_json, counted_at) VALUES ('" . str_replace("'", "''", $key) . "', '" . str_replace("'", "''", (string) json_encode($old)) . "', '" . str_replace("'", "''", RowCast::string($row['watched_json'] ?? null)) . "', " . RowCast::int($row['counted_at'] ?? null) . ')');
         }
 
         $figures = $this->review()->titleFigures();
 
-        self::assertSucceeded($figures);
+        self::assertTrue($figures->isSuccess(), $figures->getMessage());
         self::assertArrayHasKey('yours', $figures->getValue());
     }
 

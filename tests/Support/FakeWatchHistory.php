@@ -84,6 +84,14 @@ final class FakeWatchHistory implements MediaServerWatchHistory
         $this->items[$id] = ['key' => $key === '' ? $id : $key, 'title' => 'Some Show', 'name' => $name, 'season' => $season, 'episode' => $episode, 'paths' => [$path], 'series' => $series, 'library' => $library];
     }
 
+    /** Shows an item as another episode, by the state key of that episode, as a server does after an order changes. */
+    public function showAs(string $id, string $key): void
+    {
+        if (isset($this->items[$id])) {
+            $this->items[$id]['key'] = $key;
+        }
+    }
+
     public function mark(string $accountId, string $key, WatchState $state): void
     {
         $this->states[$accountId][$key] = $state;

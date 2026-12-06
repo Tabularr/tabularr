@@ -745,15 +745,15 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         $ledger = $kept->getValue();
         $ledger->changing();
         // The first library takes the new order: its S01E01 and S01E02 swap episodes.
-        $this->server->items['5101']['key'] = '5102';
-        $this->server->items['5102']['key'] = '5101';
+        $this->server->showAs('5101', '5102');
+        $this->server->showAs('5102', '5101');
         $ledger->release();
         $refreshed = [];
         $notifier = self::createStub(MediaServerNotifier::class);
         $notifier->method('refreshTitleFor')->willReturnCallback(function (string $connectionId, string $titlePath) use (&$refreshed): bool {
             $refreshed[] = $titlePath;
-            $this->server->items['6101']['key'] = '5102';
-            $this->server->items['6102']['key'] = '5101';
+            $this->server->showAs('6101', '5102');
+            $this->server->showAs('6102', '5101');
 
             return true;
         });
@@ -781,10 +781,13 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         $this->server->mark('1', '5101', new WatchState(true, 1, 100));
         $this->server->mark('1', '5102', new WatchState(positionMs: 600_000));
         $save = $this->saver()->save($this->connection(), 'Set Episode Order in Plex, before the change', [], ['900' => 'Some Show', '901' => 'Some Show'], whole: true);
-        $ledger = $this->service()->keep([self::SHOW], $this->connection(), $save->getValue())->getValue();
+        self::assertTrue($save->isSuccess(), $save->getMessage());
+        $kept = $this->service()->keep([self::SHOW], $this->connection(), $save->getValue());
+        self::assertTrue($kept->isSuccess(), $kept->getMessage());
+        $ledger = $kept->getValue();
         $ledger->changing();
-        $this->server->items['5101']['key'] = '5102';
-        $this->server->items['5102']['key'] = '5101';
+        $this->server->showAs('5101', '5102');
+        $this->server->showAs('5102', '5101');
         $ledger->release();
         $before = $this->server->states;
 
