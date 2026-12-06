@@ -967,6 +967,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — A match confirmed on Metadata Matches right after Add to Plex reaches Plex.**
+  Add to Plex now keeps which libraries hold the Tabularr Metadata Provider in their agent as soon
+  as it gives them the agent, so a title confirmed on Metadata Matches in such a library is
+  refreshed in Plex once its details are fetched, and the line after *Confirm* says so. Until
+  Plex's next sync, such a title was fetched again but never refreshed in Plex, and the line named
+  no Plex.
+
 - **Processing — Fix Subtitle Files and Clean Subtitle Files keep a time that dialogue reads out
   and remove a timing line written with a tilde.** A line such as "At 00:00:10,000 we leave." lost
   its time, because a whole time alone was taken for a stray timing line, and a timing line written
