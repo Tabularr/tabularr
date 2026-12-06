@@ -2601,20 +2601,34 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
             },
             $tally === null ? null : $tally->acceptsListingOf(...),
             $ctx->readsOnPastMoves,
-            self::sortKey(...),
+            $run->service->value === 'emby' ? self::embySortKey(...) : self::sortKey(...),
         );
     }
 
     /**
-     * An item's sort key, which the walk asks the order of and checks the listing by, folded to
-     * lower case, so two items the server sorts as equal always share it. See
-     * {@see JellyfinFamilyApiClient::WALK_ORDER}.
+     * An item's key in the order a Jellyfin walk asks for, {@see JellyfinFamilyApiClient::WALK_ORDER},
+     * its sort name, name, and date added, which the walk checks the listing by. The names are
+     * folded to lower case, so two items the server sorts as equal always share the key.
      *
      * @param array<array-key, mixed> $item
      */
     private static function sortKey(array $item): string
     {
-        return mb_strtolower(Cast::toString($item['SortName'] ?? ''));
+        return mb_strtolower(Cast::toString($item['SortName'] ?? '')) . ""
+            . mb_strtolower(Cast::toString($item['Name'] ?? '')) . ""
+            . Cast::toString($item['DateCreated'] ?? '');
+    }
+
+    /**
+     * An item's key in the order an Emby walk asks for, {@see JellyfinFamilyApiClient::WALK_ORDER_EMBY},
+     * its sort name folded to lower case and its id, which no other item shares, so a page never
+     * grows for a run of items that share one sort name.
+     *
+     * @param array<array-key, mixed> $item
+     */
+    private static function embySortKey(array $item): string
+    {
+        return mb_strtolower(Cast::toString($item['SortName'] ?? '')) . "" . Cast::toString($item['Id'] ?? '');
     }
 
     /**
