@@ -609,7 +609,12 @@ lockfile resolves and to the Tauri minor the window uses.
   computer answers the browser with the person's own sessions there. The sign-in sends the site
   no return address, so the site keeps its own page open in that browser after the approval,
   and the dialog finishes the sign-in when the person comes back to the window, and
-  its Continue button stays for a sign-in the account has not approved yet. A window older than
+  its Continue button stays for a sign-in the account has not approved yet. That page says only
+  that the sign-in succeeded and never names Tabularr, so before the browser opens the dialog's
+  Account row, the line under a Plex that Setup found, and the dialog's status line name the
+  site that `ConnectionSignIn::approvalSite()` gives and say to come back to the window once it
+  says that the person signed in. A browser tab shows none of these, because there the page
+  returns to Tabularr by itself. A window older than
   the command opens the page with `window.open()`, which `on_new_window` sends to the browser.
 - `session_end.rs` chains a procedure onto every window and keeps one previous procedure per
   window handle, dropping each on `WM_NCDESTROY`. A single stored procedure would forward one
