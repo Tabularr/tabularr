@@ -6,7 +6,10 @@ namespace App\MediaServer\ProviderSetup;
 
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionProperty;
+use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRepository;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
@@ -19,8 +22,10 @@ use App\MetadataProvider\MetadataProviderIdChanges;
  * connection as {@see ConnectionProperty::ProviderAgentLibraries}.
  *
  * The server's text in such a library is what the provider sent it, so the merge reads it as an echo,
- * see {@see MediaServerProviderEcho}. A sync keeps the verdict each time it reads the server's
- * libraries. When a library joins or leaves the list, the titles in it owe a merge, because the
+ * see {@see MediaServerProviderEcho}, and a decision on Metadata Matches asks the server to refresh a
+ * title there, see {@see ProviderTextServers}. A sync keeps the verdict each time it reads the
+ * server's libraries, and Add to Plex keeps it once it has given libraries their agent, so a decision
+ * made before the server's next sync reaches them. When a library joins or leaves the list, the titles in it owe a merge, because the
  * server's text there now counts or no longer does, and the titles of a library that joins owe the
  * providers a reading of their credits, because the server's cast there no longer answers for them.
  */
@@ -31,8 +36,30 @@ class ProviderAgentLibraries
         private readonly MediaServerTitleRepository $titles,
         private readonly MediaTitleOwedMergeRepository $owedMerges,
         private readonly MetadataProviderIdChanges $idChanges,
+        private readonly ConnectionRegistry $connections,
+        private readonly MediaServerProviderSetups $setups,
         private readonly ResultHandler $resultHandler,
     ) {}
+
+    /**
+     * Reads the server now, keeps what it found, and answers the library keys. A server whose type
+     * cannot take the provider holds it in no library.
+     *
+     * @return Result<list<string>>
+     */
+    public function read(Connection $connection): Result
+    {
+        $setup = $this->setups->forType($connection->type);
+        if ($setup === null) {
+            return Result::successWithArray([], '', LogLevel::Debug);
+        }
+        $keys = $setup->agentLibraries($connection, $this->connections->buildConnectionBaseUrl($connection));
+        if ($keys->isSuccess()) {
+            $this->record($connection, $keys->getValue());
+        }
+
+        return $keys;
+    }
 
     /**
      * Keeps the libraries a reading of the server found, and owes the merges their change asks for.

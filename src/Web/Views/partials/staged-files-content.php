@@ -97,7 +97,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
 <input type="hidden" name="sort" value="<?= ViewEscape::escape($sort['column']) ?>" data-staged-param>
 <input type="hidden" name="dir" value="<?= ViewEscape::escape($sort['direction']) ?>" data-staged-param>
 
-<div class="list-toolbar">
+<div class="list-toolbar list-toolbar--pinned">
     <div class="sf-filters" role="group" aria-label="Show the files of one task">
         <button type="button" class="chip<?= $pressed($filter['task'] === '') ?>" data-action="staged.filter-task" data-task="">
             All <b class="chip__count"><?= ViewEscape::escape(CountFormatter::format($totals['count'])) ?></b>

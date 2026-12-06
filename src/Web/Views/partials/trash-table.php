@@ -145,7 +145,7 @@ $removalLabels = [
         : ViewEscape::escape('Nothing is in the trash. ' . $retentionSentence) ?></p>
 <?php else: ?>
     <div class="trash-ledger-scroll data-table-stack data-table-stack--wide" data-table-scroll>
-    <table class="data-table data-table--share data-table--lg data-table--inset data-table--stack">
+    <table class="data-table data-table--share data-table--lg data-table--inset data-table--stack data-table--sticky">
         <thead>
             <tr>
                 <th class="data-table__fit data-table__select data-table__stack-head" data-trash-column="checkboxes" hidden>

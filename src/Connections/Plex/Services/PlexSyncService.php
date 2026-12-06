@@ -28,6 +28,7 @@ use App\Library\Identity\PeopleRepository;
 use App\MediaServer\ProviderSetup\ProviderAgentLibraries;
 use App\MediaServer\Repositories\MediaServerEntryRepository;
 use App\MediaServer\Repositories\MediaServerFileRepository;
+use App\MediaServer\Repositories\MediaServerLibraryRepository;
 use App\MediaServer\Repositories\MediaServerTagRepository;
 use App\MediaServer\Repositories\MediaServerTargetRepository;
 use App\MediaServer\Repositories\MediaServerTitleRepository;
@@ -92,6 +93,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
         private readonly \App\MediaServer\ProviderSetup\ProviderPrimaryLibraries $providerPrimary,
         private readonly PlexProviderAgentLibraries $agentLibraries,
         private readonly ProviderAgentLibraries $providerAgent,
+        private readonly MediaServerLibraryRepository $libraryRepository,
     ) {}
 
     // The adapter.
@@ -336,16 +338,34 @@ final class PlexSyncService implements MediaServerSyncAdapter
             $this->providerAgent->record($run->connection, $holding->getValue());
         }
         $libraries = [];
+        /** @var list<string>|false|null $ordersStored read once, at the first library of shows the scan reaches without holding it whole, false when the read failed */
+        $ordersStored = null;
         foreach ($sectionsResult->getValue() as $section) {
             $sectionId = Cast::toIntOrNull($section['key'] ?? null);
             $sectionType = strtolower(Cast::toString($section['type'] ?? ''));
             $title = Cast::toString($section['title'] ?? '');
             // A library of series names the order its series follow when they set none in its own
             // settings, one request a library, which the Episode Matching area of Metadata Matches
-            // names. A library that cannot say keeps the order stored before, and so does a library
-            // the scan does not hold whole, because a scan reads nothing outside what it covers.
+            // names. A scan that holds the library whole reads it again. A scan that only reaches
+            // it, such as a first scan or a scan over selected folders, reads it while no read has
+            // stored one, so a later scan asks nothing new. A library that cannot say, and a library
+            // the scan does not reach, keep the order stored before.
             $episodeOrder = null;
-            if ($sectionType === 'show' && $sectionId !== null && $sectionId > 0 && self::holdsWholeLibrary($run, self::sectionLocations($section))) {
+            $locations = self::sectionLocations($section);
+            $readsOrder = false;
+            if ($sectionType === 'show' && $sectionId !== null && $sectionId > 0) {
+                if (self::holdsWholeLibrary($run, $locations)) {
+                    $readsOrder = true;
+                } elseif ($run->scopePaths !== null && MediaServerSyncPipeline::overlapsAnyPath($locations, $run->pathMapper, $run->scopePaths)) {
+                    if ($ordersStored === null) {
+                        $stored = $this->libraryRepository->librariesWithEpisodeOrder($run->connectionId)->log($this->resultHandler, __METHOD__);
+                        // A store that cannot say reads as one that holds every order, so a failed read asks Plex nothing.
+                        $ordersStored = $stored->isSuccess() ? $stored->getValue() : false;
+                    }
+                    $readsOrder = is_array($ordersStored) && !in_array((string) $sectionId, $ordersStored, true);
+                }
+            }
+            if ($readsOrder) {
                 $order = $this->plexApiClient->getSectionEpisodeOrder($run->baseUrl, $run->token, (string) $sectionId)->log($this->resultHandler, __METHOD__);
                 $episodeOrder = $order->isSuccess() ? $order->getValue() : null;
             }
@@ -360,7 +380,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
                     default  => null,
                 },
                 type: $sectionType,
-                locations: self::sectionLocations($section),
+                locations: $locations,
                 raw: $section,
                 listingState: MediaServerLibraryState::fromPlexSection($section, $episodeOrder),
             );

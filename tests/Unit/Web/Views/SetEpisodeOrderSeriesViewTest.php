@@ -44,6 +44,32 @@ final class SetEpisodeOrderSeriesViewTest extends TestCase
     }
 
     /**
+     * The callout over a series whose TMDB orders Plex has not listed yet, and the tooltip of Look
+     * for New Orders, name the provider TMDB, as Settings and the Episode Orders block of a title
+     * do. "The Movie Database" stays only where Plex names one of its orders.
+     */
+    public function testTheCalloutAndLookForNewOrdersNameTmdb(): void
+    {
+        $show = new ServerShow('900', 'plex://show/1', 'Show', 2002, '2', 'TV Shows', 'tmdbAiring', [new ShowOrder('tmdbAiring', 'The Movie Database (Aired)')], 'tmdbAiring', null, 4);
+        $preview = new OrderPreview(7, 'Show', [$show], null, '', null, null, groupsMissing: true, readAt: 1_700_000_000);
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/set-episode-order/series.php', [
+            'preview'       => $preview,
+            'mode'          => SetEpisodeOrderController::SET,
+            'connection'    => 'plex_main',
+            'allowed'       => true,
+            'now'           => 1_700_000_000,
+            'dateFormatter' => null,
+        ]);
+        $text = trim((string) preg_replace('~\s+~u', ' ', str_replace("\u{00A0}", ' ', html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5))));
+
+        self::assertStringContainsString('Plex lists only TMDB\'s aired order for this series. It adds TMDB\'s other orders when it refreshes a series.', $text);
+        self::assertStringContainsString('data-tooltip="Fetches the series\' orders from TMDB again and asks Plex to refresh the series."', $html);
+        preg_match_all('~<div class="callout-body">.*?</div>|data-tooltip="[^"]*"~s', $html, $named);
+        self::assertStringNotContainsString('The Movie Database', implode("\n", $named[0]));
+    }
+
+    /**
      * A series in two libraries shows one library's episodes at a time, chosen in the toolbar, so
      * each filter counts the episodes of that library, and carries the count of every library for
      * the switch. Counting both gave "All 46" over a list of 23.

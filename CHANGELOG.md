@@ -260,15 +260,30 @@ All notable changes to this project are documented here. The format follows
   that a statement reads is held by a test of that statement's plan.** 67 of them now have a test
   that plans the statement the app runs on a large library's statistics and fails when the index
   leaves the plan, and two that serve only a foreign key's cascade are kept with that reason, so
-  the list of indexes no plan test names lost 69 rows. Five stay on it, because no statement of
-  the app reads them on a large library.
+  the list of indexes no plan test names lost 69 rows. Five more that no statement of the app reads
+  on a large library are kept with the reason each is not read, because no index is removed, so the
+  list lost 74 rows and names only indexes still owed a plan test.
 - **UI — An Episode Matching card says which order Plex shows a series in and which order Tabularr
   numbers it by.** The line under a series' name reads, for example, *Plex: the library's default,
   The Movie Database (Aired) · Tabularr: TMDB Aired, from Sonarr*, naming where Tabularr's order came
   from, and *your choice* for one you chose. A library set to Alternate reads *Alternate, which is
   TVDB Aired*. The row of the order Tabularr uses is tagged *Used in Tabularr*, and *In Plex* says
   *Offered (Current)* on the order the series is set to in Plex, *Offered (Library Default)* on its
-  library's order where the series follows its library, and *Current until December 3* on TVDB's.
+  library's order where the series follows its library, and on TVDB's, where it said *Until
+  December 3, 2026* after that day had passed, *Plex stopped offering it on December 3, 2026*, as
+  the warning of Set Episode Order in Plex now says too.
+
+- **UI — Set Episode Order in Plex calls TMDB by the name the rest of Tabularr uses.** The
+  tooltip of *Look for New Orders*, the line it shows when it is done, and the note over a series
+  whose TMDB orders Plex has not listed yet say TMDB where they said The Movie Database. The note
+  now reads *Plex lists only TMDB's aired order for this series*. The orders in the menus keep the
+  names Plex gives them, such as *The Movie Database (Aired)*.
+
+- **UI — The selection bar of the Title Tags page stays in reach down a long list.** *Set Group*,
+  *Set Appearance…*, *Archive*, *Direction*, *Unlink…*, and *Clear* stay pinned under the page's
+  title while the list of tags or a connection's *Imported* list scrolls, as the toolbars of the
+  Events, Logs, and Trash pages do, where the bar scrolled away with the list and could stop
+  half under the title.
 
 - **UI — The comparison of Episode Matching names its Baseline and Compared choices, and stays in
   sight.** A line under each menu of *Compare* says how its choice shows in the season tables, in
@@ -276,7 +291,9 @@ All notable changes to this project are documented here. The format follows
   and the second menu's row *Compared*, where it said *Marked*, with its seasons that differ from
   the baseline in blue rather than teal. The toolbar that holds *Compare* stays pinned under the top
   bar while the page scrolls, on every view of Metadata Matches, and the filters of New Subtitles
-  stay pinned the same way.
+  and the chips, *All Runs*, and the search box of Staged Files stay pinned the same way. On the
+  Events, Logs, and Trash pages of Settings, the list's filters, search box, and column headings
+  stay pinned under the page's title and *Save* while the list scrolls.
 
 - **Tasks — Rename to Episode Order is named Rename Files to Episode Order.** Presets, schedules,
   and triggers that Tabularr named after the task take the new name, a settings file exported
@@ -950,6 +967,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — A match confirmed on Metadata Matches right after Add to Plex reaches Plex.**
+  Add to Plex now keeps which libraries hold the Tabularr Metadata Provider in their agent as soon
+  as it gives them the agent, so a title confirmed on Metadata Matches in such a library is
+  refreshed in Plex once its details are fetched, and the line after *Confirm* says so. Until
+  Plex's next sync, such a title was fetched again but never refreshed in Plex, and the line named
+  no Plex.
+
 - **Processing — Fix Subtitle Files and Clean Subtitle Files keep a time that dialogue reads out
   and remove a timing line written with a tilde.** A line such as "At 00:00:10,000 we leave." lost
   its time, because a whole time alone was taken for a stray timing line, and a timing line written
@@ -1121,10 +1145,17 @@ All notable changes to this project are documented here. The format follows
   search box shrank below 280 pixels once every other control had given way. Back, Forward, and
   Reload now leave the top bar last, as they do in a window under 960 pixels, and Alt+Left,
   Alt+Right, and F5 still go back, go forward, and reload.
-- **Connections — A card names the order a Plex library follows soon after a first scan.**
-  Tabularr reads a library's default order only when it reads every library of the Plex server,
-  which a first scan and a scan of selected folders don't do, so a card said only *the library's
-  default order* until the next such reading. Reading a series in Set Episode Order in Plex now
+- **UI — A group of Episode Matching lists the series it counts while Tabularr regroups many
+  series.** Just after a connection was turned on or off, or during a first scan, a group counted
+  the series it held before while its list left out each series that had moved, so Ready to Switch
+  could count 135 series and say that no series was in the group. The list now holds the series
+  the count counts until the background runner has stored the new groups.
+- **Connections — A card names the order a Plex library follows right after a first scan.**
+  Tabularr read a library's default order only when it read every library of the Plex server, which
+  a first scan and a scan of selected folders don't do, so a card said only *the library's default
+  order* until the next such reading. A first scan and a scan of selected folders now read the
+  default order of each Plex library of shows they reach whose order Tabularr does not know yet, one
+  request a library, so a later scan asks nothing new. Reading a series in Set Episode Order in Plex
   stores the order of each library that holds it too.
 
 - **UI — The button that copies a title shows wherever the pointer is beside the title.** On the

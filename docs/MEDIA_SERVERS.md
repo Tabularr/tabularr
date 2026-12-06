@@ -170,14 +170,20 @@ the rule that no session outlives the dialog.
   listing would change the URL of every recorded request. Emby answers `Aired` for a series that sets
   no order, so `JellyfinFamilyItemMapper::episodeOrder()` stores an Emby `Aired` as no order.
 - `mediaserver_libraries.episode_order` holds the ID of the order a library's shows follow when they
-  set none, which a Plex library's own settings hold as `tmdbAiring` or `aired`. A reading of a
-  Plex server's libraries reads it again for each library of shows the scan holds whole, one request
-  a library, so a scan of every library reads them all and a scan over selected paths reads none,
-  because it reads nothing outside its paths. A first scan of a new install is such a scan, so it
-  reads none. `KeptOrderRepository::keep()` stores it too, from each show's `libraryOrderId` in a read
+  set none, which a Plex library's own settings hold as `tmdbAiring` or `aired`, and an empty string
+  for a library that has no such setting. Plex's list of sections carries no `showOrdering`, so each
+  read is one request to the section's `prefs`. A reading of a Plex server's libraries reads it again
+  for each library of shows the scan holds whole, so a scan of every library reads them all. A scan
+  that reaches a library of shows without holding it whole, such as a first scan of a new install
+  or a scan over selected folders, reads it only while the library stores none, which
+  `MediaServerLibraryRepository::librariesWithEpisodeOrder()` says, so the Episode Matching card names
+  the library's order after the first scan and a later scan asks nothing new. The order is written to
+  the library's row with the rest of the listing, by the walk that creates the row or by the update
+  of a row that exists. `KeptOrderRepository::keep()` stores it too, from each show's `libraryOrderId` in a read
   of the Set Episode Order in Plex dialog, which asked the library's settings for it, and turns a
   show's `tvdbAiring` back into the library's `aired` through `ShowOrder::LIBRARY_ORDERS`. A library
-  the scan does not hold whole, or that cannot say, keeps the stored one. A show on its library's
+  the scan does not reach, a library it reaches whose order is stored, and a library that cannot say
+  keep the stored one. A show on its library's
   default follows exactly the order the library names, measured on Plex 1.43.6 on 2026-12-05: in a
   library set to Alternate, `aired`, it follows TVDB's aired order, which the show's own list then
   names "Deprecated - TheTVDB (Aired)", and in one set to The Movie Database, `tmdbAiring`, it follows

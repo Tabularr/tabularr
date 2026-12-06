@@ -21,6 +21,7 @@ use App\Library\Libraries\LibraryFirstScans;
 use App\MediaServer\ProviderSetup\MediaServerProviderSetup;
 use App\MediaServer\ProviderSetup\MediaServerProviderSetups;
 use App\MediaServer\ProviderSetup\ProviderAddress;
+use App\MediaServer\ProviderSetup\ProviderAgentLibraries;
 use App\MediaServer\ProviderSetup\ProviderLibrary;
 use App\MediaServer\ProviderSetup\ProviderLibraryStand;
 use App\MediaServer\ProviderSetup\ProviderPrimaryLibraries;
@@ -74,6 +75,9 @@ final class PlexProviderSettingsControllerTest extends SeriesTextDatabaseTest
 
     /** @var list<array{string, list<string>|string}> what was kept by connection, the libraries with Tabularr as their primary provider or "read from Plex" for a read of Plex */
     private array $recorded = [];
+
+    /** @var list<string> the connections whose libraries that hold the provider in their agent were read from Plex and kept */
+    private array $agentRead = [];
 
     /** @var list<array{string, list<string>, list<string>}> what was added, as its address, its former names, and the libraries */
     private array $added = [];
@@ -412,6 +416,7 @@ final class PlexProviderSettingsControllerTest extends SeriesTextDatabaseTest
         self::assertSame(['changed' => ['TV'], 'failed' => [['library' => 'Anime', 'reason' => 'No.']], 'renamed' => ['Tabularr Metadata Provider (TV Shows)']], $this->data($response));
         self::assertStringNotContainsString($this->secret(), $response->getBody());
         self::assertSame([['plex-1', 'read from Plex']], $this->recorded, 'Add to Plex keeps which libraries now have Tabularr as their primary provider.');
+        self::assertSame(['plex-1'], $this->agentRead, 'Add to Plex keeps which libraries now hold the provider in their agent, so a Confirm on Metadata Matches asks Plex to refresh the title before its next sync.');
     }
 
     /** @return iterable<string, array{string}> */
@@ -440,11 +445,11 @@ final class PlexProviderSettingsControllerTest extends SeriesTextDatabaseTest
         $refused = $this->controller()->add($this->post(['connection' => 'plex-1', 'base' => 'http://h', 'libraries' => ['2']]));
         self::assertSame(502, $refused->getStatusCode());
         self::assertStringContainsString('Plex answered 400.', $refused->getBody());
-        self::assertSame([], $this->recorded, 'A refusal before any library was asked to change does not wait for Plex again.');
+        self::assertSame([[], []], [$this->recorded, $this->agentRead], 'A refusal before any library was asked to change does not wait for Plex again.');
 
         $this->answer = Result::runtimeFailure('Plex answered 500.')->withFailureReason(ProviderSetupFailure::LibrariesChangedFirst);
         self::assertSame(502, $this->controller()->add($this->post(['connection' => 'plex-1', 'base' => 'http://h', 'libraries' => ['2']]))->getStatusCode());
-        self::assertSame([['plex-1', 'read from Plex']], $this->recorded, 'A refusal after a library was asked to change reads Plex, because the library may have changed.');
+        self::assertSame([[['plex-1', 'read from Plex']], ['plex-1']], [$this->recorded, $this->agentRead], 'A refusal after a library was asked to change reads Plex, because the library may have changed.');
     }
 
     public function testTheDialogShowsTheStepsFirstWhereNoPlexIsConnected(): void
@@ -506,6 +511,7 @@ final class PlexProviderSettingsControllerTest extends SeriesTextDatabaseTest
             $servers,
             $this->texts(),
             $this->providerPrimary(),
+            $this->providerAgent(),
             $this->requestLog(),
             new PlexProviderNeeds($registry, $servers),
             $this->logger,
@@ -560,6 +566,18 @@ final class PlexProviderSettingsControllerTest extends SeriesTextDatabaseTest
         });
         $libraries->method('read')->willReturnCallback(function (Connection $connection): Result {
             $this->recorded[] = [$connection->id, 'read from Plex'];
+
+            return Result::successWithArray([]);
+        });
+
+        return $libraries;
+    }
+
+    private function providerAgent(): ProviderAgentLibraries
+    {
+        $libraries = self::createStub(ProviderAgentLibraries::class);
+        $libraries->method('read')->willReturnCallback(function (Connection $connection): Result {
+            $this->agentRead[] = $connection->id;
 
             return Result::successWithArray([]);
         });

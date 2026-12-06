@@ -41,10 +41,10 @@ $emptyTrashHtml = '<button data-setting-key="trash.find_unrecorded" data-setting
     <?= $sectionHead('trashed-files', $emptyTrashHtml) ?>
     <?= ($libraryReadOnly ?? false) ? LibraryAccessLink::callout('Restore and Empty Trash are off') : '' ?>
     <?= Callout::html('', attributes: ['id' => 'trash-find-status', 'role' => 'status', 'aria-live' => 'polite']) ?>
-    <div id="trash-filters" class="card card--flush" data-settings-form-exclude>
+    <div id="trash-filters" class="card card--flush card--clip" data-settings-form-exclude>
         <input type="hidden" name="sort" value="<?= ViewEscape::escape(Cast::toString(($sortManual ?? false) ? ($sort ?? 'trashed') : '')) ?>">
         <input type="hidden" name="direction" value="<?= ViewEscape::escape(Cast::toString($direction ?? 'desc')) ?>">
-        <div class="list-toolbar list-toolbar--inset">
+        <div class="list-toolbar list-toolbar--inset list-toolbar--pinned">
             <div id="trash-filter-state" data-tooltip="State"
                  data-combo="<?= ViewEscape::jsonAttribute(['name' => 'state', 'options' => TrashLedgerState::options(), 'value' => $state, 'className' => 'combobox--sm']) ?>"
                  hx-get="/settings/trash/table" hx-target="#trash-table" hx-include="#trash-filters" hx-trigger="change"></div>

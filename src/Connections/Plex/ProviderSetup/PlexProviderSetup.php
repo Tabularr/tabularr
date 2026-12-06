@@ -64,6 +64,7 @@ final class PlexProviderSetup implements MediaServerProviderSetup
     public function __construct(
         private readonly PlexApiClient $plex,
         private readonly PlexMetadataAgentClient $agents,
+        private readonly PlexProviderAgentLibraries $holding,
         private readonly ResultHandler $resultHandler,
     ) {}
 
@@ -97,6 +98,15 @@ final class PlexProviderSetup implements MediaServerProviderSetup
             static fn(array $section): string => $section['title'],
             array_filter($sections->getValue(), static fn(array $section): bool => PlexMetadataAgent::isAppProvider($section['agent'])),
         )), '', LogLevel::Debug);
+    }
+
+    /** The libraries are read as a sync reads them, so Add to Plex and a sync keep the same verdict. */
+    #[Override]
+    public function agentLibraries(Connection $connection, string $baseUrl): Result
+    {
+        $sections = $this->plex->getSections($baseUrl, $connection->apiKey);
+
+        return $sections->isFailure() ? $sections : $this->holding->holding($baseUrl, $connection->apiKey, $sections->getValue());
     }
 
     #[Override]

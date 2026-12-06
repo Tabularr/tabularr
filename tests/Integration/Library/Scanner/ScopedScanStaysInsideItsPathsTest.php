@@ -402,7 +402,7 @@ final class ScopedScanStaysInsideItsPathsTest extends TestCase
     /**
      * Holds every request since the last {@see StandInServicesHttpClient::forget()} to the
      * season folder: none names a title or a library outside it, counts a library, or lists a
-     * media manager's catalog, the change feeds aside, and each media server, Sonarr, and
+     * media manager's catalog, the change feeds and a library's order aside, and each media server, Sonarr, and
      * TheTVDB read the title inside it.
      */
     private function assertReadsOnlyInsideTheFolder(): void
@@ -423,7 +423,7 @@ final class ScopedScanStaysInsideItsPathsTest extends TestCase
         $read = [];
         $wrong = [];
         foreach ($this->http()->requests as ['method' => $method, 'url' => $url]) {
-            if (self::listsAFeed($url)) {
+            if (self::listsAFeed($url) || self::readsALibrarysOrder($url)) {
                 continue;
             }
             $request = $method . ' ' . $url;
@@ -524,6 +524,16 @@ final class ScopedScanStaysInsideItsPathsTest extends TestCase
             || str_contains($url, '/history/since')
             || preg_match('~/3/(tv|movie)/changes~', $url) === 1
             || str_contains($url, '/v4/updates');
+    }
+
+    /**
+     * A request for a Plex library's settings, which a scan over selected paths sends once for a
+     * library of shows whose default episode order no read has stored, as
+     * docs/LIBRARY_SCAN_CONTRACT.md allows, and which reads no title of the library.
+     */
+    private static function readsALibrarysOrder(string $url): bool
+    {
+        return preg_match('~/library/sections/\d+/prefs(\?|$)~', $url) === 1;
     }
 
     /** Whether the mark stands in the text as a whole token rather than inside a longer one. */

@@ -1107,7 +1107,7 @@ never builds a copy under its own prefix (CO9).
 | [Progress](#progress) | `progress.css` | `progress--sm`, default; `progress--warning`, `--danger`, `--busy` |
 | [Data table](#data-table) | `data-table.css` | `data-table--sm`, default, `data-table--lg`, the settings list, with `data-table--one-line` for rows of one line, `data-table--log`, a long log; `data-table--inset`, `--flush`, `--grouped`, `--share`, `--sticky`, `--fixed`, `--pin-actions`, `--top`, `--prose`, `--roomy`, `--hover`, `--select` |
 | [List toolbar](#list-toolbar) | `list-toolbar.css` | default, `list-toolbar--inset`, `list-toolbar--dense`, `list-toolbar--pinned` |
-| [Card](#card) | `card.css` | `card--xs`, `card--sm`, default, `card--lg`; `card--flush`, `card--raised`, `card--accent`, `card--danger`, `card--stripe` |
+| [Card](#card) | `card.css` | `card--xs`, `card--sm`, default, `card--lg`; `card--flush`, `card--clip`, `card--raised`, `card--accent`, `card--danger`, `card--stripe` |
 | [Breakdown](#breakdown) | `breakdown.css` | default |
 | [Media panel](#media-panel) | `media-panel.css` | default; `media-panel-poster--square`, `media-panel-poster--empty` |
 | [Option rows](#option-rows) | `option-row.css` | default, `option-rows--sm`, `option-rows--flush` |
@@ -3221,10 +3221,19 @@ task monitor, and the task log.
   `list-toolbar__end` pushes a group, usually the search, to the end of the row, and its
   controls keep their size.
 - `list-toolbar--pinned` keeps the row under the top bar while its page scrolls a long list,
-  on the page's own `--bg-main` and over the list that passes under it, as Metadata Matches and
-  New Subtitles do. A page whose list scrolls in a box of its own, such as the task dashboard's
-  history, a Settings section that already pins its action bar at the top, and a dialog leave
-  the row unpinned. `PinnedListToolbarTest` lists the views that pin it.
+  on the page's own `--bg-main` and over the list that passes under it, as Metadata Matches,
+  New Subtitles, and Staged Files do. On the Events, Logs, and Trash pages of Settings the row
+  sits in a `card--flush card--clip` card and sticks under the bar that holds Save, at
+  `--list-toolbar-pinned-top`, which Settings sets to `--settings-header-clearance`, and the
+  list's `data-table--sticky` headings stick under the row, at the `--sticky-top` the card takes
+  from the row's height, which the rail script measures. A list with no column headings, such as
+  Trash's stacked blocks in a narrow window, keeps only the row pinned. A page whose list
+  scrolls in a box of its own, such as the task dashboard's history, and a dialog leave the row
+  unpinned. `PinnedListToolbarTest` lists the views that pin it. The Title Tags page's selection
+  bar, `.ttag-bulk`, sticks at the same `--list-toolbar-pinned-top` in a `card--clip` card, and
+  stands before the table's wrapper, because the wrapper scrolls sideways and a sticky row inside
+  it would stay still. In a window narrower than 960 pixels it takes the search row's place
+  instead, unpinned.
 - Controls in a dialog header, such as the log viewer's file, level, and search, are the
   header's own row rather than a list toolbar.
 
@@ -3250,7 +3259,9 @@ activity, and the sign-in and migration pages.
   Every size has the same fill, edge, and corners.
 - `card--flush` drops the padding and clips the corners, for a table, a list, or a two-pane
   browser edge to edge. A list's head row inside it takes the `--bg-surface` tint, as the
-  [data table](#data-table)'s head does, so it reads as a strip.
+  [data table](#data-table)'s head does, so it reads as a strip. `card--clip` beside it clips
+  with `overflow: clip`, because a card that hides its overflow is a box that scrolls and holds a
+  pinned list toolbar inside it still.
 - `card--sm` pads 12px by 14px, for a small card in a grid or a side column: the title tag
   apps, the Libraries list, and the task monitor's side panel.
   `card--xs` pads 6px, for the sidebar's task activity. `card--lg` pads 24px, for the lone
