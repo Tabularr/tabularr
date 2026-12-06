@@ -23,9 +23,11 @@ final class UiNames
 
     /**
      * @param array<string, true> $names
+     * @param list<string>        $filledNames The names the app fills in with a value, such as `Update to {}`.
      */
     private function __construct(
         private readonly array $names,
+        private readonly array $filledNames = [],
     ) {}
 
     /**
@@ -48,12 +50,49 @@ final class UiNames
     {
         self::$sources[$repository] ??= self::readSources($repository);
 
-        return new self(self::of($appNames->labels())->names + self::$sources[$repository]);
+        return new self(self::of($appNames->labels())->names + self::$sources[$repository], $appNames->filledNames());
     }
 
+    /** Whether the app shows the name, as a whole string or as a name it fills in with a value. */
     public function has(string $name): bool
     {
-        return isset($this->names[self::normalize($name)]);
+        $name = self::normalize($name);
+        if (isset($this->names[$name])) {
+            return true;
+        }
+        foreach ($this->filledNames as $filled) {
+            if (self::fills($filled, $name)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether the name is a name the app fills in, with a value in each of its slots, as
+     * `Update to 0.2.0` fills `Update to {}`.
+     *
+     * A value holds a digit, as a version, a count, or a task's number does, so `Add Provider`
+     * does not fill `Add {}`. A slot at either end may also stay empty, so a page may name a
+     * button by its fixed words, as Update to, while a slot between words needs its value.
+     */
+    public static function fills(string $filled, string $name): bool
+    {
+        if (!str_contains($filled, UiControls::SLOT)) {
+            return false;
+        }
+        $name  = self::normalize($name);
+        $fixed = self::normalize(trim($filled, UiControls::SLOT . ' '));
+        if (!str_contains($fixed, UiControls::SLOT) && $name === $fixed) {
+            return true;
+        }
+        $parts = array_map(static fn(string $part): string => preg_quote($part, '/'), explode(UiControls::SLOT, $filled));
+        if (preg_match('/^' . implode('(\S.*?)', $parts) . '$/u', $name, $values) !== 1) {
+            return false;
+        }
+
+        return array_filter(array_slice($values, 1), static fn(string $value): bool => preg_match('/\d/', $value) !== 1) === [];
     }
 
     /**

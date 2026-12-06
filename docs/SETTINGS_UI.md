@@ -31,7 +31,7 @@ covers:
 
 Every settings page is built to this contract. It states the page shapes, the numbers, the
 markup a page renders, the JavaScript hooks that markup keeps, the sidebar, which page owns
-which setting, the Show advanced switch, the width gates, and the tests that hold all of it. A
+which setting, the Show Advanced switch, the width gates, and the tests that hold all of it. A
 settings page that needs something this document does not name gets the document changed
 first and the page second.
 
@@ -49,7 +49,7 @@ How a setting is declared, stored, read, and saved is [SETTINGS.md](SETTINGS.md)
 - [What JavaScript reads](#what-javascript-reads)
 - [The sidebar](#the-sidebar)
 - [Page ownership](#page-ownership)
-- [Show advanced](#show-advanced)
+- [Show Advanced](#show-advanced)
 - [The global search](#the-global-search)
 - [The modal shell](#the-modal-shell)
 - [Width gates](#width-gates)
@@ -64,8 +64,8 @@ header depends on what the page edits.
 
 | Shape | Pages | What it has |
 |---|---|---|
-| Scalar page | General, Media Table, Scanning, Tasks, File Naming, Media Tools, Database, Backups, Logs, Security | One page form, Reset, and Save in the header, titled section cards, Show advanced first in the header when the page has advanced rows, and an "On this page" rail. Media Table is the reference implementation. |
-| Wide page with a form | Events, Trash, Metadata | Settings sections, with the page's table or lists, inside one form with Reset and Save in the header, no rail, and Show advanced first in the header when the page has advanced rows. |
+| Scalar page | General, Media Table, Scanning, Tasks, File Naming, Media Tools, Database, Backups, Logs, Security | One page form, Reset, and Save in the header, titled section cards, Show Advanced first in the header when the page has advanced rows, and an "On this page" rail. Media Table is the reference implementation. |
+| Wide page with a form | Events, Trash, Metadata | Settings sections, with the page's table or lists, inside one form with Reset and Save in the header, no rail, and Show Advanced first in the header when the page has advanced rows. |
 | Record page | Libraries, Connections, Title Tags, Task Presets, Script Tasks, Schedules, System Schedules, Triggers, Notifications | No form, no Reset, and no Save. A master and detail or a table takes the whole width, and the header carries the page's own actions. |
 | Read-only page | Status | No form. Facts, tiles, and tables, with Refresh in the header. |
 | Client page | Desktop, Keyboard | No page form. Desktop reads and writes the desktop shell over the Tauri bridge, except Default Apps, whose rules save through their own endpoints, and Keyboard saves each change through its own endpoint. |
@@ -124,7 +124,7 @@ Every settings page is built from the pieces below and nothing else.
 
 The shell is `web/assets/css/app/settings-shell.css`, in the settings ownership family.
 `settings.css` keeps the pieces the shell shares with the dialogs and the loaded islands, and
-the Show advanced rule. A piece shared across the app is a component of
+the Show Advanced rule. A piece shared across the app is a component of
 [STYLE_GUIDELINES.md](STYLE_GUIDELINES.md), and a settings page uses it rather than a copy.
 
 | Class | What it is |
@@ -151,7 +151,7 @@ the Show advanced rule. A piece shared across the app is a component of
 | `.settings-rail`, `.settings-rail-title` | The rail `$shellRail()` renders. Each link is a `section-nav-item`, and `app/settings-rail` marks the active one. |
 | `.settings-rail-group` | A small heading over the rail links whose section entry sets the same `group`. A `section-nav-sep` ends the run when an entry with no group follows. |
 | `.settings-in-browser`, `.settings-in-desktop` | What a section's tag or rail heading reads in a browser, and in the desktop app. `$sectionHead()` and `$shellRail()` render both when the section's entry sets `shellTag` or `shellGroup`. |
-| `.settings-advanced-toggle` | The Show advanced switch, first in `.settings-action-bar-actions` on every page that has one. |
+| `.settings-advanced-toggle` | The Show Advanced switch, first in `.settings-action-bar-actions` on every page that has one. |
 | `.control`, `.control--mono`, `.control--sm` | The text field from `forms.css`, on every text, number, and password input and every textarea on a row. `control--mono` sets a path or an identifier in monospace. `control--sm` is the compact field of a builder's header panel, such as an Auto Tagging rule's Name. |
 | `.settings-input-path` | A path or an identifier that fills its column, beside `control control--mono`. |
 | `.control-affix` | A number field with its unit inside, from `SettingsUnitChip::html()`. |
@@ -289,7 +289,7 @@ the rail. A section that renders only under a condition, such as one only develo
 shows, joins the list under the same condition. An entry carrying
 `'advanced' => true` marks its rail link, so the link hides with the section, and the entry of
 every section that carries `data-advanced` sets it, which `BasicSettingsPagesOnTheShellTest`
-holds. `app/settings-rail` also hides the link of any section Show advanced hides, so the rail
+holds. `app/settings-rail` also hides the link of any section Show Advanced hides, so the rail
 never names a section a click cannot reach.
 
 A section's `description` is plain text that the shell escapes, except a name it marks with
@@ -305,7 +305,7 @@ list from `SettingsPage::keys()`. A page that needs a check of its own adds it t
 [SETTINGS.md](SETTINGS.md#page-saves-and-single-key-saves) describes the save.
 
 Security has no `SettingsPage` case, because `SecurityController` validates its policy and
-session fields as one unit. Its header carries Show advanced, from `$advancedToggleHtml()`, and
+session fields as one unit. Its header carries Show Advanced, from `$advancedToggleHtml()`, and
 Save alone, with `form="security-auth-form"` as the association `settingsSaveButton()`
 resolves, and its form posts every field. Desktop has no form, so its header, sections column, and
 rail are the grid's items directly.
@@ -401,8 +401,8 @@ nothing in the console.
 | `data-inverted="1"` on a switch | `app/settings-form` and `app/settings-defaults`: the switch is on while its stored value is off, for a setting whose name says the opposite of its key, and its hidden field still holds the stored value. `ToggleSwitch::setting(..., inverted: true)` writes it. |
 | `.is-changed`, `.has-changed` | `app/settings-defaults` marks a control and its row while Reset previews, and the shell draws the accent bar from them. |
 | `[data-settings-form-exclude]` | `app/settings-defaults`: a block inside the form that saves itself and stays out of the baseline. |
-| `.settings-page`, `data-hide-advanced`, `#show-advanced-toggle` | `app/settings-advanced` and `settings.css`: the Show advanced switch. |
-| `[data-settings-rail]`, `a[href^="#"]` in it, `.settings-action-bar` | `app/settings-rail`: the active link and the header clearance it writes as `--settings-header-clearance`. A link whose section is not in the page, or is hidden by Show advanced, is hidden, and so is a `.settings-rail-group` with no shown link under it. The section the address names is aligned once it shows, and again whenever content loading above it moves it, until the reader first scrolls, clicks, or types. |
+| `.settings-page`, `data-hide-advanced`, `#show-advanced-toggle` | `app/settings-advanced` and `settings.css`: the Show Advanced switch. |
+| `[data-settings-rail]`, `a[href^="#"]` in it, `.settings-action-bar` | `app/settings-rail`: the active link and the header clearance it writes as `--settings-header-clearance`. A link whose section is not in the page, or is hidden by Show Advanced, is hidden, and so is a `.settings-rail-group` with no shown link under it. The section the address names is aligned once it shows, and again whenever content loading above it moves it, until the reader first scrolls, clicks, or types. |
 | `[data-settings-search-open]`, `#settings-search-popover`, `#settings-search-input`, `#settings-search-results`, `.settings-search-row`, `.is-highlighted` | `app/settings-search`: the trigger, the popover, the field, the swap target, and the row the arrows stand on. |
 | `data-setting-key`, `?setting=<key>` | `app/settings-search`: the row a search result opened, which it marks with `.is-search-target`. |
 | `.settings-nav[data-nav-storage-key]`, `details[data-settings-nav-group]`, `data-active-group` | `app/settings-navigation` and the snippet in `layout.php`: the sidebar groups. |
@@ -488,13 +488,13 @@ Two settings belong to no case on purpose.
 
 | Setting | Where it is edited |
 |---|---|
-| `ui.show_advanced_settings` | The Show advanced switch, which must stay out of every save allowlist, dirty baseline, and Reset map. |
+| `ui.show_advanced_settings` | The Show Advanced switch, which must stay out of every save allowlist, dirty baseline, and Reset map. |
 | The Security policy and session fields | `SecurityController::save()`, which validates them together. |
 
 The topbar memory widget posts the `memory.*` keys to `/settings/general/save`, because General
 owns them. A move of those keys repoints the widget in the same change.
 
-## Show advanced
+## Show Advanced
 
 One persisted switch hides every setting flagged `advanced => true` in `SettingsRegistry`, so
 the default view of each settings page holds only rows that are safe to change. It is a
@@ -668,7 +668,7 @@ redesign from a regression.
 |---|---|
 | `SettingsViewsUseTheSharedControlsTest` | A raw `<select>` in a settings view, an `<input>` or `<textarea>` with a class outside the shared recipes, legacy layout markup on a page on the shell, a section with no ID, and a settings view with no row in the status table. |
 | `SettingsPageTest` | A key rendered but not declared, or declared but not rendered, a `$adv()` marker out of step with the registry in either direction, a marker mixing advanced and plain keys, and a scalar form without `data-settings-form-post="changed"`. |
-| `AdvancedSettingsVisibilityTest` | A section left standing with every card in it hidden, a card left with every row hidden, and a page that posts a different set of fields with Show advanced off. |
+| `AdvancedSettingsVisibilityTest` | A section left standing with every card in it hidden, a card left with every row hidden, and a page that posts a different set of fields with Show Advanced off. |
 | `MediaTableSettingsViewTest`, `BasicSettingsPagesOnTheShellTest` | A page's section order, its rail, and its development tag drifting from what the page declares. |
 | `SettingsDestinationTest`, `SettingsMovesTest`, `SettingsNavigationStorageKeyTest` | A destination with no icon or group, two destinations with one icon, a move that leads nowhere, a changed page ID or group order, a page ID `layout.php` does not publish, and a sidebar storage key that differs between PHP and the module. |
 | `SettingsRowTextsTakeTheirStyleTest` | A sentence written straight into `.settings-row-extra` or `.settings-row-key` rather than into a `.settings-row-desc` or a callout, which would show at the page's body size and color. |
@@ -677,7 +677,7 @@ redesign from a regression.
 | `LayoutCascadeTest`, `ImportMapCoversEveryModuleTest` | A CSS module or a JS module missing from `layout.php`. |
 | `SettingsSearchIndexTest` | A registered key with a settings row the index cannot find, a settings view with no page icon, and an entry pointing at a section its page does not render. |
 | `SettingsSearchControllerTest`, `GlobalSettingsSearchIsOnEveryPageTest` | The endpoint's grouping, values, empty states, and escaping, and a page or popover the search cannot reach. |
-| `tests/js/settings-*.test.js` | Each module's behavior: the rail, the search keys, the sidebar groups, the Show advanced switch, Reset, and the dirty tracker. |
+| `tests/js/settings-*.test.js` | Each module's behavior: the rail, the search keys, the sidebar groups, the Show Advanced switch, Reset, and the dirty tracker. |
 | `npm run lint:css` | A raw color, a radius, or font size off the scale, a selector over 0,4,1, and a declaration block duplicated across the settings family. |
 | The visual suite | A page-level horizontal scrollbar, a header that scrolls away, and pixel drift from the baselines at the three gates. |
 

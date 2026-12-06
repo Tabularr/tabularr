@@ -4,7 +4,7 @@
  * These pages take no shot of the Settings, Connections table. The showcase holds a Sonarr trigger, whose wizard step
  * shows the trigger's URL, so that field is redacted.
  *
- * The four shots of the Tabularr Metadata Provider guide turn on what they show, Show advanced and the Tabularr Metadata Provider on
+ * The four shots of the Tabularr Metadata Provider guide turn on what they show, Show Advanced and the Tabularr Metadata Provider on
  * Settings, Metadata, and turn it off again in their `after` step. The address Plex reaches Tabularr at is the one
  * the page was opened at, so it shows as tabularr.example, and the Plex connection's address as plex.example. The
  * fifth step's shot, the Add to Plex dialog, belongs to home.spec.mjs, because the home page shows it too.
@@ -49,7 +49,7 @@ const PROVIDER_ADDRESS = {
     "#plex-provider-address": "http://tabularr.example:7676/plex-provider/••••••••",
 };
 
-// The top of Settings, Metadata with Show advanced on in the page header, and the first advanced
+// The top of Settings, Metadata with Show Advanced on in the page header, and the first advanced
 // section under it with its Advanced mark.
 shot("plex-provider-advanced", {after: (page) => showAdvancedSettings(page, false)}, async (page) => {
     await showAdvancedSettings(page, true);
@@ -66,7 +66,7 @@ shot("plex-provider-advanced", {after: (page) => showAdvancedSettings(page, fals
 });
 
 // The Custom Metadata Provider for Plex section at the end of Settings, Metadata, with the Tabularr Metadata Provider off, as a
-// person finds it once Show advanced is on.
+// person finds it once Show Advanced is on.
 shot("plex-provider-answer", {after: (page) => showAdvancedSettings(page, false)}, async (page) => {
     await showAdvancedSettings(page, true);
     await providerSwitch(page, false);

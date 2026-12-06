@@ -64,5 +64,5 @@ A file the library has not indexed cannot be matched, and the closing line count
 With no Emby connection, the task ends with this line.
 
 ```text title="Closing line"
-No enabled Emby connections configured.
+No Emby connection is enabled, so nothing was read.
 ```

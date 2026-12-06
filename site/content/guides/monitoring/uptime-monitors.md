@@ -24,13 +24,14 @@ Every example on this page reaches Tabularr at `http://tabularr:7676`. Replace `
 | In a container on host networking, on the computer that runs Tabularr | `http://localhost:7676` |
 | On another computer | That computer's address, such as `http://192.168.1.20:7676` |
 | In Docker, on the computer that runs Tabularr | The computer's address, such as `http://192.168.1.20:7676` |
-| In rootless Podman, on the computer that runs Tabularr | `http://host.containers.internal:7676` |
+| In rootless Podman 4, on the computer that runs Tabularr | The computer's address, such as `http://192.168.1.20:7676` |
+| In rootless Podman 5, on the computer that runs Tabularr | `http://host.containers.internal:7676` |
 | In Docker Desktop, on the Mac or Windows computer that runs Tabularr | `http://host.docker.internal:7676` |
 | In the same Compose file as Tabularr's container | `http://tabularr:7676`, Tabularr's service name |
 
 Tabularr answers to its IP address, `localhost`, and the computer's own name out of the box, and to any name for a request that carries a valid API token. `/api/health` takes no token, so under a name in the last three rows it answers `403` until you add the name under {setting:security_allowed_host_names} on {page:Settings.Security}. A name it refused waits there with *Add*.
 
-Rootless Podman 5 gives a container the computer's own address, so from there that address reaches the container itself, and `host.containers.internal` is the way back to the computer. A service name works only between the containers of one Compose file, or of one network you made for them both. A monitor in a container of its own takes one of the other rows. When Tabularr serves on another port than 7676, use that port in place of 7676.
+`podman --version` prints which Podman a computer has. Rootless Podman 4, such as on Ubuntu 24.04, starts a monitor's container on a network of its own, where the computer's address reaches the computer. Rootless Podman 5 gives a container the computer's own address, so from there that address reaches the container itself, and `host.containers.internal` is the way back to the computer. A Podman 4 container started with `--network=pasta` reaches Tabularr at none of these addresses, so leave the network out when you start the monitor. A service name works only between the containers of one Compose file, or of one network you made for them both. A monitor in a container of its own takes one of the other rows. When Tabularr serves on another port than 7676, use that port in place of 7676.
 
 ### The computer's address
 

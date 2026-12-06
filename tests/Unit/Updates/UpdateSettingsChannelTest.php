@@ -81,18 +81,17 @@ final class UpdateSettingsChannelTest extends TestCase
     }
 
     /**
- * Automatic first, then the two spellings the app itself knows. Neither is written out
- * here: they come from AppVersion, so this stays true after CHANNEL is emptied at 1.0
- * (at which point channelKey() answers STABLE_CHANNEL and the list collapses to two).
- */
+     * Automatic first, then this build's own channel. The channel is not written out here: it
+     * comes from AppVersion, so this stays true after CHANNEL is emptied at 1.0, when
+     * channelKey() answers STABLE_CHANNEL.
+     */
     public function testTheChoicesAreAutomaticPlusTheChannelsTheAppKnows(): void
     {
         $choices = $this->settings('')->channelChoices();
         $values = array_column($choices, 'value');
 
         self::assertSame('', $values[0], 'Automatic must stay first — it is the recommended state');
-        self::assertContains(AppVersion::channelKey(), $values);
-        self::assertContains(AppVersion::STABLE_CHANNEL, $values);
+        self::assertSame(['', AppVersion::channelKey()], $values);
         self::assertSame(array_values(array_unique($values)), $values, 'no channel is offered twice');
 
         self::assertSame('Automatic', $choices[0]['label'], 'an option is a name, with no dash or parenthesis');
@@ -117,6 +116,21 @@ final class UpdateSettingsChannelTest extends TestCase
 
         self::assertContains('nightly', $values);
         self::assertSame(array_values(array_unique($values)), $values);
+    }
+
+    /**
+     * One channel is published until 1.0, so a beta build offers Automatic and its own channel,
+     * and no Stable, which would publish nothing and leave the install hearing of no update. A
+     * stable build offers Stable, and a pin to Stable that a beta build finds stays offered, so
+     * opening the page never replaces a choice a person made.
+     */
+    public function testABetaBuildOffersNoStableChannel(): void
+    {
+        self::assertSame(['', 'beta'], array_column(UpdateSettings::choicesFor('beta', ''), 'value'));
+        self::assertSame(['', 'beta'], array_column(UpdateSettings::choicesFor('beta', 'beta'), 'value'));
+        self::assertSame(['', 'beta', 'stable'], array_column(UpdateSettings::choicesFor('beta', 'stable'), 'value'));
+        self::assertSame(['', 'stable'], array_column(UpdateSettings::choicesFor(AppVersion::STABLE_CHANNEL, ''), 'value'));
+        self::assertSame(UpdateSettings::choicesFor(AppVersion::channelKey(), ''), $this->settings('')->channelChoices());
     }
 
     /** Verifies channel labels and unique choices for known and custom pins. */

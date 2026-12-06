@@ -35,7 +35,6 @@ help:
   - dialog:task-preset-new#manage-them-in-one-place
   - dialog:task-preset-save#save-one-from-run-task
   - dialog:task-preset-import#move-a-preset-to-another-install
-  - dialog:tracks-preset-builder#presets-of-edit-tracks
 ---
 
 ## Save one from Run Task
@@ -87,32 +86,7 @@ A new install also starts with four presets of {task:c89a360c}: Anime Dual Audio
 
 {task:c89a360c} runs several presets at once, in the order you set, and an earlier preset wins where two change the same track. Its presets are recipes, made and changed in the *Tracks Preset Builder*, which *Edit Presets* in *Run Task* opens, and whose *Back* button returns to *Run Task*. A schedule of {task:c89a360c} lists its presets in order the same way. Every other task runs one preset at most.
 
-The builder has a tab for each of *Video*, *Audio*, and *Subtitles*, and one for *Custom Rules*. A setting on *Leave as Is* changes nothing.
-
-| Setting | Choices |
-|---|---|
-| *Tracks to Keep* | *Leave as Is*, *Only These Languages*, or *All Except These*, and *None* for subtitles |
-| *Order* | *Leave as Is* or *Sort* |
-| *Default Track* | *Leave as Is*, *Track Number*, *Original Language*, *A Language*, or *None* |
-| *Missing Languages* | *Leave as Is*, *Original Language*, or *A Language*, for a track with no language |
-| *Track Names* | *Leave as Is*, *Language Name*, *Template*, or *Clear* |
-
-*Order* sorts tracks by rules, the top rule first. Audio sorts by language, channels, format, bitrate, commentary, and audio description, and subtitles by forced, language, format, SDH, and commentary. A rule on *Commentary* or *Audio Description* set to *Last* keeps such a track from becoming the default wherever the file has another one. A forced subtitle never becomes the default, and forced audio can.
-
-*If None Match* says what happens to a file where *Tracks to Keep* would keep no track. *Keep All Tracks* and *Skip the File* count commentary alone as none, so a Korean film with an English commentary keeps its Korean audio under an English list. *Remove Them*, for subtitles, removes all of them, and leaves a commentary in a language you listed.
-
-A few cases work differently than you might expect:
-
-- With *Original Language* in *Tracks to Keep*, a file whose title has no original language on record keeps every track of that type, and the result and the launch say so.
-- *Also Remove Extra Tracks of One Language* keeps the first track of each language and kind. Full, forced, SDH, and commentary subtitles are separate kinds, and so are main audio, commentary, and audio description. A subtitle titled only *Signs* and one titled only *Songs* count as separate, and so do two regions of one language, such as Portuguese of Brazil and of Portugal. An empty subtitle never wins over one that has lines.
-- *Norwegian* in a list also means Bokmål and Nynorsk, and the original language of a Norwegian film matches all three.
-- *Only These Languages* with an empty list keeps every track. With *Keep Forced Tracks in Any Language* as well, it keeps only the forced subtitles and those with no language.
-- When *Track Names* removes the title that alone marked a track as commentary, SDH, or audio description, it sets that flag instead, so the track keeps its role.
-- A subtitle titled *Signs*, *Songs*, or *S&S* counts as forced, unless its title also names dialogue or a full track.
-
-A *Custom Rules* rule on *Language* matches every region of it, so Portuguese matches tracks tagged `pt`, `pt-BR`, and `pt-PT`. An imported rule can name a region or a script, such as `pt-BR`, and then matches that tag alone. A rule for every language that is not `pt-BR` leaves a track tagged only `pt` as it is, because it may be the same.
-
-*Result* searches for a title or an episode and shows that file's tracks *Before* and *After* the preset, without changing it. In a narrow window, *Result* is a button at the end of the tabs. *Save* stores it under its *Name* and leaves the builder open, and *Save & Close* stores it and closes the builder, or goes back to the tracks inside *Edit Tracks*. The *Description* field beside the name is for a sentence that says what the preset does, which every preset menu shows under the name, the *Edit Tracks* preset menu among them. It takes up to 400 characters, and it travels with the preset in an export, in *Copy JSON*, and in a settings file.
+The task's page in the manual describes [the Tracks Preset Builder](/manual/edit-tasks/edit-tracks#the-tracks-preset-builder), with every setting it offers, how each one treats a track, and how *Result* shows a preset on one of your files before you save it.
 
 ### Templates of track presets
 

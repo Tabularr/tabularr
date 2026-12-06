@@ -148,7 +148,7 @@ describe("settings rail", () => {
         expect(document.querySelector("a[href='#appearance']").hasAttribute("aria-current")).toBe(false);
     });
 
-    it("skips a section Show advanced has hidden", () => {
+    it("skips a section Show Advanced has hidden", () => {
         render();
         layOut({defaults: -700, appearance: 100, playback: 800});
         Object.defineProperty(document.getElementById("appearance"), "offsetParent", {value: null, configurable: true});
@@ -261,7 +261,7 @@ describe("settings rail", () => {
         expect(document.querySelector(".settings-page").style.getPropertyValue("--settings-rail-tail-space")).toBe("580px");
         expect(scroller.scrollHeight - scroller.clientHeight).toBe(380);
     });
-    it("leaves out a section Show advanced hides, and lists it again once the switch shows it", async () => {
+    it("leaves out a section Show Advanced hides, and lists it again once the switch shows it", async () => {
         render();
         const page = document.querySelector(".settings-page");
         const playback = document.getElementById("playback");

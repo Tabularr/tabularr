@@ -31,9 +31,10 @@ License, version 3 or later, as [License and no warranty](#license-and-no-warran
   [Filters](https://tabularr.com/manual/media-table/filters).
 - Styles mark a value with a color, an icon, or a bar, so a lossless track or a missing subtitle
   stands out as you scroll. See [Styles](https://tabularr.com/manual/media-table/styles).
-- Presets start from templates and from presets.tabularr.com. More than 270 templates come with
-  Tabularr for column, filter, style, and track presets, and each preset exports to a file that
-  another Tabularr imports. See
+- Presets start from templates and from presets.tabularr.com. More than 260 templates for column,
+  filter, and style presets come with Tabularr, and presets.tabularr.com lists each of them, while
+  more than a dozen templates for track presets come only with Tabularr. Each preset exports to a
+  file that another Tabularr imports. See
   [Share and reuse presets](https://tabularr.com/manual/media-table/columns#share-and-reuse-presets).
 - New Subtitles lists every subtitle that nobody has checked against its video, and the Edit
   Subtitles dialog plays the video beside the subtitle. See
@@ -46,8 +47,8 @@ License, version 3 or later, as [License and no warranty](#license-and-no-warran
   [Auto Tagging](https://tabularr.com/manual/settings/title-tags#auto-tagging).
 - Tasks fix, edit, and convert files. Subtitles are cleaned, synced, converted, embedded, and
   extracted, tracks are reordered, renamed, and removed, and files are remuxed, renamed, and
-  moved. A task lists what it would change before it changes anything, and it runs by hand, on a
-  schedule, from a trigger, or from the API. See
+  moved. A task set to Dry Run in Run Task lists what it would change and changes nothing, and a
+  task runs by hand, on a schedule, from a trigger, or from the API. See
   [Run Task](https://tabularr.com/manual/tasks/run-task) and
   [Dry runs](https://tabularr.com/guides/tasks/dry-runs).
 - Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby join their data to your files, Bazarr says

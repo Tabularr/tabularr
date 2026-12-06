@@ -20,6 +20,7 @@ use App\Backup\RestoreReportService;
 use App\Backup\SettingsBundle\ConfigBundleSection;
 use App\Backup\SettingsBundle\SettingsBundleService;
 use App\Backup\StoppedBackups;
+use App\Backup\SupportExport\SupportExportFiles;
 use App\Backup\SupportExport\SupportExportSanitizer;
 use App\Backup\SupportExport\SupportExportService;
 use App\Backup\SupportExport\SupportLogExportService;
@@ -101,6 +102,7 @@ final class BackupDefinitions
             // carries no key.
             SupportExportService::class         => autowire(),
             SupportLogExportService::class      => autowire(),
+            SupportExportFiles::class           => autowire(),
             SupportExportSanitizer::class       => autowire(),
             // Library lists: the titles and files of a day, for a rebuild after losing the media.
             LibraryListExporter::class          => autowire(),

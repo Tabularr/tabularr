@@ -17,6 +17,7 @@ enum TaskEffect: string
     case Modifies = 'modifies';
     case AddsFiles = 'adds-files';
     case ConnectedApps = 'connected-apps';
+    case LibraryData = 'library-data';
     case ReportOnly = 'report-only';
 
     /** The label's text, in sentence case. */
@@ -28,6 +29,7 @@ enum TaskEffect: string
             self::Modifies      => 'Modifies',
             self::AddsFiles     => 'Adds files',
             self::ConnectedApps => 'Connected apps',
+            self::LibraryData   => 'Library data',
             self::ReportOnly    => 'Report only',
         };
     }
@@ -41,6 +43,7 @@ enum TaskEffect: string
             self::Modifies      => 'Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History.',
             self::AddsFiles     => 'Writes new files and leaves the files it reads as they are.',
             self::ConnectedApps => 'Changes Sonarr, Radarr, Lidarr, or a media server, and no file.',
+            self::LibraryData   => 'Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file.',
             self::ReportOnly    => 'Reads files and reports on them, and changes nothing.',
         };
     }

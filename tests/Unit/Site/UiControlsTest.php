@@ -40,7 +40,7 @@ final class UiControlsTest extends TestCase
         $script = <<<'JS'
             html += ctxItem("move", `${iconHtml("move-to")} Move to Folder…`, d(true));
             createComboBox({options: [{value: "rescan", label: "Rescan All", icon: iconClasses("rescan")}], checkmark: false});
-            createComboBox({footerButton: {label: "Edit filter presets", icon: "x"}});
+            createComboBox({footerButton: {label: "Edit Filter Presets", icon: "x"}});
             JS;
         $view = <<<'PHP'
             $options = [['value' => 'path-mappings', 'label' => 'Manage Path Mappings', 'icon' => 'fa-solid fa-x']];
@@ -48,7 +48,7 @@ final class UiControlsTest extends TestCase
             $actions = ['checkmark' => false, 'options' => $options];
             PHP;
 
-        self::assertSame(['Move to Folder', 'Rescan All', 'Edit filter presets'], UiControls::menuTexts($script));
+        self::assertSame(['Move to Folder', 'Rescan All', 'Edit Filter Presets'], UiControls::menuTexts($script));
         self::assertSame(['Manage Path Mappings'], UiControls::menuTexts($view));
         self::assertSame([], UiControls::menuTexts("\$options = [['value' => 'a', 'label' => 'Video', 'icon' => 'fa-film']];"));
 
@@ -252,5 +252,30 @@ final class UiControlsTest extends TestCase
         }
 
         self::assertSame([], $unread, 'UiControls reads a button from ' . UiControls::BUTTON_TAGS . ' alone. Draw these as one of those, or teach it the element.');
+    }
+
+    /**
+     * A button whose text the code fills in gives its fixed words with a slot where the value goes,
+     * and one text for each branch of an `if`, so Install Update's button reads `Update to {}`. A
+     * value in an attribute, even one that holds `->` or `=>`, stays out of the name, and an icon
+     * the code adds leaves no slot.
+     */
+    public function testAButtonTheCodeFillsInGivesItsFixedWordsAndASlot(): void
+    {
+        $source = <<<'PHP'
+            <button type="button" class="btn">
+                <?php if ($byHandOff): ?>
+                    Download <?= ViewEscape::escape($latestVersion) ?>
+                <?php else: ?>
+                    Update to <?= ViewEscape::escape($latestVersion) ?>
+                <?php endif; ?>
+            </button>
+            $html = '<a class="btn" href="' . $view->url() . '" aria-label="' . ViewEscape::escape($view->label()) . '">Open ' . ViewEscape::escape($view['label']) . '</a>';
+            $row = '<button class="btn" hx-vals="' . json(['action' => 'skip', 'rows' => $key]) . '">' . Icon::Close->html() . ' Skip</button>';
+            PHP;
+        $script = 'confirm({okLabel: `Load ${formattedCount} Files`});';
+
+        self::assertSame(['Download {}', 'Update to {}', 'Open {}', 'Skip'], UiControls::buttonTexts($source));
+        self::assertSame(['Load {} Files'], UiControls::buttonTexts($script));
     }
 }

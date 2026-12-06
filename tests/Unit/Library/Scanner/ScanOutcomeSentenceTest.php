@@ -987,7 +987,7 @@ final class ScanOutcomeSentenceTest extends TestCase
     public function testARunWithNoPhaseSaysNoConnectionIsEnabled(): void
     {
         $this->assertSame(
-            'Completed: nothing was refreshed, because no connection is enabled for this update.',
+            'Completed: nothing was refreshed, because no connection that this task reads is enabled.',
             ScanOutcomeSentence::forStats($this->statsWithoutAWalk([])),
         );
     }

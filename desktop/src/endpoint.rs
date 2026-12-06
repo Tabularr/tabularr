@@ -81,13 +81,6 @@ pub const CLAIM_CODE_FILE: &str = "claim-code.txt";
 /// The most of a claim page or answer read back, which holds the whole sign-in shell page.
 const CLAIM_ANSWER_LIMIT: u64 = 512 * 1024;
 
-/// The time an upgrade moved this Desktop install to this computer alone, in the runtime
-/// folder, as `App\Config\Deployment\ListenScopeNotice` writes it.
-pub const LISTEN_MOVE_FILE: &str = "listen-scope-moved.txt";
-
-/// The move this window last told its user about, beside [`LISTEN_MOVE_FILE`].
-pub const LISTEN_MOVE_TOLD_FILE: &str = "listen-scope-moved.told";
-
 pub struct Endpoint {
     /// Where the Server was last found, which [`Self::search`] may move.
     port: AtomicU16,
@@ -388,30 +381,6 @@ impl Endpoint {
     #[cfg(target_os = "linux")]
     pub fn claim_as_the_package(&self, code: &str, timeout: Duration) -> Result<String, ClaimRefusal> {
         self.claim(code, timeout, crate::listener::serves_as_the_package)
-    }
-
-    /// The time of a move to this computer alone that this window has not told about yet.
-    ///
-    /// It is None when no upgrade moved this install, when the move was told already, or when
-    /// this account cannot read the notice.
-    pub fn untold_listen_move(&self) -> Option<String> {
-        let runtime = self.data_dir.join("runtime");
-        let moved = std::fs::read_to_string(runtime.join(LISTEN_MOVE_FILE)).ok()?;
-        let moved = moved.trim();
-        if moved.is_empty() {
-            return None;
-        }
-        let told = std::fs::read_to_string(runtime.join(LISTEN_MOVE_TOLD_FILE)).unwrap_or_default();
-        if told.trim() == moved {
-            return None;
-        }
-
-        Some(moved.to_string())
-    }
-
-    /// Records that the move at `moved` was told, so the next window says nothing.
-    pub fn mark_listen_move_told(&self, moved: &str) -> std::io::Result<()> {
-        std::fs::write(self.data_dir.join("runtime").join(LISTEN_MOVE_TOLD_FILE), format!("{moved}\n"))
     }
 
     /// Reads the claim page for its session and form token, then posts the code with both.
@@ -1344,24 +1313,6 @@ mod tests {
         assert!(requests[1].starts_with("POST /claim "));
         assert!(requests[1].contains("\r\nCookie: tabularr_session=abc\r\n"));
         assert!(requests[1].ends_with("_csrf=tok123&code=ABCD-EFGH-JKLM-NPQR"));
-    }
-
-    /// A move is told once, and a later move is told again.
-    #[test]
-    fn a_move_to_this_computer_is_told_once_per_move() {
-        let directory = scratch("listen-move");
-        let endpoint = endpoint_in(&directory, false);
-        assert_eq!(endpoint.untold_listen_move(), None);
-
-        std::fs::create_dir_all(directory.join("runtime")).unwrap();
-        std::fs::write(directory.join("runtime").join(LISTEN_MOVE_FILE), "2026-11-20T03:00:00+00:00\n").unwrap();
-        assert_eq!(endpoint.untold_listen_move().as_deref(), Some("2026-11-20T03:00:00+00:00"));
-
-        endpoint.mark_listen_move_told("2026-11-20T03:00:00+00:00").unwrap();
-        assert_eq!(endpoint.untold_listen_move(), None);
-
-        std::fs::write(directory.join("runtime").join(LISTEN_MOVE_FILE), "2026-12-01T09:00:00+00:00\n").unwrap();
-        assert_eq!(endpoint.untold_listen_move().as_deref(), Some("2026-12-01T09:00:00+00:00"));
     }
 
     #[test]

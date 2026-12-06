@@ -62,7 +62,7 @@ final class MediaTableSettingsViewTest extends TestCase
 
     /**
      * The rail lists every section the page renders, in page order, and the header carries the
-     * Show advanced switch.
+     * Show Advanced switch.
      */
     public function testTheRailNamesEverySectionAndTheHeaderCarriesTheAdvancedSwitch(): void
     {

@@ -52,6 +52,17 @@ final class ReaderMessage
         return $result->isDatabaseFailure() && SqliteBusyRetry::isDamageError(0, self::withCauses($result));
     }
 
+    /**
+     * Whether `$result` or a cause says that the disk ran out of space, so a caller can name the
+     * full disk as the reason in place of the system's own words.
+     *
+     * @param Result<mixed> $result
+     */
+    public static function isDiskFull(Result $result): bool
+    {
+        return preg_match('/\b(disk is full|database or disk is full|no space left|not enough space|disk full)\b/i', self::withCauses($result)) === 1;
+    }
+
     /** @param Result<mixed> $result */
     private static function withCauses(Result $result): string
     {

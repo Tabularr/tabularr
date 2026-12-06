@@ -273,10 +273,6 @@ and on macOS one whose connection the Server did not accept within 2 s.
    the Desktop shape, whose data root its own account can read. A Service install or a Linux
    package keeps the file from the window's account, and the claim page asks for the code. The
    Linux window puts Enter the Claim Code on that page, see "Linux" below.
-   When an upgrade moved the Server to this computer and the window has not said so yet, it
-   shows a dialog that names Reachable From, with a button that opens Security settings. It
-   writes `runtime/listen-scope-moved.told` with the time of that move, so each move is told
-   once.
 2. On Windows a silent port starts the Server. The Desktop shape runs `schtasks /Run` on the
    task, and the Service shape calls `StartServiceW`, which needs no prompt for the user who
    installed Tabularr. An account without that grant gets a `runas` `ShellExecuteW` instead,

@@ -50,7 +50,7 @@ A run on a library or a folder looks in the library database for files with a su
 
 ### Subtitle Languages to Keep
 
-`en` covers every English track, `en-US` only US English, and `mul` a track tagged as several languages. A track tagged `und`, or with no tag at all, is decided by *Remove Undetermined Subtitles* before this list is read. The default list holds `und` too, but it changes nothing there, and removing it from the list keeps an untagged track all the same.
+`en` covers every English track, `en-US` only US English, and `mul` a track tagged as several languages. A track tagged `und`, or with no tag at all, is decided by *Remove Undetermined Subtitles* before this list is read, so `und` in the list changes nothing.
 
 ### Keep Forced Subtitles
 
@@ -78,7 +78,7 @@ The task reads each track's tag, never its text. An English subtitle tagged Fren
 
 ### The reason leaves undetermined out
 
-A file with nothing to remove is left with "Every subtitle track is in English or Multiple languages" at the defaults. `und` has no name to print, so the reason leaves it out, and a track tagged with it is still kept while *Remove Undetermined Subtitles* is off, which the line then says with "or is kept for the reason listed below".
+A file with nothing to remove is left with "Every subtitle track is in English or Multiple languages" at the defaults. The reason names only the languages of the list, and a track tagged `und`, or with no tag, is still kept while *Remove Undetermined Subtitles* is off, which the line then says with "or is kept for the reason listed below".
 
 ### The whole file is written again
 

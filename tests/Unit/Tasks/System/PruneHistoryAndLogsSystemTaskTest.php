@@ -73,7 +73,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         ], $events);
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Prune History and Logs finished: cleaned up old task history and old task records.', $outcome->terminalMessage());
+        self::assertSame('Prune History and Logs cleaned up old task history and old task records.', $outcome->terminalMessage());
     }
 
     public function testTheMonitorListsEachStepWithWhatItDid(): void
@@ -124,7 +124,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame('completed', $outcome->terminalStatus());
         self::assertSame(
-            'Prune History and Logs finished: cleaned up old task history, old task records, '
+            'Prune History and Logs cleaned up old task history, old task records, '
             . 'and old log files.',
             $outcome->terminalMessage(),
         );
@@ -226,7 +226,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertFalse($outcome->notable());
         self::assertSame(
-            'Prune History and Logs finished; there was nothing to clean up.',
+            'Prune History and Logs found nothing to clean up.',
             $outcome->terminalMessage(),
         );
     }
@@ -311,7 +311,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Prune History and Logs finished: cleaned up expired metadata provider data.', $outcome->terminalMessage());
+        self::assertSame('Prune History and Logs cleaned up expired metadata provider data.', $outcome->terminalMessage());
     }
 
     /** Prune History and Logs deletes the kept timing comparisons of the New Subtitles page older than 30 days, and says so. */
@@ -329,7 +329,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Prune History and Logs finished: cleaned up old stored counts.', $outcome->terminalMessage());
+        self::assertSame('Prune History and Logs cleaned up old stored counts.', $outcome->terminalMessage());
     }
 
     /** @param Result<int>|null $pruned */
@@ -354,7 +354,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Prune History and Logs finished: cleaned up old subtitle timing comparisons.', $outcome->terminalMessage());
+        self::assertSame('Prune History and Logs cleaned up old subtitle timing comparisons.', $outcome->terminalMessage());
     }
 
     /** @param Result<int>|null $pruned */

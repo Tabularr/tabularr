@@ -199,8 +199,7 @@ class SubtitleCleaner
 
         if (empty($subtitleFile->getLines())) {
             $out = 'Subtitle: "' . $subtitleFile->getRealPath() . '"' . PHP_EOL;
-            $out .= '    Cleaning stops because the regex may be incorrect.' . PHP_EOL;
-            $out .= '    It would delete every line in the subtitle.' . PHP_EOL;
+            $out .= '    Cleaning stops, because it would remove every line of the subtitle. Check the cleaning options.' . PHP_EOL;
             $out .= '    Nothing changes.';
             // A warning, not an error: the subtitle is the cause, and a caller may keep it.
             return Result::commandFailure($out)->withFailureReason(CleanFailure::EveryCueIsAnAd)->withLogLevel(LogLevel::Warning);

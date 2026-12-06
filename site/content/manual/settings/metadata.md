@@ -27,7 +27,7 @@ help:
 
 Come here to decide which source wins when two disagree about a title, such as Sonarr and Plex about its genres, and which language its names come in. The sources themselves are the connections on {page:Settings.Connections}.
 
-*Metadata Priority*, *Field Order*, and *Custom Metadata Provider for Plex* are advanced sections, so they only show while *Show advanced* in the page header is on.
+*Metadata Priority*, *Field Order*, and *Custom Metadata Provider for Plex* are advanced sections, so they only show while *Show Advanced* in the page header is on.
 
 A change on this page waits for *Save* in the page header, which saves every section at once, as on {page:Settings.General}. Until then the header says that the page has unsaved changes, and leaving the page asks first. When the saved change is a new order in *Metadata Priority* or *Field Order*, or a change to {setting:metadata.use_original_title}, the save queues {task:ea85805a} once, which brings it to every title in the background. *Reset Defaults* puts back the defaults of the settings on the page, and leaves the orders as they are, because each field has its own *Use Metadata Priority*.
 
@@ -39,7 +39,7 @@ Some things on the page act at once, without *Save*, because each one changes so
 |---|---|
 | {setting:metadata.source_precedence} | The order the sources are asked for a title's details, highest first. For each detail the first source with a value wins, and the ones below fill in the rest. The arrows move a source, and *Save* stores the new order, which {task:ea85805a} then applies to the library in the background. |
 
-Each source lists the details it supplies, such as the release date, the genres, or the summary. A kind of app you have no connection to isn't listed. *NFO Files* is listed once a library path reads [NFO files](libraries.md#nfo-files), second by default, and its line says how many paths do. MediaInfo, which reads the files themselves, comes last by default.
+Each source lists the details it supplies, such as the release date, the genres, or the summary. A kind of app you have no connection to isn't listed. *NFO Files* is listed once a library path reads [NFO files](libraries.md#nfo-files), second by default, and its line says how many paths do. *File Tags*, the tags that MediaInfo reads from the files themselves, comes last by default.
 
 A season's name and summary follow the order too, as do an episode's name, date, runtime, and summary.
 

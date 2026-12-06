@@ -146,7 +146,7 @@ $releases = $view->releases;
                 <h3>Names for the episodes Plex cannot match</h3>
                 <p>The <a href="/guides/connections/tabularr-metadata-provider">Tabularr Metadata Provider</a> is a custom metadata provider for Plex, for TV shows and for movies. When Plex cannot match an episode, Plex asks Tabularr after Plex Series, and the episode gets its name, its date, and its summary. Plex keeps everything it already has. Plex calls custom metadata providers experimental. <a href="/guides/connections/tabularr-metadata-provider">Fill in what Plex cannot match</a></p>
                 <ul>
-                    <li>Turn on the Tabularr Metadata Provider in the Custom Metadata Provider for Plex section of <?= Html::e(NavigationPaths::of('Settings', 'Metadata')) ?>, which shows once Show advanced is on</li>
+                    <li>Turn on the Tabularr Metadata Provider in the Custom Metadata Provider for Plex section of <?= Html::e(NavigationPaths::of('Settings', 'Metadata')) ?>, which shows once Show Advanced is on</li>
                     <li>The Add to Plex button adds it to the Plex libraries you check</li>
                     <li>Plex Series, or Plex Movie for movies, stays the primary provider, so it still decides which episode or movie a file is</li>
                     <li>To go back, choose Plex Series or Plex Movie again as the library's agent in Plex</li>

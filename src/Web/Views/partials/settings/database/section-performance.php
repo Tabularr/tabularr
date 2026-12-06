@@ -6,7 +6,7 @@ use App\Web\Presenters\OptionName;
 
 /**
  * Performance section of the Database settings page: the library cache size. Its one
- * row is advanced, so the section goes with the Show advanced switch. All variables and
+ * row is advanced, so the section goes with the Show Advanced switch. All variables and
  * closures below are inherited from the page.
  *
  * The cache size is the page's automatic field. `'name' => 'library_cache_size_mb'` is

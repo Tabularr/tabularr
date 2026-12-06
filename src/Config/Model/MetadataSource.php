@@ -106,7 +106,7 @@ final class MetadataSource
         return match ($this->value) {
             self::SERVARR   => 'Sonarr, Radarr, Lidarr',
             self::NFO       => 'NFO Files',
-            self::MEDIAINFO => 'MediaInfo',
+            self::MEDIAINFO => 'File Tags',
             default         => ConnectionTypes::find($this->value)->label ?? $this->value,
         };
     }

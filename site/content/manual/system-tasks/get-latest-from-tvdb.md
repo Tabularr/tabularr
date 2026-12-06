@@ -139,5 +139,5 @@ TVDB answers 429 Too Many Requests when it gets more requests than it allows, an
 While no TVDB connection is turned on.
 
 ```text title="Closing line"
-Completed: nothing was refreshed, because no connection is enabled for this update.
+Completed: nothing was refreshed, because no connection that this task reads is enabled.
 ```

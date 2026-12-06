@@ -231,9 +231,10 @@ describe("the workspace dialog", () => {
         ])).toEqual([["", false], ["", false], ["Hidden", true]]);
     });
 
-    it("checks All styles alone, and it clears and disables the single presets", async () => {
+    it("checks All Styles alone, and it clears and disables the single presets", async () => {
         await openWorkspace({"data-ttag-workspace-styles": "s1"});
         const [all, s1] = Array.from(document.querySelectorAll("#ttag-workspace-styles input"));
+        expect(all.closest("label").textContent.trim()).toBe("All Styles");
 
         all.checked = true;
         all.dispatchEvent(new Event("change", {bubbles: true}));

@@ -78,8 +78,8 @@ final class SettingsRegistry
      * `auto => true` marks a key that accepts {@see AUTO} in place of a number. `min` and
      * `max` bound a hand-typed number and are never checked against the sentinel.
      *
-     * `advanced => true` hides the key behind the Show advanced switch. It affects
-     * visibility alone. See docs/SETTINGS_UI.md "Show advanced".
+     * `advanced => true` hides the key behind the Show Advanced switch. It affects
+     * visibility alone. See docs/SETTINGS_UI.md "Show Advanced".
      * `internal => true` marks a key with no settings editor: app-written state, or a switch such as
      * `security_claim_code` that is decided before the first start.
      *
@@ -189,7 +189,6 @@ final class SettingsRegistry
         // When an upgrade last moved this Desktop install to this computer alone, once its
         // Events row is written. It keeps the row to one per move. The app writes it, and it
         // has no UI.
-        'security.listen_move_recorded' => ['type' => 'string', 'category' => 'security', 'default' => '', 'store' => self::STORE_DB, 'internal' => true],
         // The combined log every component also writes to, inside the log directory. The
         // per-process logs beside it are named after their script, such as index.log and
         // task-worker.log.
@@ -242,7 +241,7 @@ final class SettingsRegistry
         'transfer.verify_full_hash' => ['type' => 'bool', 'category' => 'general', 'default' => '0', 'store' => self::STORE_DB, 'advanced' => true],
         'transcode_dir' => ['type' => 'string', 'category' => 'general', 'default' => '', 'store' => self::STORE_FILE],
         // Media Table UI.
-        // The settings pages' Show advanced switch. It applies to every settings page at
+        // The settings pages' Show Advanced switch. It applies to every settings page at
         // once. No page form owns it, so it stays out of every save list and Reset. It is
         // never flagged `advanced` itself, or it could hide itself.
         'ui.show_advanced_settings' => ['type' => 'bool', 'category' => 'ui', 'default' => '0', 'store' => self::STORE_DB],
@@ -2616,6 +2615,12 @@ final class SettingsRegistry
     public const int PLEXMATCH_OWED_SAVE_SECONDS = 43200;
     /** Export Table View as CSV renders every row of the view once, which takes minutes on a large library. */
     public const int EXPORT_AS_CSV_RUN_TIME_LIMIT_SECONDS = 3600;
+    /**
+     * How long Backup History shows a backup that was stopped or that failed, from when it ended,
+     * so a person who comes back later sees that it did not finish and why. The row is removed
+     * after that, because it has no file.
+     */
+    public const int ENDED_BACKUP_ROW_SECONDS = 86_400;
     /** Recent combined-log bytes kept in one support-log export. */
     public const int SUPPORT_LOG_EXPORT_APP_LIMIT_BYTES = 20 * 1024 * 1024;
     /** Boot-log bytes kept in one support-log export. */
@@ -6132,7 +6137,7 @@ final class SettingsRegistry
     }
 
     /**
-     * Is this key hidden until the Show advanced switch is on? False for an unknown key.
+     * Is this key hidden until the Show Advanced switch is on? False for an unknown key.
      */
     public static function isAdvanced(string $key): bool
     {

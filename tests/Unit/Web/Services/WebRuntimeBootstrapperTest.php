@@ -11,8 +11,6 @@ use App\Config\AppSettingsRepository;
 use App\Config\Automatic\AutomaticSettings;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
-use App\Config\Deployment\ListenScopeNotice;
-use App\Config\Deployment\RetiredClaimCodeNotice;
 use App\Config\Model\ClientFilesystem;
 use App\Config\Model\MountMap;
 use App\Config\SettingsRegistry;
@@ -90,9 +88,7 @@ use App\Web\Repositories\PresetTemplateRepository;
 use App\Web\Repositories\StarterRuleRepository;
 use App\Web\Security\AuthPolicyFactory;
 use App\Web\Security\CsrfService;
-use App\Web\Security\ListenScopeMoveEvent;
 use App\Web\Security\LoopbackRelay;
-use App\Web\Security\RetiredClaimCodeEvent;
 use App\Web\Security\SessionAuthenticator;
 use App\Web\Services\IconAvailability;
 use App\Web\Services\KeyboardShortcuts\KeyboardShortcutBindings;
@@ -413,16 +409,6 @@ final class WebRuntimeBootstrapperTest extends TestCase
             $this->topbarCounts,
             new FindTrashFoldersLauncher($trashLedger, $taskHandler, new TaskRegistry(), $resultHandler),
             new RecoveryAccountInstaller(RecoveryAccount::in($this->runtimeDir), $users),
-            new ListenScopeMoveEvent(
-                new ListenScopeNotice(sys_get_temp_dir() . '/no-listen-notice-' . bin2hex(random_bytes(4))),
-                $settings,
-                $events,
-                $resultHandler,
-            ),
-            new RetiredClaimCodeEvent(
-                RetiredClaimCodeNotice::atPath(sys_get_temp_dir() . '/no-claim-notice-' . bin2hex(random_bytes(4))),
-                $events,
-            ),
             new LoopbackRelay(new ThisMachineNames(new SettableMonotonicClock(), static fn(): array => ['bootbox']), $this->config, false),
             new StarterPresetSeeder(
                 $starterMarker,

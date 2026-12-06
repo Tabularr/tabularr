@@ -40,6 +40,9 @@ final class WallClockElapsedRule implements Rule
         'Backup/BackupWorkingFolder.php' => [
             'time() - SettingsRegistry::BACKUP_SCRATCH_TTL_SECONDS' => 'A stopped backup\'s run folder outlives its process and expires by filesystem timestamps.',
         ],
+        'Backup/StoppedBackups.php' => [
+            'time() - SettingsRegistry::ENDED_BACKUP_ROW_SECONDS' => 'A stopped or failed backup\'s row is removed a day after it ended, which its row keeps as a calendar moment.',
+        ],
         'Connections/Servarr/Resolution/LidarrArtistResolver.php' => [
             'time() - SettingsRegistry::MEDIAMANAGER_ARTIST_FOLDER_TTL_DAYS * 86400' => 'Artist folder TTL cutoffs compare with persisted database timestamps.',
             'time() - SettingsRegistry::MEDIAMANAGER_ARTIST_FOLDER_TTL_DAYS * 2 * 86400' => 'Artist folder TTL cutoffs compare with persisted database timestamps.',

@@ -69,6 +69,10 @@ class TaskDefinition
      * @param bool $readsTrash Whether the task walks the trash with no target naming it.
      * @param string|null $scanPreset The `ScanGates` preset a scan-family task runs, null for any other task.
      * @param string|null $mediaServerType The media server type a per-server task serves, null for any other task.
+     * @param string|null $providerType The metadata provider type a per-provider task serves, null for any other task.
+     * @param TaskEffect|null $systemEffect What a system task does, as its label in Run Task names it, which
+     *        a system task declares because its declarations do not say it. Null for a user task and for a
+     *        system task that Run Task does not offer.
      * @param list<string> $requiresOneOf Option keys of which at least one must be set before a launch.
      * @param array<string, string> $resultWords A Finder's names for its rows, keyed by the TaskResultWording::WORD_* constants.
      * @param list<array{key: string, name: string, description: string, options: array<string, mixed>, replaces?: list<string>}> $builtInPresets The presets the task ships.
@@ -168,6 +172,8 @@ class TaskDefinition
         array $toolsFor = [],
         private readonly ?Schedulable $schedulable = null,
         private readonly ?Triggerable $triggerable = null,
+        private readonly ?string $providerType = null,
+        private readonly ?TaskEffect $systemEffect = null,
     ) {
         $this->requiredTools = array_values(array_filter(
             $requiredTools,
@@ -217,6 +223,15 @@ class TaskDefinition
     public function getScanPreset(): ?string
     {
         return $this->scanPreset;
+    }
+
+    /**
+     * The metadata provider type this task serves, such as `themoviedb`, or null when it serves
+     * none. Get Latest is built once per provider type, so Run Task names its one provider.
+     */
+    public function getProviderType(): ?string
+    {
+        return $this->providerType;
     }
 
     /**
@@ -620,7 +635,7 @@ class TaskDefinition
     public function effect(): ?TaskEffect
     {
         return match (true) {
-            $this->isSystemTask()                        => null,
+            $this->isSystemTask()                        => $this->systemEffect,
             !$this->writesFiles                          => $this->changesConnectedApps ? TaskEffect::ConnectedApps : TaskEffect::ReportOnly,
             !$this->mutatesFiles                         => TaskEffect::AddsFiles,
             $this->renamesOnly                           => TaskEffect::Renames,

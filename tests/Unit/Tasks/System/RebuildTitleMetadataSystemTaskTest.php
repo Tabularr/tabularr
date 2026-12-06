@@ -63,8 +63,8 @@ final class RebuildTitleMetadataSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame([$notable, 'Canonical metadata re-merged under Plex, MediaInfo: ' . $counted . ' updated.'], [$outcome->notable(), $outcome->terminalMessage()]);
-        self::assertSame([['running', 5, 'Re-merging canonical metadata under Plex, MediaInfo.']], $events);
+        self::assertSame([$notable, 'Every title took its details again in the order of Metadata Priority, and ' . $counted . ' changed.'], [$outcome->notable(), $outcome->terminalMessage()]);
+        self::assertSame([['running', 5, 'Every title takes its details again in the order Plex, File Tags.']], $events);
     }
 
     /**

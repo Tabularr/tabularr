@@ -37,7 +37,7 @@ use App\Web\Presenters\ViewEscape;
  * @var list<string> $encoderConnectionNames The enabled encoder connections the file-use check asks.
  * @var string $encoderUnreadyText The enabled encoder connections with no API key, in words, or empty.
  * @var string $tempDirDefault What a blank temp directory resolves to, for display.
- * @var bool $showAdvancedSettings Stored state of the Show advanced switch.
+ * @var bool $showAdvancedSettings Stored state of the Show Advanced switch.
  */
 
 $values = $values ?? [];

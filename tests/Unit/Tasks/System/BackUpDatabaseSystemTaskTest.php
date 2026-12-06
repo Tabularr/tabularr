@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\System;
 
 use App\Backup\BackupService;
+use App\Backup\BackupStep;
 use App\Backup\LibraryList\LibraryListExport;
 use App\Backup\LibraryList\LibraryListExporter;
 use App\Backup\LibraryList\LibraryListRequest;
@@ -64,6 +65,45 @@ final class BackUpDatabaseSystemTaskTest extends TestCase
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame('Database backup created' . $size . '; retention applied.', $outcome->terminalMessage());
         self::assertSame([['running', 20, 'Creating database backup.', null, 'info']], $events);
+    }
+
+    /**
+     * The copy, the check, and the compression each report how far they are, so Backup History's
+     * Creating row and the task monitor show a percentage that moves rather than 20 for minutes,
+     * and the run hands its job to the backup, so a stopped backup can say who stopped it.
+     */
+    public function testEachStepOfTheBackupReportsItsProgress(): void
+    {
+        $gb = 1_073_741_824;
+        $service = $this->createMock(BackupService::class);
+        $service->expects(self::once())->method('createBackup')
+            ->with(null, 11, self::isInstanceOf(\Closure::class))
+            ->willReturnCallback(static function (?string $name, int $jobId, \Closure $onProgress) use ($gb): Result {
+                $onProgress(BackupStep::Copy, 0, 6 * $gb);
+                $onProgress(BackupStep::Copy, 3 * $gb, 6 * $gb);
+                $onProgress(BackupStep::Copy, 3 * $gb, 6 * $gb);
+                $onProgress(BackupStep::Copy, 6 * $gb, 6 * $gb);
+                $onProgress(BackupStep::Check, 0, 6 * $gb);
+                $onProgress(BackupStep::Compress, 3 * $gb, 6 * $gb);
+
+                return Result::successWithArray(['backup_size_bytes' => $gb, 'compressed' => true]);
+            });
+        $events = [];
+        $reporter = self::createStub(TaskProgressReporter::class);
+        $reporter->method('emit')->willReturnCallback(static function (string $status, int $percent, string $message) use (&$events): void {
+            $events[] = [$percent, $message];
+        });
+
+        self::assertTrue($this->createTask($service)->execute($this->context(), $reporter)->isSuccess());
+
+        self::assertSame([
+            [20, 'Creating database backup.'],
+            [20, 'Copying the database: 0 B of 6.00 GB.'],
+            [45, 'Copying the database: 3.00 GB of 6.00 GB.'],
+            [70, 'Copying the database: 6.00 GB of 6.00 GB.'],
+            [72, 'Checking the copy of the database.'],
+            [85, 'Compressing the backup: 3.00 GB of 6.00 GB read.'],
+        ], $events, 'The same figure twice is reported once.');
     }
 
     private function context(): TaskExecutionContext

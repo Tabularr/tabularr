@@ -221,7 +221,7 @@ final class FixAudioDelayTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->isSkipped());
-        self::assertStringContainsString('Enable Convert Video to MKV', $result->getMessage());
+        self::assertStringContainsString('Turn on Convert Video to MKV', $result->getMessage());
     }
 
     /** A WebM is Matroska, so it is fixed as it is, and the report says it became an MKV. */
@@ -784,7 +784,7 @@ final class FixAudioDelayTest extends TestCase
             'no-encoder' => 'FFmpeg has no encoder for a delayed track',
             'changed' => 'Removed a 1.2 s audio delay', 'dry' => 'Would remove a 1.2 s audio delay',
             'converted' => 'Fixed the audio delay and converted to MKV', 'dry-converted' => 'Would fix the audio delay and convert to MKV',
-            'skip' => 'The fixed audio is embedded with mkvmerge, which writes MKV. Enable Convert Video to MKV for this video',
+            'skip' => 'The fixed audio is embedded with mkvmerge, which writes MKV. Turn on Convert Video to MKV for this video',
             'probe' => 'Could not read the MediaInfo', 'tracks' => 'Could not read the audio tracks',
             'metadata' => 'Could not read the source tracks', 'duration' => 'Could not read the original duration',
             'align' => 'Could not align the audio tracks', 'limit' => 'The audio delay is over the limit',

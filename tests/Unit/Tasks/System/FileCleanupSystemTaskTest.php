@@ -53,7 +53,7 @@ final class FileCleanupSystemTaskTest extends TestCase
         $outcome = $this->runTask(removed: 0, directoriesMeasured: 8);
 
         self::assertFalse($outcome->notable());
-        self::assertSame('File cleanup finished; there was nothing to clean up.', $outcome->terminalMessage());
+        self::assertSame('Clean Up Tabularr Data found nothing to clean up.', $outcome->terminalMessage());
     }
 
     /** A sweep that removed something says what it cleaned up, not that its steps ran. */
@@ -63,7 +63,7 @@ final class FileCleanupSystemTaskTest extends TestCase
 
         self::assertTrue($outcome->notable());
         self::assertSame(
-            'File cleanup finished: cleaned up oversized runtime logs, retired files, '
+            'Clean Up Tabularr Data cleaned up oversized runtime logs, retired files, '
             . 'expired session files, temporary files, finished streaming sessions, '
             . 'and expired items in the trash.',
             $outcome->terminalMessage(),
@@ -93,7 +93,7 @@ final class FileCleanupSystemTaskTest extends TestCase
 
         $outcome = $task->execute($this->context(), $this->reporter())->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('File cleanup finished: cleaned up temporary files.', $outcome->terminalMessage());
+        self::assertSame('Clean Up Tabularr Data cleaned up temporary files.', $outcome->terminalMessage());
     }
 
     /** A step that fails still fails the whole task, and names itself. */
@@ -165,7 +165,7 @@ final class FileCleanupSystemTaskTest extends TestCase
 
         $outcome = $this->runTask(removed: 0, directoriesMeasured: 8, iconCacheStore: $store);
 
-        self::assertSame('File cleanup finished: cleaned up cached icons.', $outcome->terminalMessage());
+        self::assertSame('Clean Up Tabularr Data cleaned up cached icons.', $outcome->terminalMessage());
         self::assertFileDoesNotExist($iconDir . '/iconify_mdi_stale.cache');
         self::assertFileDoesNotExist($iconDir . '/iconify_mdi_forgotten.miss');
         self::assertFileExists($iconDir . '/iconify_mdi_fresh.cache');
@@ -180,7 +180,7 @@ final class FileCleanupSystemTaskTest extends TestCase
 
         $outcome = $this->runTask(removed: 0, directoriesMeasured: 8, onlinePresets: $this->onlinePresets($root));
 
-        self::assertSame('File cleanup finished: cleaned up kept lists of online presets.', $outcome->terminalMessage());
+        self::assertSame('Clean Up Tabularr Data cleaned up kept lists of online presets.', $outcome->terminalMessage());
         self::assertFileDoesNotExist($root . '/cache/online-presets.json');
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Backup;
 
+use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteIntegrityCheck;
@@ -14,7 +15,9 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\GzipFile;
+use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
+use App\Library\Scanner\Parallel\JobCancelRequests;
 
 /**
  * Settles the `system_backups` rows a backup left at `creating` when its run was stopped.
@@ -26,7 +29,11 @@ use App\Core\Utils\PathNormalizer;
  * It runs only while {@see BackupRunLock} says no backup runs, so every `creating` row it finds
  * belongs to a run that is gone. A row whose file is whole becomes `created`: an archive, which
  * takes its name only once whole, or a database whose header matches its size and which passes
- * the integrity check. Any other row becomes `stopped`, which Restore refuses. A row whose
+ * the integrity check. Any other row becomes `stopped`, which Restore refuses, with the reason
+ * Backup History shows in its metadata: {@see BackupEnd::BY_PERSON} when the job that ran it
+ * has a cancel request, which a person's stop sets before the run is ended, and
+ * {@see BackupEnd::BY_TABULARR} otherwise. A `stopped` or `failed` row goes a day after it
+ * ended, because it has no file. A row whose
  * archive sits beside its `.db` is left to {@see BackupService}, which repoints it. The run
  * folders of the stopped runs go too, each the size of the database.
  *
@@ -43,6 +50,7 @@ class StoppedBackups
         private readonly BackupRunLock        $runLock,
         private readonly LoggerInterface      $logger,
         private readonly SqliteIntegrityCheck $integrityCheck,
+        private readonly JobCancelRequests    $jobs,
     ) {}
 
     /**
@@ -57,8 +65,10 @@ class StoppedBackups
         $db = $this->mainDatabase->getDb();
         $settled = $this->runLock->whenNoneRuns(function () use ($db, $checkFiles): int {
             $this->removeStoppedRuns();
+            $settled = $this->settleRows($db, $checkFiles);
+            $this->removeEndedRows($db);
 
-            return $this->settleRows($db, $checkFiles);
+            return $settled;
         });
 
         if ($settled === null) {
@@ -101,7 +111,7 @@ class StoppedBackups
     private function settleRows(SqliteConnection $db, bool $checkFiles): int
     {
         $rows = $this->runnerFactory->createStatementRunner($db, $this->logger)->fetchAll(
-            'SELECT id, backup_path FROM system_backups WHERE status = :creating',
+            'SELECT id, backup_path, metadata_json FROM system_backups WHERE status = :creating',
             [':creating' => [BackupStatus::Creating->value, SQLITE3_TEXT]],
             'StoppedBackups rows',
             LogCategory::forClass(self::class),
@@ -126,11 +136,17 @@ class StoppedBackups
                 continue;
             }
             [$status, $size] = $verdict;
+            $metadata = Json::decodeArrayOrEmpty(Cast::toString($row['metadata_json'] ?? ''));
+            if ($status === BackupStatus::Stopped) {
+                $metadata[BackupEnd::REASON] = $this->stoppedBy(Cast::toInt($metadata[BackupEnd::JOB_ID] ?? 0));
+                $metadata[BackupEnd::ENDED_AT] = gmdate('Y-m-d H:i:s');
+            }
             $update = $this->runnerFactory->createStatementRunner($db, $this->logger)->execute(
-                'UPDATE system_backups SET status = :status, backup_size_bytes = :size WHERE id = :id AND status = :creating',
+                'UPDATE system_backups SET status = :status, backup_size_bytes = :size, metadata_json = :metadata WHERE id = :id AND status = :creating',
                 [
                     ':status'   => [$status->value, SQLITE3_TEXT],
                     ':size'     => [$size, SQLITE3_INTEGER],
+                    ':metadata' => [Json::encodeStored($metadata) ?? '{}', SQLITE3_TEXT],
                     ':id'       => [$id, SQLITE3_INTEGER],
                     ':creating' => [BackupStatus::Creating->value, SQLITE3_TEXT],
                 ],
@@ -154,6 +170,66 @@ class StoppedBackups
         }
 
         return $settled;
+    }
+
+    /**
+     * Who stopped the backup the job `$jobId` ran: a person when the job has a cancel request,
+     * and Tabularr when it has none, when no job ran it, or when the job is gone.
+     */
+    private function stoppedBy(int $jobId): string
+    {
+        if ($jobId < 1) {
+            return BackupEnd::BY_TABULARR;
+        }
+        $asked = $this->jobs->isCancelRequested($jobId);
+
+        return $asked->isSuccess() && $asked->getValue() === true ? BackupEnd::BY_PERSON : BackupEnd::BY_TABULARR;
+    }
+
+    /**
+     * Removes the rows of the backups that were stopped or that failed more than
+     * {@see SettingsRegistry::ENDED_BACKUP_ROW_SECONDS} ago and name no file. A row from before
+     * the time it ended was kept counts from when it was written. A stopped row that still names
+     * the half file an earlier version left stays for retention, which deletes the file with it,
+     * because without its row the file would be taken for a backup.
+     */
+    private function removeEndedRows(SqliteConnection $db): void
+    {
+        $runner = $this->runnerFactory->createStatementRunner($db, $this->logger);
+        $rows = $runner->fetchAll(
+            "SELECT id, backup_path FROM system_backups
+              WHERE status IN (:stopped, :failed)
+                AND COALESCE(json_extract(CASE WHEN json_valid(metadata_json) THEN metadata_json END, '$." . BackupEnd::ENDED_AT . "'), created_at) < :cutoff",
+            [
+                ':stopped' => [BackupStatus::Stopped->value, SQLITE3_TEXT],
+                ':failed'  => [BackupStatus::Failed->value, SQLITE3_TEXT],
+                ':cutoff'  => [gmdate('Y-m-d H:i:s', time() - SettingsRegistry::ENDED_BACKUP_ROW_SECONDS), SQLITE3_TEXT],
+            ],
+            'StoppedBackups ended rows',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            $this->logger->warning('Could not read the rows of the backups that ended without a file: ' . $rows->getMessage(), LogCategory::forClass(self::class));
+
+            return;
+        }
+        $removed = 0;
+        foreach ($rows->getValue() as $row) {
+            $path = Cast::toString($row['backup_path'] ?? '');
+            if ($path !== '' && is_file($path)) {
+                continue;
+            }
+            $delete = $runner->execute(
+                'DELETE FROM system_backups WHERE id = :id',
+                [':id' => [Cast::toInt($row['id'] ?? 0), SQLITE3_INTEGER]],
+                'StoppedBackups remove ended row',
+                LogCategory::forClass(self::class),
+            );
+            $removed += $delete->isSuccess() ? $delete->getValue() : 0;
+        }
+        if ($removed > 0) {
+            $this->logger->info('Removed ' . $removed . ' row(s) of backups that were stopped or failed a day ago.', LogCategory::forClass(self::class));
+        }
     }
 
     /**

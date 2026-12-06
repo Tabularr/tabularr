@@ -120,7 +120,7 @@ The first automation posts a notification once the sensor has read anything but 
 
 ## Check and restart
 
-Open Settings → Tools in Home Assistant and choose its YAML tab. Choose Check configuration, and wait for "Configuration will not prevent Home Assistant from starting!". A mistake in a file shows its name and line there instead. Then choose Restart, because Home Assistant reads a new `rest:` block only when it starts.
+Open Settings → Tools in Home Assistant and choose its YAML tab. Choose Check configuration, and wait for "Configuration will not prevent Home Assistant from starting!". A mistake in a file shows its name and line there instead. Then choose Restart, because Home Assistant reads a new `rest:` block only when it starts. The window that opens offers Quick reload and Restart Home Assistant, so choose Restart Home Assistant and confirm with Restart.
 
 Once it is back, the States tab of Settings → Tools lists `sensor.tabularr_health` with Tabularr's health as its state.
 

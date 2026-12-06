@@ -7,11 +7,13 @@ covers:
   - src/Tasks/User/Convert/EditTracks.php
   - src/Tasks/TrackEdit
   - web/assets/js/app/track-editor.js
+  - src/Web/Views/partials/track-preset-builder/builder.php
   - src/MediaProcessing/Pipeline/Services/Mp4TrackDefaults.php
   - src/MediaProcessing/Pipeline/Processors/MkvPropEditProcessor.php
 help:
   - task:c89a360c
   - dialog:track-editor
+  - dialog:tracks-preset-builder#the-tracks-preset-builder
 ---
 
 ## When to use it
@@ -30,7 +32,7 @@ The task writes the tracks you want, in the order you want, with the languages, 
 
 The edit comes from one of two places.
 
-- *Edit Tracks* on a file in the *Media Table* opens the track editor. What you set there is the plan, and *Apply Edits* starts the task on that file. [The track editor](#the-track-editor) says how it handles many files at once.
+- *Edit Tracks* on a file in the *Media Table* opens the track editor. What you set there is the plan, and *Apply Edits* starts the task on that file. [The Edit Tracks dialog](../media-table/edit-tracks.md) describes the editor, how many files it opens at once, and how it asks before it removes tracks.
 - *Run Task*, or a schedule, runs one or more presets made in the *Tracks Preset Builder*, which has [templates](/guides/tasks/task-presets#templates-of-track-presets) to start from. When the run starts, the presets turn into the same kind of plan for each file, and where two presets change one track, the earlier one wins. A file the presets would leave alone is left out of the run, and the launch names it.
 
 For each file, the task then does this.
@@ -44,17 +46,40 @@ The two kinds of change take very different time and space. mkvpropedit changes 
 
 The task monitor reports "Removed 2 tracks", with a tag for each track that went, or "Edited the tracks" when it only reordered or changed properties. A file that already matches the plan reads "The tracks already match the edit".
 
-### The track editor
+### The Tracks Preset Builder
 
-The editor opens at most 2,000 MKV, MP4, and M4V files at once, which holds a whole long series, such as an anime with more than a thousand episodes. Other files in the selection do not count toward that, and a selected folder adds only its video files, so the subtitles, artwork, and NFO files beside the episodes stay out of the list. For a larger show, open the editor on a few season folders at a time.
+A preset of this task is made and changed in the *Tracks Preset Builder*, which *Edit Presets* in *Run Task* opens. [Task presets](/guides/tasks/task-presets#presets-of-edit-tracks) says how a run combines several presets, and offers templates to start from.
 
-Opened on several files, the editor has a search box and *Supported Files Only* to narrow the list, and a line says how many files they hide, with *Show All* to bring them back. A hidden file keeps your edits but sits out: the presets, *Apply Edits*, and the subtitle content check work on the files that show, and the footer counts the ones left out. Clicking the error or warning total in the footer shows only the files that have one. *Reset* clears hidden files too, and *Apply Edits* closes the editor, so both ask first when a hidden file has edits you made by hand.
+The builder has a tab for each of *Video*, *Audio*, and *Subtitles*, and one for *Custom Rules*. A setting on *Leave as Is* changes nothing.
+
+| Setting | Choices |
+|---|---|
+| *Tracks to Keep* | *Leave as Is*, *Only These Languages*, or *All Except These*, and *None* for subtitles |
+| *Order* | *Leave as Is* or *Sort* |
+| *Default Track* | *Leave as Is*, *Track Number*, *Original Language*, *A Language*, or *None* |
+| *Missing Languages* | *Leave as Is*, *Original Language*, or *A Language*, for a track with no language |
+| *Track Names* | *Leave as Is*, *Language Name*, *Template*, or *Clear* |
+
+*Order* sorts tracks by rules, the top rule first. Audio sorts by language, channels, format, bitrate, commentary, and audio description, and subtitles by forced, language, format, SDH, and commentary. A rule on *Commentary* or *Audio Description* set to *Last* keeps such a track from becoming the default wherever the file has another one. A forced subtitle never becomes the default, and forced audio can.
+
+*If None Match* says what happens to a file where *Tracks to Keep* would keep no track. *Keep All Tracks* and *Skip the File* count commentary alone as none, so a Korean film with an English commentary keeps its Korean audio under an English list. *Remove Them*, for subtitles, removes all of them, and leaves a commentary in a language you listed.
+
+A few cases work differently than you might expect:
+
+- With *Original Language* in *Tracks to Keep*, a file whose title has no original language on record keeps every track of that type, and the result and the launch say so.
+- *Also Remove Extra Tracks of One Language* keeps the first track of each language and kind. Full, forced, SDH, and commentary subtitles are separate kinds, and so are main audio, commentary, and audio description. A subtitle titled only *Signs* and one titled only *Songs* count as separate, and so do two regions of one language, such as Portuguese of Brazil and of Portugal. An empty subtitle never wins over one that has lines.
+- *Norwegian* in a list also means Bokmål and Nynorsk, and the original language of a Norwegian film matches all three.
+- *Only These Languages* with an empty list keeps every track. With *Keep Forced Tracks in Any Language* as well, it keeps only the forced subtitles and those with no language.
+- When *Track Names* removes the title that alone marked a track as commentary, SDH, or audio description, it sets that flag instead, so the track keeps its role.
+- A subtitle titled *Signs*, *Songs*, or *S&S* counts as forced, unless its title also names dialogue or a full track.
+
+A *Custom Rules* rule on *Language* matches every region of it, so Portuguese matches tracks tagged `pt`, `pt-BR`, and `pt-PT`. An imported rule can name a region or a script, such as `pt-BR`, and then matches that tag alone. A rule for every language that is not `pt-BR` leaves a track tagged only `pt` as it is, because it may be the same.
+
+*Result* searches for a title or an episode and shows that file's tracks *Before* and *After* the preset, without changing it. In a narrow window, *Result* is a button at the end of the tabs. *Save* stores it under its *Name* and leaves the builder open, and *Save & Close* stores it and closes the builder, or goes back to the tracks inside *Edit Tracks*. The *Description* field beside the name is for a sentence that says what the preset does, which every preset menu shows under the name, the *Edit Tracks* preset menu among them. It takes up to 400 characters, and it travels with the preset in an export, in *Copy JSON*, and in a settings file.
 
 ### Removing tracks
 
-A track you remove, or a preset removes, reads *Removed* on its row, and the foot of the editor counts the removed tracks. *Apply Edits* then asks first. It says how many tracks of how many files go and of which kinds, such as "This removes 4 tracks of 2 files: 2 audio tracks and 2 subtitles." Edits that remove none start at once.
-
-A preset that can remove tracks carries a *Removes Tracks* badge. From *Run Task*, a schedule, or a trigger nobody is asked, so a note under the presets says it, and the launch counts the tracks its presets remove.
+The track editor asks before *Apply Edits* removes a track, as [Removing tracks](../media-table/edit-tracks.md#removing-tracks) on its page describes. A preset that can remove tracks carries a *Removes Tracks* badge. From *Run Task*, a schedule, or a trigger nobody is asked, so a note under the presets says it, and the launch counts the tracks its presets remove.
 
 ### Undo
 
@@ -137,14 +162,6 @@ A language, title, or flag change on an MKV is written by mkvpropedit at once, e
 ### Restore refuses a file that changed
 
 A stored edit is written back only over the file the edit left. A different size or date, or a track that no longer holds the value the edit gave it, refuses with "The file has changed since this edit, so its track properties cannot be written back.", and the file stays as it is. To change such a file back, set the values in the track editor. *Restore Original* in the task monitor runs the same check and shows the same reason.
-
-### A preset that is not saved stays applied
-
-*Apply to These Tracks* in the *Tracks Preset Builder* runs the preset as its form holds it and saves nothing. The preset then shows *Modified* beside its name, on its chip and in the preset lists, and a preset that was never saved shows as *Unsaved Preset*. It stays applied while you choose or reorder other presets. *Save* stores it and brings the tracks up to date, and the × on its chip takes it away. The run the dialog starts names the version that was applied.
-
-### A reload keeps your edits
-
-Reloading the page opens the dialog again with its unsaved edits, its chosen presets, its selection, and a *Tracks Preset Builder* you had open. The *Undo* button starts with nothing to undo. *Cancel*, *Apply Edits*, and closing the tab drop the edits. A file whose tracks changed meanwhile comes back without them, and a message says so.
 
 ### Commentary and audio description can become the default
 

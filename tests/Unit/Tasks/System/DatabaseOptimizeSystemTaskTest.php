@@ -83,7 +83,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
         ], $events);
         $outcome = $result->getValue();
         self::assertInstanceOf(\App\Tasks\Execution\Models\SystemTaskOutcome::class, $outcome);
-        self::assertSame('Database optimization finished: pruned stale rows, vacuumed 2 databases, compacted the search indexes, and refreshed the query planner statistics.', $outcome->terminalMessage());
+        self::assertSame('Optimize Databases deleted old cached rows, compacted 2 databases and their search indexes, and refreshed the statistics that keep lists fast.', $outcome->terminalMessage());
     }
 
     public function testAFailedLookupSweepIsNamedAndTheVacuumsStillRun(): void
@@ -481,7 +481,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
         $result = $task->execute($this->createContext(), self::createStub(TaskProgressReporter::class));
 
         self::assertTrue($result->isSuccess());
-        self::assertStringContainsString('refreshed the query planner statistics', $result->getMessage());
+        self::assertStringContainsString('refreshed the statistics that keep lists fast', $result->getMessage());
     }
 
     public function testExecuteReportsAllFailingStepsTogether(): void

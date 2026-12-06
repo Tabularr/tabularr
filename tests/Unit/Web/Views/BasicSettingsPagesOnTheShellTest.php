@@ -21,7 +21,7 @@ use Tests\Support\Web\CheckedViewRenderer;
  */
 final class BasicSettingsPagesOnTheShellTest extends TestCase
 {
-    /** @return iterable<string, array{string, list<string>, bool}> slug, section ids in order, whether the rail carries the Show advanced switch */
+    /** @return iterable<string, array{string, list<string>, bool}> slug, section ids in order, whether the rail carries the Show Advanced switch */
     public static function pageProvider(): iterable
     {
         yield 'tasks' => ['tasks', ['run-options', 'file-use-checks', 'working-directory', 'health-alerts', 'scheduler', 'workers', 'history'], true];
@@ -57,7 +57,7 @@ final class BasicSettingsPagesOnTheShellTest extends TestCase
             self::assertGreaterThan($railOffset, $link, $slug . ': ' . $id . ' is out of order in the rail.');
             $railOffset = $link;
 
-            // A section Show advanced hides is not in the rail while it is hidden.
+            // A section Show Advanced hides is not in the rail while it is hidden.
             preg_match('/<section class="settings-section[^"]*" id="' . $id . '"([^>]*)>/', $html, $open);
             preg_match('/<a [^>]*href="#' . $id . '"([^>]*)>/', $rail, $anchor);
             $advanced = str_contains($open[1] ?? '', 'data-advanced');
@@ -72,12 +72,13 @@ final class BasicSettingsPagesOnTheShellTest extends TestCase
             substr_count($rail, 'class="section-nav-item section-nav-item--sm section-nav-item--strip-narrow settings-rail-link"'),
             $slug . ': the rail names the sections and nothing else.',
         );
-        self::assertStringNotContainsString('id="show-advanced-toggle"', $rail, $slug . ': the Show advanced switch sits in the header, never in the rail.');
+        self::assertStringNotContainsString('id="show-advanced-toggle"', $rail, $slug . ': the Show Advanced switch sits in the header, never in the rail.');
         $header = substr($html, (int) strpos($html, '<div class="settings-action-bar-actions">'));
         $header = substr($header, 0, (int) strpos($header, '</header>'));
-        self::assertSame($advancedSwitch, str_contains($header, 'id="show-advanced-toggle"'), $slug . ': the Show advanced switch leads the header actions exactly when the page has advanced rows.');
+        self::assertSame($advancedSwitch, str_contains($header, 'id="show-advanced-toggle"'), $slug . ': the Show Advanced switch leads the header actions exactly when the page has advanced rows.');
         if ($advancedSwitch) {
             self::assertMatchesRegularExpression('/^<div class="settings-action-bar-actions">\s*<label class="switch[^"]*switch--caption-first/', $header, $slug . ': the switch comes first in the header actions.');
+            self::assertStringContainsString('>Show Advanced</span>', $header, $slug . ': the switch is a name, so its label is in title case.');
         }
     }
 

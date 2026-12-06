@@ -42,7 +42,7 @@ The task keeps no list of its renames, so it has no *Undo Rename*. Each file's [
 
 <!-- task:needs cff71ed8 -->
 
-It needs a Sonarr connection for series or a Radarr connection for movies, with a root folder that holds the title, and the title added there. Lidarr has no rename preview, so an album is skipped.
+It needs a Sonarr connection for series or a Radarr connection for movies, with a root folder that holds the title, and the title added there. Tabularr renames files only through Sonarr and Radarr, so an album in Lidarr is skipped, although Lidarr suggests file names too.
 
 ## Options
 

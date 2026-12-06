@@ -525,6 +525,18 @@ reaches the backup folder only when its copy is done, and Backup History shows i
 no size rather than leave the previous backup on top. The page fetches the list again when a
 backup runs or ends that it did not start, so the row turns to Created without a reload.
 
+### A backup's progress
+
+Back Up Database passes `BackupService::createBackup()` a progress callback, and with it the copy
+runs in a child, `bin/backup-copy.php`, through `App\Backup\BackupCopy`, because `VACUUM INTO` is one
+statement that reports nothing until it returns, three to five minutes on a library of a million
+files. The parent reads the size of the copy in the working folder against the database's size
+twice a second, then reports the integrity check, and then the bytes the compression has read. The
+task turns those into 20 to 70 percent, 72, and 75 to 95, each with a line, which Backup History
+shows on the Creating row as "Creating, 45%" with the line as its tooltip. A child that cannot
+start, and every backup no task runs, such as Create Backup's and the one before a restore, copy in
+their own process as before.
+
 ### A stopped backup's row
 
 A backup holds `App\Backup\BackupRunLock`, a shared `flock()` on `backup-run.lock` in the runtime
@@ -545,12 +557,24 @@ for the check stays `creating`, and Restore refuses it meanwhile.
 | A `.db` that fails either check | `stopped` |
 | A `.db` whose check cannot run, or at a start | `creating`, settled at a later run |
 | No file, and a `<path>.gz` beside it | `creating`, repointed by `healIndexedBackupRows()` |
-| No file | `stopped`, hidden like any row whose file is gone |
+| No file | `stopped`, listed for a day with its reason |
+
+A `stopped` row keeps why in its `metadata_json`, as `App\Backup\BackupEnd` names the keys:
+"Stopped by a person" when the job that ran it, which Back Up Database records in the row as
+`job_id`, has a cancel request, because Stop sets the request before it ends the run, and
+"Stopped when Tabularr stopped" otherwise. A run whose copy, check, or move into the backup folder
+fails keeps its row as `failed`, with the reason in a sentence a newcomer reads, such as "The disk
+was full.", where an earlier version deleted the row. Both kinds have no file, because the run
+removes its partial copy, so Backup History lists them with no size and no Download or Restore, and
+the settle removes such a row once `SettingsRegistry::ENDED_BACKUP_ROW_SECONDS`, a day, has passed
+since it ended. A `stopped` row that still names the half file an earlier version left under the
+backup's name stays for retention, which deletes the file with it.
 
 Restore takes only a `created` row, whatever the page showed, and says why it refuses the others.
 Restore Latest and the latest backup on Settings → Status take the newest `created` row whose file
-is there. Retention never removes a `creating` row, and a `stopped` row takes no place among the
-backups kept, so it goes with its file once that many newer ones exist.
+is there. Retention never removes a `creating` row, and a `stopped` or `failed` row with no file takes no
+place among the backups kept and is left to the settle. A `stopped` row with a half file takes no
+place either, so it goes with its file once that many newer ones exist.
 
 While a backup runs, the settle waits for a later call, and `healIndexedBackupRows()` promotes a
 `creating` row only when its file is an hour old and its header is whole, because the row may be

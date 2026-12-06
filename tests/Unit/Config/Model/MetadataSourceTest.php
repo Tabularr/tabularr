@@ -63,7 +63,7 @@ final class MetadataSourceTest extends TestCase
             ['emby', 'Emby', 'Titles, release dates, content ratings, genres, studio, original titles, taglines, and summaries come from Emby.'],
             ['thetvdb', 'TVDB', 'Episode names, summaries, air dates, and runtimes in the order Sonarr numbers the files come from TVDB, with original language, original title, country, release dates, certification, genres, and network, found by the IDs the other sources hold or by a search.'],
             ['themoviedb', 'TMDB', 'Original language, original titles, summaries, taglines, collections, countries, release dates, certification, genres, and ratings come from TMDB, found by the IDs the other sources hold or by a search. Its posters, backdrops, and cast fill a title no other source has them for.'],
-            ['mediainfo', 'MediaInfo', 'Tags come from the files themselves. MediaInfo gives MusicBrainz release IDs and provides the most accurate track durations.'],
+            ['mediainfo', 'File Tags', 'Tags come from the files themselves. MediaInfo gives MusicBrainz release IDs and provides the most accurate track durations.'],
         ], $rows);
     }
 

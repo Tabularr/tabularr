@@ -1584,8 +1584,8 @@ class TaskQueueRepository
         $changed = [];
         $rollbackOutcome = null;
         $line = $byJobId > 0
-            ? 'Scanned by job #' . $byJobId . ', the library scan that was running.'
-            : 'Scanned by the library scan that was running.';
+            ? 'Scanned by the library scan that was already running, #' . $byJobId . '.'
+            : 'Scanned by the library scan that was already running.';
 
         $committed = $this->transactionRunner->runImmediate(
             function () use ($walked, $readAt, $line, $sameFile, &$taken, &$ended, &$changed, &$rollbackOutcome): bool {

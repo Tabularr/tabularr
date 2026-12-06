@@ -388,13 +388,13 @@ final class MediaDetailPanelConnectionsTest extends TestCase
         ], showPoster: true));
 
         $line = $this->between($band, 'class="media-detail__metadata-line"', '</p>');
-        self::assertSame('Metadata from Sonarr, TheTVDB, and NFO files', trim((string) preg_replace('/\s+/', ' ', strip_tags('<p ' . $line))));
+        self::assertSame('Metadata from Sonarr, TheTVDB, and NFO Files', trim((string) preg_replace('/\s+/', ' ', strip_tags('<p ' . $line))));
         self::assertStringContainsString('href="http://sonarr.test/series/example"', $line);
         self::assertStringContainsString('href="https://thetvdb.com"', $line);
         self::assertStringNotContainsString('Metadata from', $this->between($band, 'media-detail__line--facts', 'media-detail__line--location'));
         self::assertSame(3, substr_count($line, 'class="media-detail__metadata-part"'), 'Each name is a part that never wraps inside.');
         self::assertStringContainsString('<span class="media-detail__metadata-word" data-tooltip="The sources this title&#039;s details came from, in the order of how many details each one gave.">Metadata</span> from <a class="provider-credit-link" href="http://sonarr.test/series/example" target="_blank" rel="noopener noreferrer" data-tooltip="Sonarr gave 12 of this title&#039;s details.">Sonarr</a>,</span>', $line);
-        self::assertStringContainsString('and <span class="media-detail__metadata-name" data-tooltip="NFO files gave 2 of this title&#039;s details.">NFO files</span></span>', $line);
+        self::assertStringContainsString('and <span class="media-detail__metadata-name" data-tooltip="NFO Files gave 2 of this title&#039;s details.">NFO Files</span></span>', $line);
         self::assertStringNotContainsString('artwork from', strtolower($band));
     }
 

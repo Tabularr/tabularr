@@ -27,7 +27,7 @@ use Override;
 
 /**
  * Export Table View as CSV: every row of the media table view a run names, with the view's columns, in
- * its order, saved as one CSV file the run's Task Monitor offers for download.
+ * its order, saved as one CSV file the run's task monitor offers for download.
  *
  * The view arrives as the table's own query string in the `view` option, which Run Task on
  * the Media page fills. The rows are the view's as the run began, each written once, and they

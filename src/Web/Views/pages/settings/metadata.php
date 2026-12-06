@@ -21,14 +21,14 @@ use App\Web\Presenters\ViewEscape;
  * declares and the orders that changed in one request. Two things still act at once and say so:
  * the Tabularr Metadata Provider switch, and the buttons of the Custom Metadata Provider for Plex section and its dialog.
  * Metadata Priority, Field Order, and Custom Metadata Provider for Plex are advanced sections, which the
- * Show advanced switch in the header hides. The partials are under `partials/settings/metadata/`.
+ * Show Advanced switch in the header hides. The partials are under `partials/settings/metadata/`.
  *
  * Expected variables injected by the controller:
  *
  * @var array<string, string> $values Stored values of the page's settings, keyed by setting.
  * @var list<\App\Config\Model\MetadataSource> $metadata_precedence
  * @var array<string, int> $metadata_source_counts
- * @var bool $showAdvancedSettings Stored state of the Show advanced switch.
+ * @var bool $showAdvancedSettings Stored state of the Show Advanced switch.
  * @var bool $plexProviderOn Whether the Tabularr Metadata Provider answers.
  */
 

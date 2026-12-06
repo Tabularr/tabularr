@@ -5,7 +5,7 @@ order: 13
 parent: install-on-a-mac
 facts:
   Needs: Docker Desktop
-  Tested on: macOS 27 with Docker Desktop 4.99
+  Tested on: macOS 27 with Docker Desktop 4.101
   Runs: While you are signed in to the Mac
 covers:
   - deploy/docker/compose.yaml
@@ -24,7 +24,7 @@ An image is a sealed copy of a program with everything it needs, which is downlo
 
 <!-- /fold -->
 
-The steps are for macOS 27.2 with Docker Desktop 4.99, Docker Engine 29.9, and Compose 5.7. A Mac with an Intel processor takes the same steps with Docker Desktop for Intel chips.
+The steps are for macOS 27.2 with Docker Desktop 4.101, Docker Engine 29.10, and Compose 5.8. A Mac with an Intel processor takes the same steps with Docker Desktop for Intel chips.
 
 ## Before you start
 
@@ -35,7 +35,7 @@ The steps are for macOS 27.2 with Docker Desktop 4.99, Docker Engine 29.9, and C
 | An administrator account to put Docker Desktop in Applications | System Settings → Users & Groups reads Admin under your name |
 | Memory to share with Docker Desktop's Linux machine | About This Mac reads Memory. On a Mac with 16 GB and 8 processor cores, for example, Docker Desktop gives its Linux machine just under 8 GB and all 8 cores |
 
-Docker Desktop is Docker's own product with its own terms. It is free for personal use, education, and a business with fewer than 250 employees and less than USD 10 million a year in revenue, and a larger company needs a paid Docker subscription.
+Docker Desktop is Docker's own product, and its first start asks you to accept the Docker Subscription Service Agreement, under which a company with more than 250 employees or more than USD 10 million a year in revenue needs a paid Docker subscription, and anyone else, such as at home or in education, uses it free.
 
 ## Install Docker Desktop
 

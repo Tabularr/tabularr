@@ -83,6 +83,10 @@ final class TunableConstOwnershipTest extends TestCase
             => 'STAY: the default a saved run held before schema step 304, a fact about databases written before it that the step reads, not a value anyone tunes.',
         'Core/Database/Migration/Steps/V304ShortenTitleFloor.php::NEW_DEFAULT'
             => 'STAY: the default schema step 304 writes in place of the old one, which stays as it was when the step shipped, whatever default the task has later, so it is not a value anyone tunes.',
+        'Core/Database/Migration/Steps/V305SubtitleLanguagesKeepDefault.php::OLD_DEFAULT'
+            => 'STAY: the default a saved run held before schema step 305, a fact about databases written before it that the step reads, not a value anyone tunes.',
+        'Core/Database/Migration/Steps/V305SubtitleLanguagesKeepDefault.php::NEW_DEFAULT'
+            => 'STAY: the default schema step 305 writes in place of the old one, which stays as it was when the step shipped, whatever default the task has later, so it is not a value anyone tunes.',
         'Web/Setup/SetupWebhookJobs.php::STALE_SECONDS'
             => 'STAY: how long a webhook job may run before its record reads it as ended without a result, which follows from SetupTriggers::APP_STEP_SECONDS, the longest one app takes to answer, and is not a value anyone tunes.',
         'Web/Query/FolderCountLock.php::RETRY_MICROSECONDS'

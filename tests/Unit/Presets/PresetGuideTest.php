@@ -22,7 +22,7 @@ final class PresetGuideTest extends TestCase
             $view = (string) file_get_contents(self::VIEWS . "/{$kind->value}-preset-select.php");
 
             self::assertMatchesRegularExpression("~'title'\s*=>\s*'" . $kind->plural() . "'~", $view, "The {$kind->value} list is not named {$kind->plural()}.");
-            self::assertMatchesRegularExpression("~'label'\s*=>\s*'Edit {$kind->value} presets…'~u", $view);
+            self::assertMatchesRegularExpression("~'label'\s*=>\s*'Edit " . ucfirst($kind->value) . " Presets…'~u", $view);
         }
     }
 

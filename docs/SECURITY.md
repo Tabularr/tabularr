@@ -21,8 +21,6 @@ covers:
   - deploy/linux/com.tabularr.tabularr.claim.policy
   - desktop/src/claim.rs
   - src/Config/Deployment/ListenScope.php
-  - src/Config/Deployment/ListenScopeProvisioner.php
-  - src/Config/Deployment/ListenScopeNotice.php
   - src/Core/Lifecycle/DesktopServer.php
   - src/Web/Controllers/SecurityController.php
   - src/Web/Controllers/ApiTokenController.php
@@ -130,10 +128,9 @@ someone else took over a new install.
   it in its output and says that it turned the claim code on.
 - With the switch off, provisioning mints nothing and prints nothing about a code, the closing
   reports and Setup's last page have no code to show, and `ClaimGate` holds nothing whatever the
-  data root holds. A `claim-code.txt` nobody entered, which an earlier build of the unreleased
-  version made, is removed by provisioning, which records `runtime/claim-code-removed.txt`, and
-  the first web worker that takes that file writes one Info row on the Events page through
-  `RetiredClaimCodeEvent`. A claimed install has no file, so nothing changes for it.
+  data root holds. A `claim-code.txt` nobody entered is removed by provisioning while the switch
+  is off, so a variable at 0 before anyone entered the code leaves the install opening like a new
+  one. A claimed install has no file, so nothing changes for it.
 - `App\Web\Setup\NewInstallLanding` sends a page visit of `/` to Setup's Welcome while the install
   has no library and no saved Setup step, which is what a new install is, so the first visitor is
   in Setup whether the claim code is on or off. `/media`, where Exit Setup goes, always opens.
@@ -206,28 +203,10 @@ so they listen on every interface and the setting means nothing there.
   rules when the file's would. `MachineBundleSection::keepSignInADesktopNetworkNeeds()` holds
   the import's half.
 
-The config.json template carries `this_computer`, and a settings file never carries the key
-from another install. `bin/provision.php` decides the value once, when the key is absent,
-through `ListenScopeProvisioner`:
-
-| Install | Written |
-| --- | --- |
-| Fresh, meaning no config.json or a claim still pending | `this_computer` |
-| Upgraded, with network visitors signing in | `network` |
-| Upgraded, with sign-in off or local addresses skipping it | `this_computer`, and a notice |
-| Not a Desktop Server | Nothing |
-
-The notice is `{data root}/runtime/listen-scope-moved.txt`, holding the time of the move. It
-is told three ways, once per move:
-
-- The Desktop window shows a dialog on its next start and marks it told in
-  `listen-scope-moved.told` beside it.
-- `security.listen_moved` is a dismissable health issue while the value stays `this_computer`,
-  keyed to the time of the move.
-- `ListenScopeMoveEvent` writes a Settings Changed row in Events at worker boot. A
-  compare-and-set on `security.listen_move_recorded` lets one worker write it.
-
-Each names Reachable From, on the Settings → Security page, as the way back.
+The config.json template carries `this_computer`, so a new install answers this computer
+alone, and a settings file never carries the key from another install. Provisioning never
+writes the key, so a settings file without it reads the registry default, `this_computer`, and
+only the Security page's Reachable From changes it.
 
 ## Settings
 
@@ -548,7 +527,6 @@ Trusted Proxies relayed does not count, because `security.untrusted_proxy` names
 | `security.loopback_relay` | A visit from loopback that names no visitor asked for a host or port that is not this computer's own since the server started. Dismissable per host. |
 | `security.relayed_visitors` | The app runs under Docker Desktop or on Podman's slirp4netns network, and no password is set |
 | `security.relayed_visitors_local_only` | The app runs under Docker Desktop with a password set, and Network Access is Local Network Only. Dismissable. |
-| `security.listen_moved` | An upgrade moved this Desktop Server to this computer and it still answers only here. Dismissable once per move. |
 
 `NetworkAccessGuard::refusalFor()` records the third through `UntrustedProxySighting`, a file
 under the runtime directory that names the server's launch. A flag on a service would not
@@ -3160,9 +3138,7 @@ on the server cannot change the program folder, another user's files, or Windows
   folder holds, never a file's contents. Removing the service takes back every grant Setup
   recorded. NETWORK_STORAGE.md "The service's own identity" lists them.
 - The account reaches a share as the machine account, as LocalSystem does.
-- A service an update keeps stays on its account. An interactive Setup offers a LocalSystem
-  service the move once and records the answer, and `/SERVICEACCOUNT=NetworkService` moves it
-  without asking.
+- A service an update keeps stays on its account.
 - The in-app updater cannot start an installer from this account, so it hands the verified
   `setup.exe` to the user, as it does for any account that is not an administrator.
 - A local folder named after Setup ran, such as one under a user profile, refuses the

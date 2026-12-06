@@ -70,7 +70,7 @@ final class FinishMediaServerReadsSystemTaskTest extends TestCase
         $result = $task->execute($context, self::createStub(TaskProgressReporter::class));
         self::assertTrue($result->isSuccess());
         self::assertNotNull($result->getValue());
-        self::assertSame('Media-server follow-up read finished for 1 title scope.', $result->getValue()->terminalMessage());
+        self::assertSame('Finished the reads the media servers had left: 1 title.', $result->getValue()->terminalMessage());
         self::assertSame(['read', 'settle'], $order);
         self::assertSame([[7, [31]]], $this->announced);
         $definition = (new TaskRegistry())->get(TaskKeys::of(FinishMediaServerReadsSystemTask::class));
@@ -107,6 +107,6 @@ final class FinishMediaServerReadsSystemTaskTest extends TestCase
         $result = $task->execute(self::createStub(TaskExecutionContext::class), self::createStub(TaskProgressReporter::class));
         self::assertTrue($result->isSuccess());
         self::assertNotNull($result->getValue());
-        self::assertSame('No media-server reads are due.', $result->getValue()->terminalMessage());
+        self::assertSame('No media server has a title left to read.', $result->getValue()->terminalMessage());
     }
 }

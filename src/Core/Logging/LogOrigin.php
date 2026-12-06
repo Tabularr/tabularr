@@ -32,6 +32,7 @@ enum LogOrigin: string
         LogPaths::DATABASE_ERRORS_LOG,
         LogPaths::COMMAND_ERRORS_LOG,
         'background-runner.log',
+        'backup-copy.log',
         'check-downgrade.log',
         'check-port.log',
         'clean-retired-task-files.log',

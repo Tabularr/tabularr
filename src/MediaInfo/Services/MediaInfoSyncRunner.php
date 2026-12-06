@@ -79,7 +79,7 @@ class MediaInfoSyncRunner
 
         $this->logger->debug('MediaInfo sync complete.');
         $this->logger->info(sprintf(
-            'MediaInfo sync complete: processed %s, refreshed %s, skipped %s and failed %s.%s',
+            'Looked at %s: read the MediaInfo of %s, %s needed no new read, and %s failed.%s',
             CountFormatter::withNoun($stats['processed'], 'file', 'files'),
             CountFormatter::format($stats['refreshed']),
             CountFormatter::format($stats['skipped']),

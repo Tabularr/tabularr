@@ -247,8 +247,8 @@ class DatabaseOptimizeSystemTask implements ExecutableTask
         // statistics refresh are steps that are not databases, so the user-facing count
         // excludes both. It is always at least two, so no singular case exists.
         $databases = count($vacuums);
-        $message = 'Database optimization finished: pruned stale rows, vacuumed ' . $databases
-            . ' databases, compacted the search indexes, and refreshed the query planner statistics.';
+        $message = 'Optimize Databases deleted old cached rows, compacted ' . $databases
+            . ' databases and their search indexes, and refreshed the statistics that keep lists fast.';
 
         return Result::successWithObject(new SystemTaskOutcome($message), $message)->withCategory(LogCategory::forClass(self::class));
     }

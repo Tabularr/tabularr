@@ -20,6 +20,11 @@ use App\Web\Query\TagPageSummary;
  * them. `settings-title-tags-selection.js` owns the checking, the count, and the Set Group and
  * Direction menus, and `settings-title-tags-confirms.js` asks before an unlink.
  *
+ * Each action's words sit in `.ttag-bulk-label`, which the stylesheet hides where the bar is too
+ * narrow to hold them on one line, so each action also carries its name as its tooltip and its
+ * accessible name. A connection's bar is `ttag-bulk--links`, because its two more actions need
+ * more width before the words go.
+ *
  * @param TagPageSummary|null $summary the groups and how many tags each holds
  * @param TagSyncConnection|null $linkConnection the connection whose Imported list the bar is on, or null on a list of tags
  */
@@ -31,11 +36,11 @@ $barDot = static fn(?string $color): string => $color === null
     ? '<span class="ttag-group-dot ttag-group-dot--none" aria-hidden="true"></span>'
     : '<span class="ttag-group-dot" style="--ttag-group-color:' . ViewEscape::escape($color) . '" aria-hidden="true"></span>';
 ?>
-<div class="ttag-bulk" data-ttag-bulk>
+<div class="ttag-bulk<?= $barConnection !== null ? ' ttag-bulk--links' : '' ?>" data-ttag-bulk>
     <span class="ttag-bulk-count" data-ttag-bulk-count aria-live="polite"></span>
     <div class="ttag-bulk-menu">
-        <button type="button" class="btn btn--sm" data-ttag-set-group data-ttag-popup="ttag-set-group" aria-haspopup="dialog" aria-expanded="false" aria-controls="ttag-set-group" disabled>
-            <?= Icon::GroupedItems->html() ?> Set Group <i class="fa-solid fa-chevron-down ttag-bulk-caret" aria-hidden="true"></i>
+        <button type="button" class="btn btn--sm" data-ttag-set-group data-ttag-popup="ttag-set-group" aria-haspopup="dialog" aria-expanded="false" aria-controls="ttag-set-group" aria-label="Set Group" data-tooltip="Set Group" disabled>
+            <?= Icon::GroupedItems->html() ?> <span class="ttag-bulk-label">Set Group</span> <i class="fa-solid fa-chevron-down ttag-bulk-caret" aria-hidden="true"></i>
         </button>
         <div id="ttag-set-group" class="menu menu--fixed" role="dialog" aria-labelledby="ttag-set-group-title" hidden>
             <div id="ttag-set-group-title" class="menu-heading" data-ttag-set-group-title>Set Group</div>
@@ -64,21 +69,21 @@ $barDot = static fn(?string $color): string => $color === null
                     hx-include="<?= ViewEscape::escape($barInclude) ?>" hx-target="#ctx-dialog-anchor" hx-swap="innerHTML"><?= Icon::AddItem->html() ?><span class="menu-item-label">New Group&hellip;</span></button>
         </div>
     </div>
-    <button type="button" class="btn btn--sm btn--ghost" data-ttag-appearance disabled
+    <button type="button" class="btn btn--sm btn--ghost" data-ttag-appearance aria-label="Set Appearance&hellip;" data-tooltip="Set Appearance&hellip;" disabled
             hx-get="/partials/tags/appearance" hx-include="<?= ViewEscape::escape($barInclude) ?>"
             hx-target="#ctx-dialog-anchor" hx-swap="innerHTML">
-        <?= Icon::EditItem->html() ?> Set Appearance&hellip;
+        <?= Icon::EditItem->html() ?> <span class="ttag-bulk-label">Set Appearance&hellip;</span>
     </button>
-    <button type="button" class="btn btn--sm btn--ghost" data-ttag-archive disabled
+    <button type="button" class="btn btn--sm btn--ghost" data-ttag-archive aria-label="Archive" data-tooltip="Archive" disabled
             hx-post="/ui/tags/archive-many" hx-vals='{"archived":"1"}'
             hx-include="<?= ViewEscape::escape($barInclude) ?>" hx-target="#ttag-pane" hx-swap="outerHTML">
-        <?= Icon::Archive->html() ?> Archive
+        <?= Icon::Archive->html() ?> <span class="ttag-bulk-label">Archive</span>
     </button>
     <?php if ($barConnection !== null): ?>
         <span class="ttag-bulk-divider" aria-hidden="true"></span>
         <div class="ttag-bulk-menu">
-            <button type="button" class="btn btn--sm btn--ghost" data-ttag-set-direction data-ttag-popup="ttag-set-direction" aria-haspopup="menu" aria-expanded="false" aria-controls="ttag-set-direction" disabled>
-                <?= Icon::TagLinkBothWays->html() ?> Direction <i class="fa-solid fa-chevron-down ttag-bulk-caret" aria-hidden="true"></i>
+            <button type="button" class="btn btn--sm btn--ghost" data-ttag-set-direction data-ttag-popup="ttag-set-direction" aria-haspopup="menu" aria-expanded="false" aria-controls="ttag-set-direction" aria-label="Direction" data-tooltip="Direction" disabled>
+                <?= Icon::TagLinkBothWays->html() ?> <span class="ttag-bulk-label">Direction</span> <i class="fa-solid fa-chevron-down ttag-bulk-caret" aria-hidden="true"></i>
             </button>
             <div id="ttag-set-direction" class="menu menu--fixed menu--wrap ttag-direction-menu" role="menu" aria-labelledby="ttag-set-direction-title" hidden>
                 <div id="ttag-set-direction-title" class="menu-heading" data-ttag-set-direction-title>Set Direction</div>
@@ -89,8 +94,8 @@ $barDot = static fn(?string $color): string => $color === null
                 <?php endforeach; ?>
             </div>
         </div>
-        <button type="button" class="btn btn--sm btn--ghost" data-ttag-unlink-selected data-action="ttag.unlink-selected" data-connection-id="<?= (int) $barConnection->connectionId ?>" disabled>
-            <?= Icon::UnlinkAppTag->html() ?> Unlink&hellip;
+        <button type="button" class="btn btn--sm btn--ghost" data-ttag-unlink-selected data-action="ttag.unlink-selected" data-connection-id="<?= (int) $barConnection->connectionId ?>" aria-label="Unlink&hellip;" data-tooltip="Unlink&hellip;" disabled>
+            <?= Icon::UnlinkAppTag->html() ?> <span class="ttag-bulk-label">Unlink&hellip;</span>
         </button>
     <?php endif; ?>
     <span class="ttag-tool-spacer"></span>

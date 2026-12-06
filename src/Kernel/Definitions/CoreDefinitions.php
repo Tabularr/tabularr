@@ -603,7 +603,6 @@ final class CoreDefinitions
                         self::resolve($container, \App\MetadataProvider\Health\MetadataProviderPassHealthCheck::class),
                         self::resolve($container, \App\Web\Security\AuthenticationDisabledHealthCheck::class),
                         self::resolve($container, \App\Web\Security\RemoteAccessNeedsPasswordHealthCheck::class),
-                        self::resolve($container, \App\Web\Security\ListenScopeMovedHealthCheck::class),
                         self::resolve($container, \App\Web\Setup\SetupWebhookPortHealthCheck::class),
                         self::resolve($container, \App\Web\Security\RelayedVisitorsHealthCheck::class),
                         self::resolve($container, \App\Web\Security\UntrustedProxyHealthCheck::class),

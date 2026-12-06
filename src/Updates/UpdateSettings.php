@@ -118,10 +118,12 @@ final readonly class UpdateSettings
      * The list comes from the app rather than from the feed. The feed's channel list is
      * only knowable after a successful fetch and nothing persists it, so a picker built
      * from it would be empty on a machine that has never checked, or after an outage, which
-     * is when someone goes looking for it. These are the two spellings the app knows: this
-     * build's own channel, {@see AppVersion::channelKey()}, and
-     * {@see AppVersion::STABLE_CHANNEL}, which is what that same method answers once
-     * {@see AppVersion::CHANNEL} is emptied at 1.0. Neither is restated here.
+     * is when someone goes looking for it. It offers this build's own channel,
+     * {@see AppVersion::channelKey()}, and no other, because one channel is published until
+     * 1.0, so a beta build offers no Stable, which would publish nothing and leave the install
+     * hearing of no update. That method answers {@see AppVersion::STABLE_CHANNEL} once
+     * {@see AppVersion::CHANNEL} is emptied at 1.0, so a stable build offers Stable. Neither
+     * is restated here.
      *
      * The empty option stays first and stays the recommended one, for the reason the
      * registry row gives. Its label is the name Automatic alone, and the channel it follows
@@ -137,17 +139,23 @@ final readonly class UpdateSettings
      */
     public function channelChoices(): array
     {
-        $own = AppVersion::channelKey();
+        return self::choicesFor(AppVersion::channelKey(), $this->pin());
+    }
 
+    /**
+     * The options {@see channelChoices()} offers for a build of the channel `$own` with the pin
+     * `$pin`, apart so a test can ask for a beta build's list, which a repository whose version
+     * constants are empty never builds.
+     *
+     * @return list<array{value: string, label: string, description?: string}>
+     */
+    public static function choicesFor(string $own, string $pin): array
+    {
         $choices = [
             ['value' => '', 'label' => 'Automatic', 'description' => sprintf('Follows the %s channel, which this build of Tabularr came from.', ucfirst($own))],
             ['value' => $own, 'label' => ucfirst($own)],
         ];
-        if (AppVersion::STABLE_CHANNEL !== $own) {
-            $choices[] = ['value' => AppVersion::STABLE_CHANNEL, 'label' => ucfirst(AppVersion::STABLE_CHANNEL)];
-        }
 
-        $pin = $this->pin();
         if ($pin !== '' && !in_array($pin, array_column($choices, 'value'), true)) {
             $choices[] = ['value' => $pin, 'label' => ucfirst($pin)];
         }
