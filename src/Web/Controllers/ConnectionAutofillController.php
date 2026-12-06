@@ -101,8 +101,11 @@ final class ConnectionAutofillController
             return Response::json(['ok' => false, 'error' => 'This kind of connection has no sign-in.'], 400);
         }
 
+        // The desktop window asks for no page to come back to, because it opens the sign-in page in
+        // the person's web browser, which holds no Tabularr session, and finishes the sign-in when
+        // the window has the focus again.
         $returnUrl = trim(Cast::toString($body['return_url'] ?? ''));
-        if (!$this->isReturnUrl($returnUrl, Cast::toString($request->getHeader('Origin') ?? ''), Cast::toString($request->getHeader('Host') ?? ''))) {
+        if ($returnUrl !== '' && !$this->isReturnUrl($returnUrl, Cast::toString($request->getHeader('Origin') ?? ''), Cast::toString($request->getHeader('Host') ?? ''))) {
             $this->logger->notice('sign-in start with a return address that is not Tabularr\'s', LogCategory::forClass(self::class));
             return Response::json(['ok' => false, 'error' => 'The sign-in has no page of Tabularr to come back to.'], 400);
         }

@@ -45,7 +45,10 @@ class ClosingRunUpdate
             return;
         }
         $message = $run->errorMessage ?? $run->latestLogLine ?? '';
-        $this->publisher->publishTaskEvent($run->id, TaskProgressEvent::make($run->id, $run->status, $run->percent, $message, null, $run->taskKey))
+        // The run's outcome is gone with its worker, so only a run a person started raises a
+        // desktop notification.
+        $event = TaskProgressEvent::make($run->id, $run->status, $run->percent, $message, null, $run->taskKey, DesktopNotice::extra($run->origin, null));
+        $this->publisher->publishTaskEvent($run->id, $event)
             ->log($this->handler, __METHOD__);
     }
 }

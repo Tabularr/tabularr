@@ -1060,7 +1060,9 @@ Plex's sign-in page sends the browser back only to `/settings/connections/sign-i
 host that names Tabularr, which `ConnectionAutofillController::isReturnUrl()` checks through the
 same `AppHostNames::acceptsOrigin()` the origin check uses, whether or not the request carries an
 `Origin`. When it carries one, the address must also be at that origin. That page carries
-nothing from the sign-in. plex.tv is always verified, as the table under
+nothing from the sign-in. A sign-in from the desktop window names no return page at all, because
+its page opens in the person's web browser, which holds no Tabularr session, so plex.tv sends that
+browser nowhere and no return page needs to answer without sign-in. plex.tv is always verified, as the table under
 "Certificate validation" says.
 
 `ViewSecretScanner` stops the next leak, and `ViewsCarryNoStoredSecretTest` runs it over

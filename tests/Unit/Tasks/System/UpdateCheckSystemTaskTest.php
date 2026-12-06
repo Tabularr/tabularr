@@ -90,6 +90,28 @@ final class UpdateCheckSystemTaskTest extends TestCase
         ]);
     }
 
+    /**
+     * Only a check that finds a new version brings news a person acts on, which raises a desktop
+     * notification for a run nobody started, so the daily check that finds the same version
+     * raises none.
+     */
+    #[DataProvider('releases')]
+    public function testOnlyACheckThatFindsANewVersionBringsNews(string $version, bool $news): void
+    {
+        $rows = [];
+        $calls = [];
+        $events = [];
+        $body = json_encode(['schema' => 1, 'channels' => [AppVersion::channelKey() => [
+            'version' => $version, 'released' => '2026-09-01', 'notes_url' => 'https://host.test/notes',
+        ]]], JSON_THROW_ON_ERROR);
+        $result = $this->task('https://host.test/feed', $body, 200, $rows, $calls)->execute($this->context(), $this->reporter($events));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(TaskOutcome::class, $outcome);
+        self::assertSame($news, $outcome->bringsNews());
+    }
+
     /** @return iterable<string, array{string, int, string, ?FailureCause}> */
     public static function failures(): iterable
     {

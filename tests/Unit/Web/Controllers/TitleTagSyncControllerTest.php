@@ -379,6 +379,24 @@ final class TitleTagSyncControllerTest extends TestCase
         self::assertStringContainsString('ttag-sync-names', $read);
     }
 
+    /**
+     * A connection whose last read failed before any tag was read says so with the reason and
+     * offers to read it again, rather than saying the app has no tags, because the app's tags are
+     * not known.
+     */
+    public function testAConnectionWhoseLastReadFailedOffersToReadAgain(): void
+    {
+        $this->write("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'sc', 'Sonarr C', 'sonarr')");
+        self::assertTrue($this->settings->recordRun(5, 'Sonarr C did not answer.')->isSuccess());
+
+        $dialog = $this->controller->dialog($this->request('GET', '/partials/tags/sync/5', 5))->getBody();
+
+        self::assertStringContainsString('Tabularr could not read the tags of Sonarr C when it last tried. Read Tags Now tries again in the background and imports none of them, whatever the mode.', $dialog);
+        self::assertStringContainsString('Sonarr C did not answer.', $dialog);
+        self::assertStringContainsString('hx-post="/ui/tags/sync/5/read"', $dialog);
+        self::assertStringNotContainsString('Sonarr C has no tags', $dialog);
+    }
+
     public function testTheSummaryFollowsUnsavedSettingsAndShowsARefusalInPlace(): void
     {
         $all = $this->controller->liveSummary($this->post('/partials/tags/sync/2/live', 2, ['scope' => 'all'] + self::FORM))->getBody();

@@ -133,7 +133,7 @@ Tabularr works with Finder as you would expect:
 - Copy rows with Command-C and paste them in Finder with Command-V. Finder's Paste always copies, so to move files, paste with Option-Command-V.
 - Right-click a row for Open With, which lists the apps that open its file, and Show in Finder.
 
-A task that finishes while Tabularr's window is behind another app says so in a notification. The first time Tabularr opens, macOS asks in a notification at the top right of the screen whether Tabularr may send notifications. Point at it, click *Options*, and choose *Allow*, and tasks say when they finish. If none appear, open System Settings, choose Notifications, then Tabularr, and turn on Allow Notifications.
+A task you started that finishes while Tabularr's window is behind another app says so in a notification, and so does *Check for Updates* when it finds a new version, as [Desktop](../../manual/settings/desktop.md#notifications-when-a-task-ends) says. The first time Tabularr opens, macOS asks in a notification at the top right of the screen whether Tabularr may send notifications. Point at it, click *Options*, and choose *Allow*, and those tasks say when they finish. If none appear, open System Settings, choose Notifications, then Tabularr, and turn on Allow Notifications.
 
 ![“Tabularr” Notifications: Notifications may include alerts, sounds, and icon badges, with its Options menu open on Allow and Don't Allow](shot:mac-notification-prompt "The question macOS asks the first time Tabularr opens. Choose Options, then Allow."){.narrow}
 

@@ -367,7 +367,10 @@ Quick Connect beside them.
 
 - `PlexPinSignIn` asks plex.tv for a strong PIN and opens Plex's sign-in page on it, with the
   app's `/settings/connections/sign-in/return` as `forwardUrl`. That page tells the dialog
-  through the `connection-sign-in` broadcast channel and closes. Finish reads the PIN's token
+  through the `connection-sign-in` broadcast channel and closes. The desktop window opens the
+  page in the person's web browser, which holds no Tabularr session, so it sends no return
+  address, plex.tv gets no `forwardUrl` and keeps its own page open after the approval, and the
+  window finishes the sign-in when it has the focus again. Finish reads the PIN's token
   and lists the account's servers from `clients.plex.tv/api/v2/resources`, each with the
   server's own token, its `clientIdentifier`, and its addresses, local first, Docker bridge addresses in `172.16.0.0/12`
   after the other local ones, secure first within each, relays and IPv6 left out. A server

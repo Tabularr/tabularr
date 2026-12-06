@@ -1047,16 +1047,42 @@ final class FileSearchTest extends TestCase
         self::assertContains('The walk waited 1 minute 36 seconds for ' . $scanDir . ' to answer, and went on once it did.', $logger->messagesAt(LogLevel::Notice));
     }
 
-    /** @return array{string, string} The library path and its show folder. */
+    /**
+     * A library path whose listing gives its show folder before its loose file `z.mkv`, which
+     * these tests need because the walk visits entries in the order the filesystem lists them.
+     * NTFS lists by name, tmpfs lists the newest entry first, and ext4 lists by a hash of the
+     * name, so the two are made in each order until the listing puts the show first.
+     *
+     * @return array{string, string} The library path and its show folder.
+     */
     private function libraryWithAShowAndAFile(): array
     {
         $scanDir = $this->tempRoot . '/library';
         $show = $scanDir . '/a-show';
-        mkdir($show, 0777, true);
-        file_put_contents($show . '/Show - S01E01.mkv', 'x');
-        file_put_contents($scanDir . '/z.mkv', 'x');
+        mkdir($scanDir, 0777, true);
+        foreach ([true, false] as $showFirst) {
+            if ($showFirst) {
+                $this->makeShowFolder($show);
+                file_put_contents($scanDir . '/z.mkv', 'x');
+            } else {
+                file_put_contents($scanDir . '/z.mkv', 'x');
+                $this->makeShowFolder($show);
+            }
+            $listed = array_values(array_diff((array) scandir($scanDir, SCANDIR_SORT_NONE), ['.', '..']));
+            if ($listed === ['a-show', 'z.mkv']) {
+                return [$scanDir, $show];
+            }
+            unlink($show . '/Show - S01E01.mkv');
+            rmdir($show);
+            unlink($scanDir . '/z.mkv');
+        }
+        self::markTestSkipped('This filesystem lists the loose file before the show folder in either order of making them.');
+    }
 
-        return [$scanDir, $show];
+    private function makeShowFolder(string $show): void
+    {
+        mkdir($show);
+        file_put_contents($show . '/Show - S01E01.mkv', 'x');
     }
 
     /**

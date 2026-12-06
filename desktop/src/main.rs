@@ -3188,8 +3188,38 @@ fn browser_target(url: &str, port: Option<u16>) -> Result<tauri::Url, String> {
     if link_target(&url, port) == LinkTarget::AppWindow {
         return Err("A page of Tabularr opens in a Tabularr window, not in the browser.".into());
     }
+    if is_this_computer(&url) {
+        return Err("A page of this computer is not opened in the browser.".into());
+    }
 
     Ok(url)
+}
+
+/// Is this URL's host this computer: a loopback or unspecified address, in any spelling the URL
+/// parser reads as one, or `localhost` and the names under it?
+///
+/// A sign-in page is on another computer, and a service on this one, such as a media manager on
+/// 8989, answers the browser with the person's own sessions there, so `open_in_browser` refuses
+/// every address of this computer, which a link the person clicks still opens.
+///
+/// The parser writes every address in its plain form, so `2130706433` and `0x7f.1` arrive here
+/// as `127.0.0.1`, and an IPv6 address arrives in brackets.
+fn is_this_computer(url: &tauri::Url) -> bool {
+    let Some(host) = url.host_str() else {
+        return true;
+    };
+    match host.trim_start_matches('[').trim_end_matches(']').parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(address)) => address.is_loopback() || address.is_unspecified(),
+        Ok(std::net::IpAddr::V6(address)) => {
+            address.is_loopback()
+                || address.is_unspecified()
+                || address.to_ipv4_mapped().is_some_and(|mapped| mapped.is_loopback() || mapped.is_unspecified())
+        }
+        Err(_) => {
+            let name = host.trim_end_matches('.').to_ascii_lowercase();
+            name == "localhost" || name.ends_with(".localhost")
+        }
+    }
 }
 
 /// What Settings then Desktop shows: the stored knobs, plus what this machine and this window
@@ -3944,6 +3974,31 @@ To update it, run this command in Terminal, and then choose Start Server:
         ] {
             assert!(browser_target(refused, port).is_err(), "{refused} must not open in the browser");
         }
+    }
+
+    /// A page of this computer never opens in the browser by the command, whatever its port or
+    /// spelling, because a sign-in page is on another computer and a local service, such as a
+    /// media manager on 8989, answers the browser with the person's own sessions there.
+    #[test]
+    fn no_address_of_this_computer_opens_in_the_browser() {
+        let port = Some(7676);
+        for refused in [
+            "http://127.0.0.1:8989/system/status",
+            "http://127.0.0.2:7676/",
+            "http://localhost:7676/settings",
+            "https://LOCALHOST./",
+            "http://app.localhost/",
+            "http://tauri.localhost:9000/",
+            "http://[::1]:8096/web/",
+            "http://[::ffff:127.0.0.1]:8989/",
+            "http://0.0.0.0:7676/",
+            "http://[::]:7676/",
+            "http://2130706433:8989/",
+            "http://0x7f.1/",
+        ] {
+            assert!(browser_target(refused, port).is_err(), "{refused} must not open in the browser");
+        }
+        assert!(browser_target("https://plex.tv/link", port).is_ok(), "a site on the internet still opens");
     }
 
     /// The predicate both link guards read. It decides two things: whether a navigation is

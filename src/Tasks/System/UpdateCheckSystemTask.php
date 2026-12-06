@@ -98,9 +98,10 @@ class UpdateCheckSystemTask implements ExecutableTask
         $reporter->emit('running', 100, $summary, null, 'info');
 
         // A daily check that finds the same version is not news; one that finds a new
-        // release is.
+        // release is, and raises a desktop notification even when a schedule started it.
+        $available = $status->state === UpdateAvailability::Available;
         return Result::successWithObject(
-            new SystemTaskOutcome($summary, $status->state === UpdateAvailability::Available),
+            new SystemTaskOutcome($summary, $available, news: $available),
             $summary,
             $status->state === UpdateAvailability::Available ? LogLevel::Info : LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));

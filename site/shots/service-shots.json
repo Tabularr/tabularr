@@ -94,7 +94,7 @@
         "name": "mac-disk-image",
         "service": "macOS 27.2.1, set to US English, Finder",
         "shows": "The window of Tabularr's disk image as Finder opens it, with Tabularr on the left and the Applications shortcut on the right",
-        "taken": "2026-12-03",
+        "taken": "2026-12-06",
         "text": "Tabularr\nTabularr\nApplications"
     },
     {
@@ -106,9 +106,9 @@
     },
     {
         "name": "mac-first-page",
-        "service": "macOS 27.2.1, set to US English, Tabularr's Mac app 0.1.0.19413",
+        "service": "macOS 27.2.1, set to US English, Tabularr's Mac app 0.1.0.21692",
         "shows": "Tabularr's window on the first open of a new install, on the Welcome step of Setup",
-        "taken": "2026-12-02",
+        "taken": "2026-12-06",
         "text": "Setup\nTabularr\nWelcome\nConnections\nLibraries\nSecurity\nSafety\nAutomation\nFeatures\nFirst Scan\nSummary\nLet's set up Tabularr\nTheme\nLight\nDark\nAuto\nExit Setup\nStart Setup"
     },
     {

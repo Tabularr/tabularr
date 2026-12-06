@@ -46,6 +46,26 @@ final class PlexPinSignInTest extends TestCase
         self::assertContains('X-Plex-Product: Tabularr', $headers);
     }
 
+    /**
+     * A sign-in from the desktop window names no page to come back to, because its page opens in
+     * the person's web browser, which holds no Tabularr session, so plex.tv gets no forward
+     * address and keeps its own page open after the approval.
+     */
+    public function testStartWithNoReturnPageSendsPlexNoForwardAddress(): void
+    {
+        $fixture = new Fixture(self::createStub(HttpClient::class), [Fixture::response('{"id":42,"code":"abcd1234efgh","expiresIn":1800}', 201)]);
+
+        $result = $this->signIn($fixture)->start(new SignInRequest('plex', '', '', '', 'client-1', 'Tabularr', '0.1.0'));
+
+        self::assertTrue($result->isSuccess());
+        $challenge = $result->getValue();
+        self::assertInstanceOf(SignInChallenge::class, $challenge);
+        self::assertSame(
+            'https://app.plex.tv/auth#?clientID=client-1&code=abcd1234efgh&context%5Bdevice%5D%5Bproduct%5D=Tabularr',
+            $challenge->approveUrl,
+        );
+    }
+
     public function testStartFailsWhenPlexAnswersNoPin(): void
     {
         $fixture = new Fixture(self::createStub(HttpClient::class), [Fixture::response('{"errors":[]}', 429)]);

@@ -557,6 +557,8 @@ describe('Sign In with Plex', () => {
         await flush();
 
         expect(window.open).not.toHaveBeenCalled();
+        // The web browser holds no Tabularr session, so plex.tv is given no page to send it back to.
+        expect(requests[0].body.return_url).toBe('');
         expect(openInBrowser).toHaveBeenCalledWith('https://app.plex.tv/auth#?code=d');
         expect(el('connection-sign-in-status').textContent).toBe('The Plex sign-in page opened in your web browser. Sign in there, then come back to this window, where the sign-in finishes. If it does not, select Continue.');
         expect(el('connection-sign-in-continue').hidden).toBe(false);

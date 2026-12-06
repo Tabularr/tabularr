@@ -96,7 +96,14 @@ final class UploadWebsiteRemoteTest extends TestCase
         self::assertSame(0, $again['code'], implode("\n", $again['lines']));
         self::assertSame(0, $this->remote($mode, 'switch', [$id, '3'])['code']);
         self::assertSame('A', $this->served());
-        self::assertTrue(is_link($this->home . '/domains/example.com/private'), 'The live folder has no link to what the host keeps.');
+        // A switch by renames keeps the host's folder in the uploads folder and links to it from the live folder. A
+        // switch by links keeps it in the website folder, and each upload links to it there.
+        if ($mode === 'rename') {
+            self::assertTrue(is_link($this->home . '/domains/example.com/private'), 'The live folder has no link to what the host keeps.');
+        } else {
+            self::assertTrue(is_dir($this->home . '/domains/example.com/private') && !is_link($this->home . '/domains/example.com/private'), 'The website folder does not hold what the host keeps.');
+            self::assertTrue(is_link($this->home . '/domains/example.com.uploads/' . $id . '/private'), 'The live upload has no link to what the host keeps.');
+        }
     }
 
     /**
