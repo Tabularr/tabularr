@@ -180,6 +180,12 @@ final class KeptShowOrders implements MediaServerShowOrders
     }
 
     #[Override]
+    public function updating(Connection $connection, string $baseUrl): Result
+    {
+        return Result::invalidArgumentFailure('A kept read of a series cannot say whether the server updates.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    #[Override]
     public function refresh(Connection $connection, string $baseUrl, ServerShow $show): Result
     {
         return Result::invalidArgumentFailure('A kept read of a series asks for no refresh.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));

@@ -161,6 +161,13 @@ final class FakeShowOrders implements MediaServerShowOrders
         return $this->refuses ? Result::dependencyFailure('Plex did not answer.') : Result::success();
     }
 
+    /** A fake server cannot say whether it updates, so a wait reads its episodes as before. */
+    #[Override]
+    public function updating(Connection $connection, string $baseUrl): Result
+    {
+        return Result::runtimeFailure('The fake server lists no activities.');
+    }
+
     #[Override]
     public function refresh(Connection $connection, string $baseUrl, ServerShow $show): Result
     {
