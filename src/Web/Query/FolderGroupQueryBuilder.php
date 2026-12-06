@@ -692,7 +692,7 @@ final class FolderGroupQueryBuilder
                 $libraries,
             );
         }
-        $extension = self::extensionTerm($where);
+        $extension = self::extensionTerm($state, $where);
         if ($extension !== null) {
             return new BuiltQuery(
                 'SELECT COUNT(1) FROM (SELECT 1 FROM media_files mf INDEXED BY ' . self::EXTENSION_INDEX
@@ -745,20 +745,30 @@ final class FolderGroupQueryBuilder
             return null;
         }
 
-        return self::extensionTerm($where);
+        return self::extensionTerm($state, $where);
     }
 
     /**
      * A case-blind comparison of `mf.file_extension` with the values the compiled WHERE compares
-     * it with, which the extension index can seek, or null when the WHERE compares no extension.
+     * it with, which the extension index can seek, or null when the view's one rule is not File
+     * Extension or File Type "is", or the WHERE compares no extension.
      *
      * File Type "is" compiles to the case-blind comparison itself. File Extension "is" compiles to
      * an exact one, which the index, built without case, cannot seek, so the term restates it
      * without case on the same placeholders. A file that equals a value exactly equals it without
-     * case, so the term keeps every file the rule keeps and the rule still decides.
+     * case, so the term keeps every file the rule keeps and the rule still decides. The rule is read
+     * before the WHERE, because "is not" compiles to the same comparison inside a `NOT`, whose term
+     * would keep only the files the rule leaves out.
      */
-    private static function extensionTerm(SqlFragment $where): ?SqlFragment
+    private static function extensionTerm(MediaQueryState $state, SqlFragment $where): ?SqlFragment
     {
+        $rules = array_values($state->filterRules);
+        $rule = count($rules) === 1 ? $rules[0] : null;
+        if (!is_array($rule) || ($rule['source'] ?? null) !== 'file' || !in_array($rule['field'] ?? null, ['file_extension', 'file_type'], true)
+            || ($rule['operator'] ?? null) !== 'eq' || array_key_exists('compare_to', $rule) || ($rule['enabled'] ?? true) === false
+        ) {
+            return null;
+        }
         $names = null;
         if (preg_match_all('/mf\.file_extension COLLATE NOCASE IN \(((?::\w+(?:, )?)+)\)/', $where->sql, $matches) === 1) {
             $names = $matches[1][0];
