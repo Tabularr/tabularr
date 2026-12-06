@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Logging\LogText;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\MetadataProvider\EpisodeMap\EpisodeMatchState;
@@ -79,12 +80,12 @@ $entryVals = static fn(int $entryId): string => Json::encodeValue(['service' => 
     <tbody>
     <?php foreach ($compared['rows'] as $row): ?>
         <tr data-fit="<?= ViewEscape::escape($row->filter()->value ?? '') ?>"<?= $row->note() !== '' ? ' class="is-warning"' : '' ?>>
-            <td class="data-table__main eo-name"<?= ValueTitle::attribute(trim($row->number . ' ' . $row->name)) ?>><span class="eo-clip"><span class="eo-number"><?= ViewEscape::escape($row->number) ?></span> <?= ViewEscape::name($row->name) ?></span></td>
+            <td class="data-table__main eo-name"<?= ValueTitle::attribute(trim($row->number . ' ' . LogText::name($row->name))) ?>><span class="eo-clip"><span class="eo-number"><?= ViewEscape::escape($row->number) ?></span> <?= ViewEscape::name($row->name) ?></span></td>
             <?php if ($shown['date']): ?><td class="data-table__muted data-table__end eo-date<?= $row->date === '' ? ' data-table__blank' : '' ?>" data-label="Aired"><?= ViewEscape::escape($row->date) ?></td><?php endif; ?>
             <td class="eo-episode<?= $row->state === EpisodeMatchState::Sure ? '' : ' eo-episode--choice' ?>" data-label="<?= ViewEscape::escape($compared['provider']) ?>">
                 <?php if ($row->state === EpisodeMatchState::Sure): ?>
                     <span class="eo-sure">
-                        <span class="eo-sure-name"><?= ViewEscape::escape($row->orderNumber) ?><?= $row->orderNumber !== '' && $row->orderName !== '' ? ' ' : '' ?><?= $row->orderName !== '' ? ViewEscape::name($row->orderName) : '' ?></span>
+                        <span class="eo-sure-name"><?= ViewEscape::escape($row->orderNumber) ?><?= $row->orderNumber !== '' && $row->orderName !== '' ? "\u{00A0}" : '' ?><?= $row->orderName !== '' ? ViewEscape::name($row->orderName) : '' ?></span>
                         <button type="button" class="btn btn--link" data-action="episode-compare.change" aria-label="<?= ViewEscape::escape('Change what ' . $row->number . ' is') ?>">Change</button>
                     </span>
                     <template>
@@ -93,7 +94,7 @@ $entryVals = static fn(int $entryId): string => Json::encodeValue(['service' => 
                         <select class="control control--sm eo-choice" name="provider_ids[]" aria-label="<?= ViewEscape::escape('What ' . $row->number . ' is') ?>"
                             hx-post="/ui/title/<?= (int) $titleId ?>/episode-match" hx-trigger="change" hx-include="closest .eo-answer" hx-target="#episode-compare-body" hx-swap="innerHTML" hx-vals="<?= ViewEscape::escape($entryVals($row->entryId)) ?>">
                             <?php foreach ($row->options as $option): ?>
-                                <option value="<?= ViewEscape::escape($option['value']) ?>"<?= $option['value'] === $row->chosen ? ' selected' : '' ?>><?= ViewEscape::escape($option['value'] === 'auto' && $row->state !== EpisodeMatchState::Person && $row->orderNumber !== '' ? 'Automatic: ' . trim($row->orderNumber . ' ' . $row->orderName) : $option['label']) ?></option>
+                                <option value="<?= ViewEscape::escape($option['value']) ?>"<?= $option['value'] === $row->chosen ? ' selected' : '' ?>><?= ViewEscape::escape($option['value'] === 'auto' && $row->state !== EpisodeMatchState::Person && $row->orderNumber !== '' ? 'Automatic: ' . trim($row->orderNumber . ' ' . LogText::name($row->orderName)) : $option['label']) ?></option>
                             <?php endforeach; ?>
                         </select>
                         <?php foreach ($row->further as $index => $option): ?>

@@ -661,6 +661,25 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * Each menu of Compare Episodes names an episode by its number and its name, and a name that
+     * reads right to left keeps its own direction, so "4K" at the end of a Hebrew name and "12" at
+     * the end of an Arabic one stay at its end instead of moving to the number or the holder.
+     */
+    public function testEveryEpisodeAMenuOffersKeepsTheDirectionOfItsName(): void
+    {
+        $this->mapped();
+        $this->exec("UPDATE metadataprovider_entries SET name = 'סרטים בעברית 4K' WHERE provider_id = '41'");
+        $this->exec("UPDATE metadataprovider_entries SET name = 'الحلقة الثالثة 12' WHERE provider_id = '43'");
+
+        $compared = $this->review()->compare(1, self::TMDB, 'aired:')->getValue();
+
+        self::assertSame([['value' => '43', 'label' => "S01E03 \u{2068}الحلقة الثالثة 12\u{2069}"]], $compared['free']);
+        self::assertSame("S01E01 \u{2068}סרטים בעברית 4K\u{2069} (S01E01)", $compared['held'][0]['label']);
+        self::assertSame("S01E01 \u{2068}סרטים בעברית 4K\u{2069}", $compared['rows'][0]->options[2]['label'], 'A file\'s own list offers its match the same way.');
+        self::assertSame('S01E02 Salt and Copper (S02E01)', $compared['held'][1]['label'], 'A name that reads left to right needs no marks.');
+    }
+
+    /**
      * Compare Episodes offers Set in Plex for a series whose Plex offers episode orders, and opens
      * it with the order compared where Plex lists that order (F331 item 1). A series no Plex offers
      * orders for has no such button.

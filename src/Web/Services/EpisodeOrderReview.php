@@ -10,6 +10,7 @@ use App\Connections\Registry\ConnectionRepository;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Database\TitleSearch;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -1076,7 +1077,7 @@ class EpisodeOrderReview
         $free = [];
         $held = [];
         foreach ($byId as $id => $member) {
-            $label = trim(self::place($members, $member) . ' ' . $member['name']);
+            $label = self::label($members, $member);
             if (isset($holders[$id])) {
                 $held[] = ['value' => $member['id'], 'label' => $label . ' (' . ListWords::joined($holders[$id]) . ')'];
             } else {
@@ -1145,7 +1146,19 @@ class EpisodeOrderReview
      */
     private static function choice(string $id, EpisodeOrderMembers $members, array $byId): array
     {
-        return ['value' => $id, 'label' => isset($byId[$id]) ? trim(self::place($members, $byId[$id]) . ' ' . $byId[$id]['name']) : EpisodeOrderFit::Missing->label()];
+        return ['value' => $id, 'label' => isset($byId[$id]) ? self::label($members, $byId[$id]) : EpisodeOrderFit::Missing->label()];
+    }
+
+    /**
+     * An episode as a menu offers it: its place in the order and its name. An option holds text, where
+     * no element can isolate the name, so a name that reads right to left is isolated by marks and a
+     * number at its end stays there.
+     *
+     * @param array{season: int, number: int, absolute: int|null, id: string, name: string, date: string|null} $member
+     */
+    private static function label(EpisodeOrderMembers $members, array $member): string
+    {
+        return trim(self::place($members, $member) . ' ' . LogText::name($member['name']));
     }
 
     /** A file's own number, as S02E01. */
