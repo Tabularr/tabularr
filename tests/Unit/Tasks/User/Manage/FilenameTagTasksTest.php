@@ -282,6 +282,13 @@ final class FilenameTagTasksTest extends TestCase
         self::assertIsArray($groupFields['remove_duplicate_release_group_tags']);
         self::assertIsString($groupFields['remove_duplicate_release_group_tags']['description'] ?? null);
         self::assertStringContainsString('If ReleaseGroup1 and ReleaseGroup2 are both listed above and a title carries both tags, the second is removed', $groupFields['remove_duplicate_release_group_tags']['description']);
+        self::assertFalse($definition->getDefaultOptions()['remove_duplicate_streaming_service_tags']);
+        self::assertIsArray($fields['remove_duplicate_streaming_service_tags']);
+        self::assertSame('Remove Duplicate Service Tags', $fields['remove_duplicate_streaming_service_tags']['label'] ?? null);
+        self::assertSame('checkbox', $fields['remove_duplicate_streaming_service_tags']['type'] ?? null);
+        self::assertIsString($fields['remove_duplicate_streaming_service_tags']['description'] ?? null);
+        self::assertStringStartsWith('A title keeps only the first of the listed streaming service tags it carries. If NF and AMZN are both listed above and a title carries both tags, the second is removed', $fields['remove_duplicate_streaming_service_tags']['description']);
+        self::assertArrayNotHasKey('remove_duplicate_streaming_service_tags', $groups->getDefaultOptions());
     }
 
     /** @param array<string, mixed> $options */
@@ -606,7 +613,71 @@ final class FilenameTagTasksTest extends TestCase
         self::assertTrue($result->isSuccess());
         self::assertTrue($result->getValue()->wouldChange);
         self::assertFalse($result->getValue()->changed);
-        $this->assertNormalLog($logger, "Dry run: would remove duplicate release group tag '-beta'.");
+        $this->assertNormalLog($logger, "Dry run: would remove duplicate tag '-beta'.");
+    }
+
+    /**
+     * Add Streaming Service Tags removes the extra service tags through the same deduplication,
+     * keeping the service listed first whatever case the title carries it in, and leaves the
+     * release group tags alone.
+     */
+    public function testDuplicateStreamingServiceTagsAreDeduplicatedToTheFirstListed(): void
+    {
+        $this->taskRunOptions->initialize(['streaming_services' => ['nf', 'amzn'], 'release_groups' => [], 'remove_duplicate_streaming_service_tags' => true]);
+        $this->servarr->method('getTags')->willReturn([
+            ['id' => 1, 'label' => 'AMZN', 'tag' => []],
+            ['id' => 2, 'label' => 'nf', 'tag' => []],
+            ['id' => 3, 'label' => '-alpha', 'tag' => []],
+        ]);
+        $this->servarr->expects($this->never())->method('addTag');
+        $this->servarr->expects($this->once())->method('removeTag')->with('/library/Show/Show.S01E01.mkv', 'amzn')->willReturn(Result::successWithBool(true));
+
+        $logger = new \Tests\Support\Logging\SpyLogger();
+        $result = $this->makeTask(logger: $logger)->processItem(new TaskRunFile('/library/Show/Show.S01E01.mkv'));
+
+        self::assertTrue($result->isSuccess());
+        $this->assertNormalLog($logger, 'Found 2 streaming service tags on title: [nf, amzn]. Keeping "nf", removing: [amzn].');
+        $outcome = $result->getValue();
+        self::assertTrue($outcome->changed);
+        self::assertSame(['amzn'], array_column($outcome->metadataChanges, 'detail'));
+        self::assertSame('Removed 1 duplicate tag in Main', $outcome->report?->summary);
+    }
+
+    /** A dry run of the streaming service task names the duplicate tag it would remove, and removes none. */
+    public function testADryRunOfTheStreamingServiceTaskSaysDuplicateTags(): void
+    {
+        $this->config = self::createStub(Config::class);
+        $this->runOptions = self::createStub(RunOptions::class);
+        $this->config->method('runOptions')->willReturn($this->runOptions);
+        $this->runOptions->method('isDryRun')->willReturn(true);
+        $this->taskRunOptions->initialize(['streaming_services' => ['nf', 'amzn', 'dsnp'], 'release_groups' => [], 'remove_duplicate_streaming_service_tags' => true]);
+        $this->servarr->method('getTags')->willReturn([
+            ['id' => 1, 'label' => 'nf', 'tag' => []],
+            ['id' => 2, 'label' => 'amzn', 'tag' => []],
+            ['id' => 3, 'label' => 'dsnp', 'tag' => []],
+        ]);
+        $this->servarr->expects(self::never())->method('removeTag');
+
+        $logger = new \Tests\Support\Logging\SpyLogger();
+        $result = $this->makeTask(logger: $logger)->processItem(new TaskRunFile('/library/Show/Show.S01E01.mkv'));
+
+        self::assertTrue($result->getValue()->wouldChange);
+        $this->assertNormalLog($logger, "Dry run: would remove duplicate tag 'amzn'.");
+        $this->assertNormalLog($logger, "Dry run: would remove duplicate tag 'dsnp'.");
+        self::assertSame('Would remove 2 duplicate tags in Main', $result->getValue()->report?->summary);
+    }
+
+    /** Remove Duplicate Service Tags starts off, so two listed service tags on a title both stay. */
+    public function testStreamingServiceDuplicateRemovalStartsOff(): void
+    {
+        $this->taskRunOptions->initialize(['streaming_services' => ['nf', 'amzn'], 'release_groups' => []]);
+        $this->servarr->method('getTags')->willReturn([
+            ['id' => 1, 'label' => 'nf', 'tag' => []],
+            ['id' => 2, 'label' => 'amzn', 'tag' => []],
+        ]);
+        $this->servarr->expects(self::never())->method('removeTag');
+
+        self::assertTrue($this->makeTask()->processItem(new TaskRunFile('/library/Show/Show.S01E01.mkv'))->isSuccess());
     }
 
     /** One filename feeds both tasks, and each adds only its own kind of tag. */

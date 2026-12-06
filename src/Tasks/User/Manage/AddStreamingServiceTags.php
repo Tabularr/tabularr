@@ -32,6 +32,7 @@ use App\Tasks\Execution\TaskOptionRequirements;
         'skip_processed'     => false,
         'streaming_services' => self::DEFAULT_TAG_LIST,
         'opt_out_tag'        => self::DEFAULT_OPT_OUT_TAG,
+        self::REMOVE_DUPLICATE_SERVICES => self::DEFAULT_REMOVE_DUPLICATES,
     ],
     optionsSchema: [
         [
@@ -47,6 +48,8 @@ use App\Tasks\Execution\TaskOptionRequirements;
             'label'       => 'Opt-Out Tag',
             'description' => 'A title carrying this tag in Sonarr or Radarr is skipped. Leave blank to tag every title.',
         ],
+        ['key' => self::REMOVE_DUPLICATE_SERVICES, 'type' => 'checkbox', 'label' => 'Remove Duplicate Service Tags',
+            'description' => 'A title keeps only the first of the listed streaming service tags it carries. If NF and AMZN are both listed above and a title carries both tags, the second is removed, so a title is never tagged for two services at once.'],
     ],
     mutatesFiles : false,
     requiredConnections: [ConnectionRole::MediaManager],

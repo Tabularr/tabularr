@@ -27,11 +27,12 @@ The same episode from two streaming services differs in its picture, its audio t
 
 1. It finds the Sonarr or Radarr connection whose root folder holds the file, and reads the title's tags.
 2. A title with the *Opt-Out Tag* is skipped.
-3. It reads the streaming service from the file's name.
-4. A service in *Streaming Services to Tag* becomes its code in lower case. A title that already has another tag from the list keeps that one and gets no second.
-5. It sends the change to Sonarr or Radarr, which creates the tag when it does not exist yet. A dry run sends nothing.
+3. With *Remove Duplicate Service Tags* on, a title with two or more tags from *Streaming Services to Tag* keeps the one listed first and loses the rest.
+4. It reads the streaming service from the file's name.
+5. A service in *Streaming Services to Tag* becomes its code in lower case. A title that already has another tag from the list keeps that one and gets no second.
+6. It sends each change to Sonarr or Radarr, which creates the tag when it does not exist yet. A dry run sends nothing.
 
-The task monitor lists the tags added and kept on each title.
+The task monitor lists the tags added, removed, and kept on each title, and a dry run says how many duplicate tags it would remove.
 
 ### Undo
 
@@ -55,6 +56,10 @@ Only the services you list become tags, so a title is never tagged for a service
 
 The default, `dont-auto-tag`, lets you exclude a title from Sonarr or Radarr itself, by giving it that tag there. Leave it blank to tag every title.
 
+### Remove Duplicate Service Tags
+
+A title that carries the tags of two services can match two release profiles that each prefer a different service, so its downloads keep switching between them. With this option on, a title keeps only the first of the listed streaming service tags it carries, in the order of *Streaming Services to Tag*. If `NF` and `AMZN` are listed in that order and a title carries both tags, `amzn` is removed. The option starts off, because it removes tags, which a person may have set by hand.
+
 ## What it skips
 
 <!-- task:skips ae01d58d -->
@@ -71,7 +76,7 @@ A title whose tags are already right is listed as unchanged, with its tags.
 
 ### A title tagged for one service stays with it
 
-A title with a tag from *Streaming Services to Tag* gets no other service's tag, even when every later episode comes from another service. Remove the old tag in Sonarr or Radarr so the task can tag the new service.
+A title with a tag from *Streaming Services to Tag* gets no other service's tag, even when every later episode comes from another service. Remove the old tag in Sonarr or Radarr so the task can tag the new service. *Remove Duplicate Service Tags* does not do this for you, because it keeps the service listed first, not the newest one.
 
 ## Examples
 
