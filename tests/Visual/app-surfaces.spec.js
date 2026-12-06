@@ -132,9 +132,22 @@ test("media detail panel", async ({page}, testInfo) => {
     // seeded rows rather than rendering its own empty shell.
     await expect(panel).toContainText("Aster Station");
     await expectNoPageOverflow(page);
-    // The tabs take the band's bottom edge with no padding under them, and the poster still
-    // centers on the whole band.
-    await expectCenteredVertically(panel.locator(".media-detail__poster"), panel.locator(".media-detail__band"));
+    // The tabs take the band's bottom edge with no padding under them. From 960 pixels they sit
+    // beside the poster, which centers on the whole band. Below 960 they run under the poster,
+    // which starts at the band's top padding.
+    if (testInfo.project.use.viewport.width >= 960) {
+        await expectCenteredVertically(panel.locator(".media-detail__poster"), panel.locator(".media-detail__band"));
+    } else {
+        const {above, padding, gap} = await panel.evaluate((element) => {
+            const bandElement = element.querySelector(".media-detail__band");
+            const band = bandElement.getBoundingClientRect();
+            const poster = element.querySelector(".media-detail__poster").getBoundingClientRect();
+            const tabs = element.querySelector(".media-detail__tabs").getBoundingClientRect();
+            return {above: poster.top - band.top, padding: parseFloat(getComputedStyle(bandElement).paddingTop), gap: tabs.top - poster.bottom};
+        });
+        expect(above).toBeCloseTo(padding, 0);
+        expect(gap).toBeGreaterThanOrEqual(0);
+    }
 
     await expect(page).toHaveScreenshot("media-detail-panel.png", {fullPage: false});
 });
@@ -142,13 +155,15 @@ test("media detail panel", async ({page}, testInfo) => {
 test("library band", async ({page}, testInfo) => {
     await preparePage(page, MEDIA_URL, themeOf(testInfo));
 
-    // The fixture added nothing in the last 30 days, so the shelf is given one empty poster as
-    // the panel renders it, which is what makes it taller than the band's padding leaves.
+    // The fixture added nothing in the last 30 days, so the shelf is given a strip with one empty
+    // poster as the panel renders it, which is what makes it taller than the band's padding leaves.
     await page.evaluate(() => {
-        const row = document.createElement("div");
-        row.className = "library-stats-shelf__row";
-        row.innerHTML = "<button type=\"button\" class=\"library-stats-shelf__item\"><span class=\"media-panel-poster media-panel-poster--empty\"></span></button>";
-        document.querySelector(".library-stats-shelf")?.append(row);
+        const strip = document.createElement("div");
+        strip.className = "library-stats-shelf__strip";
+        strip.innerHTML = "<div class=\"library-stats-shelf__row\"><button type=\"button\" class=\"library-stats-shelf__item\"><span class=\"media-panel-poster media-panel-poster--empty\"></span></button></div>";
+        document.querySelector(".library-stats-shelf")?.append(strip);
+        // A band with a strip lays out as one, which the panel marks by leaving this class off.
+        document.querySelector(".library-stats-rest")?.classList.remove("library-stats-rest--without-strip");
     });
 
     const header = page.locator(".library-stats-header");
@@ -377,9 +392,12 @@ test("filter builder modal", async ({page}, testInfo) => {
     /** @type {{rowHeight: number, columnWidth: number, comparisonWidth: number}} */
     let trackMetrics = {rowHeight: 0, columnWidth: 0, comparisonWidth: 0};
     await expect.poll(async () => (trackMetrics = await measureTracks()).columnWidth).toBeGreaterThan(0);
-    expect(trackMetrics.rowHeight).toBeLessThanOrEqual(45);
+    // A row is one line from 960 pixels. Below that its value wraps under its field.
+    if (testInfo.project.use.viewport.width >= 960) {
+        expect(trackMetrics.rowHeight).toBeLessThanOrEqual(45);
+    }
     expect(trackMetrics.comparisonWidth).toBeGreaterThan(trackMetrics.columnWidth);
-    await expect(firstRow.locator(".columns-picker-trigger")).toHaveAttribute("title", /Audio Language Count$/);
+    await expect(firstRow.locator(".columns-picker-trigger")).toHaveAttribute("data-tooltip", /Audio Language Count$/);
     await expectContained(modal.locator(".modal-content").first(), page);
     await expectNoPageOverflow(page);
 

@@ -107,7 +107,7 @@ test("subtitle panes keep readable space at the height floor", async ({page}) =>
 test("every modal size keeps its chrome inside the height floor", async ({page}) => {
     await preparePage(page, "/settings/security", "light");
     await page.locator("#api-token-create-open").click();
-    await expectShortDialog(page, page.locator("#api-token-create-modal .modal-size--sm"));
+    await expectShortDialog(page, page.locator("#api-token-create-modal .modal-size--lg"));
     await page.locator("#api-token-create-close").click();
     await preparePage(page, "/settings/triggers", "light");
     await page.locator("#webhook-setup-open").click();
@@ -116,6 +116,13 @@ test("every modal size keeps its chrome inside the height floor", async ({page})
     await preparePage(page, MEDIA_URL, "light");
     await page.evaluate(() => window.mediaUi.openTaskPicker());
     await expectShortDialog(page, page.locator("#task-picker-modal .modal-size--lg"));
+    // Save as Preset, over a task's options, is the small size.
+    await page.locator(".task-picker-tile[data-task-key='180b9ff0']").click();
+    await page.locator("#task-picker-configure [data-action='task-options.new-preset']").click();
+    const savePreset = page.locator("[data-new-preset-dialog] .modal-size--sm");
+    await expectShortDialog(page, savePreset);
+    await savePreset.locator(".modal-close").click();
+    await expect(savePreset).toHaveCount(0);
     await page.evaluate(() => window.mediaUi.closeTaskPicker());
     await page.evaluate(() => window.mediaUi.openFilterBuilder("9004"));
     await expectShortDialog(page, page.locator("#filter-builder-modal .modal-size--builder"));
@@ -160,7 +167,8 @@ test("task filter menu stays visible over the scrolling form", async ({page}) =>
 
 test("directory chooser stays visible when its anchor moves below a short window", async ({page}) => {
     await page.setViewportSize({width: 1920, height: 950});
-    await preparePage(page, "/settings/tools", "light");
+    // The Temp Folder setting, with its chooser, is on the Tasks page.
+    await preparePage(page, "/settings/tasks", "light");
     await page.locator("[data-directory-picker]:visible").first().click();
     const chooser = page.locator("[data-settings-directory-dialog]:visible");
     await expect(chooser.locator("[data-folder-picker]")).toBeVisible();

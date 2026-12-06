@@ -83,7 +83,7 @@ final readonly class MediaServerNoMatchHealthCheck implements HealthCheck
                     : count($affected) . ' media servers matched no files',
                 message    : self::message(array_values($affected)),
                 actionUrl  : '/settings/connections',
-                actionLabel: 'Open connections',
+                actionLabel: 'Open Connections',
                 dismissable: true,
                 fingerprint: implode(',', array_keys($affected)),
             ),

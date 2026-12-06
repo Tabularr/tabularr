@@ -430,6 +430,18 @@ final class SupportExportSanitizer
         }
         $result->finalize();
 
+        // A column the redaction list already wrote holds a value of this class's own making and no
+        // stored secret. It is left out, because a token that already read `redacted-<id>`, as on a
+        // copy made for checking, is a stored secret too, and replacing it in every row would give
+        // two rows of the UNIQUE token column one value and fail the export.
+        $written = array_flip(self::redactedColumns());
+        foreach ($tables as $table => $columns) {
+            $tables[$table] = array_values(array_filter($columns, static fn(string $column): bool => !isset($written[$table . '.' . $column])));
+            if ($tables[$table] === []) {
+                unset($tables[$table]);
+            }
+        }
+
         $transaction = $this->runnerFactory->createTransactionRunner($db, $this->logger);
         $shortest = StoredSecrets::SHORTEST;
 

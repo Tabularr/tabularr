@@ -116,7 +116,7 @@ final class RefusedTriggerHealthCheckTest extends TestCase
             $issue->message,
         );
         self::assertSame('/settings/triggers?edit_trigger=1', $issue->actionUrl);
-        self::assertSame('Edit trigger', $issue->actionLabel);
+        self::assertSame('Edit Trigger', $issue->actionLabel);
         self::assertTrue($issue->dismissable);
         self::assertSame('2026-11-20 23:14:00', $issue->fingerprint);
     }
@@ -231,7 +231,7 @@ final class RefusedTriggerHealthCheckTest extends TestCase
             $issue->message,
         );
         self::assertSame('/settings/triggers', $issue->actionUrl);
-        self::assertSame('Open triggers', $issue->actionLabel);
+        self::assertSame('Open Triggers', $issue->actionLabel);
     }
 
     /** The next accepted call clears the warning, and it takes three new refused calls to come back. */

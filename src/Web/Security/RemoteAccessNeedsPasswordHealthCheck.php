@@ -42,7 +42,7 @@ final readonly class RemoteAccessNeedsPasswordHealthCheck implements HealthCheck
                 message    : 'Devices outside the local network are refused until a password is set, although Network Access is Anywhere. '
                     . 'Set a password, or set Network Access to Local Network Only.',
                 actionUrl  : '/settings/security',
-                actionLabel: 'Open security settings',
+                actionLabel: 'Open Security Settings',
             ),
         ];
     }

@@ -58,7 +58,7 @@ final class OutsideLibraryFilesHealthCheck implements HealthCheck
                 message    : $files . ' recorded in folders that belong to no library, and no scan updates them.'
                     . ' Purge Orphaned Files on ' . SettingsPath::Database->value . ' removes them along with older records of deleted files.',
                 actionUrl  : '/settings/database#maintenance',
-                actionLabel: 'Open Database settings',
+                actionLabel: 'Open Database Settings',
             ),
         ];
     }

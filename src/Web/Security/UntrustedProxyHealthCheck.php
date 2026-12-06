@@ -46,7 +46,7 @@ final readonly class UntrustedProxyHealthCheck implements HealthCheck
                     $peer,
                 ),
                 actionUrl  : '/settings/security#network',
-                actionLabel: 'Open security settings',
+                actionLabel: 'Open Security Settings',
             ),
         ];
     }

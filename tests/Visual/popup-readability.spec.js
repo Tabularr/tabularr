@@ -17,11 +17,11 @@ test("memory process values stay readable after the pointer leaves", async ({pag
     });
     await preparePage(page, "/settings/general", themeOf(testInfo));
     await addNoncedStyle(page, "#mem-widget { visibility: visible !important; }");
-    await page.getByRole("button", {name: "Toggle memory details"}).click();
+    await page.locator("#mem-toggle").click();
     const panel = page.locator("#mem-panel");
     await expect(panel).toContainText("Background runner");
     await page.evaluate((theme) => document.documentElement.setAttribute("data-theme", theme), themeOf(testInfo));
-    const value = panel.locator(".mem-processes tbody td:last-child");
+    const value = panel.locator(".mem-processes tbody tr", {hasText: "Background runner"}).first().locator("td:last-child");
     await expect(value).toContainText(/\d/);
     await page.mouse.move(0, 0);
     const colors = await value.evaluate((cell) => {
@@ -33,7 +33,7 @@ test("memory process values stay readable after the pointer leaves", async ({pag
         return {
             value: getComputedStyle(cell).color,
             primary,
-            widget: getComputedStyle(document.querySelector("#mem-widget")).color,
+            widget: getComputedStyle(document.querySelector("#mem-toggle")).color,
         };
     });
     expect(colors.value).toBe(colors.primary);

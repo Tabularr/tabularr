@@ -14,6 +14,7 @@ use App\Core\Files\ConfiguredMounts;
 use App\Core\Files\DirectoryWriteProbe;
 use App\Core\Files\PathAnswerProbe;
 use App\Core\Files\PathAnswerProbeFactory;
+use App\Core\Files\ServerMemoizedWriteProbe;
 use App\Core\Files\TempPlacement;
 use App\Core\Files\WriteProbeResult;
 use App\Core\Files\WriteProbeStatus;
@@ -97,7 +98,7 @@ final class DirectoryValidator
 
     public function __construct(
         private readonly DatabaseDirectoryPreflight $databaseDirectoryPreflight = new DatabaseDirectoryPreflight(),
-        private readonly DirectoryWriteProbe        $directoryWriteProbe = new DirectoryWriteProbe(),
+        private readonly DirectoryWriteProbe        $directoryWriteProbe = new ServerMemoizedWriteProbe(),
         ?PathAnswerProbe                            $pathAnswerProbe = null,
         ?LaunchLatch                                $launchLatch = null,
         ?ConfiguredMounts                           $configuredMounts = null,
