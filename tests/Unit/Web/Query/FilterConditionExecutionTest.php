@@ -1104,7 +1104,7 @@ final class FilterConditionExecutionTest extends TestCase
         self::assertSame(self::ALL_LIVE, $this->idsFor([$rule('is_not_null', [])]));
 
         $select = \App\MediaTable\Fields\MediaColumnReferenceCatalog::sqlSelectExpressionsForKeys(['file.library_folder']);
-        $cells = $this->runner->fetchAll('SELECT mf.id, ' . implode(', ', $select) . ' FROM media_files mf WHERE mf.deleted_at IS NULL ORDER BY mf.id', [], 'library folder cells', 'Test');
+        $cells = $this->runner->fetchAll('SELECT mf.id, ' . implode(', ', $select) . ' FROM media_files mf WHERE mf.deleted_at IS NULL ORDER BY mf.id LIMIT 100', [], 'library folder cells', 'Test');
         self::assertTrue($cells->isSuccess(), $cells->getMessage());
         self::assertSame(
             ['/Movies', '/Movies/Alien/', '/Movies/Alien/', '/music', '/Movies'],
