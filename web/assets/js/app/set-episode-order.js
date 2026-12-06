@@ -90,6 +90,17 @@ function listPartOf(root, part) {
     return parts(root).find((one) => one.dataset.setOrderSeries === part.dataset.setOrderSeries) ?? null;
 }
 
+/**
+ * Whether the dialog for several chooses one series at a time, which it does until a person turns
+ * on Choose Several: the list has no boxes, Review stands only on a series' page, and it sends that
+ * series alone.
+ *
+ * @param {HTMLElement} root @returns {boolean}
+ */
+function picksOne(root) {
+    return root.dataset.setOrderPick === "one";
+}
+
 /** @param {HTMLElement} root @returns {string} the step the dialog for several is at */
 function stepOf(root) {
     return root.dataset.setOrderStep ?? "choose";
@@ -106,6 +117,11 @@ function showStep(root, step) {
         if (part instanceof HTMLElement) {
             part.hidden = !String(part.dataset.setOrderOn).split(" ").includes(step);
         }
+    }
+    // While the dialog chooses one series at a time, Review stands only on a series' page.
+    const review = root.querySelector("[data-set-order-review]");
+    if (review instanceof HTMLElement && picksOne(root) && step === "choose") {
+        review.hidden = true;
     }
 }
 
@@ -414,6 +430,24 @@ function checkAll(master) {
 }
 
 /**
+ * Turns Choose Several on or off. On, the list shows a box before each series and Review sends the
+ * checked ones. Off, the boxes keep their checks for the next time it is on, and Review sends the
+ * series whose page is open.
+ *
+ * @param {HTMLElement} root @param {boolean} on
+ */
+function pickSeveral(root, on) {
+    root.dataset.setOrderPick = on ? "several" : "one";
+    delete root.dataset.setOrderOne;
+    const box = root.querySelector("[data-set-order-pick-several]");
+    if (box instanceof HTMLInputElement) {
+        box.checked = on;
+    }
+    showStep(root, stepOf(root));
+    sync(root);
+}
+
+/**
  * Draws several series of a list at once from one request, each from its kept read or from Plex.
  * With `keptOnly` the answer holds only the series with a kept read, and Plex is asked nothing.
  * A series the answer leaves out stays as it was, and is marked unanswered when it was to be read.
@@ -564,6 +598,10 @@ function isChosen(part) {
     if (read && "setOrderBlocked" in read.dataset) {
         return false;
     }
+    const root = part.closest("[data-set-order-pick]");
+    if (root instanceof HTMLElement && picksOne(root)) {
+        return part.dataset.setOrderSeries === root.dataset.setOrderOne;
+    }
     return box ? box.checked : read !== null;
 }
 
@@ -606,7 +644,7 @@ function sync(root) {
     const label = String(commit?.dataset.setOrderLabel ?? "");
     if (commit) {
         commit.disabled = series.length === 0 || !("setOrderAllowed" in root.dataset);
-        commit.textContent = several && series.length > 0 ? label + " for " + countText(series.length, "Series", "Series") : label;
+        commit.textContent = several && !picksOne(root) && series.length > 0 ? label + " for " + countText(series.length, "Series", "Series") : label;
     }
     if (dry) {
         dry.disabled = series.length === 0;
@@ -614,7 +652,7 @@ function sync(root) {
     const review = /** @type {HTMLButtonElement|null} */ (root.querySelector("[data-set-order-review]"));
     if (review) {
         review.disabled = series.length === 0;
-        review.textContent = series.length > 0 ? "Review " + countText(series.length, "Series", "Series") : "Review";
+        review.textContent = series.length > 0 && !picksOne(root) ? "Review " + countText(series.length, "Series", "Series") : "Review";
     }
     if (several) {
         showFiltered(root);
@@ -863,19 +901,35 @@ function showLibrary(button) {
 }
 
 /**
- * Opens the episodes of one series in place of the list, under a crumb back to it, in the order its
- * row shows, and keeps the list's scroll for Back.
+ * Opens the page of one series in place of the list, its episodes under a crumb back to it, in the
+ * order its row shows, and keeps the list's scroll for Back.
  *
  * @param {HTMLElement} button
  */
 function openSeries(button) {
     const root = dialog();
     const part = button.closest("[data-set-order-series]");
-    const body = root?.querySelector("[data-set-order-detail-body]");
-    if (!root || !(part instanceof HTMLElement) || !(body instanceof HTMLElement)) {
+    if (!root || !(part instanceof HTMLElement)) {
         return;
     }
     root.dataset.setOrderScroll = String(scroller(root)?.scrollTop ?? 0);
+    openPage(root, part);
+}
+
+/**
+ * Draws the page of the series of a row of the list. While the dialog chooses one series at a time,
+ * that series is the one its Review sends.
+ *
+ * @param {HTMLElement} root @param {HTMLElement} part
+ */
+function openPage(root, part) {
+    const body = root.querySelector("[data-set-order-detail-body]");
+    if (!(body instanceof HTMLElement)) {
+        return;
+    }
+    if (picksOne(root)) {
+        root.dataset.setOrderOne = String(part.dataset.setOrderSeries);
+    }
     const one = document.createElement("div");
     one.dataset.setOrderSeries = String(part.dataset.setOrderSeries);
     one.innerHTML = "<p class=\"so-detail__waiting\" data-set-order-waiting=\"Reading the series from Plex…\"></p>";
@@ -885,19 +939,27 @@ function openSeries(button) {
         crumb.textContent = part.querySelector(".so-name__text")?.textContent?.trim() ?? "";
     }
     showStep(root, "detail");
+    sync(root);
     scrollTo(root, 0);
     void readOne(root, one, answer(part)?.dataset.setOrderOrder || String(part.dataset.setOrderWish ?? ""));
 }
 
 /**
- * Back from the episodes of one series or from step two: the list shows again at the scroll it had,
- * and a series of its page that was taken out of the drawn ones meanwhile is read again.
+ * Back from the page of one series or from step two: the list shows again at the scroll it had, and a
+ * series of its page that was taken out of the drawn ones meanwhile is read again. While the dialog
+ * chooses one series at a time, Back from step two shows that series' page again.
  */
 function back() {
     const root = dialog();
     if (!root) {
         return;
     }
+    const page = picksOne(root) && stepOf(root) === "confirm" ? parts(root).find((part) => part.dataset.setOrderSeries === root.dataset.setOrderOne) : undefined;
+    if (page) {
+        openPage(root, page);
+        return;
+    }
+    delete root.dataset.setOrderOne;
     root.querySelector("[data-set-order-detail-body]")?.replaceChildren();
     showStep(root, "choose");
     scrollTo(root, Number(root.dataset.setOrderScroll) || 0);
@@ -1276,6 +1338,12 @@ registerActions({
     }),
     "set-episode-order.opened": (root) => {
         takeOpening(root);
+        // A dialog drawn again with series checked, as another order for every series draws it, keeps Choose Several on.
+        if (picksOne(root) && parts(root).some((part) => "setOrderChecked" in part.dataset)) {
+            pickSeveral(root, true);
+        } else if (picksOne(root)) {
+            showStep(root, stepOf(root));
+        }
         sync(root);
         void readPage(root);
     },
@@ -1307,6 +1375,12 @@ registerActions({
         }
     },
     "set-episode-order.check-all": checkAll,
+    "set-episode-order.pick-several": (box) => {
+        const root = dialog();
+        if (root && box instanceof HTMLInputElement) {
+            pickSeveral(root, box.checked);
+        }
+    },
     "set-episode-order.filter": filterSeries,
     "set-episode-order.page": turnPage,
     "set-episode-order.read-again": () => void readAgain(),

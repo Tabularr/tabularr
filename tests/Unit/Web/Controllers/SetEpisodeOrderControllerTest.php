@@ -98,9 +98,9 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, guid, created_at, updated_at) VALUES (2, 2, 'plex', '777', 'plex://show/ffff', '" . self::NOW . "', '" . self::NOW . "')");
         $html = $this->dialog(['titles' => '1,2']);
 
-        self::assertStringContainsString('<colgroup><col class="so-series__check"><col class="so-series__name"><col class="so-series__now"><col class="so-series__new"><col class="so-series__episodes"></colgroup>', $html);
+        self::assertStringContainsString('<colgroup><col class="so-series__check"><col class="so-series__name"><col class="so-series__now"><col class="so-series__new"><col class="so-series__episodes"><col class="so-series__review"></colgroup>', $html);
         self::assertMatchesRegularExpression('#<th class="data-table__fit so-check"><input type="checkbox" id="set-episode-order-select-all" aria-label="Check every series the filter shows"[^>]* data-set-order-check-all data-action-change="set-episode-order.check-all"></th>#', $html);
-        self::assertStringContainsString('<th>New Order</th><th>Result</th></tr></thead>', $html);
+        self::assertStringContainsString('<th>New Order</th><th>Result</th><th><span class="sr-only">Review</span></th></tr></thead>', $html);
         self::assertStringNotContainsString('<input type="checkbox" checked', $html, 'Every series starts unchecked.');
         self::assertStringContainsString('<td class="so-name"><span class="so-name__text" title="Zebra" data-title-value><bdi>Zebra</bdi></span></td>', $html);
         self::assertStringContainsString('<select class="control control--sm so-wish" aria-label="Order for every series"', $html);
@@ -297,14 +297,18 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertMatchesRegularExpression('/\.so-library \+ \.so-library::before \{\s*content: ", ";\s*\}/', $css, 'Where the columns do not fit, the libraries read as a list.');
     }
 
-    /** The arrow that opens a row's episodes in place of the list is a bare arrow without a border. */
-    public function testTheArrowThatOpensARowsEpisodesHasNoBorder(): void
+    /**
+     * Review at the end of a row opens the series' page, with the arrow after the word, and the list
+     * hides the boxes, their column, and Look for New Orders while it chooses one series at a time.
+     */
+    public function testReviewAtTheEndOfARowOpensTheSeriesPage(): void
     {
         $read = $this->drawRows('1=order:tvdbDvd', kept: false);
 
-        self::assertMatchesRegularExpression('/<button type="button" class="so-expand" aria-label="Episodes of [^"]*"[^>]*data-action="set-episode-order\.open-series"><i class="fa-solid fa-arrow-right"/', $read);
+        self::assertMatchesRegularExpression('~<td class="so-review">\s*(<\?php[^>]*>\s*)?<button type="button" class="btn btn--sm so-review__btn" data-action="set-episode-order\.open-series" aria-label="Review [^"]*">Review <i class="fa-solid fa-arrow-right"~', $read);
+        self::assertStringNotContainsString('so-expand', $read);
         $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/set-episode-order.css');
-        self::assertMatchesRegularExpression('/\.so-expand \{[^}]*border: 0;[^}]*background: none;/s', $css);
+        self::assertMatchesRegularExpression('/\[data-set-order-pick="one"\] \.so-check,\s*\[data-set-order-pick="one"\] \.so-series__check,\s*\[data-set-order-pick="one"\] \[data-set-order-on-pick="several"\] \{\s*display: none;/', $css);
     }
 
     public function testASeriesInTwoLibrariesSaysWhatThatMeans(): void

@@ -14,7 +14,9 @@ use App\Web\Presenters\ViewEscape;
 /**
  * One series of the dialog for several in step one, where a person chooses its order. Its box
  * starts unchecked, and `app/set-episode-order` checks it again when a person checked the series
- * before. The arrow before the name opens the series' episodes in place of the list.
+ * before. Review at the end of the row opens the series' page, its episodes in place of the list,
+ * and is off with the reason in its tooltip when the series cannot be set to the order chosen, such
+ * as when Plex shows the series in it already.
  *
  * Order Now gives the order's name first, on up to two lines, and Result gives the preview's line,
  * such as "12 not right of 89". A read more than a week old marks the name, and Read Again from
@@ -42,6 +44,13 @@ $orderName = $cut === false ? $newOrder : substr($newOrder, 0, $cut);
 $orderKind = $cut === false ? '' : substr($newOrder, $cut + 1);
 $badges = $preview->problem === '' ? $preview->markBadges() : [];
 $orderLabel = $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New Order';
+// Review opens the series' page only when the series can be set to the order chosen, and says why not otherwise.
+$whyNot = match (true) {
+    $can                               => '',
+    $preview->problem !== ''           => $preview->problem,
+    $preview->plan?->isSame() === true => 'Plex shows this series in this order already.',
+    default                            => 'Choose a new order for this series first.',
+};
 ?>
 <tr<?= $can ? '' : ' class="is-disabled"' ?> data-set-order-read data-set-order-order="<?= ViewEscape::escape($preview->wish()) ?>"
     data-set-order-not-right="<?= (int) ($preview->plan?->notRight() ?? 0) ?>" data-set-order-mixes="<?= (int) $preview->marksCanMove() ?>"<?= $preview->preservesWatchHistory() ? ' data-set-order-preserve' : '' ?><?= $can ? '' : ' data-set-order-blocked' ?><?= $preview->kept ? ' data-set-order-kept' : '' ?>>
@@ -52,9 +61,6 @@ $orderLabel = $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New O
         <td<?= $badges === [] ? '' : ' data-so-label="Watch History"' ?>><?= Badge::parts($badges, small: true) ?></td>
     </template></td>
     <td class="so-name"><div class="so-name__line">
-        <?php if ($preview->plan !== null && !$preview->plan->isSame()): ?>
-            <button type="button" class="so-expand" aria-label="<?= ViewEscape::escape('Episodes of ' . $preview->name) ?>" data-action="set-episode-order.open-series"><?= Icon::Forward->html() ?></button>
-        <?php endif; ?>
         <span class="so-name__text"<?= ValueTitle::attribute($preview->name) ?>><?= ViewEscape::name($preview->name) ?></span>
         <?php if ($stale): ?><?= Badge::html('Out of Date', BadgeTone::Warning, small: true, attributes: ['data-tooltip' => 'Tabularr read this series from Plex more than a week ago.']) ?><?php endif; ?>
     </div></td>
@@ -78,5 +84,9 @@ $orderLabel = $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New O
         <?php elseif ($summary !== null): ?>
             <?= Badge::html($summary['text'], $summary['tone'], small: true) ?>
         <?php endif; ?>
+    </td>
+    <td class="so-review">
+        <?php // Review stays in its place when it is off, with the reason in its tooltip, so the column keeps one width.?>
+        <button type="button" class="btn btn--sm so-review__btn" data-action="set-episode-order.open-series"<?= $can ? ' aria-label="' . ViewEscape::escape('Review ' . $preview->name) . '"' : ' disabled data-tooltip="' . ViewEscape::escape($whyNot) . '"' ?>>Review <?= Icon::Forward->html() ?></button>
     </td>
 </tr>

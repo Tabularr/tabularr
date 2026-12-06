@@ -36,9 +36,12 @@ use App\Web\Presenters\ViewEscape;
  * One series is read from Plex at once, and several fill one after another, so Plex is not asked
  * for everything together. `app/set-episode-order` reads them, counts the checked ones, and starts the task.
  * The dialog for several goes in two steps: a person chooses each series' order, and Review shows
- * only the checked series before Set Order. Each part that belongs to one step carries
- * `data-set-order-on` with the steps it shows in, "choose", "detail" for one series' episodes, and
- * "confirm", and the script shows the parts of the step the dialog is at.
+ * only the series to send before Set Order. It starts for one series at a time, with
+ * `data-set-order-pick` "one" and no boxes, so each row's Review opens that series' page, whose
+ * Review leads to step two for that series alone. Choose Several turns it to "several" and shows the
+ * boxes, for a run of many series. Each part that belongs to one step carries `data-set-order-on`
+ * with the steps it shows in, "choose", "detail" for one series' page, and "confirm", and the script
+ * shows the parts of the step the dialog is at.
  *
  * @var string $mode One of the controller's dialogs.
  * @var EpisodeOrderGroup|null $group The Metadata Matches group it was opened for.
@@ -90,7 +93,7 @@ $commit = match ($mode) {
          data-set-order="<?= ViewEscape::escape($mode) ?>" data-set-order-connection="<?= ViewEscape::escape($connection->id ?? '') ?>"
          data-set-order-group="<?= ViewEscape::escape($group->value ?? '') ?>" data-set-order-titles="<?= ViewEscape::escape($group === null ? implode(',', $titleIds) : '') ?>"
          data-set-order-page-size="<?= (int) $pageSize ?>" data-set-order-read-batch="<?= SettingsRegistry::SET_EPISODE_ORDER_READ_BATCH ?>"
-         <?= $refusal === '' && $connection !== null ? 'data-set-order-allowed' : '' ?> data-on-mount="set-episode-order.opened">
+         <?= $several ? 'data-set-order-pick="one"' : '' ?> <?= $refusal === '' && $connection !== null ? 'data-set-order-allowed' : '' ?> data-on-mount="set-episode-order.opened">
         <?php if ($art !== null): ?>
             <?php
             $artTitleHtml = ModalChrome::title($title, $mode === SetEpisodeOrderController::PIN ? Icon::Pin : Icon::EpisodeOrder, 'set-episode-order-title');
@@ -175,18 +178,18 @@ $commit = match ($mode) {
         <?php if ($several): ?>
             <?php // Back leads on the left in step two and among one series' episodes, and Review and Set Order replace each other as the commit.?>
             <div class="modal-footer modal-footer--split">
-                <button class="btn btn--ghost" type="button" data-action="set-episode-order.back" data-set-order-on="detail confirm" hidden>Back</button>
+                <button class="btn btn--ghost" type="button" data-action="set-episode-order.back" data-set-order-on="detail confirm" hidden><?= Icon::Back->html() ?> Back</button>
                 <div class="modal-footer__actions">
                     <button class="btn btn--ghost" type="button" data-action="modal.remove" data-set-order-on="choose">Cancel</button>
                     <button class="btn btn--ghost" type="button" data-action="set-episode-order.dry-run" data-set-order-dry-run data-set-order-on="confirm" hidden disabled>Dry Run</button>
-                    <button class="btn btn--primary" type="button" data-action="set-episode-order.review" data-set-order-review data-set-order-on="choose detail" disabled>Review</button>
+                    <button class="btn btn--primary" type="button" data-action="set-episode-order.review" data-set-order-review data-set-order-on="choose detail" hidden disabled>Review</button>
                     <button class="btn btn--primary" type="button" data-action="set-episode-order.start" data-set-order-commit data-set-order-label="<?= ViewEscape::escape($commit) ?>" data-set-order-on="confirm" hidden disabled><?= ViewEscape::escape($commit) ?></button>
                 </div>
             </div>
         <?php else: ?>
             <?php // Back shows when Compare Episodes opened the dialog, and leads back to it on the same order.?>
             <div class="modal-footer modal-footer--split">
-                <button class="btn btn--ghost" type="button" data-action="set-episode-order.to-compare" data-set-order-to-compare hidden>Back</button>
+                <button class="btn btn--ghost" type="button" data-action="set-episode-order.to-compare" data-set-order-to-compare hidden><?= Icon::Back->html() ?> Back</button>
                 <div class="modal-footer__actions">
                     <button class="btn btn--ghost" type="button" data-action="modal.remove">Cancel</button>
                     <button class="btn btn--primary" type="button" data-action="set-episode-order.start" data-set-order-commit data-set-order-label="<?= ViewEscape::escape($commit) ?>" disabled><?= ViewEscape::escape($commit) ?></button>

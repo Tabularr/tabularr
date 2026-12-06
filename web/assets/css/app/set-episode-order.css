@@ -51,26 +51,25 @@
     white-space: nowrap;
 }
 
-/* The arrow before a series' name, which opens its episodes, is a bare arrow without a border. */
-.so-expand {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    border: 0;
-    border-radius: var(--radius-md);
-    background: none;
-    color: var(--text-muted);
-    cursor: pointer;
+/* Review at the end of a series' row opens the series' page, with the arrow after the word. */
+.so-review {
+    text-align: end;
+    white-space: nowrap;
 }
 
-.so-expand:hover,
-.so-expand:focus-visible {
-    background: var(--bg-hover);
-    color: var(--accent-text);
+/* Choose Several stands before the filters, on their line. */
+.so-pick {
+    flex: none;
+}
+
+/*
+ * While the dialog chooses one series at a time it has no boxes, so the column they stand in goes,
+ * and Look for New Orders, which works on the checked series, stays on the series' page.
+ */
+[data-set-order-pick="one"] .so-check,
+[data-set-order-pick="one"] .so-series__check,
+[data-set-order-pick="one"] [data-set-order-on-pick="several"] {
+    display: none;
 }
 
 /* Order Now takes up to two lines, so a long order wraps where it was cut before. */
@@ -210,6 +209,10 @@
 
     .so-series__episodes {
         width: 16.5rem;
+    }
+
+    .so-series__review {
+        width: 7rem;
     }
 
     .so-confirm__name {
