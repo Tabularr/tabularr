@@ -55,7 +55,7 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
         </div>
     <?php endif; ?>
     <?php if ($preview->best !== '' && $mode === SetEpisodeOrderController::SET): ?>
-        <?= Callout::html($optionName($preview->best) . ' has every file at its own number, but Plex does not offer it, so it cannot be set. ' . $optionName('Use') . ' in the Episode Matching area of Metadata Matches still has Tabularr follow it. ' . LearnMore::html(HelpSubject::EpisodeOrderNotOffered->topic(), $helpTopics ?? null, 'Why does Plex not offer this order?'), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
+        <?= Callout::html($optionName($preview->best) . ' has every file at the same episode number, but Plex does not offer it, so it cannot be set. ' . $optionName('Set in Tabularr') . ' in the Episode Matching area of Metadata Matches still has Tabularr follow it. ' . LearnMore::html(HelpSubject::EpisodeOrderNotOffered->topic(), $helpTopics ?? null, 'Why does Plex not offer this order?'), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
     <?php endif; ?>
     <?php if ($show !== null): ?>
         <?php // The strip shares the list's columns, so each setting stands over the column it changes: Order Now over Plex Shows Now, and New Order over Plex Will Show.?>
@@ -68,7 +68,7 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
             <div class="so-plan__cell so-plan__now">
                 <span class="so-plan__label">Order Now</span>
                 <span class="so-plan__value"<?= ValueTitle::attribute($show->orderText($show->orderId)) ?>><?= ViewEscape::escape($show->orderNameFirst($show->orderId)) ?></span>
-                <?php if ($show->stoppedOffering()): ?><span class="so-plan__help">Plex stopped offering it</span><?php endif; ?>
+                <?php if ($show->stoppedOffering()): ?><span class="so-plan__help"><?= ViewEscape::escape(OrderPreview::STOPPED) ?></span><?php endif; ?>
             </div>
             <div class="so-plan__cell so-plan__new">
                 <?php if ($mode === SetEpisodeOrderController::SET): ?>
@@ -88,7 +88,7 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
     <?php endif; ?>
     <?php if ($plan !== null): ?>
         <div class="so-sum">
-            <?php foreach ([...$preview->badges(), ...$preview->markBadges()] as $badge): ?><?= Badge::html($badge['text'], $badge['tone'], small: true) ?> <?php endforeach; ?>
+            <?= Badge::parts([...$preview->badges(), ...$preview->markBadges()], small: true) ?>
         </div>
     <?php endif; ?>
     <?php if ($shown && $plan !== null): ?>

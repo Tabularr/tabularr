@@ -167,7 +167,7 @@ final class KeptOrderJson
         $orders = [];
         foreach ($row['orders'] as $order) {
             $order = Cast::toList($order);
-            $orders[] = new ShowOrder(Cast::toString($order[0] ?? ''), Cast::toString($order[1] ?? ''), Cast::toString($order[2] ?? ''), Cast::toBool($order[3] ?? false));
+            $orders[] = ShowOrder::of(Cast::toString($order[0] ?? ''), Cast::toString($order[1] ?? ''), Cast::toString($order[2] ?? ''), Cast::toBool($order[3] ?? false));
         }
 
         return new ServerShow(

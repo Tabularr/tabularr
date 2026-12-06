@@ -227,6 +227,6 @@ final class MatchesOverviewTest extends TestCase
     /** @return Result<array{toDecide: int, notFound: array<string, int>, moved: int, hidden: int, missing: list<array{service: string, label: string, count: int, needed: int, unneeded: array<string, int>, fetchFailed: int}>, titles: int, lacking: int}> */
     private static function titleFigures(int $toDecide = 0): Result
     {
-        return Result::successWithArray(['toDecide' => $toDecide, 'notFound' => [], 'moved' => 0, 'hidden' => 0, 'missing' => [], 'titles' => 100, 'lacking' => $toDecide, 'matched' => []]);
+        return Result::successWithArray(['toDecide' => $toDecide, 'notFound' => [], 'moved' => 0, 'hidden' => 0, 'missing' => [], 'titles' => 100, 'lacking' => $toDecide, 'matched' => [], 'yours' => 0]);
     }
 }

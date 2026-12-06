@@ -111,7 +111,7 @@ Tabularr takes a title from Sonarr or Radarr first, then from NFO files where a 
 
 Sonarr names your files in its own order, and Plex finds an episode by the number in the file's name. When Plex uses another order, such as TMDB's, it shows another episode or none.
 
-Set the order in Plex, because the files are named already. The *Episode Matching* area of {page:ReviewMatches} lists the series whose files do not fit, and {task:79e7bc1a} sets many of them at once. [Plex after TVDB](plex-after-thetvdb.md) explains the choices.
+Set the order in Plex, because the files are named already. The *Episode Matching* area of {page:ReviewMatches} lists the series whose files are not at the same episode numbers in the order Plex uses, and {task:79e7bc1a} sets many of them at once. [Plex after TVDB](plex-after-thetvdb.md) explains the choices.
 
 *Episode Order* in Tabularr does not change Plex. It says how your files are numbered, so that Tabularr asks TMDB and TVDB for the right episodes. An order the series has of its own comes before a library path's: the order Sonarr keeps for it, then an order set for the show itself in Plex, then the episode order its NFO file names, where the path reads NFO files. Sonarr's order comes first, because Sonarr names the files.
 

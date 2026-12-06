@@ -52,7 +52,7 @@ As you change a field, the bottom of the dialog says what saving would change:
 
 - the new title
 - how many episode names would come from another source
-- how your files fit a chosen episode order
+- how many of your files a chosen episode order has at the same episode number
 - how many requests the save sends to the providers
 
 A title in another language isn't stored, so for one title the dialog asks the provider for it, and asks the next provider if the first has no translation. An original title is stored, so it needs no request. For a selection, it says the titles will be known after the save.

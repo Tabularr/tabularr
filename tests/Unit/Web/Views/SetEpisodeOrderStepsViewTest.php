@@ -24,8 +24,9 @@ use Tests\Support\Web\CheckedViewRenderer;
 final class SetEpisodeOrderStepsViewTest extends TestCase
 {
     /**
-     * Step one heads its columns Series, Order Now, New Order, and Result, and the dialog holds the
-     * pane of one series' episodes and the pane of step two beside the list.
+     * Step one heads its columns Series, Order Now, New Order, and Result, with Review's column
+     * named for a screen reader only, and the dialog holds the pane of one series' page and the pane
+     * of step two beside the list.
      */
     public function testTheListHasItsColumnsAndTheTwoOtherPanes(): void
     {
@@ -40,7 +41,7 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
         ]);
 
         preg_match('~<thead>(.*?)</thead>~s', $html, $head);
-        self::assertSame(['Series', 'Order Now', 'New Order', 'Result'], array_values(array_filter(array_map(
+        self::assertSame(['Series', 'Order Now', 'New Order', 'Result', 'Review'], array_values(array_filter(array_map(
             static fn(string $cell): string => trim(strip_tags($cell)),
             preg_split('~</th>~', $head[1] ?? '') ?: [],
         ))));
@@ -52,11 +53,46 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
     }
 
     /**
-     * A row's arrow opens the series' episodes in place of the list, so the row carries no hidden
-     * row of episodes. What step two shows of the series rides along in a template, and the name of
-     * its new order breaks only before its parenthesis.
+     * Review stays in its place but is off for a series Plex shows in the new order already, with
+     * the reason in its tooltip, because there is nothing to review or set.
      */
-    public function testARowOpensItsEpisodesByAnArrowAndCarriesWhatStepTwoShows(): void
+    public function testReviewIsOffForASeriesPlexShowsInTheNewOrderAlready(): void
+    {
+        $series = new ServerShow('900', 'plex://show/5d9c', 'Firefly', 2002, '1', 'TV Shows', 'tmdbProduction', [new ShowOrder('tmdbProduction', 'The Movie Database (Production Seasons)')], '', null, 3);
+        $plan = new EpisodeOrderPlan(7, [$series], 'tmdbProduction', ['900' => [self::episode('2', 'The Train Job', 'The Train Job')]]);
+        $preview = new OrderPreview(7, 'Firefly', $plan->shows, 'tmdbProduction', '', $plan);
+
+        $html = self::render('partials/set-episode-order/row.php', [
+            'preview'    => $preview,
+            'mode'       => SetEpisodeOrderController::SET,
+            'connection' => 'plex_main',
+            'allowed'    => true,
+        ]);
+
+        self::assertStringContainsString('<button type="button" class="btn btn--sm so-review__btn" data-action="set-episode-order.open-series" disabled data-tooltip="Plex shows this series in this order already.">Review', $html);
+    }
+
+    /**
+     * The dialog for several starts by choosing one series at a time, with Review hidden until a
+     * series' page is open, and Choose Several in the toolbar shows the boxes.
+     */
+    public function testTheDialogForSeveralStartsWithOneSeriesAtATime(): void
+    {
+        $html = (string) file_get_contents(dirname(__DIR__, 4) . '/src/Web/Views/partials/set-episode-order/dialog.php');
+        $several = (string) file_get_contents(dirname(__DIR__, 4) . '/src/Web/Views/partials/set-episode-order/several.php');
+
+        self::assertStringContainsString("<?= \$several ? 'data-set-order-pick=\"one\"' : '' ?>", $html);
+        self::assertStringContainsString('data-set-order-review data-set-order-on="choose detail" hidden disabled>Review</button>', $html);
+        self::assertStringContainsString("'Choose Several', small: true, extra: 'so-pick'", $several);
+        self::assertStringContainsString('data-set-order-on-pick="several"', $several);
+    }
+
+    /**
+     * Review at the end of a row opens the series' page in place of the list, so the row carries no
+     * hidden row of episodes. What step two shows of the series rides along in a template, and the
+     * name of its new order breaks only before its parenthesis.
+     */
+    public function testARowOpensItsPageByReviewAndCarriesWhatStepTwoShows(): void
     {
         $series = new ServerShow('900', 'plex://show/5d9c', 'Firefly', 2002, '1', 'TV Shows', '', [new ShowOrder('tmdbProduction', 'The Movie Database (Production Seasons)')], 'tmdbAiring', null, 3);
         $plan = new EpisodeOrderPlan(7, [$series], 'tmdbProduction', ['900' => [self::episode('2', 'The Train Job', 'Bushwhacked')]]);
@@ -69,7 +105,8 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
             'allowed'    => true,
         ]);
 
-        self::assertMatchesRegularExpression('~<button[^>]*class="[^"]*so-expand[^"]*"[^>]*data-action="set-episode-order\.open-series"[^>]*><i class="[^"]*fa-arrow-right~', $html);
+        self::assertStringContainsString('<button type="button" class="btn btn--sm so-review__btn" data-action="set-episode-order.open-series" aria-label="Review Firefly">Review <i class="fa-solid fa-arrow-right"', $html);
+        self::assertStringNotContainsString('so-expand', $html);
         self::assertStringNotContainsString('so-open', $html);
         self::assertStringContainsString('data-so-label="Result"', $html);
         preg_match('~<template data-set-order-confirm>(.*?)</template>~s', $html, $confirm);
@@ -78,8 +115,8 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
     }
 
     /**
-     * An order Plex no longer offers keeps the one name the New Order menu gives it in Order Now,
-     * and a note under it says that Plex stopped offering it.
+     * An order Plex no longer offers keeps its name in Order Now, with a note under it that says
+     * Plex stopped offering it, and the New Order menu says the same of it after its name.
      */
     public function testOrderNowNamesAnOrderPlexStoppedOfferingAsTheMenuDoesAndSaysSo(): void
     {
@@ -95,15 +132,17 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
 
         preg_match('~<td class="so-now"[^>]*>(.*?)</td>~s', $html, $now);
         self::assertSame('TheTVDB (Aired) Plex stopped offering it', trim((string) preg_replace('~\s+~', ' ', strip_tags($now[1] ?? ''))));
-        self::assertStringContainsString('<option value="order:tvdbAiring">TheTVDB (Aired)</option>', $html);
+        self::assertStringContainsString('<option value="order:tvdbAiring">TheTVDB (Aired), Plex stopped offering it</option>', $html);
         self::assertStringNotContainsString('Deprecated', $html);
     }
 
     /**
-     * The reason a series cannot be set stands in its Result cell cut to two lines, with the whole
-     * reason on hover, so a long reason never grows its row past the others in the list.
+     * The reason a series cannot be set is a sentence, so it stands in its Result cell as muted text,
+     * as Order Now's note does, and not in a chip, which holds a name or a count. It wraps inside the
+     * cell, cut to two lines with the whole reason on hover, so a long reason never grows its row
+     * past the others in the list.
      */
-    public function testALongReasonIsCutToTwoLinesWithTheWholeReasonOnHover(): void
+    public function testAReasonIsMutedTextCutToTwoLinesWithTheWholeReasonOnHover(): void
     {
         $series = new ServerShow('900', 'plex://show/5d9c', 'Firefly', 2002, '1', 'TV Shows', '', [new ShowOrder('tmdbAiring', 'The Movie Database (Aired)', 'aired')], 'tmdbAiring', null, 3);
         $reason = 'Plex holds it as the same show as Serenity (2005) in another library, which is set to another order.';
@@ -117,7 +156,10 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
         ]);
 
         preg_match('~<td class="so-episodes"[^>]*>(.*?)</td>~s', $html, $result);
-        self::assertMatchesRegularExpression('~<span class="badge[^"]*" title="Plex holds it as the same show as Serenity \(2005\) in another library, which is set to another order" data-title-value><span class="so-result__text">Plex holds it~', $result[1] ?? '');
+        self::assertMatchesRegularExpression('~^\s*<span class="so-result__note" title="Plex holds it as the same show as Serenity \(2005\) in another library, which is set to another order\." data-title-value>Plex holds it as the same show as Serenity \(2005\) in another library, which is set to another order\.</span>\s*$~', $result[1] ?? '');
+        self::assertStringNotContainsString('badge', $result[1] ?? '');
+        $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/set-episode-order.css');
+        self::assertMatchesRegularExpression('~\.so-result__note \{[^}]*color: var\(--text-muted\);[^}]*white-space: normal;[^}]*-webkit-line-clamp: 2;~', $css);
     }
 
     /**

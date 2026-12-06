@@ -11,6 +11,7 @@ use App\Web\Presenters\Badge;
 use App\Web\Presenters\EpisodeCompareRow;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\InlineStatus;
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
@@ -25,10 +26,11 @@ use App\Web\Presenters\ViewEscape;
  * each stay on one line that ends in an ellipsis, with the whole text in the cell's tooltip,
  * because a person needs to see that a file has proofs, and reads them only when they ask.
  *
- * @var int $titleId
- * Set in Plex opens Set Episode Order in Plex for the series, in the order compared where Plex
- * lists it, and shows only where a media server offers episode orders for the series.
+ * Set in Tabularr and Set in Plex stand in the dialog's footer, which a body drawn again for
+ * another order replaces out of band, so its buttons always act on the order shown.
  *
+ * @var int $titleId
+ * @var bool $bodyOnly Whether the body is drawn again inside the open dialog.
  * @var array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, rows: list<EpisodeCompareRow>, free: list<array{value: string, label: string}>, held: list<array{value: string, label: string}>, answered: bool, setInPlex: bool, wish: string} $compared
  */
 
@@ -60,10 +62,6 @@ $entryVals = static fn(int $entryId): string => Json::encodeValue(['service' => 
         <?php endforeach; ?>
     </div>
     <div class="list-toolbar__end">
-        <?php if ($compared['setInPlex']): ?>
-            <button type="button" class="btn btn--sm" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="<?= (int) $titleId ?>" data-set-order-wish="<?= ViewEscape::escape($compared['wish']) ?>"
-                    data-tooltip="Opens Set Episode Order in Plex for this series, with the compared order chosen if Plex has it."><?= Icon::EpisodeOrder->html() ?> Set in Plex…</button>
-        <?php endif; ?>
         <a class="btn btn--sm" href="/ui/title/<?= (int) $titleId ?>/episode-compare.csv?<?= ViewEscape::escape($query) ?>" download="episodes-<?= (int) $titleId ?>.csv" data-action="episode-compare.export"><?= Icon::Export->html() ?> Export Table as CSV</a>
     </div>
 </div>
@@ -86,7 +84,7 @@ $entryVals = static fn(int $entryId): string => Json::encodeValue(['service' => 
             <td class="eo-episode<?= $row->state === EpisodeMatchState::Sure ? '' : ' eo-episode--choice' ?>" data-label="<?= ViewEscape::escape($compared['provider']) ?>">
                 <?php if ($row->state === EpisodeMatchState::Sure): ?>
                     <span class="eo-sure">
-                        <?= ViewEscape::escape(trim($row->orderNumber . ' ' . $row->orderName)) ?>
+                        <span class="eo-sure-name"><?= ViewEscape::escape($row->orderNumber) ?><?= $row->orderNumber !== '' && $row->orderName !== '' ? ' ' : '' ?><?= $row->orderName !== '' ? ViewEscape::name($row->orderName) : '' ?></span>
                         <button type="button" class="btn btn--link" data-action="episode-compare.change" aria-label="<?= ViewEscape::escape('Change what ' . $row->number . ' is') ?>">Change</button>
                     </span>
                     <template>
@@ -120,7 +118,7 @@ $entryVals = static fn(int $entryId): string => Json::encodeValue(['service' => 
                 <?php endif; ?>
             </td>
             <?php if ($shown['orderDate']): ?><td class="data-table__muted eo-date<?= $row->orderDate === '' ? ' data-table__blank' : '' ?>" data-label="Aired"><?= ViewEscape::escape($row->orderDate) ?></td><?php endif; ?>
-            <td class="data-table__end"><?= Badge::html($row->stateLabel(), $row->stateTone(), small: true) ?><?php if ($row->note() !== ''): ?> <span class="eo-note"><?= ViewEscape::escape($row->note()) ?></span><?php endif; ?></td>
+            <td class="data-table__end"><span class="parts eo-state"><?= LineParts::htmlOf([Badge::html($row->stateLabel(), $row->stateTone(), small: true), $row->note() === '' ? '' : '<span class="eo-note">' . ViewEscape::escape($row->note()) . '</span>']) ?></span></td>
             <?php if ($shown['proofs']): ?><td class="data-table__muted eo-proofs<?= $row->proofs === [] ? ' data-table__blank' : '' ?>" data-label="Proofs"<?php if ($row->proofs !== []): ?><?= ValueTitle::attribute(implode(', ', $row->proofs)) ?><?php endif; ?>><span class="eo-clip"><?= ViewEscape::escape(implode(', ', $row->proofs)) ?></span></td><?php endif; ?>
         </tr>
     <?php endforeach; ?>
@@ -146,3 +144,7 @@ $entryVals = static fn(int $entryId): string => Json::encodeValue(['service' => 
         <button type="button" class="btn btn--link" hx-post="/ui/title/<?= (int) $titleId ?>/episode-match/clear" hx-vals="<?= ViewEscape::escape($vals) ?>" hx-target="#episode-compare-body" hx-swap="innerHTML">Clear My Choices</button>
     <?php endif; ?>
 </p>
+<?php if ($bodyOnly ?? false): ?>
+    <?php $footerOob = true; ?>
+    <?php require __DIR__ . '/episode-compare-footer.php'; ?>
+<?php endif; ?>

@@ -24,6 +24,7 @@ final readonly class ConfirmedMatchDifferences
      * @param string $unread The line shown in place of the table when the record could not be compared, or ''.
      * @param string $record The confirmed record's name with its year, such as "Severance (2022)", which heads the box that says the match was confirmed, or '' when the record could not be read.
      * @param string $posterPath The record's poster on the provider's image host, or '' when it has none or the provider serves no posters.
+     * @param array<string, int> $sources How many of the title's details each source gave in its last merge, the most first.
      */
     public function __construct(
         public string $service,
@@ -32,7 +33,14 @@ final readonly class ConfirmedMatchDifferences
         public string $unread = '',
         public string $record = '',
         public string $posterPath = '',
+        public array $sources = [],
     ) {}
+
+    /** The heading of the column of what Tabularr knows of the title, which names where it came from. */
+    public function inTabularr(): InTabularrHeading
+    {
+        return InTabularrHeading::of($this->sources);
+    }
 
     /** Whether the record was read, so its name and its poster head the box that says it was confirmed. */
     public function headsBox(): bool

@@ -359,11 +359,11 @@ $siteButton = static function (string $label, Icon $icon, string $url, bool $fol
         echo $side === CompareSide::Tvdb
             ? 'Tabularr keeps the other TMDB orders only of a series whose files fit no order, so an order it never read may already split a series as TVDB does.'
             : 'Tabularr reads only the aired order of TVDB, so it cannot tell whether TVDB\'s DVD, absolute, or alternate order splits these series as TMDB does.';
-        echo ' ' . ViewEscape::escape('The series in which the most seasons differ come first, counted between TVDB Aired and TMDB Order That Fits Best, whatever pair the two Compare dropdowns show, and series that tie are listed by name.');
+        echo ' ' . ViewEscape::escape('The series in which the most seasons differ come first, counted between TVDB Aired and Closest TMDB Order, whatever pair the two Compare dropdowns show, and series that tie are listed by name.');
         // The view lists a series by the TMDB order Tabularr uses, so a series whose order that
         // fits best agrees with TheTVDB counts no season and needs a word on why it is listed.
         if (array_filter($review['seasons'], static fn(CompareSeasonsRow $series): bool => $series->differingSeasons() === 0) !== []) {
-            echo ' ' . ViewEscape::escape('A series whose seasons differ from TVDB Aired only in the TMDB order Tabularr uses, and not in TMDB Order That Fits Best, comes last, and the badge above its table names that order.');
+            echo ' ' . ViewEscape::escape('A series whose seasons differ from TVDB Aired only in the TMDB order Tabularr uses, and not in Closest TMDB Order, comes last, and the badge above its table names that order.');
         }
     }
     ?></p>

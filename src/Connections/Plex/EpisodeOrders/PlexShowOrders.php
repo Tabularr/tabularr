@@ -175,6 +175,14 @@ final class PlexShowOrders implements MediaServerShowOrders
     }
 
     #[Override]
+    public function updating(Connection $connection, string $baseUrl): Result
+    {
+        $updating = $this->plex->isUpdatingMetadata($baseUrl, $connection->apiKey);
+
+        return $updating->isFailure() ? self::translate($updating) : $updating;
+    }
+
+    #[Override]
     public function refresh(Connection $connection, string $baseUrl, ServerShow $show): Result
     {
         $asked = $this->plex->putRefresh($baseUrl, $connection->apiKey, $show->remoteId);

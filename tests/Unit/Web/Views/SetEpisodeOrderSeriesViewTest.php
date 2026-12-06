@@ -37,7 +37,7 @@ final class SetEpisodeOrderSeriesViewTest extends TestCase
         $text = trim((string) preg_replace('~\s+~u', ' ', str_replace("\u{00A0}", ' ', html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5))));
 
         self::assertStringContainsString(
-            'TMDB DVD Order has every file at its own number, but Plex does not offer it, so it cannot be set. Use in the Episode Matching area of Metadata Matches still has Tabularr follow it.',
+            'TMDB DVD Order has every file at the same episode number, but Plex does not offer it, so it cannot be set. Set in Tabularr in the Episode Matching area of Metadata Matches still has Tabularr follow it.',
             $text,
         );
         self::assertStringNotContainsString('Episode Orders', $text);

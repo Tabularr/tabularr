@@ -49,11 +49,14 @@ use App\MetadataProvider\Models\EpisodeOrderSource;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\Models\MetadataProviderLocale;
 use App\MetadataProvider\Models\MetadataProviderTitle;
+use App\MetadataProvider\Models\PersonOrderChoice;
+use App\MetadataProvider\Repositories\MetadataProviderTitleChoiceRepository;
 use App\MetadataProvider\Support\MetadataProviderTitlePage;
 use App\Web\Presenters\EpisodeCompareRow;
 use App\Web\Presenters\EpisodeOrderFailureText;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderLine;
+use App\Web\Presenters\EpisodeOrderListedNow;
 use App\Web\Presenters\EpisodeOrderPanel;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeServerShows;
@@ -86,6 +89,7 @@ class EpisodeOrderReview
         private readonly WrongEpisodeReview $wrong,
         private readonly EpisodeRenameRepository $renames,
         private readonly PlexmatchReaders $plexmatchReaders,
+        private readonly MetadataProviderTitleChoiceRepository $titleChoices,
     ) {}
 
     /** Whether the view has a provider whose orders it can show. */
@@ -108,11 +112,13 @@ class EpisodeOrderReview
     }
 
     /**
-     * How many series each group holds, the groups in their order.
+     * How many series each group holds, the groups in their order. Without what was set, Set in
+     * Tabularr and Set in Plex are left out, because nothing waits in them, so the top bar, which
+     * reads only what waits, runs neither of their counts.
      *
      * @return Result<array<string, int>> Keyed by group.
      */
-    public function counts(?EpisodeOrderGroupSnapshot $snapshot = null): Result
+    public function counts(?EpisodeOrderGroupSnapshot $snapshot = null, bool $whatWasSet = true): Result
     {
         $taken = $this->snapshotOr($snapshot);
         if ($taken->isFailure()) {
@@ -125,13 +131,23 @@ class EpisodeOrderReview
         }
         $counts = [];
         foreach (EpisodeOrderGroup::cases() as $group) {
-            $counts[$group->value] = $read->getValue()[$group->value] ?? 0;
+            if ($whatWasSet || !$group->listsWhatWasSet()) {
+                $counts[$group->value] = $read->getValue()[$group->value] ?? 0;
+            }
+        }
+        if (!$whatWasSet) {
+            return Result::successWithArray($counts, 'Episode order groups that can wait counted.', LogLevel::Debug);
         }
         $changed = $this->changes->count();
         if ($changed->isFailure()) {
             return $changed;
         }
         $counts[EpisodeOrderGroup::Changed->value] = $changed->getValue();
+        $chosen = $this->titleChoices->chosenOrdersCount($this->service(ExternalIdScheme::Tmdb));
+        if ($chosen->isFailure()) {
+            return $chosen;
+        }
+        $counts[EpisodeOrderGroup::Chosen->value] = $chosen->getValue();
 
         return Result::successWithArray($counts, 'Episode order groups counted.', LogLevel::Debug);
     }
@@ -201,6 +217,9 @@ class EpisodeOrderReview
     {
         if ($group === EpisodeOrderGroup::Changed) {
             return $this->changes->count($search);
+        }
+        if ($group === EpisodeOrderGroup::Chosen) {
+            return $this->titleChoices->chosenOrdersCount($this->service(ExternalIdScheme::Tmdb), $search);
         }
         $snapshot = $this->review->snapshot();
 
@@ -309,12 +328,58 @@ class EpisodeOrderReview
     }
 
     /**
+     * One page of the series whose TMDB episode order a person set in Tabularr, the newest first,
+     * which Set in Tabularr lists. A negative limit reads them all. A search keeps the series whose
+     * name, year, or folder holds its text.
+     *
+     * @return Result<list<PersonOrderChoice>>
+     */
+    public function chosen(int $limit, int $offset, ?TitleSearch $search = null): Result
+    {
+        return $this->titleChoices->chosenOrdersPage($this->service(ExternalIdScheme::Tmdb), $limit, $offset, $search);
+    }
+
+    /**
+     * The sentence that names the views of Episode Matching these series are listed under now,
+     * which the toast of a finished Set Episode Order in Plex adds, '' when none is listed.
+     *
+     * @param list<int> $titleIds
+     * @return Result<string>
+     */
+    public function listedNow(array $titleIds): Result
+    {
+        $snapshot = $this->review->snapshot();
+        if ($snapshot->isFailure()) {
+            return $snapshot;
+        }
+        $groups = $this->review->groupsOf($snapshot->getValue(), $titleIds);
+        if ($groups->isFailure()) {
+            return $groups;
+        }
+        $changed = $this->titleIds(EpisodeOrderGroup::Changed);
+        if ($changed->isFailure()) {
+            return $changed;
+        }
+        $byTitle = [];
+        foreach ($titleIds as $titleId) {
+            $byTitle[$titleId] = EpisodeOrderGroup::tryFrom($groups->getValue()[$titleId] ?? '');
+        }
+
+        return Result::successWithString(EpisodeOrderListedNow::sentence($byTitle, array_values(array_intersect($titleIds, $changed->getValue()))), '', LogLevel::Debug);
+    }
+
+    /**
      * The series of a group, by title.
      *
      * @return Result<list<int>>
      */
     public function titleIds(EpisodeOrderGroup $group): Result
     {
+        if ($group === EpisodeOrderGroup::Chosen) {
+            $chosen = $this->chosen(-1, 0);
+
+            return $chosen->isFailure() ? $chosen : Result::successWithArray(array_map(static fn(PersonOrderChoice $choice): int => $choice->titleId, $chosen->getValue()), '', LogLevel::Debug);
+        }
         if ($group === EpisodeOrderGroup::Changed) {
             $changes = $this->changes->page(-1, 0);
 
@@ -397,7 +462,10 @@ class EpisodeOrderReview
         );
         usort($counted, StoredEpisodeOrder::byFit(...));
         $lines = [];
+        // Compare Episodes says when Plex shows the series in the order compared already.
+        $plexNow = $this->plexNow($row);
         foreach ($this->lines($row, $counted, $seasons->getValue()[$titleId]['listed'] ?? []) as $line) {
+            $line = $line->withInPlexNow($plexNow($line));
             // An order the app stores as the series' own episodes rather than as a list of places.
             if ($counted === [] || $line->service !== $tmdb) {
                 $own = $this->ownEpisodes($titleId, $line->service);

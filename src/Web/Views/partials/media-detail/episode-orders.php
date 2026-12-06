@@ -12,13 +12,16 @@ use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\FirstSourceUndo;
 use App\Web\Presenters\InlineStatus;
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\ReviewMatchesQuery;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ViewEscape;
 
 /**
- * Every order of a series with how its files fit, on the Order tab, and what a media server shows
- * wrong of it. Use has the app follow an order and draws the block again.
+ * Every order of a series with how many of its files each has at the same episode number, on the
+ * Order tab, and what a media server shows wrong of it. Set in Tabularr has the app follow an
+ * order and draws the block again. The two long headings may wrap, so the table keeps to its
+ * column beside the provider choices.
  *
  * The tab is one fixed-height pane, so the orders get as much of it as they can: Set in Plex…
  * and Fetch Other TMDB Orders stand side by side beside the title, the legend shares that row
@@ -84,7 +87,7 @@ $actions = static function () use ($hasOffers, $canFetch, $titleId): void {
     <?php endif; ?>
     <?php if ($lines !== []): ?>
         <div class="eo-head">
-            <h3 class="eo-title">How Your <?= ViewEscape::escape(CountFormatter::withNoun($total, 'Episode Fits', 'Episodes Fit')) ?> Each Order</h3>
+            <h3 class="eo-title"><?= ViewEscape::escape('Your ' . CountFormatter::withNoun($total, 'Episode', 'Episodes') . ' in Each Order') ?></h3>
             <?php $actions(); ?>
             <p class="eo-legend">
                 <?php foreach (EpisodeOrderFit::cases() as $fit): ?>
@@ -100,12 +103,12 @@ $actions = static function () use ($hasOffers, $canFetch, $titleId): void {
             <?= FirstSourceUndo::html($titleId, $undo ?? null) ?>
         <?php endif; ?>
         <table class="data-table data-table--sm eo-orders">
-            <thead><tr><th>Order</th><th>Your Episodes</th><th>What Does Not Fit</th><?php if ($hasOffers): ?><th>Plex Offers It</th><?php endif; ?><th class="eo-action"></th><th class="eo-action"></th></tr></thead>
+            <thead><tr><th>Order</th><th>Your Episodes</th><th class="data-table__wrap">Not at the Same Episode Number</th><?php if ($hasOffers): ?><th class="data-table__wrap">Plex Offers It</th><?php endif; ?><th class="eo-action"></th><th class="eo-action"></th></tr></thead>
             <tbody>
             <?php foreach ($lines as $line): ?>
                 <?php $vals = Json::encodeValue(['from' => 'tab', 'service' => $line->service, 'order' => $line->value]) ?? '{}'; ?>
                 <tr>
-                    <td><?= ViewEscape::name($line->name()) ?><?php if ($marksBest($line)): ?> <?= Badge::html('Best ' . $line->provider . ' fit', BadgeTone::Success, small: true) ?><?php endif; ?></td>
+                    <td><span class="parts"><?= LineParts::htmlOf([ViewEscape::name($line->name()), $marksBest($line) ? Badge::html('Closest', BadgeTone::Success, small: true, attributes: ['data-tooltip' => 'The ' . $line->provider . ' order with the most files at the same episode number']) : '']) ?></span></td>
                     <td>
                         <div class="eo-fit">
                             <strong><?= ViewEscape::escape($line->sentence()) ?></strong>
@@ -135,7 +138,7 @@ $actions = static function () use ($hasOffers, $canFetch, $titleId): void {
                             <button type="button" class="btn btn--sm" disabled>In Use</button>
                         <?php else: ?>
                             <button type="button" class="btn btn--sm" hx-post="/ui/title/<?= (int) $titleId ?>/episode-orders/use" hx-vals="<?= ViewEscape::escape($vals) ?>"
-                                    hx-target="closest .eo-block" hx-swap="outerHTML">Use</button>
+                                    hx-target="closest .eo-block" hx-swap="outerHTML">Set in Tabularr</button>
                         <?php endif; ?>
                     </td>
                 </tr>

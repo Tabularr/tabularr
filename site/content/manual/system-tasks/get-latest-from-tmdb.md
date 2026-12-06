@@ -97,7 +97,7 @@ An episode group is numbered the way Plex numbers it: its lists become seasons 1
 
 When TMDB does not offer that order for a series, its aired order is fetched instead, and the media panel says so. An episode the order numbers differently still gives your file its name, date, and image. [How episodes are matched](get-latest-from-tvdb.md#how-episodes-are-matched) covers that. For a file it cannot place, the run also asks TMDB which episode TVDB's ID names.
 
-When your files do not all sit at their own numbers in TMDB's aired order, every order TMDB offers for the series is fetched too, so you can see which one fits. [Episode orders](../media-table/episode-orders.md) shows them.
+When your files do not all sit at their own numbers in TMDB's aired order, every order TMDB offers for the series is fetched too, so you can see which one has your files at the same episode numbers. [Episode orders](../media-table/episode-orders.md) shows them.
 
 [Plex after TVDB](/guides/connections/plex-after-thetvdb#use-a-tmdb-episode-group-for-one-show) says how to set an episode group in Plex, and why Plex may not list one you see on TMDB.
 

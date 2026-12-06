@@ -14,7 +14,7 @@
  * `set_shell_settings` returns the state it reread.
  */
 
-import {APP_NAME, escapeHtml} from "app/core";
+import {APP_NAME, escapeHtml, partsHtmlOf} from "app/core";
 import {badgeHtml} from "app/badge";
 import {setCallout} from "app/callout";
 import {listenToThisWindow} from "app/desktop-events";
@@ -394,9 +394,9 @@ function useMacWords(panel) {
     // The two switches and the title bar a Mac disables get a badge that says where they apply.
     ["desktop-keep-in-tray", "desktop-still-running-notice", "desktop-title-bar"].forEach((id) => {
         const label = panel.querySelector(`#${id}`)?.closest(".settings-row")?.querySelector(".settings-row-key strong");
-        // Inside the name, so it sits inline after it rather than stretching across the column.
+        // Inside the name, as the second part of its line, so it sits inline after it rather than stretching across the column.
         if (label && !label.querySelector("[data-macos-only]")) {
-            label.insertAdjacentHTML("beforeend", " " + badgeHtml(MAC_ONLY_BADGE, {small: true, attributes: {"data-macos-only": true}}));
+            label.innerHTML = '<span class="parts parts--inline">' + partsHtmlOf([escapeHtml(label.textContent ?? ""), badgeHtml(MAC_ONLY_BADGE, {small: true, attributes: {"data-macos-only": true}})]) + "</span>";
         }
     });
     panel.querySelectorAll("[data-macos]").forEach((element) => {

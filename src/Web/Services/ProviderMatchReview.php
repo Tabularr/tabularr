@@ -41,6 +41,8 @@ use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\Models\MetadataProviderMatchKind;
 use App\MetadataProvider\Models\MetadataProviderMatchState;
+use App\MetadataProvider\Models\PersonDecision;
+use App\MetadataProvider\Models\PersonOrderChoice;
 use App\MetadataProvider\Models\ProviderRecordFacts;
 use App\MetadataProvider\Repositories\MatchEvidenceRepository;
 use App\MetadataProvider\Repositories\MetadataProviderMatchRepository;
@@ -56,6 +58,7 @@ use App\Web\Presenters\MovedTitleRow;
 use App\Web\Presenters\ReviewMatchDetails;
 use App\Web\Presenters\ReviewMatchesQuery;
 use App\Web\Presenters\ReviewMatchRow;
+use App\Web\Presenters\YourMatchRow;
 
 /**
  * Metadata Matches and the detail panel's Match block: the titles waiting with their candidates,
@@ -69,6 +72,9 @@ use App\Web\Presenters\ReviewMatchRow;
  */
 class ProviderMatchReview
 {
+    /** The shape of the stored title figures, raised whenever a figure is added or changes its form. */
+    private const int FIGURES_SHAPE = 2;
+
     public function __construct(
         private readonly MetadataProviderMatchRepository $matches,
         private readonly MetadataProviderMatchDecisions $decisions,
@@ -100,7 +106,8 @@ class ProviderMatchReview
      * candidates, and the view's total under the query's type and search.
      *
      * To Decide lists the titles in review on a provider their kind needs, oldest attempt first.
-     * Not Found lists the titles whose search found nothing on a provider their kind needs. A
+     * Not Found lists the titles whose search found nothing on a provider their kind needs. Your
+     * Matches lists the title matches a person decided on a usable provider, newest first. A
      * Missing view lists every title of the type that no connection of the provider holds a
      * fetched row for, by title. Hidden lists the titles a person hid that are still missing the
      * provider, and no other view lists them. Moved Titles lists the pairs of titles a copy then
@@ -122,7 +129,7 @@ class ProviderMatchReview
      * `absent` is the sentence that says which view the address named and why it is not there,
      * when To Decide is shown in its place, and '' otherwise.
      *
-     * @return Result<array{rows: list<ReviewMatchRow>, pairs: list<MovedTitleRow>, orders: list<EpisodeOrderReviewRow>, changes: list<OrderChange>, wrong: list<array{row: ShownEpisodeRow, link: string}>, seriesFiles?: array<int, int>, groups: array<string, int>, whole: int, kinds: array<string, int>, series: string, total: int, page: int, pages: int, label: string, episodes: bool, absent: string}>
+     * @return Result<array{rows: list<ReviewMatchRow>, pairs: list<MovedTitleRow>, orders: list<EpisodeOrderReviewRow>, changes: list<OrderChange>, chosen: list<array{choice: PersonOrderChoice, provider: string, poster: string}>, wrong: list<array{row: ShownEpisodeRow, link: string}>, yours: list<YourMatchRow>, seriesFiles?: array<int, int>, groups: array<string, int>, whole: int, kinds: array<string, int>, series: string, total: int, page: int, pages: int, label: string, episodes: bool, absent: string}>
      */
     public function page(ReviewMatchesQuery $query): Result
     {
@@ -192,10 +199,20 @@ class ProviderMatchReview
         $page = min($query->page, $pages);
         $offset = ($page - 1) * $query->pageSize;
         $model = [
-            'rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => $groups, 'whole' => $whole, 'kinds' => $kinds, 'series' => $series,
+            'rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'chosen' => [], 'wrong' => [], 'yours' => [], 'groups' => $groups, 'whole' => $whole, 'kinds' => $kinds, 'series' => $series,
             'total' => $total, 'page' => $page, 'pages' => $pages, 'label' => $this->viewLabel($query), 'episodes' => $this->orders->available(),
             'absent' => $this->absentView($query->asked),
         ];
+        if ($query->isOrders() && $query->orderGroup() === EpisodeOrderGroup::Chosen) {
+            $chosen = $this->orders->chosen($query->pageSize, $offset, $search);
+
+            return $chosen->isFailure()
+                ? $chosen
+                : Result::successWithArray(['chosen' => array_map(
+                    fn(PersonOrderChoice $choice): array => ['choice' => $choice, 'provider' => self::label($choice->service), 'poster' => $this->artworkUrls->build($choice->titleId, ArtworkKind::Poster->value)],
+                    $chosen->getValue(),
+                )] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
         if ($query->isOrders() && $query->orderGroup() === EpisodeOrderGroup::Changed) {
             $changes = $this->orders->changes($query->pageSize, $offset, $search);
 
@@ -238,6 +255,16 @@ class ProviderMatchReview
                 'Metadata Matches read.',
                 LogLevel::Debug,
             )->withCategory(LogCategory::forClass(self::class));
+        }
+        if ($query->isYours()) {
+            $decisions = $this->choices->decisionsPage(array_keys($services), $query->kinds(), $query->pageSize, $offset, $search);
+
+            return $decisions->isFailure()
+                ? $decisions
+                : Result::successWithArray(['yours' => array_map(
+                    fn(PersonDecision $decision): YourMatchRow => new YourMatchRow($decision, self::label($decision->service), $this->artworkUrls->build($decision->titleId, ArtworkKind::Poster->value)),
+                    $decisions->getValue(),
+                )] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         $missing = $query->missingProvider();
         $connectionIds = $missing === null ? null : ($services[$missing] ?? null);
@@ -315,6 +342,7 @@ class ProviderMatchReview
             $missing !== null => 'Missing ' . self::label($missing),
             $matched !== null => 'Matched ' . self::label($matched),
             $query->isNotFound() => 'Not Found',
+            $query->isYours() => 'Your Matches',
             $query->isMoved() => 'Moved Titles',
             $query->isHidden() => 'Hidden',
             $query->isOrders() => $query->orderGroup()->label(),
@@ -340,7 +368,7 @@ class ProviderMatchReview
      * connections they follow are part of the key. Moved Titles is read from
      * {@see MovedTitleReview::waiting()}, which every worker reads from a stored value of its own.
      *
-     * @return Result<array{toDecide: int, notFound: array<string, int>, moved: int, hidden: int, missing: list<array{service: string, label: string, count: int, needed: int, unneeded: array<string, int>, fetchFailed: int}>, titles: int, lacking: int, matched: list<array{service: string, label: string, count: int}>}>
+     * @return Result<array{toDecide: int, notFound: array<string, int>, moved: int, hidden: int, missing: list<array{service: string, label: string, count: int, needed: int, unneeded: array<string, int>, fetchFailed: int}>, titles: int, lacking: int, matched: list<array{service: string, label: string, count: int}>, yours: int}>
      */
     public function titleFigures(bool $full = true): Result
     {
@@ -348,7 +376,9 @@ class ProviderMatchReview
         $schemes = $this->ownSchemes($services);
         $needed = $this->neededKinds($services);
         $neededNames = array_map(static fn(array $kinds): array => array_map(static fn(MediaKind $kind): string => $kind->value, $kinds), $needed);
-        $key = 'title-figures:' . (Json::encodeValue([$full, $this->matching->isOn(), $services, $schemes, $neededNames]) ?? '');
+        // A stored value outlives an update, so the key names the shape of the figures, and a value
+        // of another shape, such as one without Your Matches, is counted again rather than read.
+        $key = 'title-figures:' . self::FIGURES_SHAPE . ':' . (Json::encodeValue([$full, $this->matching->isOn(), $services, $schemes, $neededNames]) ?? '');
         $counted = $this->kept->remember($key, fn(): Result => $this->countTitles($full, $services, $schemes, $needed));
         if ($counted->isFailure()) {
             return $counted;
@@ -364,7 +394,7 @@ class ProviderMatchReview
      * @param array<string, non-empty-list<int>> $services
      * @param array<string, string> $schemes
      * @param array<string, list<MediaKind>> $needed
-     * @return Result<array{toDecide: int, notFound: array<string, int>, moved: int, hidden: int, missing: list<array{service: string, label: string, count: int, needed: int, unneeded: array<string, int>, fetchFailed: int}>, titles: int, lacking: int, matched: list<array{service: string, label: string, count: int}>}>
+     * @return Result<array{toDecide: int, notFound: array<string, int>, moved: int, hidden: int, missing: list<array{service: string, label: string, count: int, needed: int, unneeded: array<string, int>, fetchFailed: int}>, titles: int, lacking: int, matched: list<array{service: string, label: string, count: int}>, yours: int}>
      */
     private function countTitles(bool $full, array $services, array $schemes, array $needed): Result
     {
@@ -392,7 +422,7 @@ class ProviderMatchReview
             }
 
             return Result::successWithArray(
-                ['toDecide' => $toDecide->getValue(), 'notFound' => $notFoundByLabel, 'moved' => 0, 'hidden' => 0, 'missing' => $missing, 'titles' => 0, 'lacking' => 0, 'matched' => []],
+                ['toDecide' => $toDecide->getValue(), 'notFound' => $notFoundByLabel, 'moved' => 0, 'hidden' => 0, 'missing' => $missing, 'titles' => 0, 'lacking' => 0, 'matched' => [], 'yours' => 0],
                 'Titles waiting counted.',
                 LogLevel::Debug,
             )->withCategory(LogCategory::forClass(self::class));
@@ -429,6 +459,10 @@ class ProviderMatchReview
             }
             $matched[] = ['service' => $service, 'label' => self::label($service), 'count' => $count->getValue()];
         }
+        $yours = $this->choices->decisionsCount(array_keys($services), $all);
+        if ($yours->isFailure()) {
+            return $yours;
+        }
         $hidden = $this->matches->hiddenCount($services, $all, null, $schemes);
         $titles = $this->matches->titlesCount();
         $lackingScope = [];
@@ -455,6 +489,7 @@ class ProviderMatchReview
             'titles'   => $titles->getValue(),
             'lacking'  => $lacking->getValue(),
             'matched'  => $matched,
+            'yours'    => $yours->getValue(),
         ], 'Titles counted for the overview.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -736,7 +771,7 @@ class ProviderMatchReview
             return Result::noOp('The record of the candidate holds nothing to compare.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::successWithObject(new ConfirmedMatchDifferences($service, self::label($service), $rows, record: TitleYear::name($candidate->title, $candidate->year), posterPath: $this->hasPosters($service) ? $candidate->posterPath : ''), 'Differences read.', LogLevel::Debug)
+        return Result::successWithObject(new ConfirmedMatchDifferences($service, self::label($service), $rows, record: TitleYear::name($candidate->title, $candidate->year), posterPath: $this->hasPosters($service) ? $candidate->posterPath : '', sources: $details->getValue()->sources), 'Differences read.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -910,6 +945,9 @@ class ProviderMatchReview
             return $counts->isFailure() ? $counts : Result::successWithInt(array_sum($counts->getValue()), 'Titles not found counted.', LogLevel::Debug);
         }
 
+        if ($query->isYours()) {
+            return $this->choices->decisionsCount(array_keys($services), $query->kinds(), $search);
+        }
         $matched = $query->matchedProvider();
         $matchedIds = $matched === null ? null : ($services[$matched] ?? null);
 
@@ -1069,6 +1107,11 @@ class ProviderMatchReview
         if ($records->isFailure()) {
             return $records;
         }
+        // The heading of what Tabularr knows names the source that gave the most of each title's details.
+        $sources = $this->evidence->metadataSources(array_keys($kinds));
+        if ($sources->isFailure()) {
+            return $sources;
+        }
 
         // The comparison's columns: TheTVDB, then TMDB, the order in which the area names them.
         $compared = array_keys($services);
@@ -1110,6 +1153,7 @@ class ProviderMatchReview
                 titlePath: $row['titlePath'],
                 records: $matched || $compared ? array_map(static fn(string $type): ?ProviderRecordFacts => $records->getValue()[$titleId][$type] ?? null, $compared) : [],
                 goneIds: $goneIds[$titleId] ?? [],
+                sources: $sources->getValue()[$titleId] ?? [],
             );
         }
 
@@ -1179,9 +1223,13 @@ class ProviderMatchReview
         }
 
         $gone = $this->goneMatches->goneIds([$titleId => ['kind' => $kind, 'ids' => $ids->getValue()]]);
+        $sources = $this->evidence->metadataSources([$titleId]);
+        if ($sources->isFailure()) {
+            return $sources;
+        }
 
         return Result::successWithObject(
-            new ReviewMatchDetails($service, self::label($service), $kind, $evidence->getValue()[$titleId] ?? new MatchEvidence(), $ids->getValue(), $this->idLabels(), $this->idColumn($service), $gone[$titleId] ?? []),
+            new ReviewMatchDetails($service, self::label($service), $kind, $evidence->getValue()[$titleId] ?? new MatchEvidence(), $ids->getValue(), $this->idLabels(), $this->idColumn($service), $gone[$titleId] ?? [], $sources->getValue()[$titleId] ?? []),
             'Metadata Matches details read.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));

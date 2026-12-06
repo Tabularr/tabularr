@@ -16,6 +16,7 @@ use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ResultHandler;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Web\Config\Icon;
+use App\Web\Http\ApiResponder;
 use App\Web\Http\ContentDisposition;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
@@ -64,6 +65,25 @@ final class EpisodeOrderController
         }
 
         return $this->tabResponse($request, $titleId);
+    }
+
+    /**
+     * GET /ui/episode-orders/listed?titles=1,2, the sentence that says under which views of Episode
+     * Matching the series a finished Set Episode Order in Plex set are listed now.
+     */
+    public function listed(Request $request): Response
+    {
+        $titleIds = array_values(array_unique(array_filter(array_map(intval(...), explode(',', $request->getStringQuery('titles'))), static fn(int $id): bool => $id > 0)));
+        if ($titleIds === []) {
+            $this->logger->notice('listed: no series was named', LogCategory::forClass(self::class));
+
+            return ApiResponder::error('No series was named.', 400, 'invalid_argument');
+        }
+        $listed = $this->orders->listedNow($titleIds)->log($this->resultHandler, __METHOD__);
+
+        return $listed->isFailure()
+            ? ApiResponder::error(ReaderMessage::of($listed), 500, 'db_error')
+            : ApiResponder::ok(['sentence' => $listed->getValue()]);
     }
 
     /** GET /partials/title/{id}/episode-compare, the side by side list in a dialog. */
@@ -131,6 +151,9 @@ final class EpisodeOrderController
         if ($titleId !== null && $request->getStringInput('from') === 'review') {
             return $this->useOnCard($request, $titleId);
         }
+        if ($titleId !== null && $request->getStringInput('from') === 'compare') {
+            return $this->useInCompare($request, $titleId);
+        }
         $undo = null;
         $response = $this->act($request, function (int $titleId) use ($request, &$undo): Result {
             $chosen = $this->choices->choose($titleId, $request->getStringInput('service'), $request->getStringInput('order'));
@@ -146,9 +169,11 @@ final class EpisodeOrderController
     }
 
     /**
-     * POST /ui/title/{id}/episode-orders/undo-use, which takes back a Use on Metadata Matches: it
-     * chooses again the order chosen before and saves again the first source Use moved, and the
-     * card draws itself again with the Use button back where the Undo stood.
+     * POST /ui/title/{id}/episode-orders/undo-use, which takes back a Set in Tabularr on Metadata
+     * Matches: it chooses again the order chosen before and saves again the first source Set in
+     * Tabularr moved, and the card draws itself again with the Set in Tabularr button back where the
+     * Undo stood. Undo on a row of the Set in Tabularr view sends `refill`, and its page is drawn
+     * again in place instead.
      */
     public function undoUse(Request $request): Response
     {
@@ -161,9 +186,38 @@ final class EpisodeOrderController
         $firstSource = $request->getStringInputIfSent('first_source');
         $done = $this->choices->undoUse($titleId, $request->getStringInput('service'), $request->getStringInput('order'), $firstSource)
             ->log($this->resultHandler, __METHOD__);
+        if ($request->getStringInput('from') === 'compare') {
+            $response = $this->compareFooter($titleId, $request->getStringInput('compare_service'), $request->getStringInput('compare_order'), $done->isSuccess() ? $done->getValue() : ReaderMessage::of($done), $done->isFailure(), null);
+
+            return $done->isFailure() ? $response : MetadataChoicesController::announceOrder($response, $titleId, $this->logger);
+        }
+        // Undo on a row of Set in Tabularr draws the page again in place, so the row leaves and the later rows move up.
+        if ($request->getStringInput('refill') === '1' && $done->isSuccess()) {
+            return MetadataChoicesController::announceOrder($this->matchesChanged->refill(Response::html(''), [$titleId]), $titleId, $this->logger);
+        }
         $response = $this->card($titleId, $done->isSuccess() ? $done->getValue() : ReaderMessage::of($done), $done->isFailure(), null, self::pressedAt($request), $request->getStringInput('used_service'), $request->getStringInput('used'));
 
         return $done->isFailure() ? $response : MetadataChoicesController::announceOrder($response, $titleId, $this->logger);
+    }
+
+    /**
+     * Set in Tabularr in the footer of Compare Episodes. It reads the order chosen before, so the
+     * Undo that takes the button's place can choose it again, and draws the footer again.
+     */
+    private function useInCompare(Request $request, int $titleId): Response
+    {
+        $service = $request->getStringInput('service');
+        $order = $request->getStringInput('order');
+        $before = $this->choices->chosenValue($titleId, $service)->log($this->resultHandler, __METHOD__);
+        $chosen = $this->choices->choose($titleId, $service, $order)->log($this->resultHandler, __METHOD__);
+        $used = self::used($chosen);
+        $moved = $chosen->isSuccess() ? $chosen->getValue()->undo : null;
+        $undo = $chosen->isSuccess() && $before->isSuccess()
+            ? array_filter(['service' => $service, 'order' => $before->getValue(), 'first_source' => $moved], static fn(?string $value): bool => $value !== null)
+            : null;
+        $response = $this->compareFooter($titleId, $service, $order, $used->isSuccess() ? $used->getValue() : ReaderMessage::of($used), $used->isFailure(), $undo);
+
+        return $undo === null ? $response : MetadataChoicesController::announceOrder($response, $titleId, $this->logger);
     }
 
     /**
@@ -322,14 +376,14 @@ final class EpisodeOrderController
     public function exportGroup(Request $request): Response
     {
         $group = EpisodeOrderGroup::tryFrom($request->getStringQuery('group')) ?? EpisodeOrderGroup::Needs;
-        if ($group === EpisodeOrderGroup::Changed) {
+        if ($group->listsWhatWasSet()) {
             return Response::html(self::errorLine('This group has no CSV file.'), 404);
         }
         $read = $this->orders->page($group, -1, 0, TitleSearch::of($request->getStringQuery('q')))->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
             return Response::html(self::errorLine('The group could not be read.'), 500);
         }
-        $rows = [['Group', 'Series', 'Year', 'Folder', 'Status', 'Media Server Order', 'Best TMDB Order', 'Plex Offers It', 'Episodes', 'Same Episode Number', 'Different Episode Number', 'Needs Review', 'Not in This Order', 'Newest Episode Fits']];
+        $rows = [['Group', 'Series', 'Year', 'Folder', 'Status', 'Media Server Order', 'Best TMDB Order', 'Plex Offers It', 'Episodes', 'Same Episode Number', 'Different Episode Number', 'Needs Review', 'Not in This Order', 'Newest Episode at the Same Episode Number']];
         foreach ($read->getValue() as $row) {
             $best = $row->best();
             $score = $best?->score;
@@ -349,7 +403,7 @@ final class EpisodeOrderController
             return Response::html(self::errorLine('The episodes could not be read.'), 404);
         }
         $compared = $read->getValue();
-        $rows = [['Series', 'File', "File's Name", 'Aired', $compared['provider'] . ' Number', $compared['provider'] . ' Name', $compared['provider'] . ' Aired', 'State', 'Proofs', 'Fit']];
+        $rows = [['Series', 'File', "File's Name", 'Aired', $compared['provider'] . ' Number', $compared['provider'] . ' Name', $compared['provider'] . ' Aired', 'State', 'Proofs', 'Episode Number in This Order']];
         foreach ($compared['rows'] as $row) {
             $rows[] = [$compared['title'], $row->number, $row->name, $row->date, $row->orderNumber, $row->orderName, $row->orderDate, $row->stateLabel(), implode(', ', $row->proofs), $row->fit?->label() ?? ''];
         }
@@ -465,6 +519,29 @@ final class EpisodeOrderController
             'titleId'  => $titleId,
             'art'      => $bodyOnly ? null : $this->titleArt->forTitle($titleId, $read->getValue()['title']),
             'compared' => $read->getValue(),
+            'bodyOnly' => $bodyOnly,
+        ]));
+    }
+
+    /**
+     * The footer of Compare Episodes drawn again after its Set in Tabularr or that one's Undo, with
+     * what it did and, after Set in Tabularr, the Undo in the button's place.
+     *
+     * @param array<string, string>|null $undo
+     */
+    private function compareFooter(int $titleId, string $service, string $order, string $notice, bool $failed, ?array $undo): Response
+    {
+        $read = $this->orders->compare($titleId, $service, $order)->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return Response::html(self::errorLine(ReaderMessage::of($read)), $read->isInvalidArgumentFailure() ? 404 : 500);
+        }
+
+        return Response::html($this->viewRenderer->render('partials/episode-compare-footer.php', [
+            'titleId'      => $titleId,
+            'compared'     => $read->getValue(),
+            'footerNotice' => $notice,
+            'footerFailed' => $failed,
+            'footerUndo'   => $undo,
         ]));
     }
 

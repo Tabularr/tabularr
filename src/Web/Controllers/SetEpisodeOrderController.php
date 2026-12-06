@@ -27,6 +27,7 @@ use App\Web\Http\ApiResponder;
 use App\Web\Http\ContentDisposition;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
+use App\Web\Presenters\DirectOrderSet;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\OrderPreview;
@@ -81,11 +82,7 @@ final class SetEpisodeOrderController
         $connections = $this->preview->connections($titleIds);
         $connection = array_find($connections, static fn(Connection $of): bool => $of->id === $request->getStringInput('connection')) ?? $connections[0] ?? null;
         $targets = $connection === null ? [] : $this->targets($connection, $titleIds);
-        $wish = OrderWish::of($request->getStringInput('wish'))?->toString() ?? match ($mode) {
-            self::PIN  => OrderWishKind::Pin->value,
-            self::UNDO => OrderWishKind::Undo->value,
-            default    => count($targets) > 1 ? OrderWishKind::Best->value : '',
-        };
+        $wish = OrderWish::of($request->getStringInput('wish'))?->toString() ?? self::defaultWish($mode, $targets);
         $kept = $connection !== null && count($targets) > 1 ? $this->preview->keptSummaries($connection, $targets, $wish) : [];
 
         return Response::html($this->viewRenderer->render('partials/set-episode-order/dialog.php', [
@@ -105,6 +102,22 @@ final class SetEpisodeOrderController
             'putBackPlace' => $connection === null ? '' : ConnectionChange::heading($connection->type) . ' in ' . SettingsPath::Connections->value,
             'dates'        => $this->dates->forBrowser((string) $request->getHeader('Accept-Language', '')),
         ]));
+    }
+
+    /**
+     * The order a dialog opened without one asks for: Pin and Undo their own, several series the
+     * Closest order of each, and one series its Closest order where Tabularr counted one, so the
+     * dialog opens on Choose only for a series with no counted order.
+     *
+     * @param list<OrderTarget> $targets
+     */
+    public static function defaultWish(string $mode, array $targets): string
+    {
+        return match ($mode) {
+            self::PIN  => OrderWishKind::Pin->value,
+            self::UNDO => OrderWishKind::Undo->value,
+            default    => count($targets) > 1 || ($targets[0]->bestOrder ?? '') !== '' ? OrderWishKind::Best->value : '',
+        };
     }
 
     /** GET /partials/title/{id}/set-episode-order, one series in the order chosen. */
@@ -313,23 +326,65 @@ final class SetEpisodeOrderController
         ]);
     }
 
+    /**
+     * POST /ui/title/{id}/set-episode-order/direct, Set in Plex in Compare Episodes. Plex reads the
+     * series in the order asked for, and when it shows nothing Compare Episodes cannot, Set Order
+     * starts at once and the answer names its job. Otherwise the answer says why, and `review`
+     * asks the dialog to open Set Episode Order in Plex on that order.
+     */
+    public function direct(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+        $wish = OrderWish::of($request->getStringInput('wish'));
+        if ($titleId === null || $wish === null || $wish->kind !== OrderWishKind::Order) {
+            $this->logger->notice('Set in Plex from Compare Episodes named no order.', LogCategory::forClass(self::class));
+
+            return ApiResponder::error('Choose an order Plex offers first.', 400, 'invalid_argument');
+        }
+        $connection = $this->preview->connections([$titleId])[0] ?? null;
+        if ($connection === null) {
+            $this->logger->notice('Set in Plex from Compare Episodes found no Plex connection for title ' . $titleId . '.', LogCategory::forClass(self::class));
+
+            return ApiResponder::error('No Plex connection holds this series.', 422, 'invalid_argument');
+        }
+        if (!$connection->allows(ConnectionChange::EpisodeOrders)) {
+            return ApiResponder::ok(['review' => ConnectionChange::EpisodeOrders->isOffIn($connection), 'connection' => $connection->id]);
+        }
+        $read = $this->preview->read($connection, $titleId, $wish)->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return ApiResponder::error(ReaderMessage::of($read), 502, 'dependency');
+        }
+        $name = $request->getStringInput('name');
+        $decided = DirectOrderSet::of($read->getValue(), $name !== '' ? $name : 'the order');
+        if ($decided->kind === DirectOrderSet::NOTHING) {
+            return ApiResponder::ok(['nothing' => $decided->sentence, 'connection' => $connection->id]);
+        }
+        if ($decided->kind === DirectOrderSet::REVIEW) {
+            return ApiResponder::ok(['review' => $decided->sentence, 'connection' => $connection->id]);
+        }
+        $launched = $this->launch($connection, [$titleId . '=' . $wish->toString()], false, false, [], false);
+        if ($launched->isFailure()) {
+            $this->logger->notice('Set in Plex from Compare Episodes was not started: ' . $launched->getMessage(), LogCategory::forClass(self::class));
+
+            return ApiResponder::error(ReaderMessage::of($launched), 422, 'invalid_argument');
+        }
+        $payload = $launched->getValue();
+
+        return ApiResponder::ok(['job_id' => is_array($payload) ? Cast::toInt($payload['job_id'] ?? 0) : 0, 'connection' => $connection->id]);
+    }
+
     /** POST /ui/set-episode-order starts Set Episode Order in Plex, or its dry run. */
     public function start(Request $request): Response
     {
         $connection = $this->preview->connection($request->getStringInput('connection'));
-        $rowId = $connection === null ? null : $this->preview->rowId($connection)->log($this->resultHandler, __METHOD__);
-        $launched = $this->taskHandler->launch([
-            'task_key'       => $this->taskRegistry->keyFor(SetEpisodeOrderSystemTask::class),
-            'trigger_source' => 'manual',
-            'options'        => [
-                SetEpisodeOrderSystemTask::OPTION_CONNECTION => $rowId !== null && $rowId->isSuccess() ? [$rowId->getValue()] : [],
-                SetEpisodeOrderSystemTask::OPTION_SERIES     => Cast::toNonEmptyStringList($request->getBodyParam('series')),
-                SetEpisodeOrderSystemTask::OPTION_SAVE       => $request->getBoolInput('save_first'),
-                SetEpisodeOrderSystemTask::OPTION_PUT_BACK   => $request->getBoolInput('put_back'),
-                SetEpisodeOrderSystemTask::OPTION_PRESERVE   => Cast::toUniquePositiveIntList($request->getBodyParam('preserve')),
-                SetEpisodeOrderSystemTask::OPTION_DRY_RUN    => $request->getBoolInput('dry_run'),
-            ],
-        ])->log($this->resultHandler, __METHOD__);
+        $launched = $this->launch(
+            $connection,
+            Cast::toNonEmptyStringList($request->getBodyParam('series')),
+            $request->getBoolInput('save_first'),
+            $request->getBoolInput('put_back'),
+            Cast::toUniquePositiveIntList($request->getBodyParam('preserve')),
+            $request->getBoolInput('dry_run'),
+        );
         if ($launched->isFailure()) {
             $this->logger->notice('Set Episode Order in Plex was not started: ' . $launched->getMessage(), LogCategory::forClass(self::class));
 
@@ -338,6 +393,31 @@ final class SetEpisodeOrderController
         $payload = $launched->getValue();
 
         return ApiResponder::ok(['job_id' => is_array($payload) ? Cast::toInt($payload['job_id'] ?? 0) : 0]);
+    }
+
+    /**
+     * Queues Set Episode Order in Plex for the series named as `id=wish`.
+     *
+     * @param list<string> $series
+     * @param list<int> $preserve
+     * @return Result<mixed>
+     */
+    private function launch(?Connection $connection, array $series, bool $save, bool $putBack, array $preserve, bool $dryRun): Result
+    {
+        $rowId = $connection === null ? null : $this->preview->rowId($connection)->log($this->resultHandler, __METHOD__);
+
+        return $this->taskHandler->launch([
+            'task_key'       => $this->taskRegistry->keyFor(SetEpisodeOrderSystemTask::class),
+            'trigger_source' => 'manual',
+            'options'        => [
+                SetEpisodeOrderSystemTask::OPTION_CONNECTION => $rowId !== null && $rowId->isSuccess() ? [$rowId->getValue()] : [],
+                SetEpisodeOrderSystemTask::OPTION_SERIES     => $series,
+                SetEpisodeOrderSystemTask::OPTION_SAVE       => $save,
+                SetEpisodeOrderSystemTask::OPTION_PUT_BACK   => $putBack,
+                SetEpisodeOrderSystemTask::OPTION_PRESERVE   => $preserve,
+                SetEpisodeOrderSystemTask::OPTION_DRY_RUN    => $dryRun,
+            ],
+        ])->log($this->resultHandler, __METHOD__);
     }
 
     /** @return Result<OrderPreview> */
@@ -367,7 +447,7 @@ final class SetEpisodeOrderController
     public static function wishes(): array
     {
         return array_map(static fn(string $wish): array => ['value' => $wish, 'label' => match ($wish) {
-            'best'             => 'Best Fit of Each Series',
+            'best'             => 'Closest Order of Each Series',
             'order:tmdbAiring' => 'The Movie Database',
             'pin'              => 'TVDB as Now',
             default            => 'Library Default',

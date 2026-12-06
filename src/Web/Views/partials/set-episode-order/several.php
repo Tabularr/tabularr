@@ -7,15 +7,18 @@ use App\MediaServer\EpisodeOrders\KeptOrderSummary;
 use App\MediaServer\EpisodeOrders\OrderTarget;
 use App\Web\Config\Icon;
 use App\Web\Controllers\SetEpisodeOrderController;
+use App\Web\Presenters\ToggleSwitch;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
  * The series of the dialog for several, in three panes of which one shows at a time. Step one lists
  * the series a page at a time, each in a table part of its own that Plex's answer replaces, and a
- * person chooses each one's order there. A series' arrow opens its episodes in the pane of one
- * series, in place of the list, and Review moves to step two, which lists only the checked series
- * with their new order, their libraries, and what happens to their watch history.
+ * person chooses each one's order there. Review at the end of a series' row opens its page, its
+ * episodes in place of the list, and the page's Review moves to step two for that series. Choose
+ * Several shows a box before each series, and the Review at the dialog's foot moves to step two for
+ * the checked series. Step two lists the series sent, with their new order, their libraries, and
+ * what happens to their watch history.
  *
  * `app/set-episode-order` shows the pane of the step the dialog is at, by `data-set-order-on`, as it
  * shows the buttons at the dialog's foot, and fills the pane of one series and the list of step two.
@@ -53,6 +56,7 @@ $orderLabel = $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New O
             <?php endforeach; ?>
         </select>
     <?php endif; ?>
+    <?= ToggleSwitch::html(false, ['data-action-change' => 'set-episode-order.pick-several', 'data-set-order-pick-several' => true], 'Choose Several', small: true, extra: 'so-pick') ?>
     <div class="segmented-control segmented-control--sm so-filter" role="group" aria-label="Series">
         <?php foreach ($filters as [$value, $label]): ?>
             <button type="button" class="segmented-control__item" aria-pressed="<?= $value === '' ? 'true' : 'false' ?>" data-action="set-episode-order.filter" data-set-order-filter="<?= ViewEscape::escape($value) ?>"><?= ViewEscape::escape($label) ?> <span class="segmented-control__count"><?= ViewEscape::escape(CountFormatter::format($count($value))) ?></span></button>
@@ -63,14 +67,14 @@ $orderLabel = $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New O
         <span class="data-table__muted so-progress" data-set-order-progress role="status"></span>
         <button type="button" class="btn btn--sm" data-action="set-episode-order.read-again" data-tooltip="Reads every series on this page from Plex again, whether or not it changed."><?= Icon::Rescan->html() ?> Read Again from Plex</button>
         <?php if ($mode === SetEpisodeOrderController::SET): ?>
-            <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" data-set-order-new-orders data-tooltip="Fetches the orders of the checked series on this page from TMDB again and asks Plex to refresh them."><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
+            <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" data-set-order-new-orders data-set-order-on-pick="several" data-tooltip="Fetches the orders of the checked series on this page from TMDB again and asks Plex to refresh them."><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
         <?php endif; ?>
     </div>
 </div>
 <div class="so-table" data-set-order-table>
 <table class="data-table data-table--sm so-list so-series">
-    <colgroup><col class="so-series__check"><col class="so-series__name"><col class="so-series__now"><col class="so-series__new"><col class="so-series__episodes"></colgroup>
-    <thead><tr><th class="data-table__fit so-check"><input type="checkbox" id="set-episode-order-select-all" aria-label="Check every series the filter shows" data-tooltip="Checks or unchecks every series the filter shows, on every page." data-set-order-check-all data-action-change="set-episode-order.check-all"></th><th>Series</th><th>Order Now</th><th><?= $orderLabel ?></th><th>Result</th></tr></thead>
+    <colgroup><col class="so-series__check"><col class="so-series__name"><col class="so-series__now"><col class="so-series__new"><col class="so-series__episodes"><col class="so-series__review"></colgroup>
+    <thead><tr><th class="data-table__fit so-check"><input type="checkbox" id="set-episode-order-select-all" aria-label="Check every series the filter shows" data-tooltip="Checks or unchecks every series the filter shows, on every page." data-set-order-check-all data-action-change="set-episode-order.check-all"></th><th>Series</th><th>Order Now</th><th><?= $orderLabel ?></th><th>Result</th><th><span class="sr-only">Review</span></th></tr></thead>
     <?php foreach ($targets as $index => $target): ?>
         <?php
         $summary = $kept[$target->titleId] ?? null;
@@ -82,13 +86,13 @@ $orderLabel = $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New O
                     data-set-order-not-right="<?= (int) $summary->notRight ?>" data-set-order-mixes="<?= (int) $summary->mixes ?>"<?= $summary->preserve ? ' data-set-order-preserve' : '' ?><?= $summary->blocked ? ' data-set-order-blocked' : '' ?>>
                     <td class="data-table__fit so-check"><input type="checkbox"<?= $summary->blocked ? ' disabled' : ($isChecked ? ' checked' : '') ?> aria-label="<?= ViewEscape::escape($target->name) ?>" data-set-order-check data-action-change="set-episode-order.checked"></td>
                     <td class="so-name"><span class="so-name__text"<?= ValueTitle::attribute($target->name) ?>><?= ViewEscape::name($target->name) ?></span></td>
-                    <td colspan="3"><span class="data-table__muted" data-set-order-waiting="Reading…">Kept from an earlier read.</span></td>
+                    <td colspan="4"><span class="data-table__muted" data-set-order-waiting="Reading…">Kept from an earlier read.</span></td>
                 </tr>
             <?php else: ?>
                 <tr>
                     <td class="data-table__fit so-check"><input type="checkbox"<?= $isChecked ? ' checked' : '' ?> aria-label="<?= ViewEscape::escape($target->name) ?>" data-set-order-check data-action-change="set-episode-order.checked"></td>
                     <td class="so-name"><span class="so-name__text"<?= ValueTitle::attribute($target->name) ?>><?= ViewEscape::name($target->name) ?></span></td>
-                    <td colspan="3"><span class="data-table__muted" data-set-order-waiting="Reading…">Not read from Plex yet.</span></td>
+                    <td colspan="4"><span class="data-table__muted" data-set-order-waiting="Reading…">Not read from Plex yet.</span></td>
                 </tr>
             <?php endif; ?>
         </tbody>
@@ -97,7 +101,7 @@ $orderLabel = $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New O
 </div>
 <div data-set-order-pager><?php require __DIR__ . '/pager.php'; ?></div>
 </div>
-<?php // The episodes of one series, which its arrow opens in place of the list, under a crumb back to it.?>
+<?php // The page of one series, which its Review opens in place of the list, under a crumb back to it.?>
 <div class="so-step so-detail" data-set-order-on="detail" data-set-order-detail hidden>
     <nav class="so-crumb" aria-label="Where you are">
         <button type="button" class="btn btn--link" data-action="set-episode-order.back">All Series</button>

@@ -61,6 +61,15 @@ interface MediaServerShowOrders extends ConnectionPort
     public function setOrder(Connection $connection, string $baseUrl, ServerShow $show, string $orderId): Result;
 
     /**
+     * Whether the server is updating the metadata of any item now, as it does by itself after a
+     * show's order changes, so a wait for the change asks this rather than reading the show's
+     * episodes again and again. A server that cannot say answers with a failure.
+     *
+     * @return Result<bool>
+     */
+    public function updating(Connection $connection, string $baseUrl): Result;
+
+    /**
      * Has the server fetch a show's metadata again.
      *
      * @return Result<null>

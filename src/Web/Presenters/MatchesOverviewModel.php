@@ -116,18 +116,18 @@ final readonly class MatchesOverviewModel
     {
         $notes = $figures->serversOn ? [] : [MatchesNote::EpisodesWithoutServer];
         if (!$figures->episodesOn) {
-            return new MatchesStep(MatchesArea::Episodes, [], [MatchesNote::EpisodesNeedTmdb], progressText: 'Episode Matching shows how your series fit once TMDB is on.', noun: ['series', 'series']);
+            return new MatchesStep(MatchesArea::Episodes, [], [MatchesNote::EpisodesNeedTmdb], progressText: 'Episode Matching shows which TMDB order has the files of your series at the same episode number once TMDB is on.', noun: ['series', 'series']);
         }
         $switch = $figures->group(EpisodeOrderGroup::Switch);
         $needs = $figures->group(EpisodeOrderGroup::Needs);
         $right = $figures->group(EpisodeOrderGroup::Fits) + $figures->group(EpisodeOrderGroup::Ended);
         [$suggestion, $opens] = self::firstSuggestion([
-            [$switch, ['Set the series that fits a TMDB order in Plex.', 'Set the ' . CountFormatter::format($switch) . ' series that fit a TMDB order in Plex.'], [ReviewMatchesQuery::ORDERS, EpisodeOrderGroup::Switch->value]],
-            [$needs, ['Choose an order for the series that fits no TMDB order.', 'Choose an order for the ' . CountFormatter::format($needs) . ' series that fit no TMDB order.'], [ReviewMatchesQuery::ORDERS, EpisodeOrderGroup::Needs->value]],
+            [$switch, ['Set the series that has every file at the same episode number in a TMDB order in Plex.', 'Set the ' . CountFormatter::format($switch) . ' series that have every file at the same episode number in a TMDB order in Plex.'], [ReviewMatchesQuery::ORDERS, EpisodeOrderGroup::Switch->value]],
+            [$needs, ['Choose an order for the series that every TMDB order numbers differently.', 'Choose an order for the ' . CountFormatter::format($needs) . ' series that every TMDB order numbers differently.'], [ReviewMatchesQuery::ORDERS, EpisodeOrderGroup::Needs->value]],
         ]);
         $counted = 0;
         foreach (EpisodeOrderGroup::cases() as $group) {
-            if ($group !== EpisodeOrderGroup::Hidden && $group !== EpisodeOrderGroup::Changed) {
+            if ($group !== EpisodeOrderGroup::Hidden && !$group->listsWhatWasSet()) {
                 $counted += $figures->group($group);
             }
         }
@@ -135,9 +135,9 @@ final readonly class MatchesOverviewModel
         return new MatchesStep(
             MatchesArea::Episodes,
             [
-                new MatchesCount($switch, 'series fits a TMDB order already.', 'series fit a TMDB order already.', MatchesTone::Wait),
-                new MatchesCount($needs, 'series fits no TMDB order.', 'series fit no TMDB order.', MatchesTone::Wait),
-                new MatchesCount($figures->group(EpisodeOrderGroup::Fits), 'series fits the order its media server uses.', 'series fit the order their media server uses.'),
+                new MatchesCount($switch, 'series has every file at the same episode number in a TMDB order already.', 'series have every file at the same episode number in a TMDB order already.', MatchesTone::Wait),
+                new MatchesCount($needs, 'series has some files at another episode number in every TMDB order.', 'series have some files at another episode number in every TMDB order.', MatchesTone::Wait),
+                new MatchesCount($figures->group(EpisodeOrderGroup::Fits), 'series shows every file as the right episode in the order its media server uses.', 'series show every file as the right episode in the order their media server uses.'),
                 new MatchesCount($figures->group(EpisodeOrderGroup::Ended), 'series has ended and shows the right episodes.', 'series have ended and show the right episodes.'),
                 new MatchesCount($figures->group(EpisodeOrderGroup::NotMatched), 'series waits for its TMDB match under Title Matching.', 'series wait for their TMDB match under Title Matching.'),
                 new MatchesCount($figures->group(EpisodeOrderGroup::NotFetched), 'series waits for its episodes from TMDB.', 'series wait for their episodes from TMDB.'),

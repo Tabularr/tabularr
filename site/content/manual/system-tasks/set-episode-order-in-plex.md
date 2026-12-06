@@ -34,9 +34,9 @@ It sets the episode order of a series on your Plex server, like "Episode orderin
 
 | Dialog | Where it opens | What it asks of each series |
 |---|---|---|
-| *Set Episode Order in Plex* | *Set in Plex…* on {page:ReviewMatches}, on its *Ready to Switch* group, in the ways out of a row under *Needs You*, in *Compare Episodes*, and on the *Order* tab. The name of an order in a series' season table, which opens the dialog with that order chosen. *Set Episode Order in Plex…* under *Edit* in a series' ⋯ menu and in the right-click menu of the media table | The order you choose |
+| *Set Episode Order in Plex* | *Set in Plex…* on {page:ReviewMatches}, on its *Ready to Switch* group, in the ways out of a row under *Needs You*, and on the *Order* tab. *Set in Plex* in *Compare Episodes*, when Plex shows a file wrong in the order or a watch mark can move, opens it with the files that change shown and a *Back* to the list. The name of an order in a series' season table, which opens the dialog with that order chosen. *Set Episode Order in Plex…* under *Edit* in a series' ⋯ menu and in the right-click menu of the media table | The order you choose |
 | *Pin to TVDB* | *Pin to TVDB…* on the *Ended, Shows Right* group, and under *Edit* in the right-click menu of several series | The TVDB order it follows through its library today, set on the series itself |
-| *Undo Episode Order* | *Undo…* and *Undo All…* under *Changed in Plex* | The order from before |
+| *Undo Episode Order* | *Undo…* and *Undo All…* under *Set in Plex* | The order from before |
 
 ## How it works
 
@@ -45,18 +45,22 @@ It sets the episode order of a series on your Plex server, like "Episode orderin
 1. The dialog reads the series from Plex, with the orders Plex offers for it at that moment, under Plex's own names. Plex adds "Deprecated" to the name of an order it no longer offers, and the dialog leaves the word out and says "Plex stopped offering it" under *Order Now* instead, so an order has one name in every column. While the dialog reads, it says so, and after a few seconds it adds that a series with many episodes takes longer to read. Tabularr keeps what it read, so the next time you open the dialog it shows the series at once, as [What the dialog keeps](#what-the-dialog-keeps) explains.
 2. It asks Plex's metadata service which episode the chosen order puts at each file's number, and lists every file before and after. With several series the dialog shows twenty at a time and reads only the page you see, five series in each request, one request after another. A series whose read gets no answer, such as when the connection to Tabularr drops for a moment, says "Tabularr could not read this series." in its row, the reading goes on with the next series, and the dialog says at the end how many series it could not read. Such a series is still set to the order you choose, because the task reads it again when it runs.
 3. With *Preserve Watch History for This Series* checked, the task saves what every account has watched of each series whose change can move watch marks, in a single save, and reads the accounts a few at a time. A series whose episodes all keep their season is not saved, and neither is a series *Pin to TVDB* sets in a single library, because a pin moves no episode.
-4. It reads each series again, and when the run saves several, the watch history of each one it saved too, so a mark set since the start goes to the right episode. If the watch history cannot be read then, the series is left out. It sets the order and waits until Plex shows it.
+4. It reads each series again, and when the run saves several, the watch history of each one it saved too, so a mark set since the start goes to the right episode. If the watch history cannot be read then, the series is left out. It sets the order and waits until Plex shows it, asking Plex every half second whether it is still updating metadata, so a series Plex changes at once is done in a second or two.
 5. It compares every account with the save and puts back what the change moved.
 
 ### What the dialog keeps
 
 Reading a series asks Plex's server and Plex's metadata service up to twenty questions, a few at a time, so Tabularr keeps what it read of each series, and the dialog shows a kept series at once, with when it was read under its name, such as "Read 2 hours ago". When the dialog opens, Tabularr asks your Plex server in one request whether the series on the page you see changed, and reads again only those that did. A series read more than a week ago shows *Out of Date*, and *Read Again from Plex* reads the series on the page you see again.
 
-*Look for New Orders* fetches the orders of each checked series on the page you see from TMDB again, and asks Plex to refresh the series, which is when Plex adds an order that TMDB offers. Plex takes a few seconds for each series, so an order it adds shows when you press *Read Again from Plex* or open the dialog again. Asking Plex for the refresh needs *Allow Setting Episode Orders* on the Plex connection, and when Plex doesn't take the request, the dialog says so with the reason Plex gave.
+*Look for New Orders* fetches the orders of the series whose page is open, or, with *Choose Several* on, of each checked series on the page you see, from TMDB again, and asks Plex to refresh the series, which is when Plex adds an order that TMDB offers. Plex takes a few seconds for each series, so an order it adds shows when you press *Read Again from Plex* or open the dialog again. Asking Plex for the refresh needs *Allow Setting Episode Orders* on the Plex connection, and when Plex doesn't take the request, the dialog says so with the reason Plex gave.
 
-With several series, the dialog goes in two steps. In the first, you choose: each series takes a row of its own with *Series*, *Order Now*, *New Order* with its menu, and *Result*, which says how many files are not right afterwards and of how many, such as "12 not right of 89". The arrow before a series' name opens its episodes in place of the list, so you can try an order and see what it does to each file, and *Back* returns to the list with every check and choice kept. Every series starts unchecked, and *Review*, which names how many series are checked, such as "Review 4 Series", moves to the second step.
+With several series, the dialog goes in two steps. In the first, you choose: each series takes a row of its own with *Series*, *Order Now*, *New Order* with its menu, *Result*, which says how many files are not right afterwards and of how many, such as "12 not right of 89", and *Review* at the end of the row.
 
-The second step lists only the checked series, each with its new order, its libraries, and what happens to its watch history, and *Preserve Watch History for These Series* under the list. *Back* returns to the first step with every check and choice kept, *Dry Run* writes what would change to the task's log, and *Set Order* sets the order of every series listed. The task reads each series from Plex again before it sets anything, so what the dialog kept never decides what is set.
+The dialog starts with one series at a time. *Review* at the end of a series' row opens the series' page in place of the list, with every file before and after, so you can try an order and see what it does to each file. On that page, *Back* returns to the list, and *Review* moves to the second step for that series alone. *Review* in a row is off, and says why when you point at it, when Plex shows the series in the order chosen already, when no order is chosen yet, or when the series cannot be set.
+
+To set many series in one run, turn on *Choose Several* above the list. A box then stands before each series, every series starts unchecked, and *Review* at the bottom of the dialog, which names how many series are checked, such as "Review 4 Series", moves to the second step for every checked series. Turning *Choose Several* off keeps the checks for the next time you turn it on.
+
+The second step lists the series to set, each with its new order, its libraries, and what happens to its watch history, and *Preserve Watch History for These Series* under the list. *Back* returns to the series' page, or with *Choose Several* on to the list, with every check and choice kept, *Dry Run* writes what would change to the task's log, and *Set Order* sets the order of every series listed. The task reads each series from Plex again before it sets anything, so what the dialog kept never decides what is set.
 
 ### The result of each file
 
@@ -92,7 +96,7 @@ Plex keeps a single order for a series across the whole server. Setting it in on
 
 ### Undo
 
-*Changed in Plex*, under *Episode Matching* on {page:ReviewMatches}, lists each series whose order Tabularr set, with what happened to its watched marks. *Undo…* sets the previous order back, saving the marks first and restoring them afterwards. A series whose order someone changed in Plex since then cannot be undone, and *Undo All…* leaves it alone.
+*Set in Plex*, under *Episode Matching* on {page:ReviewMatches}, lists each series whose order Tabularr set, with what happened to its watched marks. *Undo…* sets the previous order back, saving the marks first and restoring them afterwards. A series whose order someone changed in Plex since then cannot be undone, and *Undo All…* leaves it alone.
 
 A change belongs to the Plex server it was made on, by its machine identifier. Another server at the connection's address, such as one the connection was pointed at or a Plex installed anew, holds the same series under the same names, so the dialog says the change was made on another server and sends nothing. Undo works once the first server answers at the connection again. When that server will not come back, *Forget Earlier Server* in the connection's menu on [Connections](../settings/connections.md#forget-earlier-server) forgets the change. While the connection is paused, as *Connections* describes, no order is set and the run says why.
 
@@ -117,10 +121,11 @@ A Plex server only answers in the order a series follows now. Which episodes ano
 | Option | What it does |
 |---|---|
 | *New Order* | The orders Plex offers for this series, and *Library Default* |
-| *Best Fit of Each Series* | The TMDB order with the most files at their own number, where Plex offers it |
+| *Closest Order of Each Series* | The TMDB order with the most files at the same episode number, where Plex offers it |
 | *TVDB as Now* | What *Pin to TVDB* does |
 | *Preserve Watch History for This Series* | Saves every account's marks on the series before the change and puts back what the change moved. It shows only when the change can move watch history, and with several series it covers only those whose change can |
-| *Dry Run* | Compares every checked series and writes the result to the task's log. Nothing changes |
+| *Choose Several* | Shows a box before each series of the list, so *Review* moves to the second step for every checked series rather than for the one whose page is open |
+| *Dry Run* | Compares every series listed in the second step and writes the result to the task's log. Nothing changes |
 
 ## What it skips
 

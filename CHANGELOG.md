@@ -23,6 +23,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — Compare Episodes ends in Set in Tabularr and Set in Plex.** The foot of *Compare
+  Episodes* holds *Close*, *Set in Tabularr*, which numbers the series by the order compared and
+  turns into *Undo* once pressed, and *Set in Plex*. *Set in Plex* sets the order at once when Plex
+  would show every file as the list does and no watch mark can move, and otherwise opens *Set
+  Episode Order in Plex* on that order with the files that change shown, the reason it opened, and
+  *Back* to the comparison. An order Plex does not offer for the series leaves *Set in Plex* off,
+  with the reason beside it.
+- **UI — Set in Tabularr lists every series whose episode order you set.** A view of that name
+  under *Episode Matching* on *Metadata Matches* lists each series whose order a person set in
+  Tabularr, the newest first, with *Undo* on each, and every *Use in Tabularr* button is named *Set
+  in Tabularr*.
+- **UI — Your Matches lists every title match you chose.** A view of that name under *Title
+  Matching* on *Metadata Matches* lists each match a person chose, the newest first, with *Clear
+  Decision* on each.
+
 - **Tasks — Add Streaming Service Tags removes duplicate service tags.** With *Remove Duplicate
   Service Tags* on, a title that carries two or more tags from *Streaming Services to Tag* keeps
   the one listed first and loses the rest, as *Remove Duplicate Group Tags* does in *Add Release
@@ -221,6 +236,36 @@ All notable changes to this project are documented here. The format follows
   approval.** The window opens plex.tv in the computer's web browser, which holds no Tabularr
   session, so the sign-in no longer asks plex.tv to send that browser back to Tabularr. Sign In
   with Plex in a browser tab still returns to Tabularr.
+- **Performance — Set Episode Order in Plex ends a series as soon as Plex has applied its order.**
+  After it changes a series, Tabularr asks Plex every half second whether it is still updating
+  metadata, and reads the series once it is done, rather than reading the series every 3 seconds
+  until two reads agree. On the lab, a pin of a series in one library took 3.3 seconds instead of
+  6.8 to 7.9, and a change with the watch history saved and put back 5.4 seconds instead of 8.2.
+- **Performance — The put-back reads the accounts' watch history together.** After *Set Episode
+  Order in Plex* changes a series, the watch history of several accounts is read a few at a time,
+  as the save reads it, and each account's once.
+- **UI — Set Episode Order in Plex for several series starts with one series at a time.** Each
+  row of the list ends in *Review*, which opens the series' page with every file before and after,
+  and that page's *Review* leads to the review and *Set Order* for that series alone. *Review* in a
+  row is off, with the reason when you point at it, when Plex shows the series in the order chosen
+  already. *Choose Several* above the list shows a box before each series, for a run of many
+  series. Opened for one series with no order chosen, the dialog starts on the series' closest
+  order where Tabularr counted one.
+- **UI — Episode Matching counts the files at the same episode number instead of saying an order
+  fits.** An order reads "143 of 144 at the same episode number, 1 to review" on its card, in
+  *Compare Episodes*, and on the *Order* tab, a file to review at its own number counts as at the
+  same number, the view of series Plex shows right is named *Shows Right*, and the order with the
+  most such files is named *Closest*. The long headings of the *Order* tab wrap, so its table keeps
+  beside the provider choices.
+- **UI — Title Matching names where Tabularr's own values came from.** The column of what Tabularr
+  knows of a title is headed, for example, *In Tabularr (from Sonarr)*, after the source that gave
+  the most of the title's details, and pointing at the heading lists how many each source gave.
+- **UI — Set Episode Order in Plex holds the whole count in its chip and names an order Plex
+  stopped offering.** The result of a series reads as one chip, such as "12 not right of 89", the
+  reason a series cannot be set is muted text, and the *New Order* menu marks an order Plex stopped
+  offering with the words *Order Now* uses. The *Changed in Plex* view of *Episode Matching* is named
+  *Set in Plex*.
+
 - **UI — A note that explains how something works has an X that hides it.** The notes above the
   schedule lists of the Desktop install, about the drive of the trash folder, about the copies of
   the media tools for each system, about the files of a library list, and about access to watch
@@ -1266,6 +1311,19 @@ All notable changes to this project are documented here. The format follows
 - **Docs — Running Tabularr by hand with Podman shows as healthy.** The podman run command in the
   rootless Podman guide carries the health check options, because Podman reads no health check
   from the published image.
+- **Connections — A put-back no longer lets the marks of two files meet.** When a series is in
+  two libraries, the put-back waits until both show each file as one episode, and asks Plex to
+  refresh the series, before it writes a mark.
+- **Connections — Marks a media server refused during a put-back stay owed.** A mark Plex refused
+  while *Set Episode Order in Plex* put the watch history back is kept, so the next put-back or
+  *Restore Watch History After Renames* writes it.
+- **UI — The card's Set in Plex stays pressed while its run goes on.** After *Set in Plex* on an
+  *Episode Matching* card, the button stays pressed and busy through a redraw of the card, and once
+  the run ends the card leaves a view it no longer belongs to, in every open tab.
+- **UI — A long episode name no longer pushes Compare Episodes' columns out of view.** A provider
+  episode name with a long word breaks inside its column, so *Change*, the dates, *State*, and
+  *Proofs* stay in view.
+
 - **Tasks — A run that cannot start because the disk is full says that the database or disk is
   full.** It said that a rollback found no transaction, because the failed write's error was
   replaced by the line Tabularr logged about it.

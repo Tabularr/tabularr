@@ -38,7 +38,7 @@ enum MatchesArea: string
     {
         return OptionName::html($this->label()) . match ($this) {
             self::Titles   => ' finds the title on TMDB and TVDB that each folder holds.',
-            self::Episodes => ' checks which TMDB episode order fits the files of each series.',
+            self::Episodes => ' checks which TMDB episode order has the files of each series at the same episode number.',
             self::Servers  => ' lists the files that Plex, Jellyfin, or Emby shows as the wrong episode.',
             self::Compare  => ' lists where TMDB and TVDB disagree.',
         };

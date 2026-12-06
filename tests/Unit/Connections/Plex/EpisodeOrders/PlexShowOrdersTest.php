@@ -50,6 +50,9 @@ final class PlexShowOrdersTest extends TestCase
 
     private int $updatedAt = 1_795_570_521;
 
+    /** @var list<array<string, mixed>> what Plex lists under its activities */
+    private array $activities = [];
+
     protected function setUp(): void
     {
         $this->logger = new SpyLogger();
@@ -127,6 +130,21 @@ final class PlexShowOrdersTest extends TestCase
             'PUT http://plex:32400/library/metadata/6546/prefs?showOrdering=',
             'PUT http://plex:32400/library/metadata/6546/refresh',
         ], $this->requests);
+    }
+
+    /**
+     * Plex updates a show's metadata by itself after its order changes and lists that work under its
+     * activities until it is done, which is how a wait for the change knows Plex is still at it.
+     * Another kind of activity, such as a scan, is no update of metadata.
+     */
+    public function testPlexIsUpdatingWhileItListsAnUpdateOfMetadata(): void
+    {
+        $this->activities = [['type' => 'library.update.section', 'title' => 'Scanning']];
+        self::assertFalse($this->service()->updating($this->connection(), 'http://plex:32400')->getValue());
+
+        $this->activities[] = ['type' => 'library.update.item.metadata', 'title' => 'Updating Metadata', 'subtitle' => 'Samurai Jack S01', 'progress' => 24];
+        self::assertTrue($this->service()->updating($this->connection(), 'http://plex:32400')->getValue());
+        self::assertContains('GET http://plex:32400/activities', $this->requests);
     }
 
     public function testTheEpisodesOfAnOrderComeFromPlexsMetadataServicePageByPage(): void
@@ -281,6 +299,7 @@ final class PlexShowOrdersTest extends TestCase
 
         return match (true) {
             str_ends_with($url, '/identity')          => self::container(['machineIdentifier' => 'machine-1']),
+            str_ends_with($url, '/activities')        => self::container(['size' => count($this->activities), 'Activity' => $this->activities]),
             str_contains($url, '/prefs')              => self::container(['Setting' => [['id' => 'showOrdering', 'value' => $this->libraryOrder]]]),
             str_contains($url, '/library/all?')       => self::container(['Metadata' => [['ratingKey' => '6546'], ['ratingKey' => '7001']]]),
             str_contains($url, '/metadata/6546,7001,9999?') => self::container(['Metadata' => [$show('6546', 1, 'Anime', $this->orders), $show('7001', 2, 'Anime 4K', $this->orders)]]),

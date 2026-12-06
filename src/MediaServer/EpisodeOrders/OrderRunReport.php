@@ -10,6 +10,9 @@ final class OrderRunReport
     /** @var list<string> the series that were set, or would be */
     public array $set = [];
 
+    /** @var list<int> the titles of the series that were set, which a dry run leaves empty */
+    public array $setIds = [];
+
     /** @var list<string> the series that follow the order already */
     public array $same = [];
 

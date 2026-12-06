@@ -762,6 +762,27 @@ class PlexApiClient
     }
 
     /**
+     * GET /activities: whether Plex is updating the metadata of any item now, which it lists as a
+     * `library.update.item.metadata` activity with its progress until it is done. Plex names the
+     * item only in the activity's subtitle, such as "7th Heaven S02", so any such activity counts.
+     *
+     * @return Result<bool>
+     */
+    public function isUpdatingMetadata(string $baseUrl, #[\SensitiveParameter] string $token): Result
+    {
+        $activities = $this->getContainer($baseUrl, $token, '/activities');
+        if ($activities->isFailure()) {
+            return $activities;
+        }
+        $updating = array_any(
+            Cast::toList($activities->getValue()['Activity'] ?? null),
+            static fn(mixed $activity): bool => is_array($activity) && ($activity['type'] ?? null) === 'library.update.item.metadata',
+        );
+
+        return Result::successWithBool($updating, $updating ? 'Plex is updating metadata.' : 'Plex updates no metadata.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * PUT /library/metadata/{ratingKey}/refresh, which has Plex fetch an item's metadata again.
      *
      * @return Result<null>

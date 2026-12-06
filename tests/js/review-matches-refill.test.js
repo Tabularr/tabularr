@@ -131,6 +131,20 @@ describe("review-matches-refill", () => {
         expect([...document.querySelectorAll("#review-matches article")].map((card) => card.textContent)).toEqual(["Confirmed here.", "Twelve"]);
     });
 
+    it("draws the page again, and takes no card away, when a run that set an order names a series the page shows", () => {
+        page("/partials/metadata-matches/refresh?view=orders&group=switch", "/metadata-matches/episodes?view=orders&group=switch");
+        document.getElementById("review-matches").insertAdjacentHTML("beforeend", `<article data-match-title="7">Seven</article>`);
+        const htmx = fakeHtmx(`<article>Two</article>`);
+        /** @type {{htmx?: unknown}} */ (/** @type {unknown} */ (window)).htmx = htmx;
+
+        document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true, detail: {titleIds: [12], redraw: true}}));
+        expect(htmx.calls).toHaveLength(0);
+        expect(document.querySelectorAll("[data-match-title='7']")).toHaveLength(1);
+
+        document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true, detail: {titleIds: [7], redraw: true}}));
+        expect(htmx.calls.map((call) => call.url)).toEqual(["/partials/metadata-matches/refresh?view=orders&group=switch"]);
+    });
+
     it("leaves the card a decision is sent from to its answer, which the decision's own live update can reach first", () => {
         document.body.innerHTML = `
             <div class="pm-view" id="review-matches">

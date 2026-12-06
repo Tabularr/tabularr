@@ -4,7 +4,7 @@
  * the facts about it beside. A big preset is searched here, and nothing it does asks for anything.
  */
 import {badgeHtml} from "app/badge";
-import {escapeHtml, nameHtml, optionNameHtml} from "app/core";
+import {escapeHtml, nameHtml, optionNameHtml, partsHtmlOf} from "app/core";
 import {countText, formatCount} from "app/count-formatter";
 import {emptyLineHtml} from "app/empty-state";
 import {iconHtml} from "app/icons";
@@ -63,7 +63,7 @@ export function searchWords(query) {
 export function setTagsTableHtml(tags) {
     const rows = tags.map((tag) => {
         const group = tag.group === "" ? '<span class="preset-browser-few">No group</span>'
-            : escapeHtml(tag.group) + (tag.groupNew ? " " + badgeHtml("New", {tone: "accent", small: true}) : "");
+            : '<span class="parts parts--inline">' + partsHtmlOf([escapeHtml(tag.group), tag.groupNew ? badgeHtml("New", {tone: "accent", small: true}) : ""]) + "</span>";
         const rules = tag.rules.length === 0 ? '<span class="preset-browser-few">No rule gives it.</span>'
             : tag.rules.map((rule) => `<p><b>${nameHtml(rule.name)}</b> ${escapeHtml(rule.when)}</p>` + (rule.note ? `<p>${escapeHtml(rule.note)}</p>` : "")).join("");
         return `<tr><td class="preset-browser-mark-sample">${setChipsHtml([tag], 1)}</td>`

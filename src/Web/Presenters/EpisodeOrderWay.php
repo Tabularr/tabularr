@@ -18,6 +18,7 @@ final readonly class EpisodeOrderWay
      * @param list<string> $sentences Why the way fits this series, or why it does not.
      * @param list<EpisodeOrderWayAction> $actions The buttons, in the order they are drawn.
      * @param string $mark The mark beside the name of a way that is out, such as Not needed or Not offered, or ''.
+     * @param string $order The order the way sets, which its name ends with after a colon in the accent's text color, or ''.
      */
     public function __construct(
         public Icon $icon,
@@ -26,6 +27,7 @@ final readonly class EpisodeOrderWay
         public EpisodeOrderWayState $state,
         public array $actions = [],
         public string $mark = '',
+        public string $order = '',
     ) {}
 
     /** The sentences as one paragraph. */

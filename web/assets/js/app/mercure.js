@@ -432,12 +432,13 @@ function initMercureHook() {
     // A decision on Metadata Matches, made in this tab or another, changed what it counts. The top
     // bar link, the overview, and a view's counts refetch themselves on the DOM event, which the
     // tab that decided also raises from the decision's answer, and a view takes away the card of
-    // each title the decision took off, which only this event names.
+    // each title the decision took off, which only this event names. A run of Set Episode Order in
+    // Plex asks with `redraw` that a view showing one of the series it set be drawn again instead.
     listen(EV.PROVIDER_MATCHES_CHANGED, (event) => {
         const data = parseSseData(event);
         if (data) {
             const titleIds = Array.isArray(data.title_ids) ? data.title_ids.filter((id) => Number.isInteger(id)) : [];
-            document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true, detail: {titleIds}}));
+            document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true, detail: {titleIds, redraw: data.redraw === true}}));
         }
     });
 
