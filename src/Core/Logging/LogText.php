@@ -63,6 +63,23 @@ final class LogText
         return str_replace("\n" . self::CONTINUATION, "\n", implode("\n", $lines));
     }
 
+    /**
+     * The text with every character that overrides or embeds a text direction, or isolates a
+     * run of text, written as its escape, such as `\u{202e}`, and every other character as it
+     * was, line breaks included. A task run's sentence names files and folders, and a name that
+     * holds a right-to-left override without its closing mark would turn the words after it
+     * backwards wherever the sentence is shown, so the sentence shows the mark as the Events page
+     * and a log do.
+     */
+    public static function directionSafe(string $text): string
+    {
+        return preg_replace_callback(
+            '/\xe2\x80[\xaa-\xae]|\xe2\x81[\xa6-\xa9]/',
+            static fn(array $match): string => sprintf('\u{%04x}', mb_ord($match[0], 'UTF-8')),
+            $text,
+        ) ?? $text;
+    }
+
     /** The text with every character a line may not hold written as its escape, such as `\r`. */
     public static function printable(string $text): string
     {

@@ -15,6 +15,7 @@ use App\Core\Database\SqliteTransactionRunner;
 use App\Core\Lifecycle\StopRecord;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\FailureCause;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -729,6 +730,9 @@ class TaskJobLifecycleRepository implements JobCancelRequests
 
         $stmt->bindValue(':status', $status, SQLITE3_TEXT);
         $stmt->bindValue(':ends_full', JobLifecycle::statusEndsAtFullPercent($status) ? 1 : 0, SQLITE3_INTEGER);
+        // The run's sentence names files and folders, and every place that shows it reads it
+        // here, so a direction override in a name is stored as its escape.
+        $error = $error === null ? null : LogText::directionSafe($error);
         $stmt->bindValue(':error_message', $error, $error === null ? SQLITE3_NULL : SQLITE3_TEXT);
         $stmt->bindValue(':failure_cause', $cause?->value, $cause === null ? SQLITE3_NULL : SQLITE3_TEXT);
         $stmt->bindValue(':id', $jobId, SQLITE3_INTEGER);
@@ -1117,7 +1121,7 @@ class TaskJobLifecycleRepository implements JobCancelRequests
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = :id AND status NOT IN ($terminalList)", [
             ':id'            => [$jobId, SQLITE3_INTEGER],
-            ':error_message' => [$message, $message === null ? SQLITE3_NULL : SQLITE3_TEXT],
+            ':error_message' => [$message === null ? null : LogText::directionSafe($message), $message === null ? SQLITE3_NULL : SQLITE3_TEXT],
         ], 'forceCancelFinalize', LogCategory::forClass(self::class));
 
         $rowsAffected = $this->db->changes();

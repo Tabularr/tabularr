@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Realtime\Mercure\Events;
 
+use App\Core\Logging\LogText;
 use App\Realtime\Mercure\MercureEvent;
 use App\Realtime\Mercure\MercureEvents;
 
@@ -47,7 +48,9 @@ final readonly class TaskProgressEvent implements MercureEvent
         ?int    $mediaFileId = null,
         string  $taskLabel = '',
     ): self {
-        return new self($jobId, $status, $percent, $message, $currentFile, $taskKey, $extra, $mediaFileId, $taskLabel);
+        // The message names files and folders, and a toast and a desktop notification show it,
+        // so a direction override in a name goes out as its escape.
+        return new self($jobId, $status, $percent, LogText::directionSafe($message), $currentFile, $taskKey, $extra, $mediaFileId, $taskLabel);
     }
 
     /**

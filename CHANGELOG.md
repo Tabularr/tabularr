@@ -1010,6 +1010,35 @@ All notable changes to this project are documented here. The format follows
   or initials such as "U.S." for the end of a sentence, so it broke names such as Mr. Robot over
   two lines. A period after an initial or after such a short form now leaves the name together.
 
+- **Library — A title folder is never moved onto a folder or file that is already there.** Rename
+  Title Folders to Match Media Manager and the Shorten the Title Folder option of Shorten Long Paths
+  for Windows asked Sonarr or Radarr to move a title folder even when a folder of the new name was
+  already beside it, and the media manager then moved the title's files into that folder and
+  replaced any file of the same name. Such a folder now keeps its name, nothing is asked, and the
+  run's result says which folder is in the way. Two titles of one run whose shorter names would be
+  the same no longer both take it either.
+
+- **Library — A title folder that Sonarr or Radarr moved is followed even when the run could not
+  ask whether the move finished.** When the media manager took the request and then stopped
+  answering, Shorten the Title Folder said the folder kept its name while it was already at its
+  new name, and the title stayed at its old path until the next scan. The run now looks at the
+  folder itself, so the title and its files follow it at once. A reason quoted from the media
+  manager also no longer ends a sentence with two periods.
+
+- **Tasks — A name that holds a direction override no longer turns a run's sentence around.** A
+  folder or file whose name holds a right-to-left override, or a similar invisible direction
+  character, reversed the rest of the sentence on the Task Dashboard row, in Run Info, in a toast,
+  and in a desktop notification. Those characters are now shown as their escape, such as
+  `\u{202e}`, as the Events page and the logs already show them.
+
+- **Backup — A backup's download address is written to the log without its ticket.** The line the
+  log writes for a slow request named a backup download's one-minute ticket in full, and it now
+  shows it as hidden, as it shows the other secrets an address can carry.
+
+- **Desktop — A desktop notification never cuts a character in half.** The notification shortens
+  a long sentence to 600 characters, and it counted an emoji or another character outside the
+  Basic Multilingual Plane as two, so a cut there left half a character at the end. It now counts
+  and cuts whole characters, as the Task Dashboard row does.
 - **Connections — A match confirmed on Metadata Matches right after Add to Plex reaches Plex.**
   Add to Plex now keeps which libraries hold the Tabularr Metadata Provider in their agent as soon
   as it gives them the agent, so a title confirmed on Metadata Matches in such a library is

@@ -134,4 +134,10 @@ final class TaskMessageTextTest extends TestCase
     {
         self::assertSame('Done.', TaskMessageText::forDisplay(" \nDone. \t"));
     }
+
+    /** Run Info shows a direction override in a name as its escape, as the Events page does. */
+    public function testADirectionOverrideInANameIsShownAsItsEscape(): void
+    {
+        self::assertSame('The folder "\u{202e}RTL" was kept.', TaskMessageText::forDisplay("The folder \"\u{202e}RTL\" was kept."));
+    }
 }
