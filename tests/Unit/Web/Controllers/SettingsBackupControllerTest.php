@@ -613,7 +613,7 @@ final class SettingsBackupControllerTest extends TestCase
         $this->viewRenderer->expects($this->once())->method('render')
             ->with('partials/settings/logs/support-export-files.php', [
                 'supportKind' => 'logs',
-                'supportFiles' => [['name' => 'support-logs_0.1.0_20261205_101700.log.gz', 'label' => 'Logs', 'size_bytes' => 4]],
+                'supportFiles' => [['name' => 'support-logs_0.1.0_20261205_101700.log.gz', 'button' => 'Download Logs', 'size_bytes' => 4]],
             ])->willReturn('<div></div>');
 
         $request = (new Request('GET', '/partials/settings/support-exports/logs'))->withRouteParams(['kind' => 'logs']);

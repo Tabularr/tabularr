@@ -12,8 +12,8 @@ use App\Web\Presenters\ViewEscape;
  * under the description, where a sentence has room. The card holds no field of the page form.
  *
  * @var string $supportExportDir Where a support export is written, or '' when unknown.
- * @var list<array{name: string, label: string, size_bytes: int}> $supportDatabaseFiles The files of the newest support export.
- * @var list<array{name: string, label: string, size_bytes: int}> $supportLogFiles The archive of the newest support log export.
+ * @var list<array{name: string, button: string, size_bytes: int}> $supportDatabaseFiles The files of the newest support export.
+ * @var list<array{name: string, button: string, size_bytes: int}> $supportLogFiles The archive of the newest support log export.
  * @var callable(string, string=): string $sectionHead Renders a section header from `$shellSections`.
  */
 /** @var TaskKeyRoles|null $taskKeyRoles The view global holding the task keys by role. */

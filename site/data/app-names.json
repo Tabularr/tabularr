@@ -2580,6 +2580,9 @@
         "style-preset-builder": {
             "label": "Style Preset Builder"
         },
+        "support-download": {
+            "label": "Download Support Export"
+        },
         "tag-appearance": {
             "label": "Set Appearance"
         },
@@ -3632,6 +3635,7 @@
         "` + iconHtml(\"close\") + \"",
         "action",
         "applyLabel",
+        "button",
         "cancel_requested",
         "connectionId . '\" hx-target=\"#ctx-dialog-anchor\" hx-swap=\"innerHTML\"> Settings",
         "connectionId . '/preview\" hx-vals=\\'{\"from\":\"settings\",\"show\":\"skipped\"}\\' hx-target=\"#ttag-sync-preview-layer\" hx-swap=\"innerHTML\">Show Skipped",

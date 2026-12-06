@@ -119,10 +119,10 @@ All notable changes to this project are documented here. The format follows
   edited by hand that moves a path from one library to another in one edit is applied at the next
   start too, where the bulk deletion guard held it before.
 
-- **Settings — Each library names the view the Media page switches to when you pick it.** The
+- **Settings — Each library names the view the Media Table switches to when you pick it.** The
   *Add Library* and *Edit Library* dialogs on *Settings*, *Libraries* have a *Default View* with
   *Last Used*, *Flat*, *Folder*, *Tree*, and *Posters*, each with the icon of its view button on
-  the Media page. Every library starts on *Last Used*, which leaves the Media page in your own view,
+  the Media Table. Every library starts on *Last Used*, which leaves the Media Table in your own view,
   and the choice is kept in the library's entry in config.json, so a backup of the settings carries
   it too.
 

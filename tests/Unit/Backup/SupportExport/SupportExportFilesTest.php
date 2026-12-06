@@ -41,8 +41,8 @@ final class SupportExportFilesTest extends TestCase
 
         self::assertSame(
             [
-                ['name' => 'support-export_0.1.0_20261205_101500.db.gz', 'label' => 'Library', 'size_bytes' => 7],
-                ['name' => 'support-export_0.1.0_20261205_101500_runtime.db.gz', 'label' => 'Task Logs and Events', 'size_bytes' => 5],
+                ['name' => 'support-export_0.1.0_20261205_101500.db.gz', 'button' => 'Download Library', 'size_bytes' => 7],
+                ['name' => 'support-export_0.1.0_20261205_101500_runtime.db.gz', 'button' => 'Download Task Logs and Events', 'size_bytes' => 5],
             ],
             $files,
         );
@@ -51,7 +51,7 @@ final class SupportExportFilesTest extends TestCase
     public function testTheLogExportListsItsArchiveAndNoWorkingFile(): void
     {
         self::assertSame(
-            [['name' => 'support-logs_0.1.0_20261205_101700.log.gz', 'label' => 'Logs', 'size_bytes' => 4]],
+            [['name' => 'support-logs_0.1.0_20261205_101700.log.gz', 'button' => 'Download Logs', 'size_bytes' => 4]],
             (new SupportExportFiles($this->folder))->logs(),
         );
     }

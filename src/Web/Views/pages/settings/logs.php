@@ -31,8 +31,8 @@ use App\Web\Presenters\ViewEscape;
  * @var bool $logDirConfigured
  * @var string $logDir
  * @var string $supportExportDir Where a support export is written, or '' when unknown.
- * @var list<array{name: string, label: string, size_bytes: int}> $supportDatabaseFiles The files of the newest support export.
- * @var list<array{name: string, label: string, size_bytes: int}> $supportLogFiles The archive of the newest support log export.
+ * @var list<array{name: string, button: string, size_bytes: int}> $supportDatabaseFiles The files of the newest support export.
+ * @var list<array{name: string, button: string, size_bytes: int}> $supportLogFiles The archive of the newest support log export.
  * @var bool $currentPasswordNeeded Whether downloading a support export asks for the current password.
  * @var list<array{value: string, label: string}> $fileOptions
  * @var list<array{value: string, label: string, disabled: bool, title: string}> $levelOptions

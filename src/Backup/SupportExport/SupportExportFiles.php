@@ -19,8 +19,8 @@ use App\Core\Utils\GzipFile;
  */
 final readonly class SupportExportFiles
 {
-    /** The label of the task-log half of a database export, which the list shows beside its name. */
-    private const string TASK_LOGS_LABEL = 'Task Logs and Events';
+    /** The button of the task-log half of a database export. */
+    private const string TASK_LOGS_BUTTON = 'Download Task Logs and Events';
 
     /** @param string|null $directory The support folder, or null for the one under the data root. */
     public function __construct(private ?string $directory = null) {}
@@ -28,7 +28,7 @@ final readonly class SupportExportFiles
     /**
      * The files of the newest Export Support Database run, the library file first.
      *
-     * @return list<array{name: string, label: string, size_bytes: int}>
+     * @return list<array{name: string, button: string, size_bytes: int}>
      */
     public function database(): array
     {
@@ -39,9 +39,9 @@ final readonly class SupportExportFiles
                 continue;
             }
             $tasks = str_contains($name, SupportExportService::RUNTIME_SUFFIX . '.db');
-            $files[] = ['name' => $name, 'label' => $tasks ? self::TASK_LOGS_LABEL : 'Library', 'size_bytes' => $this->size($name)];
+            $files[] = ['name' => $name, 'button' => $tasks ? self::TASK_LOGS_BUTTON : 'Download Library', 'size_bytes' => $this->size($name)];
         }
-        usort($files, static fn(array $a, array $b): int => [$a['label'] === self::TASK_LOGS_LABEL, $a['name']] <=> [$b['label'] === self::TASK_LOGS_LABEL, $b['name']]);
+        usort($files, static fn(array $a, array $b): int => [$a['button'] === self::TASK_LOGS_BUTTON, $a['name']] <=> [$b['button'] === self::TASK_LOGS_BUTTON, $b['name']]);
 
         return $files;
     }
@@ -49,14 +49,14 @@ final readonly class SupportExportFiles
     /**
      * The archive of the newest Export Support Logs run.
      *
-     * @return list<array{name: string, label: string, size_bytes: int}>
+     * @return list<array{name: string, button: string, size_bytes: int}>
      */
     public function logs(): array
     {
         $files = [];
         foreach ($this->names() as $name) {
             if (str_starts_with($name, SupportLogExportService::NAME_PREFIX) && str_ends_with($name, '.log' . GzipFile::SUFFIX)) {
-                $files[] = ['name' => $name, 'label' => 'Logs', 'size_bytes' => $this->size($name)];
+                $files[] = ['name' => $name, 'button' => 'Download Logs', 'size_bytes' => $this->size($name)];
             }
         }
 

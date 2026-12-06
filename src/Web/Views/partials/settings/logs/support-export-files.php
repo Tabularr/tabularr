@@ -16,10 +16,10 @@ use App\Web\Presenters\ViewEscape;
  * event, so the new files show without a reload. The list is empty before the first export.
  *
  * @var string $supportKind `database` or `logs`.
- * @var list<array{name: string, label: string, size_bytes: int}> $supportFiles
+ * @var list<array{name: string, button: string, size_bytes: int}> $supportFiles
  */
 $supportKind = Cast::toString($supportKind ?? '') === 'logs' ? 'logs' : 'database';
-/** @var list<array{name: string, label: string, size_bytes: int}> $supportFiles */
+/** @var list<array{name: string, button: string, size_bytes: int}> $supportFiles */
 $supportFiles = $supportFiles ?? [];
 /** @var ByteFormatter|null $byteFormatter */
 $byteFormatter = $byteFormatter ?? null;
@@ -32,7 +32,7 @@ $byteFormatter = $byteFormatter ?? null;
                 data-support-download="<?= ViewEscape::escape($file['name']) ?>"
                 <?= ValueTitle::attribute($file['name'] . ($size !== '' ? ', ' . $size : '')) ?>>
             <?= Icon::Download->html() ?>
-            Download <?= ViewEscape::escape($file['label']) ?>
+            <?= ViewEscape::escape($file['button']) ?>
         </button>
     <?php endforeach; ?>
 </div>
