@@ -233,6 +233,11 @@ All notable changes to this project are documented here. The format follows
   Long Paths for Windows and Rename Files to Episode Order moved when their tasks were renamed, and
   a bookmark or a link to `/manual/rename-tasks/shorten-long-filenames` or
   `/manual/rename-tasks/rename-to-episode-order` now opens the page at its new address.
+- **Docs — The manual says how automatic matching weighs each signal.** "How a title gets matched
+  by name" on the Metadata Matches page says how much the name, the year, the seasons, the
+  runtime, the audio language, and the provider's own order each count, how a near year or
+  runtime scores, and the three things a candidate needs to be matched without you: a score of at
+  least 85%, a lead of at least 10 points, and a name that scores at least 90%.
 
 ### Changed
 
