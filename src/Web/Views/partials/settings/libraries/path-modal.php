@@ -90,7 +90,7 @@ $titleDepthCombo = [
 <div id="path-modal" class="modal-backdrop" hidden<?php if (($new_path_reads_nfo ?? false) === true): ?>
      data-new-path-metadata="<?= ViewEscape::jsonAttribute(['read_nfo' => '1']) ?>"
      data-new-path-summary="<?= ViewEscape::escape(LibraryPathMetadataFields::READS_NFO) ?>"<?php endif; ?>>
-    <div class="modal-content modal-size--md" role="dialog" aria-modal="true" aria-labelledby="path-modal-title">
+    <div class="modal-content modal-size--lg" role="dialog" aria-modal="true" aria-labelledby="path-modal-title">
         <div class="modal-header"><?= ModalChrome::title('Add Library Path', id: 'path-modal-title') ?><?= ModalChrome::help(HelpDialog::LibraryPath, $helpTopics ?? null) ?><?= ModalChrome::close(attributes: ['id' => 'close-path-modal']) ?></div>
         <div class="modal-body">
             <form id="path-form" class="modal-form-grid modal-form-grid--described"

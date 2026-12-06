@@ -65,7 +65,7 @@ foreach ($filters as $filter) {
 }
 ?>
 <div class="modal-backdrop" data-modal-dismiss="dismissCtxDialog">
-    <div class="modal-content modal-size--md ttag-group-editor" role="dialog" aria-modal="true" aria-labelledby="ttag-group-editor-title">
+    <div class="modal-content modal-size--lg ttag-group-editor" role="dialog" aria-modal="true" aria-labelledby="ttag-group-editor-title">
         <div class="modal-header">
             <?= ModalChrome::title($isNew ? 'New Group' : 'Edit Group', id: 'ttag-group-editor-title') ?>
             <?= ModalChrome::help(HelpDialog::TagGroup, $helpTopics ?? null) ?>

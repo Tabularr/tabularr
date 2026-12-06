@@ -755,11 +755,18 @@
    a `.modal-form-control`. A control that needs the width is a `.modal-form-row--full`,
    whose key sits above it, or a `.modal-form-wide` block, flush with the labels.
    `--modal-form-key-width` is the left column's width, an input a dialog may set. It is a
-   share of the row, so a small dialog keeps room for its fields: about 156px in a small dialog,
-   because a column under 140px wraps a description over five lines, 208px in a medium one at
-   1366 by 768, where Add Schedule then fits without a scroll, and 220px in a large one. */
+   share of the row, so a narrow window keeps room for the fields. A dialog with a described
+   form is a large one, which `DescribedDialogsAreWideTest` holds, and there the column is 40% of
+   the row up to 340px, about 60 characters of a description, so a description takes two or
+   three lines rather than the four to six a 208px column of a medium dialog wrapped it in. A
+   window narrower than the dialog takes the column down to 220px and then to 140px, under
+   which a description runs over five lines. */
 .modal-form-grid--described {
     --modal-form-key-width: clamp(140px, 35%, 220px);
+}
+
+.modal-content.modal-size--lg .modal-form-grid--described:not(.modal-form-grid--balanced) {
+    --modal-form-key-width: clamp(140px, 40%, 340px);
 }
 
 .modal-form-grid--described > .modal-form-row {

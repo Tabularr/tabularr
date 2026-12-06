@@ -39,7 +39,7 @@ $combo = [
 $chipHtml = TitleTagChip::render($tag);
 ?>
 <div class="modal-backdrop" data-modal-dismiss="dismissCtxDialog">
-    <div class="modal-content modal-size--md" role="dialog" aria-modal="true" aria-labelledby="ttag-merge-title">
+    <div class="modal-content modal-size--lg" role="dialog" aria-modal="true" aria-labelledby="ttag-merge-title">
         <div class="modal-header">
             <?= ModalChrome::titleHtml('<span class="ttag-editor-tag">' . $chipHtml . '</span>Merge into another tag', id: 'ttag-merge-title') ?>
             <?= ModalChrome::help(HelpDialog::MergeTag, $helpTopics ?? null) ?>

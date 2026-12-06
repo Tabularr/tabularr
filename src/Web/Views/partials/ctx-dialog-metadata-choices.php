@@ -28,7 +28,7 @@ $csrfToken = Cast::toString($csrfToken ?? '');
 $art = ($art ?? null) instanceof ModalArt ? $art : null;
 ?>
 <div class="modal-backdrop" data-modal-dismiss="dismissCtxDialog">
-    <div class="modal-content modal-size--md" role="dialog" aria-modal="true" aria-labelledby="metadata-choices-heading">
+    <div class="modal-content modal-size--lg" role="dialog" aria-modal="true" aria-labelledby="metadata-choices-heading">
         <?php if ($art !== null): ?>
             <?php
             $artTitleHtml = ModalChrome::title('Metadata Choices', Icon::MetadataChoices, id: 'metadata-choices-heading');

@@ -23,7 +23,7 @@ use App\Web\Presenters\ViewEscape;
  */
 ?>
 <div id="opening-rule-modal" class="modal-backdrop" hidden>
-    <div class="modal-content modal-size--md" role="dialog" aria-modal="true" aria-labelledby="opening-rule-title">
+    <div class="modal-content modal-size--lg" role="dialog" aria-modal="true" aria-labelledby="opening-rule-title">
         <div class="modal-header">
             <div class="modal-header__main">
                 <?= ModalChrome::title('Edit Rule', Icon::TransportPlay, 'opening-rule-title') ?>

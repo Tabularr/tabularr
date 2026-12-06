@@ -104,7 +104,7 @@ $conditionChoices = [
 ];
 ?>
 <div id="notification-target-modal" class="modal-backdrop" hidden>
-    <div class="modal-content modal-size--md" role="dialog" aria-modal="true"
+    <div class="modal-content modal-size--lg" role="dialog" aria-modal="true"
          aria-labelledby="notification-target-title">
         <div class="modal-header">
             <div class="modal-header__main modal-header__main--icon">

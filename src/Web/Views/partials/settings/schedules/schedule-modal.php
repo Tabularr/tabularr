@@ -70,7 +70,7 @@ $formActionEsc = ViewEscape::escape($formAction);
 $formTargetEsc = ViewEscape::escape($formTarget);
 ?>
 <div id="schedule-modal" class="modal-backdrop" hidden>
-    <div class="modal-content modal-size--md" role="dialog" aria-modal="true"
+    <div class="modal-content modal-size--lg" role="dialog" aria-modal="true"
          aria-labelledby="schedule-modal-title">
         <div class="modal-header">
             <div class="modal-header__main modal-header__main--icon">

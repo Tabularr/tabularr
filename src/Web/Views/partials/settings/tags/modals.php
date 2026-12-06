@@ -377,7 +377,7 @@ $csrfEsc = ViewEscape::escape(Cast::toString($csrfToken ?? ''));
  */
 ?>
 <div id="ttag-export-modal" class="modal-backdrop" hidden>
-    <div class="modal-content modal-size--md" role="dialog" aria-modal="true" aria-labelledby="ttag-export-modal-title">
+    <div class="modal-content modal-size--lg" role="dialog" aria-modal="true" aria-labelledby="ttag-export-modal-title">
         <div class="modal-header">
             <?= ModalChrome::title('Export Configuration', id: 'ttag-export-modal-title') ?>
             <?= ModalChrome::help(HelpDialog::ExportTagConfiguration, $helpTopics ?? null) ?>
@@ -553,7 +553,7 @@ $csrfEsc = ViewEscape::escape(Cast::toString($csrfToken ?? ''));
 </div>
 
 <div id="ttag-set-export-modal" class="modal-backdrop" hidden>
-    <div class="modal-content modal-size--md" role="dialog" aria-modal="true" aria-labelledby="ttag-set-export-title">
+    <div class="modal-content modal-size--lg" role="dialog" aria-modal="true" aria-labelledby="ttag-set-export-title">
         <div class="modal-header">
             <?= ModalChrome::title('Export Tag Set', id: 'ttag-set-export-title') ?>
             <?= ModalChrome::help(HelpDialog::ExportTagSet, $helpTopics ?? null) ?>

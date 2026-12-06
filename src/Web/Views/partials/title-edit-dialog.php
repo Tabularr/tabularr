@@ -75,7 +75,7 @@ $fieldId = static fn(MediaManagerTitleField $field): string => 'title-edit-field
      data-media-title-id="<?= ViewEscape::escape($mediaTitleId) ?>"
      data-connection-id="<?= ViewEscape::escape($connectionId) ?>"
      data-title-path="<?= ViewEscape::path($titlePath) ?>">
-    <div class="modal-content modal-size--md" role="dialog" aria-modal="true" aria-labelledby="title-edit-dialog-heading">
+    <div class="modal-content modal-size--lg" role="dialog" aria-modal="true" aria-labelledby="title-edit-dialog-heading">
         <?php if ($art !== null): ?>
             <?php
             $artTitleHtml = ModalChrome::title('Edit Title', Icon::EditItem, id: 'title-edit-dialog-heading');

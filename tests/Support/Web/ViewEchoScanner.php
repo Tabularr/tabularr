@@ -261,6 +261,7 @@ final class ViewEchoScanner
         'HelpIcon::shortName' => \App\Web\Presenters\HelpIcon::class,
         // A file name escapes each part it may break between, and its extension.
         'FileNameText::html' => \App\Web\Presenters\FileNameText::class,
+        'FileNameText::name' => \App\Web\Presenters\FileNameText::class,
         // A name cut in the middle escapes both of its parts.
         'MiddleCut::html' => \App\Web\Presenters\MiddleCut::class,
         // The parts of a line escape each part inside a fixed span, and a space joins them.
