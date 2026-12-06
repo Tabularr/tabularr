@@ -87,7 +87,7 @@ final class V303RenameFilesTaskName implements MigrationStep
                 // A trigger the trigger wizard made is named `<source>: <label>`, numbered from 2 when the name is taken.
                 $done = $this->write($db, "UPDATE triggers SET name = substr(name, 1, instr(name, ': ' || :old) + 1) || :new || substr(name, instr(name, ': ' || :old) + 2 + length(:old))
                     WHERE task_key = :key AND instr(name, ': ' || :old) > 1
-                      AND (substr(name, instr(name, ': ' || :old) + 2 + length(:old)) = '' OR substr(name, instr(name, ': ' || :old) + 2 + length(:old)) GLOB ' [2-9]' OR substr(name, instr(name, ': ' || :old) + 2 + length(:old)) GLOB ' [1-9][0-9]*')", [
+                      AND (substr(name, instr(name, ': ' || :old) + 2 + length(:old)) = '' OR substr(name, instr(name, ': ' || :old) + 2 + length(:old)) GLOB ' [2-9]' OR substr(name, instr(name, ': ' || :old) + 2 + length(:old)) GLOB ' [1-9][0-9]*' AND substr(name, instr(name, ': ' || :old) + 3 + length(:old)) NOT GLOB '*[^0-9]*')", [
                     ':key' => $key, ':old' => $old, ':new' => $new,
                 ]);
                 if ($done->isFailure()) {
