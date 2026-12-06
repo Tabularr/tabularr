@@ -135,7 +135,7 @@ final class RuntimeLogCapperTest extends TestCase
 
     /**
      * On Windows a child writes to a `.part` file of its own beside its log, which the
-     * `cmd.exe` that started it appends to the log when the child ends. A cancelled task ends
+     * `cmd.exe` that started it appends to the log when the child ends. A canceled task ends
      * that `cmd.exe` with the rest of its tree, so the file stays, and an old one is deleted
      * like an old job log. A recent one may belong to a child that still runs.
      */

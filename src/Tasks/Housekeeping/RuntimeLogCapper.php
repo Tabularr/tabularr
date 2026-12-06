@@ -137,7 +137,7 @@ class RuntimeLogCapper
      *
      * On Windows a child writes to a `.part` file of its own beside its log, which the `cmd.exe`
      * that started it appends to the log when the child ends, as
-     * {@see \App\Core\Process\NonInheritingSpawn} says. Cancelling a task ends that `cmd.exe`
+     * {@see \App\Core\Process\NonInheritingSpawn} says. Canceling a task ends that `cmd.exe`
      * with the rest of the task's tree, so its file stays until it expires here.
      *
      * @return int how many
