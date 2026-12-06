@@ -64,7 +64,7 @@ import {SETUP_FIELDS_DRAWN_EVENT, SETUP_STREAM_OPEN_EVENT} from "app/setup-event
 import {onMercureOpen} from "app/mercure-stream";
 import {queuedReadMessage, showQueuedRead} from "app/queued-read";
 import {toast} from "app/toast";
-import {settingsPath} from "app/core";
+import {isolate, settingsPath} from "app/core";
 import {spinnerHtml} from "app/spinner";
 
 /** Where what a save queued waits for the next page. */
@@ -95,7 +95,26 @@ const WEBHOOK_RESULTS = "[data-setup-webhook-results]";
 const WEBHOOK_UPDATED_EVENT = "setup-webhooks-updated";
 
 /** What the commit says when an app's webhook job failed and the block gave no line for it. */
-const WEBHOOK_FAILED_TEXT = "An app did not save its webhook, and this step says which and why. Check the app, then press the button again, or press Skip.";
+/** Joins the apps Save and Continue waits for into a list a person reads, such as "Radarr and Sonarr". */
+const APP_LIST = new Intl.ListFormat("en", {style: "long", type: "conjunction"});
+
+/**
+ * The names of the apps Save and Continue waits for, from the JSON list the webhook block
+ * carries. The button isolates each one, because a connection's name is the person's own text.
+ *
+ * @param {string} json
+ * @returns {string[]}
+ */
+function waitedApps(json) {
+    try {
+        const names = JSON.parse(json);
+        return Array.isArray(names) ? names.map((name) => String(name)) : [];
+    } catch {
+        return [];
+    }
+}
+
+const WEBHOOK_FAILED_TEXT = "An app did not save its webhook, and this step says which and why. Check that app, then press the button again, or press Skip.";
 
 /** Whether a request that draws the webhook results block again runs now. */
 let webhookDrawRuns = false;
@@ -1111,7 +1130,7 @@ async function webhookJobsSucceeded(button) {
             if (names !== waits) {
                 waits = names;
                 button.innerHTML = spinnerHtml();
-                button.append(` Waiting for ${names}`);
+                button.append(` Waiting for ${APP_LIST.format(waitedApps(names).map((name) => isolate(name)))}`);
             }
             window.clearTimeout(limit);
             limit = window.setTimeout(() => {

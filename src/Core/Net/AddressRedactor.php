@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Net;
 
+use App\Core\AppVersion;
+
 /**
  * Hides the addresses and names that identify a user in text bound for a log or an event.
  *
@@ -69,7 +71,6 @@ final class AddressRedactor
      * @var list<string>
      */
     private const array SERVICE_DOMAINS = [
-        'tabularr.com',
         'example.com',
         'example.net',
         'example.org',
@@ -246,13 +247,23 @@ final class AddressRedactor
                 return false;
             }
         }
-        foreach (self::SERVICE_DOMAINS as $domain) {
+        foreach ([...self::SERVICE_DOMAINS, self::ownSiteHost()] as $domain) {
             if ($host === $domain || str_ends_with($host, '.' . $domain)) {
                 return false;
             }
         }
 
         return true;
+    }
+
+    /**
+     * The host of Tabularr's own website, which stays in a line as the services above do, because
+     * a link to a guide says nothing about the install. It is read from AppVersion::WEBSITE, the
+     * one place the address is written.
+     */
+    private static function ownSiteHost(): string
+    {
+        return (string) parse_url(AppVersion::WEBSITE, PHP_URL_HOST);
     }
 
     private static function isPublicIp(string $address): bool

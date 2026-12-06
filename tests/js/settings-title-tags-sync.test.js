@@ -334,4 +334,21 @@ describe("Read Tags Now", () => {
         expect(document.getElementById("ttag-sync-names").textContent.trim()).toBe("Tabularr could not read the tags of Radarr.");
         expect(document.querySelector("[data-ttag-read-job]")).toBeNull();
     });
+
+    it("asks for the dialog's live parts again when live updates open while it waits", () => {
+        const asked = renderReading();
+
+        document.body.dispatchEvent(new CustomEvent("live-updates-opened", {bubbles: true}));
+
+        expect(asked).toHaveBeenCalledTimes(1);
+    });
+
+    it("asks nothing when live updates open and no read waits", () => {
+        const asked = renderReading();
+        document.querySelector("[data-ttag-read-job]").remove();
+
+        document.body.dispatchEvent(new CustomEvent("live-updates-opened", {bubbles: true}));
+
+        expect(asked).not.toHaveBeenCalled();
+    });
 });

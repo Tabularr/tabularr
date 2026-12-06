@@ -32,7 +32,7 @@ final class SetupWebhookResultsStateTest extends TestCase
         ]));
 
         self::assertStringContainsString('data-setup-webhook-state="running"', $html);
-        self::assertStringContainsString('data-setup-webhook-waits="Lidarr and Sonarr"', $html);
+        self::assertStringContainsString('data-setup-webhook-waits="[&quot;Lidarr&quot;,&quot;Sonarr&quot;]"', $html);
         self::assertStringContainsString('data-setup-webhook-seconds="' . (SetupWebhookJobs::STALE_SECONDS - 10 + 1) . '"', $html);
         self::assertStringNotContainsString('data-setup-webhook-failed', $html);
     }

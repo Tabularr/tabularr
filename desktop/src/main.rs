@@ -2024,17 +2024,18 @@ fn build_window(
                 .filter(|shell| shell.is_a_left_origin(&url))
                 .and_then(|shell| on_port(&url, shell.endpoint.port()))
                 .unwrap_or(url);
-            if is_this_machines_app(&url, port) {
-                let handle = new_window_handle.clone();
-                std::thread::spawn(move || {
-                    let _ = handle.clone().run_on_main_thread(move || {
-                        if let Err(error) = open_window_at(&handle, Some(url)) {
-                            eprintln!("[shell] a link could not be opened in a window: {error}");
-                        }
+            match link_target(&url, port) {
+                LinkTarget::AppWindow => {
+                    let handle = new_window_handle.clone();
+                    std::thread::spawn(move || {
+                        let _ = handle.clone().run_on_main_thread(move || {
+                            if let Err(error) = open_window_at(&handle, Some(url)) {
+                                eprintln!("[shell] a link could not be opened in a window: {error}");
+                            }
+                        });
                     });
-                });
-            } else {
-                commands::open_external(&url);
+                }
+                LinkTarget::Browser => commands::open_external(&url),
             }
 
             // It is denied either way, because the popup WebView2 offers is a chromeless
@@ -3141,6 +3142,24 @@ fn new_window(app: tauri::AppHandle) -> Result<String, String> {
         .map_err(|_| "the event loop ended before the window was opened".to_string())?
 }
 
+/// Where a link that opens a new window goes: a page of this machine's app opens in another
+/// window of the app, and every other page opens in the person's own browser.
+#[derive(Debug, PartialEq, Eq)]
+enum LinkTarget {
+    AppWindow,
+    Browser,
+}
+
+/// The one reading of "is this us" that both `on_new_window` and `open_in_browser` go by, so a
+/// link and the sign-in command can never disagree about the same address.
+fn link_target(url: &tauri::Url, port: Option<u16>) -> LinkTarget {
+    if is_this_machines_app(url, port) {
+        LinkTarget::AppWindow
+    } else {
+        LinkTarget::Browser
+    }
+}
+
 /// Opens a page of another site in the person's own browser, as a link to it does.
 ///
 /// A sign-in on another site that comes back to Tabularr, such as Sign In with Plex, learns the
@@ -3166,8 +3185,8 @@ fn browser_target(url: &str, port: Option<u16>) -> Result<tauri::Url, String> {
     if !matches!(url.scheme(), "http" | "https") {
         return Err(format!("An address with the scheme {}: is not opened in the browser.", url.scheme()));
     }
-    if is_this_machines_app(&url, port) {
-        return Err("A page of this app opens in a window of the app, not in the browser.".into());
+    if link_target(&url, port) == LinkTarget::AppWindow {
+        return Err("A page of Tabularr opens in a Tabularr window, not in the browser.".into());
     }
 
     Ok(url)

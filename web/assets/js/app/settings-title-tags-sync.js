@@ -92,6 +92,18 @@ export function followRead(data) {
 }
 
 /**
+ * Asks for the dialog's live parts again when live updates open while Read Tags Now waits, because
+ * the update that says its run ended may have been published while the connection was down. The
+ * answer shows the tags the run read, or Read Tags Now again when it has not read them yet.
+ */
+function rereadWaitingNames() {
+    const settingsForm = form("ttag-sync-form");
+    if (settingsForm !== null && document.querySelector("[data-ttag-read-job]") !== null) {
+        announce(settingsForm);
+    }
+}
+
+/**
  * Shows each `data-ttag-sync-when` element whose condition holds, such as `schedule=own`,
  * enables Preview Changes Only while the mode is on, and dims Uppercase Abbreviations while Smart
  * Case is off.
@@ -348,6 +360,7 @@ export function initTitleTagSync() {
     }, true);
     document.addEventListener("keydown", handleKeydown, true);
     window.addEventListener("task-progress-event", (event) => followRead(/** @type {CustomEvent} */ (event).detail));
+    document.body.addEventListener("live-updates-opened", rereadWaitingNames);
     document.addEventListener("htmx:beforeRequest", (event) => {
         const origin = htmxRequestOrigin(event);
         const previewForm = form("ttag-preview-form");

@@ -661,6 +661,7 @@ final class FilenameTagTasksTest extends TestCase
         $logger = new \Tests\Support\Logging\SpyLogger();
         $result = $this->makeTask(logger: $logger)->processItem(new TaskRunFile('/library/Show/Show.S01E01.mkv'));
 
+        self::assertTrue($result->isSuccess());
         self::assertTrue($result->getValue()->wouldChange);
         $this->assertNormalLog($logger, "Dry run: would remove duplicate tag 'amzn'.");
         $this->assertNormalLog($logger, "Dry run: would remove duplicate tag 'dsnp'.");

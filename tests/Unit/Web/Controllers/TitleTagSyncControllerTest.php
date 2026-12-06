@@ -357,7 +357,7 @@ final class TitleTagSyncControllerTest extends TestCase
             'task_key' => TaskKeys::of(SyncTitleTagsSystemTask::class),
             'trigger_source' => 'manual',
             'options' => ['connection_ids' => [5], 'dry_run' => true],
-        ], $this->launched[array_key_last($this->launched)]);
+        ], $this->launched[count($this->launched) - 1] ?? null);
         self::assertStringContainsString('data-ttag-read-job="1"', $reading);
         self::assertStringContainsString('Tabularr is reading the tags of Sonarr C now. They show here when the read ends.', $reading);
         self::assertStringNotContainsString('hx-post="/ui/tags/sync/5/read"', $reading);

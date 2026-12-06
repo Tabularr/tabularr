@@ -26,6 +26,7 @@ vi.mock('app/mercure-stream', () => ({onMercureOpen: (handler) => {
 vi.mock('app/toast', () => ({toast: {error: (...args) => toastError(...args), success: (...args) => toastSuccess(...args)}}));
 
 import {installActionDelegation} from 'app/actions';
+import {isolate} from 'app/core';
 import {initSetupPage, raiseTopbarRefresh, setupHasUnsavedChanges, TOPBAR_PAGES_EVENT} from 'app/setup';
 import {SETUP_STREAM_OPEN_EVENT} from 'app/setup-events';
 
@@ -1838,14 +1839,14 @@ describe("a save that starts each app's webhook job", () => {
         await flush();
 
         expect(redraws).toHaveBeenCalledTimes(1);
-        draw('data-setup-webhook-state="running" data-setup-webhook-waits="Radarr and Sonarr" data-setup-webhook-seconds="170"');
+        draw('data-setup-webhook-state="running" data-setup-webhook-waits="[&quot;Radarr&quot;,&quot;Sonarr&quot;]" data-setup-webhook-seconds="170"');
         expect(commit().disabled).toBe(true);
         expect(commit().getAttribute('aria-busy')).toBe('true');
-        expect(commit().textContent.trim()).toBe('Waiting for Radarr and Sonarr');
+        expect(commit().textContent.trim()).toBe(`Waiting for ${isolate('Radarr')} and ${isolate('Sonarr')}`);
         expect(assign).not.toHaveBeenCalled();
 
-        draw('data-setup-webhook-state="running" data-setup-webhook-waits="Sonarr" data-setup-webhook-seconds="120"');
-        expect(commit().textContent.trim()).toBe('Waiting for Sonarr');
+        draw('data-setup-webhook-state="running" data-setup-webhook-waits="[&quot;Sonarr&quot;]" data-setup-webhook-seconds="120"');
+        expect(commit().textContent.trim()).toBe(`Waiting for ${isolate('Sonarr')}`);
 
         draw('data-setup-webhook-state="done"');
         await flush();
@@ -1859,7 +1860,7 @@ describe("a save that starts each app's webhook job", () => {
 
         commit().click();
         await flush();
-        draw('data-setup-webhook-state="running" data-setup-webhook-waits="Radarr and Sonarr" data-setup-webhook-seconds="170"');
+        draw('data-setup-webhook-state="running" data-setup-webhook-waits="[&quot;Radarr&quot;,&quot;Sonarr&quot;]" data-setup-webhook-seconds="170"');
         draw('data-setup-webhook-state="failed" data-setup-webhook-failed="Sonarr did not save the webhook, because it answered 401 Unauthorized."');
         await flush();
 
@@ -1902,7 +1903,7 @@ describe("a save that starts each app's webhook job", () => {
 
         commit().click();
         await flush();
-        draw('data-setup-webhook-state="running" data-setup-webhook-waits="Radarr" data-setup-webhook-seconds="1"');
+        draw('data-setup-webhook-state="running" data-setup-webhook-waits="[&quot;Radarr&quot;]" data-setup-webhook-seconds="1"');
         await new Promise((resolve) => setTimeout(resolve, 1100));
 
         expect(redraws).toHaveBeenCalledTimes(2);
@@ -1929,7 +1930,7 @@ describe("a save that starts each app's webhook job", () => {
         document.getElementById('results').dispatchEvent(new Event('htmx:beforeRequest', {bubbles: true}));
         document.body.dispatchEvent(new CustomEvent('setup-webhooks-updated', {bubbles: true}));
         expect(redraws).toHaveBeenCalledTimes(2);
-        draw('data-setup-webhook-state="running" data-setup-webhook-waits="Radarr" data-setup-webhook-seconds="170"');
+        draw('data-setup-webhook-state="running" data-setup-webhook-waits="[&quot;Radarr&quot;]" data-setup-webhook-seconds="170"');
 
         expect(redraws).toHaveBeenCalledTimes(3);
         draw('data-setup-webhook-state="done"');
@@ -1944,7 +1945,7 @@ describe("a save that starts each app's webhook job", () => {
 
         commit().click();
         await flush();
-        draw('data-setup-webhook-state="running" data-setup-webhook-waits="Radarr" data-setup-webhook-seconds="170"');
+        draw('data-setup-webhook-state="running" data-setup-webhook-waits="[&quot;Radarr&quot;]" data-setup-webhook-seconds="170"');
         const press = new MouseEvent('click', {bubbles: true, cancelable: true, button: 0});
         document.getElementById('skip').dispatchEvent(press);
         await flush();
