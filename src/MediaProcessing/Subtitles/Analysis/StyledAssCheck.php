@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Subtitles\Analysis;
 
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextCache;
@@ -72,7 +73,7 @@ final readonly class StyledAssCheck
         }
 
         if (@file_put_contents(WindowsLongPath::forPhp($path . self::FINDING_SUFFIX), $styling->getValue()->value) === false) {
-            $this->logger->notice('Cannot keep the ASS styling finding beside ' . $path, LogChannel::SUBTITLE_ANALYSIS);
+            $this->logger->notice('Cannot keep the ASS styling finding beside ' . LogText::path($path), LogChannel::SUBTITLE_ANALYSIS);
         }
 
         return $styling->getValue();

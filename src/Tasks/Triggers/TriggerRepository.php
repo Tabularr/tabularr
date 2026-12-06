@@ -16,6 +16,7 @@ use App\Core\Database\SqliteTransactionRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -356,7 +357,7 @@ class TriggerRepository
             return $this->writeFailure($error, $name, 0);
         }
 
-        return Result::successWithInt($id, 'Created trigger "' . $name . '".', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithInt($id, 'Created trigger "' . LogText::name($name) . '".', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -440,7 +441,7 @@ class TriggerRepository
             return $this->writeFailure($error, $name, $id);
         }
 
-        return Result::success('Updated trigger "' . $name . '".', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+        return Result::success('Updated trigger "' . LogText::name($name) . '".', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

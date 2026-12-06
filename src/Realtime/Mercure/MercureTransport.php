@@ -10,6 +10,7 @@ use App\Core\Http\SystemCertificateStore;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\ServerPortCheck;
@@ -118,7 +119,7 @@ final class MercureTransport
         $eventTypeLabel = $eventType !== '' ? $eventType : 'message';
 
         if ($hubUrl === '') {
-            $this->logger->warning('Skipping publish: hub URL is empty (topic=' . $topicLabel . ', event_type=' . $eventTypeLabel . ').', LogChannel::MERCURE_DIAGNOSTICS);
+            $this->logger->warning('Skipping publish: hub URL is empty (topic=' . LogText::name($topicLabel) . ', event_type=' . LogText::name($eventTypeLabel) . ').', LogChannel::MERCURE_DIAGNOSTICS);
             return Result::noOp('Hub URL not configured; skipping publish.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -130,7 +131,7 @@ final class MercureTransport
 
         $jwt = $this->acquireJwt();
         if ($jwt === '') {
-            $this->logger->warning('Skipping publish: no JWT or publisher key (topic=' . $topicLabel . ', event_type=' . $eventTypeLabel . ').', LogChannel::MERCURE_DIAGNOSTICS);
+            $this->logger->warning('Skipping publish: no JWT or publisher key (topic=' . LogText::name($topicLabel) . ', event_type=' . LogText::name($eventTypeLabel) . ').', LogChannel::MERCURE_DIAGNOSTICS);
             return Result::noOp('No JWT or publisher key; skipping publish.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -168,7 +169,7 @@ final class MercureTransport
         if ($outcome['response'] === false || $outcome['error'] !== '') {
             $this->recordConnectivityFailure();
             $level = $this->settings->ownHubIsNotListening($outcome['errno']) ? LogLevel::Debug : LogLevel::Warning;
-            $this->logger->log($level, 'cURL publish failure (topic=' . $topicLabel . ', event_type=' . $eventTypeLabel . '): ' . $outcome['error'], LogChannel::MERCURE_DIAGNOSTICS);
+            $this->logger->log($level, 'cURL publish failure (topic=' . LogText::name($topicLabel) . ', event_type=' . LogText::name($eventTypeLabel) . '): ' . $outcome['error'], LogChannel::MERCURE_DIAGNOSTICS);
             return Result::runtimeFailure('Publish failed: ' . $outcome['error'], $level)->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -182,7 +183,7 @@ final class MercureTransport
                 if ($retry !== null && $retry['response'] !== false && $retry['error'] === '') {
                     if ($retry['code'] < 400) {
                         $this->resetCircuit();
-                        return Result::success('Event published to topic ' . $topicLabel . ' (slash retry).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+                        return Result::success('Event published to topic ' . LogText::name($topicLabel) . ' (slash retry).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
                     }
                     $code = $retry['code'];
                 }
@@ -197,11 +198,11 @@ final class MercureTransport
         if ($code >= 400) {
             $response = $outcome['response'];
             $bodySnippet = is_string($response) ? trim(substr($response, 0, 500)) : '';
-            $this->logger->warning('Hub rejected publish (url=' . UrlRedactor::redact($hubUrl) . ', topic=' . $topicLabel . ', event_type=' . $eventTypeLabel . ', http=' . $code . ', body=' . ($bodySnippet !== '' ? $bodySnippet : 'empty') . ').', LogChannel::MERCURE_DIAGNOSTICS);
+            $this->logger->warning('Hub rejected publish (url=' . UrlRedactor::redact($hubUrl) . ', topic=' . LogText::name($topicLabel) . ', event_type=' . LogText::name($eventTypeLabel) . ', http=' . $code . ', body=' . ($bodySnippet !== '' ? $bodySnippet : 'empty') . ').', LogChannel::MERCURE_DIAGNOSTICS);
             return Result::runtimeFailure('Hub rejected event with HTTP ' . $code, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::success('Event published to topic ' . $topicLabel . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::success('Event published to topic ' . LogText::name($topicLabel) . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

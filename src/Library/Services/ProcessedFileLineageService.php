@@ -6,6 +6,7 @@ namespace App\Library\Services;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
@@ -61,7 +62,7 @@ class ProcessedFileLineageService
     ): Result {
         if ($newPath === '' || !is_file(WindowsLongPath::forPhp($newPath))) {
             return Result::fileSystemFailure(
-                sprintf('New file does not exist: %s', $newPath),
+                sprintf('New file does not exist: %s', LogText::path($newPath)),
             );
         }
 
@@ -79,8 +80,8 @@ class ProcessedFileLineageService
             return Result::databaseFailure(
                 sprintf(
                     'replaceProcessedFile returned null for original=%s new=%s',
-                    $originalPath,
-                    $newPath,
+                    LogText::path($originalPath),
+                    LogText::path($newPath),
                 ),
             )->withCategory(LogCategory::forClass(self::class));
         }
@@ -92,8 +93,8 @@ class ProcessedFileLineageService
             return Result::databaseFailure(
                 sprintf(
                     'replaceProcessedFile failed for original=%s new=%s: %s',
-                    $originalPath,
-                    $newPath,
+                    LogText::path($originalPath),
+                    LogText::path($newPath),
                     Cast::toString($result['error'] ?? null) ?: 'unknown error',
                 ),
             )->withCategory(LogCategory::forClass(self::class));

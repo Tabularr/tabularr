@@ -7,6 +7,7 @@ namespace App\Web\Controllers;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\ResultStatus;
@@ -75,7 +76,7 @@ class LibraryMaintenanceController
     public function scanAll(Request $request): Response
     {
         $gates = $this->readScanGates($request, 'scan');
-        $this->logger->debug('scanAll: gates=' . $gates->presetName(), LogCategory::forClass(self::class));
+        $this->logger->debug('scanAll: gates=' . LogText::name($gates->presetName()), LogCategory::forClass(self::class));
         return $this->libraryScanService->queueScansForPaths(null, $gates);
     }
 
@@ -179,7 +180,7 @@ class LibraryMaintenanceController
         }
 
         $gates = $this->readScanGates($request, 'scan');
-        $this->logger->debug('scanLibrary: libraryIds=' . implode(',', $libraryIds) . ' path=' . ($scopedPath ?? 'ALL') . ' gates=' . $gates->presetName(), LogCategory::forClass(self::class));
+        $this->logger->debug('scanLibrary: libraryIds=' . implode(',', $libraryIds) . ' path=' . (LogText::path($scopedPath ?? 'ALL')) . ' gates=' . LogText::name($gates->presetName()), LogCategory::forClass(self::class));
         $response = $this->libraryScanService->queueScansForPaths($libraryIds, $gates, $scopedPath);
         if ($response->getStatusCode() >= 400) {
             $this->logger->log($response->getStatusCode() >= 500 ? LogLevel::Warning : LogLevel::Notice, 'scanLibrary returned ' . $response->getStatusCode() . ': ' . $response->getBody(), LogCategory::forClass(self::class));
@@ -366,7 +367,7 @@ class LibraryMaintenanceController
 
         $names = $this->rescanConnections->namesCovering($folders);
         if ($names === []) {
-            $this->logger->notice('No connection covers ' . implode(', ', $folders) . ', so none was asked to rescan.', LogCategory::forClass(self::class));
+            $this->logger->notice('No connection covers ' . implode(', ', array_map(LogText::path(...), $folders)) . ', so none was asked to rescan.', LogCategory::forClass(self::class));
             return Response::json([
                 'ok'    => false,
                 'error' => count($folders) === 1 ? 'No connection covers this folder.' : 'No connection covers these folders.',
@@ -415,7 +416,7 @@ class LibraryMaintenanceController
         // A share is asked from a child, so a silent one ends the request at once.
         $stat = $this->rootGuard->stat($path);
         if ($stat === null) {
-            $this->logger->warning($method . ' found the drive of ' . $path . ' not answering', LogCategory::forClass(self::class));
+            $this->logger->warning($method . ' found the drive of ' . LogText::path($path) . ' not answering', LogCategory::forClass(self::class));
             return Response::json(['ok' => false, 'error' => 'The drive that holds this path is not answering.'], 503);
         }
         if ($stat !== false && $stat['type'] === 'file') {
@@ -423,7 +424,7 @@ class LibraryMaintenanceController
         }
         $normalized = PathNormalizer::normalize($path);
         if ($normalized === '' || $stat === false) {
-            $this->logger->notice($method . ' path is not on disk: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->notice($method . ' path is not on disk: ' . LogText::path($path), LogCategory::forClass(self::class));
             return Response::json(['ok' => false, 'error' => 'Path does not exist on disk.'], 400);
         }
 

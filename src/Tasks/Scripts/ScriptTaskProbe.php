@@ -9,6 +9,7 @@ use App\Core\DataFolder\HandFilledFolder;
 use App\Core\Logging\ConsoleOutput;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
@@ -96,7 +97,7 @@ class ScriptTaskProbe
 
         $answer = $run->isSuccess() ? $this->lastAnswer($stdout) : null;
         if ($answer !== null && $answer->fileName === $fileName) {
-            $this->logger->debug('Probed ' . $fileName . ': ' . ($answer->error ?? 'accepted') . '.', LogCategory::forClass(self::class));
+            $this->logger->debug('Probed ' . LogText::name($fileName) . ': ' . ($answer->error ?? 'accepted') . '.', LogCategory::forClass(self::class));
             return self::answered($answer);
         }
 
@@ -117,7 +118,7 @@ class ScriptTaskProbe
         };
         $detail = self::phpError($output) ?? $this->tail($output);
         $error = $fileName . ' ' . $reason . '.' . ($detail === '' ? '' : "\n" . $detail);
-        $this->logger->warning('Probed ' . $fileName . ': ' . $error, LogCategory::forClass(self::class));
+        $this->logger->warning('Probed ' . LogText::name($fileName) . ': ' . $error, LogCategory::forClass(self::class));
 
         return self::answered(ScriptTaskProbeAnswer::refused($fileName, $sha256, $error));
     }
@@ -125,7 +126,7 @@ class ScriptTaskProbe
     /** @return Result<ScriptTaskProbeAnswer> */
     private static function answered(ScriptTaskProbeAnswer $answer): Result
     {
-        return Result::successWithObject($answer, 'Checked ' . $answer->fileName . '.', LogLevel::Debug)
+        return Result::successWithObject($answer, 'Checked ' . LogText::name($answer->fileName) . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -133,7 +134,7 @@ class ScriptTaskProbe
     private static function unchecked(string $fileName, string $reason): Result
     {
         /** @var Result<ScriptTaskProbeAnswer> $failure */
-        $failure = Result::commandFailure('Could not check ' . $fileName . ': ' . $reason)
+        $failure = Result::commandFailure('Could not check ' . LogText::name($fileName) . ': ' . $reason)
             ->withCategory(LogCategory::forClass(self::class));
 
         return $failure;

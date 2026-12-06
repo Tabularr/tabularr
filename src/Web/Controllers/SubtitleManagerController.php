@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
@@ -197,7 +198,7 @@ final class SubtitleManagerController
         $stepAction = SubtitleAction::tryFrom($name);
         $action = SubtitleApplyAction::tryFrom($name);
         if ($stepAction === null || $action === null || !$stepAction->hasStep()) {
-            $this->logger->notice('Edit Subtitles asked for a step 2 that does not exist: ' . $name, LogChannel::SUBTITLE_MANAGER);
+            $this->logger->notice('Edit Subtitles asked for a step 2 that does not exist: ' . LogText::name($name), LogChannel::SUBTITLE_MANAGER);
 
             return $this->stepError('This action is not available yet.', 404);
         }

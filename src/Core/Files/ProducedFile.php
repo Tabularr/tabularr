@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Files;
 
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -53,7 +54,7 @@ final class ProducedFile
             return Result::success('The temporary file is gone.', LogLevel::Debug);
         }
 
-        return Result::fileSystemFailure("A temporary file could not be deleted\n" . $path . ': ' . $reason, LogLevel::Warning)
+        return Result::fileSystemFailure("A temporary file could not be deleted\n" . LogText::path($path) . ': ' . $reason, LogLevel::Warning)
             ->withCategory(LogCategory::forClass(self::class));
     }
 }

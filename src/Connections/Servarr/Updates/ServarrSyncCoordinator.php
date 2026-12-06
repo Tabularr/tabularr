@@ -6,6 +6,7 @@ namespace App\Connections\Servarr\Updates;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\MediaManager\MediaManagerChangeSink;
 use App\MediaManager\TitleMoveWatch;
 
@@ -88,7 +89,7 @@ final class ServarrSyncCoordinator implements MediaManagerChangeSink
                 $rescannedDirs[$scope] = true;
                 $this->servarrProcessor->rescan($change['newPath']);
             } catch (\Throwable $e) {
-                $this->logger->error('afterMoveOrRename failed for ' . $change['newPath'] . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
+                $this->logger->error('afterMoveOrRename failed for ' . LogText::path($change['newPath']) . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
             }
         }
 
@@ -111,7 +112,7 @@ final class ServarrSyncCoordinator implements MediaManagerChangeSink
             try {
                 $this->servarrProcessor->rescan($path);
             } catch (\Throwable $e) {
-                $this->logger->error('afterCopy failed for ' . $path . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
+                $this->logger->error('afterCopy failed for ' . LogText::path($path) . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
             }
         }
     }
@@ -141,7 +142,7 @@ final class ServarrSyncCoordinator implements MediaManagerChangeSink
             try {
                 $this->servarrProcessor->rescan($path);
             } catch (\Throwable $e) {
-                $this->logger->error($operation . ' failed for ' . $path . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
+                $this->logger->error($operation . ' failed for ' . LogText::path($path) . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
             }
         }
     }

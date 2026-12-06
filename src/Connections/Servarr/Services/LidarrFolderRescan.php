@@ -7,6 +7,7 @@ namespace App\Connections\Servarr\Services;
 use App\Config\Model\PathMapper;
 use App\Connections\Servarr\Models\ServarrFolderRef;
 use App\Connections\Servarr\Updates\ServarrCommandProcessor;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
@@ -38,7 +39,7 @@ final readonly class LidarrFolderRescan implements MediaManagerTitleRescan
     {
         $context = $this->contextProcessor->create($titlePath);
         if ($context === null || !$context->isLidarr()) {
-            return Result::noOp('No Lidarr connection covers "' . $titlePath . '".');
+            return Result::noOp('No Lidarr connection covers "' . LogText::path($titlePath) . '".');
         }
 
         return Result::successWithObject(new ServarrFolderRef($context, $titlePath));
@@ -56,7 +57,7 @@ final readonly class LidarrFolderRescan implements MediaManagerTitleRescan
             $mapper->toRemoteCandidates($title->titlePath),
         ), static fn(string $folder): bool => $folder !== '')));
         if ($folders === []) {
-            return Result::invalidArgumentFailure('No remote folder maps to "' . $title->titlePath . '".', LogLevel::Error);
+            return Result::invalidArgumentFailure('No remote folder maps to "' . LogText::path($title->titlePath) . '".', LogLevel::Error);
         }
 
         return $this->commandProcessor->rescanFoldersAndWait($title->context, $folders);

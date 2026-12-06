@@ -7,6 +7,7 @@ namespace App\Web\Services;
 use App\Config\Registry\LibraryRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatterFactory;
@@ -878,7 +879,7 @@ class MediaFilterRuleResolver
         if ($unresolved !== []) {
             $this->logger->notice(sprintf(
                 '%s filter has unresolved name(s): %s — these will match no rows.',
-                $fieldLabel,
+                LogText::name($fieldLabel),
                 implode(', ', $unresolved),
             ), LogCategory::forClass(self::class));
         }

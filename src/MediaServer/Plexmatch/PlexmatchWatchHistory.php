@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -73,7 +74,7 @@ final class PlexmatchWatchHistory
         }
         $again = $this->saver->saveAgain($connection, $save->getValue(), [$seriesId => $this->series[$connection->id][$seriesId] ?? ''])->log($this->resultHandler, __METHOD__);
         if ($again->isFailure()) {
-            return Result::dependencyFailure('The watch history of ' . $connection->name . ' could not be read again, so the series is left as it is. ' . ReaderMessage::of($again), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->withCause($again);
+            return Result::dependencyFailure('The watch history of ' . LogText::name($connection->name) . ' could not be read again, so the series is left as it is. ' . ReaderMessage::of($again), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->withCause($again);
         }
         if ($again->getValue() !== $save->getValue()) {
             $this->own[$connection->id][$seriesId] = $again->getValue();
@@ -87,12 +88,12 @@ final class PlexmatchWatchHistory
     {
         $series = $this->series[$connection->id] ?? [];
         if ($series === []) {
-            return Result::dependencyFailure('The watch history of ' . $connection->name . ' could not be saved, because it names none of these series.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            return Result::dependencyFailure('The watch history of ' . LogText::name($connection->name) . ' could not be saved, because it names none of these series.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
         if (!isset($this->saves[$connection->id])) {
             $saved = $this->saver->save($connection, $this->reason, [], $series, whole: true)->log($this->resultHandler, __METHOD__);
             $this->saves[$connection->id] = $saved->isFailure()
-                ? Result::dependencyFailure('The watch history of ' . $connection->name . ' could not be saved. ' . ReaderMessage::of($saved), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->withCause($saved)
+                ? Result::dependencyFailure('The watch history of ' . LogText::name($connection->name) . ' could not be saved. ' . ReaderMessage::of($saved), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->withCause($saved)
                 : $saved->getValue();
             $this->dropOlder($connection);
         }

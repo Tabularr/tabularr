@@ -9,6 +9,7 @@ use App\Config\Model\MediaKind;
 use App\Core\Background\BackgroundDuty;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
@@ -196,7 +197,7 @@ final class NfoReadDuty implements BackgroundDuty
         $first = $this->held[$titlePath]['first'] ?? $now;
         $this->held[$titlePath] = ['first' => $first, 'next' => $now + self::AGAIN_SECONDS, 'reason' => $taken->getMessage()];
         if ($now - $first >= self::GIVE_UP_SECONDS) {
-            $this->logger->warning(sprintf('No media server was asked to read the NFO files of %s, because another task held the series for a day: %s Refresh the series in each server to have it read them.', $titlePath, $taken->getMessage()), LogCategory::forClass(self::class));
+            $this->logger->warning(sprintf('No media server was asked to read the NFO files of %s, because another task held the series for a day: %s Refresh the series in each server to have it read them.', LogText::path($titlePath), $taken->getMessage()), LogCategory::forClass(self::class));
             $this->settleTitle($titlePath);
             unset($this->held[$titlePath]);
         }
@@ -229,9 +230,9 @@ final class NfoReadDuty implements BackgroundDuty
         if ($answer->isSuccess()) {
             unset($this->away[$pending['server']]);
             if ($answer->getValue() === NfoReadAnswer::NotRead) {
-                $this->logger->verbose(RescanConnections::nameOf($connection) . ' was not asked to read the NFO files of ' . $pending['title'] . ', because no library of it that holds the title reads NFO files.', LogCategory::forClass(self::class));
+                $this->logger->verbose(RescanConnections::nameOf($connection) . ' was not asked to read the NFO files of ' . LogText::name($pending['title']) . ', because no library of it that holds the title reads NFO files.', LogCategory::forClass(self::class));
             } else {
-                $this->logger->debug(RescanConnections::nameOf($connection) . ' was asked to read the NFO files of ' . $pending['title'] . '.', LogCategory::forClass(self::class));
+                $this->logger->debug(RescanConnections::nameOf($connection) . ' was asked to read the NFO files of ' . LogText::name($pending['title']) . '.', LogCategory::forClass(self::class));
             }
             $this->settle($l, $p);
 
@@ -260,7 +261,7 @@ final class NfoReadDuty implements BackgroundDuty
         unset($this->away[$server]);
         $this->logger->warning(sprintf(
             '%s did not answer for a day, so it was not asked to read the NFO files Tabularr wrote for %s. Refresh All Metadata of its libraries reads them. %s',
-            $name,
+            LogText::name($name),
             CountFormatter::withNoun($count, 'title', 'titles'),
             $reason,
         ), LogCategory::forClass(self::class));

@@ -9,6 +9,7 @@ use App\Core\Files\HardLinkCount;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -66,12 +67,12 @@ class HardLinkGuard
         if ($policy === HardLinkPolicy::Skip) {
             return Result::fileInUseNoOp(sprintf(
                 'Skipping "%s": it has %d hard links, and Hard-Linked Files is set to Skip.',
-                $path,
+                LogText::path($path),
                 $links,
             ))->withFailureReason(FileUseCause::HardLink)->withCategory(LogCategory::forClass(self::class));
         }
         if ($policy === HardLinkPolicy::InPlace) {
-            $this->logger->verbose(sprintf('Editing "%s" in place, so all %d of its names change.', basename($path), $links), LogCategory::forClass(self::class));
+            $this->logger->verbose(sprintf('Editing "%s" in place, so all %d of its names change.', LogText::name(basename($path)), $links), LogCategory::forClass(self::class));
             return Result::success();
         }
         if ($dryRun) {

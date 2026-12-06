@@ -6,6 +6,7 @@ namespace App\Library\Scanner\Parallel;
 
 use App\Core\Files\PhpErrorMessage;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
@@ -75,7 +76,7 @@ final class LaneInbox
             return Result::invalidJsonFailure('Could not encode a provider lane event.')->withCategory(LogCategory::forClass(self::class));
         }
         if (@file_put_contents($this->file, $line . "\n", FILE_APPEND | LOCK_EX) === false) {
-            return Result::fileSystemFailure('Could not write to the provider lane inbox ' . $this->file . ': ' . PhpErrorMessage::last('the system gave no reason'))->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Could not write to the provider lane inbox ' . LogText::path($this->file) . ': ' . PhpErrorMessage::last('the system gave no reason'))->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::success();

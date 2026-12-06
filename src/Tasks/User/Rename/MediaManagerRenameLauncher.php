@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Rename;
 
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\MediaManager\MediaManagerFileRenamers;
@@ -39,12 +40,12 @@ class MediaManagerRenameLauncher
     public function launch(string $titlePath, array $files): Result
     {
         if ($files === []) {
-            return Result::noOp('No file of "' . $titlePath . '" changed.', LogLevel::Debug);
+            return Result::noOp('No file of "' . LogText::path($titlePath) . '" changed.', LogLevel::Debug);
         }
 
         $context = $this->pathContexts->contextFor($titlePath);
         if ($context === null || $this->renamers->forType($context->type) === null) {
-            return Result::noOp('No Sonarr or Radarr owns "' . $titlePath . '", so nothing is renamed.', LogLevel::Debug);
+            return Result::noOp('No Sonarr or Radarr owns "' . LogText::path($titlePath) . '", so nothing is renamed.', LogLevel::Debug);
         }
 
         return $this->queue($files, [

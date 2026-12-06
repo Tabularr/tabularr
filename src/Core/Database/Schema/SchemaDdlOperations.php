@@ -10,6 +10,7 @@ use App\Core\Database\SqlIdentifier;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\RowCast;
 
 /**
@@ -68,7 +69,7 @@ final class SchemaDdlOperations
             return;
         }
         $this->db->exec("ANALYZE {$quotedTable}");
-        $this->logger->debug("[SchemaMigrator] Created covering index {$indexName} on {$table}({$columns}) and analyzed the table.");
+        $this->logger->debug("[SchemaMigrator] Created covering index " . LogText::name($indexName) . " on " . $table . "(" . $columns . ") and analyzed the table.");
     }
 
     /**
@@ -249,7 +250,7 @@ final class SchemaDdlOperations
             if (!$this->run('DROP INDEX ' . SqlIdentifier::quote($indexName), "drop stale index {$indexName}")) {
                 return false;
             }
-            $this->logger->debug("[SchemaMigrator] Dropping stale index {$indexName} to recreate with updated definition.");
+            $this->logger->debug("[SchemaMigrator] Dropping stale index " . LogText::name($indexName) . " to recreate with updated definition.");
         }
 
         /* sql-identifier: the caller's literal CREATE INDEX statement, compared against sqlite_master above */
@@ -418,7 +419,7 @@ final class SchemaDdlOperations
         if ($statement === false) {
             $this->logger->error(
                 '[SchemaMigrator] Failed to prepare the sqlite_master probe for ' . $type . ' '
-                . $name . ': ' . $this->db->lastErrorMsg(),
+                . LogText::name($name) . ': ' . $this->db->lastErrorMsg(),
             );
             return null;
         }

@@ -7,6 +7,7 @@ namespace App\Tasks\Execution;
 use App\Config\Cli\RunOptions;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -149,7 +150,7 @@ final class BatchTaskAdapter implements ExecutableTask
         $processorInterface = $built->getValue();
         if (!($processorInterface instanceof \App\Tasks\Batch\Contracts\ProcessorInterface)) {
             return Result::logicFailure(
-                'Task class does not implement ProcessorInterface: ' . $definition->getClassName(),
+                'Task class does not implement ProcessorInterface: ' . LogText::name($definition->getClassName()),
             )->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -161,7 +162,7 @@ final class BatchTaskAdapter implements ExecutableTask
             }
         }
 
-        $reporter->emit('running', 5, 'Starting batch task: ' . $definition->getLabel(), null, 'info');
+        $reporter->emit('running', 5, 'Starting batch task: ' . LogText::name($definition->getLabel()), null, 'info');
 
         // A plan-driven job carries a validated plan envelope. Hydrate it into the task's
         // DTO, re-resolve each entry's launch-time path to its current live file with the

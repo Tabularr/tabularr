@@ -10,6 +10,7 @@ use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
@@ -129,7 +130,7 @@ class RemoveAssTagsFromEmbeddedSrt extends AbstractBatchProcessor
     public function processItem(TaskRunFile $taskRunFile): Result
     {
         $realPath = $taskRunFile->getRealPath();
-        $this->logger->debug('processItem: ' . $realPath, LogCategory::forClass(self::CATEGORY));
+        $this->logger->debug('processItem: ' . LogText::path($realPath), LogCategory::forClass(self::CATEGORY));
 
         $refusal = $this->planAdmission->refusal($realPath);
         if ($refusal !== null) {

@@ -9,6 +9,7 @@ use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
@@ -230,7 +231,7 @@ class TitleFolderReport extends AbstractBatchProcessor
         }
         $comparison = $this->comparer->compare($suggestion);
         if (!$comparison->differs()) {
-            $this->logger->debug('Title folder matches: ' . $titlePath, LogCategory::forClass(self::class));
+            $this->logger->debug('Title folder matches: ' . LogText::path($titlePath), LogCategory::forClass(self::class));
             return ProcessOutcome::unchanged(TaskSkip::of(self::MATCHES, manager: $manager));
         }
 
@@ -252,8 +253,8 @@ class TitleFolderReport extends AbstractBatchProcessor
         if ($keep !== null && $keep->hides($comparison) && !$this->includesKept()) {
             return ProcessOutcome::unchanged($keep->isShortened() ? TaskSkip::of(self::SHORTENED) : TaskSkip::of(self::KEPT));
         }
-        $this->logger->info('Title folder: ' . $titlePath);
-        $this->logger->info('Differences: ' . $comparison->labels() . '. Suggested folder: ' . ($comparison->suggestedFolder ?? 'none') . '.');
+        $this->logger->info('Title folder: ' . LogText::path($titlePath));
+        $this->logger->info('Differences: ' . $comparison->labels() . '. Suggested folder: ' . (LogText::path($comparison->suggestedFolder ?? 'none')) . '.');
 
         $this->recordFileResult($file, null, [
             self::RESULT_DIFFERENCES => $comparison->labels(),

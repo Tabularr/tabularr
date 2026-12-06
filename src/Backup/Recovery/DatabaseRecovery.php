@@ -22,6 +22,7 @@ use App\Core\Database\NewDatabaseConsent;
 use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\SqliteFileSwap;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -158,7 +159,7 @@ final readonly class DatabaseRecovery
         $backup = $this->findBackup($fileName);
         if ($backup === null) {
             return Result::fileNotFoundFailure(
-                'No backup named ' . $fileName . ' is in ' . $this->backupDirectory() . '.',
+                'No backup named ' . LogText::name($fileName) . ' is in ' . $this->backupDirectory() . '.',
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }

@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Subtitles\Formatting;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\StringUtils;
@@ -33,7 +34,7 @@ class SrtFormattingPolicy implements SubtitleFormattingPolicy
             return Result::parsingFailure("No dialogues found to format.");
         }
 
-        $this->logger->debug('formatToTarget: ' . count($subtitleFile->getLines()) . ' lines in ' . $subtitleFile->getBaseName(), LogCategory::forClass(self::class));
+        $this->logger->debug('formatToTarget: ' . count($subtitleFile->getLines()) . ' lines in ' . LogText::name($subtitleFile->getBaseName()), LogCategory::forClass(self::class));
         $lines = $subtitleFile->getLines();
 
         // A copy carrying indices, to track the original order.
@@ -59,7 +60,7 @@ class SrtFormattingPolicy implements SubtitleFormattingPolicy
         // is for debugging, because a page that reads a subtitle's facts sorts its cues too.
         if ($orderChanged) {
             $this->logger->debug(
-                'The cues of ' . $subtitleFile->getBaseName() . ' are out of order, so they are sorted by their start times.',
+                'The cues of ' . LogText::name($subtitleFile->getBaseName()) . ' are out of order, so they are sorted by their start times.',
                 LogCategory::forClass(self::class),
             );
             $subtitleFile->markModified(SubtitleChangeReason::CuesReordered);

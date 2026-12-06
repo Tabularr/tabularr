@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Pipeline\Processors;
 
 use App\Core\Files\PhpErrorMessage;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandRunner;
@@ -109,7 +110,7 @@ class VideoIntegrityChecker
 
             $handle = @fopen(WindowsLongPath::forPhp($csvPath), 'rb');
             if ($handle === false) {
-                return Result::fileSystemFailure('The timeline probe wrote nothing to ' . $csvPath, LogLevel::Verbose);
+                return Result::fileSystemFailure('The timeline probe wrote nothing to ' . LogText::path($csvPath), LogLevel::Verbose);
             }
             $failure = null;
             try {
@@ -118,7 +119,7 @@ class VideoIntegrityChecker
                 fclose($handle);
             }
             if ($failure !== null) {
-                return Result::fileSystemFailure("The timeline could not be read\n" . $csvPath . ': ' . $failure, LogLevel::Verbose);
+                return Result::fileSystemFailure("The timeline could not be read\n" . LogText::path($csvPath) . ': ' . $failure, LogLevel::Verbose);
             }
 
             return Result::successWithObject($timeline, 'Timeline read.', LogLevel::Debug);

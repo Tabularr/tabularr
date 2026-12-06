@@ -10,6 +10,7 @@ use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
@@ -357,7 +358,7 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
         if ($this->rescanSent === true) {
             $this->logger->info(sprintf(
                 'Rescanned %s although %s is in use, because its rescan had been held for %s.',
-                $titlePath,
+                LogText::path($titlePath),
                 $busy,
                 DurationWords::format($heldFor),
             ), LogCategory::forClass(self::class));
@@ -429,7 +430,7 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
                 $this->rescanPastLimit($titlePath, $files[0], $hold->pastLimit);
             }
             if ($hold->answered) {
-                $this->logger->verbose('Not held again: the rescan of ' . $titlePath . ' was sent while this run waited.', LogCategory::forClass(self::class));
+                $this->logger->verbose('Not held again: the rescan of ' . LogText::path($titlePath) . ' was sent while this run waited.', LogCategory::forClass(self::class));
             }
             if ($hold->answered || ($this->pastLimit[$key] ?? false)) {
                 unset($held[$titlePath]);

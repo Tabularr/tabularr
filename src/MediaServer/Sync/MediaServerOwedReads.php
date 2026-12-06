@@ -11,6 +11,7 @@ use App\Connections\Registry\FolderWatchStatus;
 use App\Connections\Registry\ScanRequests;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\FolderRoots;
@@ -494,7 +495,7 @@ class MediaServerOwedReads
                 if (count($covered) < $inBound) {
                     $this->logger->debug(sprintf(
                         '%s: %d of %d changed file(s) lie outside its library folders, so no read waits on them.',
-                        $server['label'],
+                        LogText::name($server['label']),
                         $inBound - count($covered),
                         $inBound,
                     ), LogCategory::forClass(self::class));
@@ -686,7 +687,7 @@ class MediaServerOwedReads
         if ($answered !== [] || $late !== [] || $moved > 0 || $undecided !== []) {
             $this->logger->debug(sprintf(
                 '%s: %s changed file(s) lie in a library this scan filled for the first time and the server has scanned, so no read waits on them; %s newer than that scan wait, %s of titles the server holds at another folder wait, and %s wait for a library state the server did not give.',
-                $server['label'],
+                LogText::name($server['label']),
                 CountFormatter::format(count($answered)),
                 CountFormatter::format(count($late)),
                 CountFormatter::format($moved),
@@ -752,7 +753,7 @@ class MediaServerOwedReads
         }
         $this->logger->verbose(sprintf(
             '%s did not give the state of a library this scan filled for the first time, so %s changed file(s) wait for its next listing.',
-            $server['label'],
+            LogText::name($server['label']),
             CountFormatter::format(count($files)),
         ), LogCategory::forClass(self::class));
 
@@ -804,7 +805,7 @@ class MediaServerOwedReads
                 $marks === null
                     ? '%s neither watches its folders nor is asked to scan, and did not list its libraries, so %s changed file(s) it has not listed wait for its next listing.'
                     : '%s neither watches its folders nor is asked to scan, so %s changed file(s) it has not listed wait on its next library scan.',
-                $server['label'],
+                LogText::name($server['label']),
                 CountFormatter::format($recorded->getValue()),
             ), LogCategory::forClass(self::class));
         }
@@ -997,8 +998,8 @@ class MediaServerOwedReads
             $one = $group['count'] === 1;
             $this->logger->notice(sprintf(
                 '%s scanned the library holding "%s" %d times and did not list %s changed %s. Scan & Update reads %s.',
-                $services[$row['connection_id']]['label'] ?? 'A media server',
-                $row['title_path'],
+                LogText::name($services[$row['connection_id']]['label'] ?? 'A media server'),
+                LogText::path($row['title_path']),
                 SettingsRegistry::MEDIASERVER_OWED_READ_LIBRARY_SCANS,
                 CountFormatter::format($group['count']),
                 $one ? 'file' : 'files',
@@ -1170,10 +1171,10 @@ class MediaServerOwedReads
             $one = $group['count'] === 1;
             $this->logger->notice(sprintf(
                 '%s gave no answer for %s changed %s of "%s" in %d days, so the wait ended. Scan & Update reads %s.',
-                $services[$row['connection_id']]['label'] ?? 'A media server',
+                LogText::name($services[$row['connection_id']]['label'] ?? 'A media server'),
                 CountFormatter::format($group['count']),
                 $one ? 'file' : 'files',
-                $row['title_path'],
+                LogText::path($row['title_path']),
                 SettingsRegistry::MEDIASERVER_OWED_READ_MAX_AGE_DAYS,
                 $one ? 'it' : 'them',
             ), LogCategory::forClass(self::class));
@@ -1373,8 +1374,8 @@ class MediaServerOwedReads
                 $count = $files[$titlePath] ?? 0;
                 $this->logger->verbose(sprintf(
                     'Asked %s to scan "%s" again. It holds the title and lists none of its %s.',
-                    $server['label'],
-                    $titlePath,
+                    LogText::name($server['label']),
+                    LogText::path($titlePath),
                     CountFormatter::withNoun($count, 'changed file', 'changed files'),
                 ), LogCategory::forClass(self::class));
             }
@@ -1404,7 +1405,7 @@ class MediaServerOwedReads
         if (count($titles->getValue()) > $cap) {
             $this->logger->verbose(sprintf(
                 '%s does not hold %s whose changed files wait for it, which is more than the %d folders a scan asks a server to scan, so they are left to its own scanner.',
-                $server['label'],
+                LogText::name($server['label']),
                 CountFormatter::withNoun(count($titles->getValue()), 'title', 'titles'),
                 $cap,
             ), LogCategory::forClass(self::class));
@@ -1420,8 +1421,8 @@ class MediaServerOwedReads
         foreach ($asked as $titlePath) {
             $this->logger->verbose(sprintf(
                 'Asked %s to scan "%s". It does not hold the title yet and lists none of its %s.',
-                $server['label'],
-                $titlePath,
+                LogText::name($server['label']),
+                LogText::path($titlePath),
                 CountFormatter::withNoun($files[$titlePath] ?? 0, 'changed file', 'changed files'),
             ), LogCategory::forClass(self::class));
         }

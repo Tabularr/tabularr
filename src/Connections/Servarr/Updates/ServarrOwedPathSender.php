@@ -12,6 +12,7 @@ use App\Connections\Servarr\Resolution\ServarrTitlePath;
 use App\Connections\Servarr\Services\ServarrContextProcessor;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
@@ -62,13 +63,13 @@ class ServarrOwedPathSender
 
         $this->logger->warning(sprintf(
             '%s did not take the new folder "%s" of %s %d. %s The folder is sent when %s answers, and until then nothing else is sent to %s from this title.',
-            $context->getConnectionName(),
-            $toPath,
-            $context->getEntityLabel(),
+            LogText::name($context->getConnectionName()),
+            LogText::path($toPath),
+            LogText::name($context->getEntityLabel()),
             $itemId,
             rtrim($reason, '.') . '.',
-            $context->getConnectionName(),
-            $context->getConnectionName(),
+            LogText::name($context->getConnectionName()),
+            LogText::name($context->getConnectionName()),
         ), LogCategory::forClass(self::class));
     }
 
@@ -127,7 +128,7 @@ class ServarrOwedPathSender
                     break;
                 }
                 $this->forget($row);
-                $this->logger->info($read->getMessage() . ' The folder "' . $row->titlePath . '" owed to it is dropped.', LogCategory::forClass(self::class));
+                $this->logger->info($read->getMessage() . ' The folder "' . LogText::path($row->titlePath) . '" owed to it is dropped.', LogCategory::forClass(self::class));
                 continue;
             }
             $item = $read->getValue();
@@ -161,11 +162,11 @@ class ServarrOwedPathSender
             $this->forget($row);
             $this->logger->info(sprintf(
                 '%s holds %s at "%s", not at "%s" where it was when the title moved to "%s", so that folder is not sent to it.',
-                $name,
-                $label,
-                $servicePath,
-                $row->fromPath,
-                $row->titlePath,
+                LogText::name($name),
+                LogText::name($label),
+                LogText::path($servicePath),
+                LogText::path($row->fromPath),
+                LogText::path($row->titlePath),
             ), LogCategory::forClass(self::class));
 
             return self::unchanged($item);
@@ -184,10 +185,10 @@ class ServarrOwedPathSender
             $this->forget($row);
             $this->logger->info(sprintf(
                 'A title stands at "%s" again, so the folder "%s" is not sent to %s for %s.',
-                $row->fromPath,
-                $row->titlePath,
-                $name,
-                $label,
+                LogText::path($row->fromPath),
+                LogText::path($row->titlePath),
+                LogText::name($name),
+                LogText::name($label),
             ), LogCategory::forClass(self::class));
 
             return self::unchanged($item);
@@ -214,11 +215,11 @@ class ServarrOwedPathSender
             $this->forget($row);
             $this->logger->warning(sprintf(
                 '%s refused the folder "%s" for %s: %s Point %s at that folder there.',
-                $name,
-                $row->titlePath,
-                $label,
+                LogText::name($name),
+                LogText::path($row->titlePath),
+                LogText::name($label),
                 rtrim($write->refusal, '.') . '.',
-                $label,
+                LogText::name($label),
             ), LogCategory::forClass(self::class));
 
             return self::unchanged($item);
@@ -227,9 +228,9 @@ class ServarrOwedPathSender
         $this->forget($row);
         $this->logger->info(sprintf(
             'Sent the folder "%s" to %s for %s, owed since %s.',
-            $row->titlePath,
-            $name,
-            $label,
+            LogText::path($row->titlePath),
+            LogText::name($name),
+            LogText::name($label),
             $row->owedAt,
         ), LogCategory::forClass(self::class));
 

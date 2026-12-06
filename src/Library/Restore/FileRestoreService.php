@@ -13,6 +13,7 @@ use App\Core\Files\TransferOptions;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
@@ -330,7 +331,7 @@ class FileRestoreService
         $subtitles = $this->filesBackWith($version, $displaced['split_subtitles'] ?? [], $trashFolder, $alongside);
         $this->finishRestore($version, $displaced['media_file_id'] ?? null, $sidecarIds, queueCompletion: !$alongside);
 
-        $this->logger->info('Restored file to ' . $destination . ' from ' . $source->path . '.', LogCategory::forClass(self::class));
+        $this->logger->info('Restored file to ' . $destination . ' from ' . LogText::path($source->path) . '.', LogCategory::forClass(self::class));
 
         return Result::successWithArray([
             'restored_media_file_id'   => $version->id,
@@ -719,7 +720,7 @@ class FileRestoreService
             if ($named !== null) {
                 return Result::invalidArgumentFailure(sprintf(
                     'This file cannot be restored: the safety policy "%s" protects the file it would replace.',
-                    $named->policyName,
+                    LogText::name($named->policyName),
                 ), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
             }
         }
@@ -761,7 +762,7 @@ class FileRestoreService
                 new TransferOptions(preserveMtime: true, label: 'displace'),
             );
             if ($refused !== null) {
-                return Result::fileSystemFailure('Could not move ' . $path . ' out of the way: ' . TransferFailure::readerText($refused))
+                return Result::fileSystemFailure('Could not move ' . LogText::path($path) . ' out of the way: ' . TransferFailure::readerText($refused))
                     ->withCause($refused)->withCategory(LogCategory::forClass(self::class));
             }
         }
@@ -879,7 +880,7 @@ class FileRestoreService
             return;
         }
         if (!$this->fileTransfer->setModifiedTime($path, $version->fileMtime)) {
-            $this->logger->verbose('Could not give the restored file its time back: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->verbose('Could not give the restored file its time back: ' . LogText::path($path), LogCategory::forClass(self::class));
         }
     }
 
@@ -895,7 +896,7 @@ class FileRestoreService
         $trashPathResult = $this->trashPathProvider->getTrashFile($path, $trashFolder, $setAside)->log($this->resultHandler, __METHOD__);
         if ($trashPathResult->isFailure()) {
             return Result::fileSystemFailure(
-                'Could not move ' . $path . ' out of the way: ' . ReaderMessage::of($trashPathResult),
+                'Could not move ' . LogText::path($path) . ' out of the way: ' . ReaderMessage::of($trashPathResult),
             )->withCause($trashPathResult)->withCategory(LogCategory::forClass(self::class));
         }
         $trashPath = $trashPathResult->getValue();
@@ -903,11 +904,11 @@ class FileRestoreService
             ->log($this->resultHandler, __METHOD__);
         if ($moveResult->isFailure()) {
             return Result::fileSystemFailure(
-                'Could not move ' . $path . ' out of the way: ' . TransferFailure::readerText($moveResult),
+                'Could not move ' . LogText::path($path) . ' out of the way: ' . TransferFailure::readerText($moveResult),
             )->withCause($moveResult)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $this->logger->info('Displaced to trash: ' . $trashPath, LogCategory::forClass(self::class));
+        $this->logger->info('Displaced to trash: ' . LogText::path($trashPath), LogCategory::forClass(self::class));
 
         return Result::successWithString($trashPath);
     }
@@ -943,13 +944,13 @@ class FileRestoreService
                 $this->logger->error(sprintf(
                     'Restore failed and a displaced file could not be put back: '
                     . 'it is at %s and %s is now empty.',
-                    $trashPath,
-                    $originalPath,
+                    LogText::path($trashPath),
+                    LogText::path($originalPath),
                 ), LogCategory::forClass(self::class));
                 continue;
             }
 
-            $this->logger->info('Restore aborted; displaced file returned to ' . $originalPath, LogCategory::forClass(self::class));
+            $this->logger->info('Restore aborted; displaced file returned to ' . LogText::path($originalPath), LogCategory::forClass(self::class));
         }
     }
 

@@ -13,6 +13,7 @@ use App\Core\Database\SqliteStatement;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -63,7 +64,7 @@ class MkvMergeMetadataCache implements DatabaseInterface
     public function add(TaskRunFile $taskRunFile, string $json): Result
     {
         if (!file_exists(WindowsLongPath::forPhp($taskRunFile->getRealPath()))) {
-            return Result::fileNotFoundFailure('Cannot add file to ' . $this->tableName . '. File does not exist.');
+            return Result::fileNotFoundFailure('Cannot add file to ' . LogText::name($this->tableName) . '. File does not exist.');
         }
 
         if (!$json) {
@@ -343,7 +344,7 @@ class MkvMergeMetadataCache implements DatabaseInterface
 
             if ($this->executeWithRetry($deleteStmt, 'optimize(delete missing path)') !== false) {
                 $deletedCount++;
-                $this->logger->verbose("[MkvMergeMetadataCache] Pruned stale row from metadata cache '{$this->tableName}' (file no longer on disk): {$path}");
+                $this->logger->verbose("[MkvMergeMetadataCache] Pruned stale row from metadata cache '" . LogText::name($this->tableName) . "' (file no longer on disk): " . LogText::path($path));
             }
         }
 
@@ -351,13 +352,13 @@ class MkvMergeMetadataCache implements DatabaseInterface
             $this->logger->warning(sprintf(
                 "Kept %s row(s) in metadata cache '%s' because their parent folder is unreachable. The drive may be offline. These rows are not pruned.",
                 CountFormatter::format($skippedUnreachable),
-                $this->tableName,
+                LogText::name($this->tableName),
             ), LogCategory::forClass(self::class));
         }
         $this->logger->debug(sprintf(
             "Pruned %s stale row(s) from metadata cache '%s'. This regenerable cache is separate from the media_files table.",
             CountFormatter::format($deletedCount),
-            $this->tableName,
+            LogText::name($this->tableName),
         ), LogCategory::forClass(self::class));
 
         $this->logger->echo("");

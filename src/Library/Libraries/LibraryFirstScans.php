@@ -14,6 +14,7 @@ use App\Core\Files\DiskOps;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -436,7 +437,7 @@ class LibraryFirstScans
             }
         }
         if ($ids === []) {
-            return Result::successWithInt(0, 'No stamped path overlaps ' . $path . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::successWithInt(0, 'No stamped path overlaps ' . LogText::path($path) . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
         $in = SqlFragment::placeholders($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);

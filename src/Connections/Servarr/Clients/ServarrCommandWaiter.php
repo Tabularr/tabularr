@@ -10,6 +10,7 @@ use App\Connections\Servarr\Models\ServarrCommandStatus;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -81,9 +82,9 @@ class ServarrCommandWaiter
             if ($remaining <= 0) {
                 return Result::runtimeFailure(sprintf(
                     '%s command %d (%s) was still %s after %d seconds.',
-                    $context->getConnectionName(),
+                    LogText::name($context->getConnectionName()),
                     $command->id,
-                    $command->name,
+                    LogText::name($command->name),
                     $status->value,
                     $budget,
                 ), LogLevel::Warning);
@@ -100,9 +101,9 @@ class ServarrCommandWaiter
                 if ($failedReads >= self::MAX_FAILED_READS) {
                     return Result::runtimeFailure(sprintf(
                         'Stopped waiting for %s command %d (%s) after %d failed status reads.',
-                        $context->getConnectionName(),
+                        LogText::name($context->getConnectionName()),
                         $command->id,
-                        $command->name,
+                        LogText::name($command->name),
                         $failedReads,
                     ), LogLevel::Warning)->withCause($read);
                 }
@@ -119,9 +120,9 @@ class ServarrCommandWaiter
         if ($status !== ServarrCommandStatus::Completed || $unsuccessful) {
             return Result::commandFailure(sprintf(
                 '%s command %d (%s) ended as %s.',
-                $context->getConnectionName(),
+                LogText::name($context->getConnectionName()),
                 $command->id,
-                $command->name,
+                LogText::name($command->name),
                 $unsuccessful ? $status->value . ' with an unsuccessful result' : $status->value,
             ))->withFailureReason(MediaManagerCommandFailureReason::RanUnsuccessfully);
         }

@@ -13,6 +13,7 @@ use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\Result;
@@ -1055,7 +1056,7 @@ final class TitleTagIntegrationService implements TitleTagInboundSync
                 $appName,
                 RowCast::string($row['remote_name'] ?? null),
                 RowCast::bool($row['app_empty'] ?? null),
-            ) . ($appName === '' ? '' : ' Clearing it would remove ' . $appName . ' instead.'))->withCategory(LogCategory::forClass(self::class));
+            ) . ($appName === '' ? '' : ' Clearing it would remove ' . LogText::name($appName) . ' instead.'))->withCategory(LogCategory::forClass(self::class));
         }
         $matches = TitleTagRemoteMatchesFactory::create($this->runner);
         $mediaServer = MediaServerService::tryFrom(RowCast::string($row['type'] ?? null)) !== null;

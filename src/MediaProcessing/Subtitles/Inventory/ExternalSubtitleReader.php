@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Subtitles\Inventory;
 
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogChannel;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -52,7 +53,7 @@ final readonly class ExternalSubtitleReader
 
         return Result::successWithObject(
             $this->factory->withDetails($source, $fingerprint->getValue(), $cueCount),
-            'Read ' . $source->fileName . '.',
+            'Read ' . LogText::name($source->fileName) . '.',
             LogLevel::Debug,
         )->withCategory(LogChannel::SUBTITLE_INVENTORY);
     }
@@ -79,10 +80,10 @@ final readonly class ExternalSubtitleReader
     public static function fingerprintOf(string $path, array|false|null $stat): Result
     {
         if ($stat === null) {
-            return Result::fileSystemFailure('The storage holding ' . $path . ' is not reachable.', LogLevel::Warning)->withCategory(LogChannel::SUBTITLE_INVENTORY);
+            return Result::fileSystemFailure('The storage holding ' . LogText::path($path) . ' is not reachable.', LogLevel::Warning)->withCategory(LogChannel::SUBTITLE_INVENTORY);
         }
         if ($stat === false || $stat['type'] !== 'file') {
-            return Result::fileNotFoundFailure('No file at ' . $path . '.', LogLevel::Warning)->withCategory(LogChannel::SUBTITLE_INVENTORY);
+            return Result::fileNotFoundFailure('No file at ' . LogText::path($path) . '.', LogLevel::Warning)->withCategory(LogChannel::SUBTITLE_INVENTORY);
         }
 
         return Result::successWithObject(new SourceFingerprint($stat['size'], $stat['mtime']), 'Fingerprint read.', LogLevel::Debug)->withCategory(LogChannel::SUBTITLE_INVENTORY);

@@ -6,6 +6,7 @@ namespace App\MediaManager;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaManager\Repositories\MediaManagerOwedReadRepository;
@@ -89,7 +90,7 @@ class MediaManagerOwedReads
         foreach ($settlement->explained as $titlePath => $counts) {
             $this->logger->info(sprintf(
                 'Stopped reading %s on each scan, because its media manager cannot list every file: %s.',
-                $titlePath,
+                LogText::path($titlePath),
                 MediaManagerUnlistedFileReason::countsPhrase($counts),
             ), LogCategory::forClass(self::class));
         }

@@ -17,6 +17,7 @@ use App\Core\Events\EventRecorder;
 use App\Core\Events\EventType;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
@@ -235,7 +236,7 @@ final readonly class SetupTriggers
         foreach ($checked as $id) {
             $problem = AppAddress::problem($addresses[$id] ?? '');
             if ($problem !== null) {
-                return Result::invalidArgumentFailure(($this->connectionRegistry->getConnection($id)->name ?? $id) . ': ' . $problem, LogLevel::Notice);
+                return Result::invalidArgumentFailure((LogText::name($this->connectionRegistry->getConnection($id)->name ?? $id)) . ': ' . $problem, LogLevel::Notice);
             }
         }
 
@@ -283,7 +284,7 @@ final readonly class SetupTriggers
             }
             $found = $this->triggerFor($connection);
             if ($found->isFailure()) {
-                return Result::databaseFailure('The trigger for ' . $connection->name . ' could not be read: ' . ReaderMessage::of($found))->withFailureReason(MessageAudience::Reader)->withCause($found);
+                return Result::databaseFailure('The trigger for ' . LogText::name($connection->name) . ' could not be read: ' . ReaderMessage::of($found))->withFailureReason(MessageAudience::Reader)->withCause($found);
             }
             $trigger = $found->getValue();
             if ($trigger === null || !$trigger->isEnabled) {
@@ -349,14 +350,14 @@ final readonly class SetupTriggers
         ['url' => $url, 'on' => $on] = $held->getValue();
         $found = $this->triggerFor($connection, $setup === null ? $url : '');
         if ($found->isFailure()) {
-            return Result::databaseFailure('The trigger for ' . $connection->name . ' could not be read: ' . ReaderMessage::of($found))->withFailureReason(MessageAudience::Reader)->withCause($found);
+            return Result::databaseFailure('The trigger for ' . LogText::name($connection->name) . ' could not be read: ' . ReaderMessage::of($found))->withFailureReason(MessageAudience::Reader)->withCause($found);
         }
         $existing = $found->getValue();
         // A trigger a person gave a task that a trigger can no longer start stays off whatever
         // its stored switch says, so the step says why and writes nothing for it.
         $offReason = $existing === null ? '' : TriggerTaskRefusal::turnedOffReason($this->taskRegistry->get($existing->taskKey));
         if ($existing !== null && $offReason !== '') {
-            return Result::invalidArgumentFailure(sprintf('The trigger "%s" cannot be turned on. %s', $existing->name, $offReason), LogLevel::Notice);
+            return Result::invalidArgumentFailure(sprintf('The trigger "%s" cannot be turned on. %s', LogText::name($existing->name), $offReason), LogLevel::Notice);
         }
         $name = $existing->name ?? $this->freeTriggerName($connection);
         $retired = $existing !== null && self::callsRetired($url, $existing);
@@ -364,7 +365,7 @@ final readonly class SetupTriggers
             if ($setup !== null) {
                 return Result::invalidArgumentFailure(sprintf(
                     '%1$s holds a webhook named "%2$s" that calls %3$s, and Setup did not add it. Rename or remove it in %1$s, then save this step again.',
-                    $connection->name,
+                    LogText::name($connection->name),
                     self::WEBHOOK_NAME,
                     UrlRedactor::redact($url),
                 ), LogLevel::Notice);
@@ -372,7 +373,7 @@ final readonly class SetupTriggers
             if (!$replace) {
                 return Result::invalidArgumentFailure(sprintf(
                     'The webhook of %1$s calls %2$s, which is not a trigger of Tabularr. Check %1$s again and answer Replace to have it call Tabularr instead.',
-                    $connection->name,
+                    LogText::name($connection->name),
                     UrlRedactor::redact($url),
                 ), LogLevel::Notice);
             }
@@ -383,7 +384,7 @@ final readonly class SetupTriggers
         if ($existing !== null && !$unconfirmed && $on && self::calls($url, $existing) && self::baseOf($url) === $address && $this->tokenUsable($existing)) {
             $this->keepFor($existing, $connection);
             if ($existing->isEnabled) {
-                return Result::successWithString('', $connection->name . ' already calls its trigger at ' . $address . '.', LogLevel::Debug);
+                return Result::successWithString('', LogText::name($connection->name) . ' already calls its trigger at ' . $address . '.', LogLevel::Debug);
             }
             $on = $this->switchTrigger($existing, $connection, true);
 
@@ -403,7 +404,7 @@ final readonly class SetupTriggers
                 $setup !== null
                     ? '%1$s tried %2$s and %3$s, so Setup sent %1$s no token and wrote no webhook. Set Tabularr Address to an address that %1$s can reach.'
                     : 'Tabularr sent its own check message to %2$s and %3$s, so Setup sent %1$s no token and did not set its webhook. %1$s sends no test message, so Tabularr checks the address itself. Set Tabularr Address to an address of this Tabularr that %1$s can reach.',
-                $connection->name,
+                LogText::name($connection->name),
                 $address,
                 AppReachCheck::reachLabel($check->reach->value),
             ), LogLevel::Notice)->withFailureReason($check->waitedOut ? MediaManagerWebhookSaveFailure::TestUnanswered : MediaManagerWebhookSaveFailure::TestFailed);
@@ -412,7 +413,7 @@ final readonly class SetupTriggers
         $minted = $this->apiTokenService->mint($connection->name . ' Trigger', [ApiTokenService::SCOPE_TRIGGERS_FIRE], $connection->pathMappings)
             ->log($this->resultHandler, __METHOD__);
         if ($minted->isFailure()) {
-            return Result::databaseFailure('The token for ' . $connection->name . ' could not be created.')->withFailureReason(MessageAudience::Reader);
+            return Result::databaseFailure('The token for ' . LogText::name($connection->name) . ' could not be created.')->withFailureReason(MessageAudience::Reader);
         }
         ['token' => $token, 'model' => $model] = $minted->getValue();
 
@@ -424,12 +425,12 @@ final readonly class SetupTriggers
         if ($saved->isFailure()) {
             $this->apiTokenRepository->revoke($model->id)->log($this->resultHandler, __METHOD__);
 
-            return Result::databaseFailure('The trigger for ' . $connection->name . ' could not be saved: ' . ReaderMessage::of($saved))->withFailureReason(MessageAudience::Reader)->withCause($saved);
+            return Result::databaseFailure('The trigger for ' . LogText::name($connection->name) . ' could not be saved: ' . ReaderMessage::of($saved))->withFailureReason(MessageAudience::Reader)->withCause($saved);
         }
         $id = $existing !== null ? $existing->id : Cast::toInt($saved->getValue());
         $stored = $this->triggerRepository->getById($id)->log($this->resultHandler, __METHOD__);
         if ($stored->isFailure()) {
-            return Result::databaseFailure('The trigger for ' . $connection->name . ' could not be read back.')->withFailureReason(MessageAudience::Reader)->withCause($stored);
+            return Result::databaseFailure('The trigger for ' . LogText::name($connection->name) . ' could not be read back.')->withFailureReason(MessageAudience::Reader)->withCause($stored);
         }
         $url = $address . TriggerHookPath::named($stored->getValue()->uid, $name);
 
@@ -476,7 +477,7 @@ final readonly class SetupTriggers
         $this->eventRecorder->record(EventType::SettingsChanged, $setup !== null
             ? sprintf('Setup added the webhook "%s" in %s, which calls trigger "%s".', self::WEBHOOK_NAME, $connection->name, $name)
             : sprintf('Setup set the webhook of %s, which calls trigger "%s".', $connection->name, $name));
-        $this->logger->info(sprintf('Setup wrote the webhook in %s, calling %s.', $connection->name, UrlRedactor::redact($url)), LogCategory::forClass(self::class));
+        $this->logger->info(sprintf('Setup wrote the webhook in %s, calling %s.', LogText::name($connection->name), UrlRedactor::redact($url)), LogCategory::forClass(self::class));
 
         return Result::successWithString(sprintf('%s calls trigger "%s" at %s.', $connection->name, $name, $address), 'Trigger set up.', LogLevel::Info);
     }
@@ -490,7 +491,7 @@ final readonly class SetupTriggers
     {
         $written = $this->triggerRepository->setEnabled($trigger->id, $on)->log($this->resultHandler, __METHOD__);
         if ($written->isFailure()) {
-            return Result::databaseFailure(sprintf('The trigger for %s could not be turned %s.', $connection->name, $on ? 'on' : 'off'))->withFailureReason(MessageAudience::Reader);
+            return Result::databaseFailure(sprintf('The trigger for %s could not be turned %s.', LogText::name($connection->name), $on ? 'on' : 'off'))->withFailureReason(MessageAudience::Reader);
         }
         $this->eventRecorder->record(EventType::SettingsChanged, sprintf('Setup turned %s the trigger "%s".', $on ? 'on' : 'off', $trigger->name));
 
@@ -599,7 +600,7 @@ final readonly class SetupTriggers
         $setup = $this->subtitleWebhooks->forType($connection->type);
 
         return $setup === null
-            ? Result::invalidArgumentFailure('Setup cannot set the webhook of ' . $connection->name . '.', LogLevel::Notice)
+            ? Result::invalidArgumentFailure('Setup cannot set the webhook of ' . LogText::name($connection->name) . '.', LogLevel::Notice)
             : $setup->install($connection, $url, $token)->log($this->resultHandler, __METHOD__);
     }
 

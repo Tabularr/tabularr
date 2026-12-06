@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Database;
 
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
@@ -88,7 +89,7 @@ final class DatabaseEpoch
         if (@file_put_contents($temporaryPath, bin2hex(random_bytes(8)) . "\n", LOCK_EX) === false) {
             return Result::fileSystemFailure(sprintf(
                 'Could not write "%s".',
-                $temporaryPath,
+                LogText::path($temporaryPath),
             ))->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -97,7 +98,7 @@ final class DatabaseEpoch
 
             return Result::fileSystemFailure(sprintf(
                 'Could not move the new epoch into place at "%s".',
-                $this->epochPath,
+                LogText::path($this->epochPath),
             ))->withCategory(LogCategory::forClass(self::class));
         }
 

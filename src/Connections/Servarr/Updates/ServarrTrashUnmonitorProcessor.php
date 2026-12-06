@@ -11,6 +11,7 @@ use App\Connections\Servarr\Clients\ServarrMonitorClient;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Services\ServarrConnectionContextFactory;
 use App\Connections\Servarr\Services\ServarrContextProcessor;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
@@ -152,7 +153,7 @@ class ServarrTrashUnmonitorProcessor implements MediaManagerTrashUnmonitor
         $context = $this->contextProcessor->create($plan->titlePath);
         $connectionId = $context?->getDbId() ?? 0;
         if ($context === null || $connectionId < 1) {
-            return Result::runtimeFailure('The media manager connection for "' . $plan->titlePath . '" went away before the unmonitor. The file stays in place.');
+            return Result::runtimeFailure('The media manager connection for "' . LogText::path($plan->titlePath) . '" went away before the unmonitor. The file stays in place.');
         }
 
         if ($plan->connectionId !== $connectionId) {

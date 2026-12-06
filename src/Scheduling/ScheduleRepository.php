@@ -14,6 +14,7 @@ use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -446,7 +447,7 @@ class ScheduleRepository
             $this->db->exec('ROLLBACK');
             return Result::databaseFailure('Failed to commit user schedule.')->withCategory(LogCategory::forClass(self::class));
         }
-        return Result::successWithInt($scheduleId, 'Created schedule "' . $name . '".', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithInt($scheduleId, 'Created schedule "' . LogText::name($name) . '".', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -534,7 +535,7 @@ class ScheduleRepository
             $this->db->exec('ROLLBACK');
             return Result::databaseFailure('Failed to commit user schedule update.')->withCategory(LogCategory::forClass(self::class));
         }
-        return Result::success('Updated schedule "' . $name . '".', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+        return Result::success('Updated schedule "' . LogText::name($name) . '".', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

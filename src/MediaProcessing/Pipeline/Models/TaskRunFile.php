@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Pipeline\Models;
 use App\Core\Exceptions\FileNotFoundException;
 use App\Core\Files\FileStamp;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -294,9 +295,9 @@ class TaskRunFile
             return Result::invalidArgumentFailure(sprintf(
                 'Conflicting replacement for %s: already installed at %s but a new '
                 . 'install claims origin %s. Two uncoordinated mutations affect the same file.',
-                $this->realPath,
-                $this->replacement->installedPath,
-                $replacement->originalPath,
+                LogText::path($this->realPath),
+                LogText::path($this->replacement->installedPath),
+                LogText::path($replacement->originalPath),
             ), LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -375,7 +376,7 @@ class TaskRunFile
             return Result::invalidArgumentFailure(sprintf(
                 'A second output for %s cannot be held, because it was made from the original '
                 . 'rather than from the first output. Run this task with Auto-accept Output on.',
-                $this->realPath,
+                LogText::path($this->realPath),
             ), LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
         }
 

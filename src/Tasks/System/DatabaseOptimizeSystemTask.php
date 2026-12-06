@@ -12,6 +12,7 @@ use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\SqliteIntegrityCheck;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
@@ -277,7 +278,7 @@ class DatabaseOptimizeSystemTask implements ExecutableTask
         /** @var list<string> $unchecked The files whose check could not run, which the log explains. */
         $unchecked = [];
         foreach ([$mainPath, $runtimePath] as $path) {
-            $this->logger->verbose('Checking the integrity of ' . basename($path) . '...', LogCategory::forClass(self::class));
+            $this->logger->verbose('Checking the integrity of ' . LogText::name(basename($path)) . '...', LogCategory::forClass(self::class));
             $found = $this->integrityCheck->findDamageInFile($path)->log($this->resultHandler, __METHOD__);
             if ($found->isFailure()) {
                 $unchecked[] = $path;

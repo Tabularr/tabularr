@@ -7,6 +7,7 @@ namespace App\Tasks\User\Rename;
 use App\Core\Files\LongNamePolicy;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -134,7 +135,7 @@ final readonly class RenameUndoLauncher
                 continue;
             }
             if (self::neverHappened($move['old_path'], $move['new_path'])) {
-                $this->logger->info('Undo of task #' . $jobId . ' finds ' . $move['old_path'] . ' where it was, because the run ended before its rename.', LogCategory::forClass(self::class));
+                $this->logger->info('Undo of task #' . $jobId . ' finds ' . LogText::path($move['old_path']) . ' where it was, because the run ended before its rename.', LogCategory::forClass(self::class));
                 continue;
             }
             // A record the database did not answer about refuses the whole undo before it
@@ -144,16 +145,16 @@ final readonly class RenameUndoLauncher
                 $identity = $this->mediaFileRepository->findMediaFileIdentityByPath($move['old_path']);
             }
             if ($identity->isFailure()) {
-                return Result::databaseFailure('Task #' . $jobId . ' cannot be undone, because the database did not answer about ' . $move['new_path'] . '.')
+                return Result::databaseFailure('Task #' . $jobId . ' cannot be undone, because the database did not answer about ' . LogText::path($move['new_path']) . '.')
                     ->withCause($identity)->withCategory(LogCategory::forClass(self::class));
             }
             $identity = $identity->getValue();
             if ($identity === null) {
-                $this->logger->warning('Undo of task #' . $jobId . ' finds no library record for ' . $move['new_path'] . '.', LogCategory::forClass(self::class));
+                $this->logger->warning('Undo of task #' . $jobId . ' finds no library record for ' . LogText::path($move['new_path']) . '.', LogCategory::forClass(self::class));
                 continue;
             }
             if (isset($move[RenameMoveList::ITEM_KEY]) && $identity['media_item_id'] !== $move[RenameMoveList::ITEM_KEY]) {
-                $this->logger->warning('Undo of task #' . $jobId . ' finds another file at ' . $move['new_path'] . '.', LogCategory::forClass(self::class));
+                $this->logger->warning('Undo of task #' . $jobId . ' finds another file at ' . LogText::path($move['new_path']) . '.', LogCategory::forClass(self::class));
                 continue;
             }
             $entry = [

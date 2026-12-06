@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -172,7 +173,7 @@ class OutputTempPathProvider
                 continue;
             }
             if (is_file(WindowsLongPath::forPhp($path)) && !@unlink(WindowsLongPath::forPhp($path))) {
-                $this->logger->notice('Could not remove the output an earlier run left: ' . $path, LogCategory::forClass(self::class));
+                $this->logger->notice('Could not remove the output an earlier run left: ' . LogText::path($path), LogCategory::forClass(self::class));
                 continue;
             }
             $this->registry->forget($path)->log($this->resultHandler, __METHOD__);
@@ -181,7 +182,7 @@ class OutputTempPathProvider
                 @rmdir(WindowsLongPath::forPhp($directory));
             }
             $this->logger->info(
-                'Removed the output an earlier run left unfinished for ' . $sourcePath . ': ' . $path,
+                'Removed the output an earlier run left unfinished for ' . LogText::path($sourcePath) . ': ' . LogText::path($path),
                 LogCategory::forClass(self::class),
             );
         }
@@ -365,7 +366,7 @@ class OutputTempPathProvider
             'Not enough free space in %s for the output of %s: %d bytes free, %d needed '
             . '(the source is %d bytes, plus a %d byte margin).',
             $root,
-            $sourcePath,
+            LogText::path($sourcePath),
             (int) $free,
             (int) $required,
             $needed,

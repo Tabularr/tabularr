@@ -12,6 +12,7 @@ use App\Connections\Servarr\Repositories\MediaManagerArtistFolderRepository;
 use App\Connections\Servarr\Services\ServarrContextProcessor;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
@@ -246,8 +247,8 @@ class LidarrUpdateProcessor
 
         $this->logger->info(sprintf(
             'Synced Lidarr artist path: %s → %s (artist ID %d).',
-            $oldPath,
-            $newPath,
+            LogText::path($oldPath),
+            LogText::path($newPath),
             $artistId,
         ), LogCategory::forClass(self::class));
 
@@ -310,7 +311,7 @@ class LidarrUpdateProcessor
         $sent = $this->commandProcessor->sendFolderRescanCommand($context, $folders);
         if ($sent) {
             $this->logger->verbose(
-                'Sent Lidarr folder rescan for ' . implode(', ', $folders) . '.',
+                'Sent Lidarr folder rescan for ' . implode(', ', array_map(LogText::path(...), $folders)) . '.',
                 LogCategory::forClass(self::class),
             );
         }

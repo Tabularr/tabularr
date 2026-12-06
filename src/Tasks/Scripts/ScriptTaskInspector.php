@@ -6,6 +6,7 @@ namespace App\Tasks\Scripts;
 
 use App\Core\DataFolder\HandFilledFolder;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ListWords;
@@ -81,7 +82,7 @@ final class ScriptTaskInspector
 
         return Result::successWithObject(
             new ScriptTaskInspection($fileName, $file->sha256, $declaration->getValue()),
-            $fileName . ' declares the task ' . $declaration->getValue()->task->label . '.',
+            LogText::name($fileName) . ' declares the task ' . LogText::name($declaration->getValue()->task->label) . '.',
             LogLevel::Info,
         )->withCategory(LogCategory::forClass(self::class));
     }
@@ -109,7 +110,7 @@ final class ScriptTaskInspector
         try {
             $task = $attributes[0]->newInstance();
         } catch (\Error $error) {
-            return Result::invalidArgumentFailure('The #[Task] attribute of ' . $className . ' cannot be read: ' . $error->getMessage(), LogLevel::Warning)
+            return Result::invalidArgumentFailure('The #[Task] attribute of ' . LogText::name($className) . ' cannot be read: ' . $error->getMessage(), LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -124,7 +125,7 @@ final class ScriptTaskInspector
             return $this->refusal('The options of ' . $className . " break the option rules:\n" . implode("\n", $problems));
         }
 
-        return Result::successWithObject($declaration, 'Read the declaration of ' . $className . '.', LogLevel::Debug)
+        return Result::successWithObject($declaration, 'Read the declaration of ' . LogText::name($className) . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

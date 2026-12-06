@@ -10,6 +10,7 @@ use App\Core\Events\EventRecorder;
 use App\Core\Events\EventType;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Process\LeaseRole;
@@ -451,7 +452,7 @@ class ScheduleController
         $this->scheduleRepository->advanceNextDue($id, $nextDue)->log($this->resultHandler, __METHOD__);
         $this->logger->verbose(sprintf(
             'Re-enabled "%s" was %s; cadence restarted from now (next run %s UTC).',
-            $schedule->scheduleName,
+            LogText::name($schedule->scheduleName),
             $dueTs === null ? 'carrying an unusable due time' : 'overdue from before it was disabled',
             $nextDue,
         ), LogCategory::forClass(self::class));

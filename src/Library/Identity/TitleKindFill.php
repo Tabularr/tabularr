@@ -8,6 +8,7 @@ use App\Config\Model\MediaKind;
 use App\Config\Registry\LibraryRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
@@ -75,7 +76,7 @@ class TitleKindFill
                 }
                 $written = $this->transaction->run(fn(): Result => $this->fillAndRelink($id, $titlePath, $kind, $now));
                 if ($written === null) {
-                    return Result::databaseFailure('The kind of ' . $titlePath . ' could not be written.')->withCategory(LogCategory::forClass(self::class));
+                    return Result::databaseFailure('The kind of ' . LogText::path($titlePath) . ' could not be written.')->withCategory(LogCategory::forClass(self::class));
                 }
                 if ($written->isFailure()) {
                     return $written;
@@ -121,7 +122,7 @@ class TitleKindFill
             return $moved;
         }
         if ($moved->getValue() > 0) {
-            $this->logger->verbose(sprintf('Placed %d file row(s) of "%s" again for its new kind.', $moved->getValue(), $titlePath), LogCategory::forClass(self::class));
+            $this->logger->verbose(sprintf('Placed %d file row(s) of "%s" again for its new kind.', $moved->getValue(), LogText::path($titlePath)), LogCategory::forClass(self::class));
         }
 
         return Result::successWithInt(1);

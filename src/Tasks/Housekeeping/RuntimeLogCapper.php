@@ -8,6 +8,7 @@ use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -77,7 +78,7 @@ class RuntimeLogCapper
 
             $freed = $this->directoryTools->truncate($path);
             if ($freed < 1) {
-                $this->logger->warning('Could not truncate runtime log: ' . $path, LogCategory::forClass(self::class));
+                $this->logger->warning('Could not truncate runtime log: ' . LogText::path($path), LogCategory::forClass(self::class));
                 continue;
             }
 
@@ -87,7 +88,7 @@ class RuntimeLogCapper
             // means something is still writing volume that was meant to be silenced.
             $this->logger->info(sprintf(
                 'Truncated the oversized runtime log %s, which had grown to %s bytes against a cap of %s.',
-                $path,
+                LogText::path($path),
                 CountFormatter::format($freed),
                 CountFormatter::format(SettingsRegistry::RUNTIME_LOG_MAX_BYTES),
             ), LogCategory::forClass(self::class));
@@ -153,7 +154,7 @@ class RuntimeLogCapper
                 $deleted++;
                 continue;
             }
-            $this->logger->debug('Could not delete expired worker log: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->debug('Could not delete expired worker log: ' . LogText::path($path), LogCategory::forClass(self::class));
         }
 
         if ($deleted > 0) {

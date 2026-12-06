@@ -9,6 +9,7 @@ use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNameMode;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -158,7 +159,7 @@ class StripSpecialCharacters extends AbstractBatchProcessor implements CarriesSi
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
-        $this->logger->debug('processItem: ' . $taskRunFile->getRealPath(), LogCategory::forClass(self::class));
+        $this->logger->debug('processItem: ' . LogText::path($taskRunFile->getRealPath()), LogCategory::forClass(self::class));
         $replaced = '';
         // The file's name alone is cleaned. A folder keeps its name, so the new path never
         // names a folder that does not exist.
@@ -188,8 +189,8 @@ class StripSpecialCharacters extends AbstractBatchProcessor implements CarriesSi
 
         $this->presenter->setShowItemPath(false);
 
-        $this->logger->info('Old Name: ' . $taskRunFile->getRealPath());
-        $this->logger->info('New Name: ' . $new_file);
+        $this->logger->info('Old Name: ' . LogText::path($taskRunFile->getRealPath()));
+        $this->logger->info('New Name: ' . LogText::path($new_file));
         $this->logger->verbose('Special Characters: ' . $replaced);
 
         if ($this->runOptions->isDryRun()) {

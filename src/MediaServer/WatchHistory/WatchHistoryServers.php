@@ -8,6 +8,7 @@ use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRepository;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\Result;
@@ -50,11 +51,11 @@ final class WatchHistoryServers
         foreach ($this->all() as $connection) {
             $id = $this->repository->getIdByConfigKey($connection->id);
             if ($id->isFailure()) {
-                return Result::databaseFailure('Tabularr could not read the connection ' . $connection->name . ' from its database, and the Events page says why.')
+                return Result::databaseFailure('Tabularr could not read the connection ' . LogText::name($connection->name) . ' from its database, and the Events page says why.')
                     ->withFailureReason(MessageAudience::Reader)->withCause($id)->withCategory(LogCategory::forClass(self::class));
             }
             if ($id->getValue() <= 0) {
-                return Result::databaseFailure('Tabularr could not find the connection ' . $connection->name . ' in its database. Saving ' . $connection->name . ' again on the ' . SettingsPath::Connections->value . ' page writes it there.', LogLevel::Warning)
+                return Result::databaseFailure('Tabularr could not find the connection ' . LogText::name($connection->name) . ' in its database. Saving ' . LogText::name($connection->name) . ' again on the ' . SettingsPath::Connections->value . ' page writes it there.', LogLevel::Warning)
                     ->withFailureReason(MessageAudience::Reader)->withCategory(LogCategory::forClass(self::class));
             }
             $rows[$id->getValue()] = $connection;
@@ -91,7 +92,7 @@ final class WatchHistoryServers
             if ($connection === null) {
                 $name = $this->connections->getConnection($key)->name ?? 'Connection ' . $id;
 
-                return Result::invalidArgumentFailure($name . ' is off, deleted, or not a media server.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+                return Result::invalidArgumentFailure(LogText::name($name) . ' is off, deleted, or not a media server.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
             }
             $chosen[] = $connection;
         }

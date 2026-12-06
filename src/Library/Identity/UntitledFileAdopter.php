@@ -6,6 +6,7 @@ namespace App\Library\Identity;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
@@ -81,7 +82,7 @@ class UntitledFileAdopter
                 $titlePath,
             );
             if ($mediaItemId < 1) {
-                $this->logger->warning('No item resolved for the file without a title ' . $filePath . ', so it stays without one.', LogCategory::forClass(self::class));
+                $this->logger->warning('No item resolved for the file without a title ' . LogText::path($filePath) . ', so it stays without one.', LogCategory::forClass(self::class));
                 continue;
             }
 
@@ -93,7 +94,7 @@ class UntitledFileAdopter
         }
 
         if ($joined !== []) {
-            $this->logger->verbose(sprintf('%d file(s) without a title joined the title at %s.', count($joined), $titlePath), LogCategory::forClass(self::class));
+            $this->logger->verbose(sprintf('%d file(s) without a title joined the title at %s.', count($joined), LogText::path($titlePath)), LogCategory::forClass(self::class));
         }
 
         return Result::successWithArray($joined, 'Files without a title adopted.', LogLevel::Debug);

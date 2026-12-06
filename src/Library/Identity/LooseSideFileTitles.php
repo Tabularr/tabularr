@@ -8,6 +8,7 @@ use App\Config\Model\MediaKind;
 use App\Config\Registry\LibraryRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Extensions\AudioVideoExtensions;
@@ -266,7 +267,7 @@ class LooseSideFileTitles
     {
         $found = $this->repository->findTitlePathsNamed($prefix);
         if ($found->isFailure()) {
-            $this->logger->warning('Read no film for ' . $filePath . ', so its title is left as it is: ' . $found->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->warning('Read no film for ' . LogText::path($filePath) . ', so its title is left as it is: ' . $found->getMessage(), LogCategory::forClass(self::class));
 
             return Result::databaseFailure($found->getMessage())->withCategory(LogCategory::forClass(self::class));
         }

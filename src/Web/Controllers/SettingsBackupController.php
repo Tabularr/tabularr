@@ -16,6 +16,7 @@ use App\Core\Events\EventType;
 use App\Core\Http\RequestJson;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
@@ -597,7 +598,7 @@ class SettingsBackupController
         $file = $request->getStringRoute('file');
         $path = $this->libraryListArchive->downloadPath($folder, $file);
         if ($path === null) {
-            $this->logger->notice('libraryListDownload: no library list file ' . $folder . '/' . $file . '.', LogCategory::forClass(self::class));
+            $this->logger->notice('libraryListDownload: no library list file ' . LogText::path($folder) . '/' . LogText::path($file) . '.', LogCategory::forClass(self::class));
             return ApiResponder::error('That library list file is not there. It may have been deleted by retention.', 404, 'not_found');
         }
 
@@ -663,7 +664,7 @@ class SettingsBackupController
         }
         $path = $found->getValue()->backupPath;
         $fileName = basename($path);
-        $this->logger->notice('Sent backup ' . $fileName . ' as a download.', LogCategory::forClass(self::class));
+        $this->logger->notice('Sent backup ' . LogText::name($fileName) . ' as a download.', LogCategory::forClass(self::class));
 
         // no-store, because the file is the whole database, the account and the keys included.
         return Response::serveFile($path, str_ends_with($fileName, '.gz') ? 'application/gzip' : 'application/vnd.sqlite3', 0, $request->getHeader('range'))
@@ -731,14 +732,14 @@ class SettingsBackupController
     {
         $name = $request->getStringRoute('file');
         if (!$this->downloadTicket->opens($request->getStringQuery('ticket'), self::supportDownloadSubject($name), session_id() ?: '')) {
-            $this->logger->notice('supportExportDownload refused ' . $name . ': the ticket is missing, expired, or for another file or session.', LogCategory::forClass(self::class));
+            $this->logger->notice('supportExportDownload refused ' . LogText::name($name) . ': the ticket is missing, expired, or for another file or session.', LogCategory::forClass(self::class));
             return ApiResponder::error('This download link has expired. Choose Download again in the Support section of the Logs page in Settings.', 403, 'download_ticket_refused');
         }
         $path = $this->supportExportFiles->downloadPath($name);
         if ($path === null) {
             return ApiResponder::error(self::SUPPORT_FILE_GONE, 404, 'not_found');
         }
-        $this->logger->notice('Sent the support export file ' . $name . ' as a download.', LogCategory::forClass(self::class));
+        $this->logger->notice('Sent the support export file ' . LogText::name($name) . ' as a download.', LogCategory::forClass(self::class));
 
         return Response::serveFile($path, str_ends_with($name, '.gz') ? 'application/gzip' : 'application/vnd.sqlite3', 0, $request->getHeader('range'))
             ->withHeader('Content-Disposition', 'attachment; filename="' . $name . '"')

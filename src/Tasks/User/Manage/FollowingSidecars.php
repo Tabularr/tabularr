@@ -8,6 +8,7 @@ use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNamePolicy;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -65,7 +66,7 @@ final class FollowingSidecars
                 continue;
             }
             $this->resultHandler->log(
-                Result::success('The folder ' . $folder->oldPath . ' stays, because ' . dirname($folder->newPath) . ' is on another drive, and a folder is only ever renamed, never copied.', LogLevel::Info)
+                Result::success('The folder ' . LogText::path($folder->oldPath) . ' stays, because ' . LogText::path(dirname($folder->newPath)) . ' is on another drive, and a folder is only ever renamed, never copied.', LogLevel::Info)
                     ->withCategory(LogCategory::forClass(self::class)),
                 __METHOD__,
             );
@@ -75,7 +76,7 @@ final class FollowingSidecars
         foreach ([...$planned->getValue(), ...$folders] as $move) {
             if ($this->sidecarFiles->isTaken($move)) {
                 $this->resultHandler->log(
-                    Result::fileSystemFailure('The sidecar ' . $move->oldPath . ' stays, because ' . $move->newPath . ' is taken.', LogLevel::Warning)
+                    Result::fileSystemFailure('The sidecar ' . LogText::path($move->oldPath) . ' stays, because ' . LogText::path($move->newPath) . ' is taken.', LogLevel::Warning)
                         ->withCategory(LogCategory::forClass(self::class)),
                     __METHOD__,
                 );
@@ -84,7 +85,7 @@ final class FollowingSidecars
             $fits = $this->longNamePolicy->fit($move->newPath, pairedSidecar: true);
             if ($fits->isFailure()) {
                 $this->resultHandler->log(
-                    Result::fileSystemFailure('The sidecar ' . $move->oldPath . ' stays. ' . $fits->getMessage(), LogLevel::Warning)
+                    Result::fileSystemFailure('The sidecar ' . LogText::path($move->oldPath) . ' stays. ' . $fits->getMessage(), LogLevel::Warning)
                         ->withCategory(LogCategory::forClass(self::class)),
                     __METHOD__,
                 );

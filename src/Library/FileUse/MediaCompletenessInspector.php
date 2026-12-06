@@ -7,6 +7,7 @@ namespace App\Library\FileUse;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\CommandExecutor;
 use App\Core\Process\ExternalTool;
@@ -144,7 +145,7 @@ final class MediaCompletenessInspector
             str_contains($output, self::TIMEOUT_MARKER)
             || PosixTimeout::timedOut($this->platform, $result['exitCode'], $result['seconds'], SettingsRegistry::FILE_USE_COMPLETENESS_TIMEOUT_SECONDS)
         ) {
-            $this->logger->debug('Probe timed out for ' . $path . '.', LogCategory::forClass(self::class));
+            $this->logger->debug('Probe timed out for ' . LogText::path($path) . '.', LogCategory::forClass(self::class));
             return CompletenessVerdict::Unknown;
         }
 
@@ -154,7 +155,7 @@ final class MediaCompletenessInspector
                 'Probe was ended after %.1f s by something other than its %d s deadline, such as the OOM killer, for %s.',
                 $result['seconds'],
                 SettingsRegistry::FILE_USE_COMPLETENESS_TIMEOUT_SECONDS,
-                $path,
+                LogText::path($path),
             ), LogCategory::forClass(self::class));
             return CompletenessVerdict::Unknown;
         }

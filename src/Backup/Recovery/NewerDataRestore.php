@@ -24,6 +24,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Files\PrivateDataFile;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -130,7 +131,7 @@ final readonly class NewerDataRestore
         $offer = $this->offer();
         if ($offer === null || $offer->name->fileName !== $fileName) {
             return Result::fileNotFoundFailure(
-                'The backup ' . $fileName . ' is not the one this page offers now, so nothing was changed. Open the page again.',
+                'The backup ' . LogText::name($fileName) . ' is not the one this page offers now, so nothing was changed. Open the page again.',
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }
@@ -321,7 +322,7 @@ final readonly class NewerDataRestore
         $document = Json::decodeValue(Json::withoutBom($source), $jsonError);
         if (!is_array($document) || !is_array($document['global_config'] ?? null) || ConfigSchemaGate::refusalForDocument($document) !== null) {
             return Result::invalidArgumentFailure(
-                'The settings file was written by a newer version, and the backup ' . $fileName . ' carries no settings file this version reads, so nothing was changed.',
+                'The settings file was written by a newer version, and the backup ' . LogText::name($fileName) . ' carries no settings file this version reads, so nothing was changed.',
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }
@@ -343,18 +344,18 @@ final readonly class NewerDataRestore
         if (@file_put_contents($temporaryPath, $source, LOCK_EX) !== strlen($source)) {
             @unlink($temporaryPath);
 
-            return Result::fileSystemFailure('Could not write ' . $temporaryPath . ', the settings file from the backup.')
+            return Result::fileSystemFailure('Could not write ' . LogText::path($temporaryPath) . ', the settings file from the backup.')
                 ->withCategory(LogCategory::forClass(self::class));
         }
         (new PrivateDataFile())->restrict($temporaryPath);
         if (!@rename($temporaryPath, $configPath)) {
             @unlink($temporaryPath);
 
-            return Result::fileSystemFailure('Could not put the settings file from the backup in place as ' . $configPath . '.')
+            return Result::fileSystemFailure('Could not put the settings file from the backup in place as ' . LogText::path($configPath) . '.')
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::success('Put back the settings file from the backup at ' . $configPath . '.', LogLevel::Info)
+        return Result::success('Put back the settings file from the backup at ' . LogText::path($configPath) . '.', LogLevel::Info)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

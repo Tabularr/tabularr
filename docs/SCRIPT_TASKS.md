@@ -287,6 +287,7 @@ to Failed with the reason.
 | `Core\Database\SqlPlaceholderAllocator` | Names the bound values of one search query so its parts never collide. |
 | `Core\Files\OutputTempPathProvider` | Where an output is written before it is installed. |
 | `Core\Logging\LogCategory` | A Result names its category. |
+| `Core\Logging\LogText` | A line writes a file or folder name through it, so a right-to-left name keeps the words around it in their order. |
 | `Core\Logging\LoggerInterface` | The base constructor takes it, and the task log is written through it. |
 | `Core\Models\LogLevel` | A Result factory takes a level. |
 | `Core\Models\Result` | Every answer is a Result. |

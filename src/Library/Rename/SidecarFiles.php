@@ -9,6 +9,7 @@ use App\Core\Files\FolderListing;
 use App\Core\Files\LongNameMode;
 use App\Core\Files\LongNamePolicy;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
@@ -329,7 +330,7 @@ class SidecarFiles
     public function plan(string $videoPath, string $newVideoName, array $heldKeys = [], ?SidecarFolderListing $listing = null, ?\Closure $ownEnding = null): Result
     {
         if (!self::isVideo(basename($videoPath))) {
-            return Result::successWithArray([], basename($videoPath) . ' is not a video, so no sidecars follow it.', LogLevel::Debug)
+            return Result::successWithArray([], LogText::name(basename($videoPath)) . ' is not a video, so no sidecars follow it.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $videoPath = PathNormalizer::normalize($videoPath);
@@ -355,7 +356,7 @@ class SidecarFiles
             $moves[] = new SidecarMove($oldPath, PathNormalizer::join($directory, $newName));
         }
 
-        return Result::successWithArray($moves, count($moves) . ' sidecars follow ' . $videoName . '.', LogLevel::Debug)
+        return Result::successWithArray($moves, count($moves) . ' sidecars follow ' . LogText::name($videoName) . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -370,7 +371,7 @@ class SidecarFiles
     public function planTo(string $videoPath, string $newVideoPath, array $heldKeys = []): Result
     {
         if (!self::isVideo(basename($videoPath))) {
-            return Result::successWithArray([], basename($videoPath) . ' is not a video, so no sidecars follow it.', LogLevel::Debug)
+            return Result::successWithArray([], LogText::name(basename($videoPath)) . ' is not a video, so no sidecars follow it.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $videoPath = PathNormalizer::normalize($videoPath);
@@ -391,7 +392,7 @@ class SidecarFiles
             $moves[] = new SidecarMove($oldPath, PathNormalizer::join($newDirectory, self::targetName($name, $videoName, basename($newVideoPath))));
         }
 
-        return Result::successWithArray($moves, count($moves) . ' sidecars follow ' . $videoName . '.', LogLevel::Debug)
+        return Result::successWithArray($moves, count($moves) . ' sidecars follow ' . LogText::name($videoName) . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -599,7 +600,7 @@ class SidecarFiles
         }
         $landed = $this->move($free->getValue());
 
-        return Result::successWithArray($landed, count($landed) . ' sidecars renamed with ' . basename($newVideoPath) . '.', LogLevel::Verbose)
+        return Result::successWithArray($landed, count($landed) . ' sidecars renamed with ' . LogText::name(basename($newVideoPath)) . '.', LogLevel::Verbose)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -642,12 +643,12 @@ class SidecarFiles
     public function writeDownMoves(string $oldVideoPath, string $newVideoPath, array $moves): Result
     {
         if ($moves === []) {
-            return Result::successWithInt(0, 'No sidecar follows ' . basename($newVideoPath) . ', so none is written down.', LogLevel::Debug)
+            return Result::successWithInt(0, 'No sidecar follows ' . LogText::name(basename($newVideoPath)) . ', so none is written down.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $written = $this->owedMoves->write($oldVideoPath, $newVideoPath, $moves, ProcessIdentity::current(), time());
         if ($written->isFailure()) {
-            return Result::databaseFailure('The sidecars of ' . basename($oldVideoPath) . ' could not be written down before the rename')
+            return Result::databaseFailure('The sidecars of ' . LogText::name(basename($oldVideoPath)) . ' could not be written down before the rename')
                 ->withCause($written)->withCategory(LogCategory::forClass(self::class));
         }
         $this->open[$written->getValue()] = true;
@@ -700,7 +701,7 @@ class SidecarFiles
         }
         $this->handOver($owed);
         $this->resultHandler->log(Result::success(
-            'These sidecars of ' . basename($row->newVideoPath) . ' could not follow it now, and the next run of a task that changes files moves them beside it: ' . implode(', ', $left) . '.',
+            'These sidecars of ' . LogText::name(basename($row->newVideoPath)) . ' could not follow it now, and the next run of a task that changes files moves them beside it: ' . implode(', ', $left) . '.',
             LogLevel::Info,
         )->withCategory(LogCategory::forClass(self::class)), __METHOD__);
     }
@@ -800,7 +801,7 @@ class SidecarFiles
             return;
         }
         $this->resultHandler->log(Result::success(
-            'The rename of ' . basename($row->videoPath) . ' ended before its sidecars were settled, so the next run of a task that changes files finishes them.',
+            'The rename of ' . LogText::name(basename($row->videoPath)) . ' ended before its sidecars were settled, so the next run of a task that changes files finishes them.',
             LogLevel::Verbose,
         )->withCategory(LogCategory::forClass(self::class)), __METHOD__);
         $neverMoved = !$mayStillMove && is_file(WindowsLongPath::forPhp($row->videoPath)) && !is_file(WindowsLongPath::forPhp($row->newVideoPath));
@@ -835,7 +836,7 @@ class SidecarFiles
         $oldDirectory = dirname(PathNormalizer::normalize($oldVideoPath));
         $oldTarget = WindowsLongPath::forPhp($oldDirectory);
         if (!file_exists($oldTarget) && !is_link($oldTarget)) {
-            return Result::successWithArray([], 'No sidecars follow ' . basename($newVideoPath) . ', because ' . $oldDirectory . ' no longer exists.', LogLevel::Debug)
+            return Result::successWithArray([], 'No sidecars follow ' . LogText::name(basename($newVideoPath)) . ', because ' . $oldDirectory . ' no longer exists.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $planned = $this->plan($oldVideoPath, basename($newVideoPath), self::heldKeys($held), ownEnding: $ownEnding);
@@ -848,7 +849,7 @@ class SidecarFiles
         foreach ([...$planned->getValue(), ...$this->folderMoves($oldVideoPath, $newVideoPath)] as $move) {
             if ($this->isTaken($move)) {
                 $this->resultHandler->log(
-                    Result::fileSystemFailure('The sidecar ' . $move->oldPath . ' stays, because ' . basename($move->newPath) . ' is taken.', $stayLevel)
+                    Result::fileSystemFailure('The sidecar ' . LogText::path($move->oldPath) . ' stays, because ' . LogText::name(basename($move->newPath)) . ' is taken.', $stayLevel)
                         ->withCategory(LogCategory::forClass(self::class)),
                     __METHOD__,
                 );
@@ -857,7 +858,7 @@ class SidecarFiles
             $fits = $this->longNamePolicy->fit($move->newPath, pairedSidecar: true, override: $override);
             if ($fits->isFailure()) {
                 $this->resultHandler->log(
-                    Result::fileSystemFailure('The sidecar ' . $move->oldPath . ' stays. ' . $fits->getMessage(), $stayLevel)
+                    Result::fileSystemFailure('The sidecar ' . LogText::path($move->oldPath) . ' stays. ' . $fits->getMessage(), $stayLevel)
                         ->withCategory(LogCategory::forClass(self::class)),
                     __METHOD__,
                 );
@@ -866,7 +867,7 @@ class SidecarFiles
             $free[] = $move;
         }
 
-        return Result::successWithArray($free, count($free) . ' sidecars follow ' . basename($newVideoPath) . '.', LogLevel::Debug)
+        return Result::successWithArray($free, count($free) . ' sidecars follow ' . LogText::name(basename($newVideoPath)) . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

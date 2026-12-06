@@ -11,6 +11,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteStatement;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -926,7 +927,7 @@ final class V254TaskCatalogNames implements MigrationStep
             $read[] = Cast::toStringKeyedArray($row);
         }
 
-        return Result::successWithArray($read, $label, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($read, LogText::name($label), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

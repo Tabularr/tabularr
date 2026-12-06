@@ -15,6 +15,7 @@ use App\Core\Files\TrashDirectoryNames;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -136,7 +137,7 @@ class UnrecordedTrashFinder
             if ($recorded->isFailure()) {
                 return $recorded;
             }
-            $this->logger->info('Recorded ' . $path . ' as the trash copy of ' . $original . '.', LogCategory::forClass(self::class));
+            $this->logger->info('Recorded ' . LogText::path($path) . ' as the trash copy of ' . $original . '.', LogCategory::forClass(self::class));
 
             return Result::successWithBool(true, '', LogLevel::Debug);
         }
@@ -148,7 +149,7 @@ class UnrecordedTrashFinder
         if ($written->isFailure()) {
             return $written;
         }
-        $this->logger->info('Recorded ' . $path . ' as a copy found in the trash.', LogCategory::forClass(self::class));
+        $this->logger->info('Recorded ' . LogText::path($path) . ' as a copy found in the trash.', LogCategory::forClass(self::class));
 
         return Result::successWithBool(false, '', LogLevel::Debug);
     }
@@ -164,7 +165,7 @@ class UnrecordedTrashFinder
         $landing = PathNormalizer::landingPath($path);
         if (is_link(WindowsLongPath::forPhp($path)) || $landing === false
             || !PathNormalizer::isAncestorOrEqualOnDisk($root, PathNormalizer::normalize($landing))) {
-            return Result::fileSystemFailure('The copy is not a file in the trash, so it was left: ' . $path);
+            return Result::fileSystemFailure('The copy is not a file in the trash, so it was left: ' . LogText::path($path));
         }
         $verdict = $this->writePolicy->verdictFor($root);
         if (!$verdict->allowed) {
@@ -175,12 +176,12 @@ class UnrecordedTrashFinder
             return $known;
         }
         if ($known->getValue() === 1) {
-            return Result::successWithBool(false, 'A record names the copy now, so it was left: ' . $path, LogLevel::Debug);
+            return Result::successWithBool(false, 'A record names the copy now, so it was left: ' . LogText::path($path), LogLevel::Debug);
         }
         if (!@unlink(WindowsLongPath::forPhp($path)) && is_file(WindowsLongPath::forPhp($path))) {
-            return Result::fileSystemFailure('Could not delete ' . $path . '.');
+            return Result::fileSystemFailure('Could not delete ' . LogText::path($path) . '.');
         }
-        $this->logger->info('Deleted ' . $path . ', which was in the trash with no record.', LogCategory::forClass(self::class));
+        $this->logger->info('Deleted ' . LogText::path($path) . ', which was in the trash with no record.', LogCategory::forClass(self::class));
 
         return Result::successWithBool(true, '', LogLevel::Debug);
     }

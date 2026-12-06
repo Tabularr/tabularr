@@ -7,6 +7,7 @@ namespace App\MediaManager;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\MediaManager\Models\MediaManagerTitle;
 
@@ -34,13 +35,13 @@ final readonly class MediaManagerTitles
     {
         $context = $this->pathContexts->contextFor($titlePath);
         if ($context === null) {
-            $this->logger->debug('Skipping resolveTitle for unsupported media path: ' . $titlePath, LogCategory::forClass(self::class));
-            return Result::noOp('No media manager connection covers "' . $titlePath . '".');
+            $this->logger->debug('Skipping resolveTitle for unsupported media path: ' . LogText::path($titlePath), LogCategory::forClass(self::class));
+            return Result::noOp('No media manager connection covers "' . LogText::path($titlePath) . '".');
         }
 
         $rescan = $this->rescans->forType($context->type);
         if ($rescan === null) {
-            return Result::noOp(ConnectionTypeCatalog::label($context->type) . ' does not support title rescans, so "' . $titlePath . '" is left alone.');
+            return Result::noOp(ConnectionTypeCatalog::label($context->type) . ' does not support title rescans, so "' . LogText::path($titlePath) . '" is left alone.');
         }
 
         return $rescan->resolveTitle($titlePath);

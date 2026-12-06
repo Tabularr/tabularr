@@ -9,6 +9,7 @@ use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -162,7 +163,7 @@ class ShowCustomFormatScore extends AbstractBatchProcessor
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
-        $this->logger->debug('processItem: ' . $taskRunFile->getRealPath(), LogCategory::forClass(self::class));
+        $this->logger->debug('processItem: ' . LogText::path($taskRunFile->getRealPath()), LogCategory::forClass(self::class));
         $realPath = $taskRunFile->getRealPath();
         $batch = $this->getCurrentBatchContext();
 
@@ -179,7 +180,7 @@ class ShowCustomFormatScore extends AbstractBatchProcessor
         $data = $episodeFileScores[$realPath];
 
         $this->logger->info('');
-        $this->logger->info('File: ' . $realPath);
+        $this->logger->info('File: ' . LogText::path($realPath));
 
         $breakdown = $data['breakdown'];
         $this->recordFileResult($taskRunFile, null, [
@@ -209,14 +210,14 @@ class ShowCustomFormatScore extends AbstractBatchProcessor
 
         // Log the zero scores on one line, when there are any.
         if (!empty($zeroNames)) {
-            $this->logger->info('The file has a format score of ' . $data['totalScore'] . '. Formats worth zero points: ' . implode(', ', $zeroNames) . '.');
+            $this->logger->info('The file has a format score of ' . $data['totalScore'] . '. Formats worth zero points: ' . implode(', ', array_map(LogText::name(...), $zeroNames)) . '.');
         }
 
         // Print the non-zero items one per line.
         foreach ($nonZeroItems as $item) {
             $this->logger->info(sprintf(
                 'Format %s contributes %s points.',
-                $item['name'],
+                LogText::name($item['name']),
                 $this->displayUtils->color('light blue')
                 . $item['score'] . $this->displayUtils->colorReset(),
             ));

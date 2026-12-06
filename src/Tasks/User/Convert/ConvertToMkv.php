@@ -10,6 +10,7 @@ use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -177,7 +178,7 @@ class ConvertToMkv extends AbstractBatchProcessor implements ScheduleOptionGuard
     public function processItem(TaskRunFile $taskRunFile): Result
     {
         $originalPath = $taskRunFile->getRealPath();
-        $this->logger->debug('processItem: ' . $originalPath, LogCategory::forClass(self::class));
+        $this->logger->debug('processItem: ' . LogText::path($originalPath), LogCategory::forClass(self::class));
 
         // Do not remux an MKV back into an MKV. The `!= 'mkv'` guard in getSearchQuery()
         // fires in query search mode alone. Every other discovery path, meaning explicit

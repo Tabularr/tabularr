@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Plans;
 
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -95,7 +96,7 @@ final readonly class ImportPlan implements PlanInterface
             $newPath = Cast::toString($rawEntry['new_path'] ?? '');
             if (PathNormalizer::isBlank($newPath)) {
                 return Result::invalidArgumentFailure(
-                    'Entry ' . $path . ' has no new_path. An import states every '
+                    'Entry ' . LogText::path($path) . ' has no new_path. An import states every '
                     . 'destination explicitly so a dropped folder keeps its subtree.',
                     LogLevel::Notice,
                 )->withCategory(LogCategory::forClass(self::class));

@@ -18,6 +18,7 @@ use App\Core\Logging\LogOrigin;
 use App\Core\Logging\LogPaths;
 use App\Core\Logging\LogTailChunk;
 use App\Core\Logging\LogTailReader;
+use App\Core\Logging\LogText;
 use App\Core\Logging\LogThreshold;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\PathNormalizer;
@@ -217,11 +218,11 @@ class SettingsLogsController
 
         $info = $this->lister->resolve($logDir, $file);
         if ($info === null) {
-            $this->logger->notice('tail() rejected or unknown file: ' . $file, LogCategory::forClass(self::class));
+            $this->logger->notice('tail() rejected or unknown file: ' . LogText::path($file), LogCategory::forClass(self::class));
             return ApiResponder::error('Log file not found', 404, 'not_found');
         }
         if ($info->isArchive) {
-            $this->logger->notice('tail() archive is not tailable: ' . $file, LogCategory::forClass(self::class));
+            $this->logger->notice('tail() archive is not tailable: ' . LogText::path($file), LogCategory::forClass(self::class));
             return ApiResponder::error('Archives are download-only', 400, 'validation_error');
         }
 
@@ -229,7 +230,7 @@ class SettingsLogsController
             ->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             // Expected between polls: rotation renamed the file after resolve().
-            $this->logger->notice('tail() file vanished mid-read: ' . $file, LogCategory::forClass(self::class));
+            $this->logger->notice('tail() file vanished mid-read: ' . LogText::path($file), LogCategory::forClass(self::class));
             return ApiResponder::error('Log file not found', 404, 'not_found');
         }
 
@@ -271,14 +272,14 @@ class SettingsLogsController
 
         $info = $this->lister->resolve($logDir, $file);
         if ($info === null) {
-            $this->logger->notice('download() rejected or unknown file: ' . $file, LogCategory::forClass(self::class));
+            $this->logger->notice('download() rejected or unknown file: ' . LogText::path($file), LogCategory::forClass(self::class));
             return ApiResponder::error('Log file not found', 404, 'not_found');
         }
 
         $contentType = $info->isCompressed ? 'application/gzip' : 'text/plain; charset=utf-8';
         $safeName = str_replace(['"', '\\'], '', $info->name);
 
-        $this->logger->debug('download() file=' . $info->name . ' type=' . $contentType, LogCategory::forClass(self::class));
+        $this->logger->debug('download() file=' . LogText::name($info->name) . ' type=' . $contentType, LogCategory::forClass(self::class));
 
         $response = Response::serveFile($info->path, $contentType, 0, $request->getHeader('range'))
             ->withHeader('Content-Disposition', 'attachment; filename="' . $safeName . '"');

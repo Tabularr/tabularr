@@ -7,6 +7,7 @@ namespace App\Tasks\User\Find;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -291,7 +292,7 @@ abstract class AbstractSeasonValueFinder extends AbstractBatchProcessor
         if ($leftOut !== null) {
             return ItemResult::skipped($leftOut);
         }
-        $this->logger->debug('processItem: ' . $taskRunFile->getRealPath(), LogCategory::forClass(static::class));
+        $this->logger->debug('processItem: ' . LogText::path($taskRunFile->getRealPath()), LogCategory::forClass(static::class));
         $line = $this->fileLogLine($taskRunFile);
         if ($line === null) {
             return ItemResult::unchanged($this->unmatchedReason($taskRunFile));

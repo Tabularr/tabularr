@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Splitting;
 
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandRedactor;
@@ -56,7 +57,7 @@ final class BlackScreenDetector
         ?float       $downscaleFactor = null,
     ): Result {
         if (!file_exists(WindowsLongPath::forPhp($file))) {
-            return Result::fileNotFoundFailure('File not found: ' . $file);
+            return Result::fileNotFoundFailure('File not found: ' . LogText::path($file));
         }
 
         $cmd = $this->toolPaths->commandLine(ExternalTool::Ffmpeg);

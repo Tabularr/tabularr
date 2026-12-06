@@ -8,6 +8,7 @@ use App\Config\AppDataRoot;
 use App\Core\Logging\ConsoleOutput;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
@@ -69,7 +70,7 @@ class TaskWorkerLauncher
         if (HostPlatform::current()->isWindows()) {
             $runtimeDir = WorkerBootstrapLog::windowsDirectory();
             if (!is_dir($runtimeDir) && !@mkdir($runtimeDir, 0775, true) && !is_dir($runtimeDir)) {
-                return Result::fileSystemFailure('Failed to create worker runtime folder: ' . $runtimeDir)->withCategory(LogCategory::forClass(self::class));
+                return Result::fileSystemFailure('Failed to create worker runtime folder: ' . LogText::path($runtimeDir))->withCategory(LogCategory::forClass(self::class));
             }
 
             $logFile = WorkerBootstrapLog::path($jobId);
@@ -87,7 +88,7 @@ class TaskWorkerLauncher
                 return $spawn;
             }
 
-            return Result::successWithInt(0, 'Worker launched (windows detached, log=' . $logFile . ').', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::successWithInt(0, 'Worker launched (windows detached, log=' . LogText::path($logFile) . ').', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
         $bootstrapLog = WorkerBootstrapLog::path($jobId);

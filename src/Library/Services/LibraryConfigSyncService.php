@@ -32,6 +32,7 @@ use App\Core\Files\WriteProbeResult;
 use App\Core\Files\WriteProbeStatus;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
@@ -739,7 +740,7 @@ class LibraryConfigSyncService implements LibraryProjection
 
         $this->recordLibraryChanges($before, $libraryModels);
 
-        return Result::success('Removed the work folder "' . $removedName . '".')->withCategory(LogCategory::forClass(self::class));
+        return Result::success('Removed the work folder "' . LogText::name($removedName) . '".')->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -806,7 +807,7 @@ class LibraryConfigSyncService implements LibraryProjection
 
         $this->recordLibraryChanges($before, $libraryModels);
 
-        return Result::successWithArray(['added' => $added], 'Added ' . $connection->name . ' to ' . $added . ' library path(s).')->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray(['added' => $added], 'Added ' . LogText::name($connection->name) . ' to ' . $added . ' library path(s).')->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -1487,7 +1488,7 @@ class LibraryConfigSyncService implements LibraryProjection
                 return Result::invalidArgumentFailure(sprintf(
                     'The library %s uses the ID or name of the work folder "%s" at "%s". Choose another ID and name for the library.',
                     $takenBy,
-                    $workFolder->name,
+                    LogText::name($workFolder->name),
                     implode(', ', array_map(static fn(LibraryPath $path): string => $path->path, $workFolder->paths)),
                 ), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
             }
@@ -1919,13 +1920,13 @@ class LibraryConfigSyncService implements LibraryProjection
     private function getFileSignature(string $path): Result
     {
         if (!is_file($path)) {
-            return Result::fileNotFoundFailure('Config file not found: ' . $path)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileNotFoundFailure('Config file not found: ' . LogText::path($path))->withCategory(LogCategory::forClass(self::class));
         }
 
         $hash = @sha1_file($path);
         $mtime = @filemtime($path);
         if (!is_string($hash) || $mtime === false) {
-            return Result::fileSystemFailure('Failed calculating config file signature: ' . $path)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Failed calculating config file signature: ' . LogText::path($path))->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::successWithArray([
@@ -2148,7 +2149,7 @@ class LibraryConfigSyncService implements LibraryProjection
             $keptPaths = [];
             foreach ($livePaths as $livePath) {
                 if (PathNormalizer::isAncestorOrEqualOnDisk($livePath, $path)) {
-                    $this->logger->debug(sprintf('Kept the files under "%s", because "%s" is still a library path.', $path, $livePath), LogCategory::forClass(self::class));
+                    $this->logger->debug(sprintf('Kept the files under "%s", because "%s" is still a library path.', LogText::path($path), LogText::path($livePath)), LogCategory::forClass(self::class));
                     continue 2;
                 }
                 if (PathNormalizer::isAncestorOrEqualOnDisk($path, $livePath)) {
@@ -2161,7 +2162,7 @@ class LibraryConfigSyncService implements LibraryProjection
             if ($cleanupResult->isFailure()) {
                 $this->logger->warning(sprintf(
                     'Library path deletion cleanup failed for "%s": %s',
-                    $path,
+                    LogText::path($path),
                     $cleanupResult->getMessage(),
                 ), LogCategory::forClass(self::class));
             }

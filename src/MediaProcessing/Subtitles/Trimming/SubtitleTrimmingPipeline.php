@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Subtitles\Trimming;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Formatting\SubtitleFormattingPolicy;
@@ -67,7 +68,7 @@ class SubtitleTrimmingPipeline
         }
 
         if (empty($subtitleFile->getLines())) {
-            return Result::parsingFailure('Parsing failed for: ' . $subtitleFile->getRealPath());
+            return Result::parsingFailure('Parsing failed for: ' . LogText::path($subtitleFile->getRealPath()));
         }
 
         // The trimming step.
@@ -97,7 +98,7 @@ class SubtitleTrimmingPipeline
         }
 
         if (empty($subtitleFile->getContents())) {
-            return Result::parsingFailure('Formatting failed after trimming: ' . $subtitleFile->getRealPath());
+            return Result::parsingFailure('Formatting failed after trimming: ' . LogText::path($subtitleFile->getRealPath()));
         }
 
         $fileNameResult = $this->formatter->getOutputFileName($subtitleFile->getRealPath());
@@ -111,7 +112,7 @@ class SubtitleTrimmingPipeline
             ->writeFile($outputFile, $subtitleFile->getContents(), new TransferOptions(overwrite: true, label: 'trim-subtitle'))
             ->log($this->resultHandler, __METHOD__);
         if ($written->isFailure()) {
-            return Result::fileSystemFailure('Failed to write to ' . $outputFile . ': ' . $written->getMessage());
+            return Result::fileSystemFailure('Failed to write to ' . LogText::path($outputFile) . ': ' . $written->getMessage());
         }
 
         $subtitleFile->markModified(SubtitleChangeReason::TrimmedToVideoDuration);

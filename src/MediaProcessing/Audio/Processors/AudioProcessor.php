@@ -8,6 +8,7 @@ use App\Core\Files\FileTransfer;
 use App\Core\Files\ProducedFile;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandRedactor;
@@ -170,12 +171,12 @@ class AudioProcessor
             //                $codec = $matches[1];
             //            }
         } else {
-            $this->logger->warning('FFprobe failed to retrieve stream info for ' . $audioFile->getRealPath() . '. Using defaults (6 channels).');
+            $this->logger->warning('FFprobe failed to retrieve stream info for ' . LogText::path($audioFile->getRealPath()) . '. Using defaults (6 channels).');
         }
 
         // Validate that the input is an audio stream
         if (!preg_match('/codec_type=audio/', (string) $probeOutput)) {
-            $this->logger->error('Input file is not an audio stream: ' . $audioFile->getRealPath());
+            $this->logger->error('Input file is not an audio stream: ' . LogText::path($audioFile->getRealPath()));
             return Result::commandFailure('Extracted file is not an audio stream. Possible track ID mismatch.');
         }
 
@@ -224,7 +225,7 @@ class AudioProcessor
         $execResult = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
         $execResult = $execResult->isFailure() ? $execResult : UnreadInput::failure($this->execCommand->output()) ?? $execResult;
         if ($execResult->isFailure()) {
-            return Result::commandFailure('FFmpeg failed to process the audio track ' . $audioFile->getRealPath() . ': ' . $execResult->getMessage())->withCause($execResult);
+            return Result::commandFailure('FFmpeg failed to process the audio track ' . LogText::path($audioFile->getRealPath()) . ': ' . $execResult->getMessage())->withCause($execResult);
         }
         $problem = ProducedFile::problem($tempFile, 'FFmpeg wrote no output for the audio track ' . $audioFile->getRealPath());
         if ($problem !== null) {

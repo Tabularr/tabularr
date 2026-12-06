@@ -6,6 +6,7 @@ namespace App\Tasks\Extraction;
 
 use App\Core\Files\DirectoryWriteProbe;
 use App\Core\Files\WritePolicy;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -68,16 +69,16 @@ final class ExtractionPlacementService
     {
         $verdict = $this->writePolicy->verdictFor($folder);
         if ($verdict->isRefused()) {
-            return Result::fileSystemFailure($verdict->message . ' Destination: ' . $folder);
+            return Result::fileSystemFailure($verdict->message . ' Destination: ' . LogText::path($folder));
         }
         if (!$byWrite) {
-            return is_dir(WindowsLongPath::forPhp($folder)) ? Result::success() : Result::fileSystemFailure('The destination folder does not exist: ' . $folder);
+            return is_dir(WindowsLongPath::forPhp($folder)) ? Result::success() : Result::fileSystemFailure('The destination folder does not exist: ' . LogText::path($folder));
         }
         // Asked by a write, because is_writable() answers no for a folder on a Windows share
         // that takes writes.
         $probe = $this->writeProbe->probe(WindowsLongPath::forPhp($folder));
         if (!$probe->isWritable()) {
-            return Result::fileSystemFailure('The destination folder is not writable: ' . $folder . ($probe->detail === '' ? '' : ' (' . $probe->detail . ')'));
+            return Result::fileSystemFailure('The destination folder is not writable: ' . LogText::path($folder) . ($probe->detail === '' ? '' : ' (' . $probe->detail . ')'));
         }
         return Result::success();
     }

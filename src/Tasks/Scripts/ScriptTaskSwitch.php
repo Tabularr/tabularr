@@ -6,6 +6,7 @@ namespace App\Tasks\Scripts;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -216,7 +217,7 @@ class ScriptTaskSwitch
                 continue;
             }
             $this->publisher->publishJobQueued($jobId, $taskKey, JobLifecycle::Failed->value)->log($this->resultHandler, __METHOD__);
-            $this->logger->info('Failed queued task #' . $jobId . ', because ' . $fileName . ' does not run.', LogCategory::forClass(self::class));
+            $this->logger->info('Failed queued task #' . $jobId . ', because ' . LogText::name($fileName) . ' does not run.', LogCategory::forClass(self::class));
         }
     }
 }

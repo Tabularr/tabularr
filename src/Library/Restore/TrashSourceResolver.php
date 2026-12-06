@@ -8,6 +8,7 @@ use App\Core\Files\DiskOps;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
@@ -161,8 +162,8 @@ class TrashSourceResolver
                 if (++$scanned > self::MAX_SCANNED_ENTRIES) {
                     $this->logger->warning(sprintf(
                         'Gave up searching %s for "%s" after %s entries.',
-                        $trashDir,
-                        $basename,
+                        LogText::path($trashDir),
+                        LogText::name($basename),
                         CountFormatter::format(self::MAX_SCANNED_ENTRIES),
                     ), LogCategory::forClass(self::class));
                     return null;

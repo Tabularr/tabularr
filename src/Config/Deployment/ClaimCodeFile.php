@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Config\Deployment;
 
 use App\Config\AppDataRoot;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use Closure;
@@ -75,7 +76,7 @@ final class ClaimCodeFile
     {
         $handle = @fopen($this->path, 'x');
         if ($handle === false) {
-            return Result::fileSystemFailure('Could not create the claim code file ' . $this->path . '.');
+            return Result::fileSystemFailure('Could not create the claim code file ' . LogText::path($this->path) . '.');
         }
 
         // The mode is set before the code is written, so the code is never in a file others can read.
@@ -86,7 +87,7 @@ final class ClaimCodeFile
         if ($written === false) {
             @unlink($this->path);
 
-            return Result::fileSystemFailure('Could not write the claim code file ' . $this->path . '.');
+            return Result::fileSystemFailure('Could not write the claim code file ' . LogText::path($this->path) . '.');
         }
 
         return Result::successWithString($code, 'Created the claim code file.');
@@ -105,12 +106,12 @@ final class ClaimCodeFile
 
         $contents = @file_get_contents($this->path);
         if ($contents === false) {
-            return Result::fileSystemFailure('Could not read the claim code file ' . $this->path . '.');
+            return Result::fileSystemFailure('Could not read the claim code file ' . LogText::path($this->path) . '.');
         }
 
         $code = self::normalize($contents);
         if (strlen($code) !== self::LENGTH) {
-            return Result::unexpectedValueFailure('The claim code file ' . $this->path . ' does not hold a claim code.');
+            return Result::unexpectedValueFailure('The claim code file ' . LogText::path($this->path) . ' does not hold a claim code.');
         }
 
         return Result::successWithString(self::group($code), 'Read the claim code.', LogLevel::Debug);
@@ -142,7 +143,7 @@ final class ClaimCodeFile
             return Result::success('This install was already claimed.');
         }
         if (!@unlink($this->path)) {
-            return Result::fileSystemFailure('Could not delete the claim code file ' . $this->path . '.');
+            return Result::fileSystemFailure('Could not delete the claim code file ' . LogText::path($this->path) . '.');
         }
         clearstatcache(true, $this->path);
 

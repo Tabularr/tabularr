@@ -13,6 +13,7 @@ use App\Connections\Registry\Connection;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
@@ -247,7 +248,7 @@ final class ConfigJsonStore
         $temporaryPath = $configPath . '.' . getmypid() . '.tmp';
         if (@file_put_contents($temporaryPath, $contents, LOCK_EX) !== strlen($contents)) {
             if (is_file($temporaryPath) && !@unlink($temporaryPath)) {
-                Result::fileSystemFailure('Failed removing the replacement config file: ' . $temporaryPath, LogLevel::Warning)
+                Result::fileSystemFailure('Failed removing the replacement config file: ' . LogText::path($temporaryPath), LogLevel::Warning)
                     ->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
             }
 
@@ -278,7 +279,7 @@ final class ConfigJsonStore
         // Windows refuses to delete a read-only replacement file.
         @chmod($temporaryPath, 0600);
         if (!@unlink($temporaryPath)) {
-            Result::fileSystemFailure('Failed removing the replacement config file: ' . $temporaryPath, LogLevel::Warning)
+            Result::fileSystemFailure('Failed removing the replacement config file: ' . LogText::path($temporaryPath), LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
         }
         if (@file_put_contents($configPath, $contents) !== strlen($contents)) {

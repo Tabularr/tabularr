@@ -8,6 +8,7 @@ use App\Core\AppVersion;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Process\DesktopOpenAction;
 use App\Core\Process\DesktopOpener;
@@ -110,7 +111,7 @@ final readonly class DesktopOpenController
         // same path to a shell API that "open" does.
         if (!$this->libraryPathGuard->isInsideLibrary($path)) {
             $this->logger->warning(
-                'Refused a desktop ' . $action->value . ' of a path outside every library root: ' . $path,
+                'Refused a desktop ' . $action->value . ' of a path outside every library root: ' . LogText::path($path),
                 LogCategory::forClass(self::class),
             );
 
@@ -122,7 +123,7 @@ final readonly class DesktopOpenController
 
         if ($action !== DesktopOpenAction::Reveal && !$this->opens($path)) {
             $this->logger->warning(
-                'Refused a desktop ' . $action->value . ' of a kind of file it does not open: ' . $path,
+                'Refused a desktop ' . $action->value . ' of a kind of file it does not open: ' . LogText::path($path),
                 LogCategory::forClass(self::class),
             );
 

@@ -7,6 +7,7 @@ namespace App\Connections\Servarr\Clients;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Models\ServarrNamingConfig;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
 use App\Core\Utils\Cast;
@@ -27,7 +28,7 @@ class ServarrNamingConfigClient extends AbstractServarrClient
         if ($body === null) {
             return Result::commandFailure(
                 'Could not read naming config from '
-                . $context->getConnectionName() . ' (' . UrlRedactor::redact($url) . ').',
+                . LogText::name($context->getConnectionName()) . ' (' . UrlRedactor::redact($url) . ').',
             )->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -37,14 +38,14 @@ class ServarrNamingConfigClient extends AbstractServarrClient
             $this->logger->logThrowable($e);
             return Result::invalidJsonFailure(
                 'Naming config from '
-                . $context->getConnectionName() . ' was not valid JSON.',
+                . LogText::name($context->getConnectionName()) . ' was not valid JSON.',
             )->withCategory(LogCategory::forClass(self::class));
         }
 
         if (!is_array($decoded)) {
             return Result::commandFailure(
                 'Naming config from '
-                . $context->getConnectionName() . ' was not a JSON object.',
+                . LogText::name($context->getConnectionName()) . ' was not a JSON object.',
             )->withCategory(LogCategory::forClass(self::class));
         }
 

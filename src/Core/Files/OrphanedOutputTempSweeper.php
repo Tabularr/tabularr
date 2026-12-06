@@ -7,6 +7,7 @@ namespace App\Core\Files;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
@@ -143,7 +144,7 @@ class OrphanedOutputTempSweeper
 
             $removed++;
             $this->logger->debug(
-                'Removed an unrecorded output temp file: ' . $path,
+                'Removed an unrecorded output temp file: ' . LogText::path($path),
                 LogCategory::forClass(self::class),
             );
         }

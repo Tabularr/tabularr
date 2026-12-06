@@ -6,6 +6,7 @@ namespace App\Scheduling;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
@@ -96,7 +97,7 @@ class ScheduleRealigner
             if ($advanced->isFailure()) {
                 // One row that would not move is not a reason to leave the rest overdue.
                 $this->logger->warning(
-                    'Could not realign "' . $schedule->scheduleName . '": ' . $advanced->getMessage(),
+                    'Could not realign "' . LogText::name($schedule->scheduleName) . '": ' . $advanced->getMessage(),
                     LogCategory::forClass(self::class),
                 );
                 continue;

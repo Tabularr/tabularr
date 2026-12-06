@@ -7,6 +7,7 @@ namespace App\Tasks\TrackEdit;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
@@ -225,7 +226,7 @@ final class TrackEditLaunchPlanner
                 $this->languageUtils->trackTitleNameMap(),
             );
             if ($preview->skipped) {
-                $this->logger->info(sprintf('Skipped file %s: %s', $source['path'], $preview->skipReason), LogCategory::forClass(self::class));
+                $this->logger->info(sprintf('Skipped file %s: %s', LogText::path($source['path']), $preview->skipReason), LogCategory::forClass(self::class));
                 $skipped[] = ['media_file_id' => $source['media_file_id'], 'path' => $source['path'], 'reason' => $preview->skipReason];
                 $presetSkip = self::presetSkip($preview);
                 if ($presetSkip !== null) {
@@ -236,13 +237,13 @@ final class TrackEditLaunchPlanner
             }
             $look = $repeats ? $this->repeatGuard->look($presetKey, $recipes->getValue(), $snapshot->getValue(), $preview, time()) : TrackEditRepeatLook::Settles;
             if ($look === TrackEditRepeatLook::Left) {
-                $this->logger->info(sprintf('Skipped file %s: its presets left its tracks as they are and would change them again at every run.', $source['path']), LogCategory::forClass(self::class));
+                $this->logger->info(sprintf('Skipped file %s: its presets left its tracks as they are and would change them again at every run.', LogText::path($source['path'])), LogCategory::forClass(self::class));
                 $entries[] = $this->entryToArray($preview->toEntry()) + ['unsettled_presets' => $presetNames];
                 continue;
             }
             foreach ($preview->notes as $note) {
                 if ($note->code === TrackCompilationNoteCode::OriginalLanguageUnknown && $note->kind !== null) {
-                    $this->logger->info(sprintf('%s: %s', $source['path'], $note->message), LogCategory::forClass(self::class));
+                    $this->logger->info(sprintf('%s: %s', LogText::path($source['path']), $note->message), LogCategory::forClass(self::class));
                     $left[] = ['media_file_id' => $source['media_file_id'], 'path' => $source['path'], 'reason' => $note->message];
                 }
             }
@@ -469,7 +470,7 @@ final class TrackEditLaunchPlanner
     {
         if (!is_file($path) || !is_readable($path)) {
             return Result::fileNotFoundFailure(
-                sprintf('File is not accessible: %s', $path),
+                sprintf('File is not accessible: %s', LogText::path($path)),
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }

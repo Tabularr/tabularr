@@ -8,6 +8,7 @@ use App\Config\Model\PathMapper;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -73,7 +74,7 @@ final class WatchHistorySaver
         $history = $this->histories->forType($connection->type);
         $baseUrl = $this->connections->buildConnectionBaseUrl($connection);
         if ($history === null || $baseUrl === '' || !$connection->hasUsableApiKey()) {
-            return Result::invalidArgumentFailure($connection->name . ' cannot be asked for watch history.')->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(LogText::name($connection->name) . ' cannot be asked for watch history.')->withCategory(LogCategory::forClass(self::class));
         }
 
         return $history->serverId($connection, $baseUrl)->log($this->resultHandler, __METHOD__);
@@ -104,7 +105,7 @@ final class WatchHistorySaver
         $history = $this->histories->forType($connection->type);
         $baseUrl = $this->connections->buildConnectionBaseUrl($connection);
         if ($history === null || $baseUrl === '' || !$connection->hasUsableApiKey()) {
-            return Result::invalidArgumentFailure($connection->name . ' cannot be asked for watch history.')->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(LogText::name($connection->name) . ' cannot be asked for watch history.')->withCategory(LogCategory::forClass(self::class));
         }
         $savedAt = time();
         $serverTime = $history->serverTime($connection, $baseUrl)->log($this->resultHandler, __METHOD__);
@@ -142,7 +143,7 @@ final class WatchHistorySaver
             if ($stop !== null && $stop()) {
                 $writer->discard();
 
-                return Result::runtimeFailure('The save of ' . $connection->name . ' was stopped, so nothing was saved.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+                return Result::runtimeFailure('The save of ' . LogText::name($connection->name) . ' was stopped, so nothing was saved.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
             }
             // The series of the next accounts are read together, a few accounts at a time.
             if ($seriesIds !== [] && $done % self::ACCOUNTS_PER_READ === 0) {
@@ -169,12 +170,12 @@ final class WatchHistorySaver
         if ($failed !== null) {
             $writer->discard();
 
-            return Result::dependencyFailure(sprintf('%s on %s could not be read. %s %s', $failed->name, $connection->name, $failed->reason, $failed->everyone ? self::WHAT_TO_DO_FOR_ALL : self::WHAT_TO_DO))->withCategory(LogCategory::forClass(self::class));
+            return Result::dependencyFailure(sprintf('%s on %s could not be read. %s %s', LogText::name($failed->name), LogText::name($connection->name), $failed->reason, $failed->everyone ? self::WHAT_TO_DO_FOR_ALL : self::WHAT_TO_DO))->withCategory(LogCategory::forClass(self::class));
         }
         if ($held === []) {
             $writer->discard();
 
-            return Result::dependencyFailure('No account of ' . $connection->name . ' could be read, so nothing was saved.')->withCategory(LogCategory::forClass(self::class));
+            return Result::dependencyFailure('No account of ' . LogText::name($connection->name) . ' could be read, so nothing was saved.')->withCategory(LogCategory::forClass(self::class));
         }
 
         $digests = array_map(self::joined(...), $digests) + array_fill_keys($seriesIds, self::joined([]));
@@ -249,7 +250,7 @@ final class WatchHistorySaver
                 $items[] = $item;
             });
             if ($read->isFailure()) {
-                return Result::dependencyFailure($library->name . ' could not be read. ' . ReaderMessage::of($read))->withCategory(LogCategory::forClass(self::class))->withCause($read);
+                return Result::dependencyFailure(LogText::name($library->name) . ' could not be read. ' . ReaderMessage::of($read))->withCategory(LogCategory::forClass(self::class))->withCause($read);
             }
         }
         $ids = array_map(static fn(WatchLibrary $library): string => $library->id, $libraries->getValue());

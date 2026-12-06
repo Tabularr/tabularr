@@ -9,6 +9,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Files\TrashDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -188,7 +189,7 @@ final class SelectionTrashController
             'The Delete dialog queued %s with %s%s.',
             CountFormatter::withNoun(count($titles['titles']), 'title', 'titles'),
             CountFormatter::withNoun(count($titles['fileIds']), 'file', 'files'),
-            $remove ? ', removing them from ' . $titles['removal']['label'] : '',
+            $remove ? ', removing them from ' . LogText::name($titles['removal']['label']) : '',
         ), LogCategory::forClass(self::class));
 
         return $this->success('titles', 'all', $selection, array_column($titles['titles'], 'path'), count($titles['fileIds']), self::jobId($launch->getValue()), count($titles['titles']));

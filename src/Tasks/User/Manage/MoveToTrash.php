@@ -7,6 +7,7 @@ namespace App\Tasks\User\Manage;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
@@ -199,7 +200,7 @@ class MoveToTrash extends AbstractBatchProcessor
     public function processItem(TaskRunFile $taskRunFile): Result
     {
         $realPath = $taskRunFile->getRealPath();
-        $this->logger->debug('processItem: ' . $realPath, LogCategory::forClass(self::class));
+        $this->logger->debug('processItem: ' . LogText::path($realPath), LogCategory::forClass(self::class));
 
         $refusal = $this->refusals[spl_object_id($taskRunFile)] ?? null;
         if ($refusal !== null) {

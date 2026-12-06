@@ -11,6 +11,7 @@ use App\Core\Events\EventRecorder;
 use App\Core\Events\EventType;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Net\AddressRedactor;
 use App\Core\Utils\ResultHandler;
@@ -191,7 +192,7 @@ class AuthController implements ExpiredSignInPage
         $this->userRepository->touchLastLogin($user->id)->log($this->resultHandler, __METHOD__);
         $this->loginRateLimiter->recordSuccess($clientIp, $username, $browserId);
         $this->knownBrowser->issue($browserId, $this->plainHttpVisitor->requestIsEncrypted(), $policy->method);
-        $this->logger->info(sprintf('Sign-in succeeded for "%s" from %s.', $username, $clientIp), LogCategory::forClass(self::class));
+        $this->logger->info(sprintf('Sign-in succeeded for "%s" from %s.', LogText::name($username), $clientIp), LogCategory::forClass(self::class));
         $this->eventRecorder->record(
             EventType::LoginSucceeded,
             sprintf('Signed in from %s.', $clientIp !== '' ? $clientIp : 'an unknown address'),
@@ -288,7 +289,7 @@ class AuthController implements ExpiredSignInPage
         $this->logger->warning(sprintf(
             AddressRedactor::FAILED_SIGN_IN_FROM . '%s for %s.',
             $clientIp !== '' ? $clientIp : 'an unknown address',
-            $user === null ? 'an unknown username' : '"' . $user->username . '"',
+            $user === null ? 'an unknown username' : '"' . LogText::name($user->username) . '"',
         ), LogCategory::forClass(self::class));
         // No username in the sentence: the page is readable by whoever is signed in,
         // and a mistyped password is often a real one for another account.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Cleaning;
 
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use Throwable;
 
@@ -38,22 +39,22 @@ final readonly class SubtitleRegexProfile
     public static function fromFile(string $path): Result
     {
         if (!is_file($path)) {
-            return Result::fileNotFoundFailure('No regex profile at ' . $path . '.');
+            return Result::fileNotFoundFailure('No regex profile at ' . LogText::path($path) . '.');
         }
 
         try {
             $sections = require $path;
         } catch (Throwable $error) {
-            return Result::parsingFailure('The regex profile ' . $path . ' does not parse: ' . $error->getMessage());
+            return Result::parsingFailure('The regex profile ' . LogText::path($path) . ' does not parse: ' . $error->getMessage());
         }
 
         if (!is_array($sections)) {
-            return Result::parsingFailure('The regex profile ' . $path . ' returns no sections.');
+            return Result::parsingFailure('The regex profile ' . LogText::path($path) . ' returns no sections.');
         }
         $checked = [];
         foreach ($sections as $section => $patterns) {
             if (!is_string($section) || !is_array($patterns)) {
-                return Result::parsingFailure('The regex profile ' . $path . ' holds an entry that is not a named section.');
+                return Result::parsingFailure('The regex profile ' . LogText::path($path) . ' holds an entry that is not a named section.');
             }
             foreach ($patterns as $key => $pattern) {
                 if (!is_string($key) || !is_string($pattern)) {

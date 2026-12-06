@@ -12,6 +12,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -429,7 +430,7 @@ final class TitleTagPushDrainer
                     '%s tag %s “%s” is already linked to %s here, so %s was not sent to it. Unlink one of the two links in the tag editor.',
                     RowCast::string($mapping['connection_name'] ?? null),
                     $tag->key,
-                    $tag->label,
+                    LogText::name($tag->label),
                     RowCast::string($holder->getValue()['label'] ?? null),
                     RowCast::string($mapping['tag_label'] ?? null),
                 ));

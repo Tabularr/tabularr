@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\ResultHandler;
 use App\MetadataProvider\Calibration\CalibrationOutcome;
 use App\MetadataProvider\Calibration\CalibrationRunRepository;
@@ -113,7 +114,7 @@ final class MatcherCalibrationController
     /** The router's own 404, because the page does not exist without development_mode. */
     private function missing(Request $request): Response
     {
-        $this->logger->notice('Developer surface requested while development_mode is off path=' . $request->getPath(), LogCategory::forClass(self::class));
+        $this->logger->notice('Developer surface requested while development_mode is off path=' . LogText::path($request->getPath()), LogCategory::forClass(self::class));
         if ($request->wantsJson()) {
             return Response::json(['ok' => false, 'error' => 'Route not found'], 404);
         }

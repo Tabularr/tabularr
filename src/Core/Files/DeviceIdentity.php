@@ -6,6 +6,7 @@ namespace App\Core\Files;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\PathNormalizer;
@@ -221,7 +222,7 @@ class DeviceIdentity
 
         $this->logger->debug(sprintf(
             'Hard-link device probe %s → %s: %s.',
-            $sourcePath,
+            LogText::path($sourcePath),
             $destinationDirectory,
             $linked ? 'same device' : 'different device (or links unsupported)',
         ), LogCategory::forClass(self::class));

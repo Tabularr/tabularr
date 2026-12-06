@@ -10,6 +10,7 @@ use App\Core\Files\DiskOps;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathGuard;
 use App\Core\Utils\ResultHandler;
@@ -131,7 +132,7 @@ class ChangedFolderScan
         $this->logger->verbose(sprintf(
             'Auto-scan queued (deferred) for %s folder(s) with missing or stale files: %s',
             CountFormatter::format(count($folders)),
-            implode(', ', $folders),
+            implode(', ', array_map(LogText::path(...), $folders)),
         ), LogCategory::forClass(self::class));
     }
 

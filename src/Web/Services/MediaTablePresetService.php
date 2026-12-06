@@ -9,6 +9,7 @@ use App\Core\Http\RequestJson;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -109,7 +110,7 @@ class MediaTablePresetService
 
         /** @var array<mixed> $saved */
         $saved = $saveResult->getValue();
-        return Result::successWithArray($saved, 'Saved column preset "' . $name . '".', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($saved, 'Saved column preset "' . LogText::name($name) . '".', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** @return Result<array<mixed>> */

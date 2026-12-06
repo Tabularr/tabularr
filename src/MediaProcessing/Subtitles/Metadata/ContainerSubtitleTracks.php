@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Subtitles\Metadata;
 
 use App\Core\Files\FreshFileStat;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -43,7 +44,7 @@ class ContainerSubtitleTracks
         $record = $mediaInfo->getValue();
         $general = $record->general;
         if ($general === null || !FreshFileStat::matches($path, $general->sourceSize, $general->sourceMtime)) {
-            return Result::invalidMetadataFailure('The stored media information is older than the file: ' . $path, LogLevel::Info)
+            return Result::invalidMetadataFailure('The stored media information is older than the file: ' . LogText::path($path), LogLevel::Info)
                 ->withFailureReason(ContainerTrackFailure::StaleMediaInfo)
                 ->withCategory(LogCategory::forClass(self::class));
         }

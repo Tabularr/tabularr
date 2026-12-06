@@ -14,6 +14,7 @@ use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
@@ -978,7 +979,7 @@ class MediaTableService
             'visible_column_configs' => $visibleColumnConfigs,
             'style_evaluator'        => $styleEvaluator ?? $this->styleEvaluatorFactory->create([]),
             'truncated'              => $truncated,
-        ], 'All descendants fetched for ' . $folderPath, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        ], 'All descendants fetched for ' . LogText::path($folderPath), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -1043,7 +1044,7 @@ class MediaTableService
             'visible_column_configs' => $visibleColumnConfigs,
             'style_evaluator'        => $styleEvaluator ?? $this->styleEvaluatorFactory->create([]),
             'truncated'              => $truncated,
-        ], 'Direct children fetched for ' . $folderPath, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        ], 'Direct children fetched for ' . LogText::path($folderPath), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -1094,7 +1095,7 @@ class MediaTableService
         }
         $total = (int) ($rowsResult->getValue()['total_rows'] ?? 0);
 
-        return Result::successWithInt(min(max(0, $total), self::DESCENDANTS_CAP), 'Direct children counted for ' . $folderPath, LogLevel::Debug)
+        return Result::successWithInt(min(max(0, $total), self::DESCENDANTS_CAP), 'Direct children counted for ' . LogText::path($folderPath), LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

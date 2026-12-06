@@ -8,6 +8,7 @@ use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
 use App\Connections\Plex\Clients\PlexApiClient;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -82,7 +83,7 @@ final class PlexRemoteTagGateway implements RemoteTagGateway
         $token = $target->credential;
         if ($baseUrl === '' || $token === '') {
             return Result::commandFailure(
-                'No usable address or token for ' . $target->name . '.',
+                'No usable address or token for ' . LogText::name($target->name) . '.',
             )->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -169,7 +170,7 @@ final class PlexRemoteTagGateway implements RemoteTagGateway
         $token = $target->credential;
         if ($baseUrl === '' || $token === '') {
             return Result::commandFailure(
-                'No usable address or token for ' . $target->name . '.',
+                'No usable address or token for ' . LogText::name($target->name) . '.',
             )->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -185,7 +186,7 @@ final class PlexRemoteTagGateway implements RemoteTagGateway
 
         return Result::successWithObject(
             new RemoteTagSnapshot($catalog, [], false),
-            sprintf('%s Plex label(s) read from %s.', CountFormatter::format(count($catalog)), $target->name),
+            sprintf('%s Plex label(s) read from %s.', CountFormatter::format(count($catalog)), LogText::name($target->name)),
             LogLevel::Debug,
         );
     }

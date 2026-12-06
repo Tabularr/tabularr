@@ -11,6 +11,7 @@ use App\Core\Database\Migration\UpdateBackup;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use Override;
@@ -63,8 +64,8 @@ final readonly class PreUpdateBackup implements UpdateBackup
         // finished, by PreUpdateBackupCompression, so Tabularr is not held back while it is.
         $made = $this->runLock->whileRunning(fn(): WaitingCopyOutcome => $this->copies->make($db, $dbPath, $stem, intoTheFolder: true, compressLater: true));
         if ($made->path !== '') {
-            $this->logger->info('Backed up the database before the update to ' . $made->path
-                . (dirname($made->path) === $made->backupFolder ? '.' : '. Tabularr moves it to ' . $made->backupFolder . ' once the update finishes.'), LogCategory::forClass(self::class));
+            $this->logger->info('Backed up the database before the update to ' . LogText::path($made->path)
+                . (LogText::path(dirname($made->path)) === $made->backupFolder ? '.' : '. Tabularr moves it to ' . LogText::path($made->backupFolder) . ' once the update finishes.'), LogCategory::forClass(self::class));
 
             return Result::successWithString($made->path, 'Backed up the database before the update.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));

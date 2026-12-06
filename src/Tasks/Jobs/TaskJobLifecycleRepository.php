@@ -1495,7 +1495,7 @@ class TaskJobLifecycleRepository implements JobCancelRequests
             $this->logger->error(sprintf(
                 'Database is read-only. Check file permissions. '
                 . 'DB path: %s, operation: %s, SQLite error: (%d) %s',
-                $dbPath,
+                LogText::path($dbPath),
                 $operation,
                 $errorCode,
                 $rawMessage,
@@ -1504,7 +1504,7 @@ class TaskJobLifecycleRepository implements JobCancelRequests
             $this->logger->error(sprintf(
                 'Database error during "%s" on %s: (%d) %s',
                 $operation,
-                $dbPath,
+                LogText::path($dbPath),
                 $errorCode,
                 $rawMessage,
             ), LogCategory::forClass(self::class));

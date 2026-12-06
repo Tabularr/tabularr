@@ -10,6 +10,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
@@ -102,7 +103,7 @@ final class V207LockedStylePreset implements MigrationStep
             if ($saved->isFailure()) {
                 return $saved->getMessage();
             }
-            $logger->info('The locked style preset "' . $name . '" holds styles, so it is now the hidden preset "' . $free . '".', $category);
+            $logger->info('The locked style preset "' . LogText::name($name) . '" holds styles, so it is now the hidden preset "' . $free . '".', $category);
         }
 
         foreach ($removed as $id) {

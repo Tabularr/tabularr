@@ -9,6 +9,7 @@ use App\Core\Files\OutputTempPathProvider;
 use App\Core\Files\ProducedFile;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
@@ -827,7 +828,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
         }
 
         if (!is_array($jsonData) || !isset($jsonData['media']) || !is_array($jsonData['media'])) {
-            return Result::invalidMetadataFailure('MediaInfo output missing media section for remux planning: ' . $filePath);
+            return Result::invalidMetadataFailure('MediaInfo output missing media section for remux planning: ' . LogText::path($filePath));
         }
 
         return Result::successWithArray($jsonData);

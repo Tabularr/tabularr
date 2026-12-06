@@ -7,6 +7,7 @@ namespace App\Web\Controllers;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Cues\CueListLoader;
@@ -156,7 +157,7 @@ final class SubtitlePreviewController
             return ApiResponder::error('The subtitle file is larger than 16 MB, which the player does not read.', 413, 'too_large');
         }
         if ($text === false) {
-            $this->logger->error('sourceFile cannot read ' . $file->path, LogCategory::forClass(self::class));
+            $this->logger->error('sourceFile cannot read ' . LogText::path($file->path), LogCategory::forClass(self::class));
 
             return ApiResponder::error('The subtitle file cannot be read', 500, 'server_error');
         }

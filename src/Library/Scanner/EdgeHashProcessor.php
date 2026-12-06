@@ -7,6 +7,7 @@ namespace App\Library\Scanner;
 use App\Core\Files\EdgeHash;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -44,7 +45,7 @@ class EdgeHashProcessor
      */
     public function calculate(string $filePath): Result
     {
-        $this->logger->debug('Calculating edge hash for: ' . $filePath, LogCategory::forClass(self::class));
+        $this->logger->debug('Calculating edge hash for: ' . LogText::path($filePath), LogCategory::forClass(self::class));
 
         error_clear_last();
 
@@ -52,7 +53,7 @@ class EdgeHashProcessor
         $handle = @fopen($phpPath, 'rb');
         if ($handle === false) {
             return Result::fileSystemFailure(
-                'Failed to open file for edge hash: ' . $filePath . $this->lastErrorSuffix(),
+                'Failed to open file for edge hash: ' . LogText::path($filePath) . $this->lastErrorSuffix(),
                 LogLevel::Warning,
             );
         }
@@ -63,7 +64,7 @@ class EdgeHashProcessor
         if ($size === false) {
             fclose($handle);
             return Result::fileSystemFailure(
-                'Failed to get file size for edge hash: ' . $filePath . $this->lastErrorSuffix(),
+                'Failed to get file size for edge hash: ' . LogText::path($filePath) . $this->lastErrorSuffix(),
                 LogLevel::Warning,
             );
         }
@@ -103,7 +104,7 @@ class EdgeHashProcessor
         fclose($handle);
 
         $hash = EdgeHash::of($first, $last);
-        $this->logger->debug('Edge hash computed (' . strlen($hash) . ' bytes) for: ' . basename($filePath), LogCategory::forClass(self::class));
+        $this->logger->debug('Edge hash computed (' . strlen($hash) . ' bytes) for: ' . LogText::name(basename($filePath)), LogCategory::forClass(self::class));
 
         return Result::successWithString($hash, 'Hash computed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
@@ -151,7 +152,7 @@ class EdgeHashProcessor
 
         if ($data === null) {
             return Result::runtimeFailure(
-                'Failed to read the ' . $label . ' chunk for edge hash: ' . $filePath . $suffix,
+                'Failed to read the ' . LogText::name($label) . ' chunk for edge hash: ' . LogText::path($filePath) . $suffix,
                 LogLevel::Warning,
             );
         }
@@ -161,8 +162,8 @@ class EdgeHashProcessor
                 'Read %s of %s bytes for the %s chunk for edge hash: %s%s',
                 CountFormatter::format(strlen($data)),
                 CountFormatter::format($expected),
-                $label,
-                $filePath,
+                LogText::name($label),
+                LogText::path($filePath),
                 $suffix,
             ),
             LogLevel::Warning,

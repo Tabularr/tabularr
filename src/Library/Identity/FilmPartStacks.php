@@ -7,6 +7,7 @@ namespace App\Library\Identity;
 use App\Config\Model\MediaKind;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Extensions\FileTypeService;
@@ -59,7 +60,7 @@ class FilmPartStacks
         }
         $files = $this->mediaIdentityRepository->findLiveTitleFiles($titleId);
         if ($files->isFailure()) {
-            $this->logger->warning('Read no part stack for ' . $path . ': ' . $files->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->warning('Read no part stack for ' . LogText::path($path) . ': ' . $files->getMessage(), LogCategory::forClass(self::class));
             return 1;
         }
         $rows = array_values(array_filter(
@@ -74,7 +75,7 @@ class FilmPartStacks
         }
         $renumbered = $this->renumberTitle($titleId, $rows, $titlePath, $path, $now);
         if ($renumbered->isFailure()) {
-            $this->logger->warning('Renumbered no part beside ' . $path . ': ' . $renumbered->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->warning('Renumbered no part beside ' . LogText::path($path) . ': ' . $renumbered->getMessage(), LogCategory::forClass(self::class));
         }
         $this->nameAfterItsParts($titleId, $titlePath, dirname($path), [...$siblings, $basename], $now);
 
@@ -108,7 +109,7 @@ class FilmPartStacks
         if ($renamed->isFailure()) {
             $this->logger->warning('Named title ' . $titleId . ' after no film in parts: ' . $renamed->getMessage(), LogCategory::forClass(self::class));
         } elseif ($renamed->getValue() > 0) {
-            $this->logger->verbose('Named title ' . $titleId . ' "' . $joined->getTitle() . '", the name its parts share.', LogCategory::forClass(self::class));
+            $this->logger->verbose('Named title ' . $titleId . ' "' . LogText::name($joined->getTitle()) . '", the name its parts share.', LogCategory::forClass(self::class));
         }
     }
 

@@ -6,6 +6,7 @@ namespace App\Tasks\Staging;
 
 use App\Core\Files\FileStamp;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -144,7 +145,7 @@ class StagedInstallPreparer
             }
             $trash = $this->trashPaths->getTrashFile($path, TrashFolder::ofTheRun())->log($this->resultHandler, __METHOD__);
             if ($trash->isFailure()) {
-                return Result::fileSystemFailure('Could not choose the trash path of ' . basename($path))->withCause($trash);
+                return Result::fileSystemFailure('Could not choose the trash path of ' . LogText::name(basename($path)))->withCause($trash);
             }
             // As it is when it moves, so one written again before then refuses nothing.
             $files[] = new StagedFile($path, $trash->getValue(), StagedFileRole::Archive, OutputKind::TrashConsumed);
@@ -177,7 +178,7 @@ class StagedInstallPreparer
             $hint = $file->role === StagedFileRole::ReplacedPart && $joined !== null ? self::partOneHint($file->tempPath, $joined->finalPath) : null;
             $trash = $this->trashPaths->getTrashFile($file->tempPath, TrashFolder::ofTheRun(), $hint)->log($this->resultHandler, __METHOD__);
             if ($trash->isFailure()) {
-                return Result::fileSystemFailure('Could not choose a new trash path for ' . basename($file->tempPath))->withCause($trash)
+                return Result::fileSystemFailure('Could not choose a new trash path for ' . LogText::name(basename($file->tempPath)))->withCause($trash)
                     ->withCategory(LogCategory::forClass(self::class));
             }
             $files[$index] = $file->withFinalPath($trash->getValue());

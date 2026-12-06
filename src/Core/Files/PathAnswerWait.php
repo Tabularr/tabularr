@@ -6,6 +6,7 @@ namespace App\Core\Files;
 
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\DurationWords;
 use App\Core\Utils\ListWords;
@@ -184,7 +185,7 @@ final class PathAnswerWait
                 $announced[$path] = true;
                 $this->logger->notice(sprintf(
                     'Waiting for %s to answer. It has been silent for %s, and the %s goes on when it answers.%s',
-                    $path,
+                    LogText::path($path),
                     DurationWords::format((int) $silentSeconds),
                     $work,
                     self::promptSuffix($path),

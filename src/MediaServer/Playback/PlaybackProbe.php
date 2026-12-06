@@ -12,6 +12,7 @@ use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\RemotePathRefresh;
 use App\Connections\Registry\RemotePathSnapshot;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\MonotonicClock;
 use App\Library\FileUse\FileUseCause;
 use App\Library\FileUse\FileUseProbe;
@@ -80,7 +81,7 @@ abstract class PlaybackProbe implements FileUseProbe
                 );
                 if ($refresh === RemotePathRefresh::OutageStarted) {
                     $this->logger->verbose(
-                        $connection->name . ' did not say what is playing, so the file-use check treats it as playing nothing until it answers.',
+                        LogText::name($connection->name) . ' did not say what is playing, so the file-use check treats it as playing nothing until it answers.',
                     );
                 }
 

@@ -10,6 +10,7 @@ use App\Core\Files\TransferOptions;
 use App\Core\Logging\ConsoleLabel;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
@@ -189,7 +190,7 @@ class SubtitlesWorkflow
                         ->log($this->resultHandler, __METHOD__);
                     if ($backup->isFailure()) {
                         return Result::fileSystemFailure(
-                            'Filesystem error copying backup file to ' . $originalTrashFile . ': ' . $backup->getMessage(),
+                            'Filesystem error copying backup file to ' . LogText::path($originalTrashFile) . ': ' . $backup->getMessage(),
                         );
                     }
                     $this->pushTrashFile($taskRunFile, 'extracted_subtitle', $originalTrashFile, $track->getId(), $track);
@@ -223,10 +224,10 @@ class SubtitlesWorkflow
                     $kept = $this->fileTransfer
                         ->copy($track->getSubtitleFile()->getRealPath(), $convertedTrashFile, TransferOptions::labeled('trash-converted-subtitle'))
                         ->log($this->resultHandler, __METHOD__);
-                    $this->logger->verbose('"' . $originalTrashFile . '"', ConsoleLabel::ORIGINAL_COPY);
+                    $this->logger->verbose('"' . LogText::path($originalTrashFile) . '"', ConsoleLabel::ORIGINAL_COPY);
                     if ($kept->isSuccess()) {
                         $this->pushTrashFile($taskRunFile, 'converted_subtitle', $convertedTrashFile, $track->getId(), $track);
-                        $this->logger->verbose('"' . $convertedTrashFile . '"', ConsoleLabel::CONVERTED_COPY);
+                        $this->logger->verbose('"' . LogText::path($convertedTrashFile) . '"', ConsoleLabel::CONVERTED_COPY);
                     }
                 }
                 $this->logger->echo('');
@@ -512,7 +513,7 @@ class SubtitlesWorkflow
             }
 
             if (!$dryRun && @file_put_contents(WindowsLongPath::forPhp($path), $fixResult->getValue()) === false) {
-                return Result::fileSystemFailure("Could not write the fixed track\n" . $path)->withCategory(LogCategory::forClass(self::class));
+                return Result::fileSystemFailure("Could not write the fixed track\n" . LogText::path($path))->withCategory(LogCategory::forClass(self::class));
             }
             $fixed[] = $summary;
             $changedTracks[] = $track;
@@ -623,7 +624,7 @@ class SubtitlesWorkflow
         // pass are mkvmerge's.
         if (strtolower($taskRunFile->getExtension()) !== 'mkv') {
             return Result::invalidArgumentFailure(
-                'Subtitle trimming rewrites MKV files only: ' . $taskRunFile->getRealPath(),
+                'Subtitle trimming rewrites MKV files only: ' . LogText::path($taskRunFile->getRealPath()),
                 LogLevel::Error,
             )->withCategory(LogCategory::forClass(self::class));
         }
@@ -786,7 +787,7 @@ class SubtitlesWorkflow
                     ->log($this->resultHandler, __METHOD__);
             if ($backup->isFailure()) {
                 return Result::fileSystemFailure(
-                    'Filesystem error copying backup file to ' . $originalTrashFile . ': ' . $backup->getMessage(),
+                    'Filesystem error copying backup file to ' . LogText::path($originalTrashFile) . ': ' . $backup->getMessage(),
                 );
             }
             $backupTaken = true;
@@ -794,7 +795,7 @@ class SubtitlesWorkflow
             return Result::success();
         };
 
-        $this->logger->verbose('Cleaning subtitles... ' . $subtitleFile->getBaseName());
+        $this->logger->verbose('Cleaning subtitles... ' . LogText::name($subtitleFile->getBaseName()));
 
         $modified = false;
 
@@ -853,7 +854,7 @@ class SubtitlesWorkflow
             || count($subtitleFile->getCleanerData()->getTrimmedLines()) > 0
             || count($subtitleFile->getCleanerData()->getWarnLines()) > 0
             || count($subtitleFile->getCleanerData()->getAlwaysWarnLines()) > 0) {
-            $this->logger->verbose('"' . $originalTrashFile . '"', ConsoleLabel::ORIGINAL_COPY);
+            $this->logger->verbose('"' . LogText::path($originalTrashFile) . '"', ConsoleLabel::ORIGINAL_COPY);
         }
 
         return Result::success();
@@ -973,7 +974,7 @@ Track %s",
     {
         if (!$this->trackRewriter->supports($taskRunFile->getExtension())) {
             return Result::invalidArgumentFailure(
-                'Subtitle tracks can be rewritten only inside MKV, MP4, M4V, and MOV files: ' . $taskRunFile->getRealPath(),
+                'Subtitle tracks can be rewritten only inside MKV, MP4, M4V, and MOV files: ' . LogText::path($taskRunFile->getRealPath()),
                 LogLevel::Error,
             )->withCategory(LogCategory::forClass(self::class));
         }

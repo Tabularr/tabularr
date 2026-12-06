@@ -41,16 +41,16 @@ final class LogTailReader
     {
         clearstatcache(true, $path);
         if (!is_file($path)) {
-            return Result::fileNotFoundFailure('Log file not found: ' . $path, LogLevel::Notice);
+            return Result::fileNotFoundFailure('Log file not found: ' . LogText::path($path), LogLevel::Notice);
         }
         $fp = @fopen($path, 'rb');
         if ($fp === false) {
-            return Result::fileSystemFailure('Could not open log file: ' . $path, LogLevel::Warning);
+            return Result::fileSystemFailure('Could not open log file: ' . LogText::path($path), LogLevel::Warning);
         }
         $stat = fstat($fp);
         if ($stat === false) {
             fclose($fp);
-            return Result::fileSystemFailure('Could not stat log file: ' . $path, LogLevel::Warning);
+            return Result::fileSystemFailure('Could not stat log file: ' . LogText::path($path), LogLevel::Warning);
         }
         $size = $stat['size'];
         $identity = $stat['ino'] !== 0 ? $stat['dev'] . ':' . $stat['ino'] : '';
@@ -68,7 +68,7 @@ final class LogTailReader
             $readRaw = fread($fp, $toRead);
             if ($readRaw === false) {
                 fclose($fp);
-                return Result::fileSystemFailure('Could not read log file: ' . $path, LogLevel::Warning);
+                return Result::fileSystemFailure('Could not read log file: ' . LogText::path($path), LogLevel::Warning);
             }
             $data = $readRaw;
         }

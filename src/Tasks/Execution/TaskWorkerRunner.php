@@ -8,6 +8,7 @@ use App\Core\Database\MainDatabase;
 use App\Core\Events\EventFlusher;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Process\PhpCliCommand;
 use App\Core\Utils\Cast;
@@ -69,7 +70,7 @@ final class TaskWorkerRunner
         $this->logger->verbose(sprintf(
             'Starting worker for job #%d using db=%s sapi=%s php=%s pid=%d.',
             $jobId,
-            $this->mainDatabase->getDatabasePath(),
+            LogText::path($this->mainDatabase->getDatabasePath()),
             PHP_SAPI,
             PhpCliCommand::hostBinary(),
             function_exists('getmypid') ? (int) getmypid() : 0,

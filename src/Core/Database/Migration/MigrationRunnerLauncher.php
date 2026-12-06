@@ -8,6 +8,7 @@ use App\Config\AppDataRoot;
 use App\Core\Logging\ConsoleOutput;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
@@ -75,7 +76,7 @@ class MigrationRunnerLauncher
 
         $scriptPath = dirname(__DIR__, 4) . '/bin/migrate.php';
         if (!is_file($scriptPath)) {
-            return Result::fileNotFoundFailure('Runner script not found: ' . $scriptPath)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileNotFoundFailure('Runner script not found: ' . LogText::path($scriptPath))->withCategory(LogCategory::forClass(self::class));
         }
 
         // Resolved from this checkout, by the dirname of this file, never from a configured
@@ -89,7 +90,7 @@ class MigrationRunnerLauncher
 
         $runtimeDir = AppDataRoot::runtimeDir();
         if (!is_dir($runtimeDir) && !@mkdir($runtimeDir, 0o775, true) && !is_dir($runtimeDir)) {
-            return Result::fileSystemFailure('Cannot create runtime directory: ' . $runtimeDir)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Cannot create runtime directory: ' . LogText::path($runtimeDir))->withCategory(LogCategory::forClass(self::class));
         }
         $logFile = $runtimeDir . DIRECTORY_SEPARATOR . 'migrate.log';
 

@@ -7,6 +7,7 @@ namespace App\Tasks\User\Find;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
@@ -260,7 +261,7 @@ class FindAbnormalEpisodeDuration extends AbstractBatchProcessor
         if ($failure instanceof Result && $failure->isFailure()) {
             return Result::dependencyFailure('Could not read the MediaInfo')->withCause($failure);
         }
-        $this->logger->debug('processItem: ' . $taskRunFile->getRealPath(), LogCategory::forClass(self::class));
+        $this->logger->debug('processItem: ' . LogText::path($taskRunFile->getRealPath()), LogCategory::forClass(self::class));
         $thresholdDuration = Cast::toFloat(
             $this->taskRunOptions->get('deviation_ratio', self::DEFAULT_DEVIATION_RATIO),
             self::DEFAULT_DEVIATION_RATIO,

@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Subtitles;
 use App\Config\SettingsRegistry;
 use App\Core\Files\PhpErrorMessage;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -115,7 +116,7 @@ final class SubtitleBytes
     {
         $reason = $reason === '' ? PhpErrorMessage::last('the system gave no reason') : $reason;
 
-        return Result::fileSystemFailure("The subtitle could not be read\n" . $path . ': ' . $reason)
+        return Result::fileSystemFailure("The subtitle could not be read\n" . LogText::path($path) . ': ' . $reason)
             ->withCategory(LogCategory::forClass(self::class));
     }
 }

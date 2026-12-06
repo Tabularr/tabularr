@@ -11,6 +11,7 @@ use App\Core\Files\TransferOptions;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -89,7 +90,7 @@ class StagedOutputReturner
             if ($source === null || $temp->isFailure()) {
                 $this->putBack($moved);
 
-                return Result::fileSystemFailure('Could not prepare a temp file for ' . basename($file->finalPath) . '.')
+                return Result::fileSystemFailure('Could not prepare a temp file for ' . LogText::name(basename($file->finalPath)) . '.')
                     ->withCategory(LogCategory::forClass(self::class));
             }
             $move = $this->fileTransfer->move($source, $temp->getValue(), new TransferOptions(preserveMtime: true, label: 'staged-return'))
@@ -98,7 +99,7 @@ class StagedOutputReturner
                 $this->outputTemps->release($temp->getValue());
                 $this->putBack($moved);
 
-                return Result::fileSystemFailure('Could not move ' . basename($file->finalPath) . ' out of the trash: ' . ReaderMessage::of($move))->withCause($move)
+                return Result::fileSystemFailure('Could not move ' . LogText::name(basename($file->finalPath)) . ' out of the trash: ' . ReaderMessage::of($move))->withCause($move)
                     ->withCategory(LogCategory::forClass(self::class));
             }
             $moved[$temp->getValue()] = $source;
@@ -146,7 +147,7 @@ class StagedOutputReturner
             }
         }
         $this->notifier->changed();
-        $this->logger->info('Returned the rejected output of ' . $output->sourcePath . ' to Staged Files.', LogCategory::forClass(self::class));
+        $this->logger->info('Returned the rejected output of ' . LogText::path($output->sourcePath) . ' to Staged Files.', LogCategory::forClass(self::class));
 
         return Result::successWithString($output->sourcePath, 'Rejected output returned.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
@@ -195,7 +196,7 @@ class StagedOutputReturner
             }
             $row = $byFinalPath[PathNormalizer::onDiskKey($file->finalPath)] ?? null;
             if ($row === null || $this->locations->resolveEntry($row->trashPath) === null) {
-                return Result::logicFailure(basename($file->finalPath) . ' is no longer in the trash, and an output cannot return in part.', LogLevel::Debug);
+                return Result::logicFailure(LogText::name(basename($file->finalPath)) . ' is no longer in the trash, and an output cannot return in part.', LogLevel::Debug);
             }
             $verdict = $this->writePolicy->verdictFor($file->finalPath);
             if ($verdict->isRefused()) {

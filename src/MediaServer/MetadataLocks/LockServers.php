@@ -9,6 +9,7 @@ use App\Connections\Registry\ConnectionChange;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Cache\VersionedCache;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\MediaServer\MediaServerPause;
@@ -56,7 +57,7 @@ class LockServers
         }
         $id = $service->serverId($connection, $baseUrl);
         if ($id->isFailure()) {
-            return Result::dependencyFailure($connection->name . ' did not answer.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->withCause($id);
+            return Result::dependencyFailure(LogText::name($connection->name) . ' did not answer.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->withCause($id);
         }
         $this->open[$key] = $this->factory->create($service, $connection, $baseUrl, $connectionId, $id->getValue());
 

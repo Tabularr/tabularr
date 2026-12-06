@@ -6,6 +6,7 @@ namespace App\MediaServer\Plexmatch;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -81,7 +82,7 @@ class PlexmatchUpkeep
             return Result::success('No line names these files.', LogLevel::Debug);
         }
         if ($owner !== PlexmatchOwner::App) {
-            $this->logger->info('The .plexmatch of "' . $titlePath . '" is no longer as Tabularr wrote it, so the renamed files get no new line.', LogCategory::forClass(self::class));
+            $this->logger->info('The .plexmatch of "' . LogText::path($titlePath) . '" is no longer as Tabularr wrote it, so the renamed files get no new line.', LogCategory::forClass(self::class));
 
             return Result::success('The .plexmatch is not Tabularr\'s.', LogLevel::Debug);
         }
@@ -99,7 +100,7 @@ class PlexmatchUpkeep
             return Result::fileSystemFailure($kept->getMessage())->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::success(sprintf('Rewrote %s of the .plexmatch in "%s" for renamed files.', CountFormatter::withNoun(count($lines), 'line', 'lines'), $titlePath), LogLevel::Verbose)
+        return Result::success(sprintf('Rewrote %s of the .plexmatch in "%s" for renamed files.', CountFormatter::withNoun(count($lines), 'line', 'lines'), LogText::path($titlePath)), LogLevel::Verbose)
             ->withCategory(LogCategory::forClass(self::class));
     }
 }

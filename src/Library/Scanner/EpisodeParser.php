@@ -7,6 +7,7 @@ namespace App\Library\Scanner;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\CountFormatter;
 use App\Library\ValueObjects\EpisodeParseResult;
 
@@ -58,7 +59,7 @@ class EpisodeParser
         ?int $seasonFromFolder = null,
         bool $quiet = false,
     ): EpisodeParseResult {
-        $this->logger->debug('Parsing episode info from filename: ' . $filename, LogCategory::forClass(self::class));
+        $this->logger->debug('Parsing episode info from filename: ' . LogText::name($filename), LogCategory::forClass(self::class));
 
         $season = null;
         $episodes = [];
@@ -107,7 +108,7 @@ class EpisodeParser
         }
 
         if (empty($episodes)) {
-            $this->logger->debug('No episode pattern matched for: ' . $filename, LogCategory::forClass(self::class));
+            $this->logger->debug('No episode pattern matched for: ' . LogText::name($filename), LogCategory::forClass(self::class));
         }
 
         $episodes = array_values(array_unique($episodes));

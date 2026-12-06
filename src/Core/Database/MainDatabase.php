@@ -11,6 +11,7 @@ use App\Core\Diagnostics\SqliteMemoryReleaser;
 use App\Core\Diagnostics\SqlitePageCacheReporter;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\MonotonicClock;
@@ -102,7 +103,7 @@ class MainDatabase implements MainConnection, SqlitePageCacheReporter, SqliteMem
         $dbPath = self::pathFor($config);
         $this->dbPath = $dbPath;
 
-        $logger->debug('Opening database at: ' . $dbPath, LogCategory::forClass(self::class));
+        $logger->debug('Opening database at: ' . LogText::path($dbPath), LogCategory::forClass(self::class));
 
         // A restore parked for this start is swapped in before the connection opens. Bootstrap
         // does it, with the backup of the outgoing database, and gives this class its permit. So
@@ -164,7 +165,7 @@ class MainDatabase implements MainConnection, SqlitePageCacheReporter, SqliteMem
         // constructor.
         $this->sqliteRunnerFactory?->registerRecovery($this->db, $this, $dbPath);
 
-        $logger->verbose('Database ready: ' . basename($dbPath), LogCategory::forClass(self::class));
+        $logger->verbose('Database ready: ' . LogText::name(basename($dbPath)), LogCategory::forClass(self::class));
     }
 
     /**
@@ -352,7 +353,7 @@ class MainDatabase implements MainConnection, SqlitePageCacheReporter, SqliteMem
 
         $this->logger->notice(
             'The database file was replaced by a restore; reopening '
-            . basename($this->dbPath) . '.',
+            . LogText::name(basename($this->dbPath)) . '.',
             LogCategory::forClass(self::class),
         );
 
@@ -452,7 +453,7 @@ class MainDatabase implements MainConnection, SqlitePageCacheReporter, SqliteMem
         $this->lastWedgeRecoveryAt = $now;
 
         $this->logger->warning(
-            'Reopening ' . basename($this->dbPath) . ' in place: ' . $reason,
+            'Reopening ' . LogText::name(basename($this->dbPath)) . ' in place: ' . $reason,
             LogCategory::forClass(self::class),
         );
 

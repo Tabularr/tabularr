@@ -16,6 +16,7 @@ use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -519,7 +520,7 @@ class MediaTableRepository
             $state->view,
             $state->columnPresetId ?? 'default',
             $state->sort,
-            $state->dir,
+            LogText::path($state->dir),
             $state->scopeLibraryIds() !== [] ? implode(',', $state->scopeLibraryIds()) : 'all',
             $countDurationMs,
             $dataDurationMs,
@@ -702,7 +703,7 @@ class MediaTableRepository
             CountFormatter::format($total),
             $state->page,
             $state->sort,
-            $state->dir,
+            LogText::path($state->dir),
         ), LogCategory::forClass(self::class));
 
         /** @var Result<array{rows: list<MediaTableRow>, total_rows: int, total_files: int}> */

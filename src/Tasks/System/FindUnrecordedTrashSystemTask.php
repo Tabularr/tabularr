@@ -6,6 +6,7 @@ namespace App\Tasks\System;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -91,7 +92,7 @@ final readonly class FindUnrecordedTrashSystemTask implements ExecutableTask
                 }
                 $found++;
                 if ($choice === self::LIST) {
-                    $this->logger->info('No record names ' . $path . '.', LogCategory::forClass(self::class));
+                    $this->logger->info('No record names ' . LogText::path($path) . '.', LogCategory::forClass(self::class));
                     continue;
                 }
                 if ($choice === self::RECORD) {

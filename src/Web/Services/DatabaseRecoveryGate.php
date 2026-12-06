@@ -12,6 +12,7 @@ use App\Core\Database\DatabaseUnavailable;
 use App\Core\Logging\BootError;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -110,7 +111,7 @@ final readonly class DatabaseRecoveryGate
         // A remote client may reach this path without the network rule's say, so it learns
         // nothing about the server.
         if ($this->publicRouteRegistry->carriesItsOwnCredential($request)) {
-            $this->logger->notice('Refused ' . $path . ' while the database is unavailable.', LogCategory::forClass(self::class));
+            $this->logger->notice('Refused ' . LogText::path($path) . ' while the database is unavailable.', LogCategory::forClass(self::class));
 
             return Response::json([
                 'ok'    => false,
@@ -122,7 +123,7 @@ final readonly class DatabaseRecoveryGate
         $readsDetails = $mayReadDetails !== null && $mayReadDetails();
         if ($request->wantsJson() || $request->isHtmx() || str_starts_with($path, '/api/') || str_starts_with($path, '/ui/')) {
             // Notice, because Bootstrap already reported the cause once at error.
-            $this->logger->notice('Refused ' . $path . ' while the database is unavailable.', LogCategory::forClass(self::class));
+            $this->logger->notice('Refused ' . LogText::path($path) . ' while the database is unavailable.', LogCategory::forClass(self::class));
 
             return Response::json([
                 'ok'    => false,

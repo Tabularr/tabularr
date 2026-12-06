@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Process;
 
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\CountFormatter;
@@ -252,7 +253,7 @@ final class ProcessEnvironment
             CountFormatter::format(self::WINDOWS_ENVIRONMENT_BUFFER),
             $consequence,
             CountFormatter::format($total),
-            $largestName,
+            LogText::name($largestName),
             CountFormatter::format($largestLength),
         ))->withCategory(LogCategory::forClass(self::class));
     }

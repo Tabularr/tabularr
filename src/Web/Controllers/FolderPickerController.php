@@ -7,6 +7,7 @@ namespace App\Web\Controllers;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\PathGuard;
 use App\Library\Access\LibraryPathGuard;
 use App\Web\Config\Icon;
@@ -173,7 +174,7 @@ final class FolderPickerController
         $level = trim($request->getStringQuery('level'));
         $libraryId = $request->getIntQuery('library', 0);
 
-        $this->logger->debug('childrenPartial: path=' . $path, LogCategory::forClass(self::class));
+        $this->logger->debug('childrenPartial: path=' . LogText::path($path), LogCategory::forClass(self::class));
 
         $roots = $this->roots($scope);
         if ($roots === []) {
@@ -193,7 +194,7 @@ final class FolderPickerController
         // lies outside them. Every row the picker renders names a resolved path inside a root.
         $realPath = $this->spelledWithin($path, $roots, $scope) ? ($this->nearestThere($path, $roots, $scope) ?? false) : false;
         if ($realPath === false || !$this->guard->isWithin($realPath, $roots) || !$this->allowedDestination($realPath, $scope)) {
-            $this->logger->notice('childrenPartial: path outside roots: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->notice('childrenPartial: path outside roots: ' . LogText::path($path), LogCategory::forClass(self::class));
             return Response::html(EmptyState::line('That folder is outside the allowed paths.', Icon::ErrorAlert, error: true));
         }
 

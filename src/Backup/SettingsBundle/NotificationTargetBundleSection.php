@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Backup\SettingsBundle;
 
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
@@ -186,7 +187,7 @@ class NotificationTargetBundleSection
             $id = $written->isSuccess() ? Cast::toInt($written->getValue()) : 0;
         }
         if ($written->isFailure()) {
-            return Result::databaseFailure('Could not save notification target ' . $name . ': ' . ReaderMessage::of($written))->withFailureReason(MessageAudience::Reader)->withCause($written)->withCategory(LogCategory::forClass(self::class));
+            return Result::databaseFailure('Could not save notification target ' . LogText::name($name) . ': ' . ReaderMessage::of($written))->withFailureReason(MessageAudience::Reader)->withCause($written)->withCategory(LogCategory::forClass(self::class));
         }
         $subscribed = $this->targets->replaceSubscriptions($id, $events)->log($this->resultHandler, __METHOD__);
         if ($subscribed->isFailure()) {

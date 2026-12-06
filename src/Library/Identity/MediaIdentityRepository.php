@@ -20,6 +20,7 @@ use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
@@ -254,7 +255,7 @@ class MediaIdentityRepository
         );
         $row = $fetchResult->isSuccess() ? $fetchResult->getValue() : null;
         if ($row !== null) {
-            $this->logger->debug('Found existing media_title id=' . RowCast::string($row['id']) . ' for: ' . basename($titlePath), LogCategory::forClass(self::class));
+            $this->logger->debug('Found existing media_title id=' . RowCast::string($row['id']) . ' for: ' . LogText::name(basename($titlePath)), LogCategory::forClass(self::class));
         }
 
         return $fetchResult;
@@ -263,7 +264,7 @@ class MediaIdentityRepository
     /** @return Result<int> */
     public function createTitle(TitleMetadata $metadata, string $now): Result
     {
-        $this->logger->verbose('Creating new media_title: "' . $metadata->getTitle() . '" path=' . $metadata->getTitlePath(), LogCategory::forClass(self::class));
+        $this->logger->verbose('Creating new media_title: "' . LogText::name($metadata->getTitle()) . '" path=' . LogText::path($metadata->getTitlePath()), LogCategory::forClass(self::class));
 
         // The slug is media-manager-specific and lives on the mediamanager_titles satellite, because the
         // canonical media_titles row carries only source-neutral fields.
@@ -799,7 +800,7 @@ class MediaIdentityRepository
         // it says so in the type rather than leaving the reader to check each one.
         $savepoint = SqlIdentifier::quote($name);
         if ($this->db->exec('SAVEPOINT ' . $savepoint) === false) {
-            return Result::databaseFailure('Could not open savepoint ' . $name . ': ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+            return Result::databaseFailure('Could not open savepoint ' . LogText::name($name) . ': ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
         }
         $result = $work();
         if ($result->isFailure()) {
@@ -811,7 +812,7 @@ class MediaIdentityRepository
             $error = $this->db->lastErrorMsg();
             $this->db->exec('ROLLBACK TO ' . $savepoint);
             $this->db->exec('RELEASE ' . $savepoint);
-            return Result::databaseFailure('Could not release savepoint ' . $name . ': ' . $error)->withCategory(LogCategory::forClass(self::class));
+            return Result::databaseFailure('Could not release savepoint ' . LogText::name($name) . ': ' . $error)->withCategory(LogCategory::forClass(self::class));
         }
         return $result;
     }

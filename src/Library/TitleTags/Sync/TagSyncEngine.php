@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\TitleTags\Sync;
 
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -180,7 +181,7 @@ final class TagSyncEngine
             TagSyncApplied::of($plan, $linkIds, $added, $removed),
             sprintf(
                 'Synced tags of %s: %s created, %s linked by name, %s for review, %s skipped, %s renamed, %s deleted there%s; +%d assignment(s).',
-                $connection->name,
+                LogText::name($connection->name),
                 CountFormatter::format($counts['created']),
                 CountFormatter::format($counts['linked']),
                 CountFormatter::format($counts['review']),

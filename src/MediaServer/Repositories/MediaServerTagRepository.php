@@ -13,6 +13,7 @@ use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\SqliteTransactionRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
@@ -233,7 +234,7 @@ class MediaServerTagRepository
                 return Result::databaseFailure(sprintf(
                     'The %s row %s of connection %d could not be written: %s',
                     $table,
-                    $name,
+                    LogText::name($name),
                     $connectionId,
                     $this->db->lastErrorMsg(),
                 ))->withCategory(LogCategory::forClass(self::class));

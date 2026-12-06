@@ -6,6 +6,7 @@ namespace App\MediaInfo\Parsing;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
@@ -141,7 +142,7 @@ final class FfprobeJsonParser
             // gap in the vocabulary table shows up rather than splitting a filter.
             $this->logger->verbose(sprintf(
                 'No mediainfo spelling known for container "%s" (media_file_id=%d); storing verbatim.',
-                $formatName,
+                LogText::name($formatName),
                 $mediaFileId,
             ), LogCategory::forClass(self::class));
         }

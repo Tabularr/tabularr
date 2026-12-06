@@ -9,6 +9,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandRunner;
@@ -81,7 +82,7 @@ class MkvMergeProvider extends AbstractMetadataProvider
 
         $command = $this->toolPaths->commandLine(ExternalTool::MkvMerge)
             ->with('-J', $taskRunFile->getRealPath());
-        $this->logger->debug('Reading mkvmerge metadata for: ' . $taskRunFile->getRealPath(), origin: __METHOD__);
+        $this->logger->debug('Reading mkvmerge metadata for: ' . LogText::path($taskRunFile->getRealPath()), origin: __METHOD__);
         $execResult = $this->execCommand->run($command, logDebug: false, timeoutSeconds: SettingsRegistry::TOOL_IDENTIFY_TIMEOUT_SECONDS)->log($this->resultHandler, __METHOD__);
         if ($execResult->isFailure() || !$this->execCommand->output()) {
             $message = 'Could not read the file with mkvmerge: ' . MkvMergeIdentifyProblem::fromOutput($this->execCommand->output(), $execResult->getMessage());

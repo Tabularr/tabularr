@@ -14,6 +14,7 @@ use App\Core\Events\EventRecorder;
 use App\Core\Events\EventType;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -361,7 +362,7 @@ final readonly class MediaManagerTriggerWebhook
             }
         }
         $this->eventRecorder->record(EventType::SettingsChanged, sprintf('Added the webhook "%s" to %s for the trigger "%s".', $webhook->name, $connection->name, $trigger->name));
-        $this->logger->info(sprintf('Added the webhook "%s" to %s, which calls Tabularr at %s.', $webhook->name, $connection->name, UrlRedactor::redact($address)), LogCategory::forClass(self::class));
+        $this->logger->info(sprintf('Added the webhook "%s" to %s, which calls Tabularr at %s.', LogText::name($webhook->name), LogText::name($connection->name), UrlRedactor::redact($address)), LogCategory::forClass(self::class));
 
         return [[
             'id'    => $connection->id,

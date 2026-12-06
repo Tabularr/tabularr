@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Nfo\Reading;
 
 use App\Core\Files\SameFile;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -149,7 +150,7 @@ class NfoFileReader
     /** @return Result<NfoReading> */
     private static function success(NfoReading $reading, string $path): Result
     {
-        return Result::successWithObject($reading, 'Read the NFO file: ' . $path, LogLevel::Debug);
+        return Result::successWithObject($reading, 'Read the NFO file: ' . LogText::path($path), LogLevel::Debug);
     }
 
     /** @return Result<never> */

@@ -8,6 +8,7 @@ use App\Config\Deployment\ClaimCodeFile;
 use App\Config\Deployment\ClaimCodeSwitch;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Web\Api\V1\Http\ErrorCode;
 use App\Web\Api\V1\Http\Problem;
 use App\Web\Api\V1\Http\V1Responder;
@@ -73,7 +74,7 @@ final class ClaimGate
         }
 
         $reason = 'This install waits to be claimed. Open it in a browser and enter the claim code.';
-        $this->logger->debug('Held ' . $request->getPath() . ' until the install is claimed.', LogCategory::forClass(self::class));
+        $this->logger->debug('Held ' . LogText::path($request->getPath()) . ' until the install is claimed.', LogCategory::forClass(self::class));
         if (str_starts_with($request->getPath(), PublicRouteRegistry::BEARER_PREFIX)) {
             return V1Responder::problem($request, new Problem(ErrorCode::Forbidden, $reason));
         }

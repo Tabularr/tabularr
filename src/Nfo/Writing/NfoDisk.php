@@ -11,6 +11,7 @@ use App\Core\Files\NfoWriteGate;
 use App\Core\Files\PhpErrorMessage;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -69,13 +70,13 @@ class NfoDisk
         error_clear_last();
         $bytes = @file_get_contents($native, length: NfoLimits::FILE_BYTES + 1);
         if ($bytes === false) {
-            return Result::fileSystemFailure(sprintf("The NFO file could not be read\n%s: %s", $path, PhpErrorMessage::last('the system gave no reason')))->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure(sprintf("The NFO file could not be read\n%s: %s", LogText::path($path), PhpErrorMessage::last('the system gave no reason')))->withCategory(LogCategory::forClass(self::class));
         }
         // A Windows client of a Samba share whose server changed the file itself hands out the old
         // bytes while the size is already the new one, and a writer meanwhile leaves the same trace.
         clearstatcache(true, $native);
         if ($size !== strlen($bytes) || @filesize($native) !== strlen($bytes)) {
-            return Result::fileSystemFailure("The NFO file changed while it was read\n" . $path)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure("The NFO file changed while it was read\n" . LogText::path($path))->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::successWithObject(new NfoFound($bytes, installation: $installation, place: $place), '', LogLevel::Debug);
@@ -97,7 +98,7 @@ class NfoDisk
             return $found;
         }
         if ($found->getValue()->notAFile || $found->getValue()->hash() !== $plan->foundHash) {
-            return Result::fileSystemFailure("The NFO file was changed during the run\n" . $plan->target->path)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure("The NFO file was changed during the run\n" . LogText::path($plan->target->path))->withCategory(LogCategory::forClass(self::class));
         }
         $trashFile = '';
         $folders = [];
@@ -119,7 +120,7 @@ class NfoDisk
             return Result::fileSystemFailure($written->getMessage())->withCause($written)->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::successWithString($trashFile, 'NFO file written: ' . $plan->target->path, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithString($trashFile, 'NFO file written: ' . LogText::path($plan->target->path), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** @return Result<array{file: string, folders: list<string>}> The copy, and the folders made for it. */

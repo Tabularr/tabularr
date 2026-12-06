@@ -9,6 +9,7 @@ use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -148,11 +149,11 @@ class FindUntrackedEpisodeFiles extends AbstractBatchProcessor
 
         $firstItem = $taskRunFiles[0];
         $titlePath = $this->libraryLookups->titlePath($firstItem->getRealPath());
-        $this->logger->debug('Computed titlePath: ' . $titlePath);
+        $this->logger->debug('Computed titlePath: ' . LogText::path($titlePath));
 
         // This processor is Sonarr-specific, so it handles series alone.
         if ($this->libraryLookups->mediaKind($firstItem->getRealPath()) !== MediaKind::Series) {
-            $this->logger->debug('Path is not a series; FindUntrackedEpisodeFiles is Sonarr-specific. Skipping titlePath: ' . $titlePath);
+            $this->logger->debug('Path is not a series; FindUntrackedEpisodeFiles is Sonarr-specific. Skipping titlePath: ' . LogText::path($titlePath));
             foreach ($taskRunFiles as $taskRunFile) {
                 $batch->setOutcome($taskRunFile, ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NOT_SERIES)));
             }
@@ -212,7 +213,7 @@ class FindUntrackedEpisodeFiles extends AbstractBatchProcessor
             if (!in_array(strtolower($ext), $videoExtensions, true)) {
                 $skippedNonVideo++;
                 $batch->setOutcome($taskRunFile, ProcessOutcome::skipped()->withReport(TaskSkip::of(self::OUTSIDE_EXTENSIONS)));
-                $this->logger->debug('Skipping non-video file: ' . $taskRunFile->getRealPath() . ' (ext: ' . $ext . ')');
+                $this->logger->debug('Skipping non-video file: ' . LogText::path($taskRunFile->getRealPath()) . ' (ext: ' . $ext . ')');
                 continue;
             }
 
@@ -222,8 +223,8 @@ class FindUntrackedEpisodeFiles extends AbstractBatchProcessor
             }
 
             $relativePath = $this->libraryLookups->relativePath($taskRunFile->getRealPath());
-            $this->logger->debug('Checking video file: ' . $taskRunFile->getRealPath());
-            $this->logger->debug(' -> relativePath: ' . $relativePath);
+            $this->logger->debug('Checking video file: ' . LogText::path($taskRunFile->getRealPath()));
+            $this->logger->debug(' -> relativePath: ' . LogText::path($relativePath));
 
             if (!isset($tracked[$relativePath])) {
                 $orphansFound++;
@@ -234,8 +235,8 @@ class FindUntrackedEpisodeFiles extends AbstractBatchProcessor
                     . $this->displayUtils->colorReset(),
                 );
 
-                $this->logger->info($taskRunFile->getRealPath());
-                $this->logger->debug('Marked as orphan (not present in Sonarr known paths): ' . $relativePath);
+                $this->logger->info(LogText::path($taskRunFile->getRealPath()));
+                $this->logger->debug('Marked as orphan (not present in Sonarr known paths): ' . LogText::path($relativePath));
 
                 // Mark the orphan as a match. It is set here in the title-level pass, and
                 // the base processItem's no-op does not overwrite an existing outcome, so
@@ -254,14 +255,14 @@ class FindUntrackedEpisodeFiles extends AbstractBatchProcessor
                         ->withDetail(FileReportDetail::text('Tracked file: ' . $trackedName)),
                 ));
             } else {
-                $this->logger->debug('File is known to Sonarr: ' . $relativePath);
+                $this->logger->debug('File is known to Sonarr: ' . LogText::path($relativePath));
                 $batch->setOutcome($taskRunFile, ProcessOutcome::unchanged(TaskSkip::of(self::TRACKED, manager: $manager)));
             }
         }
 
         $this->logger->debug(sprintf(
             'titleLevelProcess summary for "%s": processed=%d, skippedNonVideo=%d, orphansFound=%d, knownCount=%s',
-            $titlePath,
+            LogText::path($titlePath),
             $processed,
             $skippedNonVideo,
             $orphansFound,
@@ -269,7 +270,7 @@ class FindUntrackedEpisodeFiles extends AbstractBatchProcessor
         ));
 
         if ($orphansFound === 0) {
-            $this->logger->debug('No orphaned files found for titlePath: ' . $titlePath);
+            $this->logger->debug('No orphaned files found for titlePath: ' . LogText::path($titlePath));
         }
 
         $this->logger->debug('Exiting ' . __METHOD__);

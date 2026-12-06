@@ -7,6 +7,7 @@ namespace App\Connections\Plex\ProviderSetup;
 use App\Connections\Plex\Clients\PlexApiClient;
 use App\Connections\Registry\Connection;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -228,7 +229,7 @@ final class PlexProviderSetup implements MediaServerProviderSetup
         $this->dropFormerProviders($baseUrl, $token, $provider);
         $this->dropFormerProviders($baseUrl, $token, $provider->ofMovies());
 
-        return Result::successWithObject(new ProviderSetupReport($changed, $failed, $renamed), 'Added the metadata provider to ' . $connection->name . '.')
+        return Result::successWithObject(new ProviderSetupReport($changed, $failed, $renamed), 'Added the metadata provider to ' . LogText::name($connection->name) . '.')
             ->withCategory(LogCategory::forClass(self::class));
     }
 

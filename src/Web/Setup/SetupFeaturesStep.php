@@ -7,6 +7,7 @@ namespace App\Web\Setup;
 use App\Config\AppSettingsRepository;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -82,7 +83,7 @@ final readonly class SetupFeaturesStep
                 }
                 $written = $this->settings->upsertRaw($setting->key, $value)->log($this->resultHandler, __METHOD__);
                 if ($written->isFailure()) {
-                    return Result::databaseFailure($setting->label . ' could not be saved.', LogLevel::Warning)
+                    return Result::databaseFailure(LogText::name($setting->label) . ' could not be saved.', LogLevel::Warning)
                         ->withCause($written)->withCategory(LogCategory::forClass(self::class));
                 }
                 if ($written->getValue() === true) {

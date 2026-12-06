@@ -6,6 +6,7 @@ namespace App\Tools\Provisioning;
 
 use App\Core\Files\FolderListing;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
@@ -81,7 +82,7 @@ final class ToolInstaller
         $package = $download->package;
 
         if ($this->isCurrent($download)) {
-            return Result::noOp("{$package->label()} {$download->version} is already installed.");
+            return Result::noOp(LogText::name($package->label()) . " " . $download->version . " is already installed.");
         }
 
         $this->sweepStaging();
@@ -91,7 +92,7 @@ final class ToolInstaller
 
         if (!$this->makeDirectory($stagingDir)) {
             return Result::fileSystemFailure(
-                "Could not create the staging folder {$stagingDir}. Is the data root writable?",
+                "Could not create the staging folder " . LogText::path($stagingDir) . ". Is the data root writable?",
             );
         }
 
@@ -124,7 +125,7 @@ final class ToolInstaller
 
         $extractDir = $stagingDir . DIRECTORY_SEPARATOR . 'extract';
         if (!$this->makeDirectory($extractDir)) {
-            return Result::fileSystemFailure("Could not create {$extractDir}.");
+            return Result::fileSystemFailure("Could not create " . LogText::path($extractDir) . ".");
         }
 
         $extracted = $this->extractor->extract($archivePath, $extractDir);
@@ -142,7 +143,7 @@ final class ToolInstaller
 
             if (!is_dir($sourceDir)) {
                 return Result::unexpectedValueFailure(
-                    "The {$download->package->label()} archive did not contain the expected folder "
+                    "The " . LogText::name($download->package->label()) . " archive did not contain the expected folder "
                     . "'{$download->stripPrefix}'. The upstream layout has changed; the catalog entry needs updating.",
                 );
             }
@@ -151,7 +152,7 @@ final class ToolInstaller
         $missing = $this->missingExecutables($download, $sourceDir);
         if ($missing !== []) {
             return Result::unexpectedValueFailure(
-                "The {$download->package->label()} archive is missing the expected executable(s): "
+                "The " . LogText::name($download->package->label()) . " archive is missing the expected executable(s): "
                 . implode(', ', $missing) . '. The upstream layout has changed; the catalog entry needs updating.',
             );
         }
@@ -167,7 +168,7 @@ final class ToolInstaller
         }
 
         return Result::success(
-            "Installed {$download->package->label()} {$download->version} into "
+            "Installed " . LogText::name($download->package->label()) . " " . $download->version . " into "
             . ManagedToolPaths::packageDir($download->package),
         );
     }
@@ -180,7 +181,7 @@ final class ToolInstaller
             return Result::fileSizeFailure(sprintf(
                 'The %s download is %s bytes; %d were expected. The upstream file has changed, so '
                 . 'this refuses to install it.',
-                $download->package->label(),
+                LogText::name($download->package->label()),
                 is_int($actualSize) ? (string) $actualSize : 'an unknown number of',
                 $download->bytes,
             ));
@@ -189,14 +190,14 @@ final class ToolInstaller
         // Streamed rather than file_get_contents(), so the archive is never held in memory.
         $actual = @hash_file('sha256', $archivePath);
         if (!is_string($actual)) {
-            return Result::fileSystemFailure("Could not hash the downloaded file {$archivePath}.");
+            return Result::fileSystemFailure("Could not hash the downloaded file " . LogText::path($archivePath) . ".");
         }
 
         if (!hash_equals($download->sha256, strtolower($actual))) {
             return Result::unexpectedValueFailure(sprintf(
                 'The %s download does not match its expected SHA-256 (expected %s, got %s). '
                 . 'Nothing was installed.',
-                $download->package->label(),
+                LogText::name($download->package->label()),
                 $download->sha256,
                 strtolower($actual),
             ));
@@ -229,7 +230,7 @@ final class ToolInstaller
 
             if (!$this->makeDirectory(ManagedToolPaths::stagingRoot()) || !@rename($target, $displaced)) {
                 return Result::fileSystemFailure(
-                    "Could not move the existing {$package->label()} install aside. "
+                    "Could not move the existing " . LogText::name($package->label()) . " install aside. "
                     . 'Is one of its executables running?',
                 );
             }
@@ -241,7 +242,7 @@ final class ToolInstaller
                 @rename($displaced, $target);
             }
 
-            return Result::fileSystemFailure("Could not move the new {$package->label()} install into {$target}.");
+            return Result::fileSystemFailure("Could not move the new " . LogText::name($package->label()) . " install into " . $target . ".");
         }
 
         if ($displaced !== null) {
@@ -268,7 +269,7 @@ final class ToolInstaller
 
         $path = ManagedToolPaths::markerPath($download->package);
         if (@file_put_contents($path, $encoded . "\n") === false) {
-            return Result::fileSystemFailure("Could not write the install marker {$path}.");
+            return Result::fileSystemFailure("Could not write the install marker " . LogText::path($path) . ".");
         }
 
         return Result::success('Marker written.');

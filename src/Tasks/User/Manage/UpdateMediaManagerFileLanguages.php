@@ -9,6 +9,7 @@ use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Files\SameFileOnDisk;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
@@ -157,7 +158,7 @@ class UpdateMediaManagerFileLanguages extends AbstractBatchProcessor
         }
 
         if ($servarrFiles === []) {
-            $this->logger->info('No ARR file records found for title path: ' . $titlePath);
+            $this->logger->info('No ARR file records found for title path: ' . LogText::path($titlePath));
             foreach ($taskRunFiles as $mi) {
                 $batch->setOutcome($mi, ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_FILE_RECORDS, manager: $name)));
             }

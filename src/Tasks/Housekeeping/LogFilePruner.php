@@ -10,6 +10,7 @@ use App\Core\Logging\LogArchive;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogClock;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
@@ -58,7 +59,7 @@ class LogFilePruner
     {
         $logDir = $this->config->getLogDir();
         if ($logDir === '' || !is_dir($logDir)) {
-            return Result::successWithInt(0, 'No log folder to sweep: ' . $logDir, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::successWithInt(0, 'No log folder to sweep: ' . LogText::path($logDir), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
         $compressed = $this->compressPending($logDir);
@@ -102,12 +103,12 @@ class LogFilePruner
             if (!LogArchive::compress($path)) {
                 // This is left alone on purpose. The plain archive is still readable, still
                 // ages out below, and the next sweep retries it.
-                $this->logger->warning('Could not compress log archive: ' . $path, LogCategory::forClass(self::class));
+                $this->logger->warning('Could not compress log archive: ' . LogText::path($path), LogCategory::forClass(self::class));
                 continue;
             }
 
             $compressed++;
-            $this->logger->debug('Compressed log archive: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->debug('Compressed log archive: ' . LogText::path($path), LogCategory::forClass(self::class));
         }
 
         return $compressed;
@@ -129,12 +130,12 @@ class LogFilePruner
             }
 
             if (!@unlink($path)) {
-                $this->logger->warning('Could not delete expired log archive: ' . $path, LogCategory::forClass(self::class));
+                $this->logger->warning('Could not delete expired log archive: ' . LogText::path($path), LogCategory::forClass(self::class));
                 continue;
             }
 
             $deleted++;
-            $this->logger->debug('Deleted expired log archive: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->debug('Deleted expired log archive: ' . LogText::path($path), LogCategory::forClass(self::class));
         }
 
         return $deleted;
@@ -150,7 +151,7 @@ class LogFilePruner
     {
         $entries = @FolderListing::scan($logDir);
         if ($entries === false) {
-            $this->logger->warning('Could not read the log folder: ' . $logDir, LogCategory::forClass(self::class));
+            $this->logger->warning('Could not read the log folder: ' . LogText::path($logDir), LogCategory::forClass(self::class));
             return 0;
         }
 
@@ -167,12 +168,12 @@ class LogFilePruner
             }
 
             if (!@unlink($path)) {
-                $this->logger->warning('Could not delete idle log: ' . $path, LogCategory::forClass(self::class));
+                $this->logger->warning('Could not delete idle log: ' . LogText::path($path), LogCategory::forClass(self::class));
                 continue;
             }
 
             $deleted++;
-            $this->logger->debug('Deleted idle log: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->debug('Deleted idle log: ' . LogText::path($path), LogCategory::forClass(self::class));
         }
 
         return $deleted;
@@ -189,7 +190,7 @@ class LogFilePruner
     {
         $entries = @FolderListing::scan($logDir);
         if ($entries === false) {
-            $this->logger->warning('Could not read the log folder: ' . $logDir, LogCategory::forClass(self::class));
+            $this->logger->warning('Could not read the log folder: ' . LogText::path($logDir), LogCategory::forClass(self::class));
             return [];
         }
 

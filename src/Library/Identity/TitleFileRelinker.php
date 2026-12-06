@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Identity;
 
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Library\Extensions\FileTypeService;
 
@@ -68,7 +69,7 @@ class TitleFileRelinker
                 $row['id'],
             );
             if ($itemId < 1) {
-                return Result::databaseFailure('No item could be resolved for ' . $row['file_path'] . ', so the files of its title were left where they were.')
+                return Result::databaseFailure('No item could be resolved for ' . LogText::path($row['file_path']) . ', so the files of its title were left where they were.')
                     ->withCategory(LogCategory::forClass(self::class));
             }
             if ($itemId === $row['media_item_id']) {

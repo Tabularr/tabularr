@@ -14,6 +14,7 @@ use App\Connections\Servarr\Services\ServarrContextProcessor;
 use App\Core\AppVersion;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
@@ -72,7 +73,7 @@ class ServarrTitleRemovalProcessor implements MediaManagerTitleRemover
         $context = $this->servarrContextProcessor->create($titlePath);
         if ($context === null) {
             return Result::noOp(
-                'No Sonarr/Radarr/Lidarr connection covers "' . $titlePath . '". Nothing to remove.',
+                'No Sonarr/Radarr/Lidarr connection covers "' . LogText::path($titlePath) . '". Nothing to remove.',
             );
         }
 
@@ -85,7 +86,7 @@ class ServarrTitleRemovalProcessor implements MediaManagerTitleRemover
         if ($connectionId === null || $connectionId < 1) {
             return Result::noOp(
                 ConnectionTypeCatalog::label($context->getType())
-                . ' has no synchronized connection identity for "' . $titlePath
+                . ' has no synchronized connection identity for "' . LogText::path($titlePath)
                 . '". Unscoped title removal is refused.',
             );
         }
@@ -100,13 +101,13 @@ class ServarrTitleRemovalProcessor implements MediaManagerTitleRemover
         if ($context->isLidarr() && $title === null) {
             return Result::noOp(sprintf(
                 'Lidarr is artist-level at "%s", not album-level. Artist removal is refused because it would remove and exclude every album by that artist.',
-                $titlePath,
+                LogText::path($titlePath),
             ));
         }
 
         if ($title === null || $title['servarr_title_id'] < 1) {
             return Result::noOp(
-                '"' . $titlePath . '" was never synced to ' . ConnectionTypeCatalog::label($context->getType()) . '. Nothing to remove.',
+                '"' . LogText::path($titlePath) . '" was never synced to ' . ConnectionTypeCatalog::label($context->getType()) . '. Nothing to remove.',
             );
         }
 
@@ -142,7 +143,7 @@ class ServarrTitleRemovalProcessor implements MediaManagerTitleRemover
                 $foreignAlbumId === '' ? null : $foreignAlbumId,
                 $addExclusion,
             ),
-            'Resolved ' . ConnectionTypeCatalog::label($context->getType()) . ' ID ' . $title['servarr_title_id'] . ' for "' . $titlePath . '".',
+            'Resolved ' . ConnectionTypeCatalog::label($context->getType()) . ' ID ' . $title['servarr_title_id'] . ' for "' . LogText::path($titlePath) . '".',
             LogLevel::Debug,
         );
     }
@@ -180,7 +181,7 @@ class ServarrTitleRemovalProcessor implements MediaManagerTitleRemover
         $name = ConnectionTypeCatalog::label($context->getType());
 
         return Result::noOp(
-            ServarrTitleHolder::elsewhere($context, $settled->getValue(), $titlePath) . ' It stays in ' . $name . '.',
+            ServarrTitleHolder::elsewhere($context, $settled->getValue(), $titlePath) . ' It stays in ' . LogText::name($name) . '.',
             LogLevel::Warning,
         )->withCategory(LogCategory::forClass(self::class));
     }
@@ -235,7 +236,7 @@ class ServarrTitleRemovalProcessor implements MediaManagerTitleRemover
     public function remove(MediaManagerTitleRemoval $plan): Result
     {
         if (!$plan instanceof TitleRemovalPlan) {
-            return Result::invalidArgumentFailure($plan->serviceName() . ' planned the removal of "' . $plan->titlePath() . '", not Sonarr, Radarr, or Lidarr.', LogLevel::Error);
+            return Result::invalidArgumentFailure(LogText::name($plan->serviceName()) . ' planned the removal of "' . LogText::path($plan->titlePath()) . '", not Sonarr, Radarr, or Lidarr.', LogLevel::Error);
         }
         $context = $plan->context;
         if ($context->isLidarr()) {
@@ -257,7 +258,7 @@ class ServarrTitleRemovalProcessor implements MediaManagerTitleRemover
             $note = 'Removed the album from Lidarr'
                 . ($plan->addExclusion ? ' and verified its album-level import-list exclusion' : '')
                 . '.';
-            $this->logger->info($note . ' (' . $plan->titlePath . ')', LogCategory::forClass(self::class));
+            $this->logger->info($note . ' (' . LogText::path($plan->titlePath) . ')', LogCategory::forClass(self::class));
 
             return Result::successWithBool(true, $note, LogLevel::Verbose);
         }
@@ -272,9 +273,9 @@ class ServarrTitleRemovalProcessor implements MediaManagerTitleRemover
         if (!$deleted) {
             return Result::runtimeFailure(sprintf(
                 'Could not remove %s ID %d from %s.',
-                $context->getMeta()->entityLabel,
+                LogText::name($context->getMeta()->entityLabel),
                 $plan->itemId,
-                $plan->serviceName(),
+                LogText::name($plan->serviceName()),
             ));
         }
 
@@ -284,7 +285,7 @@ class ServarrTitleRemovalProcessor implements MediaManagerTitleRemover
             $plan->serviceName(),
             $plan->addExclusion ? ' and excluded it from import lists' : '',
         );
-        $this->logger->info($note . ' (' . $plan->titlePath . ')', LogCategory::forClass(self::class));
+        $this->logger->info($note . ' (' . LogText::path($plan->titlePath) . ')', LogCategory::forClass(self::class));
 
         return Result::successWithBool(true, $note, LogLevel::Verbose);
     }

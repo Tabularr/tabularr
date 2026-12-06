@@ -7,6 +7,7 @@ namespace App\MediaServer\EpisodeOrders;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRepository;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -60,7 +61,7 @@ final class EpisodeOrderRunner
     {
         $created = $this->servers->create($connection);
         if ($created === null) {
-            return Result::invalidArgumentFailure($connection->name . ' has no episode orders to set.')->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(LogText::name($connection->name) . ' has no episode orders to set.')->withCategory(LogCategory::forClass(self::class));
         }
         $rowId = $this->connections->getIdByConfigKey($connection->id)->log($this->resultHandler, __METHOD__);
         $targets = $this->targets->targets($connection, array_keys($request->wishes))->log($this->resultHandler, __METHOD__);
@@ -73,7 +74,7 @@ final class EpisodeOrderRunner
         // The changes the app keeps belong to the server, which may be another one at the address by now.
         $identified = $this->servers->identified($created)->log($this->resultHandler, __METHOD__);
         if ($identified->isFailure()) {
-            return Result::dependencyFailure($connection->name . ' did not answer. ' . ReaderMessage::of($identified), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->withCause($identified);
+            return Result::dependencyFailure(LogText::name($connection->name) . ' did not answer. ' . ReaderMessage::of($identified), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->withCause($identified);
         }
         $server = $identified->getValue();
         $adopted = $this->changes->adopt($rowId->getValue(), $server->id)->log($this->resultHandler, __METHOD__);

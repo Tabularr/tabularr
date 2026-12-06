@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Extraction;
 
 use App\Core\Files\LongNamePolicy;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
@@ -47,7 +48,7 @@ final class ExtractedTrackPathPlanner
             $path = $fitted->getValue();
             $key = PathNormalizer::onDiskKey($path);
             if (isset($reserved[$key])) {
-                return Result::invalidMetadataFailure('Multiple tracks resolve to: ' . $path);
+                return Result::invalidMetadataFailure('Multiple tracks resolve to: ' . LogText::path($path));
             }
             $reserved[$key] = true;
             $paths[] = $path;

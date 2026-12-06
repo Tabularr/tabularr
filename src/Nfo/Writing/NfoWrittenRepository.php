@@ -12,6 +12,7 @@ use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -110,7 +111,7 @@ class NfoWrittenRepository
         $size = @filesize($native);
         $mtime = @filemtime($native);
         if ($size === false || $mtime === false) {
-            return Result::fileSystemFailure("The NFO file could not be found after it was written\n" . $path)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure("The NFO file could not be found after it was written\n" . LogText::path($path))->withCategory(LogCategory::forClass(self::class));
         }
         $row = $this->runner->fetchOne(
             'SELECT id, content_hash, written_hash, media_title_id, written_sources_json, pinned_id, file_size, file_mtime, deleted_at,
@@ -311,7 +312,7 @@ class NfoWrittenRepository
         $mtime = @filemtime($native);
         $bytes = $size === false ? false : @file_get_contents($native);
         if ($size === false || $mtime === false || $bytes === false) {
-            return Result::fileSystemFailure("The NFO file could not be found after it was written\n" . $path)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure("The NFO file could not be found after it was written\n" . LogText::path($path))->withCategory(LogCategory::forClass(self::class));
         }
         $filledJson = $plan->filled === [] ? null : Json::encodeStored($plan->filled);
         $now = DbClock::now();

@@ -9,6 +9,7 @@ use App\Connections\Servarr\Models\ServarrQualityProfile;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -96,7 +97,7 @@ class ServarrQualityProfileClient extends AbstractServarrClient
     {
         $rows = $this->getJsonList($context, $context->getApiPrefix() . '/qualityprofile', 'Error fetching the quality profiles');
         if ($rows === null) {
-            return Result::dependencyFailure($context->getConnectionName() . ' did not answer its quality profiles.')
+            return Result::dependencyFailure(LogText::name($context->getConnectionName()) . ' did not answer its quality profiles.')
                 ->withCategory(LogCategory::forClass(self::class));
         }
 

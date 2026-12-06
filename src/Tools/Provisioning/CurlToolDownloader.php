@@ -9,6 +9,7 @@ use App\Core\Http\OutboundDestinationPolicy;
 use App\Core\Http\SystemCertificateStore;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\FailureCause;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -69,7 +70,7 @@ final class CurlToolDownloader implements ToolDownloader
             // URL is safe is how a query string with a token ends up in a log.
             return Result::invalidArgumentFailure(sprintf(
                 'Refusing to download %s over a non-HTTPS URL: %s',
-                $download->package->label(),
+                LogText::name($download->package->label()),
                 UrlRedactor::redact($download->url),
             ), LogLevel::Error);
         }
@@ -81,7 +82,7 @@ final class CurlToolDownloader implements ToolDownloader
         $partialPath = $destinationPath . '.part';
         $handle = @fopen($partialPath, 'wb');
         if ($handle === false) {
-            return Result::fileSystemFailure("Could not open {$partialPath} for writing.");
+            return Result::fileSystemFailure("Could not open " . LogText::path($partialPath) . " for writing.");
         }
 
         $curl = curl_init();
@@ -149,12 +150,12 @@ final class CurlToolDownloader implements ToolDownloader
             @unlink($partialPath);
 
             if ($refusal !== null) {
-                return Result::commandFailure("{$download->package->label()} cannot be installed because the download server redirects to an address Tabularr refuses. {$refusal}", LogLevel::Notice);
+                return Result::commandFailure(LogText::name($download->package->label()) . " cannot be installed because the download server redirects to an address Tabularr refuses. " . $refusal, LogLevel::Notice);
             }
 
             if ($errorNumber === CURLE_ABORTED_BY_CALLBACK) {
                 return Result::fileSizeFailure(
-                    "The download for {$download->package->label()} exceeded its expected size "
+                    "The download for " . LogText::name($download->package->label()) . " exceeded its expected size "
                     . "({$download->bytes} bytes) and was abandoned.",
                 );
             }
@@ -164,7 +165,7 @@ final class CurlToolDownloader implements ToolDownloader
             // Notice keeps transport detail in the log below the Events page's warning floor.
             $this->logger->notice(sprintf(
                 'Downloading %s from %s failed: %s (cURL %d, HTTP %d)',
-                $download->package->label(),
+                LogText::name($download->package->label()),
                 UrlRedactor::redact($download->url),
                 $detail,
                 $errorNumber,
@@ -182,10 +183,10 @@ final class CurlToolDownloader implements ToolDownloader
         if (!@rename($partialPath, $destinationPath)) {
             @unlink($partialPath);
 
-            return Result::fileSystemFailure("Could not move the completed download into {$destinationPath}.");
+            return Result::fileSystemFailure("Could not move the completed download into " . LogText::path($destinationPath) . ".");
         }
 
-        return Result::success("Downloaded {$download->package->label()} {$download->version}");
+        return Result::success("Downloaded " . LogText::name($download->package->label()) . " " . $download->version);
     }
 
     /** States the consequence of a failed transfer without its transport detail. */

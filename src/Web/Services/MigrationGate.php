@@ -11,6 +11,7 @@ use App\Core\Files\AppStorageVerdict;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogPaths;
+use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
@@ -113,7 +114,7 @@ final class MigrationGate
             // and an open tab polling the API would otherwise add a warning per request.
             $this->logger->notice(sprintf(
                 'Refused %s while migration state is %s (v%d → v%d).',
-                $path,
+                LogText::path($path),
                 $snapshot->status->value,
                 $snapshot->currentVersion,
                 $snapshot->targetVersion,

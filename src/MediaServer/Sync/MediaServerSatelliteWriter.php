@@ -7,6 +7,7 @@ namespace App\MediaServer\Sync;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -380,7 +381,7 @@ final class MediaServerSatelliteWriter
             }
             $this->logger->verbose(sprintf(
                 '%s item %s numbers no entry of its file, whose entry another item names by its number; skipping satellite attach.',
-                $run->service->label(),
+                LogText::name($run->service->label()),
                 $remoteId,
             ), LogCategory::forClass(self::class));
 
@@ -389,7 +390,7 @@ final class MediaServerSatelliteWriter
 
         $this->logger->verbose(sprintf(
             'No unique canonical entry for %s item %s (volume_id=%s, entry_number=%s); skipping satellite attach.',
-            $run->service->label(),
+            LogText::name($run->service->label()),
             $remoteId,
             $volumeId === null ? 'null' : (string) $volumeId,
             $entryNumber === null ? 'null' : (string) $entryNumber,

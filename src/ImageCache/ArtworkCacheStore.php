@@ -9,6 +9,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Cache\CachePaths;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use Throwable;
 
 /**
@@ -234,12 +235,12 @@ final class ArtworkCacheStore
                 return;
             }
             if (@file_put_contents($temp, $data, LOCK_EX) !== strlen($data)) {
-                $this->logger->debug('Cannot write complete artwork cache entry: ' . $path, LogCategory::forClass(self::class));
+                $this->logger->debug('Cannot write complete artwork cache entry: ' . LogText::path($path), LogCategory::forClass(self::class));
 
                 return;
             }
             if (!@rename($temp, $path)) {
-                $this->logger->debug('Cannot install artwork cache entry: ' . $path, LogCategory::forClass(self::class));
+                $this->logger->debug('Cannot install artwork cache entry: ' . LogText::path($path), LogCategory::forClass(self::class));
 
                 return;
             }
@@ -367,7 +368,7 @@ final class ArtworkCacheStore
             return true;
         }
 
-        $this->logger->debug('Cannot create artwork cache dir: ' . $dir, LogCategory::forClass(self::class));
+        $this->logger->debug('Cannot create artwork cache dir: ' . LogText::path($dir), LogCategory::forClass(self::class));
 
         return false;
     }

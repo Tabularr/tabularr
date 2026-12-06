@@ -8,6 +8,7 @@ use App\Config\Model\MediaKind;
 use App\Config\Registry\LibraryRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\PathNormalizer;
 use App\Library\ValueObjects\TitleMetadata;
 
@@ -67,7 +68,7 @@ class TitleMetadataParser
             $cleaned = self::cleanLooseFileName($folderName);
             $this->logger->debug(sprintf(
                 'Title path is a loose file. Cleaned "%s" to "%s"',
-                $folderName,
+                LogText::name($folderName),
                 $cleaned,
             ), LogCategory::forClass(self::class));
             $folderName = $cleaned;
@@ -75,13 +76,13 @@ class TitleMetadataParser
             $cleaned = self::cutReleaseSuffix($folderName);
             $this->logger->debug(sprintf(
                 'Title folder is a release name. Cleaned "%s" to "%s"',
-                $folderName,
+                LogText::name($folderName),
                 $cleaned,
             ), LogCategory::forClass(self::class));
             $folderName = $cleaned;
         }
 
-        $this->logger->debug('Parsing folder: ' . $folderName, LogCategory::forClass(self::class));
+        $this->logger->debug('Parsing folder: ' . LogText::name($folderName), LogCategory::forClass(self::class));
 
         ['title' => $title, 'year' => $releaseYear] = self::splitTitleAndYear($folderName);
         $ids = FolderIdParser::parse($folderName);
@@ -105,7 +106,7 @@ class TitleMetadataParser
 
         $this->logger->debug(sprintf(
             'Parsed → title="%s" year=%s tvdb=%s tmdb=%s kind=%s artist=%s',
-            $title,
+            LogText::name($title),
             $releaseYear ?? 'null',
             $tvdbId ?? 'null',
             $tmdbId ?? 'null',

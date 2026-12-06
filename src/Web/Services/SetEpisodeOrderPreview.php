@@ -8,6 +8,7 @@ use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRepository;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -154,7 +155,7 @@ class SetEpisodeOrderPreview
         foreach ($wishes as $titleId => $wish) {
             $target = $byTitle[$titleId] ?? null;
             if ($server === null || $target === null) {
-                $previews[$titleId] = Result::invalidArgumentFailure($connection->name . ' does not hold this series.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+                $previews[$titleId] = Result::invalidArgumentFailure(LogText::name($connection->name) . ' does not hold this series.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
                 continue;
             }
             $kept = $this->kept->find($round->rowId, $titleId)->log($this->resultHandler, __METHOD__);
@@ -322,7 +323,7 @@ class SetEpisodeOrderPreview
         }
         $this->logger->debug(sprintf(
             'Set Episode Order in Plex read %s in %d ms%s: the series %d ms, its episodes %d ms, the order %d ms for %d seasons, the rest of the plan %d ms.',
-            $target->name,
+            LogText::name($target->name),
             ($this->clock->now() - $started) * 1000,
             $orders->isKept() ? ', from its kept read' : '',
             $timed->spent('shows'),
@@ -390,7 +391,7 @@ class SetEpisodeOrderPreview
         }
         $target = $targets->getValue()[0] ?? null;
         if ($server === null || $target === null) {
-            return Result::invalidArgumentFailure($connection->name . ' does not hold this series.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(LogText::name($connection->name) . ' does not hold this series.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
         $shows = $this->planner->shows($server, $target);
         if ($shows->isFailure()) {

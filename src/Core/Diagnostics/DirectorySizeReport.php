@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Diagnostics;
 
 use App\Config\AppDataRoot;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
@@ -62,11 +63,11 @@ final class DirectorySizeReport
         $path = self::path();
         $directory = dirname($path);
         if (!is_dir($directory) && !@mkdir($directory, 0775, true) && !is_dir($directory)) {
-            return Result::fileSystemFailure('Could not write ' . $path);
+            return Result::fileSystemFailure('Could not write ' . LogText::path($path));
         }
 
         if (@file_put_contents($path, $payload, LOCK_EX) === false) {
-            return Result::fileSystemFailure('Could not write ' . $path);
+            return Result::fileSystemFailure('Could not write ' . LogText::path($path));
         }
         return Result::success();
     }

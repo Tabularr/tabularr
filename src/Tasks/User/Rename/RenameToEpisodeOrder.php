@@ -10,6 +10,7 @@ use App\Connections\Registry\ConnectionTypes;
 use App\Core\Files\FileTransfer;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -596,7 +597,7 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
         $landed = $this->followingSidecars->move($moves);
         foreach ($landed as $sidecar) {
             RenameMoveList::recordSidecar($recorder, $sidecar->oldPath, $sidecar->newPath, $video['now']);
-            $this->logger->info('Moved ' . $sidecar->oldPath . ', which an earlier rename left behind, to ' . $sidecar->newPath . ' beside its video.', LogCategory::forClass(self::class));
+            $this->logger->info('Moved ' . LogText::path($sidecar->oldPath) . ', which an earlier rename left behind, to ' . LogText::path($sidecar->newPath) . ' beside its video.', LogCategory::forClass(self::class));
         }
 
         return $landed !== [];
@@ -680,7 +681,7 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
         $folder = dirname($file->newPath);
         $created = $this->fileTransfer->createDirectory($folder)->log($this->resultHandler, __METHOD__);
         if ($created->isFailure()) {
-            return Result::fileSystemFailure("Could not create the season folder\n" . $folder)->withCause($created);
+            return Result::fileSystemFailure("Could not create the season folder\n" . LogText::path($folder))->withCause($created);
         }
         if ($this->run !== null && !$this->run->moving($file->path, $file->newPath)) {
             return Result::fileSystemFailure('The data folder took no note of the rename');
@@ -715,7 +716,7 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
         if ($folder !== dirname($file->path)) {
             $this->left[dirname($file->path)] = true;
         }
-        $this->logger->info('Renamed ' . $file->path . ' to ' . $file->newPath, LogCategory::forClass(self::class));
+        $this->logger->info('Renamed ' . LogText::path($file->path) . ' to ' . LogText::path($file->newPath), LogCategory::forClass(self::class));
 
         return Result::success();
     }

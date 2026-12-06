@@ -7,6 +7,7 @@ namespace App\Tasks\Scripts;
 use App\Core\DataFolder\HandFilledFolder;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -84,7 +85,7 @@ class ScriptTaskProbeRun
         $lockPath = $this->runtimeDir . '/' . self::LOCK_FILE;
         $lock = @fopen($lockPath, 'c');
         if ($lock === false) {
-            return Result::fileSystemFailure('Could not open the lock file ' . $lockPath . '.')->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Could not open the lock file ' . LogText::path($lockPath) . '.')->withCategory(LogCategory::forClass(self::class));
         }
         if (!flock($lock, LOCK_EX | LOCK_NB)) {
             $this->request($again);
@@ -122,7 +123,7 @@ class ScriptTaskProbeRun
         }
         fclose($lock);
 
-        return Result::successWithInt($probed, 'Checked ' . $probed . ' script task files in ' . $this->folder->path() . '.', LogLevel::Info)
+        return Result::successWithInt($probed, 'Checked ' . $probed . ' script task files in ' . LogText::path($this->folder->path()) . '.', LogLevel::Info)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -131,12 +132,12 @@ class ScriptTaskProbeRun
     {
         $file = @fopen($this->requestPath(), 'a');
         if ($file === false) {
-            $this->logger->warning('Could not leave a request for the running check in ' . $this->requestPath() . '.', LogCategory::forClass(self::class));
+            $this->logger->warning('Could not leave a request for the running check in ' . LogText::path($this->requestPath()) . '.', LogCategory::forClass(self::class));
             return;
         }
         flock($file, LOCK_EX);
         if (@fwrite($file, ($again ? self::EVERY_FILE : self::UNANSWERED_FILES) . "\n") === false) {
-            $this->logger->warning('Could not leave a request for the running check in ' . $this->requestPath() . '.', LogCategory::forClass(self::class));
+            $this->logger->warning('Could not leave a request for the running check in ' . LogText::path($this->requestPath()) . '.', LogCategory::forClass(self::class));
         }
         @fflush($file);
         flock($file, LOCK_UN);
@@ -234,7 +235,7 @@ class ScriptTaskProbeRun
             return Result::commandFailure(implode("\n", $unchecked))->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::successWithInt($probed, 'Checked ' . $probed . ' script task files in ' . $this->folder->path() . '.', LogLevel::Debug)
+        return Result::successWithInt($probed, 'Checked ' . $probed . ' script task files in ' . LogText::path($this->folder->path()) . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 }

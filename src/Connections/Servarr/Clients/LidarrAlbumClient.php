@@ -9,6 +9,7 @@ use App\Connections\Servarr\Models\ServarrContext;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
@@ -194,7 +195,7 @@ class LidarrAlbumClient extends AbstractServarrClient
         $label = 'album ' . $albumId;
         $response = $this->httpClient->get($url, $headers, ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]);
         if ($response['status'] === 404 && $this->answersAsItself($context)) {
-            return Result::noOp($context->getConnectionName() . ' no longer holds ' . $label . '.', LogLevel::Debug)
+            return Result::noOp(LogText::name($context->getConnectionName()) . ' no longer holds ' . LogText::name($label) . '.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $album = $response['ok'] ? Json::decodeValue($response['body'], $error) : null;
@@ -207,7 +208,7 @@ class LidarrAlbumClient extends AbstractServarrClient
             return Result::dependencyFailure($detail)->withCategory(LogCategory::forClass(self::class));
         }
         /** @var array<string, mixed> $album */
-        return Result::successWithArray($album, 'Read ' . $label . '.', LogLevel::Debug);
+        return Result::successWithArray($album, 'Read ' . LogText::name($label) . '.', LogLevel::Debug);
     }
 
     /** @param list<int> $albumIds */

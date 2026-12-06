@@ -10,6 +10,7 @@ use App\Core\Files\FileTransfer;
 use App\Core\Files\FolderListing;
 use App\Core\Files\TrashDirectoryNames;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
@@ -95,7 +96,7 @@ class TrashPathProvider
         $folder = $folder->inRun($this->runtimeProcessContext);
         if (!$folder->isUsable()) {
             return Result::logicFailure(
-                'A move to the trash named no task folder, or one that is not a plain name ("' . $folder->name . '"), '
+                'A move to the trash named no task folder, or one that is not a plain name ("' . LogText::name($folder->name) . '"), '
                 . 'so the file stays where it is rather than land at the top of the trash.',
                 LogLevel::Error,
             )->withCategory(LogCategory::forClass(self::class));
@@ -149,7 +150,7 @@ class TrashPathProvider
         $library = dirname($root);
         if (!$this->holdsAnything($library)) {
             return Result::fileSystemFailure(
-                'The library folder ' . $library . ' is empty, which is how an unmounted drive looks, '
+                'The library folder ' . LogText::name($library) . ' is empty, which is how an unmounted drive looks, '
                 . 'so no trash folder was created in it. Nothing was moved to the trash.',
             )->withCategory(LogCategory::forClass(self::class));
         }

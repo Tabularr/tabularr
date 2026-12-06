@@ -7,6 +7,7 @@ namespace App\Connections\Servarr\Clients;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Models\ServarrValidationError;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
@@ -32,7 +33,7 @@ class ServarrTitleAddClient extends AbstractServarrClient
     {
         $rows = $this->getJsonList($context, $context->getApiPrefix() . '/rootfolder', 'Error fetching the root folders');
         if ($rows === null) {
-            return Result::dependencyFailure($context->getConnectionName() . ' did not answer its root folders.')
+            return Result::dependencyFailure(LogText::name($context->getConnectionName()) . ' did not answer its root folders.')
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -55,7 +56,7 @@ class ServarrTitleAddClient extends AbstractServarrClient
     {
         $rows = $this->getJsonList($context, $context->getApiPrefix() . '/metadataprofile', 'Error fetching the metadata profiles');
         if ($rows === null) {
-            return Result::dependencyFailure($context->getConnectionName() . ' did not answer its metadata profiles.')
+            return Result::dependencyFailure(LogText::name($context->getConnectionName()) . ' did not answer its metadata profiles.')
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -81,7 +82,7 @@ class ServarrTitleAddClient extends AbstractServarrClient
         $url = $context->getApiPrefix() . '/' . $context->getEndpoint() . '/lookup?term=' . rawurlencode($term);
         $rows = $this->getJsonList($context, $url, 'Error looking up ' . $term);
         if ($rows === null) {
-            return Result::dependencyFailure($context->getConnectionName() . ' did not answer the lookup of ' . $term . '.')
+            return Result::dependencyFailure(LogText::name($context->getConnectionName()) . ' did not answer the lookup of ' . $term . '.')
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -119,14 +120,14 @@ class ServarrTitleAddClient extends AbstractServarrClient
                     ? UrlRedactor::redactHttpMessage($response['error'], $url, $headers)
                     : self::firstLine($response['body'], $url, $headers));
 
-            return Result::commandFailure(sprintf('%s refused the add (HTTP %d): %s', $context->getConnectionName(), $response['status'], $detail))
+            return Result::commandFailure(sprintf('%s refused the add (HTTP %d): %s', LogText::name($context->getConnectionName()), $response['status'], $detail))
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
         $answered = Json::decodeArrayOrEmpty($response['body']);
         $id = array_is_list($answered) ? 0 : Cast::toInt($answered['id'] ?? 0);
         if ($id < 1) {
-            return Result::dependencyFailure($context->getConnectionName() . ' answered the add without an ID.')
+            return Result::dependencyFailure(LogText::name($context->getConnectionName()) . ' answered the add without an ID.')
                 ->withCategory(LogCategory::forClass(self::class));
         }
 

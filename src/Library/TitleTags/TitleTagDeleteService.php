@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags;
 
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -136,7 +137,7 @@ final class TitleTagDeleteService
             return $outcome;
         }
 
-        return Result::successWithInt($outcome->getValue(), $label . ' deleted.');
+        return Result::successWithInt($outcome->getValue(), LogText::name($label) . ' deleted.');
     }
 
     /**

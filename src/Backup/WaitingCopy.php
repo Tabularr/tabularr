@@ -13,6 +13,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Files\PrivateDataFile;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\Cast;
 use App\Core\Utils\GzipFile;
 use App\Core\Utils\Json;
@@ -165,7 +166,7 @@ final readonly class WaitingCopy
         $whole = $compress ? BackupArchive::compress($working, $this->logger) : $working;
         $this->logger->verbose(sprintf(
             'Backed up %s: copied in %.1f s, checked in %.1f s, %s.',
-            basename($dbPath),
+            LogText::name(basename($dbPath)),
             ($copiedAt - $startedAt) / 1e9,
             ($checkedAt - $copiedAt) / 1e9,
             $compress ? sprintf('compressed in %.1f s', (hrtime(true) - $checkedAt) / 1e9) : 'not compressed yet',
@@ -191,7 +192,7 @@ final readonly class WaitingCopy
             $copy = new SqliteConnection($working, SQLITE3_OPEN_READWRITE);
         } catch (\Exception $e) {
             $this->logger->warning(
-                'The backup of ' . basename($dbPath) . ' carries no settings: ' . $e->getMessage(),
+                'The backup of ' . LogText::name(basename($dbPath)) . ' carries no settings: ' . $e->getMessage(),
                 LogCategory::forClass(self::class),
             );
 
@@ -208,7 +209,7 @@ final readonly class WaitingCopy
             );
             if ($insert === false) {
                 $this->logger->warning(
-                    'The backup of ' . basename($dbPath) . ' carries no settings: ' . $copy->lastErrorMsg(),
+                    'The backup of ' . LogText::name(basename($dbPath)) . ' carries no settings: ' . $copy->lastErrorMsg(),
                     LogCategory::forClass(self::class),
                 );
 
@@ -229,7 +230,7 @@ final readonly class WaitingCopy
             $insert->bindValue(':created_at', gmdate('Y-m-d H:i:s'), SQLITE3_TEXT);
             if ($insert->execute() === false) {
                 $this->logger->warning(
-                    'The backup of ' . basename($dbPath) . ' carries no settings: ' . $copy->lastErrorMsg(),
+                    'The backup of ' . LogText::name(basename($dbPath)) . ' carries no settings: ' . $copy->lastErrorMsg(),
                     LogCategory::forClass(self::class),
                 );
             }

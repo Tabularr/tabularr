@@ -14,6 +14,7 @@ use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -357,7 +358,7 @@ class FolderGrowthRepository
         $this->logger->debug(sprintf(
             'Folder growth loaded in %.2fms (path=%s granularity=%s basis=%s buckets=%s rows=%s peak=%.1fMB).',
             ($this->monotonicClock->now() - $startedAt) * 1000,
-            $normalizedPath,
+            LogText::path($normalizedPath),
             $granularity,
             $basis->value,
             CountFormatter::format(count($buckets)),

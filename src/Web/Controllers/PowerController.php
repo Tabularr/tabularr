@@ -9,6 +9,7 @@ use App\Core\Lifecycle\PowerAction;
 use App\Core\Lifecycle\PowerIntentFile;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\RunningTaskInspector;
 use App\Web\Http\Request;
@@ -178,7 +179,7 @@ class PowerController
             ], 500);
         }
 
-        $this->logger->info(sprintf('%s requested.', $action->label()), LogCategory::forClass(self::class));
+        $this->logger->info(sprintf('%s requested.', LogText::name($action->label())), LogCategory::forClass(self::class));
 
         return Response::json([
             'ok'     => true,

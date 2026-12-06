@@ -7,6 +7,7 @@ namespace App\Tasks\User\Metadata;
 use App\Config\Config;
 use App\Config\Model\MetadataSource;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -182,7 +183,7 @@ final class ExportArtwork extends AbstractBatchProcessor implements TaskOptionSc
                 }
             }
             if ($field['type'] === 'select' && isset($field['options']) && !in_array($value, array_column($field['options'], 'value'), true)) {
-                return Result::invalidArgumentFailure($field['label'] . ' has an unknown choice', LogLevel::Error);
+                return Result::invalidArgumentFailure(LogText::name($field['label']) . ' has an unknown choice', LogLevel::Error);
             }
         }
         return Result::success();

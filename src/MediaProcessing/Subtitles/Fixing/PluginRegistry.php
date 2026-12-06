@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Fixing;
 
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
@@ -40,7 +41,7 @@ class PluginRegistry
         $shortClassName = basename(str_replace('\\', '/', $pluginClass));
         $this->plugins[$shortClassName] = $plugin;
 
-        return Result::success('Registered plugin: ' . $shortClassName, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::success('Registered plugin: ' . LogText::name($shortClassName), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

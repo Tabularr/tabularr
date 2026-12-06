@@ -13,6 +13,7 @@ use App\Core\Files\FolderListing;
 use App\Core\Files\ProducedFile;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -58,7 +59,7 @@ final readonly class ViewCsvFileSweeper
         $dir = AppDataRoot::exportsDir();
         $names = is_dir($dir) ? @FolderListing::scan($dir) : [];
         if ($names === false) {
-            return Result::fileSystemFailure('The exports folder ' . $dir . ' could not be listed.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('The exports folder ' . LogText::path($dir) . ' could not be listed.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
         $jobIds = [];
         foreach ($names as $name) {

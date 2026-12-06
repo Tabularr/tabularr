@@ -9,6 +9,7 @@ use App\Core\Database\Schema\RuntimeDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
@@ -95,7 +96,7 @@ final class R31TaskFileList implements RuntimeMigrationStep
             $message = $main->lastErrorMsg();
             $main->exec('ROLLBACK');
 
-            return Result::databaseFailure(sprintf('Could not %s: %s', $label, $message))
+            return Result::databaseFailure(sprintf('Could not %s: %s', LogText::name($label), $message))
                 ->withCategory(LogCategory::forClass(self::class));
         }
 

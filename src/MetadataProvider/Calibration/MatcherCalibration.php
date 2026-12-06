@@ -12,6 +12,7 @@ use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\MissingApiKeyText;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
@@ -178,7 +179,7 @@ class MatcherCalibration
         }
         $progress($done, $total);
         if ($pass->isOver()) {
-            $this->logger->warning('The calibration pass ended early: ' . ($pass->endedBy()->name ?? 'unknown') . '.', LogCategory::forClass(self::class));
+            $this->logger->warning('The calibration pass ended early: ' . (LogText::name($pass->endedBy()->name ?? 'unknown')) . '.', LogCategory::forClass(self::class));
         }
 
         $summary = new CalibrationSummary();
