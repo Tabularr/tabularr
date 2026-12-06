@@ -1218,6 +1218,23 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertCount(2, $this->review()->changes(20, 0)->getValue());
     }
 
+    public function testTheCountsOfWhatCanWaitLeaveOutWhatWasSetSoTheTopBarRunsNeitherCount(): void
+    {
+        $this->exec("INSERT OR IGNORE INTO connections (id, config_key, name, type) VALUES (70, 'plex-70', 'Plex', 'plex')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, guid, remote_episode_order, created_at, updated_at) VALUES (1, 70, 'plex', '701', 'plex://show/a', 'tvdbAiring', '2020-01-01 00:00:00', '2020-01-01 00:00:00')");
+        $changes = new OrderChangeRepository($this->main, $this->logger, $this->factory);
+        self::assertTrue($changes->record(70, 'server-a', new ServerShow('701', 'plex://show/a', 'Show', null, '1', 'TV', '', [], 'tmdbAiring', null, 1), 'tvdbDvd')->isSuccess());
+
+        $all = $this->review()->counts();
+        $waiting = $this->review()->counts(null, whatWasSet: false);
+
+        self::assertTrue($all->isSuccess(), $all->getMessage());
+        self::assertTrue($waiting->isSuccess(), $waiting->getMessage());
+        self::assertSame(1, $all->getValue()[EpisodeOrderGroup::Changed->value]);
+        self::assertArrayHasKey(EpisodeOrderGroup::Chosen->value, $all->getValue());
+        self::assertSame(array_diff_key($all->getValue(), [EpisodeOrderGroup::Changed->value => 0, EpisodeOrderGroup::Chosen->value => 0]), $waiting->getValue());
+    }
+
     /**
      * A search keeps the series of a group whose name, year, or folder name holds its text, and
      * counts them, and Set in Plex keeps the shows whose name or title holds it.

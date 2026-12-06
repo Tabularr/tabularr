@@ -112,11 +112,13 @@ class EpisodeOrderReview
     }
 
     /**
-     * How many series each group holds, the groups in their order.
+     * How many series each group holds, the groups in their order. Without what was set, Set in
+     * Tabularr and Set in Plex are left out, because nothing waits in them, so the top bar, which
+     * reads only what waits, runs neither of their counts.
      *
      * @return Result<array<string, int>> Keyed by group.
      */
-    public function counts(?EpisodeOrderGroupSnapshot $snapshot = null): Result
+    public function counts(?EpisodeOrderGroupSnapshot $snapshot = null, bool $whatWasSet = true): Result
     {
         $taken = $this->snapshotOr($snapshot);
         if ($taken->isFailure()) {
@@ -129,7 +131,12 @@ class EpisodeOrderReview
         }
         $counts = [];
         foreach (EpisodeOrderGroup::cases() as $group) {
-            $counts[$group->value] = $read->getValue()[$group->value] ?? 0;
+            if ($whatWasSet || !$group->listsWhatWasSet()) {
+                $counts[$group->value] = $read->getValue()[$group->value] ?? 0;
+            }
+        }
+        if (!$whatWasSet) {
+            return Result::successWithArray($counts, 'Episode order groups that can wait counted.', LogLevel::Debug);
         }
         $changed = $this->changes->count();
         if ($changed->isFailure()) {
