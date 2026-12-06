@@ -13267,6 +13267,13 @@
                     "type": "text",
                     "description": "A title carrying this tag in Sonarr or Radarr is skipped. Leave blank to tag every title.",
                     "default": "dont-auto-tag"
+                },
+                {
+                    "key": "remove_duplicate_streaming_service_tags",
+                    "label": "Remove Duplicate Service Tags",
+                    "type": "checkbox",
+                    "description": "A title keeps only the first of the listed streaming service tags it carries. If NF and AMZN are both listed above and a title carries both tags, the second is removed, so a title is never tagged for two services at once.",
+                    "default": false
                 }
             ],
             "run_options": [

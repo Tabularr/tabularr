@@ -234,6 +234,41 @@
     font-weight: 600;
 }
 
+/* The confirmation that takes the place of the trigger wizard's Add button, divider, and steps
+   once the webhook was added, centered with room above and below, so Done is all that is left. */
+.wizard-added {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-8) var(--space-4);
+    text-align: center;
+}
+
+.wizard-added__icon {
+    color: var(--success-text);
+    font-size: var(--text-xl);
+}
+
+.wizard-added__title {
+    margin: 0;
+    color: var(--text-emphasis);
+    font-size: var(--text-lg);
+    font-weight: 600;
+}
+
+.wizard-added__lines {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    max-width: 32rem;
+    color: var(--text-muted);
+}
+
+.wizard-added__lines > p {
+    margin: 0;
+}
+
 /* The lines left of Check Again and Done that say whether each connection reaches Tabularr, one
    under another. They take the free width of the footer's row whatever their length, as the
    footer's other status does, and a row too narrow for 16rem of them puts the lines on a row of
@@ -251,6 +286,7 @@
 /* The display above outranks the browser's bare `[hidden]`, which shows only the trigger's own
    app's panel and hides the lines while there are none, so the loss is restated. */
 .wizard-set-webhook[hidden],
+.wizard-added[hidden],
 .wizard-app-status[hidden] {
     display: none;
 }

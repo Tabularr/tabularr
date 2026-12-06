@@ -18,6 +18,7 @@ use App\Tasks\Triggers\TriggerOutcome;
 use App\Tasks\Triggers\TriggerReceipt;
 use App\Tasks\User\Manage\AddReleaseGroupTags;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
+use App\Web\Presenters\ServiceMark;
 use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMElement;
@@ -123,6 +124,25 @@ final class TriggersSettingsViewTest extends TestCase
         self::assertSame('Source', trim($this->element($xpath, '(//thead//th)[2]')->textContent));
         self::assertSame('Sonarr', trim($this->element($xpath, '(//tr[contains(@class, "triggers-row")]/td)[2]')->textContent));
         self::assertSame('Imports', trim($this->element($xpath, '(//tr[contains(@class, "triggers-row")]/td)[1]')->textContent));
+    }
+
+    /**
+     * The Source column draws the app's mark before its name, the small mark the Connections
+     * table draws, so triggers of several apps tell apart at a glance. A source with no logo,
+     * such as a script, gets the letter tile.
+     */
+    public function testTheSourceColumnDrawsTheAppsMarkBeforeItsName(): void
+    {
+        $html = $this->render(['rows' => [
+            $this->row(new Trigger(1, 'Imports', 'sonarr', 'abc12345', 3, true, [], '', '')),
+            $this->row(new Trigger(2, 'Script Scan', Trigger::SOURCE_SCRIPT, 'abc12345', 3, true, [], '', '')),
+        ]]);
+        $xpath = $this->xpath($html);
+
+        self::assertStringContainsString('<span class="triggers-source">' . ServiceMark::html('sonarr', 'sm') . '<span class="triggers-source-name">Sonarr</span></span>', $html);
+        self::assertStringContainsString('<span class="triggers-source">' . ServiceMark::html(Trigger::SOURCE_SCRIPT, 'sm') . '<span class="triggers-source-name">Script</span></span>', $html);
+        self::assertSame(1, $this->countNodes($xpath, '(//tr[contains(@class, "triggers-row")]/td)[2]//img[contains(@class, "settings-mark__logo")] | (//tr[contains(@class, "triggers-row")]/td)[2]//*[contains(@class, "settings-mark__logo")]'));
+        self::assertSame('S', trim($this->element($xpath, '(//tr[contains(@class, "triggers-row")])[2]/td[2]//span[contains(@class, "settings-mark--letter")]')->textContent));
     }
 
     /** No cell holds more than two lines, whatever is wrong with the trigger. */
@@ -590,7 +610,7 @@ final class TriggersSettingsViewTest extends TestCase
             self::assertSame(['melody', 'bazarr', 'custom-webhook', 'custom-command'], array_column($options, 'value'));
             self::assertSame([
                 'value' => 'melody', 'label' => 'Melody Music', 'servarrWebhook' => true,
-                'eventNames' => ['On Music Ready'], 'missingFileEvent' => '',
+                'eventNames' => ['On Music Ready'], 'renameEvent' => '', 'missingFileEvent' => '',
             ], $options[0]);
             self::assertSame('lidarr', $this->element($xpath, '//button[@data-service="melody"]//span[@data-logo]')->getAttribute('data-logo'));
         } finally {

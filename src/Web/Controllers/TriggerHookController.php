@@ -55,6 +55,7 @@ use App\Web\Api\V1\Http\V1Responder;
 use App\Web\Api\V1\V1Auth;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
+use App\Web\Presenters\TriggerSources;
 use App\Web\Security\OversizedBodyGuard;
 use App\Web\Security\TriggerCallerReader;
 use App\Web\Setup\AddressCheckCode;
@@ -389,6 +390,20 @@ final class TriggerHookController
             return V1Responder::data($request, ['event' => 'test', 'message' => 'Webhook reachable.']);
         }
 
+        // A rename moves a file the library already holds, which a library scan finds under its new
+        // name and a task has no reason to process again. A webhook added before task triggers left
+        // the rename event unchecked still sends it, so the trigger says how to stop it.
+        if ($eventType === 'rename' && !$this->taskRegistry->isScanFamily($trigger->taskKey)) {
+            $label = TriggerSources::label($arr);
+            $this->recordReceipt($trigger, TriggerOutcome::Ignored, $event, 0, sprintf(
+                'The %s event started nothing, because only a trigger that starts a library scan acts on a renamed file. Uncheck %s in this webhook in %s to stop it.',
+                $event,
+                $reader->renameEventName($arr),
+                $label,
+            ));
+            return V1Responder::data($request, ['ignored' => true, 'reason' => 'Only a trigger that starts a library scan acts on a rename.']);
+        }
+
         $missing = $reader->missingFiles($arr, $body);
         if ($missing !== []) {
             return $this->rescanTitlesOfMissingFiles($request, $trigger, $event, $missing, $token);
@@ -426,9 +441,9 @@ final class TriggerHookController
             'preset_ids' => $trigger->presetIds,
             'target_paths' => $paths,
             'trigger_source' => $arr,
-            // Every event this adapter accepts that carries a file path, which is import,
-            // upgrade and rename, fires after the app has finished moving the file into the
-            // library, because that is what the event means.
+            // Every event this adapter accepts that carries a file path, which is import and
+            // upgrade, and rename for a library scan, fires after the app has finished moving
+            // the file into the library, because that is what the event means.
             'writer_handover' => true,
             // The trigger's presets are its only options.
             'options' => [],

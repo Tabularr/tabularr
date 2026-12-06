@@ -498,10 +498,23 @@ row, which comes from Plex's later catalog refresh.
 
 ### Reconcile and refused pushes
 
-Every enabled Sonarr, Radarr, and Lidarr connection in the reconcile's scope refreshes its
-catalog, roles, and rules, even when Off with no link. Off creates no new links. Plex is covered
-only when its mode is on or a link names it. The daily backstop maintains the warning data,
-and each attempted connection refresh records its time and error.
+A connection that was never read, with no catalog rows and no recorded run, has nothing for the
+sync dialog's Name Preview to show, as on a new install before its first library scan. The
+dialog then offers Read Tags Now, `POST /ui/tags/sync/{id}/read`, which launches a preview run
+of Sync Title Tags scoped to that connection. The preview reads the app and writes the catalog,
+as every run does, and applies no plan, so the mode does not matter. A preview of an off
+connection records its run as well, because an off connection's run is that read alone, so an
+app that holds no tag reads as read afterwards and the dialog says it has none. The answer is a waiting
+line that names the run's job, and `app/settings-title-tags-sync` asks for the dialog's live
+parts again when the live update says that job ended.
+
+Every enabled Sonarr, Radarr, Lidarr, and Plex connection in the reconcile's scope refreshes
+its catalog, even when Off with no link, and a Sonarr, Radarr, or Lidarr refreshes its roles and
+rules too. Each refresh is one request for the whole app: a Plex refresh reads the label catalog
+alone, and the Plex sync reads which titles carry each label. Off creates no new links and applies
+no plan, so a connection's sync settings name its tags before its sync is turned on. The daily
+backstop maintains the warning data, and each attempted connection refresh records its time and
+error.
 
 A change here queues a push only where the app's stored tags disagree with what a pushing
 link owes, the comparison the reconcile makes after its refresh. A queued push of the
@@ -543,9 +556,8 @@ only about the titles that hold its tag here or that the app holds it on, which 
 pass over each connection's satellite rows, so it never walks every title and stays quick on a
 large library. It runs once at a time. A scoped run limits the
 connection steps, while the rule and initial owed push drains still cover their whole queues.
-Every enabled Sonarr, Radarr, and Lidarr connection is covered. Plex is covered when its mode
-is on or an existing link names it. The daily Sync Title Tags schedule is the backstop
-across all covered connections.
+Every enabled Sonarr, Radarr, Lidarr, and Plex connection is covered. The daily Sync Title
+Tags schedule is the backstop across all covered connections.
 A connection that fails to refresh or apply records its error while the other connections
 continue.
 
@@ -554,7 +566,7 @@ continue.
 | With the app | A force Servarr phase of [Scan & Update](../site/content/manual/system-tasks/scan-update.md) or [Deep Scan & Update](../site/content/manual/system-tasks/deep-scan-update.md) queues one reconcile for the covered Sonarr, Radarr, and Lidarr connections. A force Plex phase or Plex Sync does the same for covered Plex connections. Only connections on this schedule and with mode on are queued by the trigger. |
 | Own schedule | One `sync-title-tags` schedule row runs for the connection at its saved interval. Settings → System Schedules owns its interval and pause. |
 | Plain library scan | No full app tag sync is queued and no remote tag catalog is read. Existing inbound links can reconcile only the titles in the scan's changed-title ledger, and then every enabled rule runs over those titles alone. Their pushes wait for the next reconcile. An empty ledger does no tag work. |
-| Daily backstop | One reconcile covers every enabled Sonarr, Radarr, and Lidarr connection, plus enabled Plex connections whose mode is on or whose tag has a link. |
+| Daily backstop | One reconcile covers every enabled Sonarr, Radarr, Lidarr, and Plex connection. |
 
 An own schedule keeps its row, interval, and pause while the connection is disabled or
 deleted. The scheduler advances its due time without launching a task and Settings →

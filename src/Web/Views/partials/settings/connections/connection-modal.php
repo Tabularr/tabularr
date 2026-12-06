@@ -88,7 +88,7 @@ foreach (array_unique([...array_keys($connectionSignIns), ...$loginTypes]) as $s
     $signInLabel = ConnectionTypeCatalog::label($signInType);
     $choice = $connectionSignIns[$signInType] ?? null;
     $signInHelp[$signInType] = match (true) {
-        $choice !== null && !$choice['needs_address'] => $choice['label'] . ' opens the ' . $signInLabel . ' sign-in page in a window of its own, where you choose your server. Tabularr fills in its address and stores its key, never your password.',
+        $choice !== null && !$choice['needs_address'] => $choice['label'] . ' opens the ' . $signInLabel . ' sign-in page, where you choose your server. Tabularr fills in its address and stores its key, never your password.',
         in_array($signInType, $loginTypes, true) => 'Sign in as an administrator of the ' . $signInLabel . ' server at the address above, with your username and password'
             . ($choice !== null ? ' or with ' . preg_replace('/\AUse /', '', $choice['label']) : '')
             . '. When you save the connection, Tabularr creates an API key named Tabularr and stores that key, never your password.',

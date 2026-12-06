@@ -26,6 +26,7 @@ vi.mock('app/mercure-stream', () => ({onMercureOpen: (handler) => {
 vi.mock('app/toast', () => ({toast: {error: (...args) => toastError(...args), success: (...args) => toastSuccess(...args)}}));
 
 import {installActionDelegation} from 'app/actions';
+import {isolate} from 'app/core';
 import {initSetupPage, raiseTopbarRefresh, setupHasUnsavedChanges, TOPBAR_PAGES_EVENT} from 'app/setup';
 import {SETUP_STREAM_OPEN_EVENT} from 'app/setup-events';
 
@@ -1790,5 +1791,166 @@ describe('a scan that ended before the live connection of the page opened', () =
         document.body.removeEventListener(SETUP_STREAM_OPEN_EVENT, record);
 
         expect(raised).toBe(0);
+    });
+});
+
+describe("a save that starts each app's webhook job", () => {
+    let assign;
+
+    beforeEach(() => {
+        assign = stubLocation();
+        postForm.mockReset();
+        toastError.mockReset();
+    });
+
+    afterEach(() => {
+        Object.defineProperty(window, 'location', {configurable: true, writable: true, value: realLocation});
+        document.body.innerHTML = '';
+    });
+
+    function render() {
+        document.body.innerHTML = `
+            <div class="setup-page" data-setup-page>
+                <form data-setup-form data-save-url="/setup/automation/save" data-setup-commit-always>
+                    <input type="checkbox" name="trigger[]" value="radarr" checked>
+                    <div id="results" data-setup-webhook-results data-setup-webhook-state="none"></div>
+                </form>
+                <a id="skip" href="/setup/features?run=first" data-setup-skip>Skip</a>
+                <button type="button" id="commit" data-action="setup.commit" data-next-url="/setup/features?run=first">Save and Continue</button>
+            </div>`;
+        initSetupPage();
+        postForm.mockResolvedValue({...answer('{"ok":true}'), headers: new Headers({'X-Tabularr-Webhook-Jobs': '2'})});
+    }
+
+    /** Draws the results block again as htmx does after a job ended, with the attributes given. */
+    function draw(attributes) {
+        document.getElementById('results').outerHTML = `<div id="results" data-setup-webhook-results ${attributes}></div>`;
+        document.getElementById('results').dispatchEvent(new Event('htmx:afterSettle', {bubbles: true}));
+    }
+
+    const commit = () => /** @type {HTMLButtonElement} */ (document.getElementById('commit'));
+
+    it('waits with the button busy and naming the apps, then moves on by itself once every job succeeded', async () => {
+        render();
+        const redraws = vi.fn();
+        document.body.addEventListener('setup-webhooks-updated', redraws);
+
+        commit().click();
+        await flush();
+
+        expect(redraws).toHaveBeenCalledTimes(1);
+        draw('data-setup-webhook-state="running" data-setup-webhook-waits="[&quot;Radarr&quot;,&quot;Sonarr&quot;]" data-setup-webhook-seconds="170"');
+        expect(commit().disabled).toBe(true);
+        expect(commit().getAttribute('aria-busy')).toBe('true');
+        expect(commit().textContent.trim()).toBe(`Waiting for ${isolate('Radarr')} and ${isolate('Sonarr')}`);
+        expect(assign).not.toHaveBeenCalled();
+
+        draw('data-setup-webhook-state="running" data-setup-webhook-waits="[&quot;Sonarr&quot;]" data-setup-webhook-seconds="120"');
+        expect(commit().textContent.trim()).toBe(`Waiting for ${isolate('Sonarr')}`);
+
+        draw('data-setup-webhook-state="done"');
+        await flush();
+
+        expect(assign).toHaveBeenCalledWith('/setup/features?run=first');
+        expect(toastError).not.toHaveBeenCalled();
+    });
+
+    it('stays when a job failed, names the app and why, and has the button ready again', async () => {
+        render();
+
+        commit().click();
+        await flush();
+        draw('data-setup-webhook-state="running" data-setup-webhook-waits="[&quot;Radarr&quot;,&quot;Sonarr&quot;]" data-setup-webhook-seconds="170"');
+        draw('data-setup-webhook-state="failed" data-setup-webhook-failed="Sonarr did not save the webhook, because it answered 401 Unauthorized."');
+        await flush();
+
+        expect(assign).not.toHaveBeenCalled();
+        expect(toastError).toHaveBeenCalledWith('Sonarr did not save the webhook, because it answered 401 Unauthorized.');
+        expect(commit().disabled).toBe(false);
+        expect(commit().hasAttribute('aria-busy')).toBe(false);
+        expect(commit().textContent).toBe('Save and Continue');
+    });
+
+    /**
+     * The step stayed because a job failed, and the form it saved counts as saved, so the next
+     * press posts it again, which runs the failed app's job again, rather than moving on with
+     * that app's webhook missing.
+     */
+    it('runs the jobs again on the next press after a failed one, rather than moving on', async () => {
+        render();
+        const saves = () => postForm.mock.calls.filter((call) => call[0] === '/setup/automation/save').length;
+
+        commit().click();
+        await flush();
+        draw('data-setup-webhook-state="failed" data-setup-webhook-failed="Tabularr could not ask Lidarr to list its connections, because it did not answer."');
+        await flush();
+        expect(saves()).toBe(1);
+
+        commit().click();
+        await flush();
+
+        expect(saves()).toBe(2);
+        expect(assign).not.toHaveBeenCalled();
+        draw('data-setup-webhook-state="done"');
+        await flush();
+        expect(assign).toHaveBeenCalledWith('/setup/features?run=first');
+    });
+
+    it('reads the results once more when the job limit the block names passes with no word from a job', async () => {
+        render();
+        const redraws = vi.fn();
+        document.body.addEventListener('setup-webhooks-updated', redraws);
+
+        commit().click();
+        await flush();
+        draw('data-setup-webhook-state="running" data-setup-webhook-waits="[&quot;Radarr&quot;]" data-setup-webhook-seconds="1"');
+        await new Promise((resolve) => setTimeout(resolve, 1100));
+
+        expect(redraws).toHaveBeenCalledTimes(2);
+        draw('data-setup-webhook-state="failed" data-setup-webhook-failed="Tabularr stopped waiting for Radarr."');
+        await flush();
+
+        expect(toastError).toHaveBeenCalledWith('Tabularr stopped waiting for Radarr.');
+        expect(commit().disabled).toBe(false);
+    });
+
+    /**
+     * htmx draws the block again by replacing it, and an update that arrives while the block's
+     * request runs waits on the block that request replaces, so it is lost. Jobs that end at the
+     * same moment send their updates together, and the last of them would then never show.
+     */
+    it('draws the block once more when a job ended while the block was being drawn', async () => {
+        render();
+        const redraws = vi.fn();
+        document.body.addEventListener('setup-webhooks-updated', redraws);
+
+        commit().click();
+        await flush();
+        expect(redraws).toHaveBeenCalledTimes(1);
+        document.getElementById('results').dispatchEvent(new Event('htmx:beforeRequest', {bubbles: true}));
+        document.body.dispatchEvent(new CustomEvent('setup-webhooks-updated', {bubbles: true}));
+        expect(redraws).toHaveBeenCalledTimes(2);
+        draw('data-setup-webhook-state="running" data-setup-webhook-waits="[&quot;Radarr&quot;]" data-setup-webhook-seconds="170"');
+
+        expect(redraws).toHaveBeenCalledTimes(3);
+        draw('data-setup-webhook-state="done"');
+        await flush();
+
+        expect(redraws).toHaveBeenCalledTimes(3);
+        expect(assign).toHaveBeenCalledWith('/setup/features?run=first');
+    });
+
+    it('lets Skip leave while the jobs run', async () => {
+        render();
+
+        commit().click();
+        await flush();
+        draw('data-setup-webhook-state="running" data-setup-webhook-waits="[&quot;Radarr&quot;]" data-setup-webhook-seconds="170"');
+        const press = new MouseEvent('click', {bubbles: true, cancelable: true, button: 0});
+        document.getElementById('skip').dispatchEvent(press);
+        await flush();
+
+        expect(press.defaultPrevented ? assign.mock.calls.at(-1)?.[0] : 'not stopped').toMatch(/features|not stopped/);
+        expect(confirmDialog).not.toHaveBeenCalled();
     });
 });

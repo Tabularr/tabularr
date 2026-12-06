@@ -11,6 +11,7 @@ use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\ModalChrome;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\OrDivider;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\TriggerSources;
 use App\Web\Presenters\ViewEscape;
@@ -211,63 +212,73 @@ $appConnections = is_array($appConnections ?? null) ? $appConnections : [];
                     attributes: ['id' => 'wizard-token-error', 'role' => 'alert', 'hidden' => true],
                 ) ?>
                 <div id="wizard-webhook-block">
-                    <p class="modal-note"><i class="<?= Icon::TaskActivity->classes() ?>"></i><span
-                                class="modal-note-text">This trigger starts <strong id="wizard-summary-task">…</strong><span
-                                    id="wizard-summary-preset"></span>.</span></p>
-                    <?php // app/trigger-wizard shows the panel of the trigger's app, and its Add button posts
-                    // to the trigger's app-webhook endpoint, which answers in the footer.?>
-                    <?php foreach ($appConnections as $appSource => $connections): ?>
-                        <?php $appLabel = TriggerSources::label((string) $appSource); ?>
-                        <div class="wizard-set-webhook" data-wizard-app-source="<?= ViewEscape::escape((string) $appSource) ?>" hidden>
-                            <?php if ($connections === []): ?>
-                                <p class="modal-description">Connect <?= ViewEscape::escape($appLabel) ?> on the <?= OptionName::html(SettingsPath::Connections->value) ?> page, and Tabularr can add this webhook to <?= ViewEscape::escape($appLabel) ?> itself.</p>
-                            <?php else: ?>
-                                <p class="modal-description">Tabularr can add this webhook to <?= ViewEscape::escape($appLabel) ?> itself, or you can follow the steps below.</p>
-                                <?php if (count($connections) > 1): ?>
-                                    <div class="wizard-set-webhook__connections">
-                                        <?php foreach ($connections as $connection): ?>
-                                            <label class="field-check"><input type="checkbox" value="<?= ViewEscape::escape($connection['id']) ?>" data-wizard-app-connection checked> <?= ViewEscape::name($connection['name']) ?><span class="wizard-set-webhook__added" data-wizard-app-added="<?= ViewEscape::escape($connection['id']) ?>" hidden>Added</span></label>
-                                        <?php endforeach; ?>
-                                    </div>
+                    <?php // app/trigger-wizard hides this once Add to the app added the webhook to every chosen
+                    // connection, and shows the confirmation under it in its place.?>
+                    <div id="wizard-webhook-manual">
+                        <p class="modal-note"><i class="<?= Icon::TaskActivity->classes() ?>"></i><span
+                                    class="modal-note-text">This trigger starts <strong id="wizard-summary-task">…</strong><span
+                                        id="wizard-summary-preset"></span>.</span></p>
+                        <?php // app/trigger-wizard shows the panel of the trigger's app, and its Add button posts
+                        // to the trigger's app-webhook endpoint, which answers in the footer.?>
+                        <?php foreach ($appConnections as $appSource => $connections): ?>
+                            <?php $appLabel = TriggerSources::label((string) $appSource); ?>
+                            <div class="wizard-set-webhook" data-wizard-app-source="<?= ViewEscape::escape((string) $appSource) ?>" hidden>
+                                <?php if ($connections === []): ?>
+                                    <p class="modal-description">Connect <?= ViewEscape::escape($appLabel) ?> on the <?= OptionName::html(SettingsPath::Connections->value) ?> page, and Tabularr can add this webhook to <?= ViewEscape::escape($appLabel) ?> itself.</p>
                                 <?php else: ?>
-                                    <p class="modal-description" data-wizard-app-added="<?= ViewEscape::escape($connections[0]['id']) ?>" hidden>Tabularr added this webhook to <?= ViewEscape::name($connections[0]['name']) ?>.</p>
+                                    <p class="modal-description">Tabularr can add this webhook to <?= ViewEscape::escape($appLabel) ?> itself, or you can follow the steps below.</p>
+                                    <?php if (count($connections) > 1): ?>
+                                        <div class="wizard-set-webhook__connections">
+                                            <?php foreach ($connections as $connection): ?>
+                                                <label class="field-check"><input type="checkbox" value="<?= ViewEscape::escape($connection['id']) ?>" data-wizard-app-connection checked> <?= ViewEscape::name($connection['name']) ?><span class="wizard-set-webhook__added" data-wizard-app-added="<?= ViewEscape::escape($connection['id']) ?>" hidden>Added</span></label>
+                                            <?php endforeach; ?>
+                                        </div>
+                                    <?php else: ?>
+                                        <p class="modal-description" data-wizard-app-added="<?= ViewEscape::escape($connections[0]['id']) ?>" hidden>Tabularr added this webhook to <?= ViewEscape::name($connections[0]['name']) ?>.</p>
+                                    <?php endif; ?>
+                                    <div class="wizard-set-webhook__actions">
+                                        <button type="button" class="btn btn--secondary btn--sm" data-wizard-app-add data-wizard-app-label="<?= ViewEscape::escape($appLabel) ?>"
+                                                data-wizard-app-connections="<?= ViewEscape::escape(implode(' ', array_column($connections, 'id'))) ?>"><?= Icon::AddWebhookToApp->html('button-icon') ?>Add to <?= ViewEscape::escape($appLabel) ?></button>
+                                    </div>
+                                    <?= OrDivider::html(label: 'Or Set It Up Manually') ?>
                                 <?php endif; ?>
-                                <div class="wizard-set-webhook__actions">
-                                    <button type="button" class="btn btn--secondary btn--sm" data-wizard-app-add data-wizard-app-label="<?= ViewEscape::escape($appLabel) ?>"
-                                            data-wizard-app-connections="<?= ViewEscape::escape(implode(' ', array_column($connections, 'id'))) ?>">Add to <?= ViewEscape::escape($appLabel) ?></button>
+                            </div>
+                        <?php endforeach; ?>
+                        <ol class="webhook-steps">
+                            <li>In <strong id="wizard-app-name">…</strong>, add a Webhook under
+                                <span class="text-emphasis"><?= ViewEscape::escape(SettingsPath::of('Settings', 'Connect')) ?></span>.</li>
+                            <li id="wizard-webhook-events">Enable <span class="option-name">On File Import</span> and <span class="option-name">On File Upgrade</span>.</li>
+                            <li class="webhook-steps__step--reveal">Set <span class="option-name">Method</span> to <code>POST</code> and paste this <span class="option-name">Webhook URL</span>:
+                                <div class="control-join has-end api-token-reveal api-token-reveal--sm"><textarea id="wizard-url" class="control control--mono" rows="2" readonly aria-label="Webhook URL" spellcheck="false">…</textarea>
+                                    <button type="button" id="wizard-url-copy" class="btn btn--icon control-join__end"
+                                            data-tooltip="Copy to clipboard" aria-label="Copy to clipboard"><i class="<?= Icon::CopyAction->classes() ?>"></i>
+                                    </button>
                                 </div>
-                            <?php endif; ?>
-                        </div>
-                    <?php endforeach; ?>
-                    <ol class="webhook-steps">
-                        <li>In <strong id="wizard-app-name">…</strong>, add a Webhook under
-                            <span class="text-emphasis"><?= ViewEscape::escape(SettingsPath::of('Settings', 'Connect')) ?></span>.</li>
-                        <li id="wizard-webhook-events">Enable <span class="option-name">On File Import</span> and <span class="option-name">On File Upgrade</span>.</li>
-                        <li class="webhook-steps__step--reveal">Set <span class="option-name">Method</span> to <code>POST</code> and paste this <span class="option-name">Webhook URL</span>:
-                            <div class="control-join has-end api-token-reveal api-token-reveal--sm"><textarea id="wizard-url" class="control control--mono" rows="2" readonly aria-label="Webhook URL" spellcheck="false">…</textarea>
-                                <button type="button" id="wizard-url-copy" class="btn btn--icon control-join__end"
-                                        data-tooltip="Copy to clipboard" aria-label="Copy to clipboard"><i class="<?= Icon::CopyAction->classes() ?>"></i>
-                                </button>
-                            </div>
-                        </li>
-                        <li class="webhook-steps__step--reveal">Set <span class="option-name">Username</span> to <code>token</code> and <span class="option-name">Password</span> to:
-                            <div class="control-join has-end api-token-reveal api-token-reveal--sm"><code id="wizard-password"
-                                                                                     class="control control--mono control--static api-token-code">…</code>
-                                <button type="button" class="btn btn--icon control-join__end js-token-reveal"
-                                        data-tooltip="Show token" aria-pressed="false" aria-label="Show token"><i
-                                            class="<?= Icon::RevealHidden->classes() ?>"></i></button>
-                                <button type="button" id="wizard-password-copy" class="btn btn--icon control-join__end"
-                                        data-tooltip="Copy to clipboard" aria-label="Copy to clipboard"><i class="<?= Icon::CopyAction->classes() ?>"></i>
-                                </button>
-                            </div>
-                        </li>
-                        <li>Test the connection, then save it.</li>
-                    </ol>
-                    <?php // app/trigger-wizard names the source's missing-file event, and hides this for a source with none.?>
-                    <p class="modal-note" id="wizard-missing-file-note" hidden>
-                        <?= Icon::StatusInfo->html(); ?>
-                        <span class="modal-note-text">Optional, and separate from the task: checking <span class="option-name" id="wizard-missing-file-event">…</span> as well lets <?= ViewEscape::escape(AppVersion::NAME); ?> repair <span class="wizard-missing-file-app">…</span> losing track of files after a title folder moves. One trigger per <span class="wizard-missing-file-app">…</span> is enough.</span>
-                    </p>
+                            </li>
+                            <li class="webhook-steps__step--reveal">Set <span class="option-name">Username</span> to <code>token</code> and <span class="option-name">Password</span> to:
+                                <div class="control-join has-end api-token-reveal api-token-reveal--sm"><code id="wizard-password"
+                                                                                         class="control control--mono control--static api-token-code">…</code>
+                                    <button type="button" class="btn btn--icon control-join__end js-token-reveal"
+                                            data-tooltip="Show token" aria-pressed="false" aria-label="Show token"><i
+                                                class="<?= Icon::RevealHidden->classes() ?>"></i></button>
+                                    <button type="button" id="wizard-password-copy" class="btn btn--icon control-join__end"
+                                            data-tooltip="Copy to clipboard" aria-label="Copy to clipboard"><i class="<?= Icon::CopyAction->classes() ?>"></i>
+                                    </button>
+                                </div>
+                            </li>
+                            <li>Test the connection, then save it.</li>
+                        </ol>
+                        <?php // app/trigger-wizard names the source's missing-file event, and hides this for a source with none.?>
+                        <p class="modal-note" id="wizard-missing-file-note" hidden>
+                            <?= Icon::StatusInfo->html(); ?>
+                            <span class="modal-note-text">Optional, and separate from the task: checking <span class="option-name" id="wizard-missing-file-event">…</span> as well lets <?= ViewEscape::escape(AppVersion::NAME); ?> repair <span class="wizard-missing-file-app">…</span> losing track of files after a title folder moves. One trigger per <span class="wizard-missing-file-app">…</span> is enough.</span>
+                        </p>
+                    </div>
+                    <div class="wizard-added" id="wizard-webhook-added" role="status" hidden>
+                        <?= Icon::StatusSuccess->html('wizard-added__icon') ?>
+                        <p class="wizard-added__title" id="wizard-webhook-added-title">Webhook Added</p>
+                        <div class="wizard-added__lines" id="wizard-webhook-added-lines"></div>
+                    </div>
                 </div><?php /* /#wizard-webhook-block */ ?>
 
                 <div id="wizard-bazarr-webhook-block" hidden>

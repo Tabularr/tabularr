@@ -30,6 +30,7 @@ const COMMANDS: &[&str] = &[
     "set_shell_settings",
     "title_bar_for_page",
     "new_window",
+    "open_in_browser",
     "start_server",
     "enter_claim_code",
     "close_this_window",

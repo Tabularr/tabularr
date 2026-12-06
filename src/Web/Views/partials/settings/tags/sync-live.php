@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Library\TitleTags\Sync\TagSyncConnection;
 use App\Library\TitleTags\Sync\TagSyncMode;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\ServiceMark;
+use App\Web\Presenters\Spinner;
 use App\Web\Presenters\TitleTagChip;
 use App\Web\Presenters\ViewEscape;
 
@@ -18,6 +20,10 @@ use App\Web\Presenters\ViewEscape;
  * The dialog includes one `$part` at a time. The live route renders the summary for its
  * target and, with `$oob`, the other two out of band. A refused setting renders its reason
  * in the summary and leaves the other two as they were.
+ *
+ * A name preview with no names says why: a connection that was never read offers Read Tags Now,
+ * which answers with `readJob`, the run's job, so the line waits for that run, and one that was
+ * read has none.
  *
  * @param array<string, mixed> $live
  * @param string|null $part `summary`, `names` or `example`, or null for the live route's answer
@@ -58,18 +64,49 @@ $summaryHtml = static function () use ($error, $summary, $mode, $connection): st
     return $html . '</p>';
 };
 
-$namesHtml = static function () use ($samples): string {
-    if ($samples === []) {
-        return '<p class="ttag-sync-hint">This connection has no tags yet. A sync reads them first.</p>';
+$neverRead = ($live['neverRead'] ?? false) === true;
+$readJob = is_int($live['readJob'] ?? null) ? $live['readJob'] : null;
+$readRefused = is_string($live['readRefused'] ?? null) ? $live['readRefused'] : '';
+
+$namesHtml = static function () use ($samples, $connection, $neverRead, $readJob, $readRefused): string {
+    if ($samples !== []) {
+        $html = '<div class="ttag-sync-names">';
+        foreach ($samples as $sample) {
+            $html .= '<div class="ttag-sync-name"><span class="ttag-sync-name-value">' . ViewEscape::escape($sample['name']) . '</span>'
+                . '<span class="ttag-sync-arrow" aria-hidden="true">' . Icon::ChangedTo->html() . '</span>'
+                . '<span class="ttag-sync-name-label">' . ViewEscape::escape($sample['label']) . '</span></div>';
+        }
+
+        return $html . '</div>';
     }
-    $html = '<div class="ttag-sync-names">';
-    foreach ($samples as $sample) {
-        $html .= '<div class="ttag-sync-name"><span class="ttag-sync-name-value">' . ViewEscape::escape($sample['name']) . '</span>'
-            . '<span class="ttag-sync-arrow" aria-hidden="true">' . Icon::ChangedTo->html() . '</span>'
-            . '<span class="ttag-sync-name-label">' . ViewEscape::escape($sample['label']) . '</span></div>';
+    $name = $connection === null ? 'this connection' : $connection->name;
+    $tags = $connection === null ? 'tags' : ConnectionTypeCatalog::tagNoun($connection->type, 2);
+    $tag = $connection === null ? 'tag' : ConnectionTypeCatalog::tagNoun($connection->type);
+    $counted = sprintf('The titles that carry each %s are counted once a library scan has found them, so before the first library scan each %s counts no titles.', $tag, $tag);
+    if ($readJob !== null && $readJob > 0) {
+        return '<p class="ttag-sync-hint" data-ttag-read-job="' . (int) $readJob . '"'
+            . ' data-ttag-read-failed="' . ViewEscape::escape(sprintf('Tabularr could not read the %s of %s. The Sync Title Tags run on the Tasks page says why.', $tags, $name)) . '"'
+            . ' aria-busy="true">' . Spinner::html() . ' '
+            . ViewEscape::escape(sprintf('Tabularr is reading the %s of %s now. They show here when the read ends.', $tags, $name)) . '</p>';
+    }
+    if (!$neverRead || $connection === null) {
+        return '<p class="ttag-sync-hint">' . ViewEscape::escape(sprintf('%s has no %s. %s', $name, $tags, $counted)) . '</p>';
+    }
+    $html = '<div><p class="ttag-sync-hint">'
+        . ViewEscape::escape(sprintf(
+            'Tabularr has not read the %s of %s yet. %s reads them once in the background and imports none of them, whatever the mode. %s',
+            $tags,
+            $name,
+            'Read ' . ucfirst($tags) . ' Now',
+            $counted,
+        )) . '</p>';
+    if ($readRefused !== '') {
+        $html .= Callout::html(ViewEscape::escape($readRefused), CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['role' => 'alert']);
     }
 
-    return $html . '</div>';
+    return $html . '<button type="button" class="btn btn--ghost btn--sm" hx-post="/ui/tags/sync/' . (int) $connection->connectionId . '/read"'
+        . ' hx-target="#ttag-sync-names" hx-swap="innerHTML" hx-disabled-elt="this">'
+        . Icon::Rescan->html() . ' Read ' . ViewEscape::escape(ucfirst($tags)) . ' Now</button></div>';
 };
 
 $exampleHtml = static function () use ($example, $exampleTag, $connection): string {

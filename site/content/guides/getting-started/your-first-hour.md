@@ -107,7 +107,7 @@ Opening another step from the list on the left, pressing *Back*, or using the br
 The *Connections* step looks for Plex, Sonarr, Radarr, Lidarr, Bazarr, Jellyfin, and Emby on this computer, at the ports they use out of the box. Each one that answers gets a row with its address already filled in.
 
 - For Sonarr, Radarr, and Lidarr, paste its API key. The row tells you where it shows the key and links to that page.
-- For Plex, choose *Sign In with Plex*. Plex's sign-in page opens in a window of its own, and Tabularr keeps the server's key, never your password.
+- For Plex, choose *Sign In with Plex*. Plex's sign-in page opens in a window of its own, or in your web browser in the Tabularr desktop app, and Tabularr keeps the server's key, never your password.
 - For Jellyfin and Emby, enter the username and password of an administrator of the server. Saving the connection creates an API key named Tabularr in the server, and Tabularr keeps that key, never your password. Jellyfin also offers *Use Quick Connect*, which signs in with a code instead of a password.
 - For Plex, Jellyfin, and Emby, the row also has *API Key* under its sign-in, past a line that says OR, because either one connects. It takes a key you copied, and the row says where the server shows or creates one.
 
@@ -198,7 +198,7 @@ Under *Triggers*, check the apps that should tell Tabularr the moment something 
 - Sonarr, Radarr, or Lidarr tells Tabularr when it imports, upgrades, or renames a file.
 - Bazarr tells Tabularr of each subtitle it downloads.
 
-Saving the step adds a webhook in that app, so there is nothing to set up on its side. Tabularr asks each app in the background after the save, and the step shows each app's result as soon as that app answers, so you can go on to the next step meanwhile. The step shows *Triggers* only once an app is connected. *Tabularr Address* is the address those apps reach Tabularr at, and the check button beside it asks each app to send Tabularr a test message. [Triggers from other apps](../connections/triggers-from-sonarr-and-radarr.md) explains what the webhook sends.
+Saving the step adds a webhook in that app, so there is nothing to set up on its side. Tabularr asks each app after the save, the step shows each app's result as soon as that app answers, and the next step opens by itself once every app has saved its webhook. When an app could not save it, the step stays open and names that app and the reason. The step shows *Triggers* only once an app is connected. *Tabularr Address* is the address those apps reach Tabularr at, and the check button beside it asks each app to send Tabularr a test message. [Triggers from other apps](../connections/triggers-from-sonarr-and-radarr.md) explains what the webhook sends.
 
 ## Choose the features you want
 

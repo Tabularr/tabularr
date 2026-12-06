@@ -58,6 +58,7 @@ final class SettingsRoutes
         $router->post('/partials/tags/sync/{connectionId}/live', fn(Request $request): Response => $titleTagSyncController->liveSummary($request));
         $router->post('/ui/tags/sync/{connectionId}', fn(Request $request): Response => $titleTagSyncController->save($request));
         $router->post('/ui/tags/sync/{connectionId}/preview', fn(Request $request): Response => $titleTagSyncController->preview($request));
+        $router->post('/ui/tags/sync/{connectionId}/read', fn(Request $request): Response => $titleTagSyncController->readTags($request));
         $router->post('/ui/tags/sync/{connectionId}/confirm', fn(Request $request): Response => $titleTagSyncController->confirm($request));
         $router->post('/ui/tags/sync/{connectionId}/run', fn(Request $request): Response => $titleTagPageController->runSync($request));
         $router->get('/ui/tags/unlink-preview', fn(Request $request): Response => $titleTagPageController->unlinkPreview($request));
