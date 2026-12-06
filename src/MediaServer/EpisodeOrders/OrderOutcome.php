@@ -9,7 +9,7 @@ use App\Core\Utils\ListWords;
 use App\MediaServer\WatchHistory\UnreadWatchAccount;
 use App\MediaServer\WatchHistory\WatchRestoreReport;
 
-/** What became of a series' watch marks in an order change, as Changed in Plex shows it. */
+/** What became of a series' watch marks in an order change, as Set in Plex shows it. */
 final readonly class OrderOutcome
 {
     public const string GOOD = 'good';

@@ -1219,7 +1219,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
     /**
      * A search keeps the series of a group whose name, year, or folder name holds its text, and
-     * counts them, and Changed in Plex keeps the shows whose name or title holds it.
+     * counts them, and Set in Plex keeps the shows whose name or title holds it.
      */
     /**
      * Each series' group is kept until the database changes, so a page of a group reads only the

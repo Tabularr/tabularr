@@ -36,7 +36,7 @@ It sets the episode order of a series on your Plex server, like "Episode orderin
 |---|---|---|
 | *Set Episode Order in Plex* | *Set in Plex…* on {page:ReviewMatches}, on its *Ready to Switch* group, in the ways out of a row under *Needs You*, in *Compare Episodes*, and on the *Order* tab. The name of an order in a series' season table, which opens the dialog with that order chosen. *Set Episode Order in Plex…* under *Edit* in a series' ⋯ menu and in the right-click menu of the media table | The order you choose |
 | *Pin to TVDB* | *Pin to TVDB…* on the *Ended, Shows Right* group, and under *Edit* in the right-click menu of several series | The TVDB order it follows through its library today, set on the series itself |
-| *Undo Episode Order* | *Undo…* and *Undo All…* under *Changed in Plex* | The order from before |
+| *Undo Episode Order* | *Undo…* and *Undo All…* under *Set in Plex* | The order from before |
 
 ## How it works
 
@@ -92,7 +92,7 @@ Plex keeps a single order for a series across the whole server. Setting it in on
 
 ### Undo
 
-*Changed in Plex*, under *Episode Matching* on {page:ReviewMatches}, lists each series whose order Tabularr set, with what happened to its watched marks. *Undo…* sets the previous order back, saving the marks first and restoring them afterwards. A series whose order someone changed in Plex since then cannot be undone, and *Undo All…* leaves it alone.
+*Set in Plex*, under *Episode Matching* on {page:ReviewMatches}, lists each series whose order Tabularr set, with what happened to its watched marks. *Undo…* sets the previous order back, saving the marks first and restoring them afterwards. A series whose order someone changed in Plex since then cannot be undone, and *Undo All…* leaves it alone.
 
 A change belongs to the Plex server it was made on, by its machine identifier. Another server at the connection's address, such as one the connection was pointed at or a Plex installed anew, holds the same series under the same names, so the dialog says the change was made on another server and sends nothing. Undo works once the first server answers at the connection again. When that server will not come back, *Forget Earlier Server* in the connection's menu on [Connections](../settings/connections.md#forget-earlier-server) forgets the change. While the connection is paused, as *Connections* describes, no order is set and the run says why.
 

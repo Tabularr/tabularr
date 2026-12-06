@@ -7,7 +7,7 @@ namespace App\Web\Presenters;
 /**
  * The groups of Metadata Matches' Episode Matching area, in the order the Matches list shows them: first the
  * two that wait for a person, the one a click finishes before the one that needs a choice, then
- * the series that need nothing now, and last Hidden and Changed in Plex. A series in Changed in
+ * the series that need nothing now, and last Hidden and Set in Plex. A series in Set in
  * Plex is in its other group too.
  */
 enum EpisodeOrderGroup: string
@@ -62,7 +62,7 @@ enum EpisodeOrderGroup: string
             self::NotOnTmdb  => 'Not on TMDB',
             self::Fits       => 'Fits',
             self::Hidden     => 'Hidden',
-            self::Changed    => 'Changed in Plex',
+            self::Changed    => 'Set in Plex',
         };
     }
 

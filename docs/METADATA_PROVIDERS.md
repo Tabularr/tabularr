@@ -1253,12 +1253,12 @@ The Episode Matching area of Metadata Matches puts each series with files in one
 | Ended, Shows Right | That ended, that no Plex library plays under a TMDB order, that Plex shows with IDs and no file wrong, and whose files fit TheTVDB's order |
 | Needs You | Any other |
 
-- Changed in Plex lists `mediaserver_order_changes`, and a series in it is in its other group too. See
+- Set in Plex lists `mediaserver_order_changes`, and a series in it is in its other group too. See
   [MEDIA_SERVERS.md "Episode orders"](MEDIA_SERVERS.md#episode-orders).
 - A series whose files are not counted yet is in none. The view's count leaves Not Fetched Yet, Fits,
   and Hidden out. The overview counts Ready to Switch and Needs You as what waits in the
   area, and the top bar counts them while the overview suggests Episode Matching. Waiting for Title Matching, Not Fetched Yet,
-  Hidden, and Changed in Plex show only while they hold a series.
+  Hidden, and Set in Plex show only while they hold a series.
 - `EpisodeOrderGroup` lists the groups in the order a person works through them, which is not the
   order of the rules: Ready to Switch, Needs You, and Ended, Shows Right come first.
 - A row of Ready to Switch or Needs You lists its ways out, which `EpisodeOrderWays` builds from the

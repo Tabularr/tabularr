@@ -33,7 +33,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
     public function testTheGroupsHaveTheirNamesInTheirOrder(): void
     {
         self::assertSame(
-            ['Ready to Switch', 'Needs You', 'Ended, Shows Right', 'Waiting for Title Matching', 'Not Fetched Yet', 'Not on TMDB', 'Fits', 'Hidden', 'Changed in Plex'],
+            ['Ready to Switch', 'Needs You', 'Ended, Shows Right', 'Waiting for Title Matching', 'Not Fetched Yet', 'Not on TMDB', 'Fits', 'Hidden', 'Set in Plex'],
             array_map(static fn(EpisodeOrderGroup $group): string => $group->label(), EpisodeOrderGroup::cases()),
         );
         self::assertSame([EpisodeOrderGroup::Switch, EpisodeOrderGroup::Needs], array_values(array_filter(EpisodeOrderGroup::cases(), static fn(EpisodeOrderGroup $group): bool => $group->offersWays())));

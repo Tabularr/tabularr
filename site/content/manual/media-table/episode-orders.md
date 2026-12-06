@@ -65,11 +65,11 @@ Each series with files is in one group, and each group shows how many series it 
 | *Not on TMDB* | TMDB's page of the series lists no episodes, or you marked the series as not on TMDB. Add the episodes on TMDB, or choose *Clear Decision* on the series' *Overview* tab |
 | *Fits* | Every file is at the number of the order its media server uses. Nothing to do |
 | *Hidden* | The series you hid. *Unhide* puts a series back in its group |
-| *Changed in Plex* | Tabularr set the series' order in Plex. *Undo…* puts back the order it had before |
+| *Set in Plex* | Tabularr set the series' order in Plex. *Undo…* puts back the order it had before |
 
 ![The Ready to Switch group of Episode Matching, with Slam Dunk, an anime that one TMDB order fits](shot:episode-orders "Ready to Switch. For each order the series shows how many of its files are at their own numbers, whether Plex offers it, how many episodes it holds in each season, and the ways out in the order to try them.")
 
-*Waiting for Title Matching*, *Not Fetched Yet*, *Hidden*, and *Changed in Plex* only show when they have a series in them.
+*Waiting for Title Matching*, *Not Fetched Yet*, *Hidden*, and *Set in Plex* only show when they have a series in them.
 
 The search field above the list keeps the series of the group you are on whose name, year, or folder name holds the text you type, as the [search in Metadata Matches](metadata-matches.md#the-title-matching-views) does. *Export Table as CSV* saves the series of the group that the search keeps, so the file holds what the page shows.
 
