@@ -416,7 +416,8 @@ final class WatchHistoryTest extends WatchHistoryDatabaseTest
 
         $batches = array_values(array_filter($this->server->reads, static fn(string $read): bool => str_starts_with($read, 'readSeriesOfEach')));
         self::assertSame(['readSeriesOfEach ' . implode(',', range(1, 16)), 'readSeriesOfEach 17,18'], $batches);
-        self::assertSame([1, 1, 2], [$save->accounts['1']['marks'] ?? null, $save->accounts['17']['marks'] ?? null, $save->marks()]);
+        self::assertSame([1 => 1, 17 => 1], array_filter(array_map(static fn(array $account): int => $account['marks'], $save->accounts)));
+        self::assertSame(2, $save->marks());
     }
 
     public function testAnExactRestoreOfOneSeriesLeavesAnotherAlone(): void
