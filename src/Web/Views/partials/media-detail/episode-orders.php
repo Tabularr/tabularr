@@ -18,8 +18,10 @@ use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ViewEscape;
 
 /**
- * Every order of a series with how its files fit, on the Order tab, and what a media server shows
- * wrong of it. Use has the app follow an order and draws the block again.
+ * Every order of a series with how many of its files each has at the same episode number, on the
+ * Order tab, and what a media server shows wrong of it. Set in Tabularr has the app follow an
+ * order and draws the block again. The two long headings may wrap, so the table keeps to its
+ * column beside the provider choices.
  *
  * The tab is one fixed-height pane, so the orders get as much of it as they can: Set in Plex…
  * and Fetch Other TMDB Orders stand side by side beside the title, the legend shares that row
@@ -101,7 +103,7 @@ $actions = static function () use ($hasOffers, $canFetch, $titleId): void {
             <?= FirstSourceUndo::html($titleId, $undo ?? null) ?>
         <?php endif; ?>
         <table class="data-table data-table--sm eo-orders">
-            <thead><tr><th>Order</th><th>Your Episodes</th><th>Not at the Same Episode Number</th><?php if ($hasOffers): ?><th>Plex Offers It</th><?php endif; ?><th class="eo-action"></th><th class="eo-action"></th></tr></thead>
+            <thead><tr><th>Order</th><th>Your Episodes</th><th class="data-table__wrap">Not at the Same Episode Number</th><?php if ($hasOffers): ?><th class="data-table__wrap">Plex Offers It</th><?php endif; ?><th class="eo-action"></th><th class="eo-action"></th></tr></thead>
             <tbody>
             <?php foreach ($lines as $line): ?>
                 <?php $vals = Json::encodeValue(['from' => 'tab', 'service' => $line->service, 'order' => $line->value]) ?? '{}'; ?>

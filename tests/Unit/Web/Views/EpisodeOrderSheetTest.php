@@ -69,6 +69,20 @@ final class EpisodeOrderSheetTest extends TestCase
         self::assertStringNotContainsString('eo-head', $none);
     }
 
+    /**
+     * The headings longer than their column's figures wrap, so the table keeps to its column beside
+     * the provider choices. On one line "Not at the Same Episode Number" and the wider Set in
+     * Tabularr button pushed the table under the choices at 1440 pixels.
+     */
+    public function testTheLongHeadingsWrapSoTheTableKeepsToItsColumn(): void
+    {
+        $line = new EpisodeOrderLine('tmdb', 'TMDB', 'Aired', 'aired', [], new EpisodeOrderScore(10, 0, 0, 0, true), true, 'Yes');
+        $html = self::render('episode-orders.php', self::vars($line));
+
+        self::assertStringContainsString('<th class="data-table__wrap">Not at the Same Episode Number</th>', $html);
+        self::assertStringContainsString('<th class="data-table__wrap">Plex Offers It</th>', $html);
+    }
+
     /** @return array<string, mixed> */
     private static function vars(EpisodeOrderLine $line): array
     {

@@ -119,13 +119,13 @@
     gap: 0 var(--space-6);
 }
 
-/* A row is as tall as its Compare and Use buttons with a little room, so the Order tab shows
-   more orders. */
+/* A row is as tall as its Compare and Set in Tabularr buttons with a little room, so the Order
+   tab shows more orders. */
 .eo-orders td {
     padding-block: var(--space-1);
 }
 
-/* Compare and Use are columns of their own, as narrow as their buttons. */
+/* Compare and Set in Tabularr are columns of their own, as narrow as their buttons. */
 .eo-orders .eo-action {
     width: 1%;
     padding-inline: 2px;
