@@ -24,12 +24,12 @@ if (!defined('PHPUNIT_COMPOSER_INSTALL')) {
     define('PHPUNIT_COMPOSER_INSTALL', true);
 }
 
-// One worker slot's data root under the system temp, told by tests/Visual/prepare.mjs, which
-// seeds every slot. Told, never derived, like the port: tests/Visual/fixture-paths.mjs owns the
+// One worker slot's data root under the system temp, told by tests/Visual/fixture-server.mjs,
+// which seeds its slot before it starts PHP. Told, never derived, like the port: tests/Visual/fixture-paths.mjs owns the
 // folder, and a second derivation here could reset a folder no server of this run reads.
 $rawFixtureDir = getenv('VISUAL_FIXTURE_DIR');
 if (!is_string($rawFixtureDir) || $rawFixtureDir === '') {
-    fwrite(STDERR, "VISUAL_FIXTURE_DIR is not set. Run this through `npm run test:visual`, whose tests/Visual/prepare.mjs names each slot's data root.\n");
+    fwrite(STDERR, "VISUAL_FIXTURE_DIR is not set. Run this through `npm run test:visual`, whose tests/Visual/fixture-server.mjs names each slot's data root.\n");
     exit(1);
 }
 $fixtureDir = rtrim($rawFixtureDir, '/\\');
@@ -81,8 +81,8 @@ $knownFiles = [
 // be two copies of the logic. See release-fixture-processes.php for what is killed and why.
 require_once __DIR__ . '/release-fixture-processes.php';
 
-// Told, never derived: the port belongs to tests/Visual/fixture-port.mjs, and `pretest:visual`
-// runs tests/Visual/prepare.mjs so that this script is handed the same one the server will bind.
+// Told, never derived: the port belongs to tests/Visual/fixture-port.mjs, and
+// tests/Visual/fixture-server.mjs hands this script the one its server will bind.
 // Running this file directly still resets the fixture. It just cannot free a held port.
 $rawPort = getenv('VISUAL_PORT');
 $fixturePort = is_string($rawPort) && ctype_digit($rawPort) ? (int) $rawPort : null;

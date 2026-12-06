@@ -30,7 +30,7 @@ use Tests\Visual\VisualFixtureSeed;
 /**
  * Proves the visual-regression fixture's INSERTs apply to a freshly migrated schema.
  *
- * The seeder runs only from `pretest:visual`, so a migration that renames a column it
+ * The seeder runs only when a visual run starts its servers, so a migration that renames a column it
  * writes cannot fail anything a normal `composer test` would catch.
  * `media_titles.runtime` became `duration` in V35DurationSeconds and the breakage
  * surfaced only when someone next tried to regenerate a snapshot, with the four
