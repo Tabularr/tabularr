@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\Web\Presenters\Badge;
-use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\OrderPreview;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
@@ -12,7 +11,9 @@ use App\Web\Presenters\ViewEscape;
 /**
  * The episodes of a series before and after, a table for each library that holds it. Each column
  * keeps its width from series to series and each cell one line, cut with the whole text on hover,
- * and a row lights under the pointer. Watch History puts a mix first and the accounts after it.
+ * and a row lights under the pointer. A row whose file would mix or move its watch marks if an
+ * account had watched it carries `data-set-order-mix`, which the Watch History Mixes filter shows,
+ * because the dialog reads no account's history.
  *
  * @var OrderPreview $preview
  * @var EpisodeOrderPlan|null $plan
@@ -38,14 +39,11 @@ $several = $plan !== null && count($plan->shows) > 1;
             <p class="data-table-caption">Plex lists no episode of this series in this library.</p>
         <?php else: ?>
             <table class="data-table data-table--sm data-table--hover data-table--sticky so-list so-episodes">
-                <colgroup><col class="so-episodes__file"><col><col><col><col class="so-episodes__result"><col class="so-episodes__watch"></colgroup>
-                <thead><tr><th>File</th><th>File Holds</th><th>Plex Shows Now</th><th>Plex Will Show</th><th>Result</th><th>Watch History</th></tr></thead>
+                <colgroup><col class="so-episodes__file"><col><col><col><col class="so-episodes__result"></colgroup>
+                <thead><tr><th>File</th><th>File Holds</th><th>Plex Shows Now</th><th>Plex Will Show</th><th>Result</th></tr></thead>
                 <tbody>
                 <?php foreach ($rows as $episode): ?>
-                    <?php $notes = $preview->markNotes($episode); ?>
-                    <?php $note = implode('. ', $notes); ?>
-                    <?php $accounts = $preview->accountsOn($episode); ?>
-                    <tr<?= $note !== '' ? ' class="is-warning"' : '' ?> data-set-order-change="<?= $episode->changes() ? '1' : '0' ?>" data-set-order-wrong="<?= $episode->result->notRight() ? '1' : '0' ?>" data-set-order-mix="<?= $note !== '' ? '1' : '0' ?>">
+                    <tr data-set-order-change="<?= $episode->changes() ? '1' : '0' ?>" data-set-order-wrong="<?= $episode->result->notRight() ? '1' : '0' ?>" data-set-order-mix="<?= $preview->marksCanMoveOn($episode) ? '1' : '0' ?>">
                         <td class="data-table__mono data-table__fit" data-so-label="File"><?= ViewEscape::escape($episode->now->code()) ?></td>
                         <?php
                         $holds = $episode->held->name ?? '';
@@ -56,8 +54,6 @@ $several = $plan !== null && count($plan->shows) > 1;
                         <td data-so-label="Plex Shows Now"<?= ValueTitle::attribute($nowTitle) ?>><?= ViewEscape::escape($nowTitle) ?></td>
                         <td data-so-label="Plex Will Show"<?= ValueTitle::attribute($thenTitle) ?>><?= ViewEscape::escape($thenTitle) ?></td>
                         <td data-so-label="Result"><?= Badge::html(OrderPreview::resultText($episode->result), OrderPreview::resultTone($episode->result), small: true) ?></td>
-                        <?php $watchTitle = implode('. ', array_filter([$note, $accounts], static fn(string $part): bool => $part !== '')); ?>
-                        <td class="so-watch"<?= $watchTitle === '' ? '' : ' data-so-label="Watch History"' . ValueTitle::attribute($watchTitle) ?>><?php if ($accounts . $note !== ''): ?><div class="so-watch__line"><?php foreach ($notes as $mark): ?><?= Badge::html($mark, BadgeTone::Warning, small: true) ?><?php endforeach; ?><?php if ($accounts !== ''): ?><span class="so-watch__names"><?= ViewEscape::escape($accounts) ?></span><?php endif; ?></div><?php endif; ?></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>

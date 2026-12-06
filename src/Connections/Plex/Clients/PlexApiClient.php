@@ -588,13 +588,51 @@ class PlexApiClient
      */
     public function getAllLeaves(string $baseUrl, #[\SensitiveParameter] string $token, int $ratingKey, int $start, int $size, bool $classifyNotFound = false): Result
     {
-        $path = sprintf(
-            '/library/metadata/%d/allLeaves?includeGuids=1&X-Plex-Container-Start=%d&X-Plex-Container-Size=%d',
-            $ratingKey,
-            max(0, $start),
-            max(1, $size),
-        );
-        $result = $this->getContainer($baseUrl, $token, $path, classifyNotFound: $classifyNotFound);
+        return $this->leavesPage($this->getContainer($baseUrl, $token, self::allLeavesPath($ratingKey, $start, $size), classifyNotFound: $classifyNotFound));
+    }
+
+    /**
+     * The first page of the episodes of several series, each as one account sees it, by the
+     * caller's keys, with {@see SettingsRegistry::PLEX_WATCH_ACCOUNTS_AT_ONCE} requests in flight
+     * at once. It is {@see getAllLeaves()} for a read of every account of a server, which one
+     * after another takes a round trip for each of dozens of accounts. A 404 is a file not found
+     * failure, as for an account that cannot see the series.
+     *
+     * @param array<int, array{token: string, ratingKey: int}> $asks
+     * @return array<int, Result<array{items: list<array<array-key, mixed>>, total: int|null, offset?: int, section: string}>> Same keys as `$asks`.
+     */
+    public function getAllLeavesOfEach(string $baseUrl, #[\SensitiveParameter] array $asks, int $size): array
+    {
+        $requests = [];
+        foreach (array_filter($asks, static fn(array $ask): bool => trim($ask['token']) !== '') as $key => $ask) {
+            $requests[$key] = ['url' => rtrim($baseUrl, '/') . self::allLeavesPath($ask['ratingKey'], 0, $size), 'headers' => self::headers($ask['token'])];
+        }
+        $answers = $requests === [] ? [] : $this->httpClient->getEach($requests, [
+            'connect_timeout' => SettingsRegistry::PLEX_API_CONNECT_TIMEOUT_SECONDS,
+            'timeout'         => SettingsRegistry::PLEX_API_FETCH_TIMEOUT_SECONDS,
+            'follow_location' => true,
+        ], SettingsRegistry::PLEX_WATCH_ACCOUNTS_AT_ONCE);
+        $pages = [];
+        foreach ($asks as $key => $ask) {
+            $pages[$key] = trim($ask['token']) === ''
+                ? Result::invalidArgumentFailure('Missing Plex token.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))
+                : $this->leavesPage(self::containerOf($answers[$key] ?? ['status' => 0, 'body' => ''], $requests[$key]['url'] ?? '', $ask['token'], true));
+        }
+
+        return $pages;
+    }
+
+    private static function allLeavesPath(int $ratingKey, int $start, int $size): string
+    {
+        return sprintf('/library/metadata/%d/allLeaves?includeGuids=1&X-Plex-Container-Start=%d&X-Plex-Container-Size=%d', $ratingKey, max(0, $start), max(1, $size));
+    }
+
+    /**
+     * @param Result<array<string, mixed>> $result
+     * @return Result<array{items: list<array<array-key, mixed>>, total: int|null, offset?: int, section: string}>
+     */
+    private function leavesPage(Result $result): Result
+    {
         if ($result->isFailure()) {
             return $result->isFileNotFoundFailure() ? $result : Result::runtimeFailure($result->getMessage(), LogLevel::Warning);
         }
@@ -910,49 +948,65 @@ class PlexApiClient
         $url = rtrim($baseUrl, '/') . $path;
 
         try {
-            $response = $this->httpClient->get($url, [
-                'Accept: application/json',
-                'X-Plex-Token: ' . $token,
-            ], [
+            $response = $this->httpClient->get($url, self::headers($token), [
                 'connect_timeout' => $connectTimeout,
                 'timeout'         => $fetchTimeout,
                 'follow_location' => true,
             ]);
-            $body = $response['body'];
-            $status = $response['status'];
-            $curlError = UrlRedactor::redactHttpMessage($response['error'] ?? '', $url, ['X-Plex-Token: ' . $token]);
-
-            if ($body === '') {
-                $message = 'Empty response from ' . UrlRedactor::redact($url) . ($curlError !== '' ? ': ' . $curlError : '');
-                if (($response['errno'] ?? 0) === CURLE_OPERATION_TIMEDOUT) {
-                    return Result::runtimeFailure($message, LogLevel::Warning)->withFailureReason(PlexRequestFailure::TimedOut)->withCategory(LogCategory::forClass(self::class));
-                }
-
-                return Result::runtimeFailure($message, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
-            }
-            if ($status === 404 && $classifyNotFound) {
-                return Result::fileNotFoundFailure('HTTP 404 from ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
-            }
-            if ($status < 200 || $status >= 300) {
-                return Result::runtimeFailure('HTTP ' . $status . ' from ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
-            }
-
-            /** @var mixed $decoded */
-            $decoded = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
-            $container = is_array($decoded) ? ($decoded['MediaContainer'] ?? null) : null;
-            if (!is_array($container)) {
-                return Result::runtimeFailure('Missing MediaContainer in response from ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
-            }
-
-            /** @var Result<array<string, mixed>> */
-            return Result::successWithArray($container);
-        } catch (JsonException $e) {
-            return Result::invalidJsonFailure('Invalid JSON from ' . UrlRedactor::redact($url) . ': ' . $e->getMessage())->withCategory(LogCategory::forClass(self::class));
         } catch (Throwable $e) {
             $detail = UrlRedactor::redactHttpMessage($e->getMessage(), $url, ['X-Plex-Token: ' . $token]);
             $this->logger->error('Request failed for ' . UrlRedactor::redact($url) . ': ' . $detail, LogCategory::forClass(self::class));
             return Result::runtimeFailure('Request failed: ' . $detail)->withCategory(LogCategory::forClass(self::class));
         }
+
+        return self::containerOf($response, $url, $token, $classifyNotFound);
+    }
+
+    /** @return list<string> */
+    private static function headers(#[\SensitiveParameter] string $token): array
+    {
+        return ['Accept: application/json', 'X-Plex-Token: ' . $token];
+    }
+
+    /**
+     * The decoded container of an answer, a missing single item classified when asked.
+     *
+     * @param array{status: int, body: string, error?: string|null, errno?: int} $response
+     * @return Result<array<string, mixed>>
+     */
+    private static function containerOf(array $response, string $url, #[\SensitiveParameter] string $token, bool $classifyNotFound): Result
+    {
+        $body = $response['body'];
+        $status = $response['status'];
+        $curlError = UrlRedactor::redactHttpMessage($response['error'] ?? '', $url, ['X-Plex-Token: ' . $token]);
+
+        if ($body === '') {
+            $message = 'Empty response from ' . UrlRedactor::redact($url) . ($curlError !== '' ? ': ' . $curlError : '');
+            if (($response['errno'] ?? 0) === CURLE_OPERATION_TIMEDOUT) {
+                return Result::runtimeFailure($message, LogLevel::Warning)->withFailureReason(PlexRequestFailure::TimedOut)->withCategory(LogCategory::forClass(self::class));
+            }
+
+            return Result::runtimeFailure($message, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+        if ($status === 404 && $classifyNotFound) {
+            return Result::fileNotFoundFailure('HTTP 404 from ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+        if ($status < 200 || $status >= 300) {
+            return Result::runtimeFailure('HTTP ' . $status . ' from ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+        try {
+            /** @var mixed $decoded */
+            $decoded = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException $e) {
+            return Result::invalidJsonFailure('Invalid JSON from ' . UrlRedactor::redact($url) . ': ' . $e->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+        $container = is_array($decoded) ? ($decoded['MediaContainer'] ?? null) : null;
+        if (!is_array($container)) {
+            return Result::runtimeFailure('Missing MediaContainer in response from ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        /** @var Result<array<string, mixed>> */
+        return Result::successWithArray($container);
     }
 
     /**

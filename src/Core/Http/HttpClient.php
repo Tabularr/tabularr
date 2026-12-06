@@ -714,18 +714,21 @@ class HttpClient
     }
 
     /**
-     * GETs to different services, each with its own headers, all in flight at once.
+     * GETs, each with its own headers, all in flight at once or a few at a time.
      *
-     * It is for the few requests one person waits on together, such as one per media
-     * server, so the wait is the slowest service rather than the sum of them. The answers
-     * keep {@see getConcurrent()}'s contract: the caller's keys, in the caller's order, and
-     * a failure response for a request that never finished.
+     * It is for the requests one run waits on together, such as one per media server, or one
+     * per account or season of a series, so the wait is the slowest few rather than the sum of
+     * them. `$window` caps how many are in flight, so a server with dozens of accounts is not
+     * asked dozens of things at the same moment, and 0 puts every one in flight. The answers
+     * keep {@see getConcurrent()}'s contract: the caller's keys, in the caller's order, and a
+     * failure response for a request that never finished.
      *
      * @param array<int, array{url: string, headers: list<string>}> $requests
      * @param HttpOptions $options
+     * @param int $window How many requests are in flight at once, 0 for all of them.
      * @return array<int, HttpResponse> Same keys as `$requests`.
      */
-    public function getEach(#[\SensitiveParameter] array $requests, array $options = []): array
+    public function getEach(#[\SensitiveParameter] array $requests, array $options = [], int $window = 0): array
     {
         return $this->sendMany(
             'GET',
@@ -733,7 +736,7 @@ class HttpClient
             array_map(static fn(array $request): array => $request['headers'], $requests),
             [],
             $options,
-            count($requests),
+            $window > 0 ? $window : count($requests),
         );
     }
 
@@ -1259,6 +1262,15 @@ class HttpClient
         $body = curl_multi_getcontent($ch);
         $response = $this->readHandle($ch, curl_errno($ch) === CURLE_OK ? (string) $body : null, $url, $headers, $headerBuffer, $refusal);
         $response['duration_ms'] = intdiv((int) curl_getinfo($ch, CURLINFO_TOTAL_TIME_T), 1000);
+        // Each answer of a batch writes the line a single request writes, so the time of every
+        // request sent a few at a time reads in the debug log as one sent alone does.
+        $this->logger->debug(sprintf(
+            'response: %d in %s ms %s %s',
+            $response['status'],
+            CountFormatter::format($response['duration_ms']),
+            $method,
+            UrlRedactor::redact($url),
+        ), LogCategory::forClass(self::class));
 
         if ($response['error'] !== null && $logFailure) {
             $this->logTransportFailure($response['error'], $method, $url);

@@ -108,7 +108,10 @@ final class UiNamesTest extends TestCase
         self::assertFalse(UiNames::fills('Load {} Files', 'Load Files'), 'A slot between words needs its value.');
     }
 
-    /** The names file holds names, never a piece of the code that draws one. */
+    /**
+     * The names file holds names, never a piece of the code that draws one: a PHP join with `.`, or
+     * a script's join with `+` and the icon it joins in.
+     */
     public function testTheNamesFileHoldsNoPieceOfCode(): void
     {
         $repository = dirname(__DIR__, 3);
@@ -117,7 +120,7 @@ final class UiNamesTest extends TestCase
         foreach ([AppNames::BUTTONS, AppNames::MENU_ITEMS, AppNames::EITHER_BUTTONS] as $list) {
             foreach ($names[$list] ?? [] as $key => $entry) {
                 $name = is_string($entry) ? $entry : (string) $key;
-                if (preg_match('/\$|<\?|\?>|=>|->|::|\'\s*\.|\.\s*\'/', $name) === 1) {
+                if (preg_match('/\$|<\?|\?>|=>|->|::|\'\s*\.|\.\s*\'|[\'"`]\s*\+|\+\s*[\'"`]|\biconHtml\(/', $name) === 1) {
                     $code[] = $list . ': ' . $name;
                 }
             }

@@ -3165,9 +3165,6 @@
         "your-apps": "fa-table-cells-large"
     },
     "buttons": [
-        "' + ' Cancel' + \"",
-        "' + iconHtml(\"remove-item\") + \"",
-        "' + iconHtml(\"task-monitor\") + \" Task Monitor\" + \"",
         "Accept",
         "Add Again",
         "Add Another Connection",
@@ -3597,6 +3594,7 @@
         "Sync settings",
         "TMDB's Episode Groups",
         "Table Options",
+        "Task Monitor",
         "Task results",
         "Test Connection",
         "Test Mappings",
@@ -3641,7 +3639,6 @@
         "Write .plexmatch Files",
         "Write Again",
         "Write Them Anyway",
-        "` + iconHtml(\"close\") + \"",
         "action",
         "applyLabel",
         "button",

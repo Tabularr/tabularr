@@ -46,6 +46,13 @@ final readonly class UiControls
      */
     private const string JOINED = '/\'\s*\.\s*\'|\'\s*\.\s*((?:[^\'\n]|\'[^\'\n]*\')*?)\s*\.\s*\'/';
 
+    /**
+     * Two script strings joined with `+`, or a piece of code a script string joins in with `+` on
+     * both sides, such as `iconHtml("close")`, in any of a script's three quotes. The pieces of a
+     * join often stand on lines of their own, so the space around a `+` may break a line.
+     */
+    private const string SCRIPT_JOINED = '/["\'`]\s*\+\s*["\'`]|["\'`]\s*\+\s*((?:[^"\'`\n]|"[^"\n]*"|\'[^\'\n]*\')*?)\s*\+\s*["\'`]/';
+
     /** The ellipsis a script writes as an escape, which a menu item that opens a dialog ends with. */
     private const string ESCAPED_ELLIPSIS = '\\u2026';
 
@@ -444,7 +451,7 @@ final readonly class UiControls
 
     /**
      * The text with a slot for each value its code fills in: an echo, a `${…}`, or a piece a PHP
-     * string joins in. Code that draws markup, such as `Icon::Close->html()`, a spinner, or a
+     * string joins in with `.` or a script string joins in with `+`. Code that draws markup, such as `Icon::Close->html()`, a spinner, or a
      * script's `iconHtml("move-to")`, leaves nothing, and so does an element that holds a value
      * alone, such as a count badge, which a person does not read as part of the name. Slots side by
      * side make one.
@@ -455,6 +462,7 @@ final readonly class UiControls
         $filled = static fn(string $code): string => trim($code) === '' || preg_match('/icon|spinner|(?:->|::)html\(/i', $code) === 1 ? ' ' : $slot;
         $text   = (string) preg_replace('/<(\w+)\b[^>]*>\s*(?:<\?=.*?\?>|\$\{[^}]*\})\s*<\/\1>/s', ' ', $text);
         $text   = (string) preg_replace_callback(self::JOINED, static fn(array $join): string => $filled($join[1] ?? ''), $text);
+        $text   = (string) preg_replace_callback(self::SCRIPT_JOINED, static fn(array $join): string => $filled($join[1] ?? ''), $text);
         $text   = (string) preg_replace_callback('/<\?=(.*?)\?>/s', static fn(array $echo): string => $filled($echo[1]), $text);
         $text   = (string) preg_replace_callback('/\$\{([^}]*)\}/', static fn(array $value): string => $filled($value[1]), $text);
         $slots  = preg_quote(self::SLOT, '/');

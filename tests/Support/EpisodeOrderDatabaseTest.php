@@ -16,7 +16,6 @@ use App\MediaServer\EpisodeOrders\EpisodeOrderRunner;
 use App\MediaServer\EpisodeOrders\KeptOrderRepository;
 use App\MediaServer\EpisodeOrders\MediaServerShowOrdersRegistry;
 use App\MediaServer\EpisodeOrders\OrderChangeRepository;
-use App\MediaServer\EpisodeOrders\OrderMarkReader;
 use App\MediaServer\EpisodeOrders\OrderServerFactory;
 use App\MediaServer\EpisodeOrders\OrderSettler;
 use App\MediaServer\EpisodeOrders\OrderTargetRepository;
@@ -92,14 +91,6 @@ abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
         return new OrderChangeRepository($this->main, $this->logger, $this->factory);
     }
 
-    /** One reader for the whole test, as the app's container keeps one, so its list of accounts is shared. */
-    private ?OrderMarkReader $markReader = null;
-
-    protected function markReader(): OrderMarkReader
-    {
-        return $this->markReader ??= new OrderMarkReader($this->histories(), new ResultHandler($this->logger), $this->monotonic ??= new SettableMonotonicClock());
-    }
-
     protected function kept(): KeptOrderRepository
     {
         return new KeptOrderRepository($this->main, $this->logger, $this->factory);
@@ -108,7 +99,7 @@ abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
     /** The dialog's reading of series, with the TMDB orders of Metadata Matches given. */
     protected function preview(EpisodeOrderReview $review): SetEpisodeOrderPreview
     {
-        return new SetEpisodeOrderPreview($this->orderServers(), $this->targets(), $this->changes(), $this->planner(), $this->markReader(), $this->connectionRows(), $review, $this->kept(), new ResultHandler($this->logger));
+        return new SetEpisodeOrderPreview($this->orderServers(), $this->targets(), $this->changes(), $this->planner(), $this->connectionRows(), $review, $this->kept(), new ResultHandler($this->logger), $this->monotonic ??= new SettableMonotonicClock(), $this->logger);
     }
 
     protected function connectionRows(): ConnectionRepository

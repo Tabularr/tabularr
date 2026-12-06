@@ -44,7 +44,7 @@ $badges = $preview->problem === '' ? $preview->markBadges() : [];
 $orderLabel = $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New Order';
 ?>
 <tr<?= $can ? '' : ' class="is-disabled"' ?> data-set-order-read data-set-order-order="<?= ViewEscape::escape($preview->wish()) ?>"
-    data-set-order-not-right="<?= (int) ($preview->plan?->notRight() ?? 0) ?>" data-set-order-mixes="<?= (int) ($preview->mixes() + $preview->moves()) ?>"<?= $preview->preservesWatchHistory() ? ' data-set-order-preserve' : '' ?><?= $can ? '' : ' data-set-order-blocked' ?><?= $preview->kept ? ' data-set-order-kept' : '' ?>>
+    data-set-order-not-right="<?= (int) ($preview->plan?->notRight() ?? 0) ?>" data-set-order-mixes="<?= (int) $preview->marksCanMove() ?>"<?= $preview->preservesWatchHistory() ? ' data-set-order-preserve' : '' ?><?= $can ? '' : ' data-set-order-blocked' ?><?= $preview->kept ? ' data-set-order-kept' : '' ?>>
     <td class="data-table__fit so-check"><input type="checkbox"<?= $can ? '' : ' disabled' ?> aria-label="<?= ViewEscape::escape($preview->name) ?>" data-set-order-check data-action-change="set-episode-order.checked"><template data-set-order-confirm>
         <td class="so-name"><span class="so-name__text"<?= ValueTitle::attribute($preview->name) ?>><?= ViewEscape::escape($preview->name) ?></span></td>
         <td class="so-order" data-so-label="<?= $orderLabel ?>"><span class="so-order-name"><?= ViewEscape::escape($orderName) ?></span><?php if ($orderKind !== ''): ?> <span class="so-order-kind"><?= ViewEscape::escape($orderKind) ?></span><?php endif; ?></td>
@@ -58,7 +58,7 @@ $orderLabel = $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New O
         <span class="so-name__text"<?= ValueTitle::attribute($preview->name) ?>><?= ViewEscape::escape($preview->name) ?></span>
         <?php if ($stale): ?><?= Badge::html('Out of Date', BadgeTone::Warning, small: true, attributes: ['data-tooltip' => 'Tabularr read this series from Plex more than a week ago.']) ?><?php endif; ?>
     </div></td>
-    <td class="so-now"<?= ValueTitle::attribute($orderNow) ?> data-so-label="Order Now"><span class="so-now__text"><?= ViewEscape::escape($orderNow) ?></span></td>
+    <td class="so-now"<?= ValueTitle::attribute($orderNow) ?> data-so-label="Order Now"><span class="so-now__text"><?= ViewEscape::escape($orderNow) ?></span><?php if ($show?->stoppedOffering() === true): ?> <span class="so-now__note">Plex stopped offering it</span><?php endif; ?></td>
     <td<?= $show === null || ($mode !== SetEpisodeOrderController::SET && $preview->orderId === null) ? '' : ' data-so-label="' . $orderLabel . '"' ?>>
         <?php if ($show !== null && $mode === SetEpisodeOrderController::SET): ?>
             <select class="control control--sm" aria-label="<?= ViewEscape::escape('New order of ' . $preview->name) ?>" data-action-change="set-episode-order.row-wish">
@@ -73,7 +73,8 @@ $orderLabel = $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New O
     </td>
     <td class="so-episodes" data-so-label="Result">
         <?php if ($preview->problem !== ''): ?>
-            <?= Badge::html(rtrim($preview->problem, '.'), BadgeTone::Warning, small: true, wrap: true) ?>
+            <?php // The reason is cut to two lines, so a long one never grows its row past the others, and the whole of it shows on hover.?>
+            <?= Badge::open(BadgeTone::Warning, small: true, wrap: true, attributes: ValueTitle::attributes(rtrim($preview->problem, '.'))) ?><span class="so-result__text"><?= ViewEscape::escape(rtrim($preview->problem, '.')) ?></span><?= Badge::close() ?>
         <?php elseif ($summary !== null): ?>
             <?= Badge::html($summary['text'], $summary['tone'], small: true) ?><?php if ($summary['of'] !== ''): ?> <span class="data-table__muted"><?= ViewEscape::escape($summary['of']) ?></span><?php endif; ?>
         <?php endif; ?>

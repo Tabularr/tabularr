@@ -204,6 +204,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — The Set Episode Order in Plex and Pin to TVDB dialogs read a series without
+  reading anyone's watch history.** The preview read the series once for every account on the
+  server, one account after another, which took 24.7 seconds on a server with 64 accounts while
+  other pages waited. The dialog now reads no account, so it has no Watch History column and no list
+  of accounts, and Watch History Mixes and the badges count the files whose marks would mix or move
+  if someone had watched them. Preserve Watch History for This Series still saves the watch history
+  and puts it back, and Set Order reads the accounts when it saves them, four at a time. Pin to TVDB
+  saves no watch history for a series in one library, because a pin moves no episode. The seasons of
+  an order are read from Plex's metadata service four at a time too.
+- **UI — The waiting line of Set Episode Order in Plex says when a long series takes a while.** After
+  four seconds of reading, it adds "Tabularr is still reading the series from Plex. A series with
+  many episodes takes longer to read."
 - **UI — Edit on TMDB and Edit on TVDB are quieter on Metadata Matches.** The button after a
   candidate's title and in the last column of the table of differences is in the muted text color
   until you point at it or move to it with the keyboard, when it takes the normal text color, so
@@ -1152,6 +1164,34 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A library folder whose name holds an underscore or a percent sign holds only its own
+  files.** Tabularr read an `_` or a `%` in a library folder's path as a wildcard when it worked out
+  which library and which Library Folder hold a file, so with folders such as `TV_Shows` and
+  `TV Shows` side by side the files of one could be counted in the other, shown under its library and
+  its Library Folder, and taken with it when that library was purged. A folder's name is now matched
+  as it is written.
+- **Backup — A support export or a support log export that fails says what failed in a sentence.** The
+  Support section of the Logs page showed the system's own message, such as "Support export failed:
+  Failed to create the support export folder" and a path. It now says, as a failed backup does,
+  whether a disk was full or a folder or a file could not be used, and that the run's Run Info names
+  the folder.
+- **Tasks — Updating Tabularr leaves the saved options of a task as they were written when it has
+  nothing to change in them.** The schema steps that move the defaults of Shorten Long Paths for
+  Windows, Remove
+  Subtitles in Other Languages, and Remove Audio in Other Languages wrote every saved run of those
+  tasks again in their own spelling, so a list written by hand lost its spacing and a `1.0` became
+  `1`. They now write only a run whose options they change.
+- **Docs — The website's list of the app's button names holds Task Monitor.** The list that the
+  website checks its pages against held pieces of the code that draws four buttons, such as the Task
+  Monitor button of a task card, rather than their names.
+- **UI — Set Episode Order in Plex names an order Plex no longer offers the same way in every
+  column.** On a Plex signed in to plex.tv, Order Now showed Plex's name "Deprecated - TheTVDB
+  (Aired)" while the New Order menu said "TheTVDB (Aired)". Both now say "TheTVDB (Aired)", and a
+  note under Order Now says "Plex stopped offering it".
+- **UI — Every row of Set Episode Order in Plex for several series keeps one height.** A long reason
+  why a series cannot be set, such as that Plex holds it as the same show as a series in another
+  library, wrapped to three lines and made its row taller than the others. It is cut after two lines
+  now, and pointing at it shows the whole reason. A long series name was already cut on one line.
 - **Backup — Create Export finishes on a database whose API tokens already read redacted.** On
   such a database, such as a copy made for checking, the export failed with *The database reported
   an error*, because the pass that removes stored secrets from text gave every token one value.

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Library\Files;
 
+use App\Library\Libraries\LibraryPathAffinitySql;
+
 /**
  * The library a path belongs to, as SQL, so the file insert that stamps `media_files.library_id`
  * and the scan that opens the library's media-server settle before that insert name the same
@@ -37,7 +39,10 @@ final class LibraryOfPathSql
         return self::holdingFolder('lp.path', $pathExpression);
     }
 
-    /** `$column` of the live library path that holds the path, the longest when paths nest. */
+    /**
+     * `$column` of the live library path that holds the path, the longest when paths nest, which
+     * {@see LibraryPathAffinitySql::pathLiesIn()} decides as it does for a purge.
+     */
     private static function holdingFolder(string $column, string $pathExpression): string
     {
         return "(SELECT {$column}
@@ -45,11 +50,7 @@ final class LibraryOfPathSql
                    INNER JOIN libraries l ON l.id = lp.library_id
                   WHERE lp.deleted_at IS NULL
                     AND l.deleted_at IS NULL
-                    AND (
-                        {$pathExpression} = lp.path COLLATE NOCASE
-                        OR {$pathExpression} = rtrim(lp.path, '/') || '/' COLLATE NOCASE
-                        OR {$pathExpression} LIKE rtrim(lp.path, '/') || '/%' COLLATE NOCASE
-                    )
+                    AND " . LibraryPathAffinitySql::pathLiesIn($pathExpression) . "
                   ORDER BY length(lp.path) DESC
                   LIMIT 1)";
     }

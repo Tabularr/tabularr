@@ -291,10 +291,10 @@ final class PlexItemMapper
         foreach (explode('|', $names) as $choice) {
             [$choiceId, $choiceName] = [...explode(':', $choice, 2), ''];
             if (trim($choiceId) !== '') {
-                $offered[] = new ShowOrder(trim($choiceId), trim($choiceName), self::tmdbOrder(trim($choiceId)));
+                $offered[] = self::showOrder($choiceId, $choiceName);
             }
             if ($choiceId === $id) {
-                $name = trim($choiceName);
+                $name = self::showOrder($choiceId, $choiceName)->name;
             }
         }
         $list = ShowOrder::listJson($offered);
@@ -319,6 +319,21 @@ final class PlexItemMapper
     }
 
     /** TMDB's order an order id names: `aired`, an episode group's id, or '' for another provider's. */
+    /**
+     * One order of a show's `enumValues`, its id and its name. A Plex signed in to plex.tv names
+     * an order it no longer offers "Deprecated - TheTVDB (Aired)", so the order keeps its own name
+     * and carries the mark instead, which every view says apart from the name. Seen on Plex 1.43
+     * on 2026-12-05.
+     */
+    public static function showOrder(string $id, string $name): ShowOrder
+    {
+        $id = trim($id);
+        $name = trim($name);
+        $own = trim((string) preg_replace('/\ADeprecated\s*[-\x{2013}\x{2014}:]\s*/iu', '', $name));
+
+        return new ShowOrder($id, $own !== '' ? $own : $id, self::tmdbOrder($id), $own !== $name);
+    }
+
     public static function tmdbOrder(string $id): string
     {
         return match (true) {

@@ -398,6 +398,28 @@ final class WatchHistoryTest extends WatchHistoryDatabaseTest
         self::assertSame(1, $report->total('played_since'));
     }
 
+    /**
+     * A save of a series, such as Set Episode Order in Plex makes, reads the accounts sixteen at a
+     * time rather than one after another, because a server with 64 accounts took 25 seconds read
+     * one by one, and each account still gets its own marks.
+     */
+    public function testASaveOfASeriesReadsTheAccountsSixteenAtATime(): void
+    {
+        $this->server->names = [];
+        foreach (range(1, 18) as $id) {
+            $this->server->names[(string) $id] = 'Person ' . $id;
+        }
+        $this->server->mark('1', '5101', new WatchState(true, 1, 100));
+        $this->server->mark('17', '5102', new WatchState(true, 1, 100));
+
+        $save = $this->save(['900' => 'Some Show']);
+
+        $batches = array_values(array_filter($this->server->reads, static fn(string $read): bool => str_starts_with($read, 'readSeriesOfEach')));
+        self::assertSame(['readSeriesOfEach ' . implode(',', range(1, 16)), 'readSeriesOfEach 17,18'], $batches);
+        self::assertSame([1 => 1, 17 => 1], array_filter(array_map(static fn(array $account): int => $account['marks'], $save->accounts)));
+        self::assertSame(2, $save->marks());
+    }
+
     public function testAnExactRestoreOfOneSeriesLeavesAnotherAlone(): void
     {
         $this->server->add('5901', '/data/Other/S01E01.mkv', 1, 1, 'Other', '', '901');

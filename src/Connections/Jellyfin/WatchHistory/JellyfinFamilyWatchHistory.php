@@ -180,6 +180,24 @@ final class JellyfinFamilyWatchHistory implements MediaServerWatchHistory
         return Result::successWithArray($items, '', LogLevel::Debug);
     }
 
+    /** Jellyfin and Emby are asked one account after another, as {@see readSeries()} asks them. */
+    #[Override]
+    public function readSeriesOfEach(Connection $connection, string $baseUrl, array $accounts, array $seriesIds): array
+    {
+        return array_map(function (WatchAccount $account) use ($connection, $baseUrl, $seriesIds): Result {
+            $bySeries = [];
+            foreach ($seriesIds as $seriesId) {
+                $read = $this->readSeries($connection, $baseUrl, $account, [$seriesId]);
+                if ($read->isFailure()) {
+                    return $read;
+                }
+                $bySeries[$seriesId] = $read->getValue();
+            }
+
+            return Result::successWithArray($bySeries, '', LogLevel::Debug);
+        }, $accounts);
+    }
+
     /**
      * Whether the server has no such item for the account. Emby's failure says nothing of it, so
      * the account's own listing is asked for the item.
