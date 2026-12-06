@@ -5,8 +5,13 @@ declare(strict_types=1);
 namespace Tests\Unit\Meta;
 
 use App\Connections\Jellyfin\WatchHistory\JellyfinFamilyWatchHistory;
+use App\Connections\Plex\EpisodeOrders\PlexMetadataClient;
+use App\Connections\Plex\EpisodeOrders\PlexShowOrders;
+use App\Connections\Plex\Plexmatch\PlexPlexmatchReader;
 use App\Connections\Plex\WatchHistory\PlexAccountClient;
 use App\Connections\Plex\WatchHistory\PlexWatchHistory;
+use App\Connections\Registry\ConnectionPortRegistry;
+use App\Connections\Servarr\Tags\ServarrRemoteTagGateway;
 use App\MediaServer\WatchHistory\MediaServerWatchHistories;
 use App\MediaServer\WatchHistory\MediaServerWatchHistory;
 use App\MediaServer\WatchHistory\PutBack\WatchPutBackService;
@@ -62,6 +67,19 @@ final class RequestsReadNoAccountOneByOneTest extends TestCase
         WatchHistoryReach::class      => 'asks only which kinds of connection keep watch history, and reads no server',
     ];
 
+    /**
+     * The reached classes that call a method of {@see READS_AN_ACCOUNT} by name on something that
+     * reads no account, with the one method each may call and why. Any other such call is refused,
+     * and so is a reader taken in the constructor.
+     *
+     * @var array<class-string, array{method: string, why: string}>
+     */
+    private const array CALLS_NO_ACCOUNT = [
+        PlexShowOrders::class          => ['method' => 'getAllLeaves', 'why' => "reads the episodes of one series once, with the server's own token and no account's"],
+        PlexPlexmatchReader::class     => ['method' => 'getAllLeaves', 'why' => "reads the episodes of one series once, with the server's own token and no account's"],
+        ServarrRemoteTagGateway::class => ['method' => 'readItems', 'why' => "reads the tags of Sonarr's and Radarr's own items, which hold no watch marks"],
+    ];
+
     /** A source that asks a reader for an account's marks. */
     private const string READS_AN_ACCOUNT = '/->\s*(?:readSeries|readSeriesOfEach|readMarked|readItems|holdsSeries|getAllLeaves|getAllLeavesOfEach)\s*\(/';
 
@@ -69,7 +87,8 @@ final class RequestsReadNoAccountOneByOneTest extends TestCase
     {
         $refused = [];
         foreach ($this->reachedClasses() as $class) {
-            if (!isset(self::ALLOWED[$class])) {
+            // A reader is what the others may not take, and it is reached only through one that is refused or allowed.
+            if (!isset(self::ALLOWED[$class]) && !in_array($class, self::PER_ACCOUNT_READERS, true)) {
                 array_push($refused, ...self::refusals($class, self::constructorTypes($class), $this->sourceOf($class)));
             }
         }
@@ -91,6 +110,9 @@ final class RequestsReadNoAccountOneByOneTest extends TestCase
         foreach (array_keys(self::ALLOWED) as $class) {
             self::assertContains($class, $reached, 'a class no web request reaches any more leaves ALLOWED');
         }
+        foreach (array_keys(self::CALLS_NO_ACCOUNT) as $class) {
+            self::assertContains($class, $reached, 'a class no web request reaches any more leaves CALLS_NO_ACCOUNT');
+        }
         $source = $this->sourceOf(SetEpisodeOrderPreview::class);
         self::assertSame([], self::refusals(SetEpisodeOrderPreview::class, self::constructorTypes(SetEpisodeOrderPreview::class), $source));
 
@@ -99,6 +121,31 @@ final class RequestsReadNoAccountOneByOneTest extends TestCase
 
         $withCall = $source . "\n\$marks = \$history->readSeries(\$connection, \$baseUrl, \$account, [\$show->remoteId]);\n";
         self::assertSame([SetEpisodeOrderPreview::class . ' calls ->readSeries('], self::refusals(SetEpisodeOrderPreview::class, self::constructorTypes(SetEpisodeOrderPreview::class), $withCall));
+    }
+
+    /**
+     * The guard reaches the classes a registry of connection ports holds, which the container fills
+     * with every module's service, and those an interface names, because the preview reads a
+     * series through the order service of the Plex module that a registry holds. A per-account
+     * reader taken by that service is refused there as anywhere.
+     */
+    public function testTheGuardReachesTheServicesARegistryHoldsAndRefusesAReaderThere(): void
+    {
+        $reached = $this->reachedClasses();
+
+        self::assertContains(PlexShowOrders::class, $reached, 'the order service of the Plex module, which the Set Episode Order in Plex preview reads a series through, is reached');
+        self::assertContains(PlexMetadataClient::class, $reached);
+
+        $source = $this->sourceOf(PlexShowOrders::class);
+        self::assertSame([], self::refusals(PlexShowOrders::class, self::constructorTypes(PlexShowOrders::class), $source));
+        self::assertSame(
+            [PlexShowOrders::class . ' takes ' . PlexWatchHistory::class],
+            self::refusals(PlexShowOrders::class, [...self::constructorTypes(PlexShowOrders::class), PlexWatchHistory::class], $source),
+        );
+        self::assertSame(
+            [PlexShowOrders::class . ' calls ->readSeries('],
+            self::refusals(PlexShowOrders::class, self::constructorTypes(PlexShowOrders::class), $source . "\n\$this->history->readSeries(\$connection, \$baseUrl, \$account, [\$show->remoteId]);\n"),
+        );
     }
 
     /**
@@ -114,8 +161,10 @@ final class RequestsReadNoAccountOneByOneTest extends TestCase
             $refused[] = $class . ' takes ' . $reader;
         }
         if (!in_array($class, self::PER_ACCOUNT_READERS, true) && preg_match_all(self::READS_AN_ACCOUNT, $source, $calls) > 0) {
-            foreach (array_unique($calls[0]) as $call) {
-                $refused[] = $class . ' calls ' . preg_replace('/\s+/', '', $call);
+            foreach (array_unique(array_map(static fn(string $call): string => (string) preg_replace('/\s+/', '', $call), $calls[0])) as $call) {
+                if ($call !== '->' . (self::CALLS_NO_ACCOUNT[$class]['method'] ?? '') . '(') {
+                    $refused[] = $class . ' calls ' . $call;
+                }
             }
         }
 
@@ -140,12 +189,18 @@ final class RequestsReadNoAccountOneByOneTest extends TestCase
     }
 
     /**
-     * The concrete classes of the app the controllers reach through their constructors.
+     * The concrete classes of the app the controllers reach through their constructors. A type that
+     * is an interface or an abstract class reaches every class of the app that implements it, and a
+     * registry of connection ports, which takes the services of every connection module as an
+     * array the container fills, reaches every class that implements its port, because the
+     * container builds them so. The walk stops at a per-account reader, which is refused where it
+     * is taken.
      *
      * @return list<class-string>
      */
     private function reachedClasses(): array
     {
+        $implementations = $this->implementations();
         $seen = [];
         $queue = $this->controllers();
         self::assertGreaterThan(100, count($queue));
@@ -155,14 +210,75 @@ final class RequestsReadNoAccountOneByOneTest extends TestCase
                 continue;
             }
             $seen[$class] = true;
-            foreach (self::constructorTypes($class) as $name) {
-                if (str_starts_with($name, 'App\\') && class_exists($name)) {
+            if (in_array($class, self::PER_ACCOUNT_READERS, true)) {
+                continue;
+            }
+            $port = self::portOf($class);
+            $names = [...self::constructorTypes($class), ...($port === null ? [] : [$port])];
+            foreach ($names as $name) {
+                if (!str_starts_with($name, 'App\\')) {
+                    continue;
+                }
+                if (class_exists($name) && !(new \ReflectionClass($name))->isAbstract()) {
                     $queue[] = $name;
+                } elseif (in_array($name, self::PER_ACCOUNT_READERS, true)) {
+                    $seen[$name] = true;
+                } else {
+                    array_push($queue, ...($implementations[$name] ?? []));
                 }
             }
         }
 
         return array_keys($seen);
+    }
+
+    /**
+     * The port a registry of connection ports holds, as its `@extends ConnectionPortRegistry<Port>`
+     * names it, or null for any other class.
+     *
+     * @param class-string $class
+     */
+    private static function portOf(string $class): ?string
+    {
+        $reflection = new \ReflectionClass($class);
+        if (!$reflection->isSubclassOf(ConnectionPortRegistry::class) || preg_match('/@extends\s+ConnectionPortRegistry<(\w+)>/', (string) $reflection->getDocComment(), $port) !== 1) {
+            return null;
+        }
+        $file = $reflection->getFileName();
+        self::assertIsString($file);
+        $imported = preg_match('/^use\s+([\w\\\\]+\\\\' . $port[1] . ');/m', (string) file_get_contents($file), $use) === 1 ? $use[1] : null;
+
+        return $imported ?? $reflection->getNamespaceName() . '\\' . $port[1];
+    }
+
+    /**
+     * Every concrete class of the app by each interface and parent class it has.
+     *
+     * @return array<string, list<class-string>>
+     */
+    private function implementations(): array
+    {
+        $root = dirname(__DIR__, 3) . '/src';
+        $by = [];
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS));
+        foreach ($files as $file) {
+            self::assertInstanceOf(\SplFileInfo::class, $file);
+            $path = strtr($file->getPathname(), DIRECTORY_SEPARATOR, '/');
+            $name = basename($path, '.php');
+            // The views are templates, not classes, and a file that declares no class of its name holds none.
+            if (!str_ends_with($path, '.php') || str_contains($path, '/Web/Views/') || preg_match('/^(?:final |abstract |readonly )*class ' . $name . '(?![A-Za-z0-9_])/m', (string) file_get_contents($path)) !== 1) {
+                continue;
+            }
+            $class = 'App\\' . str_replace('/', '\\', substr($path, strlen($root) + 1, -4));
+            if (!class_exists($class) || (new \ReflectionClass($class))->isAbstract()) {
+                continue;
+            }
+            foreach ([...class_implements($class), ...class_parents($class)] as $type) {
+                $by[$type][] = $class;
+            }
+        }
+
+        return $by;
     }
 
     /** @return list<class-string> */

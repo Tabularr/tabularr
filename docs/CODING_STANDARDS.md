@@ -1163,10 +1163,13 @@ series once read it once for each of the server's 64 accounts, one request after
 took 24.7 seconds, while every other page waited for a web worker. Such a read follows these
 rules.
 
-1. It is never made on a page load, a partial a page draws by itself, or a preview, which is
-   what a person reads before deciding. A preview says what can happen from what Tabularr
-   already holds or reads in a few requests, such as the files whose marks would move if an
-   account had watched them.
+1. A read once for each account is never made on a page load, a partial a page draws by
+   itself, or a preview, which is what a person reads before deciding. A preview says what can
+   happen from what Tabularr already holds or reads in a few requests, such as the files whose
+   marks would move if an account had watched them. A read once for each season, episode, or
+   item serves a preview of the series a person opened only when it follows rule 3, as the Set
+   Episode Order in Plex preview reads Plex's metadata service for a series' seasons four at a
+   time, and never on a page load or a partial a page draws by itself.
 2. It runs in a job, or in the action a person starts that needs it, such as Set Order, which
    reads the accounts' watch history when it saves it.
 3. Its requests go a few at a time, never one after another and never all at once. The number
@@ -1181,7 +1184,10 @@ rules.
 `RequestsReadNoAccountOneByOneTest` refuses a class a web request reaches that takes a reader of
 every account's watch history, such as `MediaServerWatchHistories` or `WatchHistorySaver`, or that
 asks one for an account's marks, and names the few classes it allows with the reason each reads
-no account's marks.
+no account's marks. It follows a class it reaches to every class that implements an interface
+the class names and to the services a `ConnectionPortRegistry` it names holds, so a reader
+behind a port is refused as one in plain sight is, and it names the few calls a class may make
+on a reader with the reason each asks for no account's marks.
 
 ---
 
