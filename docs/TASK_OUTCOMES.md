@@ -264,6 +264,7 @@ when its outcome is `notable()`, the same answer its Events row gets.
 |---|---|
 | A non-milestone update inside the window is dropped | `TASK_PROGRESS_EMIT_INTERVAL_SECONDS`, 0.35 s |
 | A status change, a terminal state, a cancel request, and 100 percent flush at once | Always |
+| A non-milestone row write waits for another connection's write lock at most | `TASK_PROGRESS_WRITE_WAIT_MS`, 100 ms, then is left to the next write |
 | The dashboard-wide publish rides at most once per | `TASK_PROGRESS_GLOBAL_PUBLISH_INTERVAL_SECONDS`, 1 s |
 | A file names itself as current once in flight for | `TASK_FILE_IN_FLIGHT_MIN_SECONDS` |
 | The process's buffered events land in `runtime.events` on the first write, then at most once per | `EVENTS_RUN_FLUSH_INTERVAL_SECONDS`, 30 s |
