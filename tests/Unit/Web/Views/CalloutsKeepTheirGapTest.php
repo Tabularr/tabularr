@@ -101,45 +101,46 @@ final class CalloutsKeepTheirGapTest extends TestCase
         }, $source);
         $markup = (string) preg_replace_callback('~<(\w+)([^>]*?)\bclass="callout(?=[\s"])([^"]*)"~', static fn(array $m): string => str_pad('<callout data-extra="' . trim($m[3]) . '"' . $m[2], strlen($m[0])), $markup);
 
-        $root = ['name' => '', 'attributes' => '', 'offset' => -1, 'children' => []];
-        $stack = [&$root];
+        // Each element is a row that names its parent's row, the first row being the view itself.
+        $nodes = [['name' => '', 'attributes' => '', 'offset' => -1, 'parent' => -1]];
+        $stack = [0];
         preg_match_all('~<(/?)([a-zA-Z][\w-]*)([^>]*?)(/?)>~', $markup, $tags, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
         foreach ($tags as $tag) {
             $name = strtolower($tag[2][0]);
             if ($tag[1][0] === '/') {
                 for ($i = count($stack) - 1; $i > 0; $i--) {
-                    if ($stack[$i]['name'] === $name) {
+                    if ($nodes[$stack[$i]]['name'] === $name) {
                         array_splice($stack, $i);
                         break;
                     }
                 }
                 continue;
             }
-            $parent = &$stack[count($stack) - 1];
-            $parent['children'][] = ['name' => $name, 'attributes' => $tag[3][0], 'offset' => $tag[0][1], 'children' => []];
+            $nodes[] = ['name' => $name, 'attributes' => $tag[3][0], 'offset' => $tag[0][1], 'parent' => $stack[count($stack) - 1]];
             if (!in_array($name, self::VOID, true) && $tag[4][0] !== '/') {
-                $stack[] = &$parent['children'][count($parent['children']) - 1];
+                $stack[] = count($nodes) - 1;
             }
-            unset($parent);
         }
 
         $found = [];
-        $walk = static function (array $node) use (&$walk, &$found): void {
-            $parentClasses = self::classes($node['attributes']);
-            foreach (self::members($node, null) as $child) {
-                if ($child['name'] === 'callout' && $node['name'] !== '' && !self::laysOut($parentClasses)) {
-                    $siblings = array_filter(self::members($node, $child), static fn(array $other): bool => $other['offset'] !== $child['offset']
-                        && preg_match('~type="hidden"|\shidden(?=[\s=>/]|$)~', $other['attributes']) !== 1
-                        && !in_array($other['name'], ['template', 'script', 'style'], true));
-                    if ($siblings !== []) {
-                        preg_match('~data-extra="([^"]*)"~', $child['attributes'], $extra);
-                        $found[] = [$child['offset'], $parentClasses, array_values(array_filter(explode(' ', $extra[1] ?? '')))];
-                    }
-                }
-                $walk($child);
+        foreach ($nodes as $id => $node) {
+            if ($id === 0 || in_array($node['name'], ['pi', 'pb'], true)) {
+                continue;
             }
-        };
-        $walk($root);
+            $parentClasses = self::classes($node['attributes']);
+            foreach (self::members($nodes, $id, null) as $child) {
+                if ($nodes[$child]['name'] !== 'callout' || self::laysOut($parentClasses)) {
+                    continue;
+                }
+                $siblings = array_filter(self::members($nodes, $id, $child), static fn(int $other): bool => $other !== $child
+                    && preg_match('~type="hidden"|\shidden(?=[\s=>/]|$)~', $nodes[$other]['attributes']) !== 1
+                    && !in_array($nodes[$other]['name'], ['template', 'script', 'style'], true));
+                if ($siblings !== []) {
+                    preg_match('~data-extra="([^"]*)"~', $nodes[$child]['attributes'], $extra);
+                    $found[] = [$nodes[$child]['offset'], $parentClasses, array_values(array_filter(explode(' ', $extra[1] ?? '')))];
+                }
+            }
+        }
 
         return $found;
     }
@@ -150,23 +151,25 @@ final class CalloutsKeepTheirGapTest extends TestCase
      * drawn in its place, and of any other `if` every branch counts, because any of them can be
      * drawn beside it.
      *
-     * @param array{name: string, attributes: string, offset: int, children: list<mixed>}      $node
-     * @param array{name: string, attributes: string, offset: int, children: list<mixed>}|null $element
+     * @param list<array{name: string, attributes: string, offset: int, parent: int}> $nodes
      *
-     * @return list<array{name: string, attributes: string, offset: int, children: list<mixed>}>
+     * @return list<int>
      */
-    private static function members(array $node, ?array $element): array
+    private static function members(array $nodes, int $id, ?int $element): array
     {
         $members = [];
-        foreach ($node['children'] as $child) {
-            if ($child['name'] === 'pi') {
-                $branches = $child['children'];
-                $holding = $element === null ? [] : array_filter($branches, static fn(array $branch): bool => in_array($element['offset'], array_column(self::members($branch, null), 'offset'), true));
+        foreach ($nodes as $child => $node) {
+            if ($node['parent'] !== $id) {
+                continue;
+            }
+            if ($node['name'] === 'pi') {
+                $branches = array_keys(array_filter($nodes, static fn(array $branch): bool => $branch['parent'] === $child));
+                $holding = $element === null ? [] : array_filter($branches, static fn(int $branch): bool => in_array($element, self::members($nodes, $branch, null), true));
                 foreach ($holding !== [] ? $holding : $branches as $branch) {
-                    array_push($members, ...self::members($branch, $element));
+                    array_push($members, ...self::members($nodes, $branch, $element));
                 }
-            } elseif ($child['name'] === 'pb') {
-                array_push($members, ...self::members($child, $element));
+            } elseif ($node['name'] === 'pb') {
+                array_push($members, ...self::members($nodes, $child, $element));
             } else {
                 $members[] = $child;
             }

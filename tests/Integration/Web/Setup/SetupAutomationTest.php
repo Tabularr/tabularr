@@ -196,7 +196,10 @@ final class SetupAutomationTest extends SettingsControllerFixture
     {
         $name = 'שלום עולם 4K ' . str_repeat('with a very long name ', 13);
         $this->changeConfig(static function (array $document) use ($name): array {
-            $document['connections'][0]['name'] = trim($name);
+            $document['connections'] = [
+                ['id' => 'sonarr', 'name' => trim($name), 'type' => 'sonarr', 'enabled' => true,
+                    'address' => 'sonarr.invalid', 'port' => 8989, 'ssl' => false, 'base_url' => '', 'api_key' => 'key'],
+            ];
 
             return $document;
         });

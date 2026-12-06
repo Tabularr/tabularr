@@ -78,10 +78,12 @@ final class TmdbAddressTest extends TestCase
         $http    = TmdbFixtures::client([TmdbFixtures::response('authentication'), TmdbFixtures::response('authentication')]);
 
         $client = new TmdbClient($http, new MetadataProviderRequests(new MetadataProviderRateLimiters($clock->now(...), $clock->sleep(...)), new SpyLogger()), $address);
-        $client->get(TmdbCredential::forConnectionKey(self::V3_KEY), '/authentication', [], new MetadataProviderPass());
+        $read = $client->get(TmdbCredential::forConnectionKey(self::V3_KEY), '/authentication', [], new MetadataProviderPass());
         $tester = new TmdbConnectionTester(new ConnectionHttp($http, new SpyLogger()), new MetadataProviderRateLimiters($clock->now(...), $clock->sleep(...)), $address);
-        $tester->test(TmdbModule::TYPE, ['api_key' => self::V3_KEY], []);
+        $check = $tester->test(TmdbModule::TYPE, ['api_key' => self::V3_KEY], []);
 
+        self::assertTrue($read->isSuccess(), $read->getMessage());
+        self::assertTrue($check->isSuccess(), $check->getMessage());
         self::assertCount(2, $http->sent);
         self::assertStringStartsWith(self::STAND_IN . '/authentication?', $http->sent[0]['url']);
         self::assertStringStartsWith(self::STAND_IN . '/authentication?', $http->sent[1]['url']);
