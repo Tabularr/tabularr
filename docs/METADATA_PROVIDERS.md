@@ -1565,7 +1565,10 @@ What Plex 1.43.3 does with them, measured on a lab Plex on 2026-11-29:
 - Plex's text in a library whose agent holds the provider is what the provider sent, so Plex's sync
   reading it back would keep a value after its source went. Each sync reads which libraries those are,
   `PlexProviderAgentLibraries` from the agent of each section, and `ProviderAgentLibraries` keeps their
-  IDs on the connection as `mediaserver.provider_agent_libraries`. There the merge reads none of the
+  IDs on the connection as `mediaserver.provider_agent_libraries`. Add to Plex reads them the same way
+  once it has given libraries the agent, through `ProviderAgentLibraries::read()`, because
+  `ProviderTextServers` finds the servers a Confirm on Metadata Matches asks to refresh a title from
+  that list, so a title confirmed before Plex's next sync still reaches Plex. There the merge reads none of the
   fields the provider sends from Plex's rows, `MediaServerProviderEcho` lists them, and Plex's cast is
   an echo, as it is for an NFO file the app wrote. So TMDB's date of a title marked Not on TMDB, or
   TheTVDB's text sent under a person's key that is gone, leaves the Media page at the next merge and
