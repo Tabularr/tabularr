@@ -101,11 +101,14 @@ final readonly class PlexPinSignIn implements ConnectionSignIn, SignInDevices
             return self::failure(sprintf('plex.tv did not start a sign-in and answered HTTP %d.', $response['status']));
         }
 
+        // A sign-in with no page to come back to, such as one from the desktop window whose page
+        // opens in the person's web browser, sends no forward address, so plex.tv keeps its own
+        // page open after the approval.
         $approveUrl = self::AUTH_URL . http_build_query([
             'clientID'   => $request->clientId,
             'code'       => $code,
             'context'    => ['device' => ['product' => $request->product]],
-            'forwardUrl' => $request->returnUrl,
+            ...($request->returnUrl === '' ? [] : ['forwardUrl' => $request->returnUrl]),
         ], '', '&', PHP_QUERY_RFC3986);
 
         return Result::successWithObject(

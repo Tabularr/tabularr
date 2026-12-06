@@ -9,7 +9,8 @@ namespace App\Connections\Registry\SignIn;
  *
  * `$baseUrl` is the service's API address from the dialog's fields, or '' for a service signed
  * in to on the internet. `$webUrl` is the address the user's browser opens the service at.
- * `$returnUrl` is this app's page a sign-in on another site sends the browser back to.
+ * `$returnUrl` is this app's page a sign-in on another site sends the browser back to, or '' when
+ * the browser comes back to no page, as from the desktop window, which finishes the sign-in itself.
  * `$clientId` names this sign-in to the service, and stays the same from start to finish.
  */
 final readonly class SignInRequest

@@ -594,8 +594,11 @@ lockfile resolves and to the Tauri minor the window uses.
   connection dialog, opens its page in the default browser through the `open_in_browser`
   command, because the page learns the address from the Server after the click, and the macOS
   and Linux webviews open no window a page asks for then. The command takes only an `http` or
-  `https` page of another site. The return page then loads in that browser, which cannot tell
-  the window, so the dialog finishes the sign-in when the person comes back to the window, and
+  `https` page of another computer: a page of Tabularr, a loopback or unspecified address in any
+  spelling, and `localhost` and the names under it are refused, because a service on this
+  computer answers the browser with the person's own sessions there. The sign-in sends the site
+  no return address, so the site keeps its own page open in that browser after the approval,
+  and the dialog finishes the sign-in when the person comes back to the window, and
   its Continue button stays for a sign-in the account has not approved yet. A window older than
   the command opens the page with `window.open()`, which `on_new_window` sends to the browser.
 - `session_end.rs` chains a procedure onto every window and keeps one previous procedure per
