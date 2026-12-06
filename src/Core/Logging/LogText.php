@@ -141,6 +141,15 @@ final class LogText
         return str_contains($message, $path) || str_contains($message, self::path($path));
     }
 
+    /**
+     * The text without the marks {@see name()} isolates a name with, as a person reads it, so a
+     * search compares what the person typed or pasted with the text they see.
+     */
+    public static function withoutIsolates(string $text): string
+    {
+        return str_replace([self::FIRST_STRONG_ISOLATE, self::POP_ISOLATE], '', $text);
+    }
+
     /** The text with every character a line may not hold written as its escape, such as `\r`. */
     public static function printable(string $text): string
     {

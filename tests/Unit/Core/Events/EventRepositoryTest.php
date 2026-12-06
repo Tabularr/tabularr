@@ -14,6 +14,7 @@ use App\Core\Events\EventEntry;
 use App\Core\Events\EventRepository;
 use App\Core\Events\EventType;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -93,6 +94,25 @@ final class EventRepositoryTest extends TestCase
         $search = $repo->page('info', null, 'Slow', 50, 0)->getValue();
         self::assertSame(1, $search['total']);
         self::assertSame('Slow path.', $search['rows'][0]->message);
+    }
+
+    /**
+     * A row names a right-to-left name between isolate marks a person does not see, so a search
+     * for a path pasted from a file manager, or for words that run across the name, finds the row,
+     * and so does a search copied from the page with the marks in it.
+     */
+    public function testASearchFindsARowWhateverIsolateMarksItsNamesCarry(): void
+    {
+        $repo = $this->createRepo();
+        $line = 'The library ' . LogText::name('סדרות 4K') . ' could not read ' . LogText::path('/media/סדרות 4K/Show/פרק 1.mkv') . '.';
+        self::assertTrue($repo->insertBatch([$this->entry(EventType::Warning, $line), $this->entry(EventType::Warning, 'Slow path.')])->isSuccess());
+
+        $found = static fn(string $search): int => $repo->page('info', null, $search, 50, 0)->getValue()['total'];
+
+        self::assertSame(
+            [1, 1, 1, 1],
+            [$found('סדרות 4K'), $found('/media/סדרות 4K/Show/פרק 1.mkv'), $found('library סדרות 4K could'), $found(LogText::path('/media/סדרות 4K'))],
+        );
     }
 
     /** A seek page answers the newest events below an id, with the page's filters. */

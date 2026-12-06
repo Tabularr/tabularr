@@ -13,6 +13,7 @@ use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\StaleReadSnapshot;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Logging\LogThreshold;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -334,9 +335,12 @@ class EventRepository
                 : 'kind IN (' . implode(',', $placeholders) . ')';
         }
 
-        $search = trim($search);
+        // A row isolates each right-to-left name it holds between two marks a person does not
+        // see, so the search compares the row and the search without them, and a path pasted
+        // from a file manager, or words that run across a name, still find the row.
+        $search = trim(LogText::withoutIsolates($search));
         if ($search !== '') {
-            $where[] = 'message LIKE :search';
+            $where[] = "REPLACE(REPLACE(message, char(8296), ''), char(8297), '') LIKE :search";
             $bindings[':search'] = ['%' . $search . '%', SQLITE3_TEXT];
         }
 
