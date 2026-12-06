@@ -1838,7 +1838,7 @@ never writes the markup by hand.
   passes its own `aria-label`. `SwitchNamesTest` reads every switch of the Settings pages and of
   Setup's Features step as the browser names it.
 - A caption never takes a heading's capitals or weight. `switch--caption-first` puts the
-  caption before the track, where the switch leads a row of buttons, as Show advanced does in
+  caption before the track, where the switch leads a row of buttons, as Show Advanced does in
   the action bar.
 - A disabled switch turns gray with `cursor: not-allowed`, as a disabled segmented control
   does: its track is `--ctl-disabled-fill` on and `--ctl-disabled-bg` off, with no edge, and
@@ -2485,14 +2485,15 @@ names nothing. It takes the first of these that applies.
 | Place | When | Draws |
 |---|---|---|
 | Dialog strip | The origin is inside `.modal-content` or a `[data-toast-host]` that is visible | `toast--scoped`, full width above the host's footer, replacing an earlier strip there |
-| Trigger anchor | The origin is still on screen | `toast--anchored`, above the trigger, flipped below when there is no room, and held inside the window on every side |
+| Trigger anchor | The origin is still in the page, not hidden, and laid out with a height, which it is also when it is scrolled out of view | `toast--anchored`, above the trigger, flipped below when there is no room, and held inside the window on every side |
 | Stack | No origin, or `{placement: "stack"}` | The shared stack in the corner |
 
 - `{anchor: element}` pins a toast to an element, for a message whose subject is a field
   rather than the button that submitted it. An anchor that is hidden or gone sends the toast to
   the stack, and an anchored toast whose anchor is hidden or replaced while it shows moves to
-  the stack, because an element off screen has an all-zero rect that would put the toast at the
-  window's top left.
+  the stack, because an element that is not laid out has an all-zero rect that would put the toast at
+  the window's top left. An anchor that only scrolls out of view, or that is hidden with
+  `visibility`, keeps its rect, so its toast stays where it was placed until it leaves.
 - `{placement: "stack"}` is for an event that answers no click, such as a Mercure event, and
   for a message a surface opening at the same moment repeats, such as Run Task's "Task queued",
   which the task monitor names too.

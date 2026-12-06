@@ -68,5 +68,5 @@ Each row is a run and the line it ends with.
 | Run | Closing line |
 |---|---|
 | A folder of two files | Completed: 2 checked, 2 changed of 2. |
-| No folder | Does not start, and says "target_paths is required" |
+| No folder | Does not start, and says "This task needs a path. Add one under Target Paths." |
 | MediaInfo not installed | Does not start, and says "Re-read MediaInfo cannot run: MediaInfo is not installed, or not on this machine's PATH" |

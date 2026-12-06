@@ -126,7 +126,7 @@ final class ColumnPresetSelectTest extends TestCase
     {
         $result = $this->renderPartial();
 
-        $this->assertSame('Edit column presets…', $result['config']['footerButton']['label']);
+        $this->assertSame('Edit Column Presets…', $result['config']['footerButton']['label']);
         $this->assertSame('fa-solid fa-sliders', $result['config']['footerButton']['icon']);
         $this->assertSame('builder.open-column-from-select', $result['config']['footerButton']['action']);
     }

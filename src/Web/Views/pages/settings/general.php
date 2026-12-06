@@ -27,7 +27,7 @@ use App\Web\Services\SettingsValueLabels;
  * @var array<string, string> $themes Theme id to name, from the theme discovery.
  * @var string $automaticTimezone What Automatic resolves the timezone to on this server.
  * @var string $dataDir The data directory this install runs from, for display.
- * @var bool $showAdvancedSettings Stored state of the Show advanced switch.
+ * @var bool $showAdvancedSettings Stored state of the Show Advanced switch.
  * @var WebServerSize|null $webServerSize What this process's environment and the settings give the web server.
  * @var bool $workerMode Whether the web server runs web workers at all.
  */

@@ -27,7 +27,7 @@ use App\Web\Presenters\ViewEscape;
  * @var \App\Config\Config|null $config The live configuration, which names the database directory.
  * @var array<string, array{isAuto: bool, resolved: ?\App\Config\Automatic\AutomaticValue, manualValue: string}> $automatic
  *      The automatic-capable keys of the page, resolved for this machine.
- * @var bool $showAdvancedSettings Stored state of the Show advanced switch.
+ * @var bool $showAdvancedSettings Stored state of the Show Advanced switch.
  */
 
 $values = $values ?? [];

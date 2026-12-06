@@ -98,7 +98,7 @@ input:disabled:not(:checked) + .switch-track .switch-thumb {
 /* The small switch. Its track is bordered and sits on the deeper background, so it reads
    as a control on a settings card or a toolbar. Its caption is the toolbar size. The root
    names both classes, so that it ties `label.switch`. */
-/* The caption before the track, where the switch leads a row of buttons, as Show advanced
+/* The caption before the track, where the switch leads a row of buttons, as Show Advanced
    does in the settings action bar. */
 .switch--caption-first {
     flex-direction: row-reverse;

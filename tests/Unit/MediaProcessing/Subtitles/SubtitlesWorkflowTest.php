@@ -462,7 +462,7 @@ final class SubtitlesWorkflowTest extends TestCase
         $dialogue = $this->subtitleFile(modified: true, substantive: true, name: 'dialogue.tmp');
         $this->cleaner->method('cleanSubtitle')->willReturnCallback(
             static fn(SubtitleFile $file, ?SubtitleCleaningOptions $options, callable $beforeWrite): Result => $file === $ads
-                ? Result::commandFailure('Cleaning stops because the regex may be incorrect.')->withFailureReason(CleanFailure::EveryCueIsAnAd)
+                ? Result::commandFailure('Cleaning stops, because it would remove every line of the subtitle. Check the cleaning options.')->withFailureReason(CleanFailure::EveryCueIsAnAd)
                 : self::resultAfterWrite($beforeWrite, Result::success()),
         );
         $this->rewriter->expects($this->once())->method('rewrite')

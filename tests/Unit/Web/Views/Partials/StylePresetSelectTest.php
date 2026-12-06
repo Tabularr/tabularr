@@ -147,7 +147,7 @@ final class StylePresetSelectTest extends TestCase
     {
         $result = $this->renderPartial();
 
-        $this->assertSame('Edit style presets…', $result['config']['footerButton']['label']);
+        $this->assertSame('Edit Style Presets…', $result['config']['footerButton']['label']);
         $this->assertSame('fa-solid fa-sliders', $result['config']['footerButton']['icon']);
         $this->assertSame('builder.open-style-from-select', $result['config']['footerButton']['action']);
     }

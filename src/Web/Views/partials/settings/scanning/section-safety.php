@@ -10,7 +10,7 @@ use App\Web\Presenters\ViewEscape;
 /**
  * Safety section of the Scanning settings page: the guard that stops a scan marking too
  * much of the library deleted. Its one row is advanced, so the section goes with the
- * Show advanced switch. All variables and closures below are inherited from the page.
+ * Show Advanced switch. All variables and closures below are inherited from the page.
  *
  * @var callable(string): (string|null) $val Stored value for a config key (null when unset).
  * @var callable(string): string $def Official default for a config key.

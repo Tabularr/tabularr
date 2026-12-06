@@ -21,7 +21,7 @@ help:
 
 Plex shows "Episode 12" with no summary when it can't find an episode with that number. Tabularr often knows which episode the file is, and can answer Plex as a second source behind *Plex Series* for TV shows and behind *Plex Movie* for movies. It answers with what it shows of each show, season, episode, and movie, except the text that TVDB gave without your own key. *Plex Series* and *Plex Movie* stay first and keep every title, summary, picture, and match they have, and Tabularr fills in what is empty.
 
-It is off until you turn it on at the end of {page:Settings.Metadata}, which only shows it while *Show advanced* in the page header is on. [Tabularr Metadata Provider](../../guides/connections/tabularr-metadata-provider.md) takes you through each step with a picture, and through checking one episode in Plex.
+It is off until you turn it on at the end of {page:Settings.Metadata}, which only shows it while *Show Advanced* in the page header is on. [Tabularr Metadata Provider](../../guides/connections/tabularr-metadata-provider.md) takes you through each step with a picture, and through checking one episode in Plex.
 
 <!-- fold What is a metadata provider? -->
 It is the service Plex asks what a file is called and what it is about. *Plex Series* is the one Plex runs itself for TV shows, and *Plex Movie* the one for movies. Plex Media Server 1.43.0 and newer can ask others too, one after another. Plex calls this experimental.

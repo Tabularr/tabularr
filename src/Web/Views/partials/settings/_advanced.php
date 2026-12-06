@@ -7,7 +7,7 @@ use App\Web\Config\SettingsPage;
 use App\Web\Presenters\ToggleSwitch;
 
 /**
- * Defines the helpers a settings page needs for the "Show advanced" switch, in the
+ * Defines the helpers a settings page needs for the "Show Advanced" switch, in the
  * same `require`-a-partial-that-defines-closures shape as `partials/_path-display.php`.
  *
  * `$adv(string ...$keys): string` is the row marker. It returns ` data-advanced` when
@@ -45,7 +45,7 @@ use App\Web\Presenters\ToggleSwitch;
  * `.settings-page` wrapper. A section whose every row is advanced carries the marker on
  * its `<section>`, because hidden rows do not hide their section.
  *
- * See docs/SETTINGS_UI.md "Show advanced".
+ * See docs/SETTINGS_UI.md "Show Advanced".
  */
 
 /*
@@ -87,7 +87,7 @@ $advancedToggleHtml = static function (bool $shown): string {
     return ToggleSwitch::html(
         $shown,
         ['id' => 'show-advanced-toggle', 'aria-label' => 'Show advanced settings'],
-        'Show advanced',
+        'Show Advanced',
         small: true,
         extra: 'switch--caption-first settings-advanced-toggle',
     );

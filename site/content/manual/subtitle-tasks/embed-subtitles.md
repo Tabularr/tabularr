@@ -126,4 +126,4 @@ With the defaults, all three are embedded after the video's own tracks, and the 
 
 ### An MP4 with a PGS file
 
-`Movie (2020).mp4` has `Movie (2020).en.sup` beside it. With the defaults, the MP4 takes text subtitles only, so the video is skipped with "MP4 accepts text subtitle sidecars only. Enable Convert Video to MKV for image subtitles".
+`Movie (2020).mp4` has `Movie (2020).en.sup` beside it. With the defaults, the MP4 takes text subtitles only, so the video is skipped with "An MP4 takes text subtitles only. Turn on Convert Video to MKV to embed image subtitles".

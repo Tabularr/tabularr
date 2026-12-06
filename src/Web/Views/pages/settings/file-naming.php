@@ -30,7 +30,7 @@ use App\Web\Presenters\ViewEscape;
  * @var array{previewHtml: string, sampleHtml: string, warningHtml: string, hasServarrConnection: bool} $versionTag
  * @var string $sonarrConnectionName The Sonarr connection a layout is pulled from, or ''.
  * @var string $radarrConnectionName The Radarr connection a layout is pulled from, or ''.
- * @var bool $showAdvancedSettings Stored state of the Show advanced switch.
+ * @var bool $showAdvancedSettings Stored state of the Show Advanced switch.
  * @var AutomaticValue $longNamesAutomatic What Automatic resolves Long Name Handling to here.
  */
 

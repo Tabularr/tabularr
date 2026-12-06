@@ -41,7 +41,7 @@ final readonly class SettingsValueLabels
     public const array MEDIA_PANEL_BAND = ['full' => 'Full', 'slim' => 'Slim'];
 
     /** The Location choices of Settings, Media Table, which the page draws from here. */
-    public const array MEDIA_PANEL_LOCATION = ['short' => 'Short', 'full' => 'Full Path', 'off' => 'Off'];
+    public const array MEDIA_PANEL_LOCATION = ['short' => 'Library and Title Folder', 'full' => 'Full Folder Path', 'off' => 'Off'];
 
     /** The Certificate Validation choices of Settings, Security, which the page draws from here. */
     public const array CERTIFICATE_VALIDATION = [

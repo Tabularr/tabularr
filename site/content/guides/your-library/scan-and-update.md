@@ -98,7 +98,7 @@ A scan that finds up to 100 new files reads the *Detailed MediaInfo* of each one
 Even the fast read takes a little of every new file to learn its tracks, and on disks that read slowly, such as very full or fragmented ones, that can be most of a first scan's time. {setting:scan.read_mediainfo}, in the *Performance* section of {page:Settings.Scanning}, turns that step off. A scan then adds your files and asks your apps about them, and the files wait for their tracks. {page:Settings.Libraries} says how many files wait and has a button that starts {task:a3596770}, which reads them when it suits you. Turn the setting on again and the next scan reads the files still waiting.
 
 <!-- fold Where is the setting, and what are tracks? -->
-The setting is an advanced one, so turn on *Show advanced* in the page header of {page:Settings.Scanning} to see it. A file's tracks are its video, audio, and subtitle streams, which the *Media Table* shows in its columns.
+The setting is an advanced one, so turn on *Show Advanced* in the page header of {page:Settings.Scanning} to see it. A file's tracks are its video, audio, and subtitle streams, which the *Media Table* shows in its columns.
 <!-- /fold -->
 
 ## What a scan does with a missing file

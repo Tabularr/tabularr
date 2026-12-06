@@ -167,7 +167,7 @@ final class MediaManagerUpdateOptionsResolverTest extends TestCase
 
         self::assertTrue($answers['update']['enabled']);
         self::assertSame(
-            ['enabled' => false, 'label' => 'Rename in Media Managers', 'reason' => 'Lidarr suggests no file names.', 'names' => []],
+            ['enabled' => false, 'label' => 'Rename in Media Managers', 'reason' => 'Tabularr renames files through Sonarr and Radarr, not Lidarr.', 'names' => []],
             $answers['rename'],
         );
     }
@@ -202,7 +202,7 @@ final class MediaManagerUpdateOptionsResolverTest extends TestCase
             ], $withRenamer->resolveUpdateAndRename(['/fake/title']));
             self::assertSame([
                 'update' => ['enabled' => true, 'label' => 'Ask Connections to Rescan', 'reason' => '', 'names' => ['Fake']],
-                'rename' => ['enabled' => false, 'label' => 'Rename in Media Managers', 'reason' => 'Fake Manager suggests no file names.', 'names' => []],
+                'rename' => ['enabled' => false, 'label' => 'Rename in Media Managers', 'reason' => 'Tabularr renames files through Sonarr and Radarr, not Fake Manager.', 'names' => []],
             ], $withoutRenamer->resolveUpdateAndRename(['/fake/title']));
         } finally {
             ConnectionTypes::install(ConnectionsDefinitions::MODULES);

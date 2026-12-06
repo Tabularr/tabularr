@@ -31,6 +31,9 @@ use App\Web\Presenters\ViewEscape;
  * @var bool $logDirConfigured
  * @var string $logDir
  * @var string $supportExportDir Where a support export is written, or '' when unknown.
+ * @var list<array{name: string, button: string, size_bytes: int}> $supportDatabaseFiles The files of the newest support export.
+ * @var list<array{name: string, button: string, size_bytes: int}> $supportLogFiles The archive of the newest support log export.
+ * @var bool $currentPasswordNeeded Whether downloading a support export asks for the current password.
  * @var list<array{value: string, label: string}> $fileOptions
  * @var list<array{value: string, label: string, disabled: bool, title: string}> $levelOptions
  * @var string $defaultFile
@@ -51,7 +54,7 @@ use App\Web\Presenters\ViewEscape;
  * @var string $fileSearch The name search, empty for every file in the scope.
  * @var array<string, string> $values Stored values, keyed by setting.
  * @var array<string, array{type: string, category: string, default: string, min?: int, max?: int}> $defaults
- * @var bool $showAdvancedSettings Stored state of the Show advanced switch.
+ * @var bool $showAdvancedSettings Stored state of the Show Advanced switch.
  */
 
 $values = $values ?? [];
@@ -160,3 +163,4 @@ $pageDefaultsJson = ViewEscape::jsonAttribute($baseline['defaults']);
 <?php if ($viewerAvailable): ?>
     <?php include __DIR__ . '/../../partials/settings/logs/viewer-modal.php'; ?>
 <?php endif; ?>
+<?php include __DIR__ . '/../../partials/settings/logs/support-download-modal.php'; ?>

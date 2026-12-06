@@ -2142,7 +2142,7 @@ registry and the two stores.
   stays with the deployment's config.json. That split is intentional.
 
 - `advanced => true` is a visibility hint rather than a behavior change. It marks a key the
-  settings pages hide until the "Show advanced" switch is on. The row still renders, a change
+  settings pages hide until the "Show Advanced" switch is on. The row still renders, a change
   to it still posts, and Reset still covers it, and the hiding is one CSS rule keyed on
   `data-hide-advanced`. Never remove an advanced row from the DOM, because the dirty tracker
   and Reset read the form, and a key missing from it can be neither saved nor reset. The flag
@@ -2150,7 +2150,7 @@ registry and the two stores.
   from `partials/settings/_advanced.php`, spelling the key as a literal. A section whose every
   row is advanced carries the marker on its `<section>`, because hidden rows do not hide
   their section. Details and the reasoning:
-  [SETTINGS_UI.md, "Show advanced"](./SETTINGS_UI.md#show-advanced).
+  [SETTINGS_UI.md, "Show Advanced"](./SETTINGS_UI.md#show-advanced).
 - A settings page save sends only the settings changed on that page since it loaded or last
   saved, plus every setting a Reset loaded. The page form carries
   `data-settings-form-post="changed"`, `app/settings-form` drops the rest in

@@ -114,4 +114,17 @@ final class ReaderMessageTest extends TestCase
         self::assertFalse(ReaderMessage::isDamage(Result::databaseFailure('step failed (5): database is locked')));
         self::assertFalse(ReaderMessage::isDamage(Result::runtimeFailure('database disk image is malformed')));
     }
+
+    /**
+     * A full disk is told by the failure's own text or a cause's, in SQLite's words or the
+     * system's, so a backup that ran out of space says so in Backup History.
+     */
+    public function testAFullDiskIsToldByTheFailureItselfOrACause(): void
+    {
+        self::assertTrue(ReaderMessage::isDiskFull(Result::databaseFailure('step failed (13): database or disk is full')));
+        self::assertTrue(ReaderMessage::isDiskFull(Result::fileSystemFailure('The backup could not be moved.')
+            ->withCause(Result::fileSystemFailure('write failed: No space left on device'))));
+        self::assertFalse(ReaderMessage::isDiskFull(Result::databaseFailure('step failed (5): database is locked')));
+        self::assertFalse(ReaderMessage::isDiskFull(Result::fileSystemFailure('The diskful folder is missing.')));
+    }
 }

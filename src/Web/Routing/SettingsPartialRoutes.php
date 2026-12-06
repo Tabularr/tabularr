@@ -30,6 +30,7 @@ final class SettingsPartialRoutes
         $router->post('/partials/settings/backup-restore-latest', fn(Request $request): Response => $settingsBackupController->backupRestoreLatestPartial($request));
         $router->post('/partials/settings/support-export', fn(Request $request): Response => $settingsBackupController->supportExportPartial($request));
         $router->post('/partials/settings/support-logs-export', fn(Request $request): Response => $settingsBackupController->supportLogsExportPartial($request));
+        $router->get('/partials/settings/support-exports/{kind}', fn(Request $request): Response => $settingsBackupController->supportExportFilesPartial($request));
         $router->get('/partials/settings/backup-list', fn(Request $request): Response => $settingsBackupController->backupListPartial($request));
         $router->post('/partials/settings/library-list-export', fn(Request $request): Response => $settingsBackupController->libraryListExportPartial($request));
         $router->get('/partials/settings/library-lists', fn(Request $request): Response => $settingsBackupController->libraryListTablePartial($request));

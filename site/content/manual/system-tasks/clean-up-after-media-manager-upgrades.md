@@ -62,7 +62,7 @@ Nothing overrides it.
 
 ### The closing line counts only what moved
 
-It reads "Upgrade replacement cleanup moved 0 replaced files to the trash." when every file was left in place. The run's file list gives the reason for each.
+It reads "Clean Up After Media Manager Upgrades moved 0 replaced files to the trash." when every file was left in place. The run's file list gives the reason for each.
 
 ## Examples
 
@@ -70,6 +70,6 @@ Each run is queued the way the webhook queues it, after {task:e40c0c9c} has repl
 
 | Run | Closing line |
 |---|---|
-| The MP4 still in the folder | Upgrade replacement cleanup moved 1 replaced file to the trash. |
-| The same record again | Upgrade replacement cleanup moved 0 replaced files to the trash. |
-| A launch with no upgrade records | Upgrade cleanup requires the replaced files and the imported path. |
+| The MP4 still in the folder | *Clean Up After Media Manager Upgrades* moved 1 replaced file to the trash. |
+| The same record again | *Clean Up After Media Manager Upgrades* moved 0 replaced files to the trash. |
+| A launch with no upgrade records | Nothing was cleaned up, because the run names no upgrade. Sonarr or Radarr names the replaced files and the new file when it upgrades one. |

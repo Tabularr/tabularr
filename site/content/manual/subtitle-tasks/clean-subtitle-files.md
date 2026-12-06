@@ -46,7 +46,7 @@ Official captioning credits, such as a line naming CaptionMax, stay.
    Greek. A file that neither decides fails with the reason and stays as it is.
 3. It runs the text corrections whose switches are on, under *Text Corrections*.
 4. With *Advertisements* on, it scores each cue against the patterns, as [How a cue is scored](#how-a-cue-is-scored) explains, and removes the cues it judges to be advertisements. A cue that holds one of your [own strings](#strings-to-keep-and-strings-to-remove) is kept or removed as that list says. With *Advertisements* off, no cue is removed or flagged.
-5. When the cleaning would remove every cue, it stops and the file fails with "Cleaning stops because the regex may be incorrect". Nothing changes.
+5. When the cleaning would remove every cue, it stops and the file fails with "Cleaning stops, because it would remove every line of the subtitle. Check the cleaning options." Nothing changes.
 6. In an SRT file, it sorts the cues by their start time and numbers them from 1.
 7. When nothing but the line endings or the byte order mark would change, it leaves the file with "The subtitle is already clean", and so it does with a file in UTF-16 or UTF-32 that needs nothing else. A cleaned file keeps the original's encoding when it is UTF-16 or UTF-32, its line endings, and its byte order mark. A file whose lines end in more than one way is written with the ending most of its lines use.
 8. Otherwise it keeps a copy of the original and writes the cleaned text in its place, under the same name. A subtitle that is read only, or that another program has locked, fails on its own with the reason, stays as it was, and leaves no copy in the trash. A write that stops partway, as on a full disk, puts back what the file held.
@@ -182,7 +182,7 @@ The patterns are written for English, and they run unchanged over every language
 
 ### A subtitle of advertisements alone fails
 
-When every cue scores as an advertisement, the task stops rather than write an empty file, and the file fails with "Cleaning stops because the regex may be incorrect". {task:d306d14d} keeps such a track as it is and cleans the video's other tracks.
+When every cue scores as an advertisement, the task stops rather than write an empty file, and the file fails with "Cleaning stops, because it would remove every line of the subtitle. Check the cleaning options." {task:d306d14d} keeps such a track as it is and cleans the video's other tracks.
 
 ### Official credits stay
 

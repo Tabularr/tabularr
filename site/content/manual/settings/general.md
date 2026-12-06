@@ -44,7 +44,7 @@ Come here first on a new install. {setting:library_read_only} decides whether Ta
 
 Every settings page with fields works the same way. A change isn't kept until you choose *Save*, and leaving with unsaved changes asks first. Pointing at *Reset Defaults* shows the defaults, and clicking it asks before filling them into the fields. They take effect once you save.
 
-*Show advanced* in the page header shows the settings and sections marked *Advanced*. It is one switch for every settings page that has any, and it only changes what you see. The search box at the top of the settings menu finds a setting, a section, or a button such as *Empty Trash* on any page. It knows each by its name, its description, and the words other apps use for it, so *recycling bin* finds *Trash Folder* and *api key* finds *API Tokens*. A result in an advanced section opens that section even while *Show advanced* is off.
+*Show Advanced* in the page header shows the settings and sections marked *Advanced*. It is one switch for every settings page that has any, and it only changes what you see. The search box at the top of the settings menu finds a setting, a section, or a button such as *Empty Trash* on any page. It knows each by its name, its description, and the words other apps use for it, so *recycling bin* finds *Trash Folder* and *api key* finds *API Tokens*. A result in an advanced section opens that section even while *Show Advanced* is off.
 
 ## Choose a folder
 
@@ -99,7 +99,7 @@ The two settings in this section decide how every time in Tabularr reads and whi
 | Setting | What it does |
 |---|---|
 | {setting:server.app_address} | The address a chat or push notification links to, including `http://` or `https://`. Tabularr also accepts its host name. If blank, notifications have no link. |
-| {setting:updates.channel} | The release channel that the *Updates* card on {page:Settings.Status} follows, such as Beta. *Automatic* follows the channel this build of Tabularr came from. The row only shows when this installation has an update feed. |
+| {setting:updates.channel} | The release channel that the *Updates* card on {page:Settings.Status} follows, such as Beta. *Automatic* follows the channel this build of Tabularr came from. Until version 1.0 the list offers *Automatic* and Beta alone, because Beta is the one channel that publishes releases, and a Stable channel comes with 1.0. The row only shows when this installation has an update feed. |
 | {setting:install.data_dir} | Where the config file is kept, along with the databases, logs, and backups that no setting puts elsewhere. You can't change it here, because it is set with the `TABULARR_DATA_DIR` environment variable before Tabularr starts. |
 
 [Notifications](../../guides/monitoring/notifications.md) shows where the link appears.

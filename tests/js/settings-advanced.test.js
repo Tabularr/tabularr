@@ -7,7 +7,7 @@ vi.mock("app/toast", () => ({
 const {toast} = await import("app/toast");
 
 /**
- * The settings pages' "Show advanced" switch.
+ * The settings pages' "Show Advanced" switch.
  *
  * Two properties carry the feature and neither is visible from the PHP side:
  *
@@ -19,14 +19,14 @@ const {toast} = await import("app/toast");
  * form, and the reason it is a module rather than three htmx attributes is that htmx
  * would post that whole form along with it. A different payload per page.
  */
-describe("Show advanced switch", () => {
+describe("Show Advanced switch", () => {
     /** The markup `partials/settings/_advanced.php` renders, plus a row to hide. */
     function renderPage({checked = false} = {}) {
         document.body.innerHTML = `
             <div class="settings-page"${checked ? "" : " data-hide-advanced"}>
                 <form id="settings-general-form">
                     <label class="switch settings-advanced-toggle">
-                        <span class="switch-label">Show advanced</span>
+                        <span class="switch-label">Show Advanced</span>
                         <input type="checkbox" id="show-advanced-toggle"${checked ? " checked" : ""}
                                aria-label="Show advanced settings">
                         <span class="switch-track"><span class="switch-thumb"></span></span>

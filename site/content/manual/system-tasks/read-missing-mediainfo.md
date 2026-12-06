@@ -76,11 +76,11 @@ Checking a file means asking the disk for its size and date, so on a large libra
 When every file was already read, the task ends with this line.
 
 ```text title="Closing line"
-MediaInfo sync complete: processed 4 files, refreshed 0, skipped 4 and failed 0.
+Looked at 4 files: read the MediaInfo of 0, 4 needed no new read, and 0 failed.
 ```
 
 ```text title="Closing line of a run that met a replaced file"
-MediaInfo sync complete: processed 4 files, refreshed 3, skipped 1 and failed 0. 1 file was replaced or removed before it was read.
+Looked at 4 files: read the MediaInfo of 3, 1 needed no new read, and 0 failed. 1 file was replaced or removed before it was read.
 ```
 
 ```text title="A line in the log of a long run"

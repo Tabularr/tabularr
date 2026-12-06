@@ -179,7 +179,7 @@ $toggle = static function (string $name, bool $checked, bool $inverted = false):
 
 $isBool = static fn(mixed $raw): bool => in_array(strtolower(trim(Cast::toString($raw))), ['1', 'true', 'yes', 'on'], true);
 
-// $adv marks a row as advanced and $advancedToggle draws the Show advanced switch. Both are
+// $adv marks a row as advanced and $advancedToggle draws the Show Advanced switch. Both are
 // inherited by the section partials this page includes. Hiding is CSS only. See the
 // partial's docblock for why the rows must stay in the form.
 require __DIR__ . '/../../partials/settings/_advanced.php';

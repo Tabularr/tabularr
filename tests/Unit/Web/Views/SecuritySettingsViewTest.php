@@ -168,7 +168,7 @@ final class SecuritySettingsViewTest extends TestCase
         $xpath = $this->xpath($this->render());
 
         self::assertSame(0, $this->countNodes($xpath, '//*[@id="security-access-policy"]//*[@id="row-trusted-proxies"]'));
-        // A card behind the page's "Show advanced" switch, not a <details> that labels
+        // A card behind the page's "Show Advanced" switch, not a <details> that labels
         // itself Advanced. One switch answers that question for the whole page. The
         // hiding is CSS-only, so both fields stay in the form and keep posting.
         $advancedCard = '//section[contains(@class,"settings-section")][@data-advanced]';

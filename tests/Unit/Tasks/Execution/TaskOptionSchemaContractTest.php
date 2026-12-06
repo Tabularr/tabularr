@@ -89,6 +89,23 @@ final class TaskOptionSchemaContractTest extends TestCase
     }
 
     /**
+     * An option's description names a tool as Settings → Tools does, so FFmpeg reads with its
+     * capitals and never as the command `ffmpeg`, which a person types nowhere in the panel. A
+     * description that names the packages a system installs, such as ffmpeg and mediainfo, writes
+     * the package names as the package manager spells them.
+     */
+    public function testEveryOptionDescriptionSpellsFfmpegAsSettingsToolsDoes(): void
+    {
+        foreach ($this->everyField() as $at => $field) {
+            $description = Cast::toString($field['description'] ?? '');
+            if (str_contains($description, 'package')) {
+                continue;
+            }
+            self::assertDoesNotMatchRegularExpression('/(?<![`\/.\w-])ffmpeg(?![`\/.\w-])/', $description, $at . ' writes ffmpeg where Settings writes FFmpeg.');
+        }
+    }
+
+    /**
      * Mixed finders compare episodes within a season. Only Find Mixed Streaming Platforms asks which
      * platforms to read, and the others read every platform Tabularr knows for their Platform column.
      */

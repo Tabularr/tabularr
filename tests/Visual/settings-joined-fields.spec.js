@@ -9,7 +9,7 @@ import {applyStableStyle, preparePage, themeOf, waitForHtmxQuiet} from "./visual
  * Every field in a settings row has a floor of 220px, which a joined field gives up so that its
  * buttons fit beside it. When the field kept the floor, the Address's two buttons were pushed past
  * the column and the Copy address button hung over the edge of the card. The Address row shows only
- * while Show advanced and the Tabularr Metadata Provider are on, so the test turns both on and puts them back after,
+ * while Show Advanced and the Tabularr Metadata Provider are on, so the test turns both on and puts them back after,
  * because the settings page snapshots of the same worker read those settings too.
  */
 
@@ -21,7 +21,7 @@ test.beforeEach(async ({page}, testInfo) => {
 const turnedOn = {advanced: false, answer: false};
 
 /**
- * Saves Show advanced, the one switch for every settings page.
+ * Saves Show Advanced, the one switch for every settings page.
  *
  * @param {import("@playwright/test").Page} page
  * @param {boolean} shown

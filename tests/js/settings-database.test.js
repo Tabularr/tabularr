@@ -488,10 +488,13 @@ describe('responsive database action state', () => {
             document.body.dispatchEvent(new CustomEvent('htmx:afterSwap', {detail: {target: status}}));
 
             mod.handleDatabaseTaskProgressEvent(new CustomEvent('task-progress-event', {
-                detail: JSON.stringify({task_job_id: 77, task_key: 'back-up-database', status: spelling}),
+                detail: JSON.stringify({task_job_id: 77, task_key: 'back-up-database', status: spelling, message: 'Job canceled.'}),
             }));
 
             expect(status.dataset.databaseActionState).toBe('error');
+            // The event of a cancel says only "Job canceled.", which names neither the backup
+            // nor what became of it.
+            expect(status.textContent.trim()).toBe('The backup was stopped, so no backup file was kept.');
             document.querySelectorAll('button.database-action-btn').forEach((actionButton) => {
                 expect(actionButton.disabled).toBe(false);
                 expect(actionButton.classList.contains('is-submerged')).toBe(false);
@@ -629,7 +632,7 @@ describe('responsive database action state', () => {
  * Backup History follows every backup, also one another tab, a schedule, or a reload started,
  * because a page that did not start the backup holds no action of its own to finish.
  */
-describe('Backup History follows a backup it did not start', () => {
+describe('Backup History follows every backup', () => {
     /** Counts the refreshes the history table receives. */
     function countRefreshes() {
         const counted = {refreshes: 0};
@@ -647,6 +650,20 @@ describe('Backup History follows a backup it did not start', () => {
         }));
     }
 
+    it('shows how far the backup is on its Creating row', () => {
+        mod.initDatabasePage();
+        document.getElementById('backup-list-table').insertAdjacentHTML('beforeend',
+            '<table><tbody><tr data-backup-creating><td class="settings-col-standard"><span class="badge" data-backup-status>Creating</span></td></tr></tbody></table>');
+
+        mod.handleDatabaseTaskProgressEvent(new CustomEvent('task-progress-event', {
+            detail: JSON.stringify({task_job_id: 77, task_key: 'back-up-database', status: 'running', percent: 45, message: 'Copying the database: 3.00 GB of 6.00 GB.'}),
+        }));
+
+        const badge = document.querySelector('[data-backup-creating] [data-backup-status]');
+        expect(badge.textContent).toBe('Creating, 45%');
+        expect(badge.dataset.tooltip).toBe('Copying the database: 3.00 GB of 6.00 GB.');
+    });
+
     it('refreshes the list when such a backup ends, so its row stops saying Creating', () => {
         mod.initDatabasePage();
         const counted = countRefreshes();
@@ -659,6 +676,25 @@ describe('Backup History follows a backup it did not start', () => {
     it('refreshes the list once when such a backup runs and the list shows no running backup yet', () => {
         mod.initDatabasePage();
         const counted = countRefreshes();
+
+        progress('back-up-database', 'running');
+        document.getElementById('backup-list-table').insertAdjacentHTML('beforeend', '<table data-backup-creating></table>');
+        progress('back-up-database', 'running');
+
+        expect(counted.refreshes).toBe(1);
+    });
+
+    it('shows the Creating row of a backup this page started, so its percentage has a row to show on', () => {
+        mod.initDatabasePage();
+        const counted = countRefreshes();
+        const button = document.getElementById('backup-create-btn');
+        document.body.dispatchEvent(new CustomEvent('htmx:configRequest', {detail: {elt: button, parameters: {}}}));
+        document.body.dispatchEvent(new CustomEvent('htmx:beforeRequest', {detail: {elt: button}}));
+        const status = document.getElementById(button.dataset.statusTarget);
+        status.dataset.databaseAction = 'backup';
+        status.dataset.databaseActionState = 'running';
+        status.dataset.taskJobId = '77';
+        document.body.dispatchEvent(new CustomEvent('htmx:afterSwap', {detail: {target: status}}));
 
         progress('back-up-database', 'running');
         document.getElementById('backup-list-table').insertAdjacentHTML('beforeend', '<table data-backup-creating></table>');
@@ -823,5 +859,146 @@ describe('Download Backup dialog', () => {
         expect(saved).not.toHaveBeenCalled();
         expect(modal.hidden).toBe(false);
         expect(modal.querySelector('[data-backup-download-message]').textContent).toContain('The current password is wrong.');
+    });
+});
+
+describe('Download Support Export dialog', () => {
+    /** Puts the Support section's file list and the dialog the Logs page draws into the page. */
+    function drawFilesAndDialog() {
+        const slot = document.createElement('div');
+        slot.innerHTML = `
+            <div id="support-database-files">
+                <button type="button" data-support-download="support-export_0.1.0_20261205_101500_runtime.db.gz">Download Task Logs and Events</button>
+            </div>
+            <div id="support-download-modal" class="modal-backdrop" hidden>
+                <form id="support-download-form">
+                    <code data-support-download-name></code>
+                    <input type="password" id="support-download-current-password" name="current_password">
+                    <span data-support-download-message></span>
+                    <button type="button" data-support-download-close>Cancel</button>
+                    <button type="submit" id="support-download-submit">Download</button>
+                </form>
+            </div>`;
+        container.appendChild(slot);
+
+        return document.getElementById('support-download-modal');
+    }
+
+    async function settle() {
+        for (let hop = 0; hop < 8; hop++) {
+            await Promise.resolve();
+        }
+    }
+
+    it('names the file and saves it from the address the server answers, after the password', async () => {
+        const modal = drawFilesAndDialog();
+        const saved = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () {
+            saved.href = this.getAttribute('href');
+        });
+        const name = 'support-export_0.1.0_20261205_101500_runtime.db.gz';
+        globalThis.fetch = vi.fn(() => Promise.resolve({ok: true, status: 200, json: () => Promise.resolve({ok: true, data: {url: '/ui/system/support-exports/' + name + '/download?ticket=abc'}})}));
+        mod.initSupportExports();
+        document.querySelector('[data-support-download]').click();
+        expect(modal.hidden).toBe(false);
+        expect(modal.querySelector('[data-support-download-name]').textContent).toBe(name);
+        document.getElementById('support-download-current-password').value = 'secret-words';
+
+        document.getElementById('support-download-form').dispatchEvent(new Event('submit', {cancelable: true, bubbles: true}));
+        await settle();
+
+        const [url, init] = globalThis.fetch.mock.calls[0];
+        expect(url).toBe('/ui/system/support-exports/' + name + '/download');
+        expect(init.body.get('current_password')).toBe('secret-words');
+        expect(saved.href).toBe('/ui/system/support-exports/' + name + '/download?ticket=abc');
+        expect(modal.hidden).toBe(true);
+    });
+
+    it('saves nothing from an address outside the file it asked for', async () => {
+        const modal = drawFilesAndDialog();
+        const saved = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+        globalThis.fetch = vi.fn(() => Promise.resolve({ok: true, status: 200, json: () => Promise.resolve({ok: true, data: {url: 'https://elsewhere.example/file'}})}));
+        mod.initSupportExports();
+        document.querySelector('[data-support-download]').click();
+
+        document.getElementById('support-download-form').dispatchEvent(new Event('submit', {cancelable: true, bubbles: true}));
+        await settle();
+
+        expect(saved).not.toHaveBeenCalled();
+        expect(modal.hidden).toBe(false);
+    });
+});
+
+describe('a support export that is stopped', () => {
+    /** Draws a Support row's button and status line, starts its export, and stops it. */
+    function stopExport(action, statusId) {
+        const slot = document.createElement('div');
+        slot.innerHTML = `
+            <div id="${statusId}" class="database-action-status"></div>
+            <button type="button" id="${action}-btn" class="database-action-btn" data-database-action="${action}"
+                    data-task-key="${action}-key" data-status-target="${statusId}">Create</button>`;
+        container.appendChild(slot);
+        mod.initSupportExports();
+        const button = document.getElementById(action + '-btn');
+        document.body.dispatchEvent(new CustomEvent('htmx:configRequest', {detail: {elt: button, parameters: {}}}));
+        document.body.dispatchEvent(new CustomEvent('htmx:beforeRequest', {detail: {elt: button}}));
+        const status = document.getElementById(statusId);
+        status.dataset.databaseAction = action;
+        status.dataset.databaseActionState = 'running';
+        status.dataset.taskJobId = '88';
+        document.body.dispatchEvent(new CustomEvent('htmx:afterSwap', {detail: {target: status}}));
+        mod.handleDatabaseTaskProgressEvent(new CustomEvent('task-progress-event', {
+            detail: JSON.stringify({task_job_id: 88, task_key: action + '-key', status: 'canceled', message: 'Job canceled.'}),
+        }));
+
+        return status;
+    }
+
+    it('says the database export wrote no new file', () => {
+        const status = stopExport('support-export', 'support-export-status');
+
+        expect(status.dataset.databaseActionState).toBe('error');
+        expect(status.textContent.trim()).toBe('The support export was stopped, so it wrote no new file.');
+    });
+
+    it('says the log export wrote no new file', () => {
+        const status = stopExport('support-logs-export', 'support-logs-export-status');
+
+        expect(status.textContent.trim()).toBe('The support log export was stopped, so it wrote no new file.');
+    });
+});
+
+describe('a backup that fails', () => {
+    function failBackup(message) {
+        mod.initDatabasePage();
+        const button = document.getElementById('backup-create-btn');
+        document.body.dispatchEvent(new CustomEvent('htmx:configRequest', {detail: {elt: button, parameters: {}}}));
+        document.body.dispatchEvent(new CustomEvent('htmx:beforeRequest', {detail: {elt: button}}));
+        const status = document.getElementById('backup-actions-status');
+        status.dataset.databaseAction = 'backup';
+        status.dataset.databaseActionState = 'running';
+        status.dataset.taskJobId = '79';
+        document.body.dispatchEvent(new CustomEvent('htmx:afterSwap', {detail: {target: status}}));
+        mod.handleDatabaseTaskProgressEvent(new CustomEvent('task-progress-event', {
+            detail: JSON.stringify({task_job_id: 79, task_key: 'back-up-database', status: 'failed', message}),
+        }));
+
+        return status.textContent.trim();
+    }
+
+    it('shows the reason the run gives', () => {
+        expect(failBackup('The backup was not made, because the disk is full.')).toBe('The backup was not made, because the disk is full.');
+    });
+
+    it('says what became of the backup when the event names nothing', () => {
+        expect(failBackup('Job failed.')).toBe('The backup failed, so no backup file was kept.');
+    });
+
+    it('fetches Backup History again, which lists the failed backup with its reason', () => {
+        let refreshes = 0;
+        document.getElementById('backup-list-table').addEventListener('refresh', () => refreshes++);
+
+        failBackup('The backup was not made, because the disk is full.');
+
+        expect(refreshes).toBe(1);
     });
 });

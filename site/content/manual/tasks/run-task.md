@@ -65,13 +65,14 @@ While {setting:library.allow_nfo_writing} is off, {task:7587aec0} is dimmed too,
 
 ### Labels
 
-The first label beside a task's name says what it does to your files. Every task has one except the system tasks, which show none. Point at a label to read what it means. The options step shows the same labels.
+The first label beside a task's name says what it does to your files. Every task in *Run Task* has one. Point at a label to read what it means. The options step shows the same labels.
 
 | Label | Means |
 |---|---|
 | Report only | Reads files and reports on them without changing anything |
 | Adds files | Writes new files, such as extracted subtitles, and doesn't touch the files it reads |
 | Connected apps | Changes something in Sonarr, Radarr, Lidarr, or a media server, not your files |
+| Library data | Updates what Tabularr knows of your library, from your files or your connected apps, and changes none of your files |
 | Renames | Changes file or folder names, not what is in the files |
 | Modifies | Changes the files it is given, and keeps a way back: the original in the [trash](trash.md), an undo, or a restore in [File History](file-history.md) |
 | Irreversible | Changes each file in place, keeps no copy of the original, and has no undo |

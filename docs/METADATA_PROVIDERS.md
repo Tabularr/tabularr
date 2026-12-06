@@ -2045,7 +2045,7 @@ draws it, and a title that stores no source shows no line.
 
 - A name links to the title's page in its source where the app knows one: the media manager's
   page, each media server's, each provider's record or the provider's page of the title's ID, and
-  MusicBrainz's release group. NFO files and File tags have no page and are plain text.
+  MusicBrainz's release group. NFO Files and File Tags have no page and are plain text.
 - A name's tooltip gives its count, such as "Radarr gave 14 of this title's details.", and the word
   Metadata's tooltip says what the order means.
 - A media manager's details are its upstream's: Sonarr's TheTVDB's, Radarr's TMDB's, and Lidarr's

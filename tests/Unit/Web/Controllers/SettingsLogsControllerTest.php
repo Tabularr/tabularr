@@ -87,6 +87,15 @@ final class SettingsLogsControllerTest extends TestCase
             ),
             new TaskRegistry(),
             self::createStub(\App\Backup\SupportExport\SupportExportService::class),
+            new \App\Backup\SupportExport\SupportExportFiles($this->logDir . '/no-support-folder'),
+            new \App\Web\Security\CurrentPasswordCheck(
+                $users = self::createStub(\App\Auth\UserRepository::class),
+                new \App\Web\Security\PasswordHasher(new \App\Web\Security\CommonPasswords()),
+                new \App\Web\Security\LoginRateLimiter(self::createStub(\App\Auth\LoginAttemptRepository::class), $resultHandler, self::createStub(LoggerInterface::class)),
+                new \App\Web\Security\AuthPolicyFactory($this->config),
+                $resultHandler,
+                new \App\Web\Security\KnownBrowser(\Tests\Support\UnusedTempPath::with('known-browser-', '.key'), $users, $resultHandler),
+            ),
         );
     }
 

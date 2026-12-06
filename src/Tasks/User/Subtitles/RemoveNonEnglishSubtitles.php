@@ -94,11 +94,12 @@ use App\Tasks\TrackRemoval\TrackRemovalReport;
 class RemoveNonEnglishSubtitles extends AbstractBatchProcessor
 {
     /**
-     * A track with no tag is governed by `remove_untagged` before this list is read.
+     * A track with no tag, or tagged `und`, is decided by `remove_untagged` before this list is
+     * read, so the list holds no `und`, which would change nothing.
      *
      * @var list<string>
      */
-    public const array DEFAULT_LANGUAGES_TO_KEEP = ['en', 'und', 'mul'];
+    public const array DEFAULT_LANGUAGES_TO_KEEP = ['en', 'mul'];
 
     public const bool DEFAULT_KEEP_FORCED = false;
 

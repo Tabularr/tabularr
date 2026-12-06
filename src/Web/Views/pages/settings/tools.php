@@ -24,7 +24,7 @@ use App\Web\Presenters\ViewEscape;
  * @var array<string, array{type: string, category: string, default: string, min?: int, max?: int}> $defaults
  * @var array<string, array{label: string, desc: string, path: string, resolved: string, status: string}> $external_tools
  *      One row per executable, keyed by its `tools.*_path` setting, in display order.
- * @var bool $showAdvancedSettings Stored state of the Show advanced switch.
+ * @var bool $showAdvancedSettings Stored state of the Show Advanced switch.
  */
 
 $values = $values ?? [];

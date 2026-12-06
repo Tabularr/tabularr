@@ -199,8 +199,8 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
         // row. An hourly tick that pruned nothing is not notable, which is what keeps it
         // out of that history.
         $message = $did === []
-            ? 'Prune History and Logs finished; there was nothing to clean up.'
-            : 'Prune History and Logs finished: cleaned up ' . ListWords::joined($did) . '.';
+            ? 'Prune History and Logs found nothing to clean up.'
+            : 'Prune History and Logs cleaned up ' . ListWords::joined($did) . '.';
 
         return Result::successWithObject(new SystemTaskOutcome($message, $did !== []), $message, $did !== [] ? LogLevel::Info : LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));

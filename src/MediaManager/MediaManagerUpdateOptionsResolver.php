@@ -142,12 +142,15 @@ final class MediaManagerUpdateOptionsResolver
         ];
     }
 
-    /** @param list<string> $products */
+    /**
+     * Why a product's titles are not renamed: Lidarr suggests names too, but Tabularr renames
+     * files only through Sonarr and Radarr.
+     *
+     * @param list<string> $products
+     */
     private static function suggestNoFileNames(array $products): string
     {
-        return count($products) === 1
-            ? $products[0] . ' suggests no file names.'
-            : implode(' and ', $products) . ' suggest no file names.';
+        return 'Tabularr renames files through Sonarr and Radarr, not ' . implode(' or ', $products) . '.';
     }
 
     /**

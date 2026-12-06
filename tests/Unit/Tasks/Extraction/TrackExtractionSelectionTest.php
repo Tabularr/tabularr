@@ -57,6 +57,13 @@ final class TrackExtractionSelectionTest extends TestCase
         self::assertSame([$regular, $description], $this->selection()->select($file, false, [], [], true, new \App\Tasks\TrackSelection\TrackSelectionRule(excludedRoles: ['commentary'])));
     }
 
+    public function testACommentaryLeftOutNamesTheOptionAsThePanelLabelsIt(): void
+    {
+        $commentary = new TrackSnapshot(null, StreamKind::Audio, 3, 1, 'en', 'en', 'Director commentary', 'AAC', 2, '', '', []);
+
+        self::assertSame('Extract Commentary Tracks is off', $this->selection()->decision($commentary, 1, [], [], false, new \App\Tasks\TrackSelection\TrackSelectionRule())->reason);
+    }
+
     public function testPositionCountsAudioBeforeLanguageAndCodecFiltering(): void
     {
         $tracks = [$this->track(0, 'fr', 'AAC'), $this->track(1, 'en', 'Opus'), $this->track(2, 'en', 'AAC')];

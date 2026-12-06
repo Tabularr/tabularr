@@ -72,13 +72,13 @@ class SupportExportService
     private const string SCRATCH_SUFFIX = '.tmp';
 
     /** Filename stem, also the glob root for pruning superseded exports. */
-    private const string NAME_PREFIX = 'support-export_';
+    public const string NAME_PREFIX = 'support-export_';
 
     /**
      * What the runtime-database half of the export is called, appended to the shared stem so
      * both files sort together and the prune globs below match them with one pattern.
      */
-    private const string RUNTIME_SUFFIX = '_runtime';
+    public const string RUNTIME_SUFFIX = '_runtime';
 
     /**
      * Free space to insist on before starting, as a multiple of the library database.

@@ -92,7 +92,7 @@ class RebuildTitleMetadataSystemTask implements ExecutableTask
         }
 
         $this->logger->verbose('Re-merging canonical metadata under: ' . $order, LogCategory::forClass(self::class));
-        $reporter->emit('running', 5, 'Re-merging canonical metadata under ' . $order . '.', null, 'info');
+        $reporter->emit('running', 5, 'Every title takes its details again in the order ' . $order . '.', null, 'info');
 
         $swept = $this->nfoRowSweeper->run();
         if ($swept->isFailure()) {
@@ -127,9 +127,10 @@ class RebuildTitleMetadataSystemTask implements ExecutableTask
             $this->mercure->publishEvent(MercureTopics::titleTags(), TitleTagsChangedEvent::forCatalog())->log($this->resultHandler, __METHOD__);
         }
 
+        // The order is a list of every source, which the progress line above names, so the
+        // closing line, which names at most three of a list, leaves it to Metadata Priority.
         $message = sprintf(
-            'Canonical metadata re-merged under %s: %s updated.',
-            $order,
+            'Every title took its details again in the order of Metadata Priority, and %s changed.',
             CountFormatter::withNoun($mergeResult->getValue(), 'title', 'titles'),
         );
 

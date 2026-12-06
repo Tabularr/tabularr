@@ -557,7 +557,7 @@ describe('option icons and separators', () => {
         expect(container.querySelectorAll('.menu-sep')).toHaveLength(1);
     });
 
-    it.each([[null, 1], [{label: 'Edit style presets'}, 2]])('ends a list with no separator, before a footer too', (footerButton, count) => {
+    it.each([[null, 1], [{label: 'Edit Style Presets'}, 2]])('ends a list with no separator, before a footer too', (footerButton, count) => {
         container = document.createElement('div');
         document.body.appendChild(container);
 

@@ -8,7 +8,7 @@ use App\Web\Presenters\ViewEscape;
 
 /**
  * Performance section of the Media Table settings page: load order and background
- * recalculation. Every row is advanced, so the section goes with the Show advanced switch.
+ * recalculation. Every row is advanced, so the section goes with the Show Advanced switch.
  * All variables and closures below are inherited from the page.
  *
  * @var callable(string): (string|null) $val Stored value for a config key (null when unset).

@@ -156,7 +156,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
     {
         $album = $this->editor()->dialog([4])->getValue();
         self::assertSame(['first_source'], array_column($album->fields, 'part'));
-        self::assertSame(['Use Default', 'Lidarr', 'MediaInfo'], array_column($album->fields[0]['options'], 'label'));
+        self::assertSame(['Use Default', 'Lidarr', 'File Tags'], array_column($album->fields[0]['options'], 'label'));
 
         self::assertTrue($this->editor()->dialog([99])->isInvalidArgumentFailure());
         self::assertTrue($this->editor()->dialog(range(1, MetadataChoiceEditor::MAX_TITLES + 1))->isInvalidArgumentFailure());

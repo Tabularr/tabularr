@@ -33,13 +33,19 @@ const TERMINAL_STATUSES = new Set(["completed", "completed_with_errors", "failed
 // because it writes elsewhere and leaves these alone.
 const SIZE_CHANGING_ACTIONS = new Set(["optimize", "purge", "remove-empty-titles", "remove-albums", "restore"]);
 
-/** @type {Record<string, {queued: string, running: string, complete: string, failed: string, target: string}>} */
+/**
+ * Each action's status lines. `stopped` is the line for a run a person stopped, where the task's
+ * own event says only "Job canceled.", and an action without one shows its `failed` line.
+ *
+ * @type {Record<string, {queued: string, running: string, complete: string, failed: string, stopped?: string, target: string}>}
+ */
 const ACTIONS = {
     backup: {
         queued: "Backup queued.",
         running: "Creating database backup...",
         complete: "Backup complete.",
-        failed: "Backup failed.",
+        failed: "The backup failed, so no backup file was kept.",
+        stopped: "The backup was stopped, so no backup file was kept.",
         target: "backup-actions-status",
     },
     restore: {
@@ -52,15 +58,17 @@ const ACTIONS = {
     "support-export": {
         queued: "Support export queued.",
         running: "Copying the database and removing credentials...",
-        complete: "Support export complete - see the support folder named above.",
-        failed: "Support export failed.",
+        complete: "Support export complete. Download its two files below.",
+        failed: "The support export failed, so it wrote no new file.",
+        stopped: "The support export was stopped, so it wrote no new file.",
         target: "support-export-status",
     },
     "support-logs-export": {
         queued: "Support log export queued.",
         running: "Collecting recent support logs...",
-        complete: "Support log export complete - see the support folder named above.",
-        failed: "Support log export failed.",
+        complete: "Support log export complete. Download it below.",
+        failed: "The support log export failed, so it wrote no new file.",
+        stopped: "The support log export was stopped, so it wrote no new file.",
         target: "support-logs-export-status",
     },
     "library-list": {
@@ -266,8 +274,16 @@ function finishActiveAction(success, message = "") {
     );
     setActionButtonsBusy(false);
 
-    if (success && (current.action === "backup" || current.action === "restore")) {
+    // A backup that was stopped or that failed is listed too, for a day with its reason.
+    if (current.action === "backup" || (success && current.action === "restore")) {
         document.getElementById("backup-list-table")?.dispatchEvent(new Event("refresh"));
+    }
+    // A finished support export replaced the files its row offers for download.
+    if (success && current.action === "support-export") {
+        document.getElementById("support-database-files")?.dispatchEvent(new Event("refresh"));
+    }
+    if (success && current.action === "support-logs-export") {
+        document.getElementById("support-logs-files")?.dispatchEvent(new Event("refresh"));
     }
     // A backup writes a library list too when Export Library List with Each Backup is on.
     if (success && (current.action === "backup" || current.action === "library-list")) {
@@ -326,13 +342,13 @@ export function handleDatabaseTaskProgressEvent(event) {
 }
 
 /**
- * Keeps Backup History in step with a backup that this page did not start, such as one another
- * tab, a schedule, or the page before a reload started, which no action of this page finishes.
- * The list fetches itself again when such a backup ends, so its row stops saying Creating, and
- * once while it runs when the list does not show it yet, which a backup that started after the
- * list was drawn needs. The list marks a running backup's row with `data-backup-creating`, so the
- * events of one run refresh it once. A backup this page started is finished by its own action,
- * which refreshes the list on success.
+ * Keeps Backup History in step with every backup. While a backup runs and the list does not show
+ * it yet, which a backup that started after the list was drawn needs, this page's own included,
+ * the list fetches itself again, so the run's Creating row is there to show how far it is. The
+ * list marks that row with `data-backup-creating`, so the events of one run refresh it once.
+ * When a backup this page did not start ends, such as one another tab, a schedule, or the page
+ * before a reload started, the list fetches itself again so its row stops saying Creating. A
+ * backup this page started is finished by its own action, which refreshes the list.
  *
  * @param {any} payload
  */
@@ -342,16 +358,50 @@ function followBackupHistory(payload) {
     if (!list || backupKey === "" || !payload || String(payload.task_key || "") !== backupKey) {
         return;
     }
+    showBackupProgress(list, payload);
+    const status = String(payload.status || "").toLowerCase();
+    if (status === "running" && !list.querySelector("[data-backup-creating]")) {
+        list.dispatchEvent(new Event("refresh"));
+        return;
+    }
     if (activeAction && matchesActiveAction(payload)) {
         return;
     }
-    const status = String(payload.status || "").toLowerCase();
     if (TERMINAL_STATUSES.has(status)) {
         list.dispatchEvent(new Event("refresh"));
+    }
+}
+
+/**
+ * The run's own message, or "" when the event carries only the generic "Job failed." that a
+ * status sent without the task, such as a time limit's stop, says, which names nothing.
+ *
+ * @param {any} payload
+ * @param {string} status
+ */
+function ownMessage(payload, status) {
+    const message = String(payload.message || "").trim();
+    return message === "Job " + status + "." ? "" : message;
+}
+
+/**
+ * Writes how far a running backup is on its Creating row, as "Creating, 45%", with the step it is
+ * on, such as the copy's size so far, as the badge's tooltip. The run reports its copy, its check,
+ * and its compression, which take minutes on a large library.
+ *
+ * @param {HTMLElement} list
+ * @param {any} payload
+ */
+function showBackupProgress(list, payload) {
+    const badge = /** @type {HTMLElement | null} */ (list.querySelector("[data-backup-creating] [data-backup-status]"));
+    const percent = Number(payload.percent);
+    if (!badge || String(payload.status || "").toLowerCase() !== "running" || !Number.isFinite(percent) || percent <= 0) {
         return;
     }
-    if (status === "running" && !list.querySelector("[data-backup-creating]")) {
-        list.dispatchEvent(new Event("refresh"));
+    badge.textContent = "Creating, " + formatCount(Math.min(99, Math.round(percent))) + "%";
+    const message = String(payload.message || "").trim();
+    if (message !== "") {
+        badge.dataset.tooltip = message;
     }
 }
 
@@ -394,11 +444,16 @@ function applyTaskProgressPayload(payload) {
         return;
     }
     if (status === "completed_with_errors") {
-        finishActiveAction(false, String(payload.message || ACTIONS[activeAction.action].failed));
+        finishActiveAction(false, ownMessage(payload, status) || ACTIONS[activeAction.action].failed);
         return;
     }
-    if (status === "failed" || status === "canceled") {
-        finishActiveAction(false, String(payload.message || ACTIONS[activeAction.action].failed));
+    if (status === "canceled") {
+        const definition = ACTIONS[activeAction.action];
+        finishActiveAction(false, definition.stopped || definition.failed);
+        return;
+    }
+    if (status === "failed") {
+        finishActiveAction(false, ownMessage(payload, status) || ACTIONS[activeAction.action].failed);
     }
 }
 
@@ -1126,40 +1181,72 @@ function initLibraryListExportModal() {
 
 /**
  * Wires the Download Backup dialog. A finished row's Download button in Backup History opens it
- * with the backup's name, and the rows come and go with the table's swaps, so the click is caught
- * on the body. Its Download asks the server for the file's address, which checks the current
- * password while sign-in is on, and then saves the file from that address through a link, so the
- * browser writes it to disk a piece at a time rather than holding a large database in the page.
- * A refusal, such as a wrong password, stays in the dialog.
+ * with the backup's name. {@link wireDownloadDialog} says how the dialog saves the file.
  */
 function initBackupDownloadModal() {
-    const modal = document.getElementById("backup-download-modal");
-    const form = document.getElementById("backup-download-form");
+    wireDownloadDialog("backup", (opener) => {
+        const id = String(opener.dataset.backupDownload || "");
+        return /^\d+$/.test(id)
+            ? {name: String(opener.dataset.backupName || ""), url: "/ui/system/backups/" + id + "/download"}
+            : null;
+    });
+}
+
+/**
+ * Wires the Download Support Export dialog of the Logs page. Each file of a support export has a
+ * Download button in the Support section, which opens the dialog with the file's name.
+ */
+function initSupportDownloadModal() {
+    wireDownloadDialog("support", (opener) => {
+        const name = String(opener.dataset.supportDownload || "");
+        return name === ""
+            ? null
+            : {name, url: "/ui/system/support-exports/" + encodeURIComponent(name) + "/download"};
+    });
+}
+
+/**
+ * Wires a dialog that downloads one guarded file, the backup's or a support export's.
+ *
+ * The buttons that open it come and go with their list's swaps, so the click is caught on the
+ * body, from any element with `data-<kind>-download`. The dialog's Download posts to the file's
+ * address, which checks the current password while sign-in is on and answers with the address
+ * and a ticket, and then saves the file from that address through a link, so the browser writes
+ * it to disk a piece at a time rather than holding a large database in the page. A refusal, such
+ * as a wrong password, stays in the dialog.
+ *
+ * @param {string} kind `backup` or `support`, the prefix of the dialog's ids and attributes.
+ * @param {(opener: HTMLElement) => ({name: string, url: string} | null)} fileOf The file a button names.
+ */
+function wireDownloadDialog(kind, fileOf) {
+    const modal = document.getElementById(kind + "-download-modal");
+    const form = document.getElementById(kind + "-download-form");
     if (!modal || !form) {
         return;
     }
-    const message = modal.querySelector("[data-backup-download-message]");
-    const password = /** @type {HTMLInputElement | null} */ (document.getElementById("backup-download-current-password"));
-    let backupId = "";
+    const message = modal.querySelector("[data-" + kind + "-download-message]");
+    const password = /** @type {HTMLInputElement | null} */ (document.getElementById(kind + "-download-current-password"));
+    /** @type {{name: string, url: string} | null} */
+    let file = null;
     const close = () => {
         if (password) {
             password.value = "";
         }
         closeModal(modal);
     };
-    modal.querySelectorAll("[data-backup-download-close]").forEach((button) => button.addEventListener("click", close));
+    modal.querySelectorAll("[data-" + kind + "-download-close]").forEach((button) => button.addEventListener("click", close));
     wireModalBackdropClose(modal, close);
 
     document.body.addEventListener("click", (event) => {
         const target = event.target instanceof Element ? event.target : null;
-        const opener = /** @type {HTMLElement | null} */ (target?.closest("[data-backup-download]") ?? null);
+        const opener = /** @type {HTMLElement | null} */ (target?.closest("[data-" + kind + "-download]") ?? null);
         if (!opener) {
             return;
         }
-        backupId = String(opener.dataset.backupDownload || "");
-        const name = modal.querySelector("[data-backup-download-name]");
+        file = fileOf(opener);
+        const name = modal.querySelector("[data-" + kind + "-download-name]");
         if (name) {
-            name.textContent = String(opener.dataset.backupName || "");
+            name.textContent = file?.name ?? "";
         }
         setModalMessageEl(message, "", "");
         openModal(modal);
@@ -1168,20 +1255,20 @@ function initBackupDownloadModal() {
 
     form.addEventListener("submit", (event) => {
         event.preventDefault();
-        if (/^\d+$/.test(backupId)) {
-            void download(backupId);
+        if (file) {
+            void download(file.url);
         }
     });
 
-    /** @param {string} id */
-    async function download(id) {
+    /** @param {string} address */
+    async function download(address) {
         setModalMessageEl(message, "Checking…", "pending");
-        const answer = await requestJson("/ui/system/backups/" + id + "/download", {
+        const answer = await requestJson(address, {
             form: password ? {current_password: password.value} : {},
             headers: {Accept: "application/json"},
         });
         const url = String(answer.data?.data?.url || "");
-        if (!answer.ok || !url.startsWith("/ui/system/backups/")) {
+        if (!answer.ok || !url.startsWith(address.slice(0, address.lastIndexOf("/") + 1))) {
             setModalMessageEl(message, answer.message || "Tabularr did not answer with the address of the file.", "error");
             return;
         }
@@ -1198,6 +1285,7 @@ function initBackupDownloadModal() {
 /** Initializes the support exports of the Logs page, which run as the Backups actions do. */
 export function initSupportExports() {
     installHtmxListeners();
+    initSupportDownloadModal();
 }
 
 export function initDatabasePage() {

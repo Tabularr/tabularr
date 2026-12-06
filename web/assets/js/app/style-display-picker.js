@@ -48,7 +48,7 @@ export function openStyleDisplayPicker({anchor, display, columns, number, onChan
     const element = document.createElement("div");
     element.className = "popover popover--sm popover--fixed style-display";
     element.setAttribute("role", "dialog");
-    element.setAttribute("aria-label", "Show as");
+    element.setAttribute("aria-label", "Show As");
     document.body.appendChild(element);
 
     const [knownFrom, knownTo] = number.range || ["", ""];
@@ -143,7 +143,7 @@ export function openStyleDisplayPicker({anchor, display, columns, number, onChan
         const scaled = Boolean(current?.scale);
         const focused = document.activeElement instanceof HTMLElement && element.contains(document.activeElement)
             ? selectorOf(document.activeElement) : "";
-        element.innerHTML = segmented("as", "Show as", SHAPES, shape)
+        element.innerHTML = segmented("as", "Show As", SHAPES, shape)
             + (shape === "bar" ? formsHtml() : "")
             + '<div class="style-display-label">Color</div>'
             + segmented("color", "Color", [{value: "one", label: shape === "value" ? "Style" : "One"}, {value: "scale", label: "Scale"}], scaled ? "scale" : "one")

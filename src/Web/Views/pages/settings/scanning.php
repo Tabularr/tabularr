@@ -27,7 +27,7 @@ use App\Web\Presenters\ViewEscape;
  * @var array<string, array{type: string, category: string, default: string, min?: int, max?: int}> $defaults
  * @var array<string, array{isAuto: bool, resolved: ?\App\Config\Automatic\AutomaticValue, manualValue: string}> $automatic
  *      The automatic-capable keys of the page, resolved for this machine.
- * @var bool $showAdvancedSettings Stored state of the Show advanced switch.
+ * @var bool $showAdvancedSettings Stored state of the Show Advanced switch.
  * @var list<array{id: int, name: string}> $newSubtitleLibraries The libraries List Existing Subtitles offers.
  * @var list<\App\Web\ValueCatalogs\CatalogEntry> $newSubtitleLanguages The languages Languages to List offers.
  */

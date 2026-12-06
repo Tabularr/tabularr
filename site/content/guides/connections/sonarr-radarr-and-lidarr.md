@@ -191,6 +191,6 @@ The rename tasks work on Sonarr and Radarr titles only, so they skip music.
 
 ## Which source wins
 
-A media manager and a media server can disagree about a title, such as its rating or its genres. *Metadata Priority* on {page:Settings.Metadata} ranks the sources, and for each field the first source with a value wins. It is an advanced section, so turn on *Show advanced* in the page header to see it. Sonarr, Radarr, and Lidarr rank first until you move another source above them with its arrows and choose *Save* at the top right of the page. [Names and episode numbers in each app](names-and-episode-numbers-in-each-app.md) shows the settings of each app side by side.
+A media manager and a media server can disagree about a title, such as its rating or its genres. *Metadata Priority* on {page:Settings.Metadata} ranks the sources, and for each field the first source with a value wins. It is an advanced section, so turn on *Show Advanced* in the page header to see it. Sonarr, Radarr, and Lidarr rank first until you move another source above them with its arrows and choose *Save* at the top right of the page. [Names and episode numbers in each app](names-and-episode-numbers-in-each-app.md) shows the settings of each app side by side.
 
 [Plex, Jellyfin, and Emby](plex-jellyfin-and-emby.md) covers the media servers, and [Triggers from other apps](triggers-from-sonarr-and-radarr.md) runs a task on each file a media manager imports.
