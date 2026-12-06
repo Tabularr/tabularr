@@ -582,6 +582,29 @@ describe('Sign In with Plex', () => {
         expect(requests).toHaveLength(3);
     });
 
+    /**
+     * The window can get the focus twice in a row, and a second question while the first is
+     * asked would find the sign-in closed once Plex confirmed it, and drop the grant it answered.
+     */
+    it('asks once when the window gets the focus twice while the sign-in is checked', async () => {
+        inShell = true;
+        vi.stubGlobal('open', vi.fn(() => null));
+        module.applyAutofillType('plex');
+        answers.push({ok: true, sign_in: 'si-8', code: '', approve_url: 'https://app.plex.tv/auth#?code=g', returns_here: true});
+        registeredActions.get('connections.sign-in-start')();
+        await flush();
+
+        answers.push({ok: true, pending: false, servers: [
+            {name: 'Home', owned: true, grant: 'g-home', addresses: [{address: '192.168.1.10', port: 32400, ssl: false, local: true}]},
+        ]});
+        window.dispatchEvent(new Event('focus'));
+        window.dispatchEvent(new Event('focus'));
+        await flush();
+
+        expect(requests.filter(request => request.url === '/settings/connections/sign-in/finish')).toHaveLength(1);
+        expect(el('connection-api-key-grant').value).toBe('g-home');
+    });
+
     it('opens the sign-in page through a link when the desktop window is older than its command', async () => {
         inShell = true;
         openInBrowser = vi.fn(() => Promise.reject(new Error('Command open_in_browser not found')));

@@ -117,6 +117,13 @@ let grantedTargets = [];
  */
 let signInInBrowser = false;
 
+/**
+ * Whether the dialog is asking the server about the waiting sign-in now. A second question then
+ * waits for the first answer, because once Plex confirmed the sign-in the server closes it with
+ * the first answer, and a second question would find it closed and drop what it granted.
+ */
+let finishAsked = false;
+
 /** @type {BroadcastChannel|null} */
 let returnChannel = null;
 
@@ -557,7 +564,7 @@ async function signInWithPassword() {
 
 /** Asks whether the user approved the sign-in, and shows the servers it reaches when they did. */
 async function finishSignIn() {
-    if (pendingSignIn === "") {
+    if (pendingSignIn === "" || finishAsked) {
         return;
     }
     const ticket = signInTicket;
@@ -566,7 +573,13 @@ async function finishSignIn() {
         proceed.disabled = true;
     }
     setLine("connection-sign-in-status", "Checking the sign-in…");
-    const response = await requestJson("/settings/connections/sign-in/finish", {json: {sign_in: pendingSignIn}});
+    finishAsked = true;
+    let response;
+    try {
+        response = await requestJson("/settings/connections/sign-in/finish", {json: {sign_in: pendingSignIn}});
+    } finally {
+        finishAsked = false;
+    }
     if (ticket !== signInTicket) {
         return;
     }
