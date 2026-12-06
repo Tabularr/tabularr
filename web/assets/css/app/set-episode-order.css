@@ -251,6 +251,16 @@
         width: 100%;
     }
 
+    /* The reason a series cannot be set is cut to two lines, which the row's 50 pixels hold, and
+       its badge carries the whole reason on hover. */
+    .so-series .so-result__text {
+        display: -webkit-box;
+        overflow: hidden;
+        white-space: normal;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+    }
+
     /* Episodes holds one line, the count of files that are not right and of how many, so a badge
        never pushes its row taller than its neighbors. */
     .so-series > tbody > tr > .so-episodes {

@@ -73,7 +73,8 @@ $orderLabel = $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New O
     </td>
     <td class="so-episodes" data-so-label="Result">
         <?php if ($preview->problem !== ''): ?>
-            <?= Badge::html(rtrim($preview->problem, '.'), BadgeTone::Warning, small: true, wrap: true) ?>
+            <?php // The reason is cut to two lines, so a long one never grows its row past the others, and the whole of it shows on hover.?>
+            <?= Badge::open(BadgeTone::Warning, small: true, wrap: true, attributes: ValueTitle::attributes(rtrim($preview->problem, '.'))) ?><span class="so-result__text"><?= ViewEscape::escape(rtrim($preview->problem, '.')) ?></span><?= Badge::close() ?>
         <?php elseif ($summary !== null): ?>
             <?= Badge::html($summary['text'], $summary['tone'], small: true) ?><?php if ($summary['of'] !== ''): ?> <span class="data-table__muted"><?= ViewEscape::escape($summary['of']) ?></span><?php endif; ?>
         <?php endif; ?>

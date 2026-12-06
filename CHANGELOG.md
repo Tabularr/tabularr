@@ -1105,6 +1105,10 @@ All notable changes to this project are documented here. The format follows
   column.** On a Plex signed in to plex.tv, Order Now showed Plex's name "Deprecated - TheTVDB
   (Aired)" while the New Order menu said "TheTVDB (Aired)". Both now say "TheTVDB (Aired)", and a
   note under Order Now says "Plex stopped offering it".
+- **UI — Every row of Set Episode Order in Plex for several series keeps one height.** A long reason
+  why a series cannot be set, such as that Plex holds it as the same show as a series in another
+  library, wrapped to three lines and made its row taller than the others. It is cut after two lines
+  now, and pointing at it shows the whole reason. A long series name was already cut on one line.
 - **UI — The warning icon beside the Filters menu shows only when the preset can match no file in
   the libraries chosen.** It warned whenever a preset's Library condition named other libraries,
   even ones that overlap the chosen libraries, read only the first File Path condition, took File

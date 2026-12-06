@@ -99,6 +99,27 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
         self::assertStringNotContainsString('Deprecated', $html);
     }
 
+    /**
+     * The reason a series cannot be set stands in its Result cell cut to two lines, with the whole
+     * reason on hover, so a long reason never grows its row past the others in the list.
+     */
+    public function testALongReasonIsCutToTwoLinesWithTheWholeReasonOnHover(): void
+    {
+        $series = new ServerShow('900', 'plex://show/5d9c', 'Firefly', 2002, '1', 'TV Shows', '', [new ShowOrder('tmdbAiring', 'The Movie Database (Aired)', 'aired')], 'tmdbAiring', null, 3);
+        $reason = 'Plex holds it as the same show as Serenity (2005) in another library, which is set to another order.';
+        $preview = new OrderPreview(7, 'Firefly', [$series], null, $reason, null);
+
+        $html = self::render('partials/set-episode-order/row.php', [
+            'preview'    => $preview,
+            'mode'       => SetEpisodeOrderController::SET,
+            'connection' => 'plex_main',
+            'allowed'    => true,
+        ]);
+
+        preg_match('~<td class="so-episodes"[^>]*>(.*?)</td>~s', $html, $result);
+        self::assertMatchesRegularExpression('~<span class="badge[^"]*" title="Plex holds it as the same show as Serenity \(2005\) in another library, which is set to another order" data-title-value><span class="so-result__text">Plex holds it~', $result[1] ?? '');
+    }
+
     /** @param array<string, mixed> $values */
     private static function render(string $view, array $values): string
     {
