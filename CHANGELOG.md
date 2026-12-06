@@ -208,6 +208,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — The Library Folder condition answers at once.** A filter on *Library Folder*
+  finds the files of each chosen folder through the index of the folders the files are in, so an
+  empty *Media Table* with the condition answered in about 0.2 seconds against about 25 seconds on
+  a library of a million files, with the same files as before.
+- **Performance — Set Episode Order in Plex asks plex.tv for the accounts once a run.** The save of
+  the watch history, each read just before a change, and the put-back share one list of the
+  accounts, so a run asks plex.tv three times rather than nine. An account that left the server
+  during the run is still named as gone.
+- **UI — The Library Folder values name their library.** In the *Filter Preset Builder*, the value
+  list of a *File > Library Folder* condition shows each library folder's library beside its path,
+  and a search for a library's name finds its folders. A path typed by hand still works.
+- **Internal — runtime.db drops two columns nothing reads.** Step 103 drops the `accounts` and
+  `marks_json` columns of the kept episode order reads.
+- **Internal — A development server's answer memo names the time the server started.** A new
+  `php -S` server that is given an old one's process ID reads none of its answers.
 - **UI — No dot sets two parts of a line apart.** A line of parts, such as a size, a date, and a
   count, sets them apart by a gap, and parts inside one sentence read as words. The top bar's
   *Tasks* shows its name at all times, as *Settings* does, with the count beside it while tasks
@@ -1187,6 +1202,15 @@ All notable changes to this project are documented here. The format follows
 - **UI — A long record name stays inside its card on *Metadata Matches*.** A TMDB or TVDB record
   whose name holds a long word with no spaces ran past the card in *To Decide* and in the card
   *Confirm* draws, and gave the page a sideways scrollbar. The name now breaks at the card's edge.
+- **Library — A Jellyfin or Emby library with thousands of items of one sort name is read in
+  full.** A Jellyfin walk sorts by sort name, name, and date added, and an Emby walk by sort name
+  and item id, so a music library of 7,000 tracks with one sort name is stored and counted rather
+  than left partial at every scan.
+- **UI — A full disk gets a page that says so.** While the disk that holds Tabularr's data is full,
+  a visitor who has not signed in yet reads a page that says the disk is full and what to do, in
+  place of an error, and with development mode on no warning of PHP is printed into an answer.
+- **UI — The Result column of Set Episode Order in Plex keeps a pill on one line.** The column is as
+  wide as its longest pill, such as "No TMDB order is counted for this series yet".
 - **UI — Names read in their own direction, and small tables keep even rows.** Every name a page
   shows, such as a library, a title, a tag, or a file, and every name a task's log line joins, is
   isolated, so a name written right to left no longer turns the words around it. The small tables

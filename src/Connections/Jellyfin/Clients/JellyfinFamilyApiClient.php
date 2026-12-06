@@ -45,16 +45,18 @@ use Throwable;
 class JellyfinFamilyApiClient
 {
     /**
-     * The order a library walk asks for, so each page's items sort by the key the walk checks the
-     * listing with, see {@see \App\MediaServer\Sync\MediaServerSatelliteWriter::eachPage()}. Jellyfin
-     * 10.11 then sorts by sort name and name, and returns the items that share both in another
-     * order on each page of tracks, which the walk's check by sort name allows for. Emby also takes
-     * {@see self::WALK_ORDER_EMBY}, which ends on the item id, so its order holds by definition.
-     * Jellyfin ignores `Id`, as its source and the lab show, so it is not asked of Jellyfin.
+     * The order a Jellyfin library walk asks for, so each page's items sort by the keys the walk
+     * checks the listing with, see {@see \App\MediaServer\Sync\MediaServerSatelliteWriter::eachPage()}.
+     * Jellyfin 10.11 returns the items that share every key asked in another order on each page,
+     * which the walk's check allows for, and it ignores `Id`, as its source and the lab show, so
+     * the walk asks for the name and the date added after the sort name. Thousands of tracks can
+     * share one sort name, which the lab measured with 6,998, but items that share all three are
+     * as good as never more than a page holds. Emby takes {@see self::WALK_ORDER_EMBY} instead,
+     * which ends on the item id, so no two of its items tie.
      */
-    public const string WALK_ORDER = 'SortName';
+    public const string WALK_ORDER = 'SortName,Name,DateCreated';
 
-    /** The order an Emby library walk asks for, which breaks every tie of {@see self::WALK_ORDER} by the item id. */
+    /** The order an Emby library walk asks for, which breaks every tie of the sort name by the item id. */
     public const string WALK_ORDER_EMBY = 'SortName,Id';
 
     /**

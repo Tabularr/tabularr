@@ -179,7 +179,9 @@
 
 /* The list of series shares the dialog's width in fixed parts, so each column keeps its width from
    page to page whatever the names on the page, and a long name or order is cut, with the whole of
-   it on hover, rather than squeezing the columns beside it. Watch History takes what is left. */
+   it on hover, rather than squeezing the columns beside it. Result is as wide as its longest pill,
+   such as "No TMDB order is counted for this series yet", so a pill keeps to one line, and Series
+   and Order Now share what New Order leaves. Watch History in step two takes what is left. */
 @container (width >= 960px) {
     .so-series {
         table-layout: fixed;
@@ -189,16 +191,12 @@
         width: 2.75rem;
     }
 
-    .so-series__name {
-        width: 24%;
-    }
-
-    .so-series__now {
-        width: 24%;
-    }
-
     .so-series__new {
-        width: 30%;
+        width: 28%;
+    }
+
+    .so-series__episodes {
+        width: 16.5rem;
     }
 
     .so-confirm__name {

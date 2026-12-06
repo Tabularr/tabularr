@@ -23,6 +23,7 @@ use App\MediaServer\MediaServerPause;
 use App\MediaServer\Notify\MediaServerNotifier;
 use App\MediaServer\WatchHistory\MediaServerWatchHistories;
 use App\MediaServer\WatchHistory\MediaServerWatchHistory;
+use App\MediaServer\WatchHistory\RunWatchAccounts;
 use App\MediaServer\WatchHistory\UnreadWatchAccount;
 use App\MediaServer\WatchHistory\WatchAccount;
 use App\MediaServer\WatchHistory\WatchFileParts;
@@ -132,7 +133,7 @@ class WatchPutBackService
                 $notPermitted[] = $connection->name;
                 continue;
             }
-            $shown = $this->shown($connection, $left);
+            $shown = $this->shown($connection, $left, null);
             if ($shown->isFailure()) {
                 return $this->abandoned($ledger, $touching['free'], $connection->name . ' did not list the series. ' . ReaderMessage::of($shown));
             }
@@ -189,13 +190,13 @@ class WatchPutBackService
      * @param array<array-key, string> $series
      * @return Result<WatchHistorySave>
      */
-    public function readOneAgain(?WatchPutBackLedger $ledger, Connection $connection, WatchHistorySave $before, array $titlePaths, array $series): Result
+    public function readOneAgain(?WatchPutBackLedger $ledger, Connection $connection, WatchHistorySave $before, array $titlePaths, array $series, ?RunWatchAccounts $listed = null): Result
     {
-        $again = $this->saver->saveAgain($connection, $before, $series);
+        $again = $this->saver->saveAgain($connection, $before, $series, $listed);
         if ($again->isFailure() || $again->getValue() === $before || $ledger === null) {
             return $again;
         }
-        $shown = $this->shown($connection, $series);
+        $shown = $this->shown($connection, $series, $listed);
         if ($shown->isFailure()) {
             return $shown;
         }
@@ -244,7 +245,7 @@ class WatchPutBackService
      * @param list<string> $titlePaths
      * @return Result<WatchPutBackLedger>
      */
-    public function keep(array $titlePaths, Connection $connection, WatchHistorySave $save): Result
+    public function keep(array $titlePaths, Connection $connection, WatchHistorySave $save, ?RunWatchAccounts $listed = null): Result
     {
         $touching = $this->ledgers->touching($titlePaths);
         foreach ($touching['free'] as $earlier) {
@@ -262,7 +263,7 @@ class WatchPutBackService
         }
         $history = $this->histories->forType($connection->type);
         $baseUrl = $this->connections->buildConnectionBaseUrl($connection);
-        $accounts = $history?->accounts($connection, $baseUrl)->log($this->resultHandler, __METHOD__);
+        $accounts = $history === null ? null : ($listed ?? new RunWatchAccounts())->of($history, $connection, $baseUrl)->log($this->resultHandler, __METHOD__);
         $seen = $history !== null && $accounts?->isSuccess() === true
             ? self::seen($history, $connection, $baseUrl, $accounts->getValue()->accounts, $save->seriesIds)->log($this->resultHandler, __METHOD__)
             : null;
@@ -599,14 +600,14 @@ class WatchPutBackService
      * @param array<array-key, string> $series The series' names by the server's id.
      * @return Result<list<string>>
      */
-    private function shown(Connection $connection, array $series): Result
+    private function shown(Connection $connection, array $series, ?RunWatchAccounts $listed): Result
     {
         $history = $this->histories->forType($connection->type);
         $baseUrl = $this->connections->buildConnectionBaseUrl($connection);
         if ($history === null) {
             return Result::invalidArgumentFailure($connection->name . ' cannot be asked for watch history.')->withCategory(LogCategory::forClass(self::class));
         }
-        $accounts = $history->accounts($connection, $baseUrl);
+        $accounts = ($listed ?? new RunWatchAccounts())->of($history, $connection, $baseUrl);
         if ($accounts->isFailure()) {
             return $accounts;
         }

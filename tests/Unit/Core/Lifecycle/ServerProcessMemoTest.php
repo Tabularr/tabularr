@@ -31,6 +31,45 @@ final class ServerProcessMemoTest extends TestCase
         self::assertNull((new ServerProcessMemo('cli-server', dirname($file) . '/100-8842.json'))->get('answer'), 'Another server keeps its own answers.');
     }
 
+    /**
+     * A new `php -S` that the system gives an old server's process ID, on the same port, starts at
+     * another time, so it reads another file and finds none of the old server's answers.
+     */
+    public function testANewServerWithAReusedProcessIdFindsNoneOfTheOldServersAnswers(): void
+    {
+        $folder = $this->createTemporaryDirectory('memo');
+        $old = ServerProcessMemo::fileFor($folder, 100, '8841', '1733486400123456');
+        $new = ServerProcessMemo::fileFor($folder, 100, '8841', '1733490000654321');
+        (new ServerProcessMemo('cli-server', $old))->put('answer', 'yes');
+
+        self::assertNotSame($old, $new);
+        self::assertNull((new ServerProcessMemo('cli-server', $new))->get('answer'));
+        self::assertSame('yes', (new ServerProcessMemo('cli-server', $old))->get('answer'));
+    }
+
+    /** The start a launcher hands over keeps only its letters and digits, so it cannot leave the folder. */
+    public function testTheFileNameKeepsOnlyDigitsAndLettersOfEachPart(): void
+    {
+        self::assertSame(
+            'T' . DIRECTORY_SEPARATOR . ServerProcessMemo::FOLDER . DIRECTORY_SEPARATOR . '7-8841-17334864001.json',
+            ServerProcessMemo::fileFor('T/', 7, ':8841', '../1733486400.1'),
+        );
+        self::assertSame(
+            'T' . DIRECTORY_SEPARATOR . ServerProcessMemo::FOLDER . DIRECTORY_SEPARATOR . '7-8841.json',
+            ServerProcessMemo::fileFor('T', 7, '8841', ''),
+            'A server whose start is unknown keeps the name of its process and port.',
+        );
+    }
+
+    /** The preview launcher hands every `php -S` it starts the time it started it. */
+    public function testThePreviewLauncherHandsTheServerItsStart(): void
+    {
+        $launcher = (string) file_get_contents(dirname(__DIR__, 4) . '/tools/preview-server.php');
+
+        self::assertStringContainsString('ServerProcessMemo::STARTED_ENV', $launcher);
+        self::assertMatchesRegularExpression('/^\d{16,}$/', ServerProcessMemo::startStamp(1733486400.123456));
+    }
+
     public function testAProcessThatIsNoPhpServerKeepsNothing(): void
     {
         $file = $this->createTemporaryDirectory('memo') . '/servers/100-0.json';

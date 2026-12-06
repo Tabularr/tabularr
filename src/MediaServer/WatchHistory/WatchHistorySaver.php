@@ -53,13 +53,14 @@ final class WatchHistorySaver
      *                                         empty for everything the server holds.
      * @param null|callable(string, int, int): void $progress Called with each account as it begins, how many are done, and of how many.
      * @param null|callable(): bool $stop Whether the run ended, asked before each account. Nothing is saved then.
+     * @param RunWatchAccounts|null $listed The accounts as the run listed them, which a run that saves and puts back hands each step.
      * @param bool $whole Whether nothing is saved where an account that can be read was not. A change that moves
      *                    marks takes such a save, because what that account watched would be in none.
      * @return Result<WatchHistorySave>
      */
-    public function save(Connection $connection, string $reason, array $accountIds = [], array $series = [], ?callable $progress = null, ?callable $stop = null, bool $whole = false): Result
+    public function save(Connection $connection, string $reason, array $accountIds = [], array $series = [], ?callable $progress = null, ?callable $stop = null, bool $whole = false, ?RunWatchAccounts $listed = null): Result
     {
-        return $this->saved($connection, $reason, $accountIds, $series, $progress, $stop, $whole, null);
+        return $this->saved($connection, $reason, $accountIds, $series, $progress, $stop, $whole, null, $listed);
     }
 
     /**
@@ -86,9 +87,9 @@ final class WatchHistorySaver
      * @param array<array-key, string> $series Title by the server's id of the series.
      * @return Result<WatchHistorySave>
      */
-    public function saveAgain(Connection $connection, WatchHistorySave $before, array $series): Result
+    public function saveAgain(Connection $connection, WatchHistorySave $before, array $series, ?RunWatchAccounts $listed = null): Result
     {
-        return $this->saved($connection, $before->reason . self::AGAIN, [], $series, null, null, true, $before);
+        return $this->saved($connection, $before->reason . self::AGAIN, [], $series, null, null, true, $before, $listed);
     }
 
     /**
@@ -99,7 +100,7 @@ final class WatchHistorySaver
      * @param WatchHistorySave|null $before The save that is the answer where it holds the same marks of the series.
      * @return Result<WatchHistorySave>
      */
-    private function saved(Connection $connection, string $reason, array $accountIds, array $series, ?callable $progress, ?callable $stop, bool $whole, ?WatchHistorySave $before): Result
+    private function saved(Connection $connection, string $reason, array $accountIds, array $series, ?callable $progress, ?callable $stop, bool $whole, ?WatchHistorySave $before, ?RunWatchAccounts $listed): Result
     {
         $history = $this->histories->forType($connection->type);
         $baseUrl = $this->connections->buildConnectionBaseUrl($connection);
@@ -115,7 +116,7 @@ final class WatchHistorySaver
         if ($serverId->isFailure()) {
             return $serverId;
         }
-        $accounts = $history->accounts($connection, $baseUrl)->log($this->resultHandler, __METHOD__);
+        $accounts = ($listed ?? new RunWatchAccounts())->of($history, $connection, $baseUrl)->log($this->resultHandler, __METHOD__);
         if ($accounts->isFailure()) {
             return $accounts;
         }

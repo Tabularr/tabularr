@@ -1437,9 +1437,8 @@ final class RuntimeSchema
      * asking again. Tabularr can lose all of it, because a series without a kept read is read again.
      *
      * `runtime.mediaserver_order_reads` holds one row per series and Plex connection: the server's own
-     * id, the shows in each library and their episodes as JSON, the watch marks when they were read,
-     * the accounts they were read for, the summary the dialog counts its filters from for each order
-     * it was read in, and a fingerprint of what the server answers cheaply for the shows, which the
+     * id, the shows in each library and their episodes as JSON, the summary the dialog counts its
+     * filters from for each order it was read in, and a fingerprint of what the server answers cheaply for the shows, which the
      * dialog compares to see whether the series changed. `runtime.mediaserver_order_listings` holds the
      * episodes Plex's metadata service lists for a show in an order. Times are Unix times, and a
      * listing counts only when it was read with or after its series.
@@ -1455,11 +1454,9 @@ final class RuntimeSchema
                 server_id      TEXT    NOT NULL,
                 fingerprint    TEXT    NOT NULL,
                 remote_ids     TEXT    NOT NULL,
-                accounts       TEXT,
                 read_at        INTEGER NOT NULL,
                 shows_json     TEXT    NOT NULL,
                 episodes_json  TEXT    NOT NULL,
-                marks_json     TEXT,
                 summaries_json TEXT    NOT NULL DEFAULT \'{}\',
                 PRIMARY KEY (connection_id, media_title_id)
             )',
