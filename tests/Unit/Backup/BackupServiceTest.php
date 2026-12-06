@@ -7,7 +7,9 @@ namespace Tests\Unit\Backup;
 use App\Backup\BackupFileProbe;
 use App\Backup\BackupRoom;
 use App\Backup\BackupRunLock;
+use App\Backup\BackupEnd;
 use App\Backup\BackupService;
+use App\Backup\BackupStatus;
 use App\Backup\BackupStaging;
 use App\Backup\ConfigRestoreSection;
 use App\Backup\ConnectionServingSave;
@@ -738,6 +740,49 @@ final class BackupServiceTest extends TestCase
         self::assertFileExists($oldest);
         self::assertSame([$oldest], glob($this->backupDir . '/*.db*') ?: []);
         self::assertSame($this->liveDir . '/live.db', DatabaseDamageMarker::in($this->liveDir)->read()['databases'][0] ?? null);
+    }
+
+    /**
+     * A backup that fails keeps its row for a day as `failed`, with its reason in a sentence a
+     * newcomer reads and no file, so Backup History says it did not finish and why.
+     */
+    public function testAFailedBackupIsListedWithItsReasonAndNoFile(): void
+    {
+        mkdir($this->backupDir, 0777, true);
+        $failing = self::createStub(SqliteIntegrityCheck::class);
+        $failing->method('findDamageInFile')->willReturn(Result::successWithArray(['page 20: btreeInitPage() returns error code 11'], 'checked'));
+        $service = $this->createServiceWithSettings([], $this->backupDir, $this->liveDir . '/live.db', integrityCheck: $failing);
+
+        self::assertTrue($service->createBackup('fresh', 41)->isFailure());
+
+        $listed = $service->listBackups(50)->getValue();
+        self::assertCount(1, $listed);
+        $failed = $listed[0];
+        self::assertSame(BackupStatus::Failed->value, $failed->status);
+        self::assertSame('The copy failed the integrity check, so the database or its disk may be damaged.', BackupEnd::reason($failed));
+        self::assertSame(41, $failed->metadata[BackupEnd::JOB_ID] ?? null);
+        self::assertFalse($failed->isRestorable());
+        self::assertSame([], glob($this->backupDir . '/*.db*') ?: [], 'The partial copy is gone.');
+    }
+
+    /** A stopped or failed backup has no file, so retention never counts it and leaves its row to its day. */
+    public function testAStoppedOrFailedBackupTakesNoPlaceInRetention(): void
+    {
+        mkdir($this->backupDir, 0777, true);
+        $older = $this->writeBackupFile('backup_v0.1.0_20240301_120000.db');
+        $service = $this->createServiceWithSettings(['backups.retention_count' => '2'], $this->backupDir);
+        self::assertTrue($service->listBackups(50)->isSuccess());
+        foreach (['stopped', 'failed'] as $status) {
+            $this->db->exec("INSERT INTO system_backups (backup_name, backup_path, backup_size_bytes, status, metadata_json, created_at)
+                VALUES ('" . $status . "', '" . $this->backupDir . "/" . $status . ".db', 0, '" . $status . "', '{}', '" . gmdate('Y-m-d H:i:s') . "')");
+        }
+
+        self::assertTrue($service->createBackup('fresh')->isSuccess());
+
+        self::assertFileExists($older, 'Two backups exist, so retention deletes none.');
+        $statuses = array_map(static fn(object $backup): string => $backup->status, $service->listBackups(50)->getValue());
+        self::assertContains('stopped', $statuses);
+        self::assertContains('failed', $statuses);
     }
 
     /**
@@ -1850,7 +1895,8 @@ final class BackupServiceTest extends TestCase
 
         self::assertTrue($result->isFailure(), 'A copy that does not read back as written is kept as a backup: ' . $result->getMessage());
         self::assertSame([$oldest], glob($this->backupDir . '/*.db*') ?: []);
-        self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM system_backups'));
+        self::assertSame(1, (int) $this->db->querySingle("SELECT COUNT(*) FROM system_backups WHERE status <> 'failed'"));
+        self::assertSame('failed', $this->db->querySingle("SELECT status FROM system_backups WHERE backup_name LIKE 'fresh%'"), 'The failed run keeps its row for a day.');
     }
 
     /** @return iterable<string, array{string}> */
@@ -2808,7 +2854,7 @@ final class BackupServiceTest extends TestCase
      * backup on top, because the running backup's row names a file that reaches the backup
      * folder only when the copy is done, and the list hid every row whose file was not there.
      * The row of a backup that runs is listed at `creating`, and once no backup runs it is
-     * settled and hidden like any row whose file is gone.
+     * settled as stopped, which Backup History lists for a day with no file.
      */
     public function testTheRowOfABackupThatRunsIsListedBeforeItsFileArrives(): void
     {
@@ -2823,7 +2869,9 @@ final class BackupServiceTest extends TestCase
         self::assertSame(['running', 'previous'], array_map(static fn(SystemBackup $backup): string => $backup->backupName, $whileItRuns));
         self::assertSame('creating', $whileItRuns[0]->status);
         self::assertFalse($whileItRuns[0]->isRestorable());
-        self::assertSame(['previous'], array_map(static fn(SystemBackup $backup): string => $backup->backupName, $afterItStopped), 'A run that is gone leaves a stopped row with no file, which stays hidden.');
+        self::assertSame(['running', 'previous'], array_map(static fn(SystemBackup $backup): string => $backup->backupName, $afterItStopped));
+        self::assertSame('stopped', $afterItStopped[0]->status, 'A run that is gone leaves a stopped row with no file, which is listed for a day.');
+        self::assertFalse($afterItStopped[0]->isRestorable());
     }
 
     /**
@@ -2885,7 +2933,7 @@ final class BackupServiceTest extends TestCase
         self::assertSame('stopped', $backups[0]->status);
     }
 
-    /** A row whose run is gone and left no file says it stopped, and stays off the list. */
+    /** A row whose run is gone and left no file says it stopped, and is listed for a day with why. */
     public function testARowAtCreatingWhoseRunLeftNoFileSaysStopped(): void
     {
         mkdir($this->backupDir, 0777, true);
@@ -2893,7 +2941,8 @@ final class BackupServiceTest extends TestCase
 
         $backups = $this->createService($this->backupDir)->listBackups(50)->getValue();
 
-        self::assertSame([], $backups);
+        self::assertCount(1, $backups);
+        self::assertSame(BackupEnd::BY_TABULARR, BackupEnd::reason($backups[0]));
         self::assertSame('stopped', $this->db->querySingle("SELECT status FROM system_backups WHERE backup_name = 'stopped-in-the-working-folder'"));
     }
 
@@ -2908,7 +2957,8 @@ final class BackupServiceTest extends TestCase
         yield 'stopped, half file' => ['stopped', false, 'stopped before it finished'];
         yield 'stopped, whole file' => ['stopped', true, 'stopped before it finished'];
         yield 'creating, run gone, half file' => ['creating', false, 'stopped before it finished'];
-        yield 'an unknown status' => ['failed', true, 'is not a finished backup'];
+        yield 'a failed backup' => ['failed', true, 'This backup failed, so it has no file to restore.'];
+        yield 'an unknown status' => ['broken', true, 'is not a finished backup'];
     }
 
     #[DataProvider('rowsRestoreRefuses')]
@@ -3550,7 +3600,7 @@ final class BackupServiceTest extends TestCase
         self::assertDirectoryDoesNotExist(\App\Backup\BackupWorkingFolder::besideDatabase($live), 'the working folder goes with its last run');
     }
 
-    /** A backup whose move into the backup folder fails leaves no row, no file, and no run folder. */
+    /** A backup whose move into the backup folder fails leaves a failed row with its reason, no file, and no run folder. */
     public function testAFailedMoveLeavesNoBackup(): void
     {
         $live = $this->liveDir . '/library.db';
@@ -3561,7 +3611,8 @@ final class BackupServiceTest extends TestCase
 
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('could not be moved into the backup folder', $result->getMessage());
-        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM system_backups'));
+        self::assertSame('failed', $this->db->querySingle('SELECT status FROM system_backups'));
+        self::assertSame('Tabularr could not move the copy into the backup folder.', $this->db->querySingle("SELECT json_extract(metadata_json, '$.end_reason') FROM system_backups"));
         self::assertSame([], glob($this->backupDir . '/*.db*') ?: []);
         self::assertSame([], glob(\App\Backup\BackupWorkingFolder::besideDatabase($live) . '/*') ?: []);
     }
@@ -3897,7 +3948,7 @@ final class BackupServiceTest extends TestCase
         );
     }
 
-    /** A refused VACUUM preparation removes its metadata without creating a file. */
+    /** A refused VACUUM preparation keeps a failed row without creating a file. */
     public function testFailedVacuumPreparationLeavesNoBackup(): void
     {
         $schema = $this->db->querySingle("SELECT sql FROM sqlite_master WHERE name = 'system_backups'");
@@ -3930,14 +3981,15 @@ final class BackupServiceTest extends TestCase
         self::assertTrue($result->isSubtype(ResultSubtype::DatabaseFailure));
         self::assertFileDoesNotExist($this->backupDir . '/failed_' . AppVersion::display() . '.db');
         self::assertSame([], glob($this->backupDir . '/*'));
-        self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM system_backups'));
+        self::assertSame(1, $this->db->querySingle("SELECT COUNT(*) FROM system_backups WHERE status <> 'failed'"));
         self::assertSame(
             ['backup_name' => 'existing', 'backup_path' => $this->presentFile1, 'status' => 'created'],
-            $this->db->querySingle('SELECT backup_name, backup_path, status FROM system_backups', true),
+            $this->db->querySingle("SELECT backup_name, backup_path, status FROM system_backups WHERE status <> 'failed'", true),
         );
+        self::assertSame(BackupEnd::COPY_FAILED, $this->db->querySingle("SELECT json_extract(metadata_json, '$.end_reason') FROM system_backups WHERE status = 'failed'"));
     }
 
-    /** A refused VACUUM execution removes its metadata when no output file exists. */
+    /** A refused VACUUM execution keeps a failed row and leaves no output file. */
     public function testFailedVacuumExecutionLeavesNoBackup(): void
     {
         self::assertTrue($this->db->exec('BEGIN'));
@@ -3950,13 +4002,13 @@ final class BackupServiceTest extends TestCase
             self::assertTrue($result->isSubtype(ResultSubtype::DatabaseFailure));
             self::assertFileDoesNotExist($this->backupDir . '/failed_' . AppVersion::display() . '.db');
             self::assertSame([], glob($this->backupDir . '/*'));
-            self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM system_backups'));
+            self::assertSame(0, $this->db->querySingle("SELECT COUNT(*) FROM system_backups WHERE status <> 'failed'"));
         } finally {
             $this->db->exec('ROLLBACK');
         }
     }
 
-    /** A malformed source leaves neither the partial VACUUM output nor its metadata. */
+    /** A malformed source leaves no partial VACUUM output, and its row says it failed. */
     public function testFailedVacuumWithMalformedSourceLeavesNoBackup(): void
     {
         $schema = $this->db->querySingle("SELECT sql FROM sqlite_master WHERE name = 'system_backups'");
@@ -3986,7 +4038,7 @@ final class BackupServiceTest extends TestCase
         self::assertTrue($result->isSubtype(ResultSubtype::DatabaseFailure));
         self::assertFileDoesNotExist($this->backupDir . '/failed_' . AppVersion::display() . '.db');
         self::assertSame([], glob($this->backupDir . '/*'));
-        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM system_backups'));
+        self::assertSame('failed', $this->db->querySingle('SELECT status FROM system_backups'));
     }
 
     /** A settled file needs a complete SQLite header before its row is promoted. */
@@ -4276,7 +4328,7 @@ final class BackupServiceTest extends TestCase
 
     private function stoppedBackups(MainDatabase $libraryDb): StoppedBackups
     {
-        return new StoppedBackups($libraryDb, new SqliteRunnerFactory(), $this->runLock, self::createStub(LoggerInterface::class), new SqliteIntegrityCheck(new SqliteRunnerFactory(), self::createStub(LoggerInterface::class)));
+        return new StoppedBackups($libraryDb, new SqliteRunnerFactory(), $this->runLock, self::createStub(LoggerInterface::class), new SqliteIntegrityCheck(new SqliteRunnerFactory(), self::createStub(LoggerInterface::class)), self::createStub(\App\Library\Scanner\Parallel\JobCancelRequests::class));
     }
 
     private function runningTasks(): RunningTaskInspector

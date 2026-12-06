@@ -62,7 +62,7 @@ class BackUpDatabaseSystemTask implements ExecutableTask
         $this->logger->debug('execute: jobId=' . $context->getJobId(), LogCategory::forClass(self::class));
         $reporter->emit('running', 20, 'Creating database backup.', null, 'info');
 
-        $result = $this->backupService->createBackup(null);
+        $result = $this->backupService->createBackup(null, $context->getJobId());
         $this->resultHandler->log($result, __METHOD__);
         if ($result->isFailure()) {
             $reporter->emit('failed', 100, 'Backup failed: ' . ReaderMessage::of($result), null, 'error');

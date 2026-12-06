@@ -161,7 +161,11 @@ class BackupService
             // still at `creating` is a backup that runs, because the sync above settled every
             // row whose run is gone, and its file reaches its path only when the copy is done,
             // so it is listed, as Creating, rather than leave the previous backup on top.
-            if ($backup->backupPath !== '' && $backup->status !== BackupStatus::Creating->value && !is_file($backup->backupPath)) {
+            //
+            // A backup that was stopped or that failed has no file either, and its row is listed for
+            // the day it is kept, so a person sees that it did not finish and why. {@see BackupEnd}
+            $ended = BackupStatus::tryFrom($backup->status)?->endedWithoutBackup() ?? false;
+            if ($backup->backupPath !== '' && $backup->status !== BackupStatus::Creating->value && !$ended && !is_file($backup->backupPath)) {
                 $this->logger->debug('listBackups: skipping missing file id=' . $backup->id . ' path=' . $backup->backupPath, LogCategory::forClass(self::class));
                 continue;
             }
@@ -636,9 +640,13 @@ class BackupService
 
     /** @return Result<array<mixed>> */
 
-    public function createBackup(?string $name = null): Result
+    /**
+     * @param int $jobId The job that runs the backup, or 0 for none. Its row keeps it, so a backup
+     *                   that stops says whether a person stopped that job. {@see BackupEnd}
+     */
+    public function createBackup(?string $name = null, int $jobId = 0): Result
     {
-        return $this->createBackupInternal($name, 0);
+        return $this->createBackupInternal($name, 0, $jobId);
     }
 
     /**
@@ -649,7 +657,7 @@ class BackupService
      *
      * @return Result<array<mixed>>
      */
-    private function createBackupInternal(?string $name, int $protectedBackupId): Result
+    private function createBackupInternal(?string $name, int $protectedBackupId, int $jobId = 0): Result
     {
         $this->logger->debug('createBackup: name=' . ($name ?? 'auto'), LogCategory::forClass(self::class));
         $db = $this->mainDatabase->getDb();
@@ -701,7 +709,7 @@ class BackupService
 
         // The run holds the backup lock from its row's insert to its last update, so a list or
         // a start in another process reads a `creating` row it finds as a run in flight.
-        return $this->runLock->whileRunning(fn(): Result => $this->writeBackup($db, $name, $backupDir, $workingFolder, $protectedBackupId));
+        return $this->runLock->whileRunning(fn(): Result => $this->writeBackup($db, $name, $backupDir, $workingFolder, $protectedBackupId, $jobId));
     }
 
     /**
@@ -709,7 +717,7 @@ class BackupService
      *
      * @return Result<array<mixed>>
      */
-    private function writeBackup(SqliteConnection $db, ?string $name, string $backupDir, string $workingFolder, int $protectedBackupId): Result
+    private function writeBackup(SqliteConnection $db, ?string $name, string $backupDir, string $workingFolder, int $protectedBackupId, int $jobId): Result
     {
         // Every backup filename carries the app version, in the Sonarr style of
         // `backup_v0.1.0-beta_20260726_153000.db`, so a stray .db file on disk identifies
@@ -770,7 +778,7 @@ class BackupService
             'config_source_path' => $configPath,
             'app_version'        => AppVersion::full(),
             'schema_version'     => (int) $db->querySingle('PRAGMA user_version'),
-        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        ] + ($jobId > 0 ? [BackupEnd::JOB_ID => $jobId] : []), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         if ($metadataJson === null) {
             return Result::invalidJsonFailure('Could not encode backup metadata for storage.');
         }
@@ -802,7 +810,7 @@ class BackupService
         // under a backup's name. See BackupWorkingFolder.
         $run = BackupWorkingFolder::createRun($workingFolder);
         if ($run === null) {
-            $this->cleanupFailedBackup($db, $backupId);
+            $this->cleanupFailedBackup($db, $backupId, 'Tabularr could not create the working folder for the copy.');
 
             return Result::fileSystemFailure('The backup was not made, because its working folder could not be created: ' . $workingFolder
                 . ': ' . PhpErrorMessage::last('the system gave no reason'))->withCategory(LogCategory::forClass(self::class));
@@ -815,7 +823,7 @@ class BackupService
         if ($vacuum === false) {
             $failure = Result::databaseFailure('Failed to prepare the database backup: ' . $db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
             BackupWorkingFolder::removeRun($run);
-            $this->cleanupFailedBackup($db, $backupId);
+            $this->cleanupFailedBackup($db, $backupId, BackupEnd::COPY_FAILED);
             return $failure;
         }
         $vacuum->bindValue(':target', $working, SQLITE3_TEXT);
@@ -826,7 +834,7 @@ class BackupService
         if ($copied === false) {
             $failure = Result::databaseFailure('Failed to create database backup: ' . $db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
             BackupWorkingFolder::removeRun($run);
-            $this->cleanupFailedBackup($db, $backupId);
+            $this->cleanupFailedBackup($db, $backupId, BackupEnd::saysDiskFull($failure->getMessage()) ? BackupEnd::DISK_FULL : BackupEnd::COPY_FAILED);
             return $failure;
         }
 
@@ -851,7 +859,7 @@ class BackupService
             $this->damageMarker->record([$this->mainDatabase->getDatabasePath()], $detail);
             if ($protectedBackupId === 0) {
                 BackupWorkingFolder::removeRun($run);
-                $this->cleanupFailedBackup($db, $backupId);
+                $this->cleanupFailedBackup($db, $backupId, 'The copy failed the integrity check, so the database or its disk may be damaged.');
 
                 return Result::databaseFailure(
                     'The backup was not kept, because its copy of the database failed the integrity check. '
@@ -867,7 +875,9 @@ class BackupService
         $placed = $this->placeUnderFreeName($kept, $backupDir, $safeName, $db, $backupId);
         BackupWorkingFolder::removeRun($run);
         if ($placed->isFailure()) {
-            $this->cleanupFailedBackup($db, $backupId);
+            $this->cleanupFailedBackup($db, $backupId, BackupEnd::saysDiskFull($placed->getMessage())
+                ? BackupEnd::DISK_FULL
+                : 'Tabularr could not move the copy into the backup folder.');
 
             return Result::fileSystemFailure('The backup could not be moved into the backup folder ' . $backupDir . '. ' . ReaderMessage::of($placed))
                 ->withCause($placed)->withCategory(LogCategory::forClass(self::class));
@@ -916,22 +926,32 @@ class BackupService
      * Removes the row of a failed backup. Its copy never reached the backup folder, and a file
      * there under its name is another backup's.
      */
-    private function cleanupFailedBackup(SqliteConnection $db, int $backupId): void
+    /**
+     * Keeps the row of a backup that failed, as `failed` with `$reason` and the time it ended in
+     * its metadata, so Backup History shows it for a day. The run removed its partial copy, so
+     * the row names no file, and {@see StoppedBackups} removes it after the day.
+     */
+    private function cleanupFailedBackup(SqliteConnection $db, int $backupId, string $reason): void
     {
-        $delete = $db->prepare('DELETE FROM system_backups WHERE id = :id');
-        if ($delete === false) {
-            $this->logger->error('Failed to prepare failed backup cleanup: ' . $db->lastErrorMsg(), LogCategory::forClass(self::class));
-            return;
+        $failed = $this->sqliteRunnerFactory->createStatementRunner($db, $this->logger)->execute(
+            "UPDATE system_backups
+                SET status = :failed, backup_size_bytes = 0,
+                    metadata_json = json_set(CASE WHEN json_valid(metadata_json) THEN metadata_json ELSE '{}' END, :reason_key, :reason, :ended_key, :ended)
+              WHERE id = :id",
+            [
+                ':failed'     => [BackupStatus::Failed->value, SQLITE3_TEXT],
+                ':reason_key' => ['$.' . BackupEnd::REASON, SQLITE3_TEXT],
+                ':reason'     => [$reason, SQLITE3_TEXT],
+                ':ended_key'  => ['$.' . BackupEnd::ENDED_AT, SQLITE3_TEXT],
+                ':ended'      => [gmdate('Y-m-d H:i:s'), SQLITE3_TEXT],
+                ':id'         => [$backupId, SQLITE3_INTEGER],
+            ],
+            'BackupService failed backup row',
+            LogCategory::forClass(self::class),
+        );
+        if ($failed->isFailure()) {
+            $this->logger->error('Could not mark the failed backup #' . $backupId . ': ' . $failed->getMessage(), LogCategory::forClass(self::class));
         }
-        $delete->bindValue(':id', $backupId, SQLITE3_INTEGER);
-        $deleted = $this->sqliteRunnerFactory->createStatementRunner($db, $this->logger)
-            ->executeWrite($delete, 'BackupService failed backup cleanup');
-        if ($deleted === false) {
-            $this->logger->error('Could not remove failed backup metadata: ' . $db->lastErrorMsg(), LogCategory::forClass(self::class));
-        } else {
-            $deleted->finalize();
-        }
-        $delete->close();
     }
 
     /**
@@ -1126,6 +1146,7 @@ class BackupService
         $reason = match (BackupStatus::tryFrom($backup->status)) {
             BackupStatus::Creating => 'This backup is still being written or checked, so it cannot be restored yet.',
             BackupStatus::Stopped => 'This backup stopped before it finished, so it cannot be restored. Restore a backup whose status is Created.',
+            BackupStatus::Failed => 'This backup failed, so it has no file to restore. Restore a backup whose status is Created.',
             default => 'This row is not a finished backup, so it cannot be restored. Restore a backup whose status is Created.',
         };
 
@@ -2023,6 +2044,13 @@ class BackupService
             // was settled before this, so it no longer reads `creating`.
             if (self::isUnjudged($backup) || $backup->status === BackupStatus::Creating->value) {
                 $staying[PathNormalizer::onDiskKey($backup->backupPath)] = true;
+                continue;
+            }
+            // A backup that was stopped or that failed has no file, so it takes no place among the
+            // N, and its row goes a day after it ended, which StoppedBackups does. A stopped row
+            // that names the half file an earlier version left is pruned below, with its file.
+            if ((BackupStatus::tryFrom($backup->status)?->endedWithoutBackup() ?? false)
+                && ($backup->backupPath === '' || !is_file($backup->backupPath))) {
                 continue;
             }
             // A file retention may not delete takes no place among the N either, so a row that

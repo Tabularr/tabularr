@@ -26,7 +26,8 @@ final class BackupListStatusTest extends TestCase
         yield 'created' => ['created', 'Created', 'badge', true];
         yield 'creating' => ['creating', 'Creating', 'badge--info', false];
         yield 'stopped' => ['stopped', 'Stopped', 'badge--warning', false];
-        yield 'a status no version writes' => ['failed', 'failed', 'badge', false];
+        yield 'failed' => ['failed', 'Failed', 'badge--danger', false];
+        yield 'a status no version writes' => ['broken', 'broken', 'badge', false];
     }
 
     #[DataProvider('rows')]
@@ -55,6 +56,42 @@ final class BackupListStatusTest extends TestCase
         $buttons = $xpath->query('//button[@data-database-action="restore"]');
         self::assertNotFalse($buttons);
         self::assertSame($restore ? 1 : 0, $buttons->length, $status . ($restore ? ' lost its Restore.' : ' offers Restore.'));
+    }
+
+    /**
+     * A backup that was stopped or that failed is listed for a day with why, and with no Download
+     * or Restore, because it has no file.
+     */
+    public function testAStoppedOrFailedRowSaysWhyAndOffersNoFile(): void
+    {
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views');
+        $html = $renderer->render('partials/backup-list-table.php', ['items' => [
+            new SystemBackup(5, 'backup_v0.1.0_20261206_101500', '/backups/backup_v0.1.0_20261206_101500.db', 0, 'stopped', ['end_reason' => 'Stopped by a person'], null, null, [], '2026-12-06 10:15:00'),
+            new SystemBackup(4, 'backup_v0.1.0_20261206_091500', '/backups/backup_v0.1.0_20261206_091500.db', 0, 'failed', ['end_reason' => 'The disk was full.'], null, null, [], '2026-12-06 09:15:00'),
+            new SystemBackup(3, 'backup_v0.1.0_20261205_091500', '/backups/backup_v0.1.0_20261205_091500.db', 0, 'stopped', [], null, null, [], '2026-12-05 09:15:00'),
+        ], 'byteFormatter' => new ByteFormatter()]);
+
+        $document = new DOMDocument();
+        $previous = libxml_use_internal_errors(true);
+        $document->loadHTML('<?xml encoding="UTF-8">' . $html);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        $xpath = new DOMXPath($document);
+
+        $reasons = $xpath->query('//*[@data-backup-end-reason]');
+        self::assertNotFalse($reasons);
+        self::assertSame(
+            ['Stopped by a person', 'The disk was full.', 'Stopped when Tabularr stopped'],
+            array_map(static fn(\DOMNode $node): string => trim($node->textContent), iterator_to_array($reasons)),
+        );
+        $buttons = $xpath->query('//button[@data-backup-download or @data-database-action="restore"]');
+        self::assertNotFalse($buttons);
+        self::assertSame(0, $buttons->length);
+        $sizes = $xpath->query('//tbody/tr/td[2]');
+        self::assertNotFalse($sizes);
+        foreach ($sizes as $size) {
+            self::assertSame('', trim($size->textContent), 'A row with no file shows no size.');
+        }
     }
 
     /**

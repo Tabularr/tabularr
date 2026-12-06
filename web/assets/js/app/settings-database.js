@@ -33,13 +33,19 @@ const TERMINAL_STATUSES = new Set(["completed", "completed_with_errors", "failed
 // because it writes elsewhere and leaves these alone.
 const SIZE_CHANGING_ACTIONS = new Set(["optimize", "purge", "remove-empty-titles", "remove-albums", "restore"]);
 
-/** @type {Record<string, {queued: string, running: string, complete: string, failed: string, target: string}>} */
+/**
+ * Each action's status lines. `stopped` is the line for a run a person stopped, where the task's
+ * own event says only "Job canceled.", and an action without one shows its `failed` line.
+ *
+ * @type {Record<string, {queued: string, running: string, complete: string, failed: string, stopped?: string, target: string}>}
+ */
 const ACTIONS = {
     backup: {
         queued: "Backup queued.",
         running: "Creating database backup...",
         complete: "Backup complete.",
-        failed: "Backup failed.",
+        failed: "The backup failed, so no backup file was kept.",
+        stopped: "The backup was stopped, so no backup file was kept.",
         target: "backup-actions-status",
     },
     restore: {
@@ -53,14 +59,16 @@ const ACTIONS = {
         queued: "Support export queued.",
         running: "Copying the database and removing credentials...",
         complete: "Support export complete. Download its two files below.",
-        failed: "Support export failed.",
+        failed: "The support export failed, so it wrote no new file.",
+        stopped: "The support export was stopped, so it wrote no new file.",
         target: "support-export-status",
     },
     "support-logs-export": {
         queued: "Support log export queued.",
         running: "Collecting recent support logs...",
         complete: "Support log export complete. Download it below.",
-        failed: "Support log export failed.",
+        failed: "The support log export failed, so it wrote no new file.",
+        stopped: "The support log export was stopped, so it wrote no new file.",
         target: "support-logs-export-status",
     },
     "library-list": {
@@ -266,7 +274,8 @@ function finishActiveAction(success, message = "") {
     );
     setActionButtonsBusy(false);
 
-    if (success && (current.action === "backup" || current.action === "restore")) {
+    // A backup that was stopped or that failed is listed too, for a day with its reason.
+    if (current.action === "backup" || (success && current.action === "restore")) {
         document.getElementById("backup-list-table")?.dispatchEvent(new Event("refresh"));
     }
     // A finished support export replaced the files its row offers for download.
@@ -362,6 +371,18 @@ function followBackupHistory(payload) {
     }
 }
 
+/**
+ * The run's own message, or "" when the event carries only the generic "Job failed." that a
+ * status sent without the task, such as a time limit's stop, says, which names nothing.
+ *
+ * @param {any} payload
+ * @param {string} status
+ */
+function ownMessage(payload, status) {
+    const message = String(payload.message || "").trim();
+    return message === "Job " + status + "." ? "" : message;
+}
+
 /** @param {any} payload */
 function applyTaskProgressPayload(payload) {
     if (!activeAction) {
@@ -382,11 +403,16 @@ function applyTaskProgressPayload(payload) {
         return;
     }
     if (status === "completed_with_errors") {
-        finishActiveAction(false, String(payload.message || ACTIONS[activeAction.action].failed));
+        finishActiveAction(false, ownMessage(payload, status) || ACTIONS[activeAction.action].failed);
         return;
     }
-    if (status === "failed" || status === "canceled") {
-        finishActiveAction(false, String(payload.message || ACTIONS[activeAction.action].failed));
+    if (status === "canceled") {
+        const definition = ACTIONS[activeAction.action];
+        finishActiveAction(false, definition.stopped || definition.failed);
+        return;
+    }
+    if (status === "failed") {
+        finishActiveAction(false, ownMessage(payload, status) || ACTIONS[activeAction.action].failed);
     }
 }
 

@@ -488,10 +488,13 @@ describe('responsive database action state', () => {
             document.body.dispatchEvent(new CustomEvent('htmx:afterSwap', {detail: {target: status}}));
 
             mod.handleDatabaseTaskProgressEvent(new CustomEvent('task-progress-event', {
-                detail: JSON.stringify({task_job_id: 77, task_key: 'back-up-database', status: spelling}),
+                detail: JSON.stringify({task_job_id: 77, task_key: 'back-up-database', status: spelling, message: 'Job canceled.'}),
             }));
 
             expect(status.dataset.databaseActionState).toBe('error');
+            // The event of a cancel says only "Job canceled.", which names neither the backup
+            // nor what became of it.
+            expect(status.textContent.trim()).toBe('The backup was stopped, so no backup file was kept.');
             document.querySelectorAll('button.database-action-btn').forEach((actionButton) => {
                 expect(actionButton.disabled).toBe(false);
                 expect(actionButton.classList.contains('is-submerged')).toBe(false);
@@ -889,5 +892,80 @@ describe('Download Support Export dialog', () => {
 
         expect(saved).not.toHaveBeenCalled();
         expect(modal.hidden).toBe(false);
+    });
+});
+
+describe('a support export that is stopped', () => {
+    /** Draws a Support row's button and status line, starts its export, and stops it. */
+    function stopExport(action, statusId) {
+        const slot = document.createElement('div');
+        slot.innerHTML = `
+            <div id="${statusId}" class="database-action-status"></div>
+            <button type="button" id="${action}-btn" class="database-action-btn" data-database-action="${action}"
+                    data-task-key="${action}-key" data-status-target="${statusId}">Create</button>`;
+        container.appendChild(slot);
+        mod.initSupportExports();
+        const button = document.getElementById(action + '-btn');
+        document.body.dispatchEvent(new CustomEvent('htmx:configRequest', {detail: {elt: button, parameters: {}}}));
+        document.body.dispatchEvent(new CustomEvent('htmx:beforeRequest', {detail: {elt: button}}));
+        const status = document.getElementById(statusId);
+        status.dataset.databaseAction = action;
+        status.dataset.databaseActionState = 'running';
+        status.dataset.taskJobId = '88';
+        document.body.dispatchEvent(new CustomEvent('htmx:afterSwap', {detail: {target: status}}));
+        mod.handleDatabaseTaskProgressEvent(new CustomEvent('task-progress-event', {
+            detail: JSON.stringify({task_job_id: 88, task_key: action + '-key', status: 'canceled', message: 'Job canceled.'}),
+        }));
+
+        return status;
+    }
+
+    it('says the database export wrote no new file', () => {
+        const status = stopExport('support-export', 'support-export-status');
+
+        expect(status.dataset.databaseActionState).toBe('error');
+        expect(status.textContent.trim()).toBe('The support export was stopped, so it wrote no new file.');
+    });
+
+    it('says the log export wrote no new file', () => {
+        const status = stopExport('support-logs-export', 'support-logs-export-status');
+
+        expect(status.textContent.trim()).toBe('The support log export was stopped, so it wrote no new file.');
+    });
+});
+
+describe('a backup that fails', () => {
+    function failBackup(message) {
+        mod.initDatabasePage();
+        const button = document.getElementById('backup-create-btn');
+        document.body.dispatchEvent(new CustomEvent('htmx:configRequest', {detail: {elt: button, parameters: {}}}));
+        document.body.dispatchEvent(new CustomEvent('htmx:beforeRequest', {detail: {elt: button}}));
+        const status = document.getElementById('backup-actions-status');
+        status.dataset.databaseAction = 'backup';
+        status.dataset.databaseActionState = 'running';
+        status.dataset.taskJobId = '79';
+        document.body.dispatchEvent(new CustomEvent('htmx:afterSwap', {detail: {target: status}}));
+        mod.handleDatabaseTaskProgressEvent(new CustomEvent('task-progress-event', {
+            detail: JSON.stringify({task_job_id: 79, task_key: 'back-up-database', status: 'failed', message}),
+        }));
+
+        return status.textContent.trim();
+    }
+
+    it('shows the reason the run gives', () => {
+        expect(failBackup('The backup was not made, because the disk is full.')).toBe('The backup was not made, because the disk is full.');
+    });
+
+    it('says what became of the backup when the event names nothing', () => {
+        expect(failBackup('Job failed.')).toBe('The backup failed, so no backup file was kept.');
+    });
+
+    it('fetches Backup History again, which lists the failed backup with its reason', () => {
+        let refreshes = 0;
+        document.getElementById('backup-list-table').addEventListener('refresh', () => refreshes++);
+
+        failBackup('The backup was not made, because the disk is full.');
+
+        expect(refreshes).toBe(1);
     });
 });

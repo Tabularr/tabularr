@@ -2616,6 +2616,12 @@ final class SettingsRegistry
     public const int PLEXMATCH_OWED_SAVE_SECONDS = 43200;
     /** Export Table View as CSV renders every row of the view once, which takes minutes on a large library. */
     public const int EXPORT_AS_CSV_RUN_TIME_LIMIT_SECONDS = 3600;
+    /**
+     * How long Backup History shows a backup that was stopped or that failed, from when it ended,
+     * so a person who comes back later sees that it did not finish and why. The row is removed
+     * after that, because it has no file.
+     */
+    public const int ENDED_BACKUP_ROW_SECONDS = 86_400;
     /** Recent combined-log bytes kept in one support-log export. */
     public const int SUPPORT_LOG_EXPORT_APP_LIMIT_BYTES = 20 * 1024 * 1024;
     /** Boot-log bytes kept in one support-log export. */
