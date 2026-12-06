@@ -1515,9 +1515,16 @@ final class CurrentSchema
         // The episode order each media server library follows. See V296LibraryEpisodeOrder.
         $this->ddl->addColumnIfMissing('mediaserver_libraries', 'episode_order', self::MEDIASERVER_LIBRARY_EPISODE_ORDER);
         // The trigram index of the file names the Media table's search reads. See V299FileNameSearchIndex.
-        foreach (GeneralSearchIndexSchema::fileNameDdl() as $sql) {
-            /* sql-identifier: fileNameDdl() returns only literal DDL */
-            $this->db->exec($sql);
+        // A library scan that adds many files drops the index's triggers and builds the index when
+        // its walk ends, and the missing insert trigger is the record that the index needs that
+        // build. An update can stop such a scan, so an index set aside keeps its triggers missing
+        // here, because triggers made without the build would leave out every file the scan wrote,
+        // and the runner's start or the next library scan builds it. See FileNameIndexPause.
+        if (!$this->fileNameIndexIsSetAside()) {
+            foreach (GeneralSearchIndexSchema::fileNameDdl() as $sql) {
+                /* sql-identifier: fileNameDdl() returns only literal DDL */
+                $this->db->exec($sql);
+            }
         }
         // How many of a title's details each source gave. See V300MetadataSourceCounts.
         $this->ddl->addColumnIfMissing('media_title_details', 'metadata_sources_json', self::METADATA_SOURCES_COLUMN);
@@ -1907,6 +1914,16 @@ CREATE TABLE IF NOT EXISTS staged_outputs (
 );
 CREATE INDEX IF NOT EXISTS idx_staged_outputs_job ON staged_outputs(job_id);
 SQL);
+    }
+
+    /**
+     * Whether a library scan has the index of the file names set aside: the index exists and its
+     * insert trigger is missing, which {@see \App\Library\Scanner\FileNameIndexPause} reads too.
+     */
+    private function fileNameIndexIsSetAside(): bool
+    {
+        return $this->db->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'fts5_search_file_names'") === 1
+            && $this->db->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = 'fts5_search_file_names_ai'") === 0;
     }
 
     /**

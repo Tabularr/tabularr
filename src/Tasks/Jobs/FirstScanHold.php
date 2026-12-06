@@ -84,7 +84,7 @@ final readonly class FirstScanHold
         $one = count($names) === 1;
 
         return sprintf(
-            'This scheduled scan left out the %s %s, because %s not started. A scheduled scan reads a library only after its first scan has started, and you start that with the Start First Scan button on the Media page or on the Libraries page in Settings.',
+            'This scheduled scan left out the %s %s, because %s not started. A scheduled scan reads a library only after its first scan has started, and you start that with the Start First Scan button on the Media Table or on the Libraries page in Settings.',
             ListWords::joined($names),
             $one ? 'library' : 'libraries',
             $one ? 'its first scan has' : 'their first scans have',
@@ -202,14 +202,14 @@ final readonly class FirstScanHold
         $names = $libraries === [] ? 'this library' : LibraryFirstScans::namesOf($libraries);
         if (self::isScheduledRun($triggerSource)) {
             return sprintf(
-                'Skipped a scheduled run of %s, because the first scan of %s has not started. A scheduled scan waits until you press Start First Scan on the Media page or on the Libraries page in Settings.',
+                'Skipped a scheduled run of %s, because the first scan of %s has not started. A scheduled scan waits until you press Start First Scan on the Media Table or on the Libraries page in Settings.',
                 $taskLabel,
                 $names,
             );
         }
 
         return sprintf(
-            'No scan was queued, because the first scan of %s has not started. Start it on the Media page or on the Libraries page in Settings.',
+            'No scan was queued, because the first scan of %s has not started. Start it on the Media Table or on the Libraries page in Settings.',
             $names,
         );
     }

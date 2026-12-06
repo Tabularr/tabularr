@@ -8,7 +8,10 @@ use App\Config\Model\Library;
 use App\Config\Model\LibraryPath;
 use App\Config\Registry\LibraryRegistry;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\Schema\CurrentSchema;
+use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\Cast;
 use App\Library\Scanner\FileNameIndexPause;
 use App\Library\Scanner\NullRowUpdatePublisher;
@@ -116,6 +119,29 @@ final class FileNameIndexPauseTest extends ControllerDatabaseTest
         self::assertFalse($next->beginWalk()->getValue(), 'An index in step is not built again.');
     }
 
+    /**
+     * An update stops the service, and with it a scan that has the index set aside, and its
+     * migration then brings the schema to its current shape. That leaves the triggers missing, so
+     * the runner's start or the next scan still builds the index, and a file the scan wrote
+     * meanwhile is found once later files have gone into the index past it.
+     */
+    public function testAnUpdateWhileTheIndexIsSetAsideLeavesItForTheNextBuild(): void
+    {
+        $pause = $this->service(FileNameIndexPause::class);
+        $pause->beforeNewFiles(0, 6);
+        $this->seedFile(50, 1, $this->libraryPath . '/Example/Zebra Crossing.mkv');
+
+        $mainDatabase = $this->service(MainDatabase::class);
+        (new CurrentSchema($mainDatabase, new SchemaDdlOperations($mainDatabase, $this->service(LoggerInterface::class))))->ensure();
+
+        self::assertTrue($pause->isSetAside(), 'The schema sweep of an update leaves the index set aside for its build.');
+        $built = $pause->rebuildIfSetAside();
+        self::assertTrue($built->isSuccess() && $built->getValue() === true, $built->getMessage());
+        $this->seedFile(60, 1, $this->libraryPath . '/Example/Later file.mkv');
+        self::assertContains(50, $this->searchIds('zebra'), 'The file the scan wrote while the index was set aside is found.');
+        self::assertContains(60, $this->searchIds('later'));
+    }
+
     public function testTheSearchFindsAFileTheIndexDoesNotHoldYet(): void
     {
         $this->service(FileNameIndexPause::class)->beforeNewFiles(0, 6);
@@ -137,6 +163,26 @@ final class FileNameIndexPauseTest extends ControllerDatabaseTest
         }
 
         self::assertContains(50, $ids, 'The search reads the file the index does not hold yet.');
+    }
+
+    /** @return list<int> The files the Media Table's search for `$word` reads. */
+    private function searchIds(string $word): array
+    {
+        $conditions = MediaTableSearchCandidates::of((new SearchQueryParser())->parse($word), $word, new SqlPlaceholderAllocator());
+        self::assertNotSame([], $conditions);
+        $stmt = $this->db->prepare('SELECT mf.id FROM media_files mf WHERE ' . $conditions[0]->sql);
+        self::assertNotFalse($stmt);
+        foreach ($conditions[0]->bindings as $name => [$value, $type]) {
+            $stmt->bindValue($name, $value, $type);
+        }
+        $result = $stmt->execute();
+        self::assertNotFalse($result);
+        $ids = [];
+        while (($row = $result->fetchArray(SQLITE3_NUM)) !== false) {
+            $ids[] = Cast::toInt($row[0]);
+        }
+
+        return $ids;
     }
 
     private function walk(): void
