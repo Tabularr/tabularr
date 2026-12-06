@@ -10,6 +10,7 @@ import {
     buildTrackOptions,
     comparisonCatalog as comparableColumns,
     comparisonRuleError,
+    createMediaSuggest,
     createEmptyRule as fbCreateEmptyRule,
     isMultiTrackSource,
     isNoValueOperator as fbIsNoValueOperator,
@@ -342,5 +343,26 @@ describe('track positions', () => {
         const dropped = fbNormalizeRule({source: 'audio', field: 'language', track: 2});
         applySourceChange(dropped, trackCatalog, 'file');
         expect(dropped).not.toHaveProperty('track');
+    });
+});
+
+describe('createMediaSuggest for the Library Folder field', () => {
+    const lookup = {library_folders: [
+        {id: 4, name: '/media/movies', library_id: 1, group: 'Movies'},
+        {id: 9, name: '/media/kids', library_id: 2, group: 'Kids Shows'},
+    ]};
+    const suggest = createMediaSuggest({getCatalog: () => [], getLookupData: () => lookup});
+    const meta = {value_type: 'id_map', lookup_type: 'library_folders'};
+
+    it('offers every library folder by its path, with its library beside it', async () => {
+        expect(await suggest({source: 'file', field: 'library_folder'}, meta, '')).toEqual([
+            {value: '4', label: '/media/movies', group: 'Movies'},
+            {value: '9', label: '/media/kids', group: 'Kids Shows'},
+        ]);
+    });
+
+    it("finds a folder by its path or by its library's name", async () => {
+        expect((await suggest({source: 'file', field: 'library_folder'}, meta, 'kids sh')).map((item) => item.value)).toEqual(['9']);
+        expect((await suggest({source: 'file', field: 'library_folder'}, meta, '/media/mov')).map((item) => item.value)).toEqual(['4']);
     });
 });

@@ -259,21 +259,11 @@ export function createConditionValues(host) {
         const key = (rule.source ? rule.source + "." : "") + rule.field;
         const items = await cachedSuggestions(key, q, () => host.suggest(rule, meta, q));
         /** @type {import("app/value-catalogs").LibraryResult} */
-        const result = {
-            items: items.map((item) => ({value: item.value, label: item.label})),
+        // An entry that names a group, such as a library folder's library, shows it beside its name.
+        return {
+            items: items.map((item) => ({value: item.value, label: item.label, ...(item.group ? {detail: String(item.group)} : {})})),
             heading: items[0]?.isTemplate ? "Templates" : "",
         };
-        // Entries that name a group, such as a library folder's library, are listed under it.
-        if (items.some((item) => item.group)) {
-            /** @type {Map<string, Array<{value: string, label: string}>>} */
-            const groups = new Map();
-            items.forEach((item) => {
-                const heading = String(item.group || "");
-                groups.set(heading, [...(groups.get(heading) || []), {value: item.value, label: item.label}]);
-            });
-            result.groups = [...groups].map(([heading, entries]) => ({heading, items: entries}));
-        }
-        return result;
     };
 
     /**
