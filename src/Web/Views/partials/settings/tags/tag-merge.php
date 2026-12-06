@@ -8,6 +8,7 @@ use App\Web\Help\HelpDialog;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\ModalChrome;
 use App\Web\Presenters\TitleTagChip;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Query\TagEditorTag;
 
@@ -63,7 +64,7 @@ $chipHtml = TitleTagChip::render($tag);
                         hx-target="#ctx-dialog-anchor" hx-swap="innerHTML"><?= Icon::Back->html() ?> Back</button>
                 <div class="modal-footer__actions">
                     <?php if ($error !== ''): ?><?= InlineStatus::error($error) ?><?php endif; ?>
-                    <button type="submit" class="btn btn--danger">Merge and Delete <?= ViewEscape::name($tag->label) ?></button>
+                    <button type="submit" class="btn btn--danger btn--cut"<?= ValueTitle::attribute('Merge and Delete ' . $tag->label) ?>><span class="btn__cut">Merge and Delete <?= ViewEscape::name($tag->label) ?></span></button>
                 </div>
             </div>
         </form>

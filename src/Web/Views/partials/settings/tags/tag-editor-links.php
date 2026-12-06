@@ -14,6 +14,7 @@ use App\Web\Presenters\OptionLines;
 use App\Web\Presenters\ServiceMark;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\TagConfirm;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Query\TagEditorTag;
 use App\Web\Query\TagViewLink;
@@ -177,8 +178,8 @@ $directions = ['inbound' => 'Pull', 'bidirectional' => 'Both Ways'];
             <?php endif; ?>
             <div class="ttag-link-connections" role="group" aria-label="Connection">
                 <?php foreach ($connections as $connection): ?>
-                    <button type="button" class="btn btn--ghost btn--sm" hx-get="<?= ViewEscape::escape($base) ?>?connection=<?= (int) $connection->connectionId ?>"
-                            hx-target="#ttag-editor-links" hx-swap="outerHTML"><?= ServiceMark::html($connection->type, 'sm') ?> <?= ViewEscape::name($connection->name) ?></button>
+                    <button type="button" class="btn btn--ghost btn--sm btn--cut" hx-get="<?= ViewEscape::escape($base) ?>?connection=<?= (int) $connection->connectionId ?>"
+                            hx-target="#ttag-editor-links" hx-swap="outerHTML"<?= ValueTitle::attribute($connection->name) ?>><?= ServiceMark::html($connection->type, 'sm') ?> <span class="btn__cut"><?= ViewEscape::name($connection->name) ?></span></button>
                 <?php endforeach; ?>
             </div>
             <div class="ttag-link-actions">

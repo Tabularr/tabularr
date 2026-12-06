@@ -188,6 +188,27 @@ final class SetupAutomationTest extends SettingsControllerFixture
     }
 
     /**
+     * The Check button names every checked app, so a long name or several of them are cut with an
+     * ellipsis inside the button's room, with the whole text in its tooltip, and a name that reads
+     * right to left keeps its own direction there and in the step's sentences.
+     */
+    public function testTheCheckButtonCutsLongNamesInsideItsRoomAndIsolatesEachName(): void
+    {
+        $name = 'שלום עולם 4K ' . str_repeat('with a very long name ', 13);
+        $this->changeConfig(static function (array $document) use ($name): array {
+            $document['connections'][0]['name'] = trim($name);
+
+            return $document;
+        });
+        $page = $this->automationPage();
+        $isolated = "\u{2068}" . trim($name) . "\u{2069}";
+
+        self::assertMatchesRegularExpression('~<button type="button" class="btn btn--secondary btn--cut"[^>]* title="Check from ' . preg_quote($isolated, '~') . '"[^>]*>~u', $page);
+        self::assertStringContainsString('<span class="btn__cut">Check from ' . $isolated . '</span></button>', $page);
+        self::assertStringContainsString('The address at which ' . $isolated . ' calls Tabularr.', $page);
+    }
+
+    /**
      * With no connection there is nothing a trigger could come from, so the step leaves out its
      * Triggers section and Tabularr Address, and a save without the address keeps the stored one.
      */

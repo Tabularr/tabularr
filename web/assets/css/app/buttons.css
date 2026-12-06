@@ -397,6 +397,20 @@
     }
 }
 
+/* A button whose label holds names of any length, such as "Check from Sonarr and Radarr". It
+   keeps the height of every button, so it shrinks to the room its row gives it and cuts its label,
+   which sits in `.btn__cut`, with an ellipsis. The markup gives the whole label as its `title`. */
+.btn--cut {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.btn--cut > .btn__cut {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 /* A round button, for a media player's transport, whose controls are round as players draw
    them. */
 .btn--round {

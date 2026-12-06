@@ -66,6 +66,7 @@ import {queuedReadMessage, showQueuedRead} from "app/queued-read";
 import {toast} from "app/toast";
 import {isolate, settingsPath} from "app/core";
 import {spinnerHtml} from "app/spinner";
+import {setValueTitle} from "app/value-title";
 
 /** Where what a save queued waits for the next page. */
 const QUEUED_KEY = "setup.queued";
@@ -1129,8 +1130,16 @@ async function webhookJobsSucceeded(button) {
             const names = block.dataset.setupWebhookWaits ?? "";
             if (names !== waits) {
                 waits = names;
+                // The names can be long, so the label is cut inside the button's room and the
+                // whole of it is the button's tooltip.
+                const text = `Waiting for ${APP_LIST.format(waitedApps(names).map((name) => isolate(name)))}`;
+                const cut = document.createElement("span");
+                cut.className = "btn__cut";
+                cut.textContent = text;
                 button.innerHTML = spinnerHtml();
-                button.append(` Waiting for ${APP_LIST.format(waitedApps(names).map((name) => isolate(name)))}`);
+                button.append(" ", cut);
+                button.classList.add("btn--cut");
+                setValueTitle(button, text);
             }
             window.clearTimeout(limit);
             limit = window.setTimeout(() => {
@@ -1142,6 +1151,8 @@ async function webhookJobsSucceeded(button) {
         document.body.dispatchEvent(new CustomEvent(WEBHOOK_UPDATED_EVENT, {bubbles: true}));
     });
     button.replaceChildren(...label);
+    button.classList.remove("btn--cut");
+    setValueTitle(button, "");
     button.removeAttribute("aria-busy");
     if (outcome !== "") {
         toast.error(outcome);

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use App\Core\Logging\LogText;
 use App\Core\Utils\Json;
 use App\Core\Utils\ListWords;
 use App\Web\Config\Icon;
@@ -9,6 +10,7 @@ use App\Web\Presenters\AppLink;
 use App\Web\Presenters\Logo;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ToggleSwitch;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Setup\SetupSchedules;
 use App\Web\Setup\SetupStep;
@@ -39,9 +41,9 @@ $apps = $triggers['apps'];
 // Check asks the media managers alone, because Bazarr sends no test message to an address it has not saved.
 $checked = array_values(array_filter($apps, static fn(array $app): bool => !$app['subtitles']));
 $subtitleApps = array_values(array_filter($apps, static fn(array $app): bool => $app['subtitles']));
-$appList = ListWords::joined(array_map(static fn(array $app): string => $app['name'], $checked));
-$allApps = ListWords::joined(array_map(static fn(array $app): string => $app['name'], $apps));
-$subtitleList = ListWords::joined(array_map(static fn(array $app): string => $app['name'], $subtitleApps));
+$appList = ListWords::joined(array_map(static fn(array $app): string => LogText::name($app['name']), $checked));
+$allApps = ListWords::joined(array_map(static fn(array $app): string => LogText::name($app['name']), $apps));
+$subtitleList = ListWords::joined(array_map(static fn(array $app): string => LogText::name($app['name']), $subtitleApps));
 // The verb the named apps take: one app tells, two or more tell.
 $one = count($checked) === 1;
 // The step shows values the settings do not hold yet: an address taken from this browser, or a
@@ -167,7 +169,7 @@ $untimed = static fn(string $value): bool => $value === SetupSchedules::OFF || (
             <div class="setup-address__row">
                 <input type="url" class="control control--mono" id="setup-app-address" name="app_address" value="<?= ViewEscape::escape($triggers['address']) ?>" placeholder="http://192.168.1.10:7676" autocomplete="off" spellcheck="false" data-setup-app-address<?= $addressProposed ? $proposal : '' ?>>
                 <?php if ($checked !== []): ?>
-                    <button type="button" class="btn btn--secondary" hx-post="/setup/automation/check" hx-include="closest form" hx-target="[data-setup-checks]" hx-swap="innerHTML" data-setup-check<?= $addressBlank ? ' disabled' : '' ?>><?= Icon::SetupAddressCheck->html() ?> Check from <?= ViewEscape::escape($appList) ?></button>
+                    <button type="button" class="btn btn--secondary btn--cut" hx-post="/setup/automation/check" hx-include="closest form" hx-target="[data-setup-checks]" hx-swap="innerHTML" data-setup-check<?= $addressBlank ? ' disabled' : '' ?><?= ValueTitle::attribute('Check from ' . $appList) ?>><?= Icon::SetupAddressCheck->html() ?> <span class="btn__cut">Check from <?= ViewEscape::escape($appList) ?></span></button>
                 <?php endif; ?>
             </div>
             <?php foreach ($apps as $app): ?>

@@ -1065,9 +1065,11 @@
     font-weight: 600;
 }
 
+/* The Check button names every checked app, so it takes the room its names need up to what the
+   address leaves it, and cuts them there, while the address keeps room for a whole address. */
 .setup-address__row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(16rem, 1fr) minmax(0, max-content);
     gap: var(--space-4);
     align-items: center;
 }

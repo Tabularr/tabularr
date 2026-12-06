@@ -450,7 +450,7 @@ final class TriggerControllerTest extends TestCase
     {
         $html = $this->controller->index(new Request('GET', '/settings/triggers'))->getBody();
 
-        self::assertStringContainsString('data-wizard-set-subtitle-webhook="bazarr" data-wizard-set-name="Bazarr">Set in <bdi>Bazarr</bdi></button>', $html);
+        self::assertStringContainsString('data-wizard-set-subtitle-webhook="bazarr" data-wizard-set-name="Bazarr" title="Set in Bazarr" data-title-value><span class="btn__cut">Set in <bdi>Bazarr</bdi></span></button>', $html);
     }
 
     /**
