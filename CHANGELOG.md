@@ -1366,6 +1366,11 @@ All notable changes to this project are documented here. The format follows
   sentence above it and from *Read Tags Now* below it, the message of the *Help* page that it has
   no help pages stands apart from the *Online* section, and an error above a table in a card
   stands inside the card's edges.
+- **UI — Metadata Matches no longer says no media server is connected while one waits for its
+  first sync.** Until Tabularr had read the series of a Plex, Jellyfin, or Emby that is connected,
+  the Media Server Episodes card said that no media server is connected and offered to connect
+  one, and Episode Matching said it works without one. The card now says that a media server is
+  connected and that it counts the episodes once the first sync ends.
 - **Desktop — On macOS, opening Tabularr while its window is already open always brings that
   window forward.** The second launch handed its request over and closed at once, and macOS drops
   a request whose sender has gone before the open window takes it, so on a busy Mac the open

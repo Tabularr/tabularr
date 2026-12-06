@@ -114,7 +114,9 @@ final readonly class MatchesOverviewModel
 
     private static function episodes(MatchesFigures $figures): MatchesStep
     {
-        $notes = $figures->serversOn ? [] : [MatchesNote::EpisodesWithoutServer];
+        // A server that is connected but not read yet has its own note on the third card, so this
+        // card says it works without a media server only when none is connected.
+        $notes = $figures->serversOn || $figures->serversConnected > 0 ? [] : [MatchesNote::EpisodesWithoutServer];
         if (!$figures->episodesOn) {
             return new MatchesStep(MatchesArea::Episodes, [], [MatchesNote::EpisodesNeedTmdb], progressText: 'Episode Matching shows which TMDB order has the files of your series at the same episode number once TMDB is on.', noun: ['series', 'series']);
         }
@@ -156,7 +158,7 @@ final readonly class MatchesOverviewModel
     private static function servers(MatchesFigures $figures): MatchesStep
     {
         if (!$figures->serversOn) {
-            return new MatchesStep(MatchesArea::Servers, [], [MatchesNote::NoServer], progressText: 'Tabularr checks every episode a media server shows after each sync.', noun: ['file', 'files']);
+            return new MatchesStep(MatchesArea::Servers, [], [$figures->serversConnected > 0 ? MatchesNote::ServerNotRead : MatchesNote::NoServer], progressText: 'Tabularr checks every episode a media server shows after each sync.', noun: ['file', 'files']);
         }
         $counts = $figures->episodesOn
             ? [

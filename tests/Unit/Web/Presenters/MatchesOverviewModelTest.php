@@ -66,6 +66,7 @@ final class MatchesOverviewModelTest extends TestCase
         ?bool $matchingOn = null,
         ?bool $episodesOn = null,
         ?bool $serversOn = null,
+        ?int $serversConnected = null,
         ?int $toDecide = null,
         ?array $notFound = null,
         ?int $moved = null,
@@ -83,6 +84,7 @@ final class MatchesOverviewModelTest extends TestCase
             matchingOn: $matchingOn ?? $all->matchingOn,
             episodesOn: $episodesOn ?? $all->episodesOn,
             serversOn: $serversOn ?? $all->serversOn,
+            serversConnected: $serversConnected ?? $all->serversConnected,
             toDecide: $toDecide ?? $all->toDecide,
             notFound: $notFound ?? $all->notFound,
             moved: $moved ?? $all->moved,
@@ -193,6 +195,23 @@ final class MatchesOverviewModelTest extends TestCase
         self::assertSame('Tabularr checks every episode a media server shows after each sync.', $servers->progressText);
         self::assertSame([MatchesNote::EpisodesWithoutServer], $model->step(MatchesArea::Episodes)->notes);
         self::assertSame('/settings/connections', MatchesNote::NoServer->linkUrl());
+    }
+
+    /**
+     * A media server that is connected but whose series Tabularr has not read yet, as before the
+     * first sync after it was connected ends, is not called missing: the third card says it waits
+     * for that sync and links nowhere, and Episode Matching does not say it works without one.
+     */
+    public function testAConnectedMediaServerNotReadYetIsNotCalledMissing(): void
+    {
+        $model = MatchesOverviewModel::of(self::with(...['serversOn' => false, 'serversConnected' => 2, 'servers' => [], 'wrongShown' => 0, 'wrongWaiting' => 0]));
+        $servers = $model->step(MatchesArea::Servers);
+
+        self::assertSame([MatchesNote::ServerNotRead], $servers->notes);
+        self::assertSame([], $servers->counts);
+        self::assertSame([], $model->step(MatchesArea::Episodes)->notes);
+        self::assertStringNotContainsString('No media server', MatchesNote::ServerNotRead->matchesNoteHtml());
+        self::assertSame(['', ''], [MatchesNote::ServerNotRead->linkText(), MatchesNote::ServerNotRead->linkUrl()]);
     }
 
     public function testWithTmdbOffEpisodesSaysItNeedsItAndEveryWrongFileIsShownWrong(): void
