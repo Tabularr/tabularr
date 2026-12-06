@@ -729,6 +729,15 @@ export function initTooltips() {
         }
     });
 
+    // HTMX keeps a copy of the page for Back and Forward just before a link it follows pushes a
+    // new address, and the tooltip and the popover live in that page, so help open on the link
+    // that was clicked would come back open with the page, over a control nobody points at.
+    document.addEventListener("htmx:beforeHistorySave", () => {
+        hideTooltip();
+        closeHelp();
+        undescribeControl();
+    });
+
     document.addEventListener("click", (event) => {
         const target = event.target instanceof Element ? event.target : null;
         const trigger = /** @type {HTMLElement | null} */ (target ? target.closest("[data-help]") : null);

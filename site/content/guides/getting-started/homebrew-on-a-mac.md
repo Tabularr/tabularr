@@ -56,7 +56,7 @@ $ brew install tabularr/tap/tabularr
 ==> Do you want to proceed with the installation? [y/n]
 ```
 
-Homebrew first says it trusts the formula, then lists what it is about to install and asks whether to go on. Press y. It installs the server with FFmpeg, MediaInfo, MKVToolNix, and fswatch, the tools that read and change your files and watch your folders, and ends with the command that starts Tabularr.
+Homebrew first says it trusts the formula, then lists what it is about to install and asks whether to go on. Press y. When the media tools below are installed already, Homebrew installs Tabularr alone and asks nothing. It installs the server with FFmpeg, MediaInfo, MKVToolNix, and fswatch, the tools that read and change your files and watch your folders, and ends with the command that starts Tabularr.
 
 Type the name in full, as above. If Homebrew answers `Refusing to load formula tabularr/tap/tabularr from untrusted tap tabularr/tap`, the command named Tabularr as `tabularr` alone, so run it again with the full name.
 
@@ -135,7 +135,7 @@ $ brew upgrade tabularr
 
 If Homebrew asks whether to proceed, press y. Your settings and libraries stay where they are. Tabularr moves onto the new version by itself within a few seconds, and a task that was running stops, so run it again once Tabularr answers. macOS keeps your answers for the Desktop, Documents, and Downloads folders, because every release of Tabularr carries the same signature. The first update from 0.1.0-beta, whose server was not signed, asks once more for each of them, still as Tabularr. If Tabularr does not answer a minute after the update, run `brew services restart tabularr`.
 
-If `brew upgrade` answers `Refusing to load formula tabularr/tap/tabularr from untrusted tap tabularr/tap`, Homebrew has no record that you trust the formula. That happens to an install made before Homebrew 6, which turned the check on, or with the check turned off. Trust the formula once, then run `brew upgrade tabularr` again:
+If `brew upgrade` answers `Refusing to load formula tabularr/tap/tabularr from untrusted tap tabularr/tap`, Homebrew has no record that you trust the formula. Homebrew 6 began to keep that record when you install a formula by its full name, and Homebrew 7 began to refuse a formula without one, so an install made before Homebrew 6 meets the refusal. It also happens with the check turned off. Trust the formula once, then run `brew upgrade tabularr` again:
 
 ```console title="Terminal"
 $ brew trust --formula tabularr/tap/tabularr
@@ -159,7 +159,7 @@ $ brew services stop tabularr
 $ brew uninstall tabularr
 ```
 
-`stop` removes the background service, so nothing starts Tabularr at your next sign-in, and System Settings drops it from Login Items within a few minutes. If you uninstall without stopping it first, Tabularr notices within half a minute, stops, and removes its service by itself. `brew uninstall --zap` removes nothing more, because Homebrew's `--zap` applies to apps installed as casks only.
+`stop` removes the background service, so nothing starts Tabularr at your next sign-in, and System Settings drops it from Login Items within a few minutes. If you uninstall without stopping it first, Tabularr notices within half a minute, stops, and removes its service by itself. `brew uninstall --zap` removes nothing more, because Homebrew's `--zap` applies to apps installed as casks only. Uninstalling also forgets that you trusted the formula, so a later install names it in full again.
 
 Your settings and databases stay in `~/Library/Application Support/Tabularr`, so a later install picks them up, and macOS does not ask about your folders again.
 

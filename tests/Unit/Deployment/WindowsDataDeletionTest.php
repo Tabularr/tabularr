@@ -7,7 +7,6 @@ namespace Tests\Unit\Deployment;
 use App\Backup\BackupRunLock;
 use App\Backup\RestoreLock;
 use App\Config\AppDataRoot;
-use App\Config\Deployment\ListenScopeNotice;
 use App\Config\Deployment\MercureHistoryReset;
 use App\Config\Deployment\PortChangeNotice;
 use App\Core\Database\DatabaseDamageMarker;
@@ -482,7 +481,7 @@ final class WindowsDataDeletionTest extends TestCase
         $runtime = [
             'admin-port.json', 'boot-banner.pid', 'boot-error.log', 'migrate.log', 'worker-bootstrap.log', 'embedded-text-extract.log',
             'notification-worker.log', 'script-task-probe.log', 'restore-report.json', 'Caddyfile', 'shutdown-intent', 'refused-start',
-            'supervisor.lock', 'provision-preflight.out', 'provision-preflight.err', 'listen-scope-moved.told', PortChangeNotice::FILE_NAME, 'claim-code-removed.txt', 'startup-issue.txt',
+            'supervisor.lock', 'provision-preflight.out', 'provision-preflight.err', PortChangeNotice::FILE_NAME, 'startup-issue.txt',
             'database-recovery-form', 'database-recovery-code', 'database-recovery-attempts', 'database-recovery-account',
             PowerIntentFile::FILE_NAME, PowerIntentFile::FILE_NAME . '.tray-4120.tmp', StopRecord::FILE_NAME, MigrationLock::FILE_NAME,
             MigrationState::FILE_NAME, MigrationRunnerStartClaim::FILE_NAME, DatabaseDamageMarker::FILE_NAME, DatabaseEpoch::FILE_NAME,
@@ -490,7 +489,7 @@ final class WindowsDataDeletionTest extends TestCase
             AppProcessTableCache::FILE_NAME, \App\Core\Process\SharedToolIdentityCheck::FILE_NAME, \App\Core\Process\SharedToolIdentityCheck::FILE_NAME . '.4120.0a1b2c3d.tmp', WebTierActivityStamp::FILE_NAME, KnownBrowser::KEY_FILE, LoginFormToken::KEY_FILE, ApiTokenFingerprint::KEY_FILE,
             AddressCheckCode::KEY_FILE, \App\Web\Security\DownloadTicket::KEY_FILE, \App\Web\Setup\UnconfirmedWebhookSaves::FILE_NAME, PresetSourceSeal::KEY_FILE, OnlinePresetTurn::FILE_NAME, LoopbackRelaySighting::FILE_NAME, PlainHttpVisitorSighting::FILE_NAME, RefusedHostNames::FILE_NAME,
             UntrustedProxySighting::FILE_NAME, ChangedFolderScanLock::FILE_NAME, WebhookPortMoveLock::FILE_NAME, CliViewerTurn::FILE_NAME, NotificationSenderLock::FILE_NAME,
-            MediaLocationMoveJournal::FILE_NAME, ScriptTaskProbeRun::LOCK_FILE, ScriptTaskProbeRun::REQUEST_FILE, ListenScopeNotice::FILE_NAME, \App\Core\Net\ThisMachineNamesFile::FILE_NAME,
+            MediaLocationMoveJournal::FILE_NAME, ScriptTaskProbeRun::LOCK_FILE, ScriptTaskProbeRun::REQUEST_FILE, \App\Core\Net\ThisMachineNamesFile::FILE_NAME,
             'detached-spawn-0123456789abcdef.ps1', 'background\\background-runner.log', 'task-worker\\worker-12.log',
             'live\\job-12.log', 'live\\job-12.log.1', 'live\\job-12.watch', 'live\\job-12.children.log', 'launch-latches\\' . $hash,
             'pacing\\' . $hash . '.lock', SilentShares::DIRECTORY . '\\' . $hash . '.json', 'php\\php.ini', 'sessions\\sess_0bd38c9486e76d29b9e3eefa076dc35c',

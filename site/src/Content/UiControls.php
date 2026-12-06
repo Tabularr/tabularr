@@ -16,7 +16,9 @@ namespace Site\Content;
  * single word the app also shows as a field label, a column, a select's option or a toggle, such
  * as Title, while a longer name such as Mark Reviewed stays a button. A setting's label that the
  * app draws on the button the setting names, such as Empty Trash, stays a button. A button whose
- * text a script builds from parts is not found, and draws as a plain name.
+ * text the code fills in with a value is kept with a slot where the value goes, as Install Update's
+ * `Update to {}`, and `UiNames::fills()` says which names a page may write for it. A button whose
+ * text a script builds in any other way is not found, and draws as a plain name.
  *
  * A name the rule leaves plain while the app also draws it on a button, a toggle included, draws as
  * a button where a page calls it one, in its text or in its `buttons` header.
@@ -26,8 +28,23 @@ final readonly class UiControls
     /** The elements that draw as a button when they carry the `btn` class. */
     public const string BUTTON_TAGS = 'button|a|summary';
 
-    /** An opening tag's attributes, which may hold PHP or a template literal's `${…}` holding a `>`. */
-    private const string ATTRIBUTES = '(?:<\?.*?\?>|\$\{[^}]*\}|[^>])*';
+    /**
+     * The slot a name holds where the app fills in a value, such as the version in Install Update's
+     * `Update to {}`, so a page may write the name with any value there.
+     */
+    public const string SLOT = '{}';
+
+    /**
+     * An opening tag's attributes, which may hold PHP or a template literal's `${…}` holding a `>`,
+     * and, in a tag a PHP string builds, code whose `->` or `=>` holds one.
+     */
+    private const string ATTRIBUTES = '(?:<\?.*?\?>|\$\{[^}]*\}|[-=]>|[^>])*';
+
+    /**
+     * Two PHP strings joined with `.`, or a piece of code a PHP string joins in with `.` on both
+     * sides, which may quote a key, as in `$view['label']`.
+     */
+    private const string JOINED = '/\'\s*\.\s*\'|\'\s*\.\s*((?:[^\'\n]|\'[^\'\n]*\')*?)\s*\.\s*\'/';
 
     /** The ellipsis a script writes as an escape, which a menu item that opens a dialog ends with. */
     private const string ESCAPED_ELLIPSIS = '\\u2026';
@@ -389,7 +406,9 @@ final readonly class UiControls
     }
 
     /**
-     * The text of an element's content with its tags and code left out.
+     * The text of an element's content with its tags left out, and a slot where its code fills in a
+     * value, as `Update to <?= $version ?>` reads `Update to {}`. Code that draws an icon leaves no
+     * slot, and each branch of an `if` gives a text of its own.
      *
      * Content that is code alone, such as `<?= $busy ? 'Saving' : 'Save' ?>`, gives each of
      * the literals it echoes.
@@ -402,10 +421,15 @@ final readonly class UiControls
         if ($alternatives !== []) {
             return $alternatives;
         }
-        $static = (string) preg_replace(['/\'\s*\.\s*(?:[^\'\n]*?\.\s*)?\'/', '/<\?(?:php|=).*?\?>|\$\{[^}]*\}/s'], ['', ' '], $inner);
-        $text   = self::name(strip_tags($static));
-        if ($text !== '') {
-            return [$text];
+        $texts = [];
+        foreach (preg_split('/<\?php\b.*?\?>/s', $inner) ?: [] as $branch) {
+            $text = self::name(strip_tags(self::withSlots($branch)));
+            if ($text !== '') {
+                $texts[] = $text;
+            }
+        }
+        if ($texts !== []) {
+            return $texts;
         }
 
         $texts = [];
@@ -416,6 +440,26 @@ final readonly class UiControls
         }
 
         return $texts;
+    }
+
+    /**
+     * The text with a slot for each value its code fills in: an echo, a `${…}`, or a piece a PHP
+     * string joins in. Code that draws markup, such as `Icon::Close->html()`, a spinner, or a
+     * script's `iconHtml("move-to")`, leaves nothing, and so does an element that holds a value
+     * alone, such as a count badge, which a person does not read as part of the name. Slots side by
+     * side make one.
+     */
+    private static function withSlots(string $text): string
+    {
+        $slot   = self::SLOT;
+        $filled = static fn(string $code): string => trim($code) === '' || preg_match('/icon|spinner|(?:->|::)html\(/i', $code) === 1 ? ' ' : $slot;
+        $text   = (string) preg_replace('/<(\w+)\b[^>]*>\s*(?:<\?=.*?\?>|\$\{[^}]*\})\s*<\/\1>/s', ' ', $text);
+        $text   = (string) preg_replace_callback(self::JOINED, static fn(array $join): string => $filled($join[1] ?? ''), $text);
+        $text   = (string) preg_replace_callback('/<\?=(.*?)\?>/s', static fn(array $echo): string => $filled($echo[1]), $text);
+        $text   = (string) preg_replace_callback('/\$\{([^}]*)\}/', static fn(array $value): string => $filled($value[1]), $text);
+        $slots  = preg_quote(self::SLOT, '/');
+
+        return (string) preg_replace('/' . $slots . '(?:\s*' . $slots . ')+/', self::SLOT, $text);
     }
 
     /**
@@ -450,7 +494,7 @@ final readonly class UiControls
         $texts = [];
         if (preg_match_all('/' . self::QUOTED . '/', $code, $literals, PREG_SET_ORDER) > 0) {
             foreach ($literals as $literal) {
-                $texts[] = self::name(strip_tags(self::unescape((string) end($literal))));
+                $texts[] = self::name(strip_tags(self::withSlots(self::unescape((string) end($literal)))));
             }
         }
 

@@ -35,6 +35,21 @@ describe("tooltip-lines", () => {
         ]);
     });
 
+    it("keeps a name whole where an abbreviation or an initial ends in a period before a capital", () => {
+        // Titles, people, and connections are named this way, and a tooltip that names them
+        // never starts a line after "Mr." or "U.S." as if a sentence ended there.
+        expect(sentencesOf("Plex shows Mr. Robot, Dr. Stone, and St. Elsewhere. Found 3 days ago.").map((words) => words.join(" "))).toEqual([
+            "Plex shows Mr. Robot, Dr. Stone, and St. Elsewhere.",
+            "Found 3 days ago.",
+        ]);
+        expect(sentencesOf("Open U.S. Marshals by J. R. R. Tolkien in “Mrs. Doubtfire” Vol. Two. Then close it.").map((words) => words.join(" "))).toEqual([
+            "Open U.S. Marshals by J. R. R. Tolkien in “Mrs. Doubtfire” Vol. Two.",
+            "Then close it.",
+        ]);
+        // 58 characters, 348 px on one line, so it wraps, and the name stays on one line.
+        expect(tooltipLines("Emby shows Mr. Robot, which is not the file's episode. Found 3 days ago.", measure, WIDTH, WIDEST)?.lines[0]).toContain("Mr. Robot");
+    });
+
     it("starts each sentence of a tooltip that runs past one line on a line of its own", () => {
         // 55 characters, 330 px on one line.
         expect(tooltipLines("Plex matches the file to no episode. Found 3 days ago.", measure, WIDTH, WIDEST)).toEqual({

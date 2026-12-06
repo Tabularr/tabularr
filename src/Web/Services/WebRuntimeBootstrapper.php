@@ -46,10 +46,8 @@ use App\Web\Presenters\PathDisplay;
 use App\Web\Presenters\TaskKeyRoles;
 use App\Web\Security\AuthPolicyFactory;
 use App\Web\Security\CsrfService;
-use App\Web\Security\ListenScopeMoveEvent;
 use App\Web\Security\LoopbackRelay;
 use App\Web\Security\PlainHttpVisitor;
-use App\Web\Security\RetiredClaimCodeEvent;
 use App\Web\Security\SessionAuthenticator;
 use App\Web\Services\KeyboardShortcuts\KeyboardShortcutBindings;
 use App\Web\Services\TrackEditor\TrackTemplateCopyUpgrade;
@@ -93,8 +91,6 @@ class WebRuntimeBootstrapper
         private readonly TopbarCounts                  $topbarCounts,
         private readonly FindTrashFoldersLauncher          $findTrashFolders,
         private readonly RecoveryAccountInstaller      $recoveryAccount,
-        private readonly ListenScopeMoveEvent          $listenScopeMove,
-        private readonly RetiredClaimCodeEvent         $retiredClaimCode,
         private readonly LoopbackRelay                 $loopbackRelay,
         private readonly StarterPresetSeeder           $starterPresets,
         private readonly StarterPresetFollow           $starterPresetFollow,
@@ -179,8 +175,6 @@ class WebRuntimeBootstrapper
      */
     private function recordStartupEvents(): void
     {
-        $this->listenScopeMove->recordOnce();
-        $this->retiredClaimCode->recordOnce();
 
         $version = AppVersion::full();
         $this->eventRecorder->record(

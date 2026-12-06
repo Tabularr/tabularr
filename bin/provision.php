@@ -57,9 +57,9 @@ declare(strict_types=1);
  * writes nothing for them.
  *
  * Provisioning writes only what has to be decided before a start renders the Caddyfile: the empty
- * secrets, a Desktop Server's `server.listen` the first time it starts, an address of this server
- * that follows a `server.port` a person changed, with the record of that change in the runtime
- * folder, and the claim code's switch while a code waits to be entered, because {@see \App\Config\Deployment\ClaimCodeSwitch} is read before config.json
+ * secrets, an address of this server that follows a `server.port` a person changed, with the
+ * record of that change in the runtime folder, and the claim code's switch while a code waits to
+ * be entered, because {@see \App\Config\Deployment\ClaimCodeSwitch} is read before config.json
  * exists. Any other config.json edit belongs in ConfigJsonStore.
  */
 
@@ -68,24 +68,17 @@ use App\Config\Deployment\CaddyfileRenderer;
 use App\Config\Deployment\ClaimCodeCommand;
 use App\Config\Deployment\ClaimCodeFile;
 use App\Config\Deployment\ClaimCodeSwitch;
-use App\Config\Deployment\ListenScopeNotice;
-use App\Config\Deployment\ListenScopeProvisioner;
 use App\Config\Deployment\MercureHistoryReset;
 use App\Config\Deployment\OwnAddressPortProvisioner;
 use App\Config\Deployment\PortChangeNotice;
-use App\Config\Deployment\RetiredClaimCodeNotice;
 use App\Config\Deployment\SecretProvisioner;
 use App\Config\Loading\ConfigDocumentLoader;
 use App\Config\Loading\DatabaseDirectoryPreflight;
 use App\Core\Lifecycle\ContainerData;
-use App\Core\Lifecycle\DesktopServer;
 use App\Core\Net\ThisMachineNames;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\PathNormalizer;
 use App\Realtime\Mercure\MercureTopics;
-use App\Web\Security\AuthMethod;
-use App\Web\Security\AuthPolicy;
-use App\Web\Security\AuthRequirement;
 
 require_once __DIR__ . '/../vendor/autoload.php';
 
@@ -127,9 +120,6 @@ foreach (MercureHistoryReset::forThisInstall($appTopics)->run() as $line) {
 // before config.json exists, so a run that fails after this still leaves the install unclaimed.
 $claimCode = ClaimCodeFile::atDataRoot();
 $configExisted = is_file($configPath);
-// An install that has never served anyone. Its Desktop Server starts on this computer alone
-// with no notice, and an upgraded one is decided by its sign-in settings below.
-$fresh = !is_file($configPath) || $claimCode->isPending();
 if (!is_file($configPath) && !$claimCode->isPending() && ClaimCodeSwitch::decide(null)) {
     $minted = $claimCode->mint();
     if ($minted->isFailure()) {
@@ -201,17 +191,13 @@ if ($unlistedSwitch !== null) {
 }
 
 // A code nobody entered while the claim code is off is removed, so the install opens like a new
-// one. That is every install made before the claim code was turned off by default and not yet
-// claimed. The first web worker writes the removal on the Events page from the notice.
+// one, as when the variable turns the claim code off before anyone entered the code.
 if (!$claimCodeOn && $claimCode->isPending()) {
     $retired = $claimCode->complete();
     if ($retired->isFailure()) {
-        fwrite(STDERR, $retired->getMessage() . "\n");
+        fwrite(STDERR, $retired->getMessage() . "
+");
         exit(1);
-    }
-    $noticed = RetiredClaimCodeNotice::atDataRoot()->record(new DateTimeImmutable());
-    if ($noticed->isFailure()) {
-        fwrite(STDERR, $noticed->getMessage() . "\n");
     }
 }
 
@@ -250,25 +236,6 @@ if ($claimCodeOn && $claimCode->isPending() && is_array($document['global_config
     $keepsClaimSwitch = true;
 }
 
-// A Desktop Server's reach is a Caddyfile input, so it is decided here, once, before the
-// first render. See App\Config\Deployment\ListenScopeProvisioner.
-$storedGlobal = is_array($document['global_config'] ?? null) ? $document['global_config'] : [];
-$storedMethod = $storedGlobal['security_authentication_method'] ?? '';
-$storedRequirement = $storedGlobal['security_authentication_required'] ?? '';
-$storedPolicy = new AuthPolicy(
-    AuthMethod::fromSetting(is_string($storedMethod) ? $storedMethod : ''),
-    AuthRequirement::fromSetting(is_string($storedRequirement) ? $storedRequirement : ''),
-    [],
-    0,
-);
-$listen = (new ListenScopeProvisioner())->provision(
-    $document,
-    $fresh,
-    DesktopServer::runsHere(),
-    $storedPolicy->networkVisitorsSignIn(),
-);
-$document = $listen->document;
-
 // A person who set server.port to a free port starts Tabularr with that one edit, so an address of
 // this server on the port the last render served moves with it before this start renders the new
 // one. See App\Config\Deployment\OwnAddressPortProvisioner.
@@ -304,7 +271,7 @@ if ($changedPort !== null && $servedPort !== null) {
     }
 }
 
-if (!$provisioned->changed() && !$listen->changed && !$keepsClaimSwitch && !$addresses->changed() && !$portSet) {
+if (!$provisioned->changed() && !$keepsClaimSwitch && !$addresses->changed() && !$portSet) {
     fwrite(STDOUT, "The settings file already has its security keys.\n");
     exit(0);
 }
@@ -349,19 +316,6 @@ if (!@rename($temporaryPath, $configPath)) {
     exit(1);
 }
 
-if ($listen->movedToThisComputer) {
-    $noticed = ListenScopeNotice::atDataRoot()->record(new DateTimeImmutable());
-    if ($noticed->isFailure()) {
-        fwrite(STDERR, $noticed->getMessage() . "\n");
-    }
-    fwrite(STDOUT, 'provision: other devices no longer reach Tabularr, because a device on the network could use it '
-        . 'without signing in. To serve them again, set a password with Authentication Required at Enabled, then set '
-        . "Reachable From to Any Device on the Network under Settings → Security.\n");
-} elseif ($listen->changed) {
-    fwrite(STDOUT, $fresh
-        ? "Tabularr answers this computer only. To use it from another device, set a password, then set Reachable From under Settings → Security.\n"
-        : "Tabularr answers other devices on your network, which have to sign in.\n");
-}
 foreach ($addresses->moved as $key => [, $address]) {
     fwrite(STDOUT, OwnAddressPortProvisioner::KEYS[$key] . ' is now ' . $address . ', because server.port changed from '
         . $addresses->from . ' to ' . $addresses->to . ".\n");

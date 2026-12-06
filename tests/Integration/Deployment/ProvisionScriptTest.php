@@ -7,8 +7,6 @@ namespace Tests\Integration\Deployment;
 use App\Config\Deployment\CaddyfileSettingsFactory;
 use App\Config\Deployment\ClaimCodeCommand;
 use App\Config\Deployment\ClaimCodeSwitch;
-use App\Config\Deployment\ListenScopeNotice;
-use App\Config\Deployment\RetiredClaimCodeNotice;
 use App\Core\Lifecycle\DesktopServer;
 use App\Core\Lifecycle\InstallShape;
 use App\Core\Platform\HostPlatform;
@@ -193,30 +191,6 @@ final class ProvisionScriptTest extends TestCase
         }
     }
 
-    /**
-     * An install that waits for a code nobody entered, made before the switch existed, opens like
-     * a new install: the code is removed, nothing about it is printed, and the removal is recorded
-     * for the Events page.
-     */
-    public function testAnUnenteredClaimCodeIsRemovedWhileTheSwitchIsOff(): void
-    {
-        $root = $this->dataRoot([]);
-        file_put_contents($root . '/claim-code.txt', "ABCD-EFGH-JKLM-NPQR\n");
-
-        [$code, $output] = $this->runScript($root, 'provision.php', [], self::CLAIM_CODE_UNSET);
-        self::assertSame(0, $code, $output);
-        self::assertFileDoesNotExist($root . '/claim-code.txt');
-        self::assertStringNotContainsString('ABCD', $output);
-        self::assertStringNotContainsStringIgnoringCase('claim code', $output);
-        self::assertNotSame('', RetiredClaimCodeNotice::atPath($root . '/runtime')->retiredAt());
-
-        // A second run has nothing left to remove and keeps the first notice.
-        $notice = RetiredClaimCodeNotice::atPath($root . '/runtime')->retiredAt();
-        [$code, $again] = $this->runScript($root, 'provision.php', [], self::CLAIM_CODE_UNSET);
-        self::assertSame(0, $code, $again);
-        self::assertSame($notice, RetiredClaimCodeNotice::atPath($root . '/runtime')->retiredAt());
-    }
-
     /** The variable at 0 wins over a switch config.json keeps, so a pending code goes. */
     public function testTheVariableTurnsOffASwitchConfigJsonKeeps(): void
     {
@@ -263,7 +237,6 @@ final class ProvisionScriptTest extends TestCase
         self::assertSame(0, $code, $later);
         self::assertFileExists($root . '/claim-code.txt');
         self::assertStringContainsString('Tabularr asks for claim code ABCD-EFGH-JKLM-NPQR when it is first opened.', $later);
-        self::assertSame('', RetiredClaimCodeNotice::atPath($root . '/runtime')->retiredAt());
     }
 
     /**
@@ -428,61 +401,35 @@ final class ProvisionScriptTest extends TestCase
     }
 
     /**
-     * An upgraded Desktop install that a device on the network could use without signing in
-     * moves to this computer once, records the move for its notice, and binds loopback.
+     * A new Desktop install answers this computer alone, from the settings template. A settings file
+     * without `server.listen` answers this computer alone too, and provisioning leaves it as it is
+     * rather than deciding the setting for an install from before 0.1.0-beta.
      */
-    public function testAnUpgradedDesktopInstallWithoutNetworkSignInMovesToThisComputerOnce(): void
+    public function testADesktopInstallAnswersThisComputerAndProvisioningNeverDecidesTheListenSetting(): void
     {
-        foreach ([
-            'sign-in off'           => ['security_authentication_method' => 'none', 'security_authentication_required' => 'enabled'],
-            'local addresses skip'  => ['security_authentication_method' => 'forms', 'security_authentication_required' => 'disabled_for_local_addresses'],
-        ] as $case => $settings) {
-            $root = $this->dataRoot($settings);
+        foreach (['new' => [null, 'this_computer'], 'without the setting' => [['security_authentication_method' => 'forms', 'security_authentication_required' => 'enabled'], null]] as $case => [$settings, $stored]) {
+            $root = $settings === null ? $this->createTemporaryDirectory('provision-desktop-fresh') : $this->dataRoot($settings);
 
             [$code, $output] = $this->runScript($root, 'provision.php', [], [InstallShape::ENV => 'desktop']);
             self::assertSame(0, $code, $output);
-            self::assertStringContainsString('other devices no longer reach Tabularr', $output, $case);
-            self::assertSame('this_computer', $this->globalConfig($root)['server.listen'] ?? null, $case);
-            $notice = $root . '/runtime/' . ListenScopeNotice::FILE_NAME;
-            self::assertFileExists($notice, $case);
-            $movedAt = (string) file_get_contents($notice);
-
-            [$code, $again] = $this->runScript($root, 'provision.php', [], [InstallShape::ENV => 'desktop']);
-            self::assertSame(0, $code, $again);
-            self::assertSame('The settings file already has its security keys.', trim($again), $case);
-            self::assertSame($movedAt, file_get_contents($notice), $case);
+            self::assertSame($stored, $this->globalConfig($root)['server.listen'] ?? null, $case);
+            self::assertStringNotContainsString('reach', $output, $case);
 
             [$code, $output] = $this->runScript($root, 'render-caddyfile.php', ['--write'], [InstallShape::ENV => 'desktop']);
             self::assertSame(0, $code, $output);
-            self::assertStringContainsString("\tbind 127.0.0.1 [::1]\n", (string) file_get_contents($root . '/runtime/Caddyfile'), $case);
+            self::assertStringContainsString("	bind 127.0.0.1 [::1]
+", (string) file_get_contents($root . '/runtime/Caddyfile'), $case);
         }
     }
 
-    /** An upgraded Desktop install whose every network visitor signs in keeps every interface. */
-    public function testAnUpgradedDesktopInstallWhoseNetworkSignsInKeepsTheNetwork(): void
+    /** A Desktop install that a person set to the network keeps every interface. */
+    public function testADesktopInstallSetToTheNetworkKeepsEveryInterface(): void
     {
-        $root = $this->dataRoot(['security_authentication_method' => 'forms', 'security_authentication_required' => 'enabled']);
-
-        [$code, $output] = $this->runScript($root, 'provision.php', [], [DesktopServer::MACOS_ENV => '1']);
-        self::assertSame(0, $code, $output);
-        self::assertSame('network', $this->globalConfig($root)['server.listen'] ?? null);
-        self::assertFileDoesNotExist($root . '/runtime/' . ListenScopeNotice::FILE_NAME);
+        $root = $this->dataRoot(['server.listen' => 'network', 'security_authentication_method' => 'forms', 'security_authentication_required' => 'enabled']);
 
         [$code, $output] = $this->runScript($root, 'render-caddyfile.php', ['--write'], [DesktopServer::MACOS_ENV => '1']);
         self::assertSame(0, $code, $output);
         self::assertStringNotContainsString('bind ', (string) file_get_contents($root . '/runtime/Caddyfile'));
-    }
-
-    /** A fresh Desktop install answers this computer only, with no notice of a move. */
-    public function testAFreshDesktopInstallAnswersThisComputerWithoutANotice(): void
-    {
-        $root = $this->createTemporaryDirectory('provision-desktop-fresh');
-
-        [$code, $output] = $this->runScript($root, 'provision.php', [], [InstallShape::ENV => 'desktop']);
-        self::assertSame(0, $code, $output);
-        self::assertSame('this_computer', $this->globalConfig($root)['server.listen'] ?? null);
-        self::assertFileDoesNotExist($root . '/runtime/' . ListenScopeNotice::FILE_NAME);
-        self::assertStringNotContainsString('no longer reach', $output);
     }
 
     /** A service, a package or a container is never decided and keeps every interface. */
