@@ -312,7 +312,11 @@ final readonly class AppNames
     /**
      * Every name the file holds, so a page may write one as a UI name.
      *
-     * A page's name is its navigation path, so its last part is listed too.
+     * A page's name is its navigation path, so its last part is listed too. The buttons and the
+     * menu items count as well, because `UiControls` reads a button that shows an icon alone by
+     * the attribute that names it, which the source reader of `UiNames` cannot see when PHP prints
+     * into the same tag, as it does for the task log button of Settings → Trash. A name the app
+     * fills in, such as `Update to {}`, is left to `filledNames()`, which matches it with a value.
      *
      * @return list<string>
      */
@@ -328,9 +332,11 @@ final readonly class AppNames
                 }
             }
         }
-        foreach ([self::OTHER_CONTROLS, self::BUILT_NAMES] as $list) {
+        foreach ([self::BUTTONS, self::MENU_ITEMS, self::EITHER_BUTTONS, self::OTHER_CONTROLS, self::BUILT_NAMES] as $list) {
             foreach (array_keys($this->names[$list] ?? []) as $name) {
-                $labels[] = (string) $name;
+                if (!str_contains((string) $name, UiControls::SLOT)) {
+                    $labels[] = (string) $name;
+                }
             }
         }
 
