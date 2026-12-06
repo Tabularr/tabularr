@@ -1200,6 +1200,25 @@ final class TaskJobLifecycleRepositoryTest extends TestCase
         self::assertTrue($job->accomplishedNothingBecauseFilesWereBusy());
     }
 
+
+    /**
+     * A run that cannot be created because the database's disk is full says that, so the person
+     * reading the failure learns to free some space. On the lab guest with a full disk the reason
+     * was "cannot rollback - no transaction is active", the answer to a rollback that ran after the
+     * failed write, which named nothing the person could act on.
+     */
+    public function testARunThatCannotBeCreatedOnAFullDiskSaysTheDiskIsFull(): void
+    {
+        $pages = (int) $this->db->querySingle('PRAGMA page_count');
+        $this->db->exec('PRAGMA max_page_count = ' . $pages);
+
+        $created = $this->repo->createJob(['result_snapshot' => TaskResultSnapshot::forProfile(TaskResultProfile::Mutation), 'task_key' => 'test-task', 'target_summary' => str_repeat('a long summary ', 4000)]);
+
+        self::assertTrue($created->isFailure());
+        self::assertStringContainsString('full', $created->getMessage());
+        self::assertStringNotContainsString('cannot rollback', $created->getMessage());
+    }
+
 }
 
 /** A connection that records the SQL of every prepare() that reaches it. */
@@ -1214,4 +1233,5 @@ final class RecordsPreparedSqliteConnection extends SqliteConnection
 
         return parent::prepare($query);
     }
+
 }
