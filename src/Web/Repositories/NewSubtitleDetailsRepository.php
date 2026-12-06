@@ -13,6 +13,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
+use App\Library\Release\ReleaseFactsParser;
 use App\Library\Rename\SidecarFiles;
 
 /**
@@ -94,11 +95,18 @@ class NewSubtitleDetailsRepository
 
     /**
      * Each video's file name, its length in milliseconds, and its frame rate, from its stored
-     * MediaInfo, and its size and modified time as the library holds them, by video id. A length
-     * or a frame rate that no scan has read is null.
+     * MediaInfo, its size and modified time as the library holds them, and what tells it apart
+     * from another video of the same movie, by video id. A length or a frame rate that no scan has
+     * read is null.
+     *
+     * The edition and the quality, such as Extended Cut and Bluray-1080p, are what Radarr or Sonarr
+     * holds for the file, else what Tabularr read from its name, in the order the rename templates
+     * read them. The resolution is the one the name gives, else the one MediaInfo measured of the
+     * first video track, as a quality name rates a picture of that size. Each is null when nothing
+     * holds it.
      *
      * @param list<int> $videoIds
-     * @return Result<array<int, array{fileName: string, lengthMs: int|null, fps: float|null, size: int|null, mtime: int|null}>>
+     * @return Result<array<int, array{fileName: string, lengthMs: int|null, fps: float|null, size: int|null, mtime: int|null, edition: string|null, quality: string|null, resolution: int|null}>>
      */
     public function videos(array $videoIds): Result
     {
@@ -107,12 +115,18 @@ class NewSubtitleDetailsRepository
             return Result::successWithArray([]);
         }
         $rows = $this->runner->fetchAll(
-            'SELECT mf.id, mf.filename, mf.file_size, mf.file_mtime, g.duration,
-                    (SELECT t.frame_rate FROM mediainfo_video_tracks t WHERE t.media_file_id = mf.id
-                      ORDER BY t.stream_order, t.id LIMIT 1) AS frame_rate
+            "SELECT mf.id, mf.filename, mf.file_size, mf.file_mtime, g.duration,
+                    vt.frame_rate, vt.width, vt.height, r.resolution AS release_resolution,
+                    coalesce((SELECT trim(mm.edition) FROM mediamanager_files mm WHERE mm.media_file_id = mf.id AND trim(coalesce(mm.edition, '')) <> '' ORDER BY mm.id LIMIT 1),
+                             nullif(trim(r.edition), '')) AS edition,
+                    coalesce((SELECT trim(mm.quality_name) FROM mediamanager_files mm WHERE mm.media_file_id = mf.id AND trim(coalesce(mm.quality_name, '')) <> '' ORDER BY mm.id LIMIT 1),
+                             nullif(trim(r.quality_name), '')) AS quality
                FROM media_files mf
                LEFT JOIN mediainfo_general_tracks g ON g.media_file_id = mf.id
-              WHERE mf.id IN (SELECT value FROM json_each(:ids))',
+               LEFT JOIN media_file_releases r ON r.media_file_id = mf.id
+               LEFT JOIN mediainfo_video_tracks vt ON vt.id = (SELECT t.id FROM mediainfo_video_tracks t WHERE t.media_file_id = mf.id
+                      ORDER BY t.stream_order, t.id LIMIT 1)
+              WHERE mf.id IN (SELECT value FROM json_each(:ids))",
             [':ids' => [$idList, SQLITE3_TEXT]],
             'Read the videos of New Subtitles rows',
             self::category(),
@@ -130,6 +144,10 @@ class NewSubtitleDetailsRepository
                 'fps' => $fps === null || $fps <= 0 ? null : $fps,
                 'size' => RowCast::nullableInt($row['file_size'] ?? null),
                 'mtime' => RowCast::nullableInt($row['file_mtime'] ?? null),
+                'edition' => RowCast::nullableString($row['edition'] ?? null),
+                'quality' => RowCast::nullableString($row['quality'] ?? null),
+                'resolution' => RowCast::nullableInt($row['release_resolution'] ?? null)
+                    ?? ReleaseFactsParser::pictureResolution(RowCast::nullableInt($row['width'] ?? null), RowCast::nullableInt($row['height'] ?? null)),
             ];
         }
 

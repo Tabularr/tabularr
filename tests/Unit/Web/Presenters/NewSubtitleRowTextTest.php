@@ -59,6 +59,37 @@ final class NewSubtitleRowTextTest extends TestCase
         self::assertSame('Timing changed', NewSubtitleRowText::reasonLabel(NewSubtitleReason::TimingChanged));
     }
 
+    /** @return iterable<string, array{?string, ?int, string}> */
+    public static function releases(): iterable
+    {
+        yield 'the quality Radarr holds' => ['Bluray-1080p', 720, 'Bluray-1080p'];
+        yield 'the resolution when no quality is held' => [null, 1080, '1080p'];
+        yield 'a blank quality counts as none' => ['  ', 2160, '2160p'];
+        yield 'nothing held' => [null, null, ''];
+    }
+
+    /** A movie's video is told apart by its quality, else by its resolution, so its cell is not empty while anything holds either. */
+    #[DataProvider('releases')]
+    public function testAVideosReleaseIsItsQualityElseItsResolution(?string $quality, ?int $resolution, string $release): void
+    {
+        self::assertSame($release, NewSubtitleRowText::release($quality, $resolution));
+    }
+
+    /** @return iterable<string, array{string, ?string, string}> */
+    public static function namesAfterVideos(): iterable
+    {
+        yield 'a name that starts with the video\'s name' => ['Copper Valley (2019) [Bluray-1080p].en.sdh.srt', 'Copper Valley (2019) [Bluray-1080p].mkv', '.en.sdh.srt'];
+        yield 'a name that does not' => ['Copper.Valley.2019.English.srt', 'Copper Valley (2019) [Bluray-1080p].mkv', 'Copper.Valley.2019.English.srt'];
+        yield 'no video known' => ['Copper Valley (2019).en.srt', null, 'Copper Valley (2019).en.srt'];
+    }
+
+    /** A subtitle file shows what its name says after its video's name, or its whole name when it does not start with it. */
+    #[DataProvider('namesAfterVideos')]
+    public function testAFileShowsTheEndOfItsNameAfterItsVideosName(string $fileName, ?string $videoFileName, string $shown): void
+    {
+        self::assertSame($shown, NewSubtitleRowText::nameAfterVideo($fileName, $videoFileName));
+    }
+
     private static function listing(string $kind, ?int $season): NewSubtitleListing
     {
         return new NewSubtitleListing(7, 16, null, 'Copper Valley - S02E03.en.srt', '/media/Copper Valley - S02E03.en.srt', NewSubtitleSource::Bazarr, NewSubtitleReason::New, '2026-11-28 10:00:00', null, 1, 'Copper Valley', 2019, $kind, $season, $season === null ? null : 3, language: 'EN');

@@ -97,11 +97,12 @@
 /* Every row and the heading strip take the same columns at the same width, and every card is as
    wide as the list, so the columns line up from group to group. The Source column is as wide as
    its longest label, Checked in Edit Subtitles with its icon, because the label stays on one
-   line. The Episode column is as wide as a code and a short title, and the Alerts column takes the
-   width it left and the larger share of the spare width, so two alerts fit on one line and the
-   rest wrap under them inside the column. */
+   line. The Video column is as wide as an episode's code and a short title, or a release such as
+   Bluray-1080p Remux, the Subtitle column as wide as a language and the end of a file's name, and
+   the Alerts column takes the width they left and the larger share of the spare width, so two
+   alerts fit on one line and the rest wrap under them inside the column. */
 .ns-list {
-    --ns-cols: 28px minmax(200px, 1fr) 100px 104px 80px 184px minmax(250px, 1.5fr) 270px;
+    --ns-cols: 28px minmax(140px, 0.8fr) minmax(180px, 1fr) 80px 184px minmax(250px, 1.5fr) 270px;
     --ns-gap: var(--space-8);
     --ns-inset: var(--space-10);
 
@@ -224,15 +225,13 @@
     color: var(--accent2-icon-selected);
 }
 
-.ns-row.is-checked .ns-subtitle,
-.ns-row.is-checked .ns-episode,
+.ns-row.is-checked .ns-video,
 .ns-row.is-checked .ns-lang {
     color: var(--text-muted);
     text-decoration: line-through;
 }
 
-.ns-row.is-checked .ns-name,
-.ns-row.is-checked .ns-episode-code {
+.ns-row.is-checked .ns-video-name {
     color: var(--text-muted);
 }
 
@@ -243,49 +242,28 @@
     height: var(--ns-line);
 }
 
+/* The Video and the Subtitle cells each hold a fact on the first line and a muted detail under
+   it, as the Task Dashboard's rows do, and cut a detail too long for the column with an ellipsis. */
+.ns-video,
 .ns-subtitle {
-    height: var(--ns-line);
-    min-width: 0;
-}
-
-/* The subtitle's title takes the Task Dashboard's task name. */
-.ns-name {
-    color: var(--text-emphasis);
-    font-size: var(--text-sm);
-    font-weight: 500;
-}
-
-.ns-name.is-none {
-    color: var(--text-muted);
-    font-weight: 400;
-}
-
-.ns-copy {
-    flex: none;
-    padding: 0 var(--space-1);
-    border: 0;
-    background: none;
-    color: var(--text-muted);
-    font-size: var(--text-caption);
-    cursor: pointer;
-}
-
-.ns-copy:hover {
-    color: var(--text);
-}
-
-.ns-episode {
     display: flex;
     flex-direction: column;
     min-width: 0;
 }
 
-.ns-episode-code {
+.ns-video-name {
+    overflow: hidden;
     color: var(--text-emphasis);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ns-video-name--episode {
     font-variant-numeric: tabular-nums;
 }
 
-.ns-episode-title {
+.ns-video-detail,
+.ns-subtitle-detail {
     overflow: hidden;
     color: var(--text-muted);
     font-size: var(--text-caption);
@@ -294,11 +272,57 @@
     white-space: nowrap;
 }
 
+/* A file's name and its copy button share the detail line, and the name gives way first. */
+.ns-subtitle-detail {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.ns-subtitle-text,
+.ns-lang-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The copy button keeps its place beside the file's name but is drawn only while the pointer is
+   over the name's line or the button's own place, or while the button has the keyboard's focus,
+   so its icon never stands beside the flags' icons in every row. The place stays the button, so
+   pointing at the blank spot finds it. A screen with no pointer that hovers draws it always. */
+.ns-copy {
+    flex: none;
+    padding: 0 var(--space-1);
+    border: 0;
+    background: none;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.12s;
+}
+
+.ns-subtitle-detail:hover .ns-copy,
+.ns-copy:focus-visible {
+    opacity: 1;
+}
+
+.ns-copy:hover {
+    color: var(--text);
+}
+
+@media (hover: none) {
+    .ns-copy {
+        opacity: 1;
+    }
+}
+
 .ns-lang {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: var(--space-3);
     height: var(--ns-line);
+    min-width: 0;
     color: var(--text);
 }
 
@@ -515,11 +539,11 @@
 /* Below 1440 pixels the full columns are wider than the list, and the card would cut the Checked
    button off at its right edge, so the columns narrow and where a subtitle came from takes the
    size of when, so its longest label still fits its column on one line. The buttons keep their
-   names, which a window of 1366 pixels has the room for, and the subtitle's column stays wide
-   enough for External Subtitle. */
+   names, which a window of 1366 pixels has the room for, and the Video column stays wide enough
+   for the longest release, Bluray-1080p Remux. */
 @media (width < 1440px) {
     .ns-list {
-        --ns-cols: 28px minmax(200px, 1fr) 76px 84px 76px 160px minmax(120px, 1.5fr) 270px;
+        --ns-cols: 28px minmax(136px, 0.8fr) minmax(160px, 1fr) 76px 160px minmax(120px, 1.5fr) 270px;
         --ns-gap: var(--space-6);
         --ns-inset: var(--space-8);
     }
@@ -538,7 +562,7 @@
     }
 
     .ns-list {
-        --ns-cols: 28px minmax(0, 1fr) 76px 84px 76px 160px minmax(120px, 1.5fr) 170px;
+        --ns-cols: 28px minmax(90px, 0.8fr) minmax(120px, 1fr) 76px 160px minmax(120px, 1.5fr) 170px;
     }
 
     .ns-btn-label {
@@ -552,8 +576,8 @@
 
 /* Narrow, 720 to 959 pixels, as the Task Dashboard reorganizes its rows: the column names go,
    and a row takes two lines. The first holds the box, the subtitle, its alerts, and the
-   buttons, which show their icons alone. The second holds the episode, the language, the
-   flags, and the source, in the order the columns had. */
+   buttons, which show their icons alone. The second holds the subtitle, the flags, and the
+   source, in the order the columns had. */
 @media (width < 960px) {
     .ns-head {
         flex-direction: column;
@@ -595,7 +619,7 @@
 
     .ns-row {
         grid-template-areas:
-            "check sub   alerts actions"
+            "check video alerts actions"
             "check facts facts  facts";
         grid-template-columns: 28px minmax(0, max-content) minmax(0, 1fr) auto;
         gap: var(--space-2) var(--space-6);
@@ -605,8 +629,8 @@
         grid-area: check;
     }
 
-    .ns-subtitle {
-        grid-area: sub;
+    .ns-video {
+        grid-area: video;
     }
 
     .ns-alerts {
@@ -638,22 +662,14 @@
         height: auto;
     }
 
-    .ns-episode,
+    .ns-subtitle,
     .ns-source {
         flex-direction: row;
         align-items: baseline;
         gap: var(--space-3);
     }
 
-    .ns-episode:empty {
-        display: none;
-    }
-
-    .ns-episode-code {
-        font-weight: 600;
-    }
-
-    .ns-episode-title,
+    .ns-subtitle-detail,
     .ns-when,
     .ns-download {
         font-size: inherit;

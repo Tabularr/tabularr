@@ -7,7 +7,6 @@ use App\Core\Utils\LanguageFlags;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
-use App\Web\Presenters\FileIcon;
 use App\Web\Presenters\FlagIcon;
 use App\Web\Presenters\NewSubtitlePageRow;
 use App\Web\Presenters\NewSubtitleRowText;
@@ -18,9 +17,16 @@ use App\Web\Presenters\ViewEscape;
 use App\Web\Services\AutomaticIcon;
 
 /**
- * One row of New Subtitles: its box, the subtitle as Edit Subtitles draws a track, its episode,
- * its language with its flag, its flags, where it came from and when, its alerts, and its
- * buttons.
+ * One row of New Subtitles: its box, its video, its subtitle, its flags, where it came from and
+ * when, its alerts, and its buttons.
+ *
+ * The group's heading names the title, so the Video cell says which of the group's videos the
+ * subtitle belongs to, as {@see NewSubtitlePageRow::videoLines()} says: an episode's number over
+ * its title, or a movie's edition and release. The Subtitle cell names the subtitle the way a
+ * player does, by its language with its flag. Under the language a file shows the end of its name
+ * after its video's name, such as .en.sdh.srt, with the button that copies its full path, and a
+ * track, whose number stands before its language, shows its own title, or nothing when it has none.
+ * A file and a track therefore read alike, whether or not Embedded Subtitles lists tracks.
  *
  * A waiting row has Review, Move to Trash for a file, and Checked, or Still Fits the Video
  * after its video changed from outside Tabularr. A waiting file a subtitle manager such as Bazarr
@@ -35,8 +41,8 @@ use App\Web\Services\AutomaticIcon;
  * draws in its place after Ignore in Edit Subtitles or in another tab, is crossed out as a
  * checked row is and wears the Ignored badge where a checked row wears Checked. Review opens Edit Subtitles on the subtitle,
  * checked and previewed, with the strip that says why it waits. Every cell starts at the row's
- * top, and below 960 pixels the episode, the language, the flags, and the source fold into a
- * second line, which `.ns-facts` wraps.
+ * top, and below 960 pixels the subtitle, the flags, and the source fold into a second line,
+ * which `.ns-facts` wraps.
  *
  * @param NewSubtitlePageRow $pageRow
  * @param DateFormatter|null $dateFormatter The per-request template global.
@@ -53,6 +59,7 @@ $waiting = $pageRow->status === NewSubtitlesView::Waiting;
 $justIgnored = $ignored && $pageRow->justMarked;
 $name = NewSubtitleRowText::file($row);
 $episode = NewSubtitleRowText::episode($row);
+[$videoName, $videoDetail] = $pageRow->videoLines();
 $stillInSync = $waiting && NewSubtitleRowText::offersStillInSync($row);
 $reviewUrl = $pageRow->reviewUrl();
 $trashUrl = $pageRow->trashUrl();
@@ -90,35 +97,34 @@ $whenHtml = match (true) {
     <span class="ns-cell-check">
         <?php if (!$ignored): ?>
             <label class="checkbox-hit-area"><input type="checkbox" class="ns-select" name="ids[]" value="<?= ViewEscape::escape($row->id) ?>" data-action-change="new-subtitles.select"
-                   aria-label="Select <?= ViewEscape::escape(($episode !== '' ? $episode . ', ' : '') . $name) ?>"<?= $waiting ? '' : ' disabled' ?>><span class="checkbox-hit-area__ring"></span></label>
+                   aria-label="Select <?= ViewEscape::escape(($videoName !== '' ? $videoName . ', ' : '') . $name) ?>"<?= $waiting ? '' : ' disabled' ?>><span class="checkbox-hit-area__ring"></span></label>
         <?php endif; ?>
     </span>
-    <span class="sm-nm ns-subtitle">
-        <?php if ($row->isTrack()): ?>
-            <span data-tooltip="A subtitle track inside the video"><?= Icon::SubtitleEmbedded->html('sm-origin sm-origin--embedded') ?><span class="sr-only">Track inside the video,</span></span>
-            <span class="sm-tn" data-tooltip="Track number"><span class="sr-only">track </span><?= ViewEscape::escape((string) $row->trackNumber) ?></span>
-            <?php if ($pageRow->trackTitle !== ''): ?>
-                <span class="sm-t ns-name"><?= ViewEscape::name($pageRow->trackTitle) ?></span>
-            <?php else: ?>
-                <span class="sm-t ns-name is-none">No title</span>
-            <?php endif; ?>
-        <?php else: ?>
-            <span class="sm-origin" data-tooltip="A subtitle file beside the video"><?= FileIcon::forFile($row->fileName) ?></span>
-            <span class="sm-tn sm-tn--file" data-tooltip="Subtitle file" aria-hidden="true"><?= Icon::SubtitleFile->html() ?></span>
-            <span class="sm-t ns-name">External Subtitle</span>
-            <button type="button" class="ns-copy" data-action="new-subtitles.copy-path" data-path="<?= ViewEscape::escape($row->filePath) ?>"
-                    data-tooltip="Copy the full path: <?= ViewEscape::escape($row->filePath) ?>" aria-label="Copy the full path of this subtitle file, <?= ViewEscape::escape($row->filePath) ?>">
-                <?= Icon::CopyOutline->html() ?>
-            </button>
-        <?php endif; ?>
-    </span>
+    <span class="ns-video"><?php if ($videoName !== ''): ?><span class="ns-video-name<?= $episode !== '' ? ' ns-video-name--episode' : '' ?>"><?= ViewEscape::name($videoName) ?></span><?php if ($videoDetail !== ''): ?><span class="ns-video-detail"><?= ViewEscape::name($videoDetail) ?></span><?php endif; ?><?php endif; ?></span>
     <span class="ns-facts">
-        <span class="ns-episode"><?php if ($episode !== ''): ?><span class="ns-episode-code"><?= ViewEscape::escape($episode) ?></span><?php if ($pageRow->episodeTitle !== ''): ?><span class="ns-episode-title"><?= ViewEscape::name($pageRow->episodeTitle) ?></span><?php endif; ?><?php endif; ?></span>
-        <span class="ns-lang">
-            <?php if ($pageRow->languageCode === ''): ?>
-                <span class="sm-muted">No language</span>
+        <span class="ns-subtitle">
+            <span class="ns-lang">
+                <?php if ($row->isTrack()): ?>
+                    <span class="sm-tn" data-tooltip="The number of this subtitle track inside the video"><span class="sr-only">Track </span><?= ViewEscape::escape((string) $row->trackNumber) ?><span class="sr-only">,</span></span>
+                <?php endif; ?>
+                <?php if ($pageRow->languageCode === ''): ?>
+                    <span class="sm-muted">No language</span>
+                <?php else: ?>
+                    <?= $flagSpec === null ? '' : (FlagIcon::renderFlagImg($flagSpec, $pageRow->languageName, nameBeside: true) ?? '') ?><span class="ns-lang-name"><?= ViewEscape::name($pageRow->languageName) ?></span>
+                <?php endif; ?>
+            </span>
+            <?php if ($row->isTrack()): ?>
+                <?php if ($pageRow->trackTitle !== ''): ?>
+                    <span class="ns-subtitle-detail"><span class="ns-subtitle-text" data-tooltip="<?= ViewEscape::escape($pageRow->trackTitle) ?>"><?= ViewEscape::name($pageRow->trackTitle) ?></span></span>
+                <?php endif; ?>
             <?php else: ?>
-                <?= $flagSpec === null ? '' : (FlagIcon::renderFlagImg($flagSpec, $pageRow->languageName, nameBeside: true) ?? '') ?><span><?= ViewEscape::name($pageRow->languageName) ?></span>
+                <span class="ns-subtitle-detail">
+                    <span class="ns-subtitle-text" data-tooltip="<?= ViewEscape::escape($row->fileName) ?>"><?= ViewEscape::name($pageRow->nameAfterVideo()) ?></span>
+                    <button type="button" class="ns-copy" data-action="new-subtitles.copy-path" data-path="<?= ViewEscape::escape($row->filePath) ?>"
+                            data-tooltip="Copy the full path: <?= ViewEscape::escape($row->filePath) ?>" aria-label="Copy the full path of this subtitle file, <?= ViewEscape::escape($row->filePath) ?>">
+                        <?= Icon::CopyOutline->html() ?>
+                    </button>
+                </span>
             <?php endif; ?>
         </span>
         <span class="sm-ty ns-flags">

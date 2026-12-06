@@ -37,6 +37,7 @@ use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
 use App\Web\Presenters\NewSubtitleAlerts;
 use App\Web\Presenters\NewSubtitlePageRow;
+use App\Web\Presenters\NewSubtitleRowText;
 use App\Web\Presenters\NewSubtitlesView;
 use App\Web\Repositories\NewSubtitleDetailsRepository;
 
@@ -72,7 +73,7 @@ use App\Web\Repositories\NewSubtitleDetailsRepository;
  * so until {@see self::readMissing()} compares it, and one whose comparison waits for a track to
  * be extracted names the extraction's topic, as a track's cues do.
  *
- * @phpstan-type Context array{rows: array<int, array{hash: string, videoId: int|null, path: string, stamp: string, contentKey: string}>, videos: array<int, array{fileName: string, lengthMs: int|null, fps: float|null, size: int|null, mtime: int|null}>, episodes: array<int, list<array{season: int|null, episode: int, name: string}>>, tracks: array<int, list<SubtitleSource>>, trackReadings: array<int, array<int, array{lengthMs: int|null, cues: int|null}>>}
+ * @phpstan-type Context array{rows: array<int, array{hash: string, videoId: int|null, path: string, stamp: string, contentKey: string}>, videos: array<int, array{fileName: string, lengthMs: int|null, fps: float|null, size: int|null, mtime: int|null, edition: string|null, quality: string|null, resolution: int|null}>, episodes: array<int, list<array{season: int|null, episode: int, name: string}>>, tracks: array<int, list<SubtitleSource>>, trackReadings: array<int, array<int, array{lengthMs: int|null, cues: int|null}>>}
  */
 readonly class NewSubtitleRows
 {
@@ -175,7 +176,7 @@ readonly class NewSubtitleRows
 
     private static function owingDownload(NewSubtitlePageRow $row, ?string $againAt): NewSubtitlePageRow
     {
-        return new NewSubtitlePageRow($row->listing, $row->status, $row->episodeTitle, $row->languageCode, $row->languageName, $row->forced, $row->default, $row->hearingImpaired, $row->trackTitle, $row->trackKey, $row->alerts, $row->ignoredAt, $row->justMarked, $row->videoId, $row->commentary, $row->factsWaitUrl, $row->factsWaitVideo, $row->download, true, $row->request, $row->asksManager, $row->refusal, $againAt);
+        return new NewSubtitlePageRow($row->listing, $row->status, $row->episodeTitle, $row->languageCode, $row->languageName, $row->forced, $row->default, $row->hearingImpaired, $row->trackTitle, $row->trackKey, $row->alerts, $row->ignoredAt, $row->justMarked, $row->videoId, $row->commentary, $row->factsWaitUrl, $row->factsWaitVideo, $row->download, true, $row->request, $row->asksManager, $row->refusal, $againAt, $row->videoFileName, $row->videoEdition, $row->videoRelease);
     }
 
     /**
@@ -446,6 +447,9 @@ readonly class NewSubtitleRows
             request: $managerRequest,
             asksManager: $asksManager,
             refusal: $refusal,
+            videoFileName: $video['fileName'] ?? '',
+            videoEdition: trim((string) ($video['edition'] ?? '')),
+            videoRelease: NewSubtitleRowText::release($video['quality'] ?? null, $video['resolution'] ?? null),
         );
     }
 

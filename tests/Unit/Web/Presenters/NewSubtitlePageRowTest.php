@@ -153,6 +153,22 @@ final class NewSubtitlePageRowTest extends TestCase
         self::assertFalse((new NewSubtitlePageRow($waiting->listing, $waiting->status, '', 'en', 'English', false, false, false, '', '', $waiting->alerts, downloadOwed: true))->downloadFailed());
     }
 
+    /**
+     * The Video cell says which of the group's videos the subtitle belongs to: an episode by its
+     * number over its title, and a movie by its edition over its release, or its release alone.
+     */
+    public function testTheVideoCellNamesTheEpisodeOrTheMoviesVideo(): void
+    {
+        $episode = self::row(16, null, 30);
+        self::assertSame(['S01E01', 'Pilot'], new NewSubtitlePageRow($episode->listing, NewSubtitlesView::Waiting, 'Pilot', 'en', 'English', false, false, false, '', '', $episode->alerts, videoEdition: 'Extended Cut', videoRelease: 'WEBDL-1080p')->videoLines());
+
+        $movie = new NewSubtitleListing(7, 16, null, 'Film (2020).en.srt', '/media/movies/Film (2020).en.srt', NewSubtitleSource::Scan, NewSubtitleReason::New, '2026-11-28 10:00:00', null, 1, 'Film', 2020, 'movie', null, null);
+        $row = static fn(string $edition, string $release): NewSubtitlePageRow => new NewSubtitlePageRow($movie, NewSubtitlesView::Waiting, '', 'en', 'English', false, false, false, '', '', $episode->alerts, videoEdition: $edition, videoRelease: $release);
+        self::assertSame(['Extended Cut', 'Bluray-1080p'], $row('Extended Cut', 'Bluray-1080p')->videoLines());
+        self::assertSame(['Bluray-1080p', ''], $row('', 'Bluray-1080p')->videoLines());
+        self::assertSame(['Bluray-1080p', ''], $row('', 'Bluray-1080p')->withJustMarked()->videoLines(), 'A row a mark answers with keeps its video.');
+    }
+
     private static function record(SubtitleDownloadAction $action, string $provider): SubtitleDownloadRecord
     {
         return new SubtitleDownloadRecord('hash', SubtitleDownloadOutcome::Found, $provider, $action === SubtitleDownloadAction::Uploaded ? 100.0 : 91.67, [], [], $action, 1, '2026-11-30 10:00:00', null, 2, 'bazarr');
