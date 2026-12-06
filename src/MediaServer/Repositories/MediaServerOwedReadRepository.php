@@ -256,11 +256,11 @@ class MediaServerOwedReadRepository
      * {@see self::ROWS_PER_TRANSACTION} rows to a transaction that takes runtime.db's write lock
      * alone, and returns how many rows changed in all.
      *
-     * A scan records a row for each changed file and media server, about 31,800 for 10,600
-     * changed files and three servers, and one commit for each row cost 1.55 s on this
-     * computer against 0.12 s in one transaction. A transaction of every row would hold
-     * runtime.db's lock for the whole write, which the task's own progress waits on, so the rows
-     * go in batches.
+     * A scan records a row for each changed file and media server it has not listed, and a lab
+     * scan of a large library's copy recorded 296,295 rows for one Emby in 24.7 s with a commit
+     * for each row, and in 1.9 s in batches, on a guest running the package. A transaction of
+     * every row would hold runtime.db's lock for the whole write, which the task's own progress
+     * waits on, so the rows go in batches.
      *
      * @template T
      * @param list<T> $rows
