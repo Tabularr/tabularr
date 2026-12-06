@@ -665,7 +665,7 @@ elsewhere leaves the table empty. Two things say so.
   and the work folders, and counts as a Flat view of all libraries does, through `countRows()` and
   the kept filter sets, so the next such count and that Flat view read the kept one. A page with
   rows asks nothing. The table carries the count as `data-all-library-matches`, and the overlay
-  says "No files found in this library.", or "in these libraries." when the menu names several,
+  says "No files found in this library.", because the Libraries menu chooses one library at a time,
   with "212 files in other libraries match these filters." under it in its smaller text, and the
   Show All Libraries and Clear All Filters buttons side by side on one row. Neither line names a
   library, because the filter chips under them name it and a name of any length would wrap. With
