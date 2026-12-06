@@ -232,13 +232,18 @@ class TitleFolderShortening
     /** The folder's plan once the media manager answered a request that moves it. */
     private function awaitMove(TitleFolderPlan $plan, MediaManagerFolderRenamer $renamer, MediaManagerFolderRename $rename, bool $askMediaServers): TitleFolderPlan
     {
+        $sameFolder = FileTransfer::isCaseOnlyRename($plan->titlePath, $plan->newTitlePath);
         if ($rename->state === MediaManagerFolderRenameState::Requested) {
             $done = $renamer->awaitTitleFolderMove($rename)->log($this->resultHandler, __METHOD__);
-            if (!$done->isSuccess()) {
+            // A media manager that took the request and could not be asked whether the move
+            // finished may have moved the folder all the same, so the disk decides, because a
+            // folder already at its new path is a title whose rows have to follow it. A change of
+            // letter case alone shows no difference on a file system that ignores case, so it
+            // is kept.
+            if (!$done->isSuccess() && ($sameFolder || !$this->remoteRenameWait->seenNow($plan->titlePath, $plan->newTitlePath))) {
                 return $plan->keptBecause($plan->manager . ' was asked to move it, and did not finish: ' . $done->getMessage());
             }
         }
-        $sameFolder = FileTransfer::isCaseOnlyRename($plan->titlePath, $plan->newTitlePath);
         $seen = $sameFolder ? is_dir(WindowsLongPath::forPhp($plan->newTitlePath)) : $this->remoteRenameWait->untilSeen($plan->titlePath, $plan->newTitlePath);
         if (!$seen) {
             return $plan->keptBecause($plan->manager . ' finished, and the folder is not at its new path');

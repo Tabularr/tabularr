@@ -117,7 +117,7 @@ final class ShortenTitleFolderTest extends TestCase
 
     /**
      * @param array<string, mixed> $options
-     * @param 'moves'|'refuses'|'elsewhere'|null $manager what the media manager does, or null when none holds the title
+     * @param 'moves'|'refuses'|'elsewhere'|'moves unconfirmed'|'unconfirmed'|null $manager what the media manager does, or null when none holds the title
      */
     private function runTask(BatchContext $batch, bool $dryRun, array $options, ?string $manager = 'moves'): void
     {
@@ -227,7 +227,12 @@ final class ShortenTitleFolderTest extends TestCase
         return new MediaServerFolderIds($libraries, $registry);
     }
 
-    /** A media manager that moves the folder on the disk, as Sonarr does, refuses the request, or holds the title at another folder. */
+    /**
+     * A media manager that moves the folder on the disk, as Sonarr does, refuses the request, or
+     * holds the title at another folder. `moves unconfirmed` moves it and then cannot be asked
+     * whether the move finished, and `unconfirmed` accepts the request, moves nothing, and cannot
+     * be asked either.
+     */
     private function renamer(string $does, bool $dryRun): MediaManagerFolderRenamer
     {
         $renamer = self::createStub(MediaManagerFolderRenamer::class);
@@ -240,13 +245,15 @@ final class ShortenTitleFolderTest extends TestCase
                 return Result::noOp('The media manager holds the title at another folder.');
             }
             $newPath = dirname($titlePath) . '/' . $name;
-            if (!$dryRun) {
+            if (!$dryRun && $does !== 'unconfirmed') {
                 rename($titlePath, $newPath);
             }
 
             return Result::successWithObject(new MediaManagerFolderRename($name, MediaManagerFolderRenameState::Requested, newTitlePath: $newPath, itemId: 5, managerId: 'tvdb-442839'));
         });
-        $renamer->method('awaitTitleFolderMove')->willReturn(Result::success());
+        $renamer->method('awaitTitleFolderMove')->willReturn(
+            in_array($does, ['moves unconfirmed', 'unconfirmed'], true) ? Result::commandFailure('Could not read the command queue of Main.') : Result::success(),
+        );
 
         return $renamer;
     }
@@ -483,6 +490,42 @@ final class ShortenTitleFolderTest extends TestCase
         self::assertTrue($batch->getOutcome($two)?->isFailed());
         self::assertStringContainsString('because Main did not move it: The media manager did not accept the title path update.', $this->text($batch, $two));
         self::assertSame(['keep ' . self::SHORTER . ' ', 'move ' . self::SHORTER, 'forget ' . self::SHORTER], $this->asked, 'the media manager is asked once');
+    }
+
+    /**
+     * A media manager that accepted the move and then could not be asked whether it finished may
+     * have moved the folder anyway, so the disk decides: a folder seen at its new path is moved,
+     * and the title, its files, and the run's closing sentence follow it.
+     */
+    public function testAMoveTheMediaManagerMadeWithoutConfirmingItIsFollowed(): void
+    {
+        [$one, $two, $batch] = $this->twoEpisodes();
+
+        $this->runTask($batch, false, ['shorten_title_folder' => true], manager: 'moves unconfirmed');
+
+        self::assertDirectoryDoesNotExist($this->root . '/' . self::FOLDER);
+        self::assertContains('library ' . self::FOLDER . ' > ' . self::SHORTER, $this->asked, 'the title and its files keep their rows at the new folder');
+        self::assertTrue($batch->getOutcome($one)?->changed, $this->text($batch, $one));
+        self::assertTrue($batch->getOutcome($two)?->changed, $this->text($batch, $two));
+        self::assertSame('The title folder "' . self::FOLDER . '" was renamed to "' . self::SHORTER . '" through Main, which let 2 files of this run fit.', $this->task?->closingNote());
+    }
+
+    /**
+     * A move the media manager accepted, did not make, and could not be asked about keeps the
+     * folder, and the reason ends with one period, not with the period of the media manager's
+     * message and another of the sentence around it.
+     */
+    public function testAMoveNeitherMadeNorConfirmedKeepsTheFolderAndEndsItsReasonOnce(): void
+    {
+        [, $two, $batch] = $this->twoEpisodes();
+
+        $this->runTask($batch, false, ['shorten_title_folder' => true], manager: 'unconfirmed');
+
+        self::assertDirectoryExists($this->root . '/' . self::FOLDER);
+        self::assertTrue($batch->getOutcome($two)?->isFailed());
+        self::assertStringContainsString('because Main was asked to move it, and did not finish: Could not read the command queue of Main.', $this->text($batch, $two));
+        self::assertStringNotContainsString('of Main..', $this->text($batch, $two));
+        self::assertStringNotContainsString('of Main..', $this->task?->closingNote() ?? '');
     }
 
     /**
