@@ -72,11 +72,13 @@ final class TaskWorkerWindowsProcessTreeTest extends TestCase
             if ($workerPid > 0) {
                 WindowsProcessTree::terminate($workerPid);
             }
-            // The worker and the cmd.exe that sends its output to worker.log hold that file open
-            // until each has exited, and Windows removes no file a process holds, so the temporary
-            // folder is removed only after both have.
+            // The worker writes its output to a .part file beside worker.log, which the cmd.exe that
+            // started it appends to worker.log and then deletes once the worker has ended. Windows
+            // removes no file a process holds, and a folder listed while that cmd.exe still runs
+            // would name a .part file it deletes, so the temporary folder is removed only after
+            // the .part file is gone and nothing holds worker.log.
             $deadline = microtime(true) + self::EXIT_WAIT_SECONDS;
-            while (!self::released($dir . '/worker.log') && microtime(true) < $deadline) {
+            while ((glob($dir . '/worker.log.*.part') !== [] || !self::released($dir . '/worker.log')) && microtime(true) < $deadline) {
                 usleep(50_000);
             }
         }
