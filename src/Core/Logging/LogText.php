@@ -132,6 +132,15 @@ final class LogText
         return implode('', array_map(static fn(string $part): string => $part === '/' || $part === '\\' ? $part : self::name($part), $parts));
     }
 
+    /**
+     * Whether a message names the path, written plainly or through {@see path()}, so code that
+     * asks which path a failure named still finds one whose names a message isolated.
+     */
+    public static function names(string $message, string $path): bool
+    {
+        return str_contains($message, $path) || str_contains($message, self::path($path));
+    }
+
     /** The text with every character a line may not hold written as its escape, such as `\r`. */
     public static function printable(string $text): string
     {
