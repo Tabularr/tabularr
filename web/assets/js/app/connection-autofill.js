@@ -26,6 +26,8 @@
 import {requestJson} from "app/json-request";
 import {extractErrorMessage, setParts} from "app/core";
 import {registerActions} from "app/actions";
+// The desktop window opens a page of another site in the person's web browser.
+import {isDesktopShell, openInBrowser} from "app/desktop-shell";
 
 /** The channel the sign-in return page posts on. */
 const RETURN_CHANNEL = "connection-sign-in";
@@ -105,6 +107,13 @@ let issuedGrants = [];
 /** The targets the granted key belongs to, so a changed address can say the key stays behind. */
 /** @type {string[]} */
 let grantedTargets = [];
+
+/**
+ * Whether the sign-in that waits opened its page in the person's web browser, from the desktop
+ * window. The return page then loads in that browser, which cannot tell this window, so the
+ * sign-in is finished when the person comes back to the window.
+ */
+let signInInBrowser = false;
 
 /** @type {BroadcastChannel|null} */
 let returnChannel = null;
@@ -344,6 +353,7 @@ function clearPasswordFields(all) {
  */
 function resetSignIn() {
     signInTicket++;
+    signInInBrowser = false;
     if (pendingSignIn !== "" || issuedGrants.length > 0) {
         void requestJson("/settings/connections/sign-in/cancel", {json: {sign_in: pendingSignIn, grants: issuedGrants}, keepalive: true});
     }
@@ -384,7 +394,8 @@ function resetSignIn() {
 /**
  * Starts the chosen service's sign-in. A sign-in on another site gets its window now, while
  * the click still lets the page open one, and the window is sent to the site once the server
- * answers.
+ * answers. The desktop window opens no window of its own for another site, so there the page
+ * opens in the person's web browser once the server answers, through the shell.
  */
 async function startSignIn() {
     const choice = autofillData().signIns[currentType];
@@ -396,7 +407,8 @@ async function startSignIn() {
     resetSignIn();
     preferredServer = preferred;
     const ticket = signInTicket;
-    const popup = choice.returns_here ? window.open("", RETURN_CHANNEL, "popup,width=560,height=720") : null;
+    const inBrowser = choice.returns_here && isDesktopShell();
+    const popup = choice.returns_here && !inBrowser ? window.open("", RETURN_CHANNEL, "popup,width=560,height=720") : null;
     const start = /** @type {HTMLButtonElement|null} */ (byId("connection-sign-in-start"));
     if (start) {
         start.disabled = true;
@@ -426,6 +438,15 @@ async function startSignIn() {
         proceed.hidden = false;
     }
     const approveUrl = String(data.approve_url || "");
+    if (inBrowser) {
+        await openSignInPage(approveUrl);
+        if (ticket !== signInTicket) {
+            return;
+        }
+        signInInBrowser = true;
+        setLine("connection-sign-in-status", "The " + hooks.serviceLabel(currentType) + " sign-in page opened in your web browser. Sign in there, then come back to this window, where the sign-in finishes. If it does not, select Continue.");
+        return;
+    }
     if (choice.returns_here) {
         if (popup) {
             popup.location.href = approveUrl;
@@ -445,6 +466,33 @@ async function startSignIn() {
         code.hidden = false;
     }
     setLine("connection-sign-in-status", "");
+}
+
+/**
+ * Opens a sign-in page of another site in the person's web browser, from the desktop window.
+ * A desktop window older than the shell's command opens it as a link instead, which the window
+ * on Windows sends to the browser too.
+ *
+ * @param {string} url
+ * @returns {Promise<void>}
+ */
+async function openSignInPage(url) {
+    try {
+        await openInBrowser(url);
+    } catch {
+        window.open(url, "_blank", "noopener");
+    }
+}
+
+/**
+ * Finishes a sign-in whose page opened in the person's web browser, when the person comes back
+ * to the desktop window. A sign-in Plex has not confirmed yet says so and waits for the next
+ * return or for Continue.
+ */
+function finishOnReturn() {
+    if (signInInBrowser && pendingSignIn !== "") {
+        void finishSignIn();
+    }
 }
 
 /**
@@ -540,6 +588,7 @@ async function finishSignIn() {
     }
 
     pendingSignIn = "";
+    signInInBrowser = false;
     if (proceed) {
         proceed.hidden = true;
     }
@@ -752,6 +801,8 @@ export function initConnectionAutofill(dialogHooks) {
         });
     });
     window.addEventListener("pagehide", resetSignIn);
+    window.removeEventListener("focus", finishOnReturn);
+    window.addEventListener("focus", finishOnReturn);
     if (typeof BroadcastChannel === "function") {
         returnChannel = new BroadcastChannel(RETURN_CHANNEL);
         returnChannel.addEventListener("message", event => {

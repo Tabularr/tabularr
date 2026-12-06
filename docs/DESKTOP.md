@@ -590,6 +590,14 @@ lockfile resolves and to the Tauri minor the window uses.
   such a link goes to the browser.
 - The window hands the OS opener only `http`, `https`, and `mailto` links. A link with any
   other scheme, such as `ms-settings:` or a scheme another program registered, opens nothing.
+- A sign-in on another site that comes back to Tabularr, such as Sign In with Plex in the
+  connection dialog, opens its page in the default browser through the `open_in_browser`
+  command, because the page learns the address from the Server after the click, and the macOS
+  and Linux webviews open no window a page asks for then. The command takes only an `http` or
+  `https` page of another site. The return page then loads in that browser, which cannot tell
+  the window, so the dialog finishes the sign-in when the person comes back to the window, and
+  its Continue button stays for a sign-in the account has not approved yet. A window older than
+  the command opens the page with `window.open()`, which `on_new_window` sends to the browser.
 - `session_end.rs` chains a procedure onto every window and keeps one previous procedure per
   window handle, dropping each on `WM_NCDESTROY`. A single stored procedure would forward one
   window's messages to another window's handler.

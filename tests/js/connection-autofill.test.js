@@ -29,6 +29,16 @@ vi.mock('app/json-request', () => ({
     }),
 }));
 
+/** Whether the page runs in the desktop window, and what the shell's browser opener does. */
+let inShell = false;
+/** @type {import('vitest').Mock} */
+let openInBrowser = vi.fn(() => Promise.resolve());
+
+vi.mock('app/desktop-shell', () => ({
+    isDesktopShell: () => inShell,
+    openInBrowser: (url) => openInBrowser(url),
+}));
+
 const DATA = {
     keyLocations: {
         sonarr: {steps: 'Settings → General → Security → API Key', page: '/settings/general', on_service: true},
@@ -88,6 +98,8 @@ beforeEach(async () => {
     requests = [];
     keptAlive = [];
     answers = [];
+    inShell = false;
+    openInBrowser = vi.fn(() => Promise.resolve());
     render();
     hooks = {
         chooseService: vi.fn(() => true),
@@ -527,6 +539,76 @@ describe('Sign In with Plex', () => {
         registeredActions.get('connections.sign-in-finish')();
         await flush();
         expect(el('connection-api-key-grant').value).toBe('g-cabin');
+    });
+
+    /**
+     * The desktop window opens no window of its own for a page of another site, so a blank
+     * window opened on the click comes back as null there. The window asks the shell to open
+     * the sign-in page in the person's web browser once the server answers, says where it opened,
+     * and finishes the sign-in when the person comes back to the window.
+     */
+    it('opens the sign-in page in the web browser in the desktop window, and finishes on the way back', async () => {
+        inShell = true;
+        vi.stubGlobal('open', vi.fn(() => null));
+        module.applyAutofillType('plex');
+
+        answers.push({ok: true, sign_in: 'si-5', code: '', approve_url: 'https://app.plex.tv/auth#?code=d', returns_here: true});
+        registeredActions.get('connections.sign-in-start')();
+        await flush();
+
+        expect(window.open).not.toHaveBeenCalled();
+        expect(openInBrowser).toHaveBeenCalledWith('https://app.plex.tv/auth#?code=d');
+        expect(el('connection-sign-in-status').textContent).toBe('The Plex sign-in page opened in your web browser. Sign in there, then come back to this window, where the sign-in finishes. If it does not, select Continue.');
+        expect(el('connection-sign-in-continue').hidden).toBe(false);
+
+        answers.push({ok: true, pending: true, message: 'Plex has not confirmed the sign-in yet. Finish signing in on the Plex page, then select Continue.'});
+        window.dispatchEvent(new Event('focus'));
+        await flush();
+        expect(requests[1]).toEqual({url: '/settings/connections/sign-in/finish', body: {sign_in: 'si-5'}});
+        expect(el('connection-sign-in-continue').hidden).toBe(false);
+
+        answers.push({ok: true, pending: false, servers: [
+            {name: 'Home', owned: true, grant: 'g-home', addresses: [{address: '192.168.1.10', port: 32400, ssl: false, local: true}]},
+        ]});
+        window.dispatchEvent(new Event('focus'));
+        await flush();
+
+        expect(requests[2]).toEqual({url: '/settings/connections/sign-in/finish', body: {sign_in: 'si-5'}});
+        expect(el('connection-api-key-grant').value).toBe('g-home');
+        expect(el('connection-sign-in-continue').hidden).toBe(true);
+
+        window.dispatchEvent(new Event('focus'));
+        await flush();
+        expect(requests).toHaveLength(3);
+    });
+
+    it('opens the sign-in page through a link when the desktop window is older than its command', async () => {
+        inShell = true;
+        openInBrowser = vi.fn(() => Promise.reject(new Error('Command open_in_browser not found')));
+        vi.stubGlobal('open', vi.fn(() => null));
+        module.applyAutofillType('plex');
+
+        answers.push({ok: true, sign_in: 'si-6', code: '', approve_url: 'https://app.plex.tv/auth#?code=e', returns_here: true});
+        registeredActions.get('connections.sign-in-start')();
+        await flush();
+        await flush();
+
+        expect(window.open).toHaveBeenCalledWith('https://app.plex.tv/auth#?code=e', '_blank', 'noopener');
+        expect(el('connection-sign-in-status').textContent).toMatch(/^The Plex sign-in page opened in your web browser\./);
+    });
+
+    it('asks nothing on the way back to a browser tab, where the return page says when to finish', async () => {
+        vi.stubGlobal('open', vi.fn(() => ({location: {href: ''}, close: vi.fn()})));
+        module.applyAutofillType('plex');
+        answers.push({ok: true, sign_in: 'si-7', code: '', approve_url: 'https://app.plex.tv/auth#?code=f', returns_here: true});
+        registeredActions.get('connections.sign-in-start')();
+        await flush();
+
+        window.dispatchEvent(new Event('focus'));
+        await flush();
+
+        expect(openInBrowser).not.toHaveBeenCalled();
+        expect(requests).toHaveLength(1);
     });
 
     it('closes the window and says why when the sign-in cannot start', async () => {
