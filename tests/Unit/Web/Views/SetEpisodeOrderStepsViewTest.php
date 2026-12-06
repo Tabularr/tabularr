@@ -134,7 +134,7 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
         $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/set-episode-order.css');
         preg_match('~\.so-series__episodes\s*\{\s*width:\s*([\d.]+)rem;~', $css, $result);
         self::assertNotEmpty($result, 'The Result column has a width of its own in rem.');
-        $resultPixels = (float) $result[1] * 16;
+        $resultPixels = (float) ($result[1] ?? 0) * 16;
         self::assertGreaterThanOrEqual(254.0, $resultPixels);
 
         preg_match('~\.so-series__check\s*\{\s*width:\s*([\d.]+)rem;~', $css, $check);

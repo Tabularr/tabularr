@@ -67,6 +67,7 @@ use App\Web\Controllers\UploadController;
 use App\Web\Controllers\VersionTagSettingsController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
+use App\Web\Http\SessionStartFailure;
 use App\Web\Presenters\StatusCallout;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Routing\Router;
@@ -82,7 +83,6 @@ use App\Web\Services\DatabaseRecoveryGate;
 use App\Web\Services\HealthResponse;
 use App\Web\Services\RestoreOfferGate;
 use App\Web\Services\WebRuntimeBootstrapper;
-use App\Web\Http\SessionStartFailure;
 use App\Web\Templating\ViewRenderer;
 use DI\Container;
 

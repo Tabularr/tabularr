@@ -534,7 +534,7 @@ request and no walk.
   asked in another order on each page, because its database keeps only the first items of the sort
   that a page reaches. Thousands of tracks can share one sort name, but items that share a sort
   name, a name, and the date they were added are as good as never more than a page holds, and
-  Emby's items share no key, because no two share an id. On a lab clone of Jellyfin on
+  no two Emby items share a key, because no two share an ID. On a lab clone of Jellyfin on
   2026-12-06, a music library of 7,000 tracks of one sort name was read in full this way, where a
   walk that checked by sort name alone stopped at the 8 MB bound below and left it partial. A
   music library in which many tracks share a sort name therefore put another track at the page
