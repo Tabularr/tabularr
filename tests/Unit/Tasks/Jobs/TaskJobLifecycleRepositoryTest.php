@@ -1207,8 +1207,11 @@ final class TaskJobLifecycleRepositoryTest extends TestCase
      * was "cannot rollback - no transaction is active", the answer to a rollback that ran after the
      * failed write, which named nothing the person could act on.
      */
-    public function testARunThatCannotBeCreatedOnAFullDiskSaysTheDiskIsFull(): void
+    #[\PHPUnit\Framework\Attributes\TestWith([true])]
+    #[\PHPUnit\Framework\Attributes\TestWith([false])]
+    public function testARunThatCannotBeCreatedOnAFullDiskSaysTheDiskIsFull(bool $exceptions): void
     {
+        $this->db->enableExceptions($exceptions);
         $pages = (int) $this->db->querySingle('PRAGMA page_count');
         $this->db->exec('PRAGMA max_page_count = ' . $pages);
 
