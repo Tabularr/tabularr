@@ -965,8 +965,9 @@ All notable changes to this project are documented here. The format follows
   missing and shows the folder listing as SELinux prints it. Home Assistant's restart names the
   choice in the window that opens. The uptime monitor guide gives the address a monitor uses under
   rootless Podman 4. The Homebrew guide says when Homebrew asks nothing, which versions record and
-  check the trust in a formula, and that uninstalling forgets it, and Docker Desktop on a Mac names
-  the versions it was followed with.
+  check the trust in a formula, and that uninstalling forgets it. Both Docker Desktop guides name
+  the versions they were followed with, and say in one sentence that the first start asks you to
+  accept Docker's Subscription Service Agreement and which companies pay for Docker Desktop.
 
 - **Docs — Links to the triggers guide and the episode numbers guide use the pages' current
   titles,** and a button the app fills in with a value, such as *Update to* and a version on

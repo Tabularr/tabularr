@@ -5,7 +5,7 @@ order: 9
 parent: install-on-windows
 facts:
   Needs: Docker Desktop with WSL 2
-  Tested on: Windows 11 with Docker Desktop 4.98
+  Tested on: Windows 11 with Docker Desktop 4.101
   Runs: While you are signed in to Windows
 covers:
   - deploy/docker/compose.yaml
@@ -22,7 +22,7 @@ An image is a sealed copy of a program with everything it needs, which is downlo
 
 <!-- /fold -->
 
-The steps are for Windows 11 25H2 with Docker Desktop 4.98 in a per-user install, with WSL 3.0, Docker Engine 29.9, and Compose 5.6. The [Windows installer](windows-installer.md) is simpler, and it is the way to run Tabularr while nobody is signed in to Windows.
+The steps are for Windows 11 25H2 with Docker Desktop 4.101 in a per-user install, with WSL 3.0, Docker Engine 29.10, and Compose 5.8. The [Windows installer](windows-installer.md) is simpler, and it is the way to run Tabularr while nobody is signed in to Windows.
 
 ## Before you start
 
@@ -242,7 +242,7 @@ Windows blocks Docker Desktop's backend as soon as the Windows Security window a
 
 ## Keep it running
 
-Docker Desktop runs only while you are signed in to Windows, and Tabularr runs only while Docker Desktop does. Signing out stops both within seconds. In Docker Desktop, open *Settings → General*, turn on Start Docker Desktop when you sign in to your computer, and choose Apply. `restart: unless-stopped` then starts Tabularr again each time Docker Desktop starts, which takes up to about 2 minutes after you sign in.
+Docker Desktop runs only while you are signed in to Windows, and Tabularr runs only while Docker Desktop does. Signing out stops both within seconds. In Docker Desktop, open Settings, turn on Start Docker Desktop when you sign in to your computer under General, and choose Apply. `restart: unless-stopped` then starts Tabularr again each time Docker Desktop starts, which takes up to about 2 minutes after you sign in.
 
 To stop Tabularr and start it again:
 
