@@ -143,7 +143,9 @@ final class V306AudioLanguagesKeepDefault implements MigrationStep
             if ($error !== null || !is_array($decoded) || ($decoded !== [] && array_is_list($decoded))) {
                 continue;
             }
-            $encoded = Json::encodeStored(self::options(self::TASK_KEY, $decoded));
+            $next = self::options(self::TASK_KEY, $decoded);
+            // A row the step leaves as it was keeps its own bytes, as a person may have written them by hand.
+            $encoded = $next === $decoded ? null : Json::encodeStored($next);
             if ($encoded === null || $encoded === $stored) {
                 continue;
             }
