@@ -10,6 +10,7 @@ use App\Backup\BackupRunLock;
 use App\Backup\BackupEnd;
 use App\Backup\BackupService;
 use App\Backup\BackupStatus;
+use App\Backup\BackupStep;
 use App\Backup\BackupStaging;
 use App\Backup\ConfigRestoreSection;
 use App\Backup\ConnectionServingSave;
@@ -1770,6 +1771,35 @@ final class BackupServiceTest extends TestCase
         self::assertFileDoesNotExist(substr($path, 0, -strlen('.gz')));
         // Reported size is the archive's, which is what the history table shows.
         self::assertSame((int) filesize($path), Cast::toInt($value['backup_size_bytes'] ?? 0));
+    }
+
+    /**
+     * A backup that reports its progress copies the database file in a child, so the run can read
+     * the copy's size while it grows, then checks the copy and compresses it, and says so for each.
+     */
+    public function testABackupThatReportsItsProgressCopiesInAChildAndNamesEachStep(): void
+    {
+        $live = $this->liveDir . '/tabularr.db';
+        $file = new SqliteConnection($live);
+        self::makeItLookLikeOurDatabase($file);
+        $file->exec('CREATE TABLE marker (v TEXT)');
+        $file->exec("INSERT INTO marker VALUES ('from the database file')");
+        $file->close();
+        $service = $this->createServiceWithSettings(['backups.compress' => '1'], $this->backupDir, $live);
+        $steps = [];
+
+        $result = $service->createBackup('progress', 0, static function (BackupStep $step, int $done, int $total) use (&$steps): void {
+            $steps[] = $step->value;
+        });
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(['copy', 'check', 'compress'], array_values(array_unique($steps)));
+        $path = Cast::toString($result->getValue()['backup_path'] ?? '');
+        $plain = $this->liveDir . '/inflated.db';
+        self::assertTrue(\App\Core\Utils\GzipFile::decompress($path, $plain));
+        $copy = new SqliteConnection($plain);
+        self::assertSame('from the database file', $copy->querySingle('SELECT v FROM marker'));
+        $copy->close();
     }
 
     /** The repository answers a stored off as false, which a string cast turns into an empty string. */

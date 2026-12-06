@@ -85,6 +85,7 @@ class BackupService
         private readonly StoppedBackups        $stoppedBackups,
         private readonly PrivateDataFile       $privateFiles = new PrivateDataFile(),
         private readonly BackupRoom            $room = new BackupRoom(),
+        private readonly BackupCopy            $copier = new BackupCopy(),
     ) {}
 
     public function getBackupDir(): string
@@ -643,10 +644,14 @@ class BackupService
     /**
      * @param int $jobId The job that runs the backup, or 0 for none. Its row keeps it, so a backup
      *                   that stops says whether a person stopped that job. {@see BackupEnd}
+     * @param (\Closure(BackupStep, int, int): void)|null $onProgress Called as the backup copies the
+     *        database, checks the copy, and compresses it, with the step, the bytes done, and the
+     *        bytes the step has. With it the copy runs in a child process, {@see BackupCopy}, so its
+     *        progress can be read while it runs.
      */
-    public function createBackup(?string $name = null, int $jobId = 0): Result
+    public function createBackup(?string $name = null, int $jobId = 0, ?\Closure $onProgress = null): Result
     {
-        return $this->createBackupInternal($name, 0, $jobId);
+        return $this->createBackupInternal($name, 0, $jobId, $onProgress);
     }
 
     /**
@@ -657,7 +662,8 @@ class BackupService
      *
      * @return Result<array<mixed>>
      */
-    private function createBackupInternal(?string $name, int $protectedBackupId, int $jobId = 0): Result
+    /** @param (\Closure(BackupStep, int, int): void)|null $onProgress */
+    private function createBackupInternal(?string $name, int $protectedBackupId, int $jobId = 0, ?\Closure $onProgress = null): Result
     {
         $this->logger->debug('createBackup: name=' . ($name ?? 'auto'), LogCategory::forClass(self::class));
         $db = $this->mainDatabase->getDb();
@@ -709,15 +715,16 @@ class BackupService
 
         // The run holds the backup lock from its row's insert to its last update, so a list or
         // a start in another process reads a `creating` row it finds as a run in flight.
-        return $this->runLock->whileRunning(fn(): Result => $this->writeBackup($db, $name, $backupDir, $workingFolder, $protectedBackupId, $jobId));
+        return $this->runLock->whileRunning(fn(): Result => $this->writeBackup($db, $name, $backupDir, $workingFolder, $protectedBackupId, $jobId, $onProgress));
     }
 
     /**
      * Writes the row, the copy, and the final update of one backup, under the backup lock.
      *
+     * @param (\Closure(BackupStep, int, int): void)|null $onProgress
      * @return Result<array<mixed>>
      */
-    private function writeBackup(SqliteConnection $db, ?string $name, string $backupDir, string $workingFolder, int $protectedBackupId, int $jobId): Result
+    private function writeBackup(SqliteConnection $db, ?string $name, string $backupDir, string $workingFolder, int $protectedBackupId, int $jobId, ?\Closure $onProgress): Result
     {
         // Every backup filename carries the app version, in the Sonarr style of
         // `backup_v0.1.0-beta_20260726_153000.db`, so a stray .db file on disk identifies
@@ -829,10 +836,24 @@ class BackupService
         $vacuum->bindValue(':target', $working, SQLITE3_TEXT);
         // VACUUM INTO fills an empty file it finds, so the copy is never readable by anyone else.
         $this->privateFiles->createEmpty($working);
-        $copied = $vacuum->execute();
-        $vacuum->close();
-        if ($copied === false) {
-            $failure = Result::databaseFailure('Failed to create database backup: ' . $db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+        // A run that reports its progress copies in a child, whose copy it can measure while
+        // VACUUM INTO writes it. Without a caller that asks, or with a child that cannot start,
+        // the copy runs here.
+        $livePath = $this->mainDatabase->getDatabasePath();
+        $child = $onProgress !== null && $livePath !== '' && is_file($livePath)
+            ? $this->copier->copy($livePath, $working, static fn(int $done, int $total) => $onProgress(BackupStep::Copy, $done, $total))
+            : null;
+        if ($child !== null) {
+            $vacuum->close();
+            $copied = $child->isSuccess();
+            $copyFailure = $child->getMessage();
+        } else {
+            $copied = $vacuum->execute() !== false;
+            $vacuum->close();
+            $copyFailure = 'Failed to create database backup: ' . $db->lastErrorMsg();
+        }
+        if (!$copied) {
+            $failure = Result::databaseFailure($copyFailure)->withCategory(LogCategory::forClass(self::class));
             BackupWorkingFolder::removeRun($run);
             $this->cleanupFailedBackup($db, $backupId, BackupEnd::saysDiskFull($failure->getMessage()) ? BackupEnd::DISK_FULL : BackupEnd::COPY_FAILED);
             return $failure;
@@ -845,6 +866,10 @@ class BackupService
         // such as on a file another process holds, finds nothing, so the copy is kept unchecked
         // and nothing is pruned after it. The pre-restore safety copy is kept even when damaged,
         // because it is the only copy of what the restore replaces.
+        if ($onProgress !== null) {
+            $size = (int) (@filesize($working) ?: 0);
+            $onProgress(BackupStep::Check, 0, $size);
+        }
         $found = $this->integrityCheck->findDamageInFile($working)->log($this->resultHandler, __METHOD__);
         $prune = true;
         if ($found->isFailure()) {
@@ -871,7 +896,7 @@ class BackupService
             $prune = false;
         }
 
-        $kept = $this->compressBackupFile($working);
+        $kept = $this->compressBackupFile($working, $onProgress);
         $placed = $this->placeUnderFreeName($kept, $backupDir, $safeName, $db, $backupId);
         BackupWorkingFolder::removeRun($run);
         if ($placed->isFailure()) {
@@ -1049,10 +1074,23 @@ class BackupService
         BackupWorkingFolder::removeIfEmpty($workingFolder);
     }
 
-    /** Gzips a freshly written backup when `backups.compress` is on, and returns where it now lives. */
-    private function compressBackupFile(string $backupPath): string
+    /**
+     * Gzips a freshly written backup when `backups.compress` is on, and returns where it now lives.
+     *
+     * @param (\Closure(BackupStep, int, int): void)|null $onProgress
+     */
+    private function compressBackupFile(string $backupPath, ?\Closure $onProgress = null): string
     {
-        return $this->readBoolSetting('backups.compress') ? BackupArchive::compress($backupPath, $this->logger) : $backupPath;
+        if (!$this->readBoolSetting('backups.compress')) {
+            return $backupPath;
+        }
+        $size = (int) (@filesize($backupPath) ?: 0);
+
+        return BackupArchive::compress(
+            $backupPath,
+            $this->logger,
+            $onProgress !== null ? static fn(int $read) => $onProgress(BackupStep::Compress, $read, $size) : null,
+        );
     }
 
     /**

@@ -358,6 +358,7 @@ function followBackupHistory(payload) {
     if (!list || backupKey === "" || !payload || String(payload.task_key || "") !== backupKey) {
         return;
     }
+    showBackupProgress(list, payload);
     if (activeAction && matchesActiveAction(payload)) {
         return;
     }
@@ -381,6 +382,27 @@ function followBackupHistory(payload) {
 function ownMessage(payload, status) {
     const message = String(payload.message || "").trim();
     return message === "Job " + status + "." ? "" : message;
+}
+
+/**
+ * Writes how far a running backup is on its Creating row, as "Creating, 45%", with the step it is
+ * on, such as the copy's size so far, as the badge's tooltip. The run reports its copy, its check,
+ * and its compression, which take minutes on a large library.
+ *
+ * @param {HTMLElement} list
+ * @param {any} payload
+ */
+function showBackupProgress(list, payload) {
+    const badge = /** @type {HTMLElement | null} */ (list.querySelector("[data-backup-creating] [data-backup-status]"));
+    const percent = Number(payload.percent);
+    if (!badge || String(payload.status || "").toLowerCase() !== "running" || !Number.isFinite(percent) || percent <= 0) {
+        return;
+    }
+    badge.textContent = "Creating, " + formatCount(Math.min(99, Math.round(percent))) + "%";
+    const message = String(payload.message || "").trim();
+    if (message !== "") {
+        badge.dataset.tooltip = message;
+    }
 }
 
 /** @param {any} payload */

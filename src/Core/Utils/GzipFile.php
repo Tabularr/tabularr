@@ -43,8 +43,10 @@ final class GzipFile
      * @param int $level zlib compression level 0-9; see
      *                   {@see SettingsRegistry::ARCHIVE_COMPRESSION_LEVEL}.
      * @param HostPlatform|null $platform the platform whose file modes apply, which a test sets
+     * @param (\Closure(int): void)|null $onRead called with the bytes read so far after each piece,
+     *        so a long compression can say how far it is
      */
-    public static function compress(string $source, string $target, int $level, ?HostPlatform $platform = null): bool
+    public static function compress(string $source, string $target, int $level, ?HostPlatform $platform = null, ?\Closure $onRead = null): bool
     {
         if (!is_file($source) || !function_exists('gzopen') || file_exists($target)) {
             return false;
@@ -61,7 +63,7 @@ final class GzipFile
         }
         self::takeSourceMode($source, $target, $platform ?? HostPlatform::current());
 
-        $copied = self::pump($in, $out);
+        $copied = self::pump($in, $out, $onRead);
         fclose($in);
         // gzclose flushes the deflate buffer, so its failure is real data loss.
         $closed = gzclose($out);
@@ -242,9 +244,11 @@ final class GzipFile
      *
      * @param resource $in
      * @param resource $out
+     * @param (\Closure(int): void)|null $onRead
      */
-    private static function pump($in, $out): bool
+    private static function pump($in, $out, ?\Closure $onRead = null): bool
     {
+        $read = 0;
         while (!feof($in)) {
             $chunk = @fread($in, SettingsRegistry::ARCHIVE_CHUNK_BYTES);
             if ($chunk === false) {
@@ -257,6 +261,10 @@ final class GzipFile
             }
             if (@gzwrite($out, $chunk) !== strlen($chunk)) {
                 return false;
+            }
+            $read += strlen($chunk);
+            if ($onRead !== null) {
+                $onRead($read);
             }
         }
 

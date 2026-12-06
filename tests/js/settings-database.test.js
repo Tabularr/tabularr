@@ -650,6 +650,20 @@ describe('Backup History follows a backup it did not start', () => {
         }));
     }
 
+    it('shows how far the backup is on its Creating row', () => {
+        mod.initDatabasePage();
+        document.getElementById('backup-list-table').insertAdjacentHTML('beforeend',
+            '<table><tbody><tr data-backup-creating><td class="settings-col-standard"><span class="badge" data-backup-status>Creating</span></td></tr></tbody></table>');
+
+        mod.handleDatabaseTaskProgressEvent(new CustomEvent('task-progress-event', {
+            detail: JSON.stringify({task_job_id: 77, task_key: 'back-up-database', status: 'running', percent: 45, message: 'Copying the database: 3.00 GB of 6.00 GB.'}),
+        }));
+
+        const badge = document.querySelector('[data-backup-creating] [data-backup-status]');
+        expect(badge.textContent).toBe('Creating, 45%');
+        expect(badge.dataset.tooltip).toBe('Copying the database: 3.00 GB of 6.00 GB.');
+    });
+
     it('refreshes the list when such a backup ends, so its row stops saying Creating', () => {
         mod.initDatabasePage();
         const counted = countRefreshes();

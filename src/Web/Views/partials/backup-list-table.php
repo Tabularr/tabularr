@@ -134,7 +134,7 @@ foreach ($items as $item) {
                     ? Badge::html('Kept', BadgeTone::Info, attributes: ['data-tooltip' => 'Tabularr keeps this backup outside Retention Count until the next update.'])
                         . ' ' . HelpIcon::popover('Kept Backup', 'This is the newest backup made before an update. Tabularr keeps it outside Retention Count until the next update makes another, because an older version of Tabularr offers to restore it when you go back.')
                     : match ($status) {
-                    BackupStatus::Creating => Badge::html($status->label(), BadgeTone::Info, attributes: ['data-tooltip' => 'This backup is still being written or checked.']),
+                    BackupStatus::Creating => Badge::html($status->label(), BadgeTone::Info, attributes: ['data-tooltip' => 'This backup is still being written or checked.', 'data-backup-status' => true]),
                     BackupStatus::Stopped => Badge::html($status->label(), BadgeTone::Warning, attributes: ['data-tooltip' => 'This backup stopped before it finished, so it has no file. Its row goes a day after it stopped.']),
                     BackupStatus::Failed => Badge::html($status->label(), BadgeTone::Danger, attributes: ['data-tooltip' => 'This backup failed, so it has no file. Its row goes a day after it failed.']),
                     BackupStatus::Created => Badge::html($status->label()),
