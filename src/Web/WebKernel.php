@@ -563,7 +563,7 @@ class WebKernel
     {
         $warning = '';
         set_error_handler(static function (int $level, string $text) use (&$warning): bool {
-            $warning = $text;
+            $warning .= ($warning === '' ? '' : ' ') . $text;
 
             return true;
         });
@@ -1839,7 +1839,7 @@ class WebKernel
             $incoming = $_COOKIE[session_name()] ?? '';
             $warning = '';
             set_error_handler(static function (int $level, string $text) use (&$warning): bool {
-                $warning = $text;
+                $warning .= ($warning === '' ? '' : ' ') . $text;
 
                 return true;
             });
