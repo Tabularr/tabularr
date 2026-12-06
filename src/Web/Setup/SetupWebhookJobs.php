@@ -154,6 +154,23 @@ final readonly class SetupWebhookJobs
         return $now - $job->startedAt > self::START_SECONDS;
     }
 
+    /**
+     * The seconds until every job of `$run` that still runs reads as failed for running past
+     * {@see STALE_SECONDS}, or 0 when none runs, so a page that waits for the run knows when to
+     * read it once more if no job says it ended.
+     */
+    public static function secondsUntilSettled(SetupWebhookRun $run, int $now): int
+    {
+        $left = 0;
+        foreach ($run->jobs as $job) {
+            if ($job->isRunning()) {
+                $left = max($left, $job->startedAt + self::STALE_SECONDS + 1 - $now);
+            }
+        }
+
+        return $left;
+    }
+
     /** The run with each job that started too long ago to still run read as failed. */
     private static function settled(SetupWebhookRun $run, int $now): SetupWebhookRun
     {

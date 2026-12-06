@@ -1,10 +1,12 @@
 <?php
 declare(strict_types=1);
 
+use App\Core\Utils\ListWords;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Spinner;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Setup\SetupWebhookJob;
+use App\Web\Setup\SetupWebhookJobs;
 use App\Web\Setup\SetupWebhookRun;
 
 /**
@@ -13,11 +15,34 @@ use App\Web\Setup\SetupWebhookRun;
  * draws it again each time a job ends, which `app/mercure` tells it with `setup-webhooks-updated`,
  * so a person who stays sees each result as it comes, and one who comes back sees them all.
  *
+ * Its attributes say where the run stands for the step's commit, which waits on them after a
+ * save that started the jobs: `data-setup-webhook-state` is running, done, failed, or none, with
+ * the apps a running run still asks, the lines of the apps that failed, and the seconds until the
+ * last running job reads as failed for running too long, when the step reads the block once more.
+ *
  * @var SetupWebhookRun|null $webhookRun The last save's run, or null when there is none to show.
+ * @var int|null $now The time the block is drawn at, the clock's time when not given.
  */
 $webhookRun = ($webhookRun ?? null) instanceof SetupWebhookRun ? $webhookRun : null;
+$now = $now ?? time();
+$running = $webhookRun === null ? [] : array_values(array_filter($webhookRun->jobs, static fn(SetupWebhookJob $job): bool => $job->isRunning()));
+$failed = $webhookRun === null ? [] : array_values(array_filter($webhookRun->jobs, static fn(SetupWebhookJob $job): bool => $job->needsAction()));
+$state = match (true) {
+    $webhookRun === null => 'none',
+    $running !== []      => 'running',
+    $failed !== []       => 'failed',
+    default              => 'done',
+};
+$attributes = ' data-setup-webhook-state="' . $state . '"';
+if ($running !== []) {
+    $attributes .= ' data-setup-webhook-waits="' . ViewEscape::escape(ListWords::joined(array_map(static fn(SetupWebhookJob $job): string => $job->name, $running))) . '"'
+        . ' data-setup-webhook-seconds="' . SetupWebhookJobs::secondsUntilSettled($webhookRun ?? new SetupWebhookRun('', 0, []), $now) . '"';
+}
+if ($failed !== []) {
+    $attributes .= ' data-setup-webhook-failed="' . ViewEscape::escape(implode(' ', array_map(static fn(SetupWebhookJob $job): string => $job->line, $failed))) . '"';
+}
 ?>
-<div class="setup-checks" data-setup-webhook-results hx-get="/setup/automation/webhooks" hx-trigger="setup-webhooks-updated from:body, live-updates-opened from:body" hx-swap="outerHTML" aria-live="polite"><?php if ($webhookRun !== null): ?>
+<div class="setup-checks" data-setup-webhook-results<?= $attributes ?> hx-get="/setup/automation/webhooks" hx-trigger="setup-webhooks-updated from:body, live-updates-opened from:body" hx-swap="outerHTML" aria-live="polite"><?php if ($webhookRun !== null): ?>
     <?php foreach ($webhookRun->jobs as $job): ?>
         <?php $name = ViewEscape::escape($job->name); ?>
         <?php if ($job->isRunning()): ?>

@@ -198,7 +198,7 @@ Under *Triggers*, check the apps that should tell Tabularr the moment something 
 - Sonarr, Radarr, or Lidarr tells Tabularr when it imports, upgrades, or renames a file.
 - Bazarr tells Tabularr of each subtitle it downloads.
 
-Saving the step adds a webhook in that app, so there is nothing to set up on its side. Tabularr asks each app in the background after the save, and the step shows each app's result as soon as that app answers, so you can go on to the next step meanwhile. The step shows *Triggers* only once an app is connected. *Tabularr Address* is the address those apps reach Tabularr at, and the check button beside it asks each app to send Tabularr a test message. [Triggers from other apps](../connections/triggers-from-sonarr-and-radarr.md) explains what the webhook sends.
+Saving the step adds a webhook in that app, so there is nothing to set up on its side. Tabularr asks each app after the save, the step shows each app's result as soon as that app answers, and the next step opens by itself once every app has saved its webhook. When an app could not save it, the step stays open and names the app and the reason. The step shows *Triggers* only once an app is connected. *Tabularr Address* is the address those apps reach Tabularr at, and the check button beside it asks each app to send Tabularr a test message. [Triggers from other apps](../connections/triggers-from-sonarr-and-radarr.md) explains what the webhook sends.
 
 ## Choose the features you want
 
