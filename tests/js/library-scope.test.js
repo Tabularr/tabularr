@@ -12,7 +12,7 @@ import {appState} from 'app/state';
 
 const LIBRARIES = [
     {id: 1, name: 'Anime', root_paths: ['/media/Anime'], folders: [{id: 11, path: '/media/Anime'}]},
-    {id: 2, name: 'Documentaries', root_paths: ['/media/DOCUMENTARY-LQ', '/media/DOCUMENTARY-HQ'], folders: [{id: 21, path: '/media/DOCUMENTARY-LQ'}, {id: 22, path: '/media/DOCUMENTARY-HQ'}]},
+    {id: 2, name: 'Documentaries', root_paths: ['/media/Docs-SD', '/media/Docs-HD'], folders: [{id: 21, path: '/media/Docs-SD'}, {id: 22, path: '/media/Docs-HD'}]},
     {id: 3, name: 'Movies', root_paths: ['D:\\Movies'], folders: [{id: 31, path: 'D:\\Movies'}]},
 ];
 
@@ -47,9 +47,9 @@ describe('the library scope warning icon', () => {
         appState.filterLookupData = {};
     });
 
-    it('stays hidden for the owner\'s case, Folder Path contains DOCUMENTARY-LQ with Anime chosen, which the empty table explains', () => {
+    it('stays hidden for Folder Path contains Docs-SD with Anime chosen, which the empty table explains instead', () => {
         const icon = iconFor([
-            rule({field: 'folder_path', operator: 'contains', values: ['DOCUMENTARY-LQ']}),
+            rule({field: 'folder_path', operator: 'contains', values: ['Docs-SD']}),
             rule({source: 'general', field: 'overall_bit_rate', operator: 'gt', values: ['1']}),
         ], '1');
 
@@ -57,7 +57,7 @@ describe('the library scope warning icon', () => {
     });
 
     it('warns for Folder Path starts with a folder of another library, naming the condition and the library', () => {
-        const icon = iconFor([rule({field: 'folder_path', operator: 'starts_with', values: ['/media/DOCUMENTARY-LQ']})], '1');
+        const icon = iconFor([rule({field: 'folder_path', operator: 'starts_with', values: ['/media/Docs-SD']})], '1');
 
         expect(icon.shown).toBe(true);
         expect(icon.tooltip).toBe('This filter preset matches no file in Anime, because its Folder Path condition names only places outside the folders of Anime.');
@@ -84,7 +84,7 @@ describe('the library scope warning icon', () => {
     it('reads every path condition, not only the first', () => {
         const icon = iconFor([
             rule({field: 'file_path', operator: 'contains', values: ['x']}),
-            rule({field: 'file_path', operator: 'starts_with', values: ['/media/DOCUMENTARY-HQ/']}),
+            rule({field: 'file_path', operator: 'starts_with', values: ['/media/Docs-HD/']}),
         ], '1');
 
         expect(icon.shown).toBe(true);
@@ -101,7 +101,7 @@ describe('the library scope warning icon', () => {
         const open = rule({field: 'file_extension', operator: 'eq', values: ['mkv']});
         expect(iconFor([blocked, open], '1').shown).toBe(false);
 
-        const icon = iconFor([blocked, rule({field: 'folder_path', operator: 'eq', values: ['/media/DOCUMENTARY-LQ/Planet']})], '1');
+        const icon = iconFor([blocked, rule({field: 'folder_path', operator: 'eq', values: ['/media/Docs-SD/Planet']})], '1');
         expect(icon.tooltip).toBe('This filter preset matches no file in Anime, because each of its groups has a Library or Folder Path condition that names only other libraries or places outside the folders of Anime.');
     });
 

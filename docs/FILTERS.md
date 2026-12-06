@@ -665,8 +665,8 @@ elsewhere leaves the table empty. Two things say so.
   and every other operator never decide it, because a folder of a chosen library may hold the text,
   and the empty table's count answers those. The tooltip names the condition and the libraries.
 
-On a library of about 690,000 live files in FrankenPHP worker mode, measured 2026-12-06, the first
-count of a filter on Folder Path and Overall Bit Rate took about 605 ms of an empty table's answer,
+On a library of about 138,000 live files in FrankenPHP worker mode, measured 2026-12-06, the first
+count of a filter on Folder Path and Overall Bit Rate took about 120 ms of an empty table's answer,
 and a later empty table read the kept count in 1 to 2 ms.
 
 ## Field comparisons
