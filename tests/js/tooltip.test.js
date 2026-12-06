@@ -292,6 +292,23 @@ describe("the hover tooltip", () => {
         expect(tooltip().hidden).toBe(true);
     });
 
+    /**
+     * HTMX keeps a copy of the page for Back and Forward, taken just before a link it follows
+     * pushes a new address, and the tooltip lives in that page. A tooltip open on the pager
+     * link that was clicked would come back open with the page, over a link nobody points at.
+     */
+    it("hides before HTMX keeps a copy of the page for Back and Forward", () => {
+        document.body.innerHTML = '<a id="next" href="?page=2" data-tooltip="Next page">2</a>';
+        keyboardFocus(document.getElementById("next"));
+        expect(tooltipIsOpen()).toBe(true);
+
+        fire(document.body, "htmx:beforeHistorySave");
+
+        expect(tooltipIsOpen()).toBe(false);
+        expect(tooltip().hidden).toBe(true);
+        expect(tooltip().classList.contains("is-visible")).toBe(false);
+    });
+
     it("hides a trigger that left the document on the next hover elsewhere", () => {
         document.body.innerHTML = '<div id="swapped"><span id="icon" data-tooltip="Help.">i</span></div>'
             + '<span id="other">Elsewhere</span>';
@@ -581,6 +598,18 @@ describe("the pinned help popover", () => {
 
         document.getElementById("swapped").innerHTML = "<p>Rebuilt.</p>";
         fire(document.getElementById("swapped"), "htmx:afterSwap");
+
+        expect(popover()).toBeNull();
+        expect(openHelpTrigger()).toBeNull();
+    });
+
+    it("closes before HTMX keeps a copy of the page for Back and Forward", () => {
+        document.body.innerHTML = '<button id="btn" data-help data-help-title="Help">i</button>'
+            + '<span data-help-body hidden>A body.</span>';
+        fire(document.getElementById("btn"), "click");
+        expect(popover()).not.toBeNull();
+
+        fire(document.body, "htmx:beforeHistorySave");
 
         expect(popover()).toBeNull();
         expect(openHelpTrigger()).toBeNull();

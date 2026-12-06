@@ -15,9 +15,9 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Which media servers showing a library match a title folder by an ID tag in its name. The cases
- * are what Jellyfin 10.11 and Emby 4.9 did on a fresh library scan in the lab on 2026-12-05, with
- * each folder named for one work and tagged with another work's ID: a server that reads the tag
- * matched the tagged work, and one that passes it over matched the named work.
+ * are what Jellyfin 10.11, Emby 4.9, and Plex 1.43, signed in, did on a fresh library scan in the
+ * lab on 2026-12-05, with each folder named for one work and tagged with another work's ID: a server
+ * that reads the tag matched the tagged work, and one that passes it over matched the named work.
  */
 final class MediaServerFolderIdsTest extends TestCase
 {
@@ -27,14 +27,17 @@ final class MediaServerFolderIdsTest extends TestCase
         $series = ['{tvdb-114921}', '{tmdb-30977}', '{imdb-tt1515996}', '[tvdbid-114921]', '[tvdbid=114921]', '[tmdbid-30977]', '[tmdbid=30977]', '[imdbid-tt1515996]', '[imdbid=tt1515996]'];
         $jellyfinSeries = ['[tvdbid-114921]', '[tvdbid=114921]', '[tmdbid-30977]', '[tmdbid=30977]', '[imdbid-tt1515996]', '[imdbid=tt1515996]', '{imdb-tt1515996}'];
         $embySeries = ['{tvdb-114921}', '[tvdbid-114921]', '[tvdbid=114921]'];
+        $plexSeries = ['{tvdb-114921}', '{tmdb-30977}', '{imdb-tt1515996}', '[imdbid-tt1515996]', '[imdbid=tt1515996]'];
         foreach ($series as $tag) {
             yield 'jellyfin series ' . $tag => ['jellyfin', MediaKind::Series, $tag, in_array($tag, $jellyfinSeries, true)];
             yield 'emby series ' . $tag => ['emby', MediaKind::Series, $tag, in_array($tag, $embySeries, true)];
+            yield 'plex series ' . $tag => ['plex', MediaKind::Series, $tag, in_array($tag, $plexSeries, true)];
         }
         $movies = ['{tmdb-1028547}', '{imdb-tt22307338}', '[tmdbid-1028547]', '[tmdbid=1028547]', '[imdbid-tt22307338]', '[imdbid=tt22307338]'];
         foreach ($movies as $tag) {
             yield 'jellyfin movie ' . $tag => ['jellyfin', MediaKind::Movie, $tag, $tag !== '{tmdb-1028547}'];
             yield 'emby movie ' . $tag => ['emby', MediaKind::Movie, $tag, true];
+            yield 'plex movie ' . $tag => ['plex', MediaKind::Movie, $tag, !in_array($tag, ['[tmdbid-1028547]', '[tmdbid=1028547]'], true)];
         }
     }
 

@@ -31,9 +31,7 @@ App\Config\Automatic\HostTimezone
 App\Config\Cli\RunOptions
 App\Config\Deployment\ClaimCodeFile
 App\Config\Deployment\ClaimCodeSwitch
-App\Config\Deployment\ListenScopeNotice
 App\Config\Deployment\PortChangeNotice
-App\Config\Deployment\RetiredClaimCodeNotice
 App\Config\Loading\ConfigSettingsHydrator
 App\Config\Migration\LibraryProjection
 App\Config\Registry\ProviderAvailability
@@ -509,9 +507,6 @@ App\Web\Security\CurrentPasswordCheck
 App\Web\Security\DownloadTicket
 App\Web\Security\HostNameGuard
 App\Web\Security\KnownBrowser
-App\Web\Security\ListenScopeMoveEvent
-App\Web\Security\ListenScopeMovedHealthCheck
-App\Web\Security\RetiredClaimCodeEvent
 App\Web\Security\LoginFormToken
 App\Web\Security\LoginRateLimiter
 App\Web\Security\LoopbackRelay
