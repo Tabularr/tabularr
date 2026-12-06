@@ -12,8 +12,10 @@ namespace App\Core\Net;
  * {@see \App\Connections\Servarr\Cover\ServarrCoverClient}, and Plex accepts `?X-Plex-Token=`.
  * A sender may still put an app token in `?token=`, which {@see \App\Web\Api\ApiAuthGuard}
  * refuses. Each of those URLs flows into {@see \App\Core\Http\HttpClient}, which logs the request line, so without
- * redaction a live API key sits in plaintext in `logs/` and repeats on every retry. Logs are
- * the artifact an operator pastes into a bug report.
+ * redaction a live API key sits in plaintext in `logs/` and repeats on every retry. A backup's
+ * download address carries its ticket in `?ticket=`, and the line that names a slow request logs
+ * the address a browser asked for, so the ticket is a secret here too. Logs are the artifact an
+ * operator pastes into a bug report.
  *
  * Redaction happens at the log call and never at the source, because the URL that goes on
  * the wire keeps its credential and sanitizing it earlier would break the request.
@@ -51,6 +53,7 @@ final class UrlRedactor
         'session',
         'sig',
         'signature',
+        'ticket',
         'token',
         'x-plex-token',
         'x_plex_token',

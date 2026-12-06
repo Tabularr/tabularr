@@ -232,13 +232,18 @@ class TitleFolderShortening
     /** The folder's plan once the media manager answered a request that moves it. */
     private function awaitMove(TitleFolderPlan $plan, MediaManagerFolderRenamer $renamer, MediaManagerFolderRename $rename, bool $askMediaServers): TitleFolderPlan
     {
+        $sameFolder = FileTransfer::isCaseOnlyRename($plan->titlePath, $plan->newTitlePath);
         if ($rename->state === MediaManagerFolderRenameState::Requested) {
             $done = $renamer->awaitTitleFolderMove($rename)->log($this->resultHandler, __METHOD__);
-            if (!$done->isSuccess()) {
+            // A media manager that took the request and could not be asked whether the move
+            // finished may have moved the folder all the same, so the disk decides, because a
+            // folder already at its new path is a title whose rows have to follow it. A change of
+            // letter case alone shows no difference on a file system that ignores case, so it
+            // is kept.
+            if (!$done->isSuccess() && ($sameFolder || !$this->remoteRenameWait->seenNow($plan->titlePath, $plan->newTitlePath))) {
                 return $plan->keptBecause($plan->manager . ' was asked to move it, and did not finish: ' . $done->getMessage());
             }
         }
-        $sameFolder = FileTransfer::isCaseOnlyRename($plan->titlePath, $plan->newTitlePath);
         $seen = $sameFolder ? is_dir(WindowsLongPath::forPhp($plan->newTitlePath)) : $this->remoteRenameWait->untilSeen($plan->titlePath, $plan->newTitlePath);
         if (!$seen) {
             return $plan->keptBecause($plan->manager . ' finished, and the folder is not at its new path');
@@ -317,6 +322,11 @@ class TitleFolderShortening
         if ($noId !== null) {
             return TitleFolderPlan::kept($titlePath, $noId, $manager);
         }
+        $newTitlePath = PathNormalizer::join(dirname($titlePath), $newName);
+        $taken = $this->takenBy($titlePath, $newTitlePath, $manager);
+        if ($taken !== null) {
+            return TitleFolderPlan::kept($titlePath, $taken, $manager);
+        }
 
         return new TitleFolderPlan(
             titlePath   : $titlePath,
@@ -324,8 +334,31 @@ class TitleFolderShortening
             newName     : $newName,
             manager     : $manager,
             helped      : $helped,
-            newTitlePath: PathNormalizer::join(dirname($titlePath), $newName),
+            newTitlePath: $newTitlePath,
         );
+    }
+
+    /**
+     * Why the folder keeps its name when its shorter name is taken, by a folder or file already
+     * beside it or by the shorter name of another title folder this run plans, or null when the
+     * name is free. Sonarr and Radarr move a folder onto one that is already there by moving its
+     * files into it and replacing any file of the same name, and two titles cannot share a folder.
+     * A name that differs from the folder's own only in letter case is the folder itself.
+     */
+    private function takenBy(string $titlePath, string $newTitlePath, string $manager): ?string
+    {
+        $newName = basename($newTitlePath);
+        if (!FileTransfer::isCaseOnlyRename($titlePath, $newTitlePath) && file_exists(WindowsLongPath::forPhp($newTitlePath))) {
+            return sprintf('a folder or file named "%s" is already beside it, and %s would move the files into that folder and replace any file of the same name', $newName, $manager);
+        }
+        $key = PathNormalizer::onDiskKey($newTitlePath);
+        foreach ($this->plans as $other) {
+            if ($other->state === TitleFolderPlan::PLANNED && PathNormalizer::onDiskKey($other->newTitlePath) === $key) {
+                return sprintf('the title folder "%s" of this run would take the same shorter name "%s", and two titles cannot share a folder', $other->oldName(), $newName);
+            }
+        }
+
+        return null;
     }
 
     /**

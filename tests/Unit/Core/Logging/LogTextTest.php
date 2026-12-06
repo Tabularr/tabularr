@@ -81,4 +81,19 @@ final class LogTextTest extends TestCase
         self::assertSame('a\xff\xe2b', LogText::printable("a\xff\xe2b"));
         self::assertSame(['Moved Amé\xe9.mkv', '| to x'], LogText::lines("Moved Amé\xe9.mkv\nto x"));
     }
+
+    /**
+     * A name that holds a right-to-left override, an embedding, or an isolate shows the mark as
+     * its escape, so the words after the name keep their direction, and a line break and every
+     * other character stay as they were.
+     */
+    public function testEveryDirectionMarkThatReordersTextIsWrittenAsItsEscape(): void
+    {
+        $marks = "\u{202a}\u{202b}\u{202c}\u{202d}\u{202e}\u{2066}\u{2067}\u{2068}\u{2069}";
+
+        self::assertSame(
+            'A "\u{202e}RTL שלום" B \u{202a}\u{202b}\u{202c}\u{202d}\u{202e}\u{2066}\u{2067}\u{2068}\u{2069}' . "\nC \u{200f}",
+            LogText::directionSafe("A \"\u{202e}RTL שלום\" B " . $marks . "\nC \u{200f}"),
+        );
+    }
 }

@@ -210,14 +210,22 @@ stopped at any point leaves the folder either moved and kept or not moved, with 
 no folder and so holds nothing back. When the media manager refuses the move, or holds the title at
 another folder, nothing moved, so the title gets back the mark it had before, or none. A request
 it accepted keeps the mark even when the run stops waiting, because the media manager can still
-finish the move. The run then waits for the move and moves every stored path
+finish the move. A folder whose new name a folder or file beside it already has keeps its name,
+and nothing is asked, because Sonarr and Radarr move a folder onto one that is there by moving its
+files into it and replacing any file of the same name. `ServarrFolderRenameProcessor` refuses that
+move for Rename Title Folders to Match Media Manager too, in a dry run as well, unless the two
+names differ only in letter case. Two titles of one run whose shorter names would be the same
+cannot both take it, so the second keeps its name. The run then waits for the move and moves every stored path
 under the old folder to the new one with `MediaLocationMoveRepository::rewrite()` in one
 transaction, so the title and its files keep their IDs, their history, and the kept mark. It does
 that before it tells the media servers, because a media server's answer about a folder the library
 does not hold yet would add a second title there. A run stopped between the move and that write
 leaves the rows at the old folder, and the next library scan moves the title and its shortened
 file names to the folder its media manager lists, as MEDIA_IDENTITY.md "A title folder moved
-outside the app keeps its title" describes. When a title already stands at the new folder the rows stay, and a warning says so.
+outside the app keeps its title" describes. When the media manager took the request and its
+command could not be read to the end, the run looks at the folder itself, and a folder this host
+sees at its new path is followed as a finished move, because a move the media manager made
+without saying so still leaves the title's rows at a folder that is gone. When a title already stands at the new folder the rows stay, and a warning says so.
 The run then follows the files to the new folder and tells the media servers. Each name the task
 gives a file is recorded in `media_file_shortened_names`, by the file's path, so Rename Files in
 Media Manager leaves it alone until something else renames the file.

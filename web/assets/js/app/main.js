@@ -155,6 +155,7 @@ import "app/events-page";
 import "app/provider-match-credits";
 import "app/review-matches-details";
 import "app/review-matches-refill";
+import "app/pinned-focus";
 import "app/review-matches-search";
 import "app/review-matches-seasons";
 import "app/new-subtitles";

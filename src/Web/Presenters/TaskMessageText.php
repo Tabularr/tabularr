@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Logging\LogText;
 use App\Core\Utils\Cast;
 
 /**
@@ -60,7 +61,9 @@ final class TaskMessageText
             return '';
         }
 
-        $message = Cast::toString(preg_replace(self::LOG_LINE_PREFIX, '', $message));
+        // A run stored before its sentence was made safe can still hold a direction override
+        // from a name, which would turn the words after the name backwards.
+        $message = Cast::toString(preg_replace(self::LOG_LINE_PREFIX, '', LogText::directionSafe($message)));
 
         return trim(Cast::toString(preg_replace(self::LEADING_TAGS, '', $message)));
     }
