@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Backup;
 
+use App\Backup\BackupEnd;
 use App\Backup\BackupFileProbe;
 use App\Backup\BackupRoom;
 use App\Backup\BackupRunLock;
-use App\Backup\BackupEnd;
 use App\Backup\BackupService;
+use App\Backup\BackupStaging;
 use App\Backup\BackupStatus;
 use App\Backup\BackupStep;
-use App\Backup\BackupStaging;
 use App\Backup\ConfigRestoreSection;
 use App\Backup\ConnectionServingSave;
 use App\Backup\Recovery\PreUpdateBackupName;
