@@ -167,7 +167,7 @@ class FileNameIndexPause
         }
 
         return Result::successWithBool(true, sprintf(
-            'The index of the file names was built in %s s, and the search of the Media page reads it again.',
+            'The index of the file names was built in %s s, and the search of the Media Table reads it again.',
             number_format($this->clock->now() - $began, 1),
         ), LogLevel::Info)->withCategory($category);
     }

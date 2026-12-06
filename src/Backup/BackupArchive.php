@@ -68,6 +68,11 @@ final class BackupArchive
         }
 
         if (!@unlink($backupPath)) {
+            if (!file_exists($backupPath)) {
+                // Another compression of the same file ended first and removed the plain copy,
+                // so this archive is the backup now, and removing it would leave none.
+                return $target;
+            }
             // Keeping both would double the space this backup costs while retention
             // counts it once, and the plain copy is the one nothing references. Drop the
             // archive instead and stay on the uncompressed file.

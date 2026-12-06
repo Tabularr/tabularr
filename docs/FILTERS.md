@@ -392,7 +392,9 @@ because one build costs far less than a write of the index for each file. Meanwh
 every file with a higher ID than the last one the index holds, so a search during the scan still
 finds the files the walk added. A scan that stops, fails, or whose process dies leaves the triggers
 aside, and the next scan's walk, or the background runner's start while no scan runs, finds them
-missing and builds the index. `FileNameIndexPause` does all of it, and
+missing and builds the index. An update that stops such a scan leaves the triggers missing too,
+because `CurrentSchema` makes them only for an index that has them, and triggers made without the
+build would leave the scan's files out of the index for good. `FileNameIndexPause` does all of it, and
 [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md#a-large-scan-builds-the-index-of-the-file-names-once)
 has the times.
 
