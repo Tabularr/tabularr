@@ -407,7 +407,7 @@ Each connection has its own *Sync Settings*, which apply to the connection tags 
 
 *Name Preview* shows three of the linked connection's tags with the options above applied. These naming options only apply once, when a tag is created, so your later edits stay until you reapply the options.
 
-On a new install, before the first library scan or the first sync, Tabularr has not read the connection's tags yet, so *Name Preview* says so and offers *Read Tags Now* (*Read Labels Now* for Plex). It reads the tags once in the background and imports none of them, whatever *Mode* is set to, and the run shows on the Tasks page as a preview of {task:15411cb5}. When it ends, the names, the counts, and the preview fill in. Which titles carry each tag is counted once a library scan has found them, so before the first library scan each tag counts no titles.
+On a new install, before the first library scan or the first sync, Tabularr has not read the connection's tags yet, so *Name Preview* says so and offers *Read Tags Now* (*Read Labels Now* for Plex). It reads the tags once in the background and imports none of them, whatever *Mode* is set to, and the run shows on the {page:Tasks} as a preview of {task:15411cb5}. When it ends, the names, the counts, and the preview fill in. Which titles carry each tag is counted once a library scan has found them, so before the first library scan each tag counts no titles.
 
 ## Sync preview
 

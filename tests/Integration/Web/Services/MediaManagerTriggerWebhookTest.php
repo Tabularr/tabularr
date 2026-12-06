@@ -22,9 +22,11 @@ use App\MediaManager\Models\MediaManagerWebhookSaveFailure;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Triggers\TriggerRepository;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
+use App\Web\Config\Icon;
 use App\Web\Controllers\TriggerController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
+use App\Web\Presenters\OrDivider;
 use App\Web\Setup\AddressCheckCode;
 use App\Web\Setup\SetupTriggers;
 use Tests\Support\AssertsResults;
@@ -164,6 +166,22 @@ final class MediaManagerTriggerWebhookTest extends SettingsControllerFixture
         self::assertStringContainsString('<input type="checkbox" value="sonarr" data-wizard-app-connection checked> <bdi>Sonarr</bdi><span', $page);
         self::assertStringContainsString('<input type="checkbox" value="sonarr4k" data-wizard-app-connection checked> <bdi>Sonarr 4K</bdi><span', $page);
         self::assertStringContainsString('>Add to Sonarr</button>', $page);
+    }
+
+    /**
+     * Add to Sonarr carries the wizard's wand before its words, a divider says that the steps under
+     * it are the other way, and the confirmation that takes the place of both once the webhook is
+     * added waits hidden.
+     */
+    public function testTheAddButtonCarriesTheWandAndTheDividerNamesTheManualWay(): void
+    {
+        $page = $this->page();
+
+        self::assertStringContainsString('data-wizard-app-connections="sonarr">' . Icon::AddWebhookToApp->html('button-icon') . 'Add to Sonarr</button>', $page);
+        self::assertSame('fa-wand-magic-sparkles', Icon::AddWebhookToApp->glyph());
+        self::assertMatchesRegularExpression('~Add to Sonarr</button>\s*</div>\s*' . preg_quote(OrDivider::html(label: 'Or Set It Up Manually'), '~') . '~', $page);
+        self::assertMatchesRegularExpression('~<div class="wizard-added" id="wizard-webhook-added" role="status" hidden>~', $page);
+        self::assertStringContainsString('<div id="wizard-webhook-manual">', $page);
     }
 
     /**

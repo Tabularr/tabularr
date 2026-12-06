@@ -1009,6 +1009,7 @@ async function renderWizardResult() {
  * @param {string} source
  */
 function showAppPanel(source) {
+    showAppSteps();
     document.querySelectorAll("[data-wizard-app-source]").forEach((panel) => {
         const element = /** @type {HTMLElement} */ (panel);
         element.hidden = element.dataset.wizardAppSource !== source;
@@ -1016,6 +1017,44 @@ function showAppPanel(source) {
     document.querySelectorAll("[data-wizard-app-added]").forEach((mark) => {
         /** @type {HTMLElement} */ (mark).hidden = true;
     });
+}
+
+/** Shows the button, the divider, and the steps, with no confirmation of an earlier add. */
+function showAppSteps() {
+    const manual = document.getElementById("wizard-webhook-manual");
+    const added = document.getElementById("wizard-webhook-added");
+    if (manual) {
+        manual.hidden = false;
+    }
+    if (added) {
+        added.hidden = true;
+    }
+}
+
+/**
+ * Shows the confirmation in place of the step's button, divider, and steps, with the line the
+ * add answered for each connection, and leaves the footer empty, so Done is all that is left.
+ * @param {string} label the app, such as "Sonarr"
+ * @param {string[]} lines
+ * @returns {boolean} whether the step has a confirmation to show
+ */
+function showAppAdded(label, lines) {
+    const manual = document.getElementById("wizard-webhook-manual");
+    const added = document.getElementById("wizard-webhook-added");
+    const list = document.getElementById("wizard-webhook-added-lines");
+    if (!manual || !added || !list) {
+        return false;
+    }
+    setText("wizard-webhook-added-title", `Webhook Added to ${label}`);
+    list.replaceChildren(...lines.map((line) => {
+        const paragraph = document.createElement("p");
+        paragraph.textContent = line;
+        return paragraph;
+    }));
+    manual.hidden = true;
+    added.hidden = false;
+    showAppStatus([], "");
+    return true;
 }
 
 /** @returns {HTMLElement|null} the shown Add panel */
@@ -1128,6 +1167,11 @@ async function addToApps() {
     const answer = response.data.data ?? {};
     const apps = Array.isArray(answer.apps) ? answer.apps : [];
     const lines = appAddLines(answer);
+    // Every chosen connection took the webhook and reached Tabularr, so nothing is left to set up.
+    const complete = apps.length > 0 && apps.every((app) => app.added === true) && String(answer.line || "") === "";
+    if (complete && showAppAdded(button.dataset.wizardAppLabel || appLabel(), lines.map((entry) => entry.line))) {
+        return;
+    }
     markAppsAdded(apps);
     showAppStatus(lines, lines.some((entry) => entry.error) ? "add" : "");
 }

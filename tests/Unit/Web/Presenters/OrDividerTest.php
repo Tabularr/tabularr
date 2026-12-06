@@ -19,6 +19,22 @@ final class OrDividerTest extends TestCase
         );
     }
 
+    /**
+     * A place that names the second way writes it in place of OR, escaped, and the divider's style
+     * draws it in capitals as it draws OR.
+     */
+    public function testALabelTakesThePlaceOfOr(): void
+    {
+        self::assertSame(
+            '<div class="shared-builder-divider shared-builder-divider--between"><span>Or Set It Up Manually</span></div>',
+            OrDivider::html(label: 'Or Set It Up Manually'),
+        );
+        self::assertSame(
+            '<div class="shared-builder-divider shared-builder-divider--between"><span>Or &lt;b&gt;</span></div>',
+            OrDivider::html(label: 'Or <b>'),
+        );
+    }
+
     /** The view-echo scanner trusts every call of it, so an attribute's name is escaped too. */
     public function testAnAttributeNameIsEscaped(): void
     {

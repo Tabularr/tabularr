@@ -590,7 +590,7 @@ final class TriggersSettingsViewTest extends TestCase
             self::assertSame(['melody', 'bazarr', 'custom-webhook', 'custom-command'], array_column($options, 'value'));
             self::assertSame([
                 'value' => 'melody', 'label' => 'Melody Music', 'servarrWebhook' => true,
-                'eventNames' => ['On Music Ready'], 'missingFileEvent' => '',
+                'eventNames' => ['On Music Ready'], 'renameEvent' => '', 'missingFileEvent' => '',
             ], $options[0]);
             self::assertSame('lidarr', $this->element($xpath, '//button[@data-service="melody"]//span[@data-logo]')->getAttribute('data-logo'));
         } finally {

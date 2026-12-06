@@ -212,6 +212,9 @@ enum Icon: string
     /** A trigger fired by a web request from any app, on its source tile in Add Trigger. */
     case CustomWebhookSource = 'custom-webhook-source';
 
+    /** The trigger wizard's Add to Sonarr, Radarr, or Lidarr, which adds the trigger's webhook to the app itself. */
+    case AddWebhookToApp = 'add-webhook-to-app';
+
     /** The address a connection opens at in a browser, beside it in the Connections table. */
     case ConnectionWebUrl = 'connection-web-url';
 
@@ -1478,6 +1481,7 @@ enum Icon: string
             self::SendTest          => 'fa-paper-plane',
             self::MediaServerRescans => 'fa-satellite-dish',
             self::CustomWebhookSource => 'fa-globe',
+            self::AddWebhookToApp   => 'fa-wand-magic-sparkles',
             self::ConnectionWebUrl  => 'fa-globe',
             self::CustomCommandSource => 'fa-terminal',
             self::MediaToolsPage    => 'fa-screwdriver-wrench',
