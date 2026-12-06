@@ -58,6 +58,9 @@ class TitleSetMaterializer
     /** Table-name prefix shared by every kept set's tables. */
     public const string TABLE_PREFIX = 'tbr_titles_';
 
+    /** What the name of the runtime.db table of a column's stored sort values starts with. */
+    public const string SHARED_VALUES_PREFIX = 'title_values_shared_';
+
     /** How many tables one set has. */
     private const int TABLES_OF_SET = 3;
 
@@ -103,6 +106,7 @@ class TitleSetMaterializer
         private readonly SharedTitleSets $sharedSets,
         private readonly KeptFolderViews $keptViews,
         private readonly FolderCountLock $folderCountLock,
+        private readonly SharedQuerySets $sharedQuerySets,
     ) {
         $this->sqliteStatementRunner = $sqliteRunnerFactory->createStatementRunner(
             $mainDatabase->getDb(),
@@ -233,9 +237,37 @@ class TitleSetMaterializer
      * Fills or reorders the request's set and keeps it. The caller runs it where the request's
      * filter sets are materialized, and calls {@see keep()} once the request's TEMP writes are done.
      *
+     * The page and the grid's first block often land on two workers at once, and both find no set,
+     * so one builds the set under its filter's lock while the other waits, and then reads the set the
+     * first one stored. A request that waits past {@see FolderCountLock::WAIT_SECONDS} builds the set
+     * itself, because the Posters view has no other way to list its titles.
+     *
      * @return Result<TitleSet>
      */
     public function fill(MediaQueryState $state): Result
+    {
+        return $this->sharedQuerySets->alone(
+            SharedQuerySets::TITLE_MATCHES,
+            self::filterKey($state),
+            function () use ($state): Result {
+                $stored = $this->shared($state);
+                if ($stored === null) {
+                    return $this->build($state);
+                }
+                $this->logger->debug(sprintf('Posters view set of %s titles read after waiting for another worker.', CountFormatter::format($stored['titles'])), LogCategory::forClass(self::class));
+
+                return Result::successWithArray($stored, 'Posters view set read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            },
+            fn(): Result => $this->build($state),
+        );
+    }
+
+    /**
+     * Fills or reorders the request's set, keeps it, and stores it for every worker.
+     *
+     * @return Result<TitleSet>
+     */
+    private function build(MediaQueryState $state): Result
     {
         $startedAt = $this->monotonicClock->now();
         $key = self::filterKey($state);
@@ -349,6 +381,13 @@ class TitleSetMaterializer
         if ($sql === null) {
             return Result::invalidArgumentFailure('Titles cannot be sorted by ' . $columnKey . '.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
+        $sharedKey = $columnKey . ' ' . hash('sha256', $sql);
+        $stored = $this->storedValues($sharedKey, $values, $made);
+        if ($stored !== null) {
+            $this->connectionChangeProbe->keepTempSet($valuesTable, $stored);
+
+            return Result::successWithArray([$columnKey, $stored], '', LogLevel::Debug);
+        }
         $before = $this->connectionChangeProbe->countsBefore();
         if (!$this->countedKept) {
             $this->connectionChangeProbe->forgetTempSet(self::COUNTED_TABLE);
@@ -370,8 +409,56 @@ class TitleSetMaterializer
         $this->countedKept = true;
         $valued = $this->connectionChangeProbe->watchedSince($before, [$sql]);
         $this->connectionChangeProbe->keepTempSet($valuesTable, $valued);
+        if ($valued !== null && $valued !== []) {
+            $this->storeValues($sharedKey, $valued, $values);
+        }
 
         return Result::successWithArray([$columnKey, $valued], '', LogLevel::Debug);
+    }
+
+    /**
+     * Makes the TEMP table of values `$values` with `$made` and fills it from the values another
+     * worker stored under `$sharedKey`, when they still hold, and answers the change counts they were
+     * read at, or null when none are stored or the copy failed, and then the caller reads them.
+     *
+     * @param list<array{0: string, 1: array<string, array{0: mixed, 1: int}>}> $made
+     * @return array<string, int>|null
+     */
+    private function storedValues(string $sharedKey, string $values, array $made): ?array
+    {
+        $stored = $this->sharedQuerySets->find(SharedQuerySets::TITLE_VALUES, [$sharedKey])[$sharedKey] ?? null;
+        $table = $stored === null ? null : ($stored['meta']['table'] ?? null);
+        if ($stored === null || !is_string($table) || !str_starts_with($table, self::SHARED_VALUES_PREFIX)
+            || !SharedQuerySets::holds($stored['watched'], $this->connectionChangeProbe->changeCounts())) {
+            return null;
+        }
+        $copied = $this->run([...$made, ['INSERT INTO ' . $values . ' (id, v) SELECT id, v FROM "runtime".' . SqlIdentifier::quote($table)->quoted, []]]);
+        if ($copied->isFailure()) {
+            return null;
+        }
+        $this->sharedQuerySets->touch($stored['id']);
+
+        return $stored['watched'];
+    }
+
+    /**
+     * Stores the values of the TEMP table `$values`, read at the change counts `$valued`, under
+     * `$sharedKey` in a table of their own, so the other worker orders by them without reading
+     * them again. A failed store leaves them to this worker.
+     *
+     * @param array<string, int> $valued
+     */
+    private function storeValues(string $sharedKey, array $valued, string $values): void
+    {
+        $this->sharedQuerySets->store(SharedQuerySets::TITLE_VALUES, $sharedKey, $valued, ['table' => ''], function (int $id) use ($values): bool {
+            $table = SqlIdentifier::quote(self::SHARED_VALUES_PREFIX . $id)->quoted;
+
+            return $this->run([
+                ['CREATE TABLE "runtime".' . $table . ' (id INTEGER PRIMARY KEY, v)', []],
+                ['INSERT INTO "runtime".' . $table . ' (id, v) SELECT id, v FROM ' . $values, []],
+                ['UPDATE "runtime"."cache_query_sets" SET meta_json = json_object(\'table\', \'' . self::SHARED_VALUES_PREFIX . $id . '\') WHERE id = ' . $id, []],
+            ])->isSuccess();
+        }, SettingsRegistry::TITLE_VALUES_SHARED);
     }
 
     /**
@@ -412,7 +499,9 @@ class TitleSetMaterializer
             ...self::dropStatements($slot),
             ['CREATE TEMP TABLE ' . $table . ' (id INTEGER, matches INTEGER NOT NULL)', []],
         ]);
-        if ($filled->isSuccess() && !$this->filledFromKeptView($state, $table)) {
+        $key = self::filterKey($state);
+        $stored = $filled->isSuccess() ? $this->storedMatches($key, $table) : null;
+        if ($filled->isSuccess() && $stored === null && !$this->filledFromKeptView($state, $table)) {
             $filled = $this->run([['INSERT INTO ' . $table . ' (id, matches) ' . $query->sql, $query->bindings]]);
         }
         if ($filled->isSuccess()) {
@@ -440,8 +529,11 @@ class TitleSetMaterializer
             return $this->failed('counted', $totals);
         }
         $titles = RowCast::int($row['titles'] ?? null);
-        $matched = $this->connectionChangeProbe->watchedSince($before, [$query->sql, $totalsSql], [self::tableName('matches', $slot)]);
+        $matched = $stored ?? $this->connectionChangeProbe->watchedSince($before, [$query->sql, $totalsSql], [self::tableName('matches', $slot)]);
         $this->connectionChangeProbe->keepTempSet(self::tableName('matches', $slot), $matched);
+        if ($stored === null && $matched !== null) {
+            $this->storeMatches($key, $matched, $table);
+        }
 
         return Result::successWithArray([
             'slot' => $slot,
@@ -457,6 +549,47 @@ class TitleSetMaterializer
             'valued' => [],
             'watched' => null,
         ], 'Posters view matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Fills the set's matches, `$table`, from the matches another worker stored under `$key`, when
+     * they still hold, and answers the change counts they were read at, or null when none are stored
+     * or the copy failed, and then the caller matches the files itself.
+     *
+     * @return array<string, int>|null
+     */
+    private function storedMatches(string $key, string $table): ?array
+    {
+        $stored = $this->sharedQuerySets->find(SharedQuerySets::TITLE_MATCHES, [$key])[$key] ?? null;
+        if ($stored === null || !SharedQuerySets::holds($stored['watched'], $this->connectionChangeProbe->changeCounts())) {
+            return null;
+        }
+        $copied = $this->run([[
+            'INSERT INTO ' . $table . ' (id, matches) SELECT media_title_id, match_count FROM "runtime"."cache_query_set_groups" WHERE set_id = :set',
+            [':set' => [$stored['id'], SQLITE3_INTEGER]],
+        ]]);
+        if ($copied->isFailure()) {
+            return null;
+        }
+        $this->sharedQuerySets->touch($stored['id']);
+
+        return $stored['watched'];
+    }
+
+    /**
+     * Stores the matches of the TEMP table `$table`, read at the change counts `$matched`, under
+     * `$key`, so the other worker orders them in another sort without matching the library again.
+     * A title is a group with no folder, and the files of no title are the group of no title. A
+     * failed store leaves them to this worker.
+     *
+     * @param array<string, int> $matched
+     */
+    private function storeMatches(string $key, array $matched, string $table): void
+    {
+        $this->sharedQuerySets->store(SharedQuerySets::TITLE_MATCHES, $key, $matched, [], fn(int $id): bool => $this->run([[
+            'INSERT INTO "runtime"."cache_query_set_groups" (set_id, directory, media_title_id, match_count) SELECT :set, \'\', id, matches FROM ' . $table,
+            [':set' => [$id, SQLITE3_INTEGER]],
+        ]])->isSuccess(), SettingsRegistry::TITLE_SETS_SHARED);
     }
 
     /**

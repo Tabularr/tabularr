@@ -118,6 +118,13 @@ final class CueTextCorrectorTest extends TestCase
             'a timing line that ends the cue' => ['Hold on 88 00:10:11,000', 'Hold on'],
             'a timing line that starts the cue' => ['88 00:10:11.000 --> 00:10: Hold on', 'Hold on'],
             'a time without its cue number' => ['Hold 00:10:11,000 --> 00:10:13,500 on', 'Hold on'],
+            'two times joined by a tilde inside a line' => ['Go somewhere with the "hot" crowd? 00:03:30.800 ~ 00:03:32.580 To a place with a good crowd...', 'Go somewhere with the "hot" crowd? To a place with a good crowd...'],
+            'a cue number and a tilde timing on rows of their own' => ["It's lifted more, right?
+7
+00:00:51,500 ~ 00:00:53,200
+It's all about volume", "It's lifted more, right?
+It's all about volume"],
+            'a tilde and the time after it' => ['~ 00:10:06.200 Congratulations.', 'Congratulations.'],
         ];
     }
 
@@ -141,6 +148,9 @@ final class CueTextCorrectorTest extends TestCase
             'a version number' => ['Version 1.2.3, released in 2011.'],
             'a WebVTT karaoke time tag' => ['Karaoke <00:00:05.500>word'],
             'a karaoke time tag after a number' => ['Count 3 <00:00:05.500>three'],
+            'a timestamp read out in dialogue' => ['At 00:00:10,000 we leave.'],
+            'a tape timecode read out in dialogue' => ['The cut starts at 01:02:03.456 on the tape.'],
+            'a lyric between tildes' => ['~ We will rock you ~'],
         ];
     }
 

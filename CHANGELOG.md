@@ -10,11 +10,13 @@ All notable changes to this project are documented here. The format follows
 
 - **Library — Shorten Long Paths for Windows forgets how many words it kept.** *Fewest Words Kept in
   the Title* and *Fewest Words Kept in the Show's Title* are now *Fewest Characters Kept in the
-  Title* and *Fewest Characters Kept in the Show's Title*, with 20 characters by default. A saved
-  run, preset, schedule, or trigger that set a number of words takes the default of 20 characters,
-  because a count of words is no count of characters, so set the new options again where you
-  changed the old ones. With the default, more files may fail than before, because a title keeps
-  more of itself, and *Shorten the Title Folder* can make room for them.
+  Title* and *Fewest Characters Kept in the Show's Title*, with 12 characters of the episode's or
+  the movie's title and 20 of the show's title by default. A saved run, preset, schedule, or
+  trigger that set a number of words takes these defaults, because a count of words is no count of
+  characters, so set the new options again where you changed the old ones. One that keeps 20
+  characters of the title takes 12, and one that keeps another number keeps it. With the
+  defaults, more files may fail than before, because a title keeps more of itself, and *Shorten the
+  Title Folder* can make room for them.
 - **Deploy — On a Mac that runs Tabularr's server with Homebrew, update it with Homebrew too.** The
   Mac app opens only a server that carries Tabularr's signature, and a Homebrew server from
   0.1.0-beta carries none, so run `brew upgrade tabularr` in Terminal when you update the Mac app.
@@ -38,9 +40,14 @@ All notable changes to this project are documented here. The format follows
   The folder is cut once for the title, by the most any of its files needs, down to *Fewest
   Characters Kept in the Folder's Title*, 20 by default, and no season folder or library folder
   changes. A title no Sonarr or Radarr holds keeps its folder, and so does a folder Sonarr or
-  Radarr cannot or does not move, and the result says why. The title and its files keep their
-  history in Tabularr at the new folder. A dry run lists each folder it would rename once, with the
-  files the shorter folder lets fit.
+  Radarr cannot or does not move, and the result says why. A folder whose name holds no ID tag that
+  each media server showing its library reads, such as `{tmdb-603}` for Plex or `[tmdbid-603]` for
+  Jellyfin, keeps its name too, because a media server matches a folder without one by its name and
+  could match the shorter name to another work, and the result says how to add the ID through the
+  folder format in Sonarr or Radarr. The title and its files keep their history in Tabularr at the
+  new folder. A dry run lists each folder it would rename once, with the files the shorter folder
+  lets fit, and a file that fits only because its folder is shorter counts as one that would
+  change, or in a real run as one that was renamed, because its path changes.
 
 - **Library — A folder or a file that Shorten Long Paths for Windows shortened stays shortened.**
   *Rename Title Folders to Match Media Manager* skips a folder it shortened while *Rename Kept
@@ -171,6 +178,41 @@ All notable changes to this project are documented here. The format follows
 - **Docs — The Tracks Preset Builder is described on the manual's Edit Tracks page,** with every
   setting, how each one treats a track, and *Result*, and the Task Presets guide links there.
 
+- **Performance — The Posters view opens sooner the first time for a filter.** The browser asks
+  for the first two blocks of the Posters view at once, and each of Tabularr's two workers worked
+  out the filter's titles on its own. Now one worker works them out and keeps them, with the values
+  of the column they are sorted by, where both workers read them, while the other waits and reads
+  what it kept. On a library of a million files, the first visit of the Posters view filtered to
+  files with no subtitles took 298 to 577 ms and now takes 207 to 249 ms, and one filtered to
+  duplicate files 683 to 907 ms and now 488 to 536 ms.
+
+- **Performance — The first visit of a filter on a calculated field is quicker.** Tabularr keeps
+  the values of a calculated field, such as Duplicate Group Size, where both of its workers read
+  them, and now writes them once, in the order the table reads them, rather than as a table and an
+  index of it. On a library of a million files, working out Duplicate Group Size took 485 to 510 ms
+  and now takes 303 to 318 ms, so the first visit of the Folder View filtered to duplicate files
+  took 707 to 753 ms and now takes 483 to 524 ms.
+
+- **Performance — The Preview of the styles Problem Marks, Release Flag Marks, and Collection Health
+  finds its files sooner.** These styles read a file's general track, its release, its tracks, its
+  Sonarr, Radarr, or Lidarr rows, and the completion of its title, and their Preview tested every
+  file of the library against every condition. It now reads the files each condition names from
+  that condition's own table and stops once it has found more than a thousand. On a library of a
+  million files, Problem Marks finds its files in 31 to 97 ms instead of 242 to 334 ms, Release Flag
+  Marks in 26 to 29 ms instead of 34 to 35 ms, and Collection Health in 0.66 to 0.74 s instead of
+  1.5 s the first time and in 4 ms instead of half a second after that.
+
+- **Tasks — A run's sentence stays short however many folders, files, or servers it names.** A
+  run of *Shorten Long Paths for Windows* that failed on 212 folders listed every one of them in the
+  sentence on its Task Dashboard row. Now each list in a run's sentence names at most three, the
+  ones that matter most, and says how many there are in all, as in "Shorten the names of 212
+  folders, such as ... by at least 17 characters; Run Info lists each one." The same holds for the
+  `.plexmatch` files *Rename Files to Episode Order* leaves alone, the media servers *Write NFO Files*
+  asks, and the titles *Ask Connections to Rescan* asks about. A run in which files failed now
+  counts them as the progress column beside it does, as in "3,346 of 65,642 files failed, 62,296
+  were checked, and 3,171 would change." The Task Dashboard row shows a run's sentence in at most
+  two lines, with the whole sentence in its tooltip and in the task monitor, and a chat
+  notification and the desktop app's notification cut a sentence longer than 600 characters.
 - **Docs — The getting-started guides state facts rather than test reports.** The Docker Desktop
   pages name the versions their steps are for, the rootless Podman table gives the version each
   system installs, and More Web Workers gives its figures as facts. Both Docker Desktop pages word
@@ -930,6 +972,65 @@ All notable changes to this project are documented here. The format follows
   Install Update's page, or a name the app builds as it runs, such as *Media managers*, now reads
   as the app draws it.
 
+- **Processing — Fix Subtitle Files and Clean Subtitle Files keep a time that dialogue reads out
+  and remove a timing line written with a tilde.** A line such as "At 00:00:10,000 we leave." lost
+  its time, because a whole time alone was taken for a stray timing line, and a timing line written
+  as "00:01:02,000 ~ 00:01:04,000" left its tilde in the cue's text. A time inside a sentence now
+  stays, and a timing line joined by a tilde is removed whole, as one joined by an arrow is.
+- **UI — The video preview draws one subtitle track after a quick change of bitmap track.** Choosing
+  a VobSub track while a PGS or DVB track was still loading left both drawing over the video, one
+  on top of the other. Only the track chosen last is drawn now, and a track that finishes loading
+  after the preview closed draws nothing.
+- **UI — Pages that follow live updates catch up after the connection drops and comes back.** A
+  restart of Tabularr drops the connection for a moment, and the browser reconnects on its own, but
+  the pages were never told, so what changed meanwhile, such as a check of a script task, waited for
+  a reload. Each page now reads what it shows again when the connection comes back, and Settings →
+  Script Tasks also reads its list when the connection first opens, so a row no longer stays at
+  Checking after its check has ended.
+- **Tasks — The Task Dashboard keeps a finished run's results in its Results cell.** A run sends its
+  last update twice as it ends, and the second one replaced the counts the dashboard had drawn, such
+  as "6 checked" and "No samples", with the word Completed until the page was loaded again. With
+  Active Now off, a run that ended showed Completed without its counts. The row now keeps what the
+  server drew, and a run that ends while its row shows its progress has its results drawn.
+- **UI — Run Task's folder step keeps a long or right-to-left library name in its place.** A library
+  name of 300 characters pushed the folder's own name out of its row, ran the line under the list
+  under Select All, and ran a crumb past the edge of the picker, and a right-to-left name turned the
+  rest of its sentence around. The note after a path now stops at half the row, a crumb and the line
+  under the list break a long name, the line stops at two lines with the whole sentence on hover,
+  and each library name keeps its direction to itself.
+- **UI — An exported episode list's file name loses a backslash and the characters that turn text
+  around.** A series named "AC\DC" was offered as "AC\DC - Aired.csv", which Windows does not save
+  under that name, and a right-to-left override in a name showed the saved file's name back to front.
+  Both are left out of the name now.
+- **UI — The top bar's More Pages menu closes when its button leaves the bar.** Widening the window
+  while the menu was open hid the three-dot button but left an empty menu hanging under the bar.
+  The menu is also named More Pages for a screen reader, as its button is.
+
+- **Settings — The Title Tags page's lists fit long names in a window 1280 pixels wide.** A long
+  tag name from a connection or a long group name ends in an ellipsis and shows its whole text on
+  hover, so the tag here, the direction, the title count, and each row's menu stay in view, and a
+  linked tag's name shows in full on hover when it is cut short.
+
+- **Settings — The Set Group and Direction menus of the Title Tags selection bar stay inside the
+  window.** The Direction menu ran past the window's right edge in a window 1280 pixels wide and
+  cut off what each choice does.
+
+- **UI — With the Slim band height, a long library name gives way to Explore Library.** The name
+  now ends in an ellipsis rather than pushing the Explore Library button past the band's edge.
+
+- **Settings — The Default View help in the Add Library and Edit Library dialogs names the Media
+  Table.** It said the Media page, in Settings and in Setup.
+
+- **Tasks — Run Task's folder step lists Library Paths again each time it opens.** After a run
+  moved a title folder, such as one *Shorten Long Paths for Windows* shortened, the folder step went
+  on listing the folder by its old name until the page was loaded again. It now reads the list
+  again each time the step opens, and a folder picker that lists a folder that is gone opens on the
+  nearest folder above it that is still there.
+- **Library — A media server connected after the first library scan no longer leaves its tables
+  without database statistics until the night's maintenance.** A media server sync that writes
+  many rows outside a library scan, such as the first sync of a newly connected Plex, Jellyfin, or
+  Emby, now refreshes the statistics of the tables it grew, as a library scan does, so the pages
+  that read them stay fast on a new install.
 - **Docs — The getting-started guides no longer describe installs from before the first release.**
   The Windows installer guide, Sign In and Secure It, the rootless Podman guide, and the optional
   claim code page dropped the steps for older installs, which no released version needs.
@@ -978,6 +1079,31 @@ All notable changes to this project are documented here. The format follows
   the *Watch* column. Dry runs names the *Deferred* and *All* tabs, Schedules names *Monitor for
   Changes*, Notifications marks each event's name, and Your first API call shows all three tasks
   the search for `release` finds, under a tab named Linux and macOS.
+- **Desktop — The Mac app checks the server's signature as strictly as macOS's own codesign does.**
+  A server program whose file holds anything its signature does not cover is refused like a
+  program that Tabularr did not sign, and the start screen names it.
+
+- **Desktop — Tabularr refuses a launch whose arguments are not text, and says so.** A first
+  launch with such an argument showed nothing and ended at once, on every system, and now it shows
+  the message that names the argument, as it does for any option it does not know. On Windows, a
+  message that hands the open app arguments that are not text no longer opens a window, as on a Mac
+  and on Linux.
+
+- **Desktop — On a Mac, a later launch of Tabularr is answered even while another program holds
+  its way in.** The open app reads each later launch for at most five seconds and refuses one
+  longer than any launch can be, so a program that connects to it and keeps sending can no longer
+  keep every later launch from bringing Tabularr to the front.
+
+- **Desktop — The Linux start screen calls a program another copy of Tabularr only when it runs the
+  package's own file.** A program of your account that runs its own file where its own view of the
+  folders puts the package's path is now called another program, as any other program of the
+  account is.
+
+- **Deploy — A release's Homebrew server is signed by the same team as its Mac app.** The release
+  check reads each Mac signature's team from its Developer ID certificate, and refuses a Homebrew
+  tarball signed by another team than the Mac app's disk image, because the Mac app would refuse
+  that server.
+
 - **Docs — The manual's Media Table and Settings pages say what the app does.** Schedules said the
   scheduler rules were on System Schedules, which are on Settings, Tasks. Filters and Title Tags
   named a General source the column picker calls Container. The media panel page said Settings,

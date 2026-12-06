@@ -142,6 +142,29 @@ final class SharedQuerySetsTest extends TestCase
     }
 
     /**
+     * A rollup stored for both workers is written once, as a table keyed on its join columns, and
+     * no index is built for it in TEMP or in runtime.db: on the large library's Duplicate Group Size
+     * rollup the TEMP index and the runtime.db index took 80 ms each, and the copy's commit half of
+     * what it takes now. A group of no key joins no file, so it is not stored.
+     */
+    public function testARollupIsStoredOnceKeyedOnItsJoinColumnsWithNoIndexToBuild(): void
+    {
+        self::assertTrue($this->db->exec("UPDATE media_files SET edge_hash = NULL WHERE id = 201"));
+        [$first] = $this->worker($this->db);
+
+        [$ids, $statements] = $this->db->recordingStatements(fn(): array => $this->ids($first, self::duplicates()));
+
+        self::assertSame([101, 102], $ids);
+        self::assertSame([], array_values(array_filter($statements, static fn(string $sql): bool => str_contains($sql, 'CREATE INDEX') && str_contains($sql, 'calc_rollup'))), 'A rollup stored for both workers built an index.');
+        $table = RowCast::string($this->db->querySingle("SELECT json_extract(meta_json, '$.table') FROM runtime.cache_query_sets WHERE kind = '" . SharedQuerySets::ROLLUP . "'"));
+        $sql = RowCast::string($this->db->querySingle("SELECT sql FROM runtime.sqlite_master WHERE name = '" . $table . "'"));
+        self::assertStringContainsString('PRIMARY KEY ("edge_hash", "file_size")', $sql);
+        self::assertStringEndsWith('WITHOUT ROWID', $sql);
+        self::assertSame(0, RowCast::int($this->db->querySingle("SELECT COUNT(*) FROM runtime.sqlite_master WHERE type = 'index' AND tbl_name = '" . $table . "' AND sql IS NOT NULL")));
+        self::assertSame(2, RowCast::int($this->db->querySingle('SELECT COUNT(*) FROM runtime."' . $table . '"')), 'The groups of x\'aa\' and x\'bb\' are stored, and the file of no sample is not.');
+    }
+
+    /**
      * A worker that finds another holding the lock of a set it needs waits up to the lock's limit,
      * and then reads the rule in its correlated form, so the set is never built twice.
      */
@@ -283,6 +306,31 @@ final class SharedQuerySetsTest extends TestCase
         self::assertSame([], array_values(array_filter($statements, static fn(string $sql): bool => str_starts_with(ltrim($sql), 'SELECT COUNT('))), 'The second worker counted the view too.');
     }
 
+    /**
+     * A request that needs two rollups looks for each one just before it reads it, because storing
+     * the first can remove the second, when nobody read the second for the grace and newer rollups
+     * fill the cap, and a view of a removed table fails the request's query.
+     */
+    public function testARollupThatStoringAnotherRemovedIsBuiltRatherThanReadFromItsRemovedTable(): void
+    {
+        [$first] = $this->worker($this->db);
+        self::assertSame([], $this->ids($first, self::completed()));
+        self::assertSame(2, $this->stored(SharedQuerySets::ROLLUP));
+
+        $this->now += SharedQuerySets::GRACE_SECONDS + 1;
+        for ($i = 1; $i <= 4; $i++) {
+            self::assertTrue($this->db->exec(
+                "INSERT INTO runtime.cache_query_sets (kind, set_key, journal_token, watched_json, meta_json, built_at, read_at) VALUES ('" . SharedQuerySets::ROLLUP . "', 'other " . $i . "',"
+                    . " (SELECT COALESCE((SELECT token FROM main.media_change_marks WHERE id = 1), '')), '{}', '{\"table\":\"\"}', " . (int) $this->now . ', ' . (int) $this->now . ')',
+            ));
+        }
+        self::assertTrue($this->db->exec("DELETE FROM runtime.cache_query_sets WHERE kind = '" . SharedQuerySets::ROLLUP . "' AND set_key LIKE 'title_entries %'"));
+
+        [$second, $secondLog] = $this->worker($this->other);
+        self::assertSame([], $this->ids($second, self::completed()));
+        self::assertSame([0], self::rollupsFound($secondLog), 'The second worker read a rollup the request had removed.');
+    }
+
     /** A restore gives the change journal a new token, and a set stored under the old one is not read. */
     public function testASetStoredBeforeARestoreIsBuiltAgain(): void
     {
@@ -405,6 +453,12 @@ final class SharedQuerySetsTest extends TestCase
     private static function duplicates(): MediaQueryState
     {
         return self::flat([['source' => 'calc_file', 'field' => 'duplicate_group_size', 'operator' => 'gt', 'values' => ['1'], 'enabled' => true]]);
+    }
+
+    /** The files of a title whose completion is known, which needs the title's two rollups. */
+    private static function completed(): MediaQueryState
+    {
+        return self::flat([['source' => 'calc_title', 'field' => 'completion_percent', 'operator' => 'is_not_null', 'values' => [], 'enabled' => true]]);
     }
 
     /** The Folder view of `$state`'s filter, by name when `$sort` is empty, else by that column, largest first. */

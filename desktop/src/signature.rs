@@ -79,6 +79,10 @@ mod mac {
     /// `kSecCSSigningInformation`, which adds the certificates and the Team ID to what
     /// `SecCodeCopySigningInformation` returns.
     const SIGNING_INFORMATION: u32 = 1 << 1;
+    /// `kSecCSStrictValidate`, which refuses a program file that holds anything its signature does
+    /// not cover, such as bytes after the signature, as `codesign --verify` does. Without it the
+    /// check passes such a file, because its signed code is unchanged.
+    const STRICT_VALIDATE: u32 = 1 << 4;
 
     /// `CFDictionaryKeyCallBacks` and `CFDictionaryValueCallBacks`, whose address alone is used.
     #[repr(C)]
@@ -181,8 +185,9 @@ mod mac {
         let Some(compiled) = Owned::new(compiled) else { return false };
 
         // SAFETY: both are live objects. The check asks the kernel whether the process's code is
-        // still valid as it runs, and checks the signature against the requirement.
-        unsafe { SecCodeCheckValidity(code.0, 0, compiled.0) == 0 }
+        // still valid as it runs, validates its file strictly, and checks the signature against
+        // the requirement.
+        unsafe { SecCodeCheckValidity(code.0, STRICT_VALIDATE, compiled.0) == 0 }
     }
 
     /// The Team ID of this process's own Developer ID signature, or None for a program signed ad
@@ -270,5 +275,54 @@ mod tests {
         assert_eq!(mac::own_team(), None);
         assert!(!is_signed_by(me, "AB12CD34EF"));
         assert!(!is_signed_by(me, "not a team"));
+    }
+
+    /// Keeps a copy of this test program running while another test checks its signature.
+    #[cfg(target_os = "macos")]
+    #[test]
+    #[ignore = "a copy of the test program runs it so another test can check that copy's signature"]
+    fn waits_for_a_signature_check() {
+        std::thread::sleep(std::time::Duration::from_secs(30));
+    }
+
+    /// A running program whose file carries bytes after its signature is not valid, as
+    /// `codesign --verify` refuses its file, while an unchanged copy of the same program is. The
+    /// test program, which the linker signs ad hoc, stands in for a signed Server, and the
+    /// requirement `always` leaves the validity of its signature as the only thing checked.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_program_with_bytes_after_its_signature_is_refused() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let folder = std::env::temp_dir().join(format!("signature-test-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("a test folder");
+        let program = std::fs::read(std::env::current_exe().expect("the test program")).expect("its bytes");
+        let unchanged = folder.join("unchanged");
+        let grown = folder.join("grown");
+        std::fs::write(&unchanged, &program).expect("the unchanged copy");
+        std::fs::write(&grown, [program.as_slice(), b"bytes after the signature"].concat()).expect("the grown copy");
+        for file in [&unchanged, &grown] {
+            std::fs::set_permissions(file, std::fs::Permissions::from_mode(0o755)).expect("an executable copy");
+        }
+        let valid = |file: &std::path::Path| {
+            let mut child = std::process::Command::new(file)
+                .args(["--ignored", "--exact", "signature::tests::waits_for_a_signature_check"])
+                .stdout(std::process::Stdio::null())
+                .spawn()
+                .expect("the copy runs");
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            let pid = i32::try_from(child.id()).expect("a process id");
+            let running = child.try_wait().expect("the copy's state").is_none();
+            let valid = mac::satisfies(Some(pid), "always");
+            let _ = child.kill();
+            let _ = child.wait();
+            (running, valid)
+        };
+
+        let (unchanged_valid, grown_valid) = (valid(&unchanged), valid(&grown));
+        let _ = std::fs::remove_dir_all(&folder);
+
+        assert_eq!(unchanged_valid, (true, true), "an unchanged copy runs and is valid");
+        assert_eq!(grown_valid, (true, false), "a copy with bytes after its signature runs and is not valid");
     }
 }

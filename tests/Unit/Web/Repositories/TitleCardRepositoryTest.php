@@ -20,6 +20,7 @@ use App\Web\Query\FolderCountLock;
 use App\Web\Query\KeptFolderViews;
 use App\Web\Query\MediaTableQueryBuilder;
 use App\Web\Query\PreparedSortFiles;
+use App\Web\Query\SharedQuerySets;
 use App\Web\Query\SharedTitleSets;
 use App\Web\Query\TitleSetMaterializer;
 use App\Web\Query\TitleSortValues;
@@ -68,7 +69,7 @@ final class TitleCardRepositoryTest extends LibraryMutationDatabaseTest
         $this->exec("INSERT INTO media_files (id, file_path, filename, file_extension, file_size, file_mtime, created_at, library_id) VALUES (700, '/m/loose.txt', 'loose.txt', 'txt', 1, 1, '2026-01-01', 1)");
 
         self::assertTrue($this->db->exec("ATTACH DATABASE ':memory:' AS runtime"), $this->db->lastErrorMsg());
-        foreach ([...RuntimeSchema::sharedTitleSetStatements(), ...RuntimeSchema::keptFolderViewStatements(), ...RuntimeSchema::keptFolderViewReadStatements()] as $sql) {
+        foreach ([...RuntimeSchema::sharedTitleSetStatements(), ...RuntimeSchema::sharedQuerySetStatements(), ...RuntimeSchema::keptFolderViewStatements(), ...RuntimeSchema::keptFolderViewReadStatements()] as $sql) {
             self::assertTrue($this->db->exec($sql), $this->db->lastErrorMsg());
         }
         $results = new ResultHandler($this->logger);
@@ -98,6 +99,7 @@ final class TitleCardRepositoryTest extends LibraryMutationDatabaseTest
             new SharedTitleSets($this->main, $this->factory, $this->logger, $results, fn(): int => (int) $this->now),
             new KeptFolderViews($this->main, $this->factory, $this->logger, $results, $probe, $writers, $clock, $locks),
             $locks,
+            new SharedQuerySets($this->main, $this->factory, $this->logger, $results, $clock, new FolderCountLock(TemporaryDirectory::create('title-shared-set-locks')), fn(): int => (int) $this->now),
         );
         $table = self::createStub(MediaTableRepository::class);
         $table->method('inFilterRequest')->willReturnCallback(function (MediaQueryState $state, \Closure $read): mixed {
@@ -444,8 +446,7 @@ final class TitleCardRepositoryTest extends LibraryMutationDatabaseTest
     private function fullMatch(MediaQueryState $state): array
     {
         $this->sets->dropKeptSets();
-        $this->exec('DELETE FROM runtime.cache_title_set_positions');
-        $this->exec('DELETE FROM runtime.cache_title_sets');
+        $this->forgetStoredSets();
         $this->exec('UPDATE runtime.cache_folder_views SET stale = 1');
         $running = $this->running;
         $this->running = false;
@@ -454,8 +455,7 @@ final class TitleCardRepositoryTest extends LibraryMutationDatabaseTest
         $described = self::described($page);
         $this->running = $running;
         $this->sets->dropKeptSets();
-        $this->exec('DELETE FROM runtime.cache_title_set_positions');
-        $this->exec('DELETE FROM runtime.cache_title_sets');
+        $this->forgetStoredSets();
         $this->exec('UPDATE runtime.cache_folder_views SET stale = 0');
 
         return $described;
@@ -590,10 +590,13 @@ final class TitleCardRepositoryTest extends LibraryMutationDatabaseTest
     }
 
     /** Deletes the sets stored for every worker, so a page reads this worker's own set or builds one. */
+    /** Forgets every set, match, and value stored for the other workers, so the next page reads its own. */
     private function forgetStoredSets(): void
     {
         $this->exec('DELETE FROM runtime.cache_title_set_positions');
         $this->exec('DELETE FROM runtime.cache_title_sets');
+        $this->exec('DELETE FROM runtime.cache_query_set_groups');
+        $this->exec('DELETE FROM runtime.cache_query_sets');
     }
 
     private function state(int $perPage = 200, int $page = 1): MediaQueryState

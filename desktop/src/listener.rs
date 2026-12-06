@@ -150,6 +150,7 @@ pub fn own_listeners(port: u16) -> Vec<PortHolder> {
         return Vec::new();
     }
     let Ok(processes) = std::fs::read_dir("/proc") else { return Vec::new() };
+    let package = file_identity(std::path::Path::new(LINUX_RUNTIME_FRANKENPHP));
 
     let mut named = Vec::new();
     for process in processes.flatten() {
@@ -167,7 +168,8 @@ pub fn own_listeners(port: u16) -> Vec<PortHolder> {
         if holds {
             let name = std::fs::read_to_string(process.path().join("comm")).unwrap_or_default();
             let exe = std::fs::read_link(process.path().join("exe")).map(|link| link.to_string_lossy().into_owned()).unwrap_or_default();
-            named.push(PortHolder { named: program_name(name.trim(), pid), tabularr: is_tabularr_runtime(&exe) });
+            let tabularr = is_tabularr_runtime(&exe, file_identity(&process.path().join("exe")), package);
+            named.push(PortHolder { named: program_name(name.trim(), pid), tabularr });
         }
     }
 
@@ -190,15 +192,42 @@ pub struct PortHolder {
 #[cfg(any(target_os = "linux", test))]
 const LINUX_RUNTIME_FRANKENPHP: &str = "/opt/tabularr/runtime/frankenphp/frankenphp";
 
-/// True when `exe`, the link `/proc/<pid>/exe` holds, is the FrankenPHP of a Tabularr runtime.
+/// True when a program is the FrankenPHP of a Tabularr runtime: `exe` is the link
+/// `/proc/<pid>/exe` holds, `running` the file it runs, and `package` the package's file.
 ///
 /// The program's name does not decide, because the account can run any FrankenPHP, or any program
-/// it names frankenphp, from a folder of its own. The package's file is root's, so a program at
-/// that path is the package's own, started by hand or by an older unit. An upgrade that replaced
-/// the file leaves the running one marked as deleted, and it is still that copy.
+/// it names frankenphp, from a folder of its own. The link's path does not decide alone either,
+/// because the account can make a mount namespace of its own in which a file of its own lies at the
+/// package's path, and the link then names that path. So the file that runs must be the package's
+/// file, which is root's, started by hand or by an older unit. An upgrade that replaced the file
+/// leaves the running one marked as deleted, and it is still that copy when it is root's, because
+/// only root removes a file from the package's folder.
 #[cfg(any(target_os = "linux", test))]
-fn is_tabularr_runtime(exe: &str) -> bool {
-    exe.strip_suffix(" (deleted)").unwrap_or(exe) == LINUX_RUNTIME_FRANKENPHP
+fn is_tabularr_runtime(exe: &str, running: Option<FileIdentity>, package: Option<FileIdentity>) -> bool {
+    let Some(running) = running else { return false };
+
+    match exe.strip_suffix(" (deleted)") {
+        Some(path) => path == LINUX_RUNTIME_FRANKENPHP && running.owner == 0,
+        None => exe == LINUX_RUNTIME_FRANKENPHP && package == Some(running),
+    }
+}
+
+/// A file as the system knows it: the device it lies on, its inode, and the account that owns it.
+#[cfg(any(target_os = "linux", test))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct FileIdentity {
+    device: u64,
+    inode: u64,
+    owner: u32,
+}
+
+/// The identity of the file at `path`, following links, as `/proc/<pid>/exe` leads to the file a
+/// program runs, also one in another mount namespace or one that was removed.
+#[cfg(target_os = "linux")]
+fn file_identity(path: &std::path::Path) -> Option<FileIdentity> {
+    use std::os::unix::fs::MetadataExt;
+
+    std::fs::metadata(path).ok().map(|metadata| FileIdentity { device: metadata.dev(), inode: metadata.ino(), owner: metadata.uid() })
 }
 
 /// The inode of each socket of account `uid` that listens on `port` in one `/proc/net/tcp` or
@@ -1042,11 +1071,21 @@ mod tests {
 
     /// Only the package's FrankenPHP is a Tabularr runtime, also after an upgrade replaced its
     /// file, and a FrankenPHP the account copied to a folder of its own, even one shaped like the
-    /// package's, is another program.
+    /// package's, is another program. So is a file of the account's own that its own mount
+    /// namespace shows at the package's path, which `/proc/<pid>/exe` then names by that path,
+    /// because the file that runs is not the package's.
     #[test]
     fn only_the_packages_frankenphp_is_a_tabularr_runtime() {
-        assert!(is_tabularr_runtime("/opt/tabularr/runtime/frankenphp/frankenphp"));
-        assert!(is_tabularr_runtime("/opt/tabularr/runtime/frankenphp/frankenphp (deleted)"));
+        let package = Some(FileIdentity { device: 2049, inode: 41, owner: 0 });
+        let path = "/opt/tabularr/runtime/frankenphp/frankenphp";
+
+        assert!(is_tabularr_runtime(path, package, package));
+        assert!(is_tabularr_runtime("/opt/tabularr/runtime/frankenphp/frankenphp (deleted)", Some(FileIdentity { device: 2049, inode: 40, owner: 0 }), package));
+        assert!(!is_tabularr_runtime(path, Some(FileIdentity { device: 2049, inode: 913, owner: 1000 }), package), "the account's file at the package's path");
+        assert!(!is_tabularr_runtime(path, Some(FileIdentity { device: 2049, inode: 77, owner: 0 }), package), "another root file at the package's path");
+        assert!(!is_tabularr_runtime("/opt/tabularr/runtime/frankenphp/frankenphp (deleted)", Some(FileIdentity { device: 2049, inode: 913, owner: 1000 }), package));
+        assert!(!is_tabularr_runtime(path, None, package), "a program whose file cannot be read");
+        assert!(!is_tabularr_runtime(path, package, None), "no package installed");
         for other in [
             "/home/lab/frankenphp",
             "/home/lab/opt/tabularr/runtime/frankenphp/frankenphp",
@@ -1055,7 +1094,7 @@ mod tests {
             "/usr/bin/python3.11",
             "",
         ] {
-            assert!(!is_tabularr_runtime(other), "{other}");
+            assert!(!is_tabularr_runtime(other, package, package), "{other}");
         }
     }
 

@@ -256,7 +256,7 @@ fn encode_launch(cwd: &str, args: &[String]) -> Vec<u8> {
 }
 
 /// The working folder and the arguments a later launch sent, or None when the bytes are not whole
-/// fields of that format.
+/// fields of that format or a field is not UTF-8.
 fn decode_launch(mut data: &[u8]) -> Option<(String, Vec<String>)> {
     let mut fields = Vec::new();
     while !data.is_empty() {
@@ -265,7 +265,7 @@ fn decode_launch(mut data: &[u8]) -> Option<(String, Vec<String>)> {
         if rest.len() < length {
             return None;
         }
-        fields.push(String::from_utf8_lossy(&rest[..length]).into_owned());
+        fields.push(String::from_utf8(rest[..length].to_vec()).ok()?);
         data = &rest[length..];
     }
     let mut fields = fields.into_iter();
@@ -275,13 +275,13 @@ fn decode_launch(mut data: &[u8]) -> Option<(String, Vec<String>)> {
 }
 
 /// The working folder and the arguments of an older build's "|"-joined text, which ends at its NUL,
-/// or None when it holds nothing.
+/// or None when it holds nothing or is not UTF-8.
 fn decode_joined_launch(data: &[u8]) -> Option<(String, Vec<String>)> {
     let text = data.split(|byte| *byte == 0).next().unwrap_or_default();
     if text.is_empty() {
         return None;
     }
-    let text = String::from_utf8_lossy(text);
+    let text = std::str::from_utf8(text).ok()?;
     let mut parts = text.split('|');
     let cwd = parts.next().unwrap_or_default().to_string();
 
@@ -412,6 +412,18 @@ mod tests {
         assert_eq!(decode_launch(&sent[..2]), None);
         assert_eq!(decode_launch(&[]), None);
         assert_eq!(decode_launch(&[255, 255, 255, 255, b'a']), None);
+    }
+
+    /// Bytes that are not UTF-8 are no launch, as the Mac's socket and the Linux session bus refuse
+    /// them, rather than a launch whose arguments carry replacement characters.
+    #[test]
+    fn a_message_that_is_not_utf8_is_no_launch() {
+        let mut sent = encode_launch("C:\\", &["TabularrShell.exe".to_string(), "--focus".to_string()]);
+        let last = sent.len() - 1;
+        sent[last] = 0xFF;
+
+        assert_eq!(decode_launch(&sent), None);
+        assert_eq!(decode_joined_launch(b"C:\\|TabularrShell.exe|--focu\xFF\0"), None);
     }
 
     /// An older build's "|"-joined text still reaches the running process, as far as it can say.

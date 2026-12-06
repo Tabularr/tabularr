@@ -1977,7 +1977,11 @@ refuses to start without that file or without `rcodesign` in the rig, which `-Rc
 
 - `tools/prepare-release.php` reads the tarball as a stream and refuses it unless its `frankenphp`
   and the bundle's executable carry a Developer ID Application certificate, the hardened runtime,
-  and one Team ID, and the bundle carries its seal, `_CodeSignature/CodeResources`.
+  and one Team ID, and the bundle carries its seal, `_CodeSignature/CodeResources`. It reads the
+  team from the signer's certificate in the signature, which must be a Developer ID Application
+  certificate issued by the Developer ID Certification Authority, and refuses a code directory that
+  names another team than that certificate. It also refuses a tarball signed by another team than
+  the Mac app's disk image, because the Mac window trusts only a Server of its own team.
 - Homebrew installs the tarball's files as they are, so the signatures reach the Cellar byte for
   byte, and the formula's test asks `codesign` about both.
 - `build-app.sh` removes the tarball's bundle from the app before it signs ad hoc, because an

@@ -302,7 +302,7 @@ fn main() {
     // skipped. The fallback is the installed app on 7676 rather than doing nothing, so a
     // mistyped --port opened a window onto a different installation that looked like the one
     // asked for. args.rs records the measurement before loosening this.
-    let launch = match args::parse(std::env::args().skip(1)) {
+    let launch = match args::texts(std::env::args_os().skip(1)).and_then(args::parse) {
         Ok(launch) => launch,
         Err(complaint) => {
             args::refuse(&complaint);

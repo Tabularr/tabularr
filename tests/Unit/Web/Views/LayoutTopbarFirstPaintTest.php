@@ -172,6 +172,11 @@ final class LayoutTopbarFirstPaintTest extends TestCase
         self::assertStringNotContainsString('id="topbar-pages-toggle"', $html);
         self::assertStringNotContainsString('fa-flag', $html);
         self::assertStringNotContainsString('<span class="topbar-btn-label">Pages</span>', $html);
+        self::assertSame(
+            1,
+            preg_match('~<div class="menu menu--end topbar-pages-menu" id="topbar-pages-menu" role="menu" aria-label="More Pages"~', $html),
+            'The menu is named as its button is, so a screen reader hears More Pages in both.',
+        );
     }
 
     /**

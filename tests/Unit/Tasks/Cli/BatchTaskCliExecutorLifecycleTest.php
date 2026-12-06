@@ -105,7 +105,7 @@ final class BatchTaskCliExecutorLifecycleTest extends TestCase
     public static function summaries(): iterable
     {
         yield 'success' => [new TaskRunSummary(7, 5, 0, 2, 3, 1, 0, 11), 'completed', 'Completed: 5 checked, 3 changed, 1 matches, 2 skipped of 7.', "'Test task' finished: 3 of 5 files modified.", false];
-        yield 'item failure' => [new TaskRunSummary(7, 4, 1, 2, 3, 1, 0, 11), 'completed_with_errors', '1 file failed (4 checked, 3 changed, 1 matches, 2 skipped of 7).', "'Test task' finished with 1 file failed; 3 of 5 files modified.", false];
+        yield 'item failure' => [new TaskRunSummary(7, 4, 1, 2, 3, 1, 0, 11), 'completed_with_errors', '1 of 7 files failed, 4 were checked, 3 changed, 1 matched, and 2 were skipped.', "'Test task' finished with 1 file failed; 3 of 5 files modified.", false];
         yield 'dry run' => [new TaskRunSummary(7, 5, 0, 2, 0, 1, 3, 11), 'completed', 'Completed: 5 checked, 3 would change, 1 matches, 2 skipped of 7.', "Dry run of 'Test task' finished: 3 of 5 files would be modified.", true];
     }
 
@@ -134,7 +134,7 @@ final class BatchTaskCliExecutorLifecycleTest extends TestCase
     /** @return iterable<string, array{TaskRunSummary, string}> */
     public static function failedRuns(): iterable
     {
-        yield 'a failed file' => [new TaskRunSummary(1, 0, 1, 0, 0), '1 file failed (0 checked of 1).'];
+        yield 'a failed file' => [new TaskRunSummary(1, 0, 1, 0, 0), '1 of 1 file failed.'];
         yield 'the time limit' => [
             new TaskRunSummary(7, 4, 0, 3, 3, runTimeLimitReachedSeconds: 60),
             'Stopped after 1 minute, the time limit per run, with 4 of 7 files done.',

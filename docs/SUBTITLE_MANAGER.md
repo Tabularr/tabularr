@@ -290,7 +290,9 @@ mapper lays them under a run's own options.
   its hard space. Remove Malformed Timing Lines runs first: it removes the number and the
   timing of another cue that a malformed block left inside a cue's text, such as
   `299 00:15: 00:15:14,145`, which holds at least one whole time with its milliseconds, so a
-  cue that only mentions a time or a number keeps its text. A fix cleans before it wraps, so
+  cue that only mentions a time or a number keeps its text. A whole time alone, which dialogue
+  that reads one out writes, is kept too, so a removed timing line holds a cue number, an arrow
+  or a tilde between two times, or a second time. A fix cleans before it wraps, so
   such a cue is never wrapped, and New Subtitles counts it as a text error rather than a long
   line, because `SubtitleFixChecks` runs the fixer with the cleaner's text corrections and
   without its ad checks.

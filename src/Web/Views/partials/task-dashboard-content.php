@@ -698,11 +698,11 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                 <div class="td-row-log td-target-summary"><?= ViewEscape::escape($targetDescription) ?></div>
                             <?php endif; ?>
                             <?php if ($noticeText !== ''): ?>
-                                <?= InlineStatus::html($noticeShown, StatusTone::Warning, small: true, attributes: ['data-tooltip' => $noticeText], extra: 'td-row-notice') ?>
+                                <?= InlineStatus::html($noticeShown, StatusTone::Warning, small: true, attributes: ['data-tooltip' => $noticeText], extra: 'td-row-notice', twoLines: true) ?>
                             <?php endif; ?>
                             <?php if ($errText !== ''): ?>
                                 <div class="td-row-error">
-                                    <span<?= ValueTitle::attribute($errText) ?>><?= ViewEscape::escape($rowPresenter->errorLine($errText)) ?></span>
+                                    <span class="td-row-error-text"<?= ValueTitle::attribute($errText) ?>><?= ViewEscape::escape($rowPresenter->errorLine($errText)) ?></span>
                                     <?php /* The copy holds the whole error, even past the row's limit, because
                                              the tail an ellipsis drops is where a stack-shaped message says what
                                              failed. */ ?>

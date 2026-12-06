@@ -1471,7 +1471,10 @@ not one.
 | `library-path` | The whole filesystem: `/`, or every drive letter the server can open on Windows, with the `server` allowlist beside them so a library on a share stays in reach. |
 
 A parent that resolves to a filesystem root is refused, because the app infers that parent
-rather than reading it from configuration.
+rather than reading it from configuration. A folder that is gone, such as a title folder a run
+moved since the picker listed it, lists the nearest folder above it that is still there, and the
+climb stops at the first parent spelled outside the roots, so it never asks the disk about a
+path the roots do not hold.
 
 `library-path` is the one scope that holds the whole disk, and it serves the *Path* field of
 Add Library Path alone. A new library is new media, which lies outside every directory the
