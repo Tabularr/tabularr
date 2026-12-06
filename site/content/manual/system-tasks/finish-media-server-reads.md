@@ -67,5 +67,5 @@ For a changed album it reads that album's artists rather than the whole Plex lib
 When no read is waiting, the task ends with this line.
 
 ```text title="Closing line"
-No media-server reads are due.
+No media server has a title left to read.
 ```

@@ -68,10 +68,17 @@ class UpdateLibraryStatisticsSystemTask implements ExecutableTask
     {
         $libraryId = $this->resolveLibraryId($context);
 
-        $label = $libraryId !== null ? 'library #' . $libraryId : 'all libraries';
+        // A person reads the library by the name they gave it, and a library whose name is
+        // gone, as one deleted while the run waited, by its number.
+        $name = $libraryId !== null ? ($this->libraryRepository->loadNameMap()[$libraryId] ?? '') : '';
+        $label = match (true) {
+            $libraryId === null => 'all libraries',
+            $name !== ''        => 'the library ' . $name,
+            default             => 'library #' . $libraryId,
+        };
         $this->logger->debug('execute: jobId=' . $context->getJobId() . ' target=' . $label, LogCategory::forClass(self::class));
 
-        $reporter->emit('running', 10, 'Starting library statistics computation for ' . $label . '.', null, 'info');
+        $reporter->emit('running', 10, 'Updating the statistics of ' . $label . '.', null, 'info');
 
         $onProgress = null;
         if ($libraryId === null) {
@@ -151,7 +158,7 @@ class UpdateLibraryStatisticsSystemTask implements ExecutableTask
         // The digits are grouped. This sentence is read on the dashboard, where "137055" is
         // a number the reader has to count the columns of.
         $message = sprintf(
-            'Library statistics computed for %s: %s, %s.',
+            'Updated the statistics of %s: %s, %s.',
             $label,
             CountFormatter::withNoun($titleCount, 'title', 'titles'),
             CountFormatter::withNoun($fileCount, 'file', 'files'),

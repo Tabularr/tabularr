@@ -41,7 +41,7 @@ final class CleanUpAfterUpgradesSystemTask implements ExecutableTask
         $config = $context->getConfig();
         $records = Json::decodeStored(Cast::toString($config['upgrades_json'] ?? null), $error);
         if (!is_array($records) || $records === [] || $context->getPrimaryPath() === null) {
-            return Result::invalidArgumentFailure('Upgrade cleanup requires the replaced files and the imported path.', LogLevel::Error);
+            return Result::invalidArgumentFailure('Nothing was cleaned up, because the run names no upgrade. Sonarr or Radarr names the replaced files and the new file when it upgrades one.', LogLevel::Error);
         }
         return Result::success();
     }

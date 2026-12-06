@@ -95,5 +95,5 @@ TMDB and TVDB answer 429 Too Many Requests when they get more requests than they
 While no metadata provider connection is turned on.
 
 ```text title="Closing line"
-Completed: nothing was refreshed, because no connection is enabled for this update.
+Completed: nothing was refreshed, because no connection that this task reads is enabled.
 ```

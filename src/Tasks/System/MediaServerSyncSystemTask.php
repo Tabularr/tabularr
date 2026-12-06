@@ -114,7 +114,7 @@ final class MediaServerSyncSystemTask implements ExecutableTask
         );
         if ($statsByConnection === []) {
             return Result::successWithObject(
-                new SystemTaskOutcome('No enabled ' . $label . ' connections configured.', false),
+                new SystemTaskOutcome('No ' . $label . ' connection is enabled, so nothing was read.', false),
                 'No enabled ' . $label . ' connections.',
                 LogLevel::Debug,
             )->withCategory(LogCategory::forClass(self::class));
