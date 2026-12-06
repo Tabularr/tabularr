@@ -31,6 +31,7 @@ final class PageHeadsKeepToastsClearTest extends TestCase
         'pages/connection-sign-in-return.php',
         'pages/database-renamed.php',
         'pages/database-unavailable.php',
+        'pages/disk-full.php',
         'pages/login.php',
         'pages/migration.php',
         'pages/restore-offer.php',
