@@ -416,7 +416,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         self::assertStringStartsWith('The default is Aired', strip_tags($lines['episode_order']));
 
         $absolute = new MetadataChoicePatch([MetadataChoicePart::EpisodeOrder], null, null, null, 'themoviedb|absolute:a1');
-        self::assertContains("How your files fit TMDB's Absolute is known after the save.", $this->said([1], $absolute));
+        self::assertContains("How many of your files TMDB's Absolute has at the same episode number is known after the save.", $this->said([1], $absolute));
         self::assertSame(['Nothing yet.'], $this->said([1], new MetadataChoicePatch([MetadataChoicePart::EpisodeOrder], null, null, null, 'themoviedb|dvd:none')), 'An order no provider offers changes nothing.');
     }
 

@@ -47,7 +47,7 @@ $unrecorded = array_map(static fn(string $service): string => ConnectionTypes::f
     <thead>
         <tr>
             <th scope="col">Data</th>
-            <?= $row->details()->inTabularr()->html() ?>
+            <?php $inTabularr = $row->details()->inTabularr(); ?><?= $inTabularr->headingHtml() ?>
             <?php foreach ($services as $recordService): ?>
                 <th class="pm-details-gap" aria-hidden="true"></th>
                 <th scope="col"><?= ProviderMark::html($recordService) ?></th>

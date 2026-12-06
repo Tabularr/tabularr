@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 use App\Core\Utils\Cast;
 use App\Web\Config\Icon;
-use App\Web\Presenters\InTabularrHeading;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\ConfirmedMatchDifferences;
 use App\Web\Presenters\InlineStatus;
+use App\Web\Presenters\InTabularrHeading;
 use App\Web\Presenters\ProviderMark;
 use App\Web\Presenters\ReviewMatchDetails;
 use App\Web\Presenters\StatusTone;
@@ -69,7 +69,7 @@ $headed = $differences?->headsBox() ?? false;
                     <thead>
                         <tr>
                             <th scope="col">Signal</th>
-                            <?= $differences->inTabularr()->html() ?>
+                            <?php $inTabularr = $differences->inTabularr(); ?><?= $inTabularr->headingHtml() ?>
                             <th class="pm-details-gap" aria-hidden="true"></th>
                             <th scope="col"><?= ProviderMark::html($differences->service) ?></th>
                             <th class="pm-details-gap" aria-hidden="true"></th>

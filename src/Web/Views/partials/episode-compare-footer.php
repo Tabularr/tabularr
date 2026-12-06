@@ -40,24 +40,24 @@ $orderVals = ['service' => $compared['service'], 'order' => $compared['value'], 
     <button type="button" class="btn btn--ghost" data-action="modal.remove">Close</button>
     <?php if ($footer !== null): ?>
         <?php if ($footerUndo !== null): ?>
-            <button type="button" class="btn" data-row-action="undo-use" hx-post="/ui/title/<?= (int) $titleId ?>/episode-orders/undo-use"
+            <button type="button" class="btn btn--ghost" data-row-action="undo-use" hx-post="/ui/title/<?= (int) $titleId ?>/episode-orders/undo-use"
                     hx-vals="<?= ViewEscape::escape(Json::encodeValue($footerUndo + ['from' => 'compare', 'compare_service' => $compared['service'], 'compare_order' => $compared['value']]) ?? '{}') ?>"
                     hx-target="#episode-compare-footer" hx-swap="outerHTML" data-tooltip="Hands this series back to the episode order Tabularr used before">Undo</button>
         <?php elseif ($footer->usedInTabularr): ?>
-            <button type="button" class="btn" disabled aria-pressed="true" data-tooltip="<?= ViewEscape::escape($footer->tabularrTooltip()) ?>">Set in Tabularr</button>
+            <button type="button" class="btn btn--ghost" disabled aria-pressed="true" data-tooltip="<?= ViewEscape::escape($footer->tabularrTooltip()) ?>">Set in Tabularr</button>
         <?php else: ?>
-            <button type="button" class="btn" data-row-action="use-order" hx-post="/ui/title/<?= (int) $titleId ?>/episode-orders/use"
+            <button type="button" class="btn btn--ghost" data-row-action="use-order" hx-post="/ui/title/<?= (int) $titleId ?>/episode-orders/use"
                     hx-vals="<?= ViewEscape::escape(Json::encodeValue($orderVals) ?? '{}') ?>"
                     hx-target="#episode-compare-footer" hx-swap="outerHTML" data-tooltip="<?= ViewEscape::escape($footer->tabularrTooltip()) ?>">Set in Tabularr</button>
         <?php endif; ?>
         <?php if ($footer->showsSetInPlex()): ?>
-            <?php if ($footer->canSetInPlex()): ?>
-                <button type="button" class="btn btn--primary" data-action="episode-compare.set-in-plex" data-compare-title="<?= (int) $titleId ?>" data-compare-wish="<?= ViewEscape::escape($footer->wish) ?>"
-                        data-compare-name="<?= ViewEscape::escape($footer->name) ?>" data-compare-back="<?= ViewEscape::escape('/partials/title/' . $titleId . '/episode-compare?' . http_build_query(['service' => $compared['service'], 'order' => $compared['value']], '', '&', PHP_QUERY_RFC3986)) ?>"
-                        data-tooltip="<?= ViewEscape::escape('Sets ' . $footer->name . ' on the series in Plex') ?>">Set in Plex</button>
-            <?php else: ?>
-                <button type="button" class="btn btn--primary" disabled aria-describedby="episode-compare-footer-status">Set in Plex</button>
-            <?php endif; ?>
+            <?php // Set in Plex is the row's one solid button, off with the reason in the line beside it when Plex cannot be set to the order.?>
+            <?php $back = '/partials/title/' . $titleId . '/episode-compare?' . http_build_query(['service' => $compared['service'], 'order' => $compared['value']], '', '&', PHP_QUERY_RFC3986); ?>
+            <button type="button" class="btn btn--primary"<?= $footer->canSetInPlex()
+                ? ' data-action="episode-compare.set-in-plex" data-compare-title="' . (int) $titleId . '" data-compare-wish="' . ViewEscape::escape($footer->wish) . '"'
+                    . ' data-compare-name="' . ViewEscape::escape($footer->name) . '" data-compare-back="' . ViewEscape::escape($back) . '"'
+                    . ' data-tooltip="' . ViewEscape::escape('Sets ' . $footer->name . ' on the series in Plex') . '"'
+                : ' disabled aria-describedby="episode-compare-footer-status"' ?>>Set in Plex</button>
         <?php endif; ?>
     <?php endif; ?>
 </div>

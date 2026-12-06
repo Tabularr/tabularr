@@ -41,7 +41,7 @@ final class EpisodeCompareFooterViewTest extends TestCase
     {
         $html = self::footer(self::line(offered: EpisodeOrderLine::OFFERED, inUse: true, inPlexNow: EpisodeOrderLine::PLEX_CURRENT), 'order:tmdbAiring');
 
-        self::assertStringContainsString('<button type="button" class="btn" disabled aria-pressed="true" data-tooltip="Tabularr numbers this series by TMDB Aired already.">Set in Tabularr</button>', $html);
+        self::assertStringContainsString('<button type="button" class="btn btn--ghost" disabled aria-pressed="true" data-tooltip="Tabularr numbers this series by TMDB Aired already.">Set in Tabularr</button>', $html);
         self::assertStringContainsString('Tabularr numbers this series by TMDB Aired already. Plex shows this series in TMDB Aired already.', $html);
     }
 

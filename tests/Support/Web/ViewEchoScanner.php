@@ -205,6 +205,8 @@ final class ViewEchoScanner
         // The line above a list of each task's value writes only counts it escapes and the
         // words On and Off, and the rest is fixed.
         'countsHtml'              => \App\Web\Presenters\TaskOptionValues::class,
+        // The heading of the column of what Tabularr knows of a title escapes its text and its tooltip.
+        'headingHtml'             => \App\Web\Presenters\InTabularrHeading::class,
     ];
 
     /**
@@ -219,6 +221,8 @@ final class ViewEchoScanner
      */
     private const array ESCAPING_STATIC_CALLS = [
         'ViewEscape::escape' => \App\Web\Presenters\ViewEscape::class,
+        // A row's heading escapes the row's name, and its tooltip is a fixed sentence.
+        'InTabularrHeading::rowHeading' => \App\Web\Presenters\InTabularrHeading::class,
         'ViewEscape::path' => \App\Web\Presenters\ViewEscape::class,
         // A name, a list of names, and a shown path escape each value inside fixed isolating
         // `<bdi>` tags, and a list joins them with fixed words.

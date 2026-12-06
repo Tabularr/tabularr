@@ -51,8 +51,8 @@ final readonly class InTabularrHeading
         return '<th scope="row"' . (in_array($row, self::FILE_ROWS, true) ? ' data-tooltip="' . ViewEscape::escape(self::FROM_FILES) . '"' : '') . '>' . ViewEscape::escape($row) . '</th>';
     }
 
-    /** The heading cell. */
-    public function html(): string
+    /** The heading cell, which escapes its text and its tooltip. */
+    public function headingHtml(): string
     {
         return '<th scope="col"' . ($this->tooltip === '' ? '' : ' data-tooltip="' . ViewEscape::escape($this->tooltip) . '"') . '>' . ViewEscape::escape($this->text) . '</th>';
     }

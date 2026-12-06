@@ -191,7 +191,7 @@ The buttons at the bottom act on the order you compare:
 
 When Plex does not offer the order for the series, or shows the series in it already, *Set in Plex* is grayed out and the message beside it says why, and names another way where one helps, such as [Write .plexmatch Files](/manual/metadata-tasks/write-plexmatch-files).
 
-Set Episode Order in Plex counts something else: how Plex shows each file in the order, judged by the episode your media manager, such as Sonarr, says the file holds. This list judges by the episode Tabularr matched to the file. So a file that Tabularr matched to a special, while Sonarr names a regular episode, has a different episode number here and stays right in Set Episode Order in Plex.
+*Set Episode Order in Plex* counts something else: how Plex shows each file in the order, judged by the episode your media manager, such as Sonarr, says the file holds. This list judges by the episode Tabularr matched to the file. So a file that Tabularr matched to a special, while Sonarr names a regular episode, has a different episode number here and stays right in *Set Episode Order in Plex*.
 
 ![Compare Episodes for The Prince of Tennis II, an anime whose later seasons TMDB Aired numbers otherwise](shot:compare-episodes "Each file beside its episode in TMDB Aired. The first season is at the same episode numbers, and the State column marks each later file that has a different number, needs a review, or is not in the order.")
 

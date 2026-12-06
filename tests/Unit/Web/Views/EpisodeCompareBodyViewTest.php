@@ -48,10 +48,10 @@ final class EpisodeCompareBodyViewTest extends TestCase
     }
 
     /**
-     * A review at its own number fits the order, and still counts under Review, where its row says
-     * Review, so "All 2 at the same episode number" never stands over it.
+     * A review at its own number is at the same episode number, as the order's card counts it, and
+     * the sentence names it to review, which its row's state says too, under Needs Review.
      */
-    public function testTheHeaderCountsAReviewAtItsNumberApartFromThoseThatFit(): void
+    public function testTheHeaderCountsAReviewAtItsNumberAndNamesItToReview(): void
     {
         $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, true, 1), true);
         $html = $this->render([
@@ -59,8 +59,7 @@ final class EpisodeCompareBodyViewTest extends TestCase
             $this->row(EpisodeMatchState::Review, EpisodeOrderFit::Same),
         ], [$line]);
 
-        self::assertStringContainsString('>TMDB Aired: 1 of 2 at the same episode number</option>', $html);
-        self::assertStringNotContainsString('All 2', $html);
+        self::assertStringContainsString('>TMDB Aired: All 2 at the same episode number, 1 to review</option>', $html);
         self::assertMatchesRegularExpression('~data-fit="review">Needs Review<span class="segmented-control__count">1</span>~', $html);
         self::assertSame(1, substr_count($html, '<tr data-fit="review"'));
         self::assertSame(0, substr_count($html, 'eo-note'), 'The state already says Review.');
@@ -154,18 +153,16 @@ final class EpisodeCompareBodyViewTest extends TestCase
     }
 
     /**
-     * Compare Episodes has one button that opens Set Episode Order in Plex for the series, in the
-     * order compared where Plex lists it, beside Export Table as CSV, and none for a series no Plex
-     * offers orders for (F331 item 1).
+     * Set in Plex stands in the dialog's footer, after Set in Tabularr, so the toolbar over the
+     * episodes holds no button that opens Set Episode Order in Plex.
      */
-    public function testSetInPlexOpensTheDialogForTheSeriesInTheOrderCompared(): void
+    public function testTheToolbarLeavesSetInPlexToTheFooter(): void
     {
         $html = $this->render([], setInPlex: true, wish: 'order:tmdbAiring');
 
-        self::assertSame(1, substr_count($html, 'data-action="set-episode-order.open-dialog"'));
-        self::assertMatchesRegularExpression('#<button type="button" class="btn btn--sm" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="1" data-set-order-wish="order:tmdbAiring"[^>]*>[^<]*<i[^>]*></i> Set in Plex…</button>#', $html);
-        self::assertLessThan((int) strpos($html, 'Export Table as CSV'), (int) strpos($html, 'Set in Plex…'));
-        self::assertStringNotContainsString('set-episode-order.open-dialog', $this->render([]));
+        self::assertStringNotContainsString('set-episode-order.open-dialog', $html);
+        self::assertStringNotContainsString('Set in Plex…', $html);
+        self::assertStringContainsString('Export Table as CSV', $html);
     }
 
     /**

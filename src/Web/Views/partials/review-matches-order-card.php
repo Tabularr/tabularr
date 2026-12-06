@@ -69,6 +69,7 @@ $wayUse = $useWay !== null && $best !== null && in_array(EpisodeOrderWayAction::
 $seasonDoneIndex = $doneAt !== 'menu' ? null : array_find_key($seasonTable['rows'], static fn(array $line): bool => $line['service'] !== '' && $line['service'] === ($done['usedService'] ?? '') && $line['value'] === ($done['used'] ?? ''));
 $placed = $seasonDoneIndex !== null || ($doneAt !== 'menu' && ($wayUndo || $wayUse));
 // Set in Tabularr pressed in the ways out of a series whose card now lists none keeps that way's row with its Undo.
+/** @var EpisodeOrderLine|null $usedLine The order Set in Tabularr chose, for the way out that says it is done. */
 $usedLine = $done === null ? null : array_find($row->lines, static fn(EpisodeOrderLine $line): bool => $line->service === ($done['usedService'] ?? '') && $line->value === ($done['used'] ?? ''));
 $keptWay = !$placed && $doneAt !== 'menu' && $undoVals !== '' && $ways === [] && $usedLine !== null;
 ?>

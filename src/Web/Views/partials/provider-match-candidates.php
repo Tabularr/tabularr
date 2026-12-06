@@ -10,8 +10,8 @@ use App\MetadataProvider\Matching\MatchCandidate;
 use App\MetadataProvider\Matching\MatchSignal;
 use App\MetadataProvider\Support\MetadataProviderTitlePage;
 use App\Web\Config\Icon;
-use App\Web\Presenters\InTabularrHeading;
 use App\Web\Presenters\EmptyState;
+use App\Web\Presenters\InTabularrHeading;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ProviderMark;
 use App\Web\Presenters\ReviewMatchDetails;
@@ -127,7 +127,7 @@ $providerLabel = ConnectionTypes::find($service)->label ?? $service;
                             <thead>
                                 <tr>
                                     <th scope="col">Signal</th>
-                                    <?= $details->inTabularr()->html() ?>
+                                    <?php $inTabularr = $details->inTabularr(); ?><?= $inTabularr->headingHtml() ?>
                                     <th class="pm-details-gap" aria-hidden="true"></th>
                                     <th scope="col"><?= ProviderMark::html($service) ?></th>
                                     <th class="pm-details-gap" aria-hidden="true"></th>

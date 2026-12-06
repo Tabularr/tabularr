@@ -25,11 +25,6 @@ return [
         'why' => 'To Decide is the view of Review Matches that the link opens, and its last word is not the Decide badge of a subtitle step.',
     ],
     [
-        'name' => 'In Tabularr',
-        'sentence' => 'In Tabularr,',
-        'why' => 'A step of a guide that opens with "In Tabularr," says where the step is done, as the steps before it say Plex or Discord, and does not name the In Tabularr column of the Details on Metadata Matches.',
-    ],
-    [
         'name' => 'Server',
         'sentence' => 'kept on each computer that runs Tabularr Desktop, not on the Server.',
         'why' => 'The Server is Tabularr Server, a part of Tabularr, which a text names as it names Tabularr, and not the Server option of a select.',
@@ -83,11 +78,6 @@ return [
         'name' => 'Episode',
         'sentence' => 'Episode is missing',
         'why' => 'The words are a line the task writes, which names no control.',
-    ],
-    [
-        'name' => 'Use',
-        'sentence' => 'Use season titles',
-        'why' => 'Use season titles is a Plex setting written as Plex writes it, which the names of the help pages do not hold.',
     ],
     [
         'name' => 'Wrong',
