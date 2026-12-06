@@ -44,12 +44,15 @@ final readonly class OrderOutcome
         if ($report->unread() !== []) {
             $warnings[] = ListWords::joined(array_map(static fn(UnreadWatchAccount $account): string => $account->name, $report->unread())) . ' could not be read';
         }
+        // A mark the server refused, like an account it did not answer for, is still where the
+        // change left it, so the save stays owed and the next try puts it back.
+        $settled = $report->unread() === [] && $report->total('failed') === 0;
         if ($changed > 0 && $putBack) {
             array_unshift($warnings, CountFormatter::withNoun($changed, 'mark', 'marks') . ' put back');
 
-            return new self(implode(', ', $warnings), count($warnings) === 1 ? self::GOOD : self::WARNING, $report->unread() === []);
+            return new self(implode(', ', $warnings), count($warnings) === 1 ? self::GOOD : self::WARNING, $settled);
         }
 
-        return $warnings === [] ? new self('All as saved', self::GOOD) : new self(implode(', ', $warnings), self::WARNING, !$putBack || $report->unread() === []);
+        return $warnings === [] ? new self('All as saved', self::GOOD) : new self(implode(', ', $warnings), self::WARNING, !$putBack || $settled);
     }
 }
