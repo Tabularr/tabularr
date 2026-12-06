@@ -24,6 +24,7 @@ use App\MetadataProvider\Models\MetadataProviderEpisodeOrder;
 use App\MetadataProvider\Models\PersonDecision;
 use App\MetadataProvider\Models\PersonOrderChoice;
 use App\MetadataProvider\Models\ResolvedEpisodeOrder;
+use App\MetadataProvider\Support\MetadataProviderWinningRow;
 
 /**
  * `metadataprovider_title_choices`, what a person decided for a title per provider type: the
@@ -87,12 +88,14 @@ class MetadataProviderTitleChoiceRepository
         if ($where === null) {
             return Result::successWithArray([], 'No provider to list.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
+        /* sql-identifier: connectionIsOn() is literal SQL over a literal column */
         $rows = $this->runner->fetchAll(
             'SELECT c.media_title_id, c.service, c.provider_id, c.not_on_provider_at IS NOT NULL AS not_on,
                     COALESCE(c.not_on_provider_at, c.confirmed_at) AS decided_at,
                     mt.kind, mt.title, mt.title_path, mt.release_year,
                     (SELECT f.title FROM metadataprovider_titles f
                       WHERE f.media_title_id = c.media_title_id AND f.service = c.service AND f.provider_id = c.provider_id AND f.title IS NOT NULL
+                        AND ' . MetadataProviderWinningRow::connectionIsOn('f.connection_id') . '
                       ORDER BY f.connection_id LIMIT 1) AS record_name
                FROM metadataprovider_title_choices c
                JOIN media_titles mt ON mt.id = c.media_title_id

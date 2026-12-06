@@ -578,7 +578,7 @@ class WatchPutBackService
             }
             if ($elapsed >= SettingsRegistry::WATCH_PUT_BACK_WAIT_SECONDS) {
                 return Result::runtimeFailure(
-                    $split ? sprintf(self::SPLIT, $connection->name, $connection->name) : sprintf('%s did not list the files in time.', LogText::name($connection->name)),
+                    $split ? sprintf(self::SPLIT, LogText::name($connection->name), LogText::name($connection->name)) : sprintf('%s did not list the files in time.', LogText::name($connection->name)),
                     LogLevel::Warning,
                 )->withCategory(LogCategory::forClass(self::class));
             }
