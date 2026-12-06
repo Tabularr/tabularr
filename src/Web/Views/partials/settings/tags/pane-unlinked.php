@@ -51,7 +51,7 @@ $headHtml = $sortHeader('Connection tag', 'remote', 'asc', 'data-table__fit')
                 ?>
                 <tr>
                     <td class="data-table__fit data-table__main"><?= TagRemoteName::html($row->remoteName) ?></td>
-                    <td class="data-table__fit" data-label="App"><span class="ttag-app-link"><?= ServiceMark::html($row->connectionType, 'sm') ?><?= ViewEscape::escape($row->connectionName) ?></span></td>
+                    <td class="data-table__fit" data-label="App"><span class="ttag-app-link"><?= ServiceMark::html($row->connectionType, 'sm') ?><?= ViewEscape::name($row->connectionName) ?></span></td>
                     <td class="data-table__num" data-label="Titles"><?= ViewEscape::escape(CountFormatter::format($row->titleCount)) ?></td>
                     <td class="data-table__fit data-table__muted" data-label="When"><?= $row->skippedAt === null ? '' : ($dates === null ? ViewEscape::escape($row->skippedAt) : $dates->eventHtml($row->skippedAt, '')) ?></td>
                     <td class="data-table__fit data-table__end ttag-row-actions"><button type="button" class="btn btn--ghost btn--xs"

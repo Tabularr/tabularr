@@ -60,7 +60,7 @@ $heroImages = $card->backdrop->stamped(AssetVersionStamp::fromServer());
         <?php endif; ?>
     </span>
     <div class="library-stats-peek__heading">
-        <h3 class="library-stats-peek__title"><?= ViewEscape::escape($card->title); ?></h3>
+        <h3 class="library-stats-peek__title"><?= ViewEscape::name($card->title); ?></h3>
         <?php if ($card->meta !== []): ?>
             <div class="library-stats-peek__meta"><span class="parts"><?= LineParts::html($card->meta); ?></span></div>
         <?php endif; ?>

@@ -466,7 +466,7 @@ $libraryComputeUrl = '/partials/library-panel/compute';
                         </div>
                     <?php endif; ?>
                 </div>
-                <h2 class="library-stats-name"><?= ViewEscape::escape($libraryName); ?></h2>
+                <h2 class="library-stats-name"><?= ViewEscape::name($libraryName); ?></h2>
                 <?php // The figures wait for the first file, so a library nothing was found in yet shows no row of zeros.?>
                 <?php if ($fileCount > 0): ?>
                     <div class="library-stats-figures">

@@ -35,7 +35,7 @@ $artBackdrops = $art->backdrops->stamped(AssetVersionStamp::fromServer());
         <img class="modal-art__poster" src="<?= ViewEscape::escape($art->poster) ?>" alt="" data-action-error="modal-art.poster-fallback">
     <?php endif; ?>
     <div class="modal-art__id">
-        <p class="modal-art__name"><?= ViewEscape::escape($art->name) ?></p>
+        <p class="modal-art__name"><?= ViewEscape::name($art->name) ?></p>
         <?php if ($art->meta !== [] || $artFactsHtml !== ''): ?>
             <p class="modal-art__meta parts parts--cut"><?= LineParts::html($art->meta) ?><?= $artFactsHtml ?></p>
         <?php endif; ?>

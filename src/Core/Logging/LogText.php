@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Logging;
 
 use App\Core\Utils\InvalidUtf8;
+use App\Core\Utils\RightToLeft;
 
 /**
  * Turns a message into the lines a log holds, so text from outside cannot pass for a line of its own.
@@ -43,11 +44,6 @@ final class LogText
     /** A direction mark that overrides, embeds, or isolates a run of text, by its UTF-8 bytes. */
     private const string DIRECTION_MARK = '\xe2\x80[\xaa-\xae]|\xe2\x81[\xa6-\xa9]';
 
-    /**
-     * A character that makes a name read from right to left, or sets a direction: Hebrew, Arabic
-     * and the other right-to-left scripts, their presentation forms, and the direction marks.
-     */
-    private const string RIGHT_TO_LEFT = '/[\x{0590}-\x{08FF}\x{FB1D}-\x{FDFF}\x{FE70}-\x{FEFF}\x{10800}-\x{10FFF}\x{1E800}-\x{1EFFF}\x{200F}\x{061C}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u';
 
     /** The first-strong isolate {@see name()} opens a name with. */
     private const string FIRST_STRONG_ISOLATE = "\u{2068}";
@@ -116,7 +112,7 @@ final class LogText
      */
     public static function name(string $name): string
     {
-        if (preg_match(self::RIGHT_TO_LEFT, $name) !== 1) {
+        if (!RightToLeft::in($name)) {
             return $name;
         }
 

@@ -78,7 +78,7 @@ $filesUrl = '/partials/history/folder/events/files?path=' . rawurlencode($path);
                         <?php if ($line['old'] !== ''): ?>
                             <span class="history-event-name history-event-name--old"<?= ValueTitle::attribute($line['old']) ?>><?= ViewEscape::escape($line['old']); ?></span>
                         <?php endif; ?>
-                        <span class="history-event-name"<?= ValueTitle::attribute($line['name']) ?>><?php if ($line['old'] !== ''): ?><i class="<?= Icon::ChangedTo->classes(); ?>" aria-label="became"></i><?php endif; ?><?= ViewEscape::escape($line['name']); ?></span>
+                        <span class="history-event-name"<?= ValueTitle::attribute($line['name']) ?>><?php if ($line['old'] !== ''): ?><i class="<?= Icon::ChangedTo->classes(); ?>" aria-label="became"></i><?php endif; ?><?= ViewEscape::name($line['name']); ?></span>
                         <?php if ($line['detail'] !== ''): ?>
                             <span class="history-event-name history-event-name--old"><?= ViewEscape::escape($line['detail']); ?></span>
                         <?php endif; ?>

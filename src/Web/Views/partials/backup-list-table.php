@@ -120,7 +120,7 @@ foreach ($items as $item) {
                       // ended follows under the name and wraps, because a sentence beside it would
                       // push the name out of the cell, and such a row is listed for a day only.?>
                 <td class="data-table__fill">
-                    <span class="data-table__cut"><span class="data-table__cut-head"<?= ValueTitle::attribute($item->backupName) ?>><?= ViewEscape::escape($item->backupName) ?></span><?php if (str_ends_with($item->backupPath, GzipFile::SUFFIX)): ?><span class="data-table__cut-tail"> <?= Badge::html('gz', BadgeTone::Muted, attributes: ['data-tooltip' => 'Compressed with gzip']) ?></span><?php endif; ?></span>
+                    <span class="data-table__cut"><span class="data-table__cut-head"<?= ValueTitle::attribute($item->backupName) ?>><?= ViewEscape::name($item->backupName) ?></span><?php if (str_ends_with($item->backupPath, GzipFile::SUFFIX)): ?><span class="data-table__cut-tail"> <?= Badge::html('gz', BadgeTone::Muted, attributes: ['data-tooltip' => 'Compressed with gzip']) ?></span><?php endif; ?></span>
                     <?php if ($endReason !== ''): ?>
                         <span class="data-table__whole data-table__muted" data-backup-end-reason><?= ViewEscape::escape($endReason) ?></span>
                     <?php endif; ?>

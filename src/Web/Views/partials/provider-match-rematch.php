@@ -41,6 +41,6 @@ $fieldId = 'pm-rematch-' . $from . '-' . $titleId . '-' . $service;
     <button type="submit" class="btn btn--sm btn--holds-press"><?= Icon::SearchMatch->html('pm-rematch-icon') ?><?= Icon::BusySpinner->html('fa-spin pm-rematch-busy') ?> Search Match</button>
 </form>
 <?php if ($names !== []): ?>
-    <p class="pm-try"><span class="pm-try-lead">Try searching for:</span> <?php foreach ($names as $name): ?><button type="button" class="pm-try-name" data-action="provider-match.try-name" data-try-field="<?= ViewEscape::escape($fieldId) ?>"><?= ViewEscape::escape($name) ?></button><?php endforeach; ?></p>
+    <p class="pm-try"><span class="pm-try-lead">Try searching for:</span> <?php foreach ($names as $name): ?><button type="button" class="pm-try-name" data-action="provider-match.try-name" data-try-field="<?= ViewEscape::escape($fieldId) ?>"><?= ViewEscape::name($name) ?></button><?php endforeach; ?></p>
 <?php endif; ?>
 <div class="pm-rematch-results" aria-live="polite"></div>

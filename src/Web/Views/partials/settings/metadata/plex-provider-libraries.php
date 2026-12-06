@@ -10,6 +10,7 @@ use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\LearnMore;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\StatusTone;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -67,10 +68,10 @@ $othersListed = array_any($libraries, static fn(ProviderLibrary $library): bool 
                     <input type="checkbox" value="<?= ViewEscape::escape($library->key) ?>" aria-label="<?= ViewEscape::escape($library->title) ?>" data-plex-provider-library data-action-change="plex-provider.sync"
                            <?= $added ? 'data-plex-provider-added' : '' ?><?= !$open || $added || $refusal !== '' ? ' disabled' : '' ?>>
                 </td>
-                <td class="plex-provider-library-name"><?= ViewEscape::escape($library->title) ?></td>
+                <td class="data-table__fill"<?= ValueTitle::attribute($library->title) ?>><?= ViewEscape::name($library->title) ?></td>
                 <td class="data-table__fit data-table__muted"><?= $library->movies ? 'Movies' : 'TV Shows' ?></td>
                 <td class="data-table__num"><?= $library->series === null ? '' : ViewEscape::escape(CountFormatter::format($library->series)) ?></td>
-                <td class="data-table__muted"><?= ViewEscape::escape($library->agent) ?></td>
+                <td class="data-table__fit data-table__muted"><?= ViewEscape::escape($library->agent) ?></td>
             </tr>
             <?php if ($note !== ''): ?>
                 <tr class="data-table__detail data-table__detail--inline"><td></td><td colspan="4"><?= $note ?></td></tr>

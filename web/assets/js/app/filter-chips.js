@@ -1,6 +1,7 @@
 import {iconHtml} from "app/icons";
 import {getTempFilterRules, describeTempFilterRule} from "app/temp-filter";
 import {valueTitleHtml} from "app/value-title";
+import {nameHtml} from "app/core";
 
 /**
  * The one renderer for the active-filter chips, whose markup is `.path-nav-chip--filter`.
@@ -55,7 +56,7 @@ export function buildFilterChipHtml(chip) {
     const full = (key + value).trim();
     const label = `<span class="path-nav-chip-label path-nav-chip-label--no-nav"${valueTitleHtml(full)}>`
         + (key !== "" ? `<span class="path-nav-chip-filter-key">${esc(key)}</span>` : "")
-        + `<span class="path-nav-chip-filter-val">${esc(value)}</span>`
+        + `<span class="path-nav-chip-filter-val">${nameHtml(value)}</span>`
         + "</span>";
 
     const editable = Boolean(chip.editAction);

@@ -79,7 +79,7 @@ $pageRow = static fn(HelpPageEntry $page, bool $hidden): string => '<li' . ($hid
                             <a class="help-start-item" href="<?= ViewEscape::escape($page->url()) ?>">
                                 <span class="icon-tile icon-tile--sm" aria-hidden="true"><i class="<?= ViewEscape::escape(($groupIcons[$page->path] ?? Icon::Help)->classes()) ?>"></i></span>
                                 <span class="help-start-text">
-                                    <span class="help-list-title"><?= ViewEscape::escape($page->title) ?></span>
+                                    <span class="help-list-title"><?= ViewEscape::name($page->title) ?></span>
                                     <span class="help-list-desc"><?= ViewEscape::escape($page->description) ?></span>
                                 </span>
                             </a>

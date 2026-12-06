@@ -834,7 +834,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                                         <?php foreach ($mediaServerKeys as $mediaServerKey):
                                             $serverName = Cast::toString($connectionNames[$mediaServerKey] ?? $mediaServerKey); ?>
                                             <span class="library-path-server" data-tooltip="<?= ViewEscape::escape($serverName) ?>"><?= $serviceMark(Cast::toString($connectionTypes[$mediaServerKey] ?? '')) ?><span
-                                                        class="sr-only"><?= ViewEscape::escape($serverName) ?></span></span>
+                                                        class="sr-only"><?= ViewEscape::name($serverName) ?></span></span>
                                         <?php endforeach; ?>
                                     </span>
                                 <?php else: ?>
@@ -847,7 +847,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                                           style="--library-path-manager-accent: var(--<?= ViewEscape::escape($connType) ?>, var(--accent-icon))"
                                           data-tooltip="Managed by <?= ViewEscape::escape($connName) ?> (<?= $connId ?>)"><i
                                                 class="<?= Icon::Connection->classes() ?>"
-                                                aria-hidden="true"></i> <span class="library-path-manager-name"><?= ViewEscape::escape($connName) ?></span></span>
+                                                aria-hidden="true"></i> <span class="library-path-manager-name"><?= ViewEscape::name($connName) ?></span></span>
                                 <?php else: ?>
                                     <span class="data-table__none">—</span>
                                 <?php endif; ?>

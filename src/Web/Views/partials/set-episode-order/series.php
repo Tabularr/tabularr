@@ -41,7 +41,7 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
     <?php endif; ?>
     <?php if ($show !== null && count($preview->shows) > 1): ?>
         <?= Callout::open(CalloutTone::Warning, small: true) ?>
-            <span>Plex keeps one order for a series on the whole server, so it changes in <?= count($preview->shows) === 2 ? 'both' : 'all' ?> of its libraries, <span class="option-name"><?= ViewEscape::escape(ListWords::joined($preview->libraries())) ?></span>. They share watch marks, and the marks in one move until Plex has refreshed the series there. Tabularr asks Plex for that refresh. <?= LearnMore::html(HelpSubject::EpisodeOrderTwoLibraries->topic(), $helpTopics ?? null, count($preview->shows) === 2 ? 'What does a series in two libraries mean?' : 'What does a series in several libraries mean?') ?></span>
+            <span>Plex keeps one order for a series on the whole server, so it changes in <?= count($preview->shows) === 2 ? 'both' : 'all' ?> of its libraries, <span class="option-name"><?= ViewEscape::name(ListWords::joined($preview->libraries())) ?></span>. They share watch marks, and the marks in one move until Plex has refreshed the series there. Tabularr asks Plex for that refresh. <?= LearnMore::html(HelpSubject::EpisodeOrderTwoLibraries->topic(), $helpTopics ?? null, count($preview->shows) === 2 ? 'What does a series in two libraries mean?' : 'What does a series in several libraries mean?') ?></span>
         <?= Callout::close() ?>
     <?php endif; ?>
     <?php if ($show !== null && $preview->groupsMissing && $mode === SetEpisodeOrderController::SET): ?>
@@ -105,7 +105,7 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
                     <span class="so-plan__label" id="set-episode-order-library-<?= (int) $preview->titleId ?>">Library</span>
                     <div class="segmented-control segmented-control--sm" role="group" aria-labelledby="set-episode-order-library-<?= (int) $preview->titleId ?>">
                         <?php foreach ($plan->shows as $index => $libraryShow): ?>
-                            <button type="button" class="segmented-control__item" aria-pressed="<?= $index === 0 ? 'true' : 'false' ?>" data-action="set-episode-order.library" data-set-order-library="<?= ViewEscape::escape($libraryShow->remoteId) ?>"><?= ViewEscape::escape($libraryShow->libraryName) ?></button>
+                            <button type="button" class="segmented-control__item" aria-pressed="<?= $index === 0 ? 'true' : 'false' ?>" data-action="set-episode-order.library" data-set-order-library="<?= ViewEscape::escape($libraryShow->remoteId) ?>"><?= ViewEscape::name($libraryShow->libraryName) ?></button>
                         <?php endforeach; ?>
                     </div>
                 </div>

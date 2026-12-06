@@ -48,7 +48,7 @@
  */
 
 import {badgeClass, badgeHtml} from "app/badge";
-import {escapeHtml} from "app/core";
+import {escapeHtml, nameHtml} from "app/core";
 import {logoHtml} from "app/logo";
 import {openMenu} from "app/menu-controller";
 import {presetDescriptionShown} from "app/preset-description";
@@ -862,7 +862,7 @@ export function createComboBox(config) {
         const isDisabled = Boolean(opt.disabled) && !isParent;
         const disabledAttrs = isDisabled ? ' disabled aria-disabled="true"' : "";
 
-        return `<button class="menu-item combobox-option${parentClass}${described}${sel}${hl}${parentActive}${optClass}" type="button" data-value="${escapeHtml(opt.value)}"${tooltipAttr}${parentAttrs}${disabledAttrs} role="option"${sel ? ' aria-selected="true"' : ' aria-selected="false"'}>${checkHtml}${iconHtml}<span class="menu-item-label">${escapeHtml(opt.label)}${descriptionHtml}</span>${optionHintHtml}${optionMarkHtml}${optionBadgeHtml}${arrowHtml}</button>`;
+        return `<button class="menu-item combobox-option${parentClass}${described}${sel}${hl}${parentActive}${optClass}" type="button" data-value="${escapeHtml(opt.value)}"${tooltipAttr}${parentAttrs}${disabledAttrs} role="option"${sel ? ' aria-selected="true"' : ' aria-selected="false"'}>${checkHtml}${iconHtml}<span class="menu-item-label">${nameHtml(opt.label)}${descriptionHtml}</span>${optionHintHtml}${optionMarkHtml}${optionBadgeHtml}${arrowHtml}</button>`;
     }
 
     /**

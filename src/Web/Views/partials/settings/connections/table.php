@@ -208,7 +208,7 @@ $missingActions = ViewEscape::jsonAttribute([
             <?php // The group row spans the table, because it names the rows under it rather
             // than filling their columns.?>
             <tr class="data-table__group">
-                <th scope="colgroup" colspan="8"><?= ViewEscape::escape($spec['title']) ?></th>
+                <th scope="colgroup" colspan="8"><?= ViewEscape::name($spec['title']) ?></th>
             </tr>
             <?php foreach ($rowsByRole[$role] ?? [] as [$index, $conn]):
                 $id = Cast::toString($conn['id'] ?? '');
@@ -310,7 +310,7 @@ $missingActions = ViewEscape::jsonAttribute([
                                       <?php if ($isMediaServer): ?>
                                       data-conn-watches-folders="<?= ViewEscape::escape($folderWatch->value) ?>"
                                       <?php endif; ?>
-                                      data-tooltip="Edit Connection"><?= ViewEscape::escape($name) ?></span>
+                                      data-tooltip="Edit Connection"><?= ViewEscape::name($name) ?></span>
                                 <span class="connection-identity-type"><?= ViewEscape::escape(ConnectionTypeCatalog::label($type)) ?></span>
                             </span>
                         </span>
@@ -327,7 +327,7 @@ $missingActions = ViewEscape::jsonAttribute([
                         <?php elseif ($followed !== []): ?>
                             <span class="connections-list-follows" data-tooltip="<?= ViewEscape::escape('Follows ' . ListWords::joined($followed)) ?>">
                                 <?php foreach ($followed as $followedName): ?>
-                                <span class="connections-list-follows__name"><?= ViewEscape::escape($followedName) ?></span>
+                                <span class="connections-list-follows__name"><?= ViewEscape::name($followedName) ?></span>
                                 <?php endforeach; ?>
                             </span>
                         <?php elseif ($followsKinds !== [] && Connection::followsFrom($conn['follows'] ?? null, $type) === []): ?>
@@ -415,7 +415,7 @@ $missingActions = ViewEscape::jsonAttribute([
                                       data-conn-port="<?= (int) $lost->port ?>"
                                       data-conn-ssl="<?= $lost->ssl ? '1' : '0' ?>"
                                       data-conn-base-url="<?= ViewEscape::escape($lost->baseUrl) ?>"
-                                      data-conn-web-url="<?= ViewEscape::escape($lost->webUrl) ?>"><?= ViewEscape::escape($lost->name) ?></span>
+                                      data-conn-web-url="<?= ViewEscape::escape($lost->webUrl) ?>"><?= ViewEscape::name($lost->name) ?></span>
                                 <span class="connection-identity-type"><?= ViewEscape::escape(ConnectionTypeCatalog::label($lost->type)) ?></span>
                             </span>
                         </span>
@@ -439,7 +439,7 @@ $missingActions = ViewEscape::jsonAttribute([
                         <span class="connection-identity">
                             <?= $mark($clear->type) ?>
                             <span class="connection-identity-text">
-                                <span><?= ViewEscape::escape($clear->name) ?></span>
+                                <span><?= ViewEscape::name($clear->name) ?></span>
                                 <span class="connection-identity-type"><?= ViewEscape::escape(ConnectionTypeCatalog::label($clear->type)) ?></span>
                             </span>
                         </span>

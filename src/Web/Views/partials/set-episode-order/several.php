@@ -81,13 +81,13 @@ $orderLabel = $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New O
                 <tr<?= $summary->blocked ? ' class="is-disabled"' : '' ?> data-set-order-read data-set-order-summary data-set-order-order="<?= ViewEscape::escape($summary->order) ?>"
                     data-set-order-not-right="<?= (int) $summary->notRight ?>" data-set-order-mixes="<?= (int) $summary->mixes ?>"<?= $summary->preserve ? ' data-set-order-preserve' : '' ?><?= $summary->blocked ? ' data-set-order-blocked' : '' ?>>
                     <td class="data-table__fit so-check"><input type="checkbox"<?= $summary->blocked ? ' disabled' : ($isChecked ? ' checked' : '') ?> aria-label="<?= ViewEscape::escape($target->name) ?>" data-set-order-check data-action-change="set-episode-order.checked"></td>
-                    <td class="so-name"><span class="so-name__text"<?= ValueTitle::attribute($target->name) ?>><?= ViewEscape::escape($target->name) ?></span></td>
+                    <td class="so-name"><span class="so-name__text"<?= ValueTitle::attribute($target->name) ?>><?= ViewEscape::name($target->name) ?></span></td>
                     <td colspan="3"><span class="data-table__muted" data-set-order-waiting="Reading…">Kept from an earlier read.</span></td>
                 </tr>
             <?php else: ?>
                 <tr>
                     <td class="data-table__fit so-check"><input type="checkbox"<?= $isChecked ? ' checked' : '' ?> aria-label="<?= ViewEscape::escape($target->name) ?>" data-set-order-check data-action-change="set-episode-order.checked"></td>
-                    <td class="so-name"><span class="so-name__text"<?= ValueTitle::attribute($target->name) ?>><?= ViewEscape::escape($target->name) ?></span></td>
+                    <td class="so-name"><span class="so-name__text"<?= ValueTitle::attribute($target->name) ?>><?= ViewEscape::name($target->name) ?></span></td>
                     <td colspan="3"><span class="data-table__muted" data-set-order-waiting="Reading…">Not read from Plex yet.</span></td>
                 </tr>
             <?php endif; ?>

@@ -131,7 +131,7 @@ $state = $preview['state'] ?? 'missing';
 <?php endif; ?>
                 <span class="sp-heading"<?= ValueTitle::attribute(trim($preview['heading'] . ' ' . $preview['name'] . ' ' . $preview['track'])) ?>>
                     <span class="sp-code"><?= ViewEscape::escape($preview['heading']) ?></span>
-                    <span class="sp-name<?= $preview['external'] ? ' sp-name--suffix' : '' ?>"><?= ViewEscape::escape($preview['name']) ?></span>
+                    <span class="sp-name<?= $preview['external'] ? ' sp-name--suffix' : '' ?>"><?= ViewEscape::name($preview['name']) ?></span>
                 </span>
                 <span class="sp-spacer"></span>
 <?= $actions ?>

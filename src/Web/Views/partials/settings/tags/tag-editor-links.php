@@ -74,7 +74,7 @@ $directions = ['inbound' => 'Pull', 'bidirectional' => 'Both Ways'];
     <?php foreach ($editor->links as $link): ?>
         <div class="ttag-link-row<?= $link->isHeld() ? ' ttag-link-row--held' : '' ?>">
             <?= ServiceMark::html($link->connectionType, 'sm') ?>
-            <span class="ttag-link-connection"><?= ViewEscape::escape($link->connectionName) ?></span>
+            <span class="ttag-link-connection"><?= ViewEscape::name($link->connectionName) ?></span>
             <code class="code-token code-token--clip"><?= ViewEscape::escape($link->remoteName !== '' ? $link->remoteName : $link->remoteKey) ?></code>
             <span class="ttag-link-titles"><?= ViewEscape::escape($titles($link->titleCount)) ?></span>
             <span class="ttag-link-gap"></span>
@@ -85,7 +85,7 @@ $directions = ['inbound' => 'Pull', 'bidirectional' => 'Both Ways'];
                     <?php foreach ($directions as $value => $name): ?>
                         <button type="button" class="segmented-control__item" aria-pressed="<?= $link->direction === $value ? 'true' : 'false' ?>"
                                 hx-post="<?= ViewEscape::escape($post) ?>/links" hx-vals="<?= $vals($link->id, $value) ?>"
-                                hx-target="#ttag-editor-links" hx-swap="outerHTML"><?= ViewEscape::escape($name) ?></button>
+                                hx-target="#ttag-editor-links" hx-swap="outerHTML"><?= ViewEscape::name($name) ?></button>
                     <?php endforeach; ?>
                 </div>
             <?php endif; ?>
@@ -178,7 +178,7 @@ $directions = ['inbound' => 'Pull', 'bidirectional' => 'Both Ways'];
             <div class="ttag-link-connections" role="group" aria-label="Connection">
                 <?php foreach ($connections as $connection): ?>
                     <button type="button" class="btn btn--ghost btn--sm" hx-get="<?= ViewEscape::escape($base) ?>?connection=<?= (int) $connection->connectionId ?>"
-                            hx-target="#ttag-editor-links" hx-swap="outerHTML"><?= ServiceMark::html($connection->type, 'sm') ?> <?= ViewEscape::escape($connection->name) ?></button>
+                            hx-target="#ttag-editor-links" hx-swap="outerHTML"><?= ServiceMark::html($connection->type, 'sm') ?> <?= ViewEscape::name($connection->name) ?></button>
                 <?php endforeach; ?>
             </div>
             <div class="ttag-link-actions">
@@ -212,11 +212,11 @@ $directions = ['inbound' => 'Pull', 'bidirectional' => 'Both Ways'];
             <?php endif; ?>
             <div class="ttag-link-row ttag-link-row--new">
                 <?= ServiceMark::html($addConnection->type, 'sm') ?>
-                <span class="ttag-link-connection"><?= ViewEscape::escape($addConnection->name) ?></span>
+                <span class="ttag-link-connection"><?= ViewEscape::name($addConnection->name) ?></span>
                 <div class="ttag-link-name" data-combo="<?= ViewEscape::jsonAttribute($combo) ?>"></div>
                 <div class="segmented-control segmented-control--sm ttag-link-direction" role="radiogroup" aria-label="Direction of the new link">
                     <?php foreach ($directions as $value => $name): ?>
-                        <input type="radio" class="segmented-control__input" id="ttag-link-direction-<?= ViewEscape::escape($value) ?>" name="direction" value="<?= ViewEscape::escape($value) ?>"<?= $direction === $value ? ' checked' : '' ?>><label class="segmented-control__item" for="ttag-link-direction-<?= ViewEscape::escape($value) ?>"><?= ViewEscape::escape($name) ?></label>
+                        <input type="radio" class="segmented-control__input" id="ttag-link-direction-<?= ViewEscape::escape($value) ?>" name="direction" value="<?= ViewEscape::escape($value) ?>"<?= $direction === $value ? ' checked' : '' ?>><label class="segmented-control__item" for="ttag-link-direction-<?= ViewEscape::escape($value) ?>"><?= ViewEscape::name($name) ?></label>
                     <?php endforeach; ?>
                 </div>
             </div>

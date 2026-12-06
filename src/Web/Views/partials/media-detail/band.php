@@ -146,7 +146,7 @@ use App\Web\Presenters\ViewEscape;
                 <span class="media-detail__code"><?= ViewEscape::escape($code) ?></span>
             <?php endif; ?>
             <?php if ($libraryName !== ''): ?>
-                <span class="media-detail__library"><?= ViewEscape::escape($libraryName) ?></span>
+                <span class="media-detail__library"><?= ViewEscape::name($libraryName) ?></span>
             <?php endif; ?>
             <?php if ($locationParts !== []): ?>
                 <span class="media-detail__location media-detail__location--short" data-band-part="location-short">
@@ -283,7 +283,7 @@ use App\Web\Presenters\ViewEscape;
                 <p class="media-detail__metadata-line">
                     <?php foreach ($metadataNames as $metadataIndex => $metadataSource): ?>
                         <?php $joiners = MetadataSourcesLine::joiners($metadataIndex, count($metadataNames)); ?>
-                        <span class="media-detail__metadata-part"><?php if ($metadataIndex === 0): ?><span class="media-detail__metadata-word" data-tooltip="<?= ViewEscape::escape(MetadataSourcesLine::TOOLTIP) ?>">Metadata</span> from <?php endif; ?><?= ViewEscape::escape($joiners['before']) ?><?php if ($metadataSource['url'] !== ''): ?><?= ProviderCredit::link($metadataSource['name'], $metadataSource['url'], $metadataSource['tooltip']) ?><?php else: ?><span class="media-detail__metadata-name" data-tooltip="<?= ViewEscape::escape($metadataSource['tooltip']) ?>"><?= ViewEscape::escape($metadataSource['name']) ?></span><?php endif; ?><?= ViewEscape::escape($joiners['after']) ?></span>
+                        <span class="media-detail__metadata-part"><?php if ($metadataIndex === 0): ?><span class="media-detail__metadata-word" data-tooltip="<?= ViewEscape::escape(MetadataSourcesLine::TOOLTIP) ?>">Metadata</span> from <?php endif; ?><?= ViewEscape::escape($joiners['before']) ?><?php if ($metadataSource['url'] !== ''): ?><?= ProviderCredit::link($metadataSource['name'], $metadataSource['url'], $metadataSource['tooltip']) ?><?php else: ?><span class="media-detail__metadata-name" data-tooltip="<?= ViewEscape::escape($metadataSource['tooltip']) ?>"><?= ViewEscape::name($metadataSource['name']) ?></span><?php endif; ?><?= ViewEscape::escape($joiners['after']) ?></span>
                     <?php endforeach; ?>
                 </p>
             </div>

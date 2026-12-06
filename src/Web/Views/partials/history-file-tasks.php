@@ -4,6 +4,7 @@ declare(strict_types=1);
 use App\Core\Utils\Cast;
 use App\Web\Config\Icon;
 use App\Web\Presenters\EmptyState;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -49,7 +50,7 @@ $errorMessage = trim(Cast::toString($errorMessage ?? ''));
             <?= EmptyState::close() ?>
         <?php else: ?>
             <div class="card card--flush history-tasks">
-            <table class="data-table data-table--sm">
+            <table class="data-table">
                 <thead>
                 <tr>
                     <th>Task</th>
@@ -62,11 +63,14 @@ $errorMessage = trim(Cast::toString($errorMessage ?? ''));
                 <?php foreach ($tasks as $task):
                     /** @var array{status_class?: string, task_label?: string, result_status?: string, result_label?: string, result_summary?: string, task_job_id?: int, created_at_label?: string} $task */ ?>
                     <tr class="history-task-row <?= ViewEscape::escape(Cast::toString($task['status_class'] ?? 'history-task-row--neutral')); ?>">
-                        <td class="history-task-name">
-                            <?= ViewEscape::escape(Cast::toString($task['task_label'] ?? 'Unknown task')); ?>
-                            <?php $summary = Cast::toString($task['result_summary'] ?? ''); ?>
+                        <?php $label = Cast::toString($task['task_label'] ?? 'Unknown task'); ?>
+                        <?php $summary = Cast::toString($task['result_summary'] ?? ''); ?>
+                        <?php // The task and what it did each keep one line, cut where the column ends, so
+                              // every row is two lines high at most.?>
+                        <td class="history-task-cell data-table__fill">
+                            <span class="data-table__line"<?= ValueTitle::attribute($label) ?>><span class="history-task-name"><?= ViewEscape::escape($label); ?></span></span>
                             <?php if ($summary !== ''): ?>
-                                <div class="history-v-summary"><?= ViewEscape::escape($summary); ?></div>
+                                <span class="data-table__line"<?= ValueTitle::attribute($summary) ?>><span class="history-v-summary"><?= ViewEscape::escape($summary); ?></span></span>
                             <?php endif; ?>
                         </td>
                         <?php // Reader-facing word, matching the timeline and the task monitor

@@ -55,7 +55,7 @@ $moreCauses = max(0, count($failureGroups) - count($shownGroups));
                     <span class="tm-failure-reason"<?= ValueTitle::attribute($reason) ?>><?= ViewEscape::escape($reason) ?></span>
                     <span class="tm-failure-count" data-tooltip="Show the failed files"><?= ViewEscape::escape(CountFormatter::withNoun($group['count'], 'file', 'files')) ?></span>
                     <?php if ($group['folder'] !== ''): ?>
-                        <span class="tm-failure-folder"<?= ValueTitle::attribute($group['folder']) ?>><?= ViewEscape::escape($group['folder']) ?></span>
+                        <span class="tm-failure-folder"<?= ValueTitle::attribute($group['folder']) ?>><?= ViewEscape::name($group['folder']) ?></span>
                     <?php endif; ?>
                 </button>
             <?php endforeach; ?>

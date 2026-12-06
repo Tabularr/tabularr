@@ -7,7 +7,7 @@
  * learns what was looked at.
  */
 import {createComboBox} from "app/combobox";
-import {escapeHtml} from "app/core";
+import {escapeHtml, nameHtml} from "app/core";
 import {escapeHtml as escapeText} from "app/core";
 import {postFormBeacon} from "app/csrf";
 import {countText, formatCount} from "app/count-formatter";
@@ -638,7 +638,7 @@ export function yoursLead(kind, yours) {
 
 /** Each rule of a tag set with how many titles it would tag, and some of them. @param {Yours} yours */
 function setYoursHtml(yours) {
-    return '<div class="preset-browser-detail-frame"><table class="preset-browser-marks preset-browser-marks--details"><tbody>' + (yours.rules || []).map((rule) => `<tr><td class="preset-browser-mark-columns"><b>${escapeText(rule.name)}</b></td>`
+    return '<div class="preset-browser-detail-frame"><table class="preset-browser-marks preset-browser-marks--details"><tbody>' + (yours.rules || []).map((rule) => `<tr><td class="preset-browser-mark-columns"><b>${nameHtml(rule.name)}</b></td>`
         + `<td class="preset-browser-mark-sample">${escapeText(`${formatCount(rule.found)} of ${formatCount(yours.total)}`)}</td>`
         + `<td class="preset-browser-mark-condition"${valueTitleHtml(rule.titles.join(", "))}>${escapeText(rule.titles.length === 0 ? "" : "Such as " + rule.titles.join(", "))}</td></tr>`).join("") + "</tbody></table></div>";
 }

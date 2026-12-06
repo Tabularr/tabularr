@@ -54,7 +54,7 @@ $barDot = static fn(?string $color): string => $color === null
                     <button type="button" class="menu-item" role="listitem" data-ttag-group-name="<?= ViewEscape::escape($group->name) ?>"
                             hx-post="/ui/tags/groups/assign" hx-vals="<?= ViewEscape::jsonAttribute(['group_id' => (string) $group->id]) ?>"
                             hx-include="<?= ViewEscape::escape($barInclude) ?>" hx-target="#ttag-pane" hx-swap="outerHTML">
-                        <?= $barDot($group->colorCssValue()) ?><span class="menu-item-label"><?= ViewEscape::escape($group->name) ?></span>
+                        <?= $barDot($group->colorCssValue()) ?><span class="menu-item-label"><?= ViewEscape::name($group->name) ?></span>
                         <span class="menu-item-meta"><?= ViewEscape::escape(CountFormatter::format($barSummary?->groupTagCount($group->id) ?? 0)) ?></span>
                     </button>
                 <?php endforeach; ?>

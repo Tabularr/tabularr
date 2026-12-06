@@ -66,7 +66,7 @@ final class SettingsLibrariesMasterDetailViewTest extends TestCase
 
     /**
      * The dialog's Default View is five radios in a segmented control, each with the icon of its view
-     * button on the Media page and its name, under a description that leads with the effect.
+     * button on the Media Table and its name, under a description that leads with the effect.
      */
     public function testLibraryEditorOffersTheFiveDefaultViews(): void
     {

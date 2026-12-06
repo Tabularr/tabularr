@@ -5,37 +5,31 @@ declare(strict_types=1);
 namespace Tests\Support\Prose;
 
 /**
- * Reads a view for the echoes of `ViewEscape::escape()` that name a value in a sentence or show a
- * path, for `NamesInSentencesAreIsolatedTest`.
+ * Reads a view for the echoes of `ViewEscape::escape()` that show a name or a path, for
+ * `NamesAndPathsAreIsolatedTest`.
  *
  * The view's HTML is followed character by character, so an echo inside a tag or an attribute is
- * not in a sentence, and one inside an inline element such as `<strong>` or `<code>` still is. A
- * block element, such as a paragraph or a table cell, ends the sentence. A variable that the view
- * fills from a path display helper, such as `$folderLabel = $showPath($folder)`, is a shown path
+ * not shown as text and is passed, and every echo in the text is read, whether words stand beside
+ * it or it stands alone, as a library chip or a group header does. A variable that the view fills
+ * from a path display helper, such as `$folderLabel = $showPath($folder)`, is a shown path
  * wherever the view echoes it, whatever its name says.
  */
 final class IsolatedValueEchoes
 {
-    /** The finding for a name in a sentence. */
-    public const string NAME_FINDING = 'names a value in a sentence without ViewEscape::name()';
+    /** The finding for a shown name. */
+    public const string NAME_FINDING = 'shows a name without ViewEscape::name()';
 
     /** The finding for a shown path. */
     public const string PATH_FINDING = 'shows a path without ViewEscape::shownPath()';
 
-    /** The elements that continue the text around them, so a name inside one is still in its sentence. */
-    private const array INLINE = ['a', 'abbr', 'b', 'bdi', 'code', 'em', 'i', 'kbd', 'mark', 'q', 's', 'small', 'span', 'strong', 'sub', 'sup', 'time', 'u'];
+    /**
+     * The elements whose content is text alone, which an isolating `<bdi>` cannot enter, such as
+     * an option of a select.
+     */
+    private const array TEXT_ONLY = ['option', 'textarea', 'title'];
 
     /** A call that turns a path into the text a page shows. */
     private const string PATH_DISPLAY = '/\$show(?:Host)?Path\(|PathNormalizer::forDisplay\(/';
-
-    /** What stands in the text for an echoed value, which is neither a word nor a space. */
-    private const string ECHO = "\x01";
-
-    /** The text of the current block so far. */
-    private string $before = '';
-
-    /** @var list<array{index: int, line: int, value: string, before: string, after: string}> The names of the block that wait to learn the text after them. */
-    private array $waiting = [];
 
     /** @var array<int, array{line: int, value: string, finding: string}> What was found, keyed by the echo's token. */
     private array $found = [];
@@ -53,8 +47,8 @@ final class IsolatedValueEchoes
     ) {}
 
     /**
-     * Each echo of `ViewEscape::escape()` in a view that names a value in a sentence or shows a
-     * path, in the order the view writes them.
+     * Each echo of `ViewEscape::escape()` in a view's text that shows a name or a path, in the
+     * order the view writes them.
      *
      * @return list<array{line: int, value: string, finding: string}>
      */
@@ -81,6 +75,8 @@ final class IsolatedValueEchoes
         $state = 'text';
         $quote = '';
         $tag = '';
+        // Whether the text is inside an element whose content is text alone.
+        $textOnly = false;
         $count = count($tokens);
         for ($i = 0; $i < $count; $i++) {
             $token = $tokens[$i];
@@ -92,15 +88,12 @@ final class IsolatedValueEchoes
                         if ($char === '<') {
                             $state = 'tag';
                             $tag = '';
-                        } else {
-                            $this->addText($char);
                         }
                     } elseif ($state === 'tag') {
                         if ($char === '>') {
                             $state = 'text';
-                            preg_match('/^\/?([a-zA-Z][a-zA-Z0-9]*)/', $tag, $element);
-                            if (!in_array(strtolower($element[1] ?? ''), self::INLINE, true)) {
-                                $this->endBlock();
+                            if (preg_match('#^(/?)([a-zA-Z][a-zA-Z0-9]*)#', $tag, $element) === 1 && in_array(strtolower($element[2]), self::TEXT_ONLY, true)) {
+                                $textOnly = $element[1] === '';
                             }
                         } elseif ($char === '"' || $char === "'") {
                             $state = 'attribute';
@@ -125,36 +118,14 @@ final class IsolatedValueEchoes
                 }
                 $expression .= is_array($part) ? $part[1] : $part;
             }
-            if ($state === 'text' && preg_match('/^\s*ViewEscape::escape\((.*)\)\s*;?\s*$/s', $expression, $escaped) === 1) {
+            if ($state === 'text' && !$textOnly && preg_match('/^\s*ViewEscape::escape\((.*)\)\s*;?\s*$/s', $expression, $escaped) === 1) {
                 $value = trim($escaped[1]);
                 if (preg_match($this->path, $value) === 1 || in_array($value, $this->pathVariables, true)) {
                     $this->found[$i] = ['line' => $token[2], 'value' => $value, 'finding' => self::PATH_FINDING];
                 } elseif (preg_match($this->name, $value) === 1) {
-                    $this->waiting[] = ['index' => $i, 'line' => $token[2], 'value' => $value, 'before' => $this->before, 'after' => ''];
+                    $this->found[$i] = ['line' => $token[2], 'value' => $value, 'finding' => self::NAME_FINDING];
                 }
             }
-            $this->addText(self::ECHO);
         }
-        $this->endBlock();
-    }
-
-    private function addText(string $text): void
-    {
-        $this->before .= $text;
-        foreach (array_keys($this->waiting) as $key) {
-            $this->waiting[$key]['after'] .= $text;
-        }
-    }
-
-    /** Records each waiting name that words stand beside, and starts a new block. */
-    private function endBlock(): void
-    {
-        foreach ($this->waiting as $name) {
-            if (preg_match('/[\p{L}"“(:]\s*$/u', $name['before']) === 1 || preg_match('/^\s*[\p{L}"”):]/u', $name['after']) === 1) {
-                $this->found[$name['index']] = ['line' => $name['line'], 'value' => $name['value'], 'finding' => self::NAME_FINDING];
-            }
-        }
-        $this->waiting = [];
-        $this->before = '';
     }
 }

@@ -442,9 +442,9 @@
     margin: var(--space-4) 0 var(--space-2) var(--space-8);
 }
 
-.history-tasks .history-task-name {
-    min-width: 160px;
-    overflow-wrap: anywhere;
+/* The task's column cuts its two lines where they end, and is as wide as most task names. */
+.history-tasks .history-task-cell {
+    min-width: 240px;
 }
 
 /* Status text colors. The class is history-task-row--<key>, where the key is one of the

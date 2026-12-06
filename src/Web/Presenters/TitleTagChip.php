@@ -158,7 +158,7 @@ final readonly class TitleTagChip
 
         return $html . '>'
             . $iconHtml
-            . '<span class="title-tag-chip-label">' . ViewEscape::escape($label) . '</span>'
+            . '<span class="title-tag-chip-label">' . ViewEscape::name($label) . '</span>'
             . ($automatic ? Icon::AutomaticRule->html('title-tag-chip-auto') : '')
             . $innerHtml
             . '</' . ($href === null ? 'span' : 'a') . '>';

@@ -28,8 +28,8 @@ use App\Web\Presenters\ViewEscape;
                         hx-post="/partials/ctx-dialog/edit-tracks/preset-builder/form" hx-include="#track-preset-form"
                         hx-vals="<?= ViewEscape::jsonAttribute(['_pick_sample' => $hit['id']]) ?>"
                         hx-swap="none" hx-sync="#track-preset-form:queue all">
-                    <span class="tpb-sample-hit-title"><?= ViewEscape::escape($hit['title']) ?></span>
-                    <span class="tpb-sample-hit-file"><?= ViewEscape::escape($hit['name']) ?></span>
+                    <span class="tpb-sample-hit-title"><?= ViewEscape::name($hit['title']) ?></span>
+                    <span class="tpb-sample-hit-file"><?= ViewEscape::name($hit['name']) ?></span>
                 </button>
             </li>
         <?php endforeach; ?>

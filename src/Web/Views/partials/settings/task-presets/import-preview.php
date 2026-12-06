@@ -42,7 +42,7 @@ $error = Cast::toString($error ?? '');
                 <tr>
                     <th scope="row" class="data-table__fit">Name</th>
                     <td>
-                        <span class="data-table__line"><?= ViewEscape::escape($preview->finalName) ?></span>
+                        <span class="data-table__line"><?= ViewEscape::name($preview->finalName) ?></span>
                         <?php if ($preview->isRenamed()): ?>
                             <span class="data-table__line data-table__muted">A preset named “<?= ViewEscape::name($preview->name) ?>” exists, so the import takes this name.</span>
                         <?php endif; ?>

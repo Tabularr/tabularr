@@ -18,12 +18,13 @@ final class ViewEscape
     }
 
     /**
-     * A name that a sentence carries, such as the name of a library, title, folder, file, tag, or
-     * connection, as text for the page inside an isolating `<bdi>` element. A name in a
-     * right-to-left script, or one that holds a direction override, then keeps its own direction
-     * and leaves the words around it in theirs, and the page still copies the name as it is.
-     * NamesInSentencesAreIsolatedTest keeps a sentence in a view from naming one without it, and
-     * `nameHtml()` in app/core is its twin in a script.
+     * A name the page shows, such as the name of a library, title, folder, file, tag, or
+     * connection, in a sentence or alone, as text for the page inside an isolating `<bdi>`
+     * element. A name in a right-to-left script, or one that holds a direction override, then
+     * keeps its own direction and leaves the words and numbers around it in theirs, so "סדרות 4K"
+     * never reads "4 סדרותK", and the page still copies the name as it is.
+     * NamesAndPathsAreIsolatedTest keeps a view from showing one without it, and `nameHtml()` in
+     * app/core is its twin in a script.
      */
     public static function name(string|int|float|null $value): string
     {
@@ -46,7 +47,7 @@ final class ViewEscape
      * between two separators inside an isolating `<bdi>` element. A direction override in one
      * folder's name then turns only that name around, the separators and the other names still
      * read from left to right, and the page copies the path exactly as it is on disk.
-     * NamesInSentencesAreIsolatedTest keeps a view from showing a path without it, and `pathHtml()`
+     * NamesAndPathsAreIsolatedTest keeps a view from showing a path without it, and `pathHtml()`
      * in app/core is its twin in a script.
      */
     public static function shownPath(string $path): string

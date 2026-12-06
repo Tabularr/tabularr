@@ -224,13 +224,13 @@ if ($switches !== []) {
     <header class="ttag-pane-head">
         <button type="button" class="btn ttag-views" data-ttag-views aria-expanded="false" aria-controls="ttag-nav">
             <span class="ttag-views-icon" data-ttag-views-icon aria-hidden="true"></span>
-            <span class="ttag-views-label"><?= ViewEscape::escape($title) ?></span>
+            <span class="ttag-views-label"><?= ViewEscape::name($title) ?></span>
             <span class="ttag-nav-count" data-ttag-views-count></span>
             <i class="fa-solid fa-chevron-down ttag-bulk-caret" aria-hidden="true"></i>
         </button>
         <?= $iconHtml ?>
         <div class="ttag-pane-title">
-            <h2 id="ttag-pane-title"><?= ViewEscape::escape($title) ?></h2>
+            <h2 id="ttag-pane-title"><?= ViewEscape::name($title) ?></h2>
             <?php if ($subHtml !== ''): ?>
                 <p class="ttag-pane-sub"><?= $subHtml ?></p>
             <?php endif; ?>

@@ -37,7 +37,7 @@ $groups = [
                 <p class="data-table-caption">None.</p>
             <?php else: ?>
                 <div class="data-table-stack">
-                <table class="data-table data-table--sm data-table--stack">
+                <table class="data-table data-table--stack">
                     <thead>
                     <tr>
                         <th>Title</th>

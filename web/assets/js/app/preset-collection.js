@@ -9,7 +9,7 @@
 import {registerActions} from "app/actions";
 import {calloutHtml} from "app/callout";
 import {postForm} from "app/column-builder";
-import {escapeHtml, extractErrorMessage, isolate} from "app/core";
+import {escapeHtml, extractErrorMessage, isolate, nameHtml} from "app/core";
 import {countText} from "app/count-formatter";
 import {focusedOpener, pushLayer} from "app/escape-layers";
 import {setInlineStatus} from "app/inline-status";
@@ -265,7 +265,7 @@ function memberHtml(member) {
     const label = {skip: member.refused === "" ? kept : "Refused", new: "New", update: "Update"}[action];
     const notes = member.notes.length === 0 ? "" : `<span class="preset-review-help">${escapeHtml(member.notes.join(" "))}</span>`;
     return `<li${member.refused === "" ? "" : ' class="is-refused"'}><span class="preset-review-member">`
-        + `<span class="preset-review-member-name">${escapeHtml(name)}</span>`
+        + `<span class="preset-review-member-name">${nameHtml(name)}</span>`
         + `<span class="preset-review-help">${escapeHtml(member.words?.lead ?? member.summary ?? "")}</span>`
         + `<span>${escapeHtml(memberSays(member))}</span>${notes}</span>`
         + `<span class="preset-review-end">${escapeHtml(label)}</span></li>`;

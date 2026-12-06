@@ -37,13 +37,13 @@ describe("buildTagChip", () => {
         expect(chip.hasAttribute("data-temp-filter")).toBe(true);
     });
 
-    it("keeps the whole label in the element that clips it, and nothing else", () => {
+    it("keeps the whole label, isolated, in the element that clips it, and nothing else", () => {
         const label = "An extremely long tag label that will never fit in its column";
         const chip = buildTagChip({label, icon: "fa-tag", automatic: true});
 
         const labelElement = chip.querySelector(".title-tag-chip-label");
         expect(labelElement?.textContent).toBe(label);
-        expect(labelElement?.children.length).toBe(0);
+        expect([...(labelElement?.children ?? [])].map((child) => child.tagName)).toEqual(["BDI"]);
         // The icon and the wand are aria-hidden, so the label is the chip's whole text.
         expect(chip.textContent).toBe(label);
     });

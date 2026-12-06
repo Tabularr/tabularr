@@ -1828,7 +1828,7 @@ function ctxFileOpenRows(action, previewable, primaryMedia, disabledClass, disab
             }
             openWithChildren.push(ctxItem(
                 "desktop-user-app",
-                `<i class="fa-solid fa-arrow-up-right-from-square"></i> ${escapeHtml(name)}`,
+                `<i class="fa-solid fa-arrow-up-right-from-square"></i> ${nameHtml(name)}`,
                 disabledClass,
                 disabledTitle + ` data-user-app="${escapeHtml(name)}"`,
             ));

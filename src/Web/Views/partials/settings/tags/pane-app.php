@@ -212,7 +212,7 @@ $headHtml = $state === 'imported'
                             <?php if ($row->groupName === null || $row->groupId === null): ?>
                                 <span class="data-table__none">None</span>
                             <?php else: ?>
-                                <span class="ttag-group-ref"><span class="ttag-group-dot" style="--ttag-group-color:<?= ViewEscape::escape($groupColors[$row->groupId] ?? 'var(--neutral)') ?>" aria-hidden="true"></span><span class="ttag-group-name"<?= ValueTitle::attribute($row->groupName) ?>><?= ViewEscape::escape($row->groupName) ?></span></span>
+                                <span class="ttag-group-ref"><span class="ttag-group-dot" style="--ttag-group-color:<?= ViewEscape::escape($groupColors[$row->groupId] ?? 'var(--neutral)') ?>" aria-hidden="true"></span><span class="ttag-group-name"<?= ValueTitle::attribute($row->groupName) ?>><?= ViewEscape::name($row->groupName) ?></span></span>
                             <?php endif; ?>
                         </td>
                         <td class="data-table__fit ttag-link-dir" data-label="Direction"><?= ViewEscape::escape(TagLinkDirections::label($row->direction)) ?></td>

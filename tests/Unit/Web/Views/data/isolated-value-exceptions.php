@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * The echoes that `NamesInSentencesAreIsolatedTest` reads as a name in a sentence or a shown path
+ * The echoes that `NamesAndPathsAreIsolatedTest` reads as a shown name or a shown path
  * and that are neither, or that wait for a change of their own, each with its view, the value as
  * the view writes it, and why.
  *
@@ -19,5 +19,35 @@ return [
         'view' => 'partials/track-preset-builder/_setting-sdh.php',
         'value' => "ListWords::joined(\$sdhWords, 'or')",
         'why' => 'The words are the ones Tabularr reads in a track title, such as SDH, and name nothing a person named.',
+    ],
+    [
+        'view' => 'pages/developer/matcher-calibration.php',
+        'value' => '$listed->titles',
+        'why' => 'The value is a count of titles.',
+    ],
+    [
+        'view' => 'pages/restore-offer.php',
+        'value' => '$files',
+        'why' => 'The value is the start of a sentence Tabularr writes, such as "The database was".',
+    ],
+    [
+        'view' => 'pages/settings/connections.php',
+        'value' => '$subtitle',
+        'why' => 'The value is a sentence of counts by role, such as "3 connections: 2 media managers and 1 media server", which names nothing a person named.',
+    ],
+    [
+        'view' => 'pages/settings/status.php',
+        'value' => '$subtitle',
+        'why' => 'The value lists the versions Tabularr runs on and the name of the operating system, which name nothing a person named.',
+    ],
+    [
+        'view' => 'partials/opening-rules-settings.php',
+        'value' => '$files',
+        'why' => 'The value is a sentence Tabularr writes about the files a rule covers.',
+    ],
+    [
+        'view' => 'partials/import-report-modal.php',
+        'value' => '$outcome->tags',
+        'why' => 'The value is the title tag importer\'s sentence about what it imported.',
     ],
 ];

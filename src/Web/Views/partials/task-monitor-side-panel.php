@@ -134,7 +134,7 @@ $markerClass = static fn(RunSettingSource $source): string => match ($source) {
                 }
             ?>
                 <div class="tm-side-group">
-                    <h4 class="tm-side-subheading"><?= ViewEscape::escape($group['title']) ?></h4>
+                    <h4 class="tm-side-subheading"><?= ViewEscape::name($group['title']) ?></h4>
                     <?php foreach ($visibleRows as $row): ?>
                         <?php require __DIR__ . '/task-monitor-option-row.php'; ?>
                     <?php endforeach; ?>
@@ -146,7 +146,7 @@ $markerClass = static fn(RunSettingSource $source): string => match ($source) {
                     <summary>More Options</summary>
                     <?php foreach ($foldedGroups as $group): ?>
                         <div class="tm-side-group">
-                            <h4 class="tm-side-subheading"><?= ViewEscape::escape($group['title']) ?></h4>
+                            <h4 class="tm-side-subheading"><?= ViewEscape::name($group['title']) ?></h4>
                             <?php foreach ($group['rows'] as $row): ?>
                                 <?php require __DIR__ . '/task-monitor-option-row.php'; ?>
                             <?php endforeach; ?>

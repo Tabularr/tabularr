@@ -111,8 +111,9 @@ function isolatedHtml(value) {
 }
 
 /**
- * A name that a sentence carries, escaped as HTML inside an isolating `<bdi>` element, as
- * `App\Web\Presenters\ViewEscape::name()` writes it in PHP. The page copies the name as it is.
+ * A name the page shows, in a sentence or alone, escaped as HTML inside an isolating `<bdi>`
+ * element, as `App\Web\Presenters\ViewEscape::name()` writes it in PHP. The page copies the name
+ * as it is.
  *
  * @param {*} value
  * @returns {string}

@@ -108,7 +108,7 @@ $presetLine = static function (string ...$names): string {
                         data-preset-ids="<?= ViewEscape::escape(implode(',', $trigger->presetIds)) ?>"
                         data-token-id="<?= ViewEscape::escape($trigger->tokenId ?? '') ?>"<?= RowMenu::row('actions', $trigger->name) ?>>
                         <td class="data-table__fill triggers-trigger">
-                            <span class="data-table__line"<?= ValueTitle::attribute($trigger->name) ?>><span class="triggers-name"><?= ViewEscape::escape($trigger->name) ?></span></span>
+                            <span class="data-table__line"<?= ValueTitle::attribute($trigger->name) ?>><span class="triggers-name"><?= ViewEscape::name($trigger->name) ?></span></span>
                             <?php if ($offReason !== ''): ?>
                                 <span class="data-table__line" role="note" tabindex="0" data-tooltip="<?= ViewEscape::escape($offReason) ?>"><span class="triggers-problem"><?= StateDot::html(StateDotTone::Warning) ?> <?= ViewEscape::escape($offReason) ?></span></span>
                             <?php elseif (!$trigger->isEnabled && trim($trigger->offReason ?? '') !== ''): ?>

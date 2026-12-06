@@ -5,7 +5,7 @@ import {formatCount} from "app/count-formatter";
 import {createComboBox, getCombobox} from "app/combobox";
 import {dismissContextMenu} from "app/context-menus";
 import {collectTabState, getDescriptor, writeControlValue} from "app/control-registry";
-import {isolate, isolatePath, isPathInput, SHOW_ALL_FILTER_PRESET_ID} from "app/core";
+import {isolate, isolatePath, isPathInput, nameHtml, pathHtml, SHOW_ALL_FILTER_PRESET_ID} from "app/core";
 import {csrfToken, csrfHeaders} from "app/csrf";
 import {clearDetailSelectionForTableReload} from "app/detail-panel";
 import {loadingStateHtml} from "app/empty-state";
@@ -983,7 +983,7 @@ function pathNavRenderCrumbs(path) {
             // subfolder lookup queries them.
             const chipLabel = displayPath(chip.label);
             const isTitle = index === titleCrumb;
-            const labelHtml = isTitle ? `${iconHtml("title")}${esc(title?.name || "")}` : esc(chipLabel);
+            const labelHtml = isTitle ? `${iconHtml("title")}${nameHtml(title?.name || "")}` : pathHtml(chipLabel);
             const tooltip = isTitle ? `Title: ${isolate(title?.name || "")} in ${isolatePath(displayPath(chip.path))}` : `Go to ${isolatePath(displayPath(chip.path))}`;
             html += `<div class="path-nav-chip${isTitle ? " path-nav-chip--title" : ""}" data-chip-path="${esc(chip.path)}"${isTitle ? " data-title-crumb" : ""}>`;
             // A real <button> rather than a <span data-action>, because the breadcrumb is the

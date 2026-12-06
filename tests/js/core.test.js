@@ -124,13 +124,21 @@ describe('partsHtml() and setParts()', () => {
         expect(partsHtml([])).toBe('');
     });
 
-    it('fills an element with the parts and gives it the parts class', () => {
-        const line = document.createElement('p');
-        line.textContent = 'old';
-        setParts(line, ['Sonarr', '', 'Media manager']);
-        expect(line.classList.contains('parts')).toBe(true);
-        expect([...line.children].map((span) => span.textContent)).toEqual(['Sonarr', 'Media manager']);
-        expect(line.textContent).toBe('Sonarr Media manager');
+    it('fills an element with a line of its own that holds the parts, so the element keeps its own class', () => {
+        const element = document.createElement('p');
+        element.className = 'modal-header__subtitle';
+        element.textContent = 'old';
+        setParts(element, ['Sonarr', '', 'Media manager']);
+        const line = element.firstElementChild;
+        expect(element.className).toBe('modal-header__subtitle');
+        expect(element.children).toHaveLength(1);
+        expect(line?.className).toBe('parts');
+        expect([...(line?.children ?? [])].map((span) => span.textContent)).toEqual(['Sonarr', 'Media manager']);
+        expect(element.textContent).toBe('Sonarr Media manager');
+        setParts(element, ['Sonarr'], {cut: true});
+        expect(element.firstElementChild?.className).toBe('parts parts--cut');
+        setParts(element, []);
+        expect(element.childNodes).toHaveLength(0);
     });
 });
 

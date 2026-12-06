@@ -98,9 +98,9 @@ foreach ($table->rows as $row) {
                 <tr<?= $row['current'] ? ' class="is-selected" aria-current="true"' : '' ?> data-file-id="<?= (int) $row['id'] ?>"<?= $opensFiles ? ' data-action="media-panel.open-file"' : '' ?>>
                     <?php if ($table->hasCodes): ?><td><?= ViewEscape::escape($row['code']) ?></td><?php endif; ?>
                     <?php if ($opensFiles): ?>
-                        <td><button type="button" class="media-detail__file-open" data-tooltip="Show this file's details"><?= ViewEscape::escape($row['title']) ?></button></td>
+                        <td><button type="button" class="media-detail__file-open" data-tooltip="Show this file's details"><?= ViewEscape::name($row['title']) ?></button></td>
                     <?php else: ?>
-                        <td><?= ViewEscape::escape($row['title']) ?></td>
+                        <td><?= ViewEscape::name($row['title']) ?></td>
                     <?php endif; ?>
                     <?php foreach ($table->columns as $column): ?>
                         <?php

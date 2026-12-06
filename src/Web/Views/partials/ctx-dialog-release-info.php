@@ -111,7 +111,7 @@ $noConnection = 'No usable Sonarr or Radarr connection matches these files.';
                     <summary class="ctx-dialog-affected-summary"><?= ViewEscape::escape($heading) ?></summary>
                     <div class="ctx-dialog-affected-list">
                         <?php foreach ($filePaths as $filePath): ?>
-                            <div class="er-selected-file"><?= ViewEscape::escape(basename($filePath)) ?></div>
+                            <div class="er-selected-file"><?= ViewEscape::name(basename($filePath)) ?></div>
                         <?php endforeach; ?>
                     </div>
                 </details>

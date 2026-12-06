@@ -203,10 +203,10 @@ $restoreShown = array_filter($historyRows, static fn(array $row): bool => (bool)
                         <?php // Version number as a dimmed lead badge, always visible, so
                               // "which is newer" reads without opening Details.?>
                         <?= Badge::html('v' . number_format($versionNumber)); ?>
-                        <span class="history-v-title<?= $isLive ? '' : ' history-v-title--gone'; ?>"<?= ValueTitle::attribute($filename) ?>><?= ViewEscape::escape($displayTitle); ?></span>
+                        <span class="history-v-title<?= $isLive ? '' : ' history-v-title--gone'; ?>"<?= ValueTitle::attribute($filename) ?>><?= ViewEscape::name($displayTitle); ?></span>
                     </div>
 
-                    <div class="history-v-filename"<?= ValueTitle::attribute($filename) ?>><?= ViewEscape::escape($filename); ?></div>
+                    <div class="history-v-filename"<?= ValueTitle::attribute($filename) ?>><?= ViewEscape::name($filename); ?></div>
 
                     <?php if ($tags !== []): ?>
                         <div class="history-v-tags history-extra">

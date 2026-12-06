@@ -46,7 +46,7 @@ $tablesHtml = DetailStatTables::facts($panel->about, $dateFormatter, 'About', hu
 <div class="detail-source-grid"><?= $tablesHtml ?></div>
 <?php foreach ($albumArtists?->all() ?? [] as $artist): ?>
     <section class="media-detail__artist-text">
-        <div class="media-detail__block-head"><span class="media-detail__eyebrow"><?= ViewEscape::escape($artist->name) ?></span></div>
+        <div class="media-detail__block-head"><span class="media-detail__eyebrow"><?= ViewEscape::name($artist->name) ?></span></div>
         <?php if ($artist->dates() !== []): ?>
             <div class="media-detail__meta"><span class="parts"><?= LineParts::html($artist->dates()) ?></span></div>
         <?php endif; ?>

@@ -44,7 +44,7 @@ $matches = count($preview->matchingTitleIds);
             <summary>Matching Sample (<?= ViewEscape::escape(CountFormatter::format(count($preview->matchSample))) ?>)</summary>
             <ul>
                 <?php foreach ($preview->matchSample as $sample): ?>
-                    <li><code>#<?= (int) $sample['id'] ?></code> <?= ViewEscape::escape($sample['title']) ?></li>
+                    <li><code>#<?= (int) $sample['id'] ?></code> <?= ViewEscape::name($sample['title']) ?></li>
                 <?php endforeach; ?>
             </ul>
         </details>

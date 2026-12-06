@@ -40,7 +40,7 @@ $showOthers = 'Show ' . ListWords::joined(array_map(static fn(string $key): stri
                             <?php else: ?>
                                 <?= Logo::html($key, class: 'setup-match__logo') ?>
                             <?php endif; ?>
-                            <?= ViewEscape::escape($name) ?>
+                            <?= ViewEscape::name($name) ?>
                         </dt>
                         <dd class="setup-match__where"><?= ViewEscape::escape($row[$key]) ?></dd>
                     </div>

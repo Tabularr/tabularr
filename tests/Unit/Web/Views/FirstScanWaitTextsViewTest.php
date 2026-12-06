@@ -16,7 +16,7 @@ use Tests\Support\Web\CheckedViewRenderer;
  */
 final class FirstScanWaitTextsViewTest extends TestCase
 {
-    private const string LATER = 'If you choose Later, Tabularr scans nothing in these libraries, on a schedule or after a change, until you press the Start First Scan button on the Media page or on the Libraries page in Settings.';
+    private const string LATER = 'If you choose Later, Tabularr scans nothing in these libraries, on a schedule or after a change, until you press the Start First Scan button on the Media Table or on the Libraries page in Settings.';
 
     public function testAFirstRunSaysWhatLaterMeans(): void
     {
@@ -33,11 +33,11 @@ final class FirstScanWaitTextsViewTest extends TestCase
     {
         yield 'one library' => [
             [['id' => 1, 'name' => 'Movies']],
-            'Tabularr has not scanned the Movies library yet, so the Media page shows none of its files. Until the first scan has started, a scheduled scan leaves this library out, and a change in its folders, or a change that Sonarr, Radarr, Lidarr, or Bazarr reports, starts no scan.',
+            'Tabularr has not scanned the Movies library yet, so the Media Table shows none of its files. Until the first scan has started, a scheduled scan leaves this library out, and a change in its folders, or a change that Sonarr, Radarr, Lidarr, or Bazarr reports, starts no scan.',
         ];
         yield 'two libraries' => [
             [['id' => 1, 'name' => 'Movies'], ['id' => 2, 'name' => 'Music']],
-            'Tabularr has not scanned the Movies and Music libraries yet, so the Media page shows none of their files. Until the first scan has started, a scheduled scan leaves these libraries out, and a change in their folders, or a change that Sonarr, Radarr, Lidarr, or Bazarr reports, starts no scan.',
+            'Tabularr has not scanned the Movies and Music libraries yet, so the Media Table shows none of their files. Until the first scan has started, a scheduled scan leaves these libraries out, and a change in their folders, or a change that Sonarr, Radarr, Lidarr, or Bazarr reports, starts no scan.',
         ];
     }
 
@@ -57,11 +57,11 @@ final class FirstScanWaitTextsViewTest extends TestCase
     {
         yield 'one library' => [
             [['id' => 1, 'name' => 'Movies']],
-            'The first scan of this library did not finish The first scan of the Movies library stopped before it had read every folder, so the Media page does not show all of its files yet, and the files it shows may still lack their tracks and their Sonarr, Radarr, Lidarr, or media server details. Start the first scan again to read the rest.',
+            'The first scan of this library did not finish The first scan of the Movies library stopped before it had read every folder, so the Media Table does not show all of its files yet, and the files it shows may still lack their tracks and their Sonarr, Radarr, Lidarr, or media server details. Start the first scan again to read the rest.',
         ];
         yield 'two libraries' => [
             [['id' => 1, 'name' => 'Movies'], ['id' => 2, 'name' => 'Music']],
-            'The first scans of these libraries did not finish The first scan of the Movies and Music libraries stopped before it had read every folder, so the Media page does not show all of their files yet, and the files it shows may still lack their tracks and their Sonarr, Radarr, Lidarr, or media server details. Start the first scan again to read the rest.',
+            'The first scans of these libraries did not finish The first scan of the Movies and Music libraries stopped before it had read every folder, so the Media Table does not show all of their files yet, and the files it shows may still lack their tracks and their Sonarr, Radarr, Lidarr, or media server details. Start the first scan again to read the rest.',
         ];
     }
 

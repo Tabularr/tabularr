@@ -145,7 +145,7 @@ $name = ViewEscape::escape(AppVersion::NAME);
                         <?php foreach ($backups as $index => $backup): ?>
                             <label class="gate-backup">
                                 <input type="radio" name="backup" value="<?= ViewEscape::escape($backup['name']) ?>"<?= $index === 0 ? ' checked' : '' ?>>
-                                <span class="gate-backup-name"><?= ViewEscape::escape($backup['name']) ?></span>
+                                <span class="gate-backup-name"><?= ViewEscape::name($backup['name']) ?></span>
                                 <span class="gate-backup-meta"><span class="parts"><?= LineParts::html([$backup['date'], $backup['size']]) ?></span></span>
                             </label>
                         <?php endforeach; ?>

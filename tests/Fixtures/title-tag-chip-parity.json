@@ -8,7 +8,7 @@
         "color": "style-red",
         "icon": "fa-tag"
       },
-      "expected": "<span class=\"title-tag-chip\" style=\"--title-tag-color:var(--style-red);--title-tag-fill:var(--style-red-fill)\"><i class=\"fa-solid fa-tag\" aria-hidden=\"true\"></i><span class=\"title-tag-chip-label\">Anime</span></span>"
+      "expected": "<span class=\"title-tag-chip\" style=\"--title-tag-color:var(--style-red);--title-tag-fill:var(--style-red-fill)\"><i class=\"fa-solid fa-tag\" aria-hidden=\"true\"></i><span class=\"title-tag-chip-label\"><bdi>Anime</bdi></span></span>"
     },
     {
       "name": "a palette color without an icon draws the dot",
@@ -16,14 +16,14 @@
         "label": "Kids",
         "color": "style-green"
       },
-      "expected": "<span class=\"title-tag-chip\" style=\"--title-tag-color:var(--style-green);--title-tag-fill:var(--style-green-fill)\"><span class=\"title-tag-chip-dot\" aria-hidden=\"true\"></span><span class=\"title-tag-chip-label\">Kids</span></span>"
+      "expected": "<span class=\"title-tag-chip\" style=\"--title-tag-color:var(--style-green);--title-tag-fill:var(--style-green-fill)\"><span class=\"title-tag-chip-dot\" aria-hidden=\"true\"></span><span class=\"title-tag-chip-label\"><bdi>Kids</bdi></span></span>"
     },
     {
       "name": "no color and no icon",
       "spec": {
         "label": "Kids"
       },
-      "expected": "<span class=\"title-tag-chip\"><span class=\"title-tag-chip-label\">Kids</span></span>"
+      "expected": "<span class=\"title-tag-chip\"><span class=\"title-tag-chip-label\"><bdi>Kids</bdi></span></span>"
     },
     {
       "name": "an icon with no color draws no dot and no fill",
@@ -31,7 +31,7 @@
         "label": "Movies",
         "icon": "fa-film"
       },
-      "expected": "<span class=\"title-tag-chip\"><i class=\"fa-solid fa-film\" aria-hidden=\"true\"></i><span class=\"title-tag-chip-label\">Movies</span></span>"
+      "expected": "<span class=\"title-tag-chip\"><i class=\"fa-solid fa-film\" aria-hidden=\"true\"></i><span class=\"title-tag-chip-label\"><bdi>Movies</bdi></span></span>"
     },
     {
       "name": "a stored hex passes through with the dot and no fill",
@@ -39,7 +39,7 @@
         "label": "Docs",
         "color": "#ff8800"
       },
-      "expected": "<span class=\"title-tag-chip\" style=\"--title-tag-color:#ff8800\"><span class=\"title-tag-chip-dot\" aria-hidden=\"true\"></span><span class=\"title-tag-chip-label\">Docs</span></span>"
+      "expected": "<span class=\"title-tag-chip\" style=\"--title-tag-color:#ff8800\"><span class=\"title-tag-chip-dot\" aria-hidden=\"true\"></span><span class=\"title-tag-chip-label\"><bdi>Docs</bdi></span></span>"
     },
     {
       "name": "a stored CSS color name passes through",
@@ -47,7 +47,7 @@
         "label": "Ocean",
         "color": "aquamarine"
       },
-      "expected": "<span class=\"title-tag-chip\" style=\"--title-tag-color:aquamarine\"><span class=\"title-tag-chip-dot\" aria-hidden=\"true\"></span><span class=\"title-tag-chip-label\">Ocean</span></span>"
+      "expected": "<span class=\"title-tag-chip\" style=\"--title-tag-color:aquamarine\"><span class=\"title-tag-chip-dot\" aria-hidden=\"true\"></span><span class=\"title-tag-chip-label\"><bdi>Ocean</bdi></span></span>"
     },
     {
       "name": "a linked chip is an anchor carrying the temp-filter marker",
@@ -56,7 +56,7 @@
         "color": "style-blue",
         "href": "/media?temp_filters=%5B%5D&library_ids=__all__"
       },
-      "expected": "<a class=\"title-tag-chip\" href=\"/media?temp_filters=%5B%5D&amp;library_ids=__all__\" data-temp-filter style=\"--title-tag-color:var(--style-blue);--title-tag-fill:var(--style-blue-fill)\"><span class=\"title-tag-chip-dot\" aria-hidden=\"true\"></span><span class=\"title-tag-chip-label\">4K</span></a>"
+      "expected": "<a class=\"title-tag-chip\" href=\"/media?temp_filters=%5B%5D&amp;library_ids=__all__\" data-temp-filter style=\"--title-tag-color:var(--style-blue);--title-tag-fill:var(--style-blue-fill)\"><span class=\"title-tag-chip-dot\" aria-hidden=\"true\"></span><span class=\"title-tag-chip-label\"><bdi>4K</bdi></span></a>"
     },
     {
       "name": "an automatic chip names its source and carries the wand",
@@ -68,7 +68,7 @@
         "automatic": true,
         "tooltip": "Rule: Anime titles"
       },
-      "expected": "<a class=\"title-tag-chip is-automatic\" href=\"/media\" data-temp-filter data-tooltip=\"Rule: Anime titles\" style=\"--title-tag-color:var(--style-red);--title-tag-fill:var(--style-red-fill)\"><i class=\"fa-solid fa-tag\" aria-hidden=\"true\"></i><span class=\"title-tag-chip-label\">Anime</span><i class=\"fa-solid fa-wand-magic-sparkles title-tag-chip-auto\" aria-hidden=\"true\"></i></a>"
+      "expected": "<a class=\"title-tag-chip is-automatic\" href=\"/media\" data-temp-filter data-tooltip=\"Rule: Anime titles\" style=\"--title-tag-color:var(--style-red);--title-tag-fill:var(--style-red-fill)\"><i class=\"fa-solid fa-tag\" aria-hidden=\"true\"></i><span class=\"title-tag-chip-label\"><bdi>Anime</bdi></span><i class=\"fa-solid fa-wand-magic-sparkles title-tag-chip-auto\" aria-hidden=\"true\"></i></a>"
     },
     {
       "name": "an extra class follows the automatic marker class",
@@ -77,7 +77,7 @@
         "extraClass": "ttag-tag-preview",
         "automatic": true
       },
-      "expected": "<span class=\"title-tag-chip is-automatic ttag-tag-preview\"><span class=\"title-tag-chip-label\">Anime</span><i class=\"fa-solid fa-wand-magic-sparkles title-tag-chip-auto\" aria-hidden=\"true\"></i></span>"
+      "expected": "<span class=\"title-tag-chip is-automatic ttag-tag-preview\"><span class=\"title-tag-chip-label\"><bdi>Anime</bdi></span><i class=\"fa-solid fa-wand-magic-sparkles title-tag-chip-auto\" aria-hidden=\"true\"></i></span>"
     },
     {
       "name": "every escapable character, in the label and in the tooltip",
@@ -86,7 +86,7 @@
         "tooltip": "Rule: Tom & Jerry's <\"best\">",
         "href": "/media?q=a&b=1"
       },
-      "expected": "<a class=\"title-tag-chip\" href=\"/media?q=a&amp;b=1\" data-temp-filter data-tooltip=\"Rule: Tom &amp; Jerry&#039;s &lt;&quot;best&quot;&gt;\"><span class=\"title-tag-chip-label\">Tom &amp; Jerry&#039;s &lt;&quot;best&quot;&gt;</span></a>"
+      "expected": "<a class=\"title-tag-chip\" href=\"/media?q=a&amp;b=1\" data-temp-filter data-tooltip=\"Rule: Tom &amp; Jerry&#039;s &lt;&quot;best&quot;&gt;\"><span class=\"title-tag-chip-label\"><bdi>Tom &amp; Jerry&#039;s &lt;&quot;best&quot;&gt;</bdi></span></a>"
     },
     {
       "name": "an icon is escaped too, so a stored glyph cannot open an attribute",
@@ -94,7 +94,7 @@
         "label": "Junk",
         "icon": "fa-tag\" onload=\"x"
       },
-      "expected": "<span class=\"title-tag-chip\"><i class=\"fa-solid fa-tag&quot; onload=&quot;x\" aria-hidden=\"true\"></i><span class=\"title-tag-chip-label\">Junk</span></span>"
+      "expected": "<span class=\"title-tag-chip\"><i class=\"fa-solid fa-tag&quot; onload=&quot;x\" aria-hidden=\"true\"></i><span class=\"title-tag-chip-label\"><bdi>Junk</bdi></span></span>"
     },
     {
       "name": "a junk stored color draws the chip without a color",
@@ -102,7 +102,7 @@
         "label": "Junk",
         "color": "red\" onmouseover=\"x"
       },
-      "expected": "<span class=\"title-tag-chip\"><span class=\"title-tag-chip-label\">Junk</span></span>"
+      "expected": "<span class=\"title-tag-chip\"><span class=\"title-tag-chip-label\"><bdi>Junk</bdi></span></span>"
     }
   ]
 }

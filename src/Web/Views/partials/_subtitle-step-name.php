@@ -73,7 +73,7 @@ $flagChoices = ['keep' => 'Keep', 'on' => 'On', 'off' => 'Off'];
         <div class="popover sm-label-flags-panel" role="group" aria-label="Flags">
             <?php foreach (['sdh' => TrackFlag::HearingImpaired, 'commentary' => TrackFlag::Commentary, 'ad' => TrackFlag::VisualImpaired, 'original' => TrackFlag::Original] as $field => $flag): ?>
                 <span class="sm-label-flag-row">
-                    <span class="sm-label-flag-name"><?= $flagIcon($flag) ?> <?= ViewEscape::escape($flag->title()) ?></span>
+                    <span class="sm-label-flag-name"><?= $flagIcon($flag) ?> <?= ViewEscape::name($flag->title()) ?></span>
                     <span class="segmented-control segmented-control--sm" role="group" aria-label="<?= ViewEscape::escape($flag->title()) ?>">
                         <?php foreach ($flagChoices as $value => $label):
                             $on = $controls[$field] === $value;
@@ -122,7 +122,7 @@ $flagChoices = ['keep' => 'Keep', 'on' => 'On', 'off' => 'Off'];
                             <input type="text" class="control control--sm control--bare control--fit lang-field-input" data-label-field="language"
                                    value="<?= ViewEscape::escape($row['language']['code']) ?>" placeholder="none" size="<?= max(2, strlen($row['language']['code'])) ?>"
                                    aria-label="Language" spellcheck="false" autocomplete="off" data-action-change="subtitles.label-field">
-                            <span class="lang-field-name" aria-hidden="true"><?= ViewEscape::escape($row['language']['name']) ?></span>
+                            <span class="lang-field-name" aria-hidden="true"><?= ViewEscape::name($row['language']['name']) ?></span>
                             <button type="button" class="lang-field-pick" tabindex="-1" aria-label="Pick language" data-tooltip="Pick language"><i class="fa-solid fa-caret-down" aria-hidden="true"></i></button>
                         </span>
                     </td>

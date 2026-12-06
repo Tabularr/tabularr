@@ -173,7 +173,7 @@ $untimed = static fn(string $value): bool => $value === SetupSchedules::OFF || (
             <?php foreach ($apps as $app): ?>
                 <div class="setup-address__app">
                     <?= Logo::html($app['logo'], class: 'kind-picker-logo') ?>
-                    <label class="setup-address__name" for="setup-app-address-<?= ViewEscape::escape($app['id']) ?>"><?= ViewEscape::escape($app['name']) ?></label>
+                    <label class="setup-address__name" for="setup-app-address-<?= ViewEscape::escape($app['id']) ?>"><?= ViewEscape::name($app['name']) ?></label>
                     <input type="url" class="control control--mono" id="setup-app-address-<?= ViewEscape::escape($app['id']) ?>" name="app_address_for[<?= ViewEscape::escape($app['id']) ?>]" value="<?= ViewEscape::escape($app['address']) ?>" autocomplete="off" spellcheck="false" data-setup-app-address-for="<?= ViewEscape::escape($app['id']) ?>"<?= $addressProposed && !$app['linked'] ? $proposal : '' ?>>
                     <?php if (!$app['subtitles']): ?>
                     <button type="button" class="btn btn--secondary" hx-post="/setup/automation/check" hx-include="closest form" hx-vals='<?= ViewEscape::escape(Json::encodeValue(['check_only' => $app['id']]) ?? '') ?>' hx-target="[data-setup-checks]" hx-swap="innerHTML"><?= Icon::SetupAddressCheck->html() ?> Check</button>
@@ -202,7 +202,7 @@ $untimed = static fn(string $value): bool => $value === SetupSchedules::OFF || (
                         <span class="choice-card__body setup-option__body">
                             <?= Logo::html($app['logo'], class: 'kind-picker-logo') ?>
                             <span class="setup-option__text">
-                                <span class="choice-card__title"><?= ViewEscape::escape($app['name']) ?></span>
+                                <span class="choice-card__title"><?= ViewEscape::name($app['name']) ?></span>
                                 <span class="choice-card__desc"><?= $app['subtitles']
                                     ? 'Sets the webhook of ' . ViewEscape::escape($app['name']) . ', so each subtitle it downloads shows on the New Subtitles page and is scanned as soon as ' . ViewEscape::escape($app['name']) . ' wrote it.'
                                     : 'Adds a webhook in ' . ViewEscape::escape($app['name']) . ', so each file it imports, upgrades, or renames is scanned as soon as it is done with it.' ?><?= match (true) {

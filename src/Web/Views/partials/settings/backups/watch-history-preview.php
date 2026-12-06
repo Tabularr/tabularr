@@ -30,7 +30,7 @@ $number = static fn(?int $value): string => $value === null ? '' : CountFormatte
 $changes = $preview?->report()->total('changed') ?? 0;
 ?>
 <div class="data-table-stack">
-<table class="data-table data-table--sm data-table--stack data-table--stack-select"<?= $preview !== null ? ' data-watch-preview="' . ViewEscape::escape($preview->jobId) . '" data-watch-changes="' . ViewEscape::escape($changes) . '"' : '' ?>>
+<table class="data-table data-table--stack data-table--stack-select"<?= $preview !== null ? ' data-watch-preview="' . ViewEscape::escape($preview->jobId) . '" data-watch-changes="' . ViewEscape::escape($changes) . '"' : '' ?>>
     <thead>
     <tr>
         <th class="data-table__fit data-table__select"><input type="checkbox" data-watch-all data-action-change="watch-history.all" data-on-mount="watch-history.sync-all" aria-label="Every account"<?= $chosen === [] ? ' checked' : '' ?>></th>
@@ -51,7 +51,7 @@ $changes = $preview?->report()->total('changed') ?? 0;
         ?>
         <tr<?= $gone !== null ? ' class="is-disabled"' : '' ?>>
             <td class="data-table__fit data-table__select"><input type="checkbox" data-watch-account="<?= ViewEscape::escape($id) ?>" aria-label="<?= ViewEscape::escape($held['name']) ?>"<?= $gone !== null ? ' disabled' : ($chosen === [] || in_array($id, $chosen, true) ? ' checked' : '') ?>></td>
-            <td class="data-table__fill data-table__main"><?= ViewEscape::escape($held['name']) ?></td>
+            <td class="data-table__fill data-table__main"><?= ViewEscape::name($held['name']) ?></td>
             <td class="data-table__num" data-label="In the Save"><?= ViewEscape::escape($number($held['marks'])) ?></td>
             <td class="data-table__num<?= $of === null ? ' data-table__blank' : '' ?>" data-label="Already So"><?= ViewEscape::escape($number($of['same'] ?? null)) ?></td>
             <td class="data-table__num<?= $of === null ? ' data-table__blank' : '' ?>" data-label="Would Change"><?= ViewEscape::escape($number($of['changed'] ?? null)) ?></td>

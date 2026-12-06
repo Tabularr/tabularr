@@ -80,7 +80,7 @@ $providerLabel = ConnectionTypes::find($service)->label ?? $service;
                 <?php endif; ?>
                 <div class="pm-candidate-body">
                     <p class="pm-candidate-head">
-                        <span class="pm-candidate-title"><?= ViewEscape::escape($name) ?></span>
+                        <span class="pm-candidate-title"><?= ViewEscape::name($name) ?></span>
                         <?php if ($fixPage !== ''): ?>
                             <a class="btn btn--xs btn--quiet btn--faint pm-site-edit" href="<?= ViewEscape::escape($fixPage) ?>" target="_blank" rel="noreferrer noopener" data-tooltip="<?= ViewEscape::escape('Correct this record on ' . $providerLabel . ' for everybody') ?>"><?= Icon::ProviderSiteEdit->html() ?> <?= ViewEscape::escape('Edit on ' . $providerLabel) ?></a>
                         <?php endif; ?>

@@ -41,7 +41,7 @@ require __DIR__ . '/_path-display.php';
                 data-path="<?= ViewEscape::path($fullPath) ?>"
                <?= ValueTitle::attribute($showPath($fullPath)) ?>>
             <i class="fa-solid fa-folder jump-list-icon" aria-hidden="true"></i>
-            <span class="menu-item-label"><?= ViewEscape::escape($folder) ?></span>
+            <span class="menu-item-label"><?= ViewEscape::name($folder) ?></span>
         </button>
     <?php endforeach; ?>
 <?php endif; ?>

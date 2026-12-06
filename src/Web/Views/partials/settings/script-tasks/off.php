@@ -118,7 +118,7 @@ if ($install === ScriptTaskInstall::Docker) {
                             <li class="script-tasks-step">
                                 <span class="script-tasks-step-number" aria-hidden="true"><?= (int) ($index + 1) ?></span>
                                 <div class="script-tasks-step-text">
-                                    <strong><?= ViewEscape::escape($step['title']) ?></strong>
+                                    <strong><?= ViewEscape::name($step['title']) ?></strong>
                                     <p><?php foreach (explode('`', $step['text']) as $position => $part): ?><?php if ($position % 2 === 1): ?><code class="script-tasks-key"><?= ViewEscape::escape($part) ?></code><?php else: ?><?= ViewEscape::escape($part) ?><?php endif; ?><?php endforeach; ?></p>
                                     <?php foreach ($step['lines'] as $line): ?>
                                         <div class="script-tasks-command"><code><?= ViewEscape::escape($line) ?></code>

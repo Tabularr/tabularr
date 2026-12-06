@@ -12,6 +12,7 @@
 
 import {colorCssValue, colorFillCssValue} from "app/color-picker";
 import {iconClasses} from "app/icons";
+import {nameHtml} from "app/core";
 
 /**
  * @typedef {Object} TagChipSpec
@@ -103,7 +104,9 @@ export function tagChipHtml(spec) {
         html += ` style="${esc(`--title-tag-color:${color}${fill === "" ? "" : `;--title-tag-fill:${fill}`}`)}"`;
     }
 
-    const label = `<span class="title-tag-chip-label">${esc(spec.label)}</span>`;
+    // The name is isolated, so a right-to-left tag keeps a number after it on its side. The
+    // apostrophe is written as PHP's ViewEscape writes it, so the two chips stay alike.
+    const label = `<span class="title-tag-chip-label">${nameHtml(spec.label).replaceAll("&#39;", "&#039;")}</span>`;
 
     return `${html}>${leadHtml(spec.icon, color)}${label}${automatic ? AUTOMATIC_GLYPH : ""}</${tag}>`;
 }

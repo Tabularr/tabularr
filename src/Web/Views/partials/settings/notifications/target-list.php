@@ -85,14 +85,14 @@ $rowActions = [
                             <span class="notifications-identity">
                                 <?= NotificationTargetMark::html($row['type'], $target->kind) ?>
                                 <span class="notifications-identity__text">
-                                    <span class="data-table__line"<?= ValueTitle::attribute($target->name) ?>><span class="notifications-name"><?= ViewEscape::escape($target->name) ?></span></span>
+                                    <span class="data-table__line"<?= ValueTitle::attribute($target->name) ?>><span class="notifications-name"><?= ViewEscape::name($target->name) ?></span></span>
                                     <?php if ($row['problem'] !== ''): ?>
                                         <span class="data-table__line" role="note" tabindex="0" data-tooltip="<?= ViewEscape::escape($row['problem']) ?>"><span class="notifications-problem"><?= StateDot::html(StateDotTone::Warning) ?> <?= ViewEscape::escape($row['problem']) ?></span></span>
                                     <?php endif; ?>
                                 </span>
                             </span>
                         </td>
-                        <td class="data-table__fit data-table__muted"><?= ViewEscape::escape($row['typeName']) ?></td>
+                        <td class="data-table__fit data-table__muted"><?= ViewEscape::name($row['typeName']) ?></td>
                         <td class="data-table__fill notifications-events settings-col-wide">
                             <?php if ($row['events'] === []): ?>
                                 <span class="data-table__none">No events</span>

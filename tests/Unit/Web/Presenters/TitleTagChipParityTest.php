@@ -75,7 +75,7 @@ final class TitleTagChipParityTest extends TestCase
     {
         self::assertSame(
             '<span class="title-tag-chip title-tag-count-chip" data-title-tag-hover>'
-            . '<span class="title-tag-chip-label">5 tags</span><span class="panel"></span></span>',
+            . '<span class="title-tag-chip-label"><bdi>5 tags</bdi></span><span class="panel"></span></span>',
             TitleTagChip::plain(
                 '5 tags',
                 extraClass: 'title-tag-count-chip',
@@ -102,7 +102,7 @@ final class TitleTagChipParityTest extends TestCase
 
     public function testPlainAttributesEscapeTheirValuesAndRenderingDefaultsToManual(): void
     {
-        self::assertSame('<span class="title-tag-chip" data-key="a&amp;&quot;b"><span class="title-tag-chip-label">X</span></span>', TitleTagChip::plain('X', attributes: ['data-key' => 'a&"b']));
+        self::assertSame('<span class="title-tag-chip" data-key="a&amp;&quot;b"><span class="title-tag-chip-label"><bdi>X</bdi></span></span>', TitleTagChip::plain('X', attributes: ['data-key' => 'a&"b']));
         self::assertSame(TitleTagChip::render(['label' => 'X'], automatic: false), TitleTagChip::render(['label' => 'X']));
     }
 }

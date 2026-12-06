@@ -48,7 +48,7 @@ if ($groups === []) {
                     <?php foreach ($group['rows'] as $row): ?>
                         <li class="library-owed-refreshes-row" data-owed-refresh-key="<?= ViewEscape::escape($row['key']) ?>">
                             <div class="library-owed-refreshes-row-text">
-                                <span class="library-owed-refreshes-row-title"><?= ViewEscape::escape($row['title']) ?></span>
+                                <span class="library-owed-refreshes-row-title"><?= ViewEscape::name($row['title']) ?></span>
                                 <span><?= ViewEscape::escape($row['benefit']) ?></span>
                                 <?php if (($row['prerequisite'] ?? null) !== null): ?>
                                     <span class="library-owed-refreshes-row-prerequisite"><?= ViewEscape::escape($row['prerequisite']) ?></span>

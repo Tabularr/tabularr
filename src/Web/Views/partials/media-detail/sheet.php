@@ -274,7 +274,7 @@ $factsHtml = static function (array $rows) use ($rowValueHtml, $eventHtml): stri
                 <div class="media-detail__block media-detail__block--wide media-detail__block--artist">
                     <div class="media-detail__block-head"><span class="media-detail__eyebrow">Artist</span></div>
                     <?php if ($albumArtists->several): ?>
-                        <h4 class="media-detail__block-title"><?= ViewEscape::escape($albumArtist->name) ?></h4>
+                        <h4 class="media-detail__block-title"><?= ViewEscape::name($albumArtist->name) ?></h4>
                     <?php endif; ?>
                     <?php if ($albumArtist->dates() !== []): ?>
                         <div class="media-detail__meta"><span class="parts"><?= LineParts::html($albumArtist->dates()) ?></span></div>

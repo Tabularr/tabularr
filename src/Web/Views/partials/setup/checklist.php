@@ -21,7 +21,7 @@ use App\Web\Setup\SetupMark;
                 SetupMark::Warn => Icon::SetupAttention->html(),
                 SetupMark::Todo => '',
             } ?></span>
-            <span class="setup-check__name"><?= ViewEscape::escape($line->name) ?></span>
+            <span class="setup-check__name"><?= ViewEscape::name($line->name) ?></span>
             <span class="setup-check__state"><?= ViewEscape::escape($line->value) ?><?php if ($line->detail !== ''): ?><small><?= ViewEscape::escape($line->detail) ?></small><?php endif; ?></span>
             <a class="btn btn--ghost btn--sm" href="<?= ViewEscape::escape($line->destinationUrl()) ?>"><?= ViewEscape::escape($line->destinationLabel()) ?> <?= Icon::Forward->html() ?></a>
         </li>

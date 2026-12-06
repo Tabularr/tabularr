@@ -100,7 +100,7 @@ These rules hold for every change.
 - [Spelling — American, identifiers, and prose](#spelling--american-identifiers-and-prose)
 - [Prose — comments, docblocks and docs](#prose--comments-docblocks-and-docs)
 - [Prose — text the user reads](#prose--text-the-user-reads)
-  - [Names and paths in a sentence](#names-and-paths-in-a-sentence)
+  - [Names and paths a page shows](#names-and-paths-a-page-shows)
   - [Alert labels](#alert-labels)
   - [A confirm that destroys data](#a-confirm-that-destroys-data)
 - [Docs that follow the code — `covers` and `tools/docs-affected.php`](#docs-that-follow-the-code--covers-and-toolsdocs-affectedphp)
@@ -1650,22 +1650,28 @@ that, basically, easily, powerful, seamless.
 A guide or manual page also follows site/README.md "Explain for a newcomer", which says what a
 reader new to Linux gets explained, what goes in a fold and what is left out.
 
-### Names and paths in a sentence
+### Names and paths a page shows
 
 A name a person gave something, such as a library, a title, a folder, a file, a tag, or a
-connection, can be written right to left or hold a direction mark such as U+202E, and written
-plainly into a sentence it turns the rest of the sentence around. A view writes such a name
-through `ViewEscape::name()`, and a script through `nameHtml()`, or `isolate()` of `app/core` for
-plain text such as a toast. A path shown as the disk has it goes through `ViewEscape::shownPath()`
+connection, can be written right to left or hold a direction mark such as U+202E. Written plainly
+into a sentence it turns the rest of the sentence around, and written alone, as a library chip or
+a group header, a number after it moves to its other side, so "סדרות 4K" reads "4 סדרותK". A view
+writes every such name it shows through `ViewEscape::name()`, and a script through `nameHtml()`,
+or `isolate()` of `app/core` for plain text such as a toast. A task's line, which a task card shows
+as its Log line and Run Info shows when the run ends, writes a name through `LogText::name()` and
+a path through `LogText::path()`, which put a first-strong isolate around a name that holds a
+right-to-left character or a direction mark and leave every other name as it is. A path shown as the disk has it goes through `ViewEscape::shownPath()`
 or `pathHtml()`, which isolates each name between its separators, so the path still reads left
 to right and copies exactly as it is on disk. Each puts the value in a `<bdi>` element, and a
 value that opens an isolate and never closes it, or closes one it never opened, gets the missing
 marks from generated content that base.css draws from `data-bidi-close` and `data-bidi-open`,
 which a browser shows and leaves out of what a person copies.
 
-Enforced: `NamesInSentencesAreIsolatedTest` and `tests/js/names-in-sentences-are-isolated.test.js`
-find a name echoed into a sentence and a shown path that skip these helpers, and an echo that
-only looks like one, such as a count of files, is allowed by an entry that says why.
+Enforced: `NamesAndPathsAreIsolatedTest` and `tests/js/names-and-paths-are-isolated.test.js`
+find a shown name and a shown path that skip these helpers, `NamesInTaskLinesAreIsolatedTest` a
+name that an `emit()` message joins without `LogText`, and an echo that only looks like one, such
+as a count of files, is allowed by an entry that says why. Text inside an option of a select holds
+no element, so a name there is written as it is.
 
 ### Alert labels
 

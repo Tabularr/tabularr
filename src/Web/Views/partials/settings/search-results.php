@@ -37,7 +37,7 @@ $query = Cast::toString($query ?? '');
         <div class="settings-search-group" role="group" aria-label="<?= ViewEscape::escape($group['title']) ?>">
             <div class="settings-search-page" aria-hidden="true">
                 <i class="<?= ViewEscape::escape($group['icon']) ?>" aria-hidden="true"></i>
-                <span><?= ViewEscape::escape($group['title']) ?></span>
+                <span><?= ViewEscape::name($group['title']) ?></span>
             </div>
             <?php foreach ($group['entries'] as $entry): ?>
                 <a class="settings-search-row" role="option" aria-selected="false"
@@ -45,7 +45,7 @@ $query = Cast::toString($query ?? '');
                    data-setting-key="<?= ViewEscape::escape($entry->key) ?>"<?= $entry->isStored() ? ' data-tooltip="' . ViewEscape::escape($entry->key) . '"' : '' ?>>
                     <span class="settings-search-label"><?= ViewEscape::escape($entry->label) ?></span>
                     <?php if ($entry->sectionTitle !== ''): ?>
-                        <span class="settings-search-place"><?= ViewEscape::escape($entry->sectionTitle) ?></span>
+                        <span class="settings-search-place"><?= ViewEscape::name($entry->sectionTitle) ?></span>
                     <?php endif; ?>
                     <span class="settings-search-value"><?= ViewEscape::escape($summaries[$entry->key] ?? '') ?></span>
                 </a>

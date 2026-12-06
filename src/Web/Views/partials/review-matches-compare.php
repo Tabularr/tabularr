@@ -204,8 +204,8 @@ $siteButton = static function (string $label, Icon $icon, string $url, bool $fol
                         <?php endif; ?>
                     </span>
                     <div class="pm-row-id">
-                        <h2 class="pm-row-title"><?= ViewEscape::escape($titleRow->name()) ?></h2>
-                        <p class="pm-row-folder"><span><?= ViewEscape::escape($titleRow->kindLabel()) ?></span><?php if ($card !== null): ?><span data-tooltip="The title's folder"><?= ViewEscape::escape($card->folder) ?></span><?php endif; ?></p>
+                        <h2 class="pm-row-title"><?= ViewEscape::name($titleRow->name()) ?></h2>
+                        <p class="pm-row-folder"><span><?= ViewEscape::escape($titleRow->kindLabel()) ?></span><?php if ($card !== null): ?><span data-tooltip="The title's folder"><?= ViewEscape::name($card->folder) ?></span><?php endif; ?></p>
                         <p class="pm-row-facts">
                             <?php foreach ($card?->facts() ?? [] as $fact): ?>
                                 <span><?= ViewEscape::escape($fact) ?></span>
@@ -286,7 +286,7 @@ $siteButton = static function (string $label, Icon $icon, string $url, bool $fol
                 <?php foreach ($review['records'] as $row): ?>
                     <?php [$tvdbLink, $tmdbLink] = $row->links($side); ?>
                     <tr>
-                        <td><?= ViewEscape::escape($row->name()) ?></td>
+                        <td><?= ViewEscape::name($row->name()) ?></td>
                         <?php if (!$series): ?><td class="pm-nowrap"><?= ViewEscape::escape($row->kindLabel()) ?></td><?php endif; ?>
                         <?php foreach ([$tvdbLink, $tmdbLink] as $pairIndex => $link): ?>
                             <?php if ($pairIndex === 1): ?><td class="pm-links-gap"></td><?php endif; ?>
@@ -314,7 +314,7 @@ $siteButton = static function (string $label, Icon $icon, string $url, bool $fol
                         <?php endif; ?>
                     </span>
                     <div class="pm-row-id">
-                        <h2 class="pm-row-title"><?= ViewEscape::escape($row->name()) ?></h2>
+                        <h2 class="pm-row-title"><?= ViewEscape::name($row->name()) ?></h2>
                         <p class="pm-row-facts">
                             <?= SiteIdLink::siteOnly('TMDB', $row->tmdbId, $row->tmdbUrl) ?>
                             <?= SiteIdLink::siteOnly('TVDB', $row->tvdbId, $row->tvdbUrl) ?>

@@ -5,6 +5,7 @@ use App\Core\Utils\CountFormatter;
 use App\Web\Presenters\StateDot;
 use App\Web\Presenters\StateDotTone;
 use App\Web\Presenters\TaskOptionValues;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -30,7 +31,7 @@ use App\Web\Presenters\ViewEscape;
         <tbody>
         <?php foreach ($optionValues->tasks as $task): ?>
             <tr data-task-key="<?= ViewEscape::escape($task->key) ?>"<?= $task->followsSwitch ? ' data-follows-switch' : '' ?>>
-                <th scope="row"><?= ViewEscape::escape($task->label) ?></th>
+                <th scope="row" class="data-table__fill"<?= ValueTitle::attribute($task->label) ?>><?= ViewEscape::escape($task->label) ?></th>
                 <td class="data-table__fit"><?= StateDot::html($task->on ? StateDotTone::Live : StateDotTone::Muted) ?> <span data-task-option-value><?= $task->on ? 'On' : 'Off' ?></span></td>
                 <td class="data-table__fit"><?= $task->followsSwitch ? 'This switch' : 'The task' ?></td>
             </tr>

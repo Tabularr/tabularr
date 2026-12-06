@@ -115,7 +115,7 @@ $tracksId = 'sm-tracks-' . $video->videoId;
         <label class="checkbox-hit-area"><input type="checkbox" class="sm-check" tabindex="-1" aria-label="Select every subtitle of this file"
                data-action-change="subtitles.check-video"<?= $video->tracks === [] ? ' disabled' : '' ?>><span class="checkbox-hit-area__ring"></span></label>
         <button type="button" class="sm-chev" tabindex="-1" aria-label="Show its subtitles" data-action="subtitles.toggle-video"><?= Icon::ExpandRow->html() ?></button>
-        <span class="sm-vn"<?= ValueTitle::attribute($video->fileName) ?>><?php if ($video->code !== ''): ?><span class="sm-ep"><?= ViewEscape::escape($video->code) ?></span><?php endif; ?><span class="sm-ttl"><?= ViewEscape::escape($video->title) ?></span></span>
+        <span class="sm-vn"<?= ValueTitle::attribute($video->fileName) ?>><?php if ($video->code !== ''): ?><span class="sm-ep"><?= ViewEscape::escape($video->code) ?></span><?php endif; ?><span class="sm-ttl"><?= ViewEscape::name($video->title) ?></span></span>
         <span class="sm-chips"><?= $chipsHtml ?><?php if ($more !== []): ?><span class="sm-more"><button type="button" class="sm-lc sm-lc--more" tabindex="-1" aria-haspopup="menu" aria-expanded="false"
                     data-tooltip="<?= ViewEscape::escape(CountFormatter::format(count($more))) ?> more subtitles" data-action="subtitles.open-more">+<?= ViewEscape::escape(CountFormatter::format(count($more))) ?></button><span class="menu menu--sm sm-menu" role="menu" aria-label="<?= ViewEscape::escape(CountFormatter::format(count($more))) ?> more subtitles" hidden>
                 <span class="menu-heading"><?= ViewEscape::escape(CountFormatter::format(count($more))) ?> more subtitles</span>

@@ -587,7 +587,7 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
             <?php if ($subjectFolder !== ''): ?>
                 <div class="tmr-path-line">
                     <span class="tmr-path-label">Folder</span>
-                    <span class="tmr-path-text" tabindex="0"<?= RowMenu::row('task-path', $rowSubject) . RowMenu::paths([['path' => $subjectFolder, 'folder' => true]]) ?>><?= ViewEscape::escape($subjectFolder) ?></span>
+                    <span class="tmr-path-text" tabindex="0"<?= RowMenu::row('task-path', $rowSubject) . RowMenu::paths([['path' => $subjectFolder, 'folder' => true]]) ?>><?= ViewEscape::name($subjectFolder) ?></span>
                 </div>
             <?php elseif ($filePath !== ''): ?>
                 <div class="tmr-path-line">

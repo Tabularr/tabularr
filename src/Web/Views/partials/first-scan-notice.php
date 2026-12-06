@@ -63,12 +63,12 @@ $libraryIds = array_values(array_unique(array_merge(array_column($libraries, 'id
     <div class="callout-body">
         <?php if ($libraries !== []): ?>
         <p><strong><?= $one ? 'This library has not been scanned yet' : 'These libraries have not been scanned yet' ?></strong></p>
-        <p>Tabularr has not scanned the <?= ViewEscape::nameList(array_column($libraries, 'name')) ?> <?= $one ? 'library' : 'libraries' ?> yet, so the Media page shows none of <?= $one ? 'its' : 'their' ?> files.
+        <p>Tabularr has not scanned the <?= ViewEscape::nameList(array_column($libraries, 'name')) ?> <?= $one ? 'library' : 'libraries' ?> yet, so the Media Table shows none of <?= $one ? 'its' : 'their' ?> files.
             Until the first scan has started, a scheduled scan leaves <?= $one ? 'this library' : 'these libraries' ?> out, and a change in <?= $one ? 'its' : 'their' ?> folders, or a change that Sonarr, Radarr, Lidarr, or Bazarr reports, starts no scan.</p>
         <?php endif; ?>
         <?php if ($unfinished !== []): ?>
         <p><strong><?= $oneUnfinished ? 'The first scan of this library did not finish' : 'The first scans of these libraries did not finish' ?></strong></p>
-        <p>The first scan of the <?= ViewEscape::nameList(array_column($unfinished, 'name')) ?> <?= $oneUnfinished ? 'library' : 'libraries' ?> stopped before it had read every folder, so the Media page does not show all of <?= $oneUnfinished ? 'its' : 'their' ?> files yet, and the files it shows may still lack their tracks and their Sonarr, Radarr, Lidarr, or media server details.
+        <p>The first scan of the <?= ViewEscape::nameList(array_column($unfinished, 'name')) ?> <?= $oneUnfinished ? 'library' : 'libraries' ?> stopped before it had read every folder, so the Media Table does not show all of <?= $oneUnfinished ? 'its' : 'their' ?> files yet, and the files it shows may still lack their tracks and their Sonarr, Radarr, Lidarr, or media server details.
             Start the first scan again to read the rest.</p>
         <?php endif; ?>
     </div>

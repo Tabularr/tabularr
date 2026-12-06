@@ -91,7 +91,7 @@ $favJson = ViewEscape::jsonAttribute(array_column($favorites, 'path'));
             <?php if ($groupName !== ''): ?>
                 <div class="jump-list-group">
                     <i class="<?= Icon::FolderOpen->classes() ?>" aria-hidden="true"></i>
-                    <?= ViewEscape::escape($groupName) ?>
+                    <?= ViewEscape::name($groupName) ?>
                 </div>
             <?php endif; ?>
             <?php foreach ($groups[$groupName] as $fav): ?>

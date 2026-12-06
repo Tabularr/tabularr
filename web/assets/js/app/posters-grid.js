@@ -13,7 +13,7 @@
  * A poster the page has shown before shows at once from the queue's memory.
  */
 
-import {VIRTUAL_SCROLL_MAX_CONTENT_PX} from "app/core";
+import {pathHtml, VIRTUAL_SCROLL_MAX_CONTENT_PX} from "app/core";
 import {gridHeights, theoreticalTop, physicalTop, blocksAhead} from "app/grid-geometry";
 import {MediaGrid, setMediaGridBuilder} from "app/media-grid";
 import {PosterQueue} from "app/poster-queue";
@@ -648,10 +648,9 @@ function drawBadges(element, row, badge) {
     }
     const folder = document.createElement("span");
     folder.className = badgeClass({tone: "overlay", small: true}) + " title-tile__folder";
-    const name = document.createElement("bdi");
-    name.dir = "ltr";
-    name.textContent = differs;
-    folder.append(name);
+    // The part is a piece of a path, so each of its folder names is isolated between separators
+    // that read from left to right, and a right-to-left name keeps a number after it on its side.
+    folder.innerHTML = pathHtml(differs);
     element.prepend(folder);
 }
 

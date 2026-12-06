@@ -177,7 +177,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                         <span><?= $when($row['stagedAt']) ?></span></small>
                 </span>
                 <span role="cell" class="sf-file">
-                    <span class="sf-name" data-tooltip="<?= ViewEscape::escape($row['path']) ?>"><?= ViewEscape::escape($row['fileName']) ?></span>
+                    <span class="sf-name" data-tooltip="<?= ViewEscape::escape($row['path']) ?>"><?= ViewEscape::name($row['fileName']) ?></span>
                     <?php if ($row['tags'] !== []): ?>
                         <span class="sf-tags">
                             <?php foreach ($row['tags'] as $tag): ?>
@@ -274,7 +274,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                         $part = 'Part ' . ($partNumber + 1);
                         ?>
                         <div class="sf-out-row">
-                            <span class="copy-slot"><span class="sf-out-name"<?= ValueTitle::attribute($output['name']) ?>><?= ViewEscape::escape($output['name']) ?></span><button type="button" class="copy-slot__button" data-action="clipboard.copy"
+                            <span class="copy-slot"><span class="sf-out-name"<?= ValueTitle::attribute($output['name']) ?>><?= ViewEscape::name($output['name']) ?></span><button type="button" class="copy-slot__button" data-action="clipboard.copy"
                                     data-copy-text="<?= ViewEscape::escape($output['path']) ?>" data-tooltip="Copy the full path" aria-label="Copy the full path of <?= ViewEscape::escape($output['name']) ?>"><?= Icon::CopyOutline->html() ?></button></span>
                             <span><?= ViewEscape::escape($output['start']) ?></span>
                             <span><?= ViewEscape::escape($output['length']) ?></span>

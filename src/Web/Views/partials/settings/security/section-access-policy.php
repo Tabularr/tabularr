@@ -112,7 +112,7 @@ use App\Web\Security\NetworkAccess;
                                 Tabularr refused visits under these names. Add a name you open Tabularr by.
                                 <?php foreach ($refusedHostNames as $refusedName): ?>
                                     <span class="settings-row-actions">
-                                        <code><?= ViewEscape::escape($refusedName) ?></code>
+                                        <code><?= ViewEscape::name($refusedName) ?></code>
                                         <button type="button" class="btn btn--xs"
                                                 hx-post="/settings/security/host-names/allow"
                                                 hx-vals="<?= ViewEscape::jsonAttribute(['name' => $refusedName]) ?>"
