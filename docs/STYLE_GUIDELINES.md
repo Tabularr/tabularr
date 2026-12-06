@@ -2525,6 +2525,10 @@ names nothing. It takes the first of these that applies.
   the stack, because an element that is not laid out has an all-zero rect that would put the toast at
   the window's top left. An anchor that only scrolls out of view, or that is hidden with
   `visibility`, keeps its rect, so its toast stays where it was placed until it leaves.
+- `{anchor: element, side: "below-start"}` puts the toast under the element, from its left
+  edge, flipped above when there is no room. It is for a name at the start of a card, such as an
+  order's name on an episode order card, where a toast above it that ends at its right edge
+  would cover the card's note and the side bar.
 - `{placement: "stack"}` is for an event that answers no click, such as a Mercure event, and
   for a message a surface opening at the same moment repeats, such as Run Task's "Task queued",
   which the task monitor names too.

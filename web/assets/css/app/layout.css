@@ -429,21 +429,17 @@
     outline-offset: 2px;
 }
 
-/* Tasks is its icon alone while nothing runs, and its name and count while something does. The
-   count comes first in the markup, so its being hidden reaches the name after it, and `order`
-   draws it last. The name leaves the screen but stays in the page, where it is part of what a
-   screen reader hears, and the link's tooltip and accessible name are Tasks. */
+/* Tasks shows its name always, as Settings does, and its count after the name while tasks run.
+   The count comes first in the markup, and `order` draws it last. */
 .topbar-tasks-btn > .topbar-task-count {
     order: 1;
 }
 
-.topbar-tasks-btn > .topbar-task-count[hidden] + .topbar-btn-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+/* While the fit script measures the bar, the hidden count holds its place unseen, so the step the
+   bar keeps leaves room for it, and a task starting or ending never changes the step. */
+.topbar.is-fitting .topbar-task-count[hidden] {
+    display: inline-flex;
+    visibility: hidden;
 }
 
 /* Help, an icon alone beside the system menu's. */

@@ -31,11 +31,12 @@ function bar(widths) {
         + '</div></header>';
     const header = document.querySelector('header');
     const shell = header.querySelector('.top-search-shell');
-    const state = {extra: 0};
+    /** @type {{extra: number, taking: () => number}} `taking` is what else takes room at the moment. */
+    const state = {extra: 0, taking: () => 0};
     Object.defineProperty(shell, 'clientWidth', {
         get() {
             const taken = (header.getAttribute('data-fit-steps') || '').split(' ').filter(Boolean).length;
-            return widths[taken] - state.extra;
+            return widths[taken] - state.extra - state.taking();
         },
     });
 
@@ -162,6 +163,32 @@ describe('the top bar fit', () => {
 
         expect(more.getAttribute('data-tooltip')).toBe('More Pages\nStaged Files, 3 waiting');
         expect(more.getAttribute('aria-label')).toBe('More Pages: Staged Files, 3 waiting');
+    });
+
+    /**
+     * Tasks shows its name always and its count while tasks run, and the fit reckons the count's
+     * room as if it showed, so a task starting or ending never changes the step the bar is at.
+     */
+    it('reckons the room of the Tasks count as if it showed, so a task starting or ending keeps the step', async () => {
+        const {header, state} = bar([370, 400, 420, 440, 460, 480, 500, 520]);
+        header.querySelector('.topbar-actions').insertAdjacentHTML('beforeend', '<a class="topbar-tasks-btn"><span class="topbar-task-count" hidden></span><span class="topbar-btn-label">Tasks</span></a>');
+        const count = header.querySelector('.topbar-task-count');
+        // The count takes 40 pixels where it is laid out: while it shows, and while the bar
+        // measures with it held in place.
+        state.taking = () => (!count.hidden || header.classList.contains('is-fitting') ? 40 : 0);
+        run();
+        expect(steps(header), 'the hidden count is reckoned, so the search box is 330 pixels').toBe('idle-folded');
+        expect(header.classList.contains('is-fitting'), 'the bar measures with the count held in place only while it measures').toBe(false);
+
+        count.hidden = false;
+        count.textContent = '1';
+        await Promise.resolve();
+        expect(steps(header), 'a task that starts keeps the step').toBe('idle-folded');
+
+        count.hidden = true;
+        count.textContent = '';
+        await Promise.resolve();
+        expect(steps(header), 'a task that ends keeps the step').toBe('idle-folded');
     });
 
     it('does nothing on a page with no bar', () => {

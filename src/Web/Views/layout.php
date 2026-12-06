@@ -316,7 +316,7 @@ $topSearchTypeCombo = ViewEscape::jsonAttribute([
                 'label' => 'Search Only Current Library and Folder',
                 'checked' => !($topSearchAllLibraries ?? true),
                 'action' => 'top-search.toggle-all-libraries',
-                'title' => 'A search from the top bar looks only in the library and the folder that the Media page shows.',
+                'title' => 'A search from the top bar looks only in the library and the folder that the Media Table shows.',
         ],
 ]);
 ?>
@@ -746,7 +746,9 @@ $__pageLayout = match (true) {
  * 8. `history-keys`: the desktop app's Back, Forward, and Reload leave the bar, as they do below
  *    960 pixels, because Alt+Left, Alt+Right, and F5 still do what they do. A browser has none.
  *
- * Tasks and Settings never fold. Once it has its step, the script gives the More Pages button the
+ * Tasks and Settings never fold, and Tasks shows its name as Settings does. The bar measures with
+ * the Tasks count held in place while it is hidden, which layout.css draws unseen while the bar
+ * carries `is-fitting`, so a task starting or ending never changes the step. Once it has its step, the script gives the More Pages button the
  * name and the tooltip the alerts render for that step, More Pages alone while only the idle
  * alerts fold, and with what waits once every alert folds, because only this script knows the step.
  *
@@ -784,11 +786,14 @@ $__pageLayout = match (true) {
         function fit() {
             var least = root.classList.contains("is-desktop-shell") ? 280 : 340;
             var taken = 0;
+            // The Tasks count is measured as if it showed, so a task starting or ending keeps the step.
+            bar.classList.add("is-fitting");
             bar.setAttribute("data-fit-steps", "");
             while (taken < steps.length && room() < least) {
                 taken += 1;
                 bar.setAttribute("data-fit-steps", steps.slice(0, taken).join(" "));
             }
+            bar.classList.remove("is-fitting");
             var more = bar.querySelector(".topbar-more-btn");
             if (more) {
                 var held = taken >= steps.indexOf("alerts-folded") + 1 ? "all" : "idle";

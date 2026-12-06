@@ -417,7 +417,8 @@ export function toggleOrderMenu(button) {
 
 /**
  * Shows what Use in Tabularr or its Undo did as a toast beside the button that now stands where
- * the pressed one did, and gives that button the focus, once the card drawn again is in the page.
+ * the pressed one did, under it for an order's name, and gives that button the focus, once the
+ * card drawn again is in the page.
  * The button forgets the message, so a later mount of the same card shows it no more. A holder
  * that is hidden, where the card has no such button, leaves the toast to the corner.
  *
@@ -435,7 +436,10 @@ export function showDone(element) {
     if (!element.hidden) {
         element.focus({preventScroll: true});
     }
-    toast[tone](message, element.hidden ? {placement: "stack"} : {anchor: element});
+    // An order's name stands at the start of the card, so its toast sits under it and runs from its
+    // left edge, where it covers neither the card's note above the table nor the side bar.
+    const side = element.classList.contains("pm-seasons__pick--menu") ? "below-start" : "above-end";
+    toast[tone](message, element.hidden ? {placement: "stack"} : {anchor: element, side});
 }
 
 registerActions({

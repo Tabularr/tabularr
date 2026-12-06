@@ -285,12 +285,21 @@
     color: var(--info-text);
 }
 
-/* The row of the TMDB order Tabularr numbers the series by is in bold, so the order in use stands
-   out, while its tags keep the normal weight of a tag. Its Used in Tabularr tag reads as a fact of
-   the row in the text's strongest color, not as a mark of the comparison picker. */
+/* Every cell of the row of the TMDB order Tabularr numbers the series by is in bold, its name and
+   its values alike, so a person sees at once which order is in use, while its tags keep the normal
+   weight of a tag. The values keep the colors that mark them, such as the accent of an order that
+   holds every file. Its Used in Tabularr tag reads as a fact of the row in the text's strongest
+   color, not as a mark of the comparison picker. */
 .pm-seasons tr.is-used > .pm-seasons__name {
     color: var(--text-emphasis);
+}
+
+.pm-seasons tr.is-used > :is(th, td) {
     font-weight: 600;
+}
+
+.pm-seasons tr.is-used > .pm-seasons__name small {
+    font-weight: 400;
 }
 
 .pm-seasons .pm-seasons__used {

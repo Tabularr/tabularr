@@ -20,6 +20,7 @@ final readonly class EpisodeOrderReviewRow
     /**
      * @param array<int, int> $onDisk The episodes with a file, by season.
      * @param list<EpisodeOrderLine> $lines The best TMDB order, the one in use, and TheTVDB's.
+     * @param bool $newestDoesNotFit Whether a continuing series' newest episode does not fit the order in use, which the note says.
      * @param bool|null $newestFits Whether the newest episode fits the order in use, null when not counted.
      * @param string $fetchFailure Why the last fetch failed, '' when it did not.
      * @param bool $declined Whether a person marked the series as not on TMDB.
@@ -121,15 +122,20 @@ final readonly class EpisodeOrderReviewRow
 
     /**
      * The line that says why the fetch failed, or why some of TMDB's orders could not be fetched,
-     * or ''. What Plex cannot do with the best order is said by the ways out.
+     * and that a continuing series' newest episode does not fit the order in use, or ''. What Plex
+     * cannot do with the best order is said by the ways out.
      */
     public function note(): string
     {
         if ($this->group === EpisodeOrderGroup::NotFetched) {
             return $this->fetchFailure;
         }
+        $sentences = $this->orderFailures !== [] && $this->group === EpisodeOrderGroup::Needs ? $this->orderFailures : [];
+        if ($this->newestDoesNotFit) {
+            $sentences[] = 'The newest episode of this series does not fit the episode order Tabularr uses.';
+        }
 
-        return $this->orderFailures !== [] && $this->group === EpisodeOrderGroup::Needs ? implode(' ', $this->orderFailures) : '';
+        return implode(' ', $sentences);
     }
 
     /** The name of a season over its column: Specials for season 0, else its number. */

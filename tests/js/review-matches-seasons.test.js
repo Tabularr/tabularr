@@ -334,6 +334,16 @@ describe("What Use in Tabularr or its Undo did on an Episode Matching card", () 
         expect(document.querySelectorAll(".toast").length).toBe(before, "A later mount of the same card shows nothing again.");
     });
 
+    it("sits below an order's name, from its left edge, after a Use or an Undo from the order's menu", () => {
+        document.body.insertAdjacentHTML("beforeend", '<button type="button" class="pm-seasons__pick pm-seasons__pick--menu" data-done-notice="Saved." data-done-tone="success">TMDB Aired</button>');
+        const name = /** @type {HTMLElement} */ (document.querySelector(".pm-seasons__pick--menu"));
+        name.getBoundingClientRect = () => /** @type {DOMRect} */ ({top: 300, bottom: 330, left: 200, right: 300, width: 100, height: 30, x: 200, y: 300, toJSON: () => ({})});
+        showDone(name);
+        const shown = /** @type {HTMLElement} */ (Array.from(document.querySelectorAll(".toast")).at(-1));
+        expect(shown.classList.contains("toast--anchored")).toBe(true);
+        expect(shown.style.left).toBe("200px", "The toast starts where the name starts, so it covers neither the card's note nor the side bar.");
+    });
+
     it("goes to the corner in its tone where the card has no button in that place", () => {
         showDone(/** @type {HTMLElement} */ (document.querySelector("span[hidden]")));
         const shown = Array.from(document.querySelectorAll(".toast")).at(-1);

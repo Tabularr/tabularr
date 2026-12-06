@@ -239,10 +239,11 @@
     }
 }
 
-/* A sure match's episode, with Change at the end of its column on every row. */
+/* A sure match's episode, with Change at the end of its column on every row, in the middle of the
+   row as every other cell is, also where the episode's title takes two lines. */
 .eo-sure {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: var(--space-6);
 }
