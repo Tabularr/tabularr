@@ -23,6 +23,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — A Library Folder column and condition name the folder of a library that holds each file.**
+  The column picker offers Library Folder beside Library, and its cells show the folder of the
+  file's library, as the Libraries page lists its folders, that holds the file. The filter builder
+  lists every library's folders under the library's name, so you pick a folder rather than type a
+  path. A condition keeps working after its folder moves, a condition on a folder no library has
+  anymore matches no file and shows Removed Folder, and an exported or shared preset carries each
+  folder by its path, as it carries a library by its name. An API search names the folder by its
+  path too.
+
 - **Docs — Install with Docker says how to run Tabularr day to day and how to remove it.** Run It Day
   to Day gives the commands that stop it, start it, and show its log, and Remove It says that
   `docker compose down` keeps the data volume and which command deletes it as well.
@@ -169,6 +178,13 @@ All notable changes to this project are documented here. The format follows
   credits, so the README keeps up with the About page.
 
 ### Changed
+
+- **UI — An empty Media table of fewer than all libraries says how many files its filters match in
+  the other libraries.** When the Libraries menu names fewer than all libraries and a filter preset
+  or a filter leaves the table empty, Tabularr counts the same filters in all your libraries, and
+  the empty table says so, as in "No files in Anime Shows match these filters, but 212 files in
+  other libraries do.", with a Show All Libraries button. When no library has a match, it says "No
+  files match your filters." as before. A table with rows costs nothing more.
 
 - **Deploy — Tabularr drops the steps it took for installs made before 0.1.0-beta.** Windows Setup
   no longer offers to move a kept service off Local System, a Desktop install that stores no
@@ -1003,6 +1019,14 @@ All notable changes to this project are documented here. The format follows
   and the history of changes made before the first release is gone.
 
 ### Fixed
+
+- **UI — The warning icon beside the Filters menu shows only when the preset can match no file in
+  the libraries chosen.** It warned whenever a preset's Library condition named other libraries,
+  even ones that overlap the chosen libraries, read only the first File Path condition, took File
+  Path contains as a folder, so contains "Anime" warned against a library at /media/Anime, and never
+  read Folder Path. It now reads every Library, Library Folder, File Path, and Folder Path condition
+  of each OR group, takes only "is" and "starts with", and its tooltip names the condition and the
+  libraries.
 
 - **UI — A control that Shift+Tab or Tab reaches is never hidden under a pinned row.** A list's
   pinned toolbar, the Title Tags selection bar, the Settings action bar, and a table's pinned
