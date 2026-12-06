@@ -533,8 +533,8 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
 
     public function testARunForgetsTheKeptReadOfEachSeriesItSets(): void
     {
-        $this->exec("INSERT INTO runtime.mediaserver_order_reads (connection_id, media_title_id, server_id, fingerprint, remote_ids, accounts, read_at, shows_json, episodes_json, marks_json, summaries_json)
-                     VALUES (2, 1, 'server-a', 'f', '900', NULL, 1, '[]', '{}', NULL, '{\"best:\":{\"order\":\"order:tvdbAiring\"}}')");
+        $this->exec("INSERT INTO runtime.mediaserver_order_reads (connection_id, media_title_id, server_id, fingerprint, remote_ids, read_at, shows_json, episodes_json, summaries_json)
+                     VALUES (2, 1, 'server-a', 'f', '900', 1, '[]', '{}', '{\"best:\":{\"order\":\"order:tvdbAiring\"}}')");
 
         $this->setOrder('order:tvdbDvd', dryRun: true);
         self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_order_reads'), 'A dry run sets nothing, so what the dialog kept still holds.');
