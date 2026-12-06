@@ -1363,7 +1363,10 @@ final class LibraryScanSystemTaskTest extends TestCase
         );
 
         self::assertTrue($result->isFailure());
-        self::assertSame(['failed', 0, 'Library scan failed: ' . $result->getMessage()], end($events));
+        // The line says what failed in Tabularr's words, and the run's error keeps the system's
+        // message for Run Info.
+        self::assertSame(['failed', 0, "The library scan failed, so it stopped before it finished. The run's Run Info says why."], end($events));
+        self::assertNotSame('', $result->getMessage());
     }
 
     /**

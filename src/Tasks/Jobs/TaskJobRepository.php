@@ -985,6 +985,30 @@ class TaskJobRepository
     }
 
     /**
+     * Whether the newest run of a task that has ended failed. A task with no ended run has not
+     * failed.
+     *
+     * @return Result<bool>
+     */
+    public function lastEndedRunFailed(string $taskKey): Result
+    {
+        $row = $this->sqliteStatementRunner->fetchOne(
+            'SELECT status FROM "jobs" WHERE task_key = :task_key AND finished_at IS NOT NULL ORDER BY id DESC',
+            [':task_key' => [$taskKey, SQLITE3_TEXT]],
+            'lastEndedRunFailed',
+            LogCategory::forClass(self::class),
+        );
+        if ($row->isFailure()) {
+            return $row;
+        }
+        $found = $row->getValue();
+        $failed = $found !== null && RowCast::string($found['status'] ?? null) === JobLifecycle::Failed->value;
+
+        return Result::successWithBool($failed, 'The newest ended run of the task read.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * How many runs wait in the queue and how many are working, which counts starting and
      * winding down. Both seek `idx_jobs_status`.
      *

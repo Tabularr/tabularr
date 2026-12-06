@@ -244,7 +244,7 @@ final class MediaInfoSyncSystemTaskTest extends TestCase
             $this->outcome($run['result'], $child),
         );
         self::assertSame(
-            ['failed', 0, 'MediaInfo sync failed with exit code 17', null, 'error', ['raw_output' => $expectedOutput]],
+            ['failed', 0, "Reading MediaInfo failed, so it stopped before it finished. The run's Run Info says why.", null, 'error', ['raw_output' => $expectedOutput]],
             end($run['emits']),
         );
     }

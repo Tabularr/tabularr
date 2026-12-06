@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
-use App\Backup\SupportExport\SupportExportFiles;
 use App\Backup\SupportExport\SupportExportService;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
@@ -33,6 +32,7 @@ use App\Web\Http\Response;
 use App\Web\Presenters\LogViewerToolbar;
 use App\Web\Security\CsrfService;
 use App\Web\Security\CurrentPasswordCheck;
+use App\Web\Services\SupportExportListing;
 use App\Web\Templating\ViewRenderer;
 
 /**
@@ -64,7 +64,7 @@ class SettingsLogsController
         private readonly SettingsStoreReader $settingsStoreReader,
         private readonly TaskRegistry       $taskRegistry,
         private readonly SupportExportService $supportExportService,
-        private readonly SupportExportFiles $supportExportFiles,
+        private readonly SupportExportListing $supportExportListing,
         private readonly CurrentPasswordCheck $currentPasswordCheck,
     ) {}
 
@@ -94,8 +94,8 @@ class SettingsLogsController
             'logDirConfigured' => $logDir !== '',
             'logDir'           => $logDir,
             'supportExportDir' => PathNormalizer::forDisplay($this->supportExportService->getExportDir()),
-            'supportDatabaseFiles' => $this->supportExportFiles->database(),
-            'supportLogFiles'  => $this->supportExportFiles->logs(),
+            'supportDatabaseFiles' => $this->supportExportListing->database(),
+            'supportLogFiles'  => $this->supportExportListing->logs(),
             'currentPasswordNeeded' => $this->currentPasswordCheck->applies(),
             'fileOptions'      => $toolbar['files'],
             'levelOptions'     => $toolbar['levels'],
