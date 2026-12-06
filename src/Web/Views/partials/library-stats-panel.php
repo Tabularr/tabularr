@@ -449,10 +449,15 @@ $libraryComputeUrl = '/partials/library-panel/compute';
                              launcher's cool-down, because a fast poll here makes the POST re-fire
                              on every DOM swap and flicker the panel.
                         */ ?>
+                        <?php /*
+                             The watcher keeps libraryStatsReady to itself with `consume`, because
+                             the loader around it reads the panel on the same event, and a refresh
+                             fired here would otherwise bubble up and read the panel twice.
+                        */ ?>
                         <div id="library-stats-watcher"
                              class="library-stats-activity<?= $statsRunActive ? '' : ' library-stats-activity--idle'; ?>"
                              hx-get="<?= $libraryPanelUrl; ?>"
-                             hx-trigger="libraryStatsReady, every <?= SettingsRegistry::LIBRARY_STATS_STALE_POLL_SECONDS; ?>s, live-updates-opened from:body"
+                             hx-trigger="libraryStatsReady consume, every <?= SettingsRegistry::LIBRARY_STATS_STALE_POLL_SECONDS; ?>s, live-updates-opened from:body"
                              hx-target="#library-stats-panel-loader"
                              hx-swap="innerHTML"
                              <?= $statsRunActive ? 'aria-label="Analyzing library statistics"' : 'aria-hidden="true"'; ?>>
