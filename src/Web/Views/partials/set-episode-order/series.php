@@ -55,7 +55,7 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
         </div>
     <?php endif; ?>
     <?php if ($preview->best !== '' && $mode === SetEpisodeOrderController::SET): ?>
-        <?= Callout::html($optionName($preview->best) . ' has every file at its own number, but Plex does not offer it, so it cannot be set. ' . $optionName('Use') . ' in the Episode Matching area of Metadata Matches still has Tabularr follow it. ' . LearnMore::html(HelpSubject::EpisodeOrderNotOffered->topic(), $helpTopics ?? null, 'Why does Plex not offer this order?'), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
+        <?= Callout::html($optionName($preview->best) . ' has every file at the same episode number, but Plex does not offer it, so it cannot be set. ' . $optionName('Set in Tabularr') . ' in the Episode Matching area of Metadata Matches still has Tabularr follow it. ' . LearnMore::html(HelpSubject::EpisodeOrderNotOffered->topic(), $helpTopics ?? null, 'Why does Plex not offer this order?'), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
     <?php endif; ?>
     <?php if ($show !== null): ?>
         <?php // The strip shares the list's columns, so each setting stands over the column it changes: Order Now over Plex Shows Now, and New Order over Plex Will Show.?>

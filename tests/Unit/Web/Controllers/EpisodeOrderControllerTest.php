@@ -46,7 +46,7 @@ final class EpisodeOrderControllerTest extends TestCase
 
         $body = $this->controller($orders, $wrong)->tab($this->get())->getBody();
 
-        self::assertStringContainsString('1 of 2 episodes fit', $body);
+        self::assertStringContainsString('1 of 2 at the same episode number', $body);
         self::assertStringContainsString('Seasons &lt;i&gt;', $body, 'Anyone on TMDB names a group, so its name is escaped.');
         self::assertStringContainsString('Plex shows the wrong episode for 2 files.', $body);
     }
@@ -151,7 +151,7 @@ final class EpisodeOrderControllerTest extends TestCase
             return $this->controller($orders)->tab($this->get())->getBody();
         };
 
-        self::assertStringContainsString('Best TMDB fit', $body($line('themoviedb', 'TMDB', 'Aired', true, 1), $line('themoviedb', 'TMDB', 'Absolute', false, 0), $tvdb));
+        self::assertStringContainsString('Closest', $body($line('themoviedb', 'TMDB', 'Aired', true, 1), $line('themoviedb', 'TMDB', 'Absolute', false, 0), $tvdb));
         self::assertStringNotContainsString(' TMDB fit', $body($line('themoviedb', 'TMDB', 'Aired', true, 1), $tvdb), 'One order is the best of none.');
         self::assertStringNotContainsString(' TMDB fit', $body($line('themoviedb', 'TMDB', 'Aired', true, 0), $line('themoviedb', 'TMDB', 'Absolute', false, 0), $tvdb), 'No file fits it.');
     }
@@ -242,10 +242,10 @@ final class EpisodeOrderControllerTest extends TestCase
         $row = $controller->hide($this->post([]));
         self::assertSame(ProviderMatchController::CHANGED_EVENT, $row->getHeaders()['HX-Trigger'] ?? null);
         self::assertStringContainsString('It stays under Hidden', $row->getBody());
-        self::assertStringNotContainsString('1 of 2 episodes fit', $row->getBody());
+        self::assertStringNotContainsString('1 of 2 at the same episode number', $row->getBody());
 
         $tab = $controller->unhide($this->post(['from' => 'tab']));
-        self::assertStringContainsString('1 of 2 episodes fit', $tab->getBody());
+        self::assertStringContainsString('1 of 2 at the same episode number', $tab->getBody());
     }
 
     public function testTmdbsOrdersAreFetchedOnlyWhenAskedFor(): void
@@ -412,7 +412,7 @@ final class EpisodeOrderControllerTest extends TestCase
         $lines = explode("
 ", str_replace("\r", '', trim($this->controller($orders)->exportGroup($this->get(['group' => 'needs']))->getBody())));
 
-        self::assertStringEndsWith(',Newest Episode Fits', $lines[0]);
+        self::assertStringEndsWith(',Newest Episode at the Same Episode Number', $lines[0]);
         self::assertSame(['Yes', 'No', ''], array_map(static fn(string $line): string => substr($line, (int) strrpos($line, ',') + 1), array_slice($lines, 1)));
     }
 

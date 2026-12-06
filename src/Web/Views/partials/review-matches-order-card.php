@@ -141,7 +141,7 @@ $keptWay = !$placed && $doneAt !== 'menu' && $undoVals !== '' && $ways === [] &&
                         <?php $wayIconHtml = $way->icon->html(); ?>
                         <span class="pm-way__mark"><?= $wayIconHtml ?></span>
                         <div>
-                            <p class="pm-way__name"><span class="parts"><?= LineParts::htmlOf([ViewEscape::name($way->name) . ($way->order === '' ? '' : ': <span class="pm-way__order">' . ViewEscape::name($way->order) . '</span>'), $way->state === EpisodeOrderWayState::Best ? Badge::html('Fits this series best', BadgeTone::Accent, small: true) : ($way->mark !== '' ? Badge::html($way->mark, small: true) : '')]) ?></span></p>
+                            <p class="pm-way__name"><span class="parts"><?= LineParts::htmlOf([ViewEscape::name($way->name) . ($way->order === '' ? '' : ': <span class="pm-way__order">' . ViewEscape::name($way->order) . '</span>'), $way->state === EpisodeOrderWayState::Best ? Badge::html('Closest', BadgeTone::Accent, small: true, attributes: ['data-tooltip' => 'The TMDB order with the most files at the same episode number']) : ($way->mark !== '' ? Badge::html($way->mark, small: true) : '')]) ?></span></p>
                             <p class="pm-way__why"><?= ViewEscape::escape($way->why()) ?></p>
                         </div>
                         <?php $undoHere = $wayUndo && $way === $useWay; ?>

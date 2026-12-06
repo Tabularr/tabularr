@@ -85,7 +85,7 @@ $actions = static function () use ($hasOffers, $canFetch, $titleId): void {
     <?php endif; ?>
     <?php if ($lines !== []): ?>
         <div class="eo-head">
-            <h3 class="eo-title">How Your <?= ViewEscape::escape(CountFormatter::withNoun($total, 'Episode Fits', 'Episodes Fit')) ?> Each Order</h3>
+            <h3 class="eo-title"><?= ViewEscape::escape('Your ' . CountFormatter::withNoun($total, 'Episode', 'Episodes') . ' in Each Order') ?></h3>
             <?php $actions(); ?>
             <p class="eo-legend">
                 <?php foreach (EpisodeOrderFit::cases() as $fit): ?>
@@ -101,12 +101,12 @@ $actions = static function () use ($hasOffers, $canFetch, $titleId): void {
             <?= FirstSourceUndo::html($titleId, $undo ?? null) ?>
         <?php endif; ?>
         <table class="data-table data-table--sm eo-orders">
-            <thead><tr><th>Order</th><th>Your Episodes</th><th>What Does Not Fit</th><?php if ($hasOffers): ?><th>Plex Offers It</th><?php endif; ?><th class="eo-action"></th><th class="eo-action"></th></tr></thead>
+            <thead><tr><th>Order</th><th>Your Episodes</th><th>Not at the Same Episode Number</th><?php if ($hasOffers): ?><th>Plex Offers It</th><?php endif; ?><th class="eo-action"></th><th class="eo-action"></th></tr></thead>
             <tbody>
             <?php foreach ($lines as $line): ?>
                 <?php $vals = Json::encodeValue(['from' => 'tab', 'service' => $line->service, 'order' => $line->value]) ?? '{}'; ?>
                 <tr>
-                    <td><span class="parts"><?= LineParts::htmlOf([ViewEscape::name($line->name()), $marksBest($line) ? Badge::html('Best ' . $line->provider . ' fit', BadgeTone::Success, small: true) : '']) ?></span></td>
+                    <td><span class="parts"><?= LineParts::htmlOf([ViewEscape::name($line->name()), $marksBest($line) ? Badge::html('Closest', BadgeTone::Success, small: true, attributes: ['data-tooltip' => 'The ' . $line->provider . ' order with the most files at the same episode number']) : '']) ?></span></td>
                     <td>
                         <div class="eo-fit">
                             <strong><?= ViewEscape::escape($line->sentence()) ?></strong>

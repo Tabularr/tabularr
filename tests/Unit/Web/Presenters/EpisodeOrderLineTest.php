@@ -15,8 +15,8 @@ final class EpisodeOrderLineTest extends TestCase
 {
     public function testEveryFileAtItsNumberAndSureFits(): void
     {
-        self::assertSame('All 12 episodes fit', self::line(new EpisodeOrderScore(12, 0, 0, 0, true))->sentence());
-        self::assertSame('The episode fits', self::line(new EpisodeOrderScore(1, 0, 0, 0, true))->sentence());
+        self::assertSame('All 12 at the same episode number', self::line(new EpisodeOrderScore(12, 0, 0, 0, true))->sentence());
+        self::assertSame('The one episode is at the same episode number', self::line(new EpisodeOrderScore(1, 0, 0, 0, true))->sentence());
     }
 
     /** A review at its own number is not said to fit, so the sentence agrees with the rows that say Review. */
@@ -24,7 +24,7 @@ final class EpisodeOrderLineTest extends TestCase
     {
         $line = self::line(new EpisodeOrderScore(12, 0, 0, 0, true, 2));
 
-        self::assertSame('10 of 12 episodes fit', $line->sentence());
+        self::assertSame('10 of 12 at the same episode number', $line->sentence());
         self::assertSame(
             [[EpisodeOrderFit::Same, 10, '10 same'], [EpisodeOrderFit::Review, 2, '2 to review']],
             array_map(static fn(array $part): array => [$part['fit'], $part['files'], $part['text']], $line->parts()),
@@ -35,7 +35,7 @@ final class EpisodeOrderLineTest extends TestCase
     {
         $line = self::line(new EpisodeOrderScore(8, 2, 1, 1, false, 1));
 
-        self::assertSame('7 of 12 episodes fit', $line->sentence());
+        self::assertSame('7 of 12 at the same episode number', $line->sentence());
         self::assertSame([7, 2, 2, 1], array_column($line->parts(), 'files'));
     }
 

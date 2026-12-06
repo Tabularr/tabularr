@@ -572,7 +572,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertSame(EpisodeOrderLine::NOT_OFFERED, $row->best()->offered);
         self::assertSame(EpisodeOrderLine::OFFERED, $row->lines[1]->offered);
         self::assertTrue($row->lines[1]->inUse);
-        self::assertSame('Fits TMDB g1, which Plex does not offer', $row->label());
+        self::assertSame('Every file at the same episode number in TMDB g1, which Plex does not offer', $row->label());
         self::assertSame('', $row->note(), 'The way out says what Plex cannot do.');
         self::assertStringContainsString('does not list this order', $row->ways()[0]->why());
         self::assertSame([1, 2], $row->seasonTable()['seasons']);
@@ -700,16 +700,16 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             self::assertEquals($rows, $parts, $value);
             self::assertSame($sentence, $line->sentence());
         };
-        $agree('aired:', '1 of 3 episodes fit');
-        $agree('alternate:g1', '2 of 3 episodes fit');
+        $agree('aired:', '1 of 3 at the same episode number');
+        $agree('alternate:g1', '2 of 3 at the same episode number');
         self::assertSame(['alternate:g1', 'aired:'], array_map(static fn(EpisodeOrderLine $line): string => $line->value, $this->review()->linesFor(1)->getValue()), 'The best fit of now comes first.');
         self::assertTrue($this->review()->linesFor(1)->getValue()[0]->best);
 
         $this->exec("UPDATE media_files SET deleted_at = '" . self::NOW . "' WHERE id = 1202");
-        $agree('alternate:g1', 'All 2 episodes fit');
+        $agree('alternate:g1', 'All 2 at the same episode number');
 
         $this->exec('DELETE FROM metadataprovider_entry_matches');
-        $agree('aired:', '0 of 2 episodes fit');
+        $agree('aired:', '0 of 2 at the same episode number');
     }
 
     /** TheTVDB's one order is read from its own list. */
@@ -720,7 +720,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
         $compared = $this->review()->compare(1, self::TMDB, 'aired:')->getValue();
 
-        self::assertSame('1 of 3 episodes fit', $compared['lines'][0]->sentence());
+        self::assertSame('1 of 3 at the same episode number', $compared['lines'][0]->sentence());
     }
 
     /** A provider that holds no episodes any longer leaves no match, so its orders hold no count of one. */
@@ -887,7 +887,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
         $this->exec('UPDATE metadataprovider_titles SET episodes_to_review = NULL, episode_lists_fetched_at = NULL');
         self::assertSame('Not counted yet', $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0]->label(), 'An update left it to the next merge.');
-        self::assertSame('1 of 2 episodes fit', $this->review()->linesFor(1)->getValue()[0]->sentence(), 'The list of one series is counted now.');
+        self::assertSame('1 of 2 at the same episode number', $this->review()->linesFor(1)->getValue()[0]->sentence(), 'The list of one series is counted now.');
     }
 
     /** A person asks at once, keeps what answered, and reads why the rest did not. */

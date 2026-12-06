@@ -42,17 +42,17 @@ final class EpisodeOrderReviewRowTest extends TestCase
     public function testNeedsYouSaysWhatItListsAndThatTheRowsListTheWaysOut(): void
     {
         self::assertSame(
-            'Each series listed here fits no TMDB order. A media server that numbers it by TMDB shows some of its files as the wrong episode. Each row lists the ways out in the order to try them.',
+            'Each series listed here has some files at another episode number in every TMDB order. A media server that numbers it by TMDB shows some of its files as the wrong episode. Each row lists the ways out in the order to try them.',
             EpisodeOrderGroup::Needs->description(),
         );
     }
 
     public function testTheLabelSaysWhetherAnOrderFits(): void
     {
-        self::assertSame('Fits no TMDB order', self::hours()->label());
-        self::assertSame('Fits TMDB DVD, which Plex does not offer', self::fitting(EpisodeOrderLine::NOT_OFFERED)->label());
-        self::assertSame('Fits TMDB DVD', self::fitting(EpisodeOrderLine::OFFERED)->label());
-        self::assertSame('Fits a TMDB order once one file is checked', self::row(EpisodeOrderGroup::Needs, [1 => 10], [self::line('Aired', 'aired:', [1 => 10], new EpisodeOrderScore(9, 0, 1, 0, null), best: true)])->label());
+        self::assertSame('Every TMDB order numbers some files differently', self::hours()->label());
+        self::assertSame('Every file at the same episode number in TMDB DVD, which Plex does not offer', self::fitting(EpisodeOrderLine::NOT_OFFERED)->label());
+        self::assertSame('Every file at the same episode number in TMDB DVD', self::fitting(EpisodeOrderLine::OFFERED)->label());
+        self::assertSame('Every file at the same episode number in TMDB Aired once one file is checked', self::row(EpisodeOrderGroup::Needs, [1 => 10], [self::line('Aired', 'aired:', [1 => 10], new EpisodeOrderScore(9, 0, 1, 0, null), best: true)])->label());
     }
 
     /**
@@ -82,9 +82,9 @@ final class EpisodeOrderReviewRowTest extends TestCase
     {
         $ways = self::hours()->ways();
 
-        self::assertSame(['Use a TMDB order that fits', 'Write .plexmatch Files', 'Add an order on TMDB', 'Rename Files to Episode Order'], array_map(static fn(EpisodeOrderWay $way): string => $way->name, $ways));
+        self::assertSame(['Set a TMDB Order With Every File at the Same Episode Number', 'Write .plexmatch Files', 'Add an order on TMDB', 'Rename Files to Episode Order'], array_map(static fn(EpisodeOrderWay $way): string => $way->name, $ways));
         self::assertSame([EpisodeOrderWayState::Out, EpisodeOrderWayState::Best, EpisodeOrderWayState::Open, EpisodeOrderWayState::Out], array_map(static fn(EpisodeOrderWay $way): EpisodeOrderWayState => $way->state, $ways));
-        self::assertSame('No TMDB order fits this series. TMDB Aired, the only TMDB order, holds 153 of the 187 files at their own numbers.', $ways[0]->why());
+        self::assertSame('Every TMDB order numbers some of this series\' files differently. TMDB Aired, the only TMDB order, has 153 of the 187 files at the same episode number.', $ways[0]->why());
         self::assertSame('Tabularr is sure of the episode in 185 of the 187 files, and the hints cover only those. The hints tell Plex the right episode, whatever order Plex uses. Jellyfin does not read these hints. The Remove button beside the .plexmatch line on the series\' Order tab takes them out again.', $ways[1]->why());
         self::assertSame([EpisodeOrderWayAction::WritePlexmatch], $ways[1]->actions);
         self::assertSame('TMDB Aired counts 15 seasons differently from TVDB. Those seasons hold 65 of your files. Add an episode group on TMDB with the seasons of TVDB. The next scan then offers it here as an order.', $ways[2]->why());
@@ -112,8 +112,8 @@ final class EpisodeOrderReviewRowTest extends TestCase
         $tmdb = self::line('Aired', 'aired:', [0 => 4, 1 => 48, 2 => 68, 3 => 33], new EpisodeOrderScore(139, 10, 0, 0, null), best: true);
         $ways = self::row(EpisodeOrderGroup::Needs, [1 => 48, 2 => 68, 3 => 33], [$tmdb, self::tvdb([0 => 4, 1 => 48, 2 => 68, 3 => 33])], managedBy: 'Sonarr')->ways();
 
-        self::assertSame('No TMDB order fits this series. TMDB Aired has the same seasons as TVDB, but numbers 10 episodes inside them differently, and Compare Episodes lists them.', $ways[0]->why());
-        self::assertSame('Correct the numbers of the 10 episodes on TMDB that Compare Episodes lists. TMDB Aired then fits.', $ways[2]->why());
+        self::assertSame('Every TMDB order numbers some of this series\' files differently. TMDB Aired has the same seasons as TVDB, but numbers 10 episodes inside them differently, and Compare Episodes lists them.', $ways[0]->why());
+        self::assertSame('Correct the numbers of the 10 episodes on TMDB that Compare Episodes lists. TMDB Aired then has every file at the same episode number.', $ways[2]->why());
     }
 
     /**
@@ -128,10 +128,10 @@ final class EpisodeOrderReviewRowTest extends TestCase
         self::assertSame(['Set Episode Order in Tabularr and Plex', 'TMDB DVD'], [$ways[0]->name, $ways[0]->order]);
         self::assertSame(EpisodeOrderWayState::Best, $ways[0]->state);
         self::assertSame([EpisodeOrderWayAction::UseOrder, EpisodeOrderWayAction::SetInPlex], $ways[0]->actions);
-        self::assertSame('TMDB DVD holds all 10 files at their own numbers. Plex then shows every file as the right episode.', $ways[0]->why());
+        self::assertSame('TMDB DVD has all 10 files at the same episode number. Plex then shows every file as the right episode.', $ways[0]->why());
         self::assertSame([
             'Plex shows the right episodes once it uses TMDB DVD, so the hints would change nothing. They still help while Plex stays on another order.',
-            'A TMDB order already holds every file at its own number.',
+            'A TMDB order already has every file at the same episode number.',
             'Sonarr manages this series, so it would rename the files back to the numbers of TVDB.',
         ], array_map(static fn(EpisodeOrderWay $way): string => $way->why(), array_slice($ways, 1)));
         self::assertSame(['Not needed', 'Not needed', 'Not offered'], array_map(static fn(EpisodeOrderWay $way): string => $way->mark, array_slice($ways, 1)));
@@ -156,12 +156,12 @@ final class EpisodeOrderReviewRowTest extends TestCase
         ];
         $one = self::row(EpisodeOrderGroup::Switch, [1 => 89], [...$lines, self::tvdb([1 => 89])])->ways()[0];
 
-        self::assertSame('TMDB Order for mediaserver fits as well, but Plex does not offer it. Click its name in the table to set it in Tabularr instead.', $one->sentences[1]);
+        self::assertSame('TMDB Order for mediaserver has every file at the same episode number as well, but Plex does not offer it. Click its name in the table to set it in Tabularr instead.', $one->sentences[1]);
 
         $lines[2] = self::line('Netflix', 'alternate:a3', [1 => 89], $score(), offered: EpisodeOrderLine::NOT_OFFERED);
         $two = self::row(EpisodeOrderGroup::Switch, [1 => 89], [...$lines, self::tvdb([1 => 89])])->ways()[0];
 
-        self::assertSame('TMDB Order for mediaserver and TMDB Netflix fit as well, but Plex does not offer them. Click a name in the table to set one of them in Tabularr instead.', $two->sentences[1]);
+        self::assertSame('TMDB Order for mediaserver and TMDB Netflix have every file at the same episode number as well, but Plex does not offer them. Click a name in the table to set one of them in Tabularr instead.', $two->sentences[1]);
         self::assertSame(2, count(self::fitting(EpisodeOrderLine::OFFERED)->ways()[0]->sentences), 'No other order fits as well, so nothing more is said.');
     }
 
@@ -274,7 +274,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
         $ways = self::fitting(EpisodeOrderLine::NOT_OFFERED)->ways();
 
         self::assertSame(EpisodeOrderWayState::Out, $ways[0]->state);
-        self::assertSame('TMDB DVD holds all 10 files at their own numbers. Plex does not list this order for the series, so Set in Plex cannot set it. Set in Tabularr still makes Tabularr number TMDB\'s episodes by it, so your files take their episode names and dates from it.', $ways[0]->why());
+        self::assertSame('TMDB DVD has all 10 files at the same episode number. Plex does not list this order for the series, so Set in Plex cannot set it. Set in Tabularr still makes Tabularr number TMDB\'s episodes by it, so your files take their episode names and dates from it.', $ways[0]->why());
         self::assertSame([EpisodeOrderWayAction::UseOrder], $ways[0]->actions);
         self::assertSame(EpisodeOrderWayState::Best, $ways[1]->state);
         self::assertSame('Tabularr is sure of the episode in each of the 10 files. The hints tell Plex the right episode, whatever order Plex uses. They are the way out while Plex does not offer TMDB DVD. Jellyfin does not read these hints. The Remove button beside the .plexmatch line on the series\' Order tab takes them out again.', $ways[1]->why());
@@ -389,7 +389,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
      */
     public function testTheNoteSaysWhenTheNewestEpisodeDoesNotFitTheOrderInUse(): void
     {
-        $sentence = 'The newest episode of this series does not fit the episode order Tabularr uses.';
+        $sentence = 'The newest episode of this series has another episode number in the episode order Tabularr uses.';
         $doesNotFit = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'continuing', EpisodeOrderGroup::Needs, [1 => 3], [], '', '', '', true, true, newestFits: false);
         $failed = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'continuing', EpisodeOrderGroup::Needs, [1 => 3], [], '', '', '', true, true, newestFits: false, orderFailures: ['TMDB Seasons could not be fetched.']);
         $fits = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'continuing', EpisodeOrderGroup::Needs, [1 => 3], [], '', '', '', false, true, newestFits: true);

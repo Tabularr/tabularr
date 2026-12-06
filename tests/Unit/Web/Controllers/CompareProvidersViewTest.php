@@ -261,7 +261,7 @@ final class CompareProvidersViewTest extends TestCase
         $series = new CompareSeasonsRow(5, 'Elena of Avalor', 2016, '', '64441', '', '312964', '', '', '', [], [1 => 26], 'Aired', [1 => 25], 'Aired');
         foreach (['tvdb', 'tmdb'] as $side) {
             $seasons = $this->area(['seasons' => [$series], 'total' => 1], ['view' => 'compare-seasons', 'has' => $side]);
-            self::assertStringContainsString('The series in which the most seasons differ come first, counted between TVDB Aired and TMDB Order That Fits Best, whatever pair the two Compare dropdowns show, and series that tie are listed by name.', $seasons);
+            self::assertStringContainsString('The series in which the most seasons differ come first, counted between TVDB Aired and Closest TMDB Order, whatever pair the two Compare dropdowns show, and series that tie are listed by name.', $seasons);
         }
     }
 
@@ -325,7 +325,7 @@ final class CompareProvidersViewTest extends TestCase
     {
         $agrees = new CompareSeasonsRow(6, 'Bluey', 2018, '', '82728', '', '353546', '', '', '', [], [1 => 52], 'Aired', [1 => 26, 2 => 26], 'Aired', [['name' => 'Seasons', 'seasons' => [1 => 26, 2 => 26], 'atNumber' => 52]]);
         $differs = new CompareSeasonsRow(5, 'Elena of Avalor', 2016, '', '64441', '', '312964', '', '', '', [], [1 => 26], 'Aired', [1 => 25], 'Aired');
-        $sentence = 'A series whose seasons differ from TVDB Aired only in the TMDB order Tabularr uses, and not in TMDB Order That Fits Best, comes last, and the badge above its table names that order.';
+        $sentence = 'A series whose seasons differ from TVDB Aired only in the TMDB order Tabularr uses, and not in Closest TMDB Order, comes last, and the badge above its table names that order.';
 
         self::assertStringContainsString($sentence, $this->area(['seasons' => [$differs, $agrees], 'total' => 2], ['view' => 'compare-seasons', 'has' => 'tmdb']));
         self::assertStringNotContainsString($sentence, $this->area(['seasons' => [$differs], 'total' => 1], ['view' => 'compare-seasons', 'has' => 'tmdb']), 'A page with no such series says nothing of them.');

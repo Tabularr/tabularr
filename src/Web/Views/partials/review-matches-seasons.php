@@ -66,7 +66,7 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
             <tr>
                 <th scope="col" class="pm-seasons__name">Episodes in Each Season</th>
                 <?php if ($menus): ?>
-                    <th scope="col" class="pm-seasons__fit">Files at Their Own Numbers</th>
+                    <th scope="col" class="pm-seasons__fit">At the Same Episode Number</th>
                     <?php if ($plexColumn): ?><th scope="col" class="pm-seasons__plex">In Plex</th><?php endif; ?>
                 <?php endif; ?>
                 <?php foreach ($seasonTable['seasons'] as $season): ?>
@@ -90,7 +90,7 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                         <?php else: ?>
                             <span class="pm-seasons__label"><?= ViewEscape::escape($line['label']) ?></span>
                         <?php endif; ?>
-                        <?php if ($line['best']): ?> <small>Fits Best</small><?php endif; ?><?php if ($menus && ($line['used'] ?? false)): ?> <small class="pm-seasons__used">Used in Tabularr<?php if ($seasonUsedSource !== ''): ?> (<?= ViewEscape::name($seasonUsedSource) ?>)<?php endif; ?></small><?php endif; ?> <small class="pm-seasons__tag" data-season-tag></small>
+                        <?php if ($line['best']): ?> <small data-tooltip="The TMDB order with the most files at the same episode number">Closest</small><?php endif; ?><?php if ($menus && ($line['used'] ?? false)): ?> <small class="pm-seasons__used">Used in Tabularr<?php if ($seasonUsedSource !== ''): ?> (<?= ViewEscape::name($seasonUsedSource) ?>)<?php endif; ?></small><?php endif; ?> <small class="pm-seasons__tag" data-season-tag></small>
                     </th>
                     <?php if ($menus): ?>
                         <td class="pm-seasons__fit<?= ($line['fits'] ?? false) ? ' is-all' : '' ?>"><?= ViewEscape::escape($line['fit'] ?? '') ?></td>

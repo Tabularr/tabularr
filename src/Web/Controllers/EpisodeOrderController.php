@@ -355,7 +355,7 @@ final class EpisodeOrderController
         if ($read->isFailure()) {
             return Response::html(self::errorLine('The group could not be read.'), 500);
         }
-        $rows = [['Group', 'Series', 'Year', 'Folder', 'Status', 'Media Server Order', 'Best TMDB Order', 'Plex Offers It', 'Episodes', 'Same Episode Number', 'Different Episode Number', 'Needs Review', 'Not in This Order', 'Newest Episode Fits']];
+        $rows = [['Group', 'Series', 'Year', 'Folder', 'Status', 'Media Server Order', 'Best TMDB Order', 'Plex Offers It', 'Episodes', 'Same Episode Number', 'Different Episode Number', 'Needs Review', 'Not in This Order', 'Newest Episode at the Same Episode Number']];
         foreach ($read->getValue() as $row) {
             $best = $row->best();
             $score = $best?->score;
@@ -375,7 +375,7 @@ final class EpisodeOrderController
             return Response::html(self::errorLine('The episodes could not be read.'), 404);
         }
         $compared = $read->getValue();
-        $rows = [['Series', 'File', "File's Name", 'Aired', $compared['provider'] . ' Number', $compared['provider'] . ' Name', $compared['provider'] . ' Aired', 'State', 'Proofs', 'Fit']];
+        $rows = [['Series', 'File', "File's Name", 'Aired', $compared['provider'] . ' Number', $compared['provider'] . ' Name', $compared['provider'] . ' Aired', 'State', 'Proofs', 'Episode Number in This Order']];
         foreach ($compared['rows'] as $row) {
             $rows[] = [$compared['title'], $row->number, $row->name, $row->date, $row->orderNumber, $row->orderName, $row->orderDate, $row->stateLabel(), implode(', ', $row->proofs), $row->fit?->label() ?? ''];
         }

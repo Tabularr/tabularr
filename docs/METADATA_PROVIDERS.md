@@ -1199,7 +1199,7 @@ with no name or date of its own. Only the Aired row keeps names and dates.
 - An order fits where every file stands at its own number and none is a review or without a match.
   A review that joins at its own number stands there, so its order can fit. A score counted now
   keeps those files apart as `reviewAtNumber`, and the Order tab and Compare Episodes count them to
-  review and not as fitting, so "All 12 episodes fit" never stands over a row that says Review. The
+  review and not as fitting, so "All 12 at the same episode number" never stands over a row that says Review. The
   counts a merge stores do not keep them apart, so Metadata Matches reads them as fitting, except on an
   aired order TheTVDB marks randomized, which [The episode map](#the-episode-map) describes.
 - `EpisodeOrderLists` fetches the orders in the provider's own pass, for the series it fetched whose
@@ -1248,38 +1248,48 @@ The Episode Matching area of Metadata Matches puts each series with files in one
 | Not on TMDB | A person marked as not on TMDB, or whose TMDB page lists no episodes |
 | Waiting for Title Matching | With no TMDB match |
 | Not Fetched Yet | Matched, with no fetched episodes. The row shows why the last fetch failed |
-| Fits | Whose files fit the Aired order, or the group it is set to in Plex |
+| Shows Right (`Fits`) | Whose files fit the Aired order, or the group it is set to in Plex |
 | Ready to Switch | Whose files fit another TMDB order |
 | Ended, Shows Right | That ended, that no Plex library plays under a TMDB order, that Plex shows with IDs and no file wrong, and whose files fit TheTVDB's order |
 | Needs You | Any other |
 
 - Set in Plex lists `mediaserver_order_changes`, and a series in it is in its other group too. See
-  [MEDIA_SERVERS.md "Episode orders"](MEDIA_SERVERS.md#episode-orders).
-- A series whose files are not counted yet is in none. The view's count leaves Not Fetched Yet, Fits,
-  and Hidden out. The overview counts Ready to Switch and Needs You as what waits in the
+  [MEDIA_SERVERS.md "Episode orders"](MEDIA_SERVERS.md#episode-orders). Set in Tabularr (`Chosen`)
+  lists the rows of `metadataprovider_title_choices` with an `episode_order_chosen_at`, the newest
+  first, and a series in it is in its other group too. Its Undo posts `refill` to `undo-use`, which
+  chooses Automatic again and draws the page again in place.
+- What a person reads never says an order fits. It says how many files the order has at the same
+  episode number, the words of Same Episode Number, the order with the most is Closest, and the
+  group whose media server's order has every file there is Shows Right. The code keeps the names
+  `Fits` and `EpisodeOrderFit`.
+- A series whose files are not counted yet is in none. The view's count leaves Not Fetched Yet, Shows
+  Right, and Hidden out. The overview counts Ready to Switch and Needs You as what waits in the
   area, and the top bar counts them while the overview suggests Episode Matching. Waiting for Title Matching, Not Fetched Yet,
-  Hidden, and Set in Plex show only while they hold a series.
+  Hidden, Set in Tabularr, and Set in Plex show only while they hold a series.
 - `EpisodeOrderGroup` lists the groups in the order a person works through them, which is not the
   order of the rules: Ready to Switch, Needs You, and Ended, Shows Right come first.
 - A row of Ready to Switch or Needs You lists its ways out, which `EpisodeOrderWays` builds from the
-  row alone: use the order that fits and set it in Plex, write `.plexmatch` files, add an episode
+  row alone: set the order with every file at the same episode number in Tabularr and in Plex, whose
+  name ends with the order in `.pm-way__order`, write `.plexmatch` files, add an episode
   group on TMDB, and rename the files. Each way is the best one, open, or out, with the reason, so
   the page needs no request to say why a way is out. Rename is out while a media manager manages the
   series, because the manager would rename the files back. A way out carries a mark where the row
   does not need it, Not needed, such as `.plexmatch` files once Plex can use an order that fits, or
   where Tabularr does not offer it, Not offered. When orders Plex does not offer fit as well as the
   one chosen, the first way names them.
-- Use on a row saves the choice and draws the row again through `EpisodeOrderController::useOnCard()`,
+- Set in Tabularr on a row saves the choice and draws the row again through `EpisodeOrderController::useOnCard()`,
   with a line that says what changed and an Undo that posts the order and the first source the series
   had before to `undo-use`, which `EpisodeOrderChoices::undoUse()` puts back. `EpisodeOrderReview::rowFor()`
-  reads the one row, and a series that left its group answers with the line alone.
+  reads the one row, and a series that left its group answers with the line alone. A card drawn
+  again with no way out keeps the row of the way that was pressed, saying it is done, with the Undo
+  in its button's place, so an Undo never moves to the top of the card.
 - Each row says what each media server shows of the series, which
   `ShownEpisodeRepository::seriesOnServers()` counts per connection with the same judged servers
   and kinds as Media Server Episodes, so the two never disagree.
 - The season table of each row has a row for On Disk, each counted TMDB order, and TheTVDB Aired, and
   each row names the keys of the comparison picker it answers to. Beside the seasons it says how many
-  files each order holds at their own number and whether Plex offers it. The name of each order opens
-  a menu of Use in Tabularr, Set in Plex…, and Compare Episodes, which `app/review-matches-seasons`
+  files each order has at the same episode number and whether Plex offers it. The name of each order opens
+  a menu of Set in Tabularr, Set in Plex…, and Compare Episodes, which `app/review-matches-seasons`
   pins to the name, and Set in Plex… is grayed out with its reason where Plex cannot take the order. `app/review-matches-seasons` marks
   the seasons where the second choice differs from the first without a request once both sides are
   chosen, because both pickers start blank, and keeps only a chosen pair in the browser. Against On Disk, a season differs only where it holds more files than the order
@@ -1291,7 +1301,7 @@ The Episode Matching area of Metadata Matches puts each series with files in one
   Tabularr, with where Tabularr's order came from in parentheses, which
   `EpisodeOrderReview::orderSource()` reads from `media_titles.episode_order_source`: "your choice"
   for a person's, and otherwise the media manager that names the files, the media server, the NFO
-  file, or the library path. A Use in Tabularr that a person presses turns into Undo where it
+  file, or the library path. A Set in Tabularr that a person presses turns into Undo where it
   stood, and its result is a toast beside that button rather than a line on the card. In Plex says Offered (Current) on the order the
   series is set to in Plex and Offered (Library Default) on its library's order where the series
   follows its library, which `EpisodeOrderLine::$inPlexNow` carries.

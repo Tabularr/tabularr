@@ -80,13 +80,13 @@ enum EpisodeOrderGroup: string
     public function description(): string
     {
         return match ($this) {
-            self::Switch     => 'Each series listed here has a TMDB order that holds every file at its own number. Set in Plex… sets that order in Plex where Plex offers it.',
-            self::Needs      => 'Each series listed here fits no TMDB order. A media server that numbers it by TMDB shows some of its files as the wrong episode. Each row lists the ways out in the order to try them.',
-            self::Ended      => 'Each series listed here has ended, and Plex shows its files as the right episodes under TVDB\'s order. No TMDB order fits it, and nothing new will air, so it can stay on TVDB\'s order. Pin to TVDB… sets that order on each series, so a change to the library\'s default order does not reach it.',
+            self::Switch     => 'Each series listed here has a TMDB order with every file at the same episode number. Set in Plex… sets that order in Plex where Plex offers it.',
+            self::Needs      => 'Each series listed here has some files at another episode number in every TMDB order. A media server that numbers it by TMDB shows some of its files as the wrong episode. Each row lists the ways out in the order to try them.',
+            self::Ended      => 'Each series listed here has ended, and Plex shows its files as the right episodes under TVDB\'s order. Every TMDB order numbers some of its files differently, and nothing new will air, so it can stay on TVDB\'s order. Pin to TVDB… sets that order on each series, so a change to the library\'s default order does not reach it.',
             self::NotMatched => 'Each series listed here waits for its TMDB match under Title Matching. Choose its match on Missing TMDB, or add the series on TMDB if it is not there.',
             self::NotFetched => 'Each series listed here is matched to a TMDB series whose episodes are not fetched yet, and a scan fetches them. When the last fetch failed, the row says why, and Missing TMDB lists the series so you can choose another match.',
             self::NotOnTmdb  => 'Each series listed here has no episodes on its TMDB page, or you marked it as not on TMDB. Add the episodes on TMDB, or choose Clear Decision on the Overview tab of the series.',
-            self::Fits       => 'Each series listed here fits the order its media server uses. Nothing needs to be done.',
+            self::Fits       => 'Each series listed here shows every file as the right episode in the order its media server uses. Nothing needs to be done.',
             self::Hidden     => 'Each series listed here is one you hid from its group. Unhide a series to list it in its group again.',
             self::Chosen     => 'Each series listed here has an episode order that you set in Tabularr, the newest first. Undo hands the series back to the order Tabularr chooses itself.',
             self::Changed    => 'Each series listed here has an order that Tabularr set in Plex. Undo… sets the order it had before.',

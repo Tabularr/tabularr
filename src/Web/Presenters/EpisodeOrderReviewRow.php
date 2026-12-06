@@ -91,14 +91,14 @@ final readonly class EpisodeOrderReviewRow
             $this->group === EpisodeOrderGroup::NotOnTmdb => $this->declined ? 'You marked it as not on TMDB' : 'TMDB lists no episodes',
             $this->group === EpisodeOrderGroup::NotMatched => 'Not matched to TMDB yet',
             $this->group === EpisodeOrderGroup::NotFetched => $this->fetchFailure !== '' ? 'The last fetch from TMDB failed' : 'Not fetched from TMDB yet',
-            $this->group === EpisodeOrderGroup::Ended => 'Ended, fits no TMDB order',
+            $this->group === EpisodeOrderGroup::Ended => 'Ended, every TMDB order numbers some files differently',
             $best?->score === null => 'Not counted yet',
             $best->total() === 0 => 'Only specials on disk',
-            $this->group === EpisodeOrderGroup::Switch => 'Fits ' . $best->name() . ($best->offered === EpisodeOrderLine::NOT_OFFERED ? ', which Plex does not offer' : ''),
-            $this->group === EpisodeOrderGroup::Fits => 'Fits ' . $best->name(),
+            $this->group === EpisodeOrderGroup::Switch => 'Every file at the same episode number in ' . $best->name() . ($best->offered === EpisodeOrderLine::NOT_OFFERED ? ', which Plex does not offer' : ''),
+            $this->group === EpisodeOrderGroup::Fits => 'Every file at the same episode number in ' . $best->name(),
             !$this->ordersFetched => 'Other TMDB orders are fetched by the next scan',
-            EpisodeOrderWays::fits($best) => 'Fits a TMDB order once ' . ($best->score->toReview() === 1 ? 'one file is checked' : CountFormatter::format($best->score->toReview()) . ' files are checked'),
-            default => 'Fits no TMDB order',
+            EpisodeOrderWays::fits($best) => 'Every file at the same episode number in ' . $best->name() . ' once ' . ($best->score->toReview() === 1 ? 'one file is checked' : CountFormatter::format($best->score->toReview()) . ' files are checked'),
+            default => 'Every TMDB order numbers some files differently',
         };
     }
 
@@ -132,7 +132,7 @@ final readonly class EpisodeOrderReviewRow
         }
         $sentences = $this->orderFailures !== [] && $this->group === EpisodeOrderGroup::Needs ? $this->orderFailures : [];
         if ($this->newestDoesNotFit) {
-            $sentences[] = 'The newest episode of this series does not fit the episode order Tabularr uses.';
+            $sentences[] = 'The newest episode of this series has another episode number in the episode order Tabularr uses.';
         }
 
         return implode(' ', $sentences);

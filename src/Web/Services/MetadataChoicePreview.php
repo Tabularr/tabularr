@@ -332,12 +332,12 @@ final readonly class MetadataChoicePreview
         );
     }
 
-    /** How the files fit a picked order. */
+    /** How many files a picked order has at the same episode number. */
     private function orderLine(EpisodeOrderPick $pick, ?EpisodeOrderLine $line): string
     {
         $order = ViewEscape::escape(MetadataSourceName::of($pick->service, null)) . "'s " . ViewEscape::escape($pick->order->name);
         if ($line === null || $line->score === null) {
-            return 'How your files fit ' . $order . ' is known after the save.';
+            return 'How many of your files ' . $order . ' has at the same episode number is known after the save.';
         }
         $total = $line->total();
 

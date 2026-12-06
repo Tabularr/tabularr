@@ -34,7 +34,7 @@ $group = $query->orderGroup();
 <?php elseif ($review['orders'] === [] && $group === EpisodeOrderGroup::Hidden): ?>
     <?= EmptyState::html('No series is hidden.', 'Hide a series in its group to put it out of the way.', icon: Icon::ReviewMatches) ?>
 <?php elseif ($review['orders'] === []): ?>
-    <?= EmptyState::html('No series is in this group.', 'A scan counts how the files of each series fit TMDB\'s orders, and lists here the series of the group.', icon: Icon::ReviewMatches) ?>
+    <?= EmptyState::html('No series is in this group.', 'A scan counts how many files of each series every TMDB order has at the same episode number, and lists here the series of the group.', icon: Icon::ReviewMatches) ?>
 <?php else: ?>
     <div class="pm-list">
         <?php foreach ($review['orders'] as $row): ?>

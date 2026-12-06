@@ -49,7 +49,7 @@ final class EpisodeCompareBodyViewTest extends TestCase
 
     /**
      * A review at its own number fits the order, and still counts under Review, where its row says
-     * Review, so "All 2 episodes fit" never stands over it.
+     * Review, so "All 2 at the same episode number" never stands over it.
      */
     public function testTheHeaderCountsAReviewAtItsNumberApartFromThoseThatFit(): void
     {
@@ -59,7 +59,7 @@ final class EpisodeCompareBodyViewTest extends TestCase
             $this->row(EpisodeMatchState::Review, EpisodeOrderFit::Same),
         ], [$line]);
 
-        self::assertStringContainsString('>TMDB Aired: 1 of 2 episodes fit</option>', $html);
+        self::assertStringContainsString('>TMDB Aired: 1 of 2 at the same episode number</option>', $html);
         self::assertStringNotContainsString('All 2', $html);
         self::assertMatchesRegularExpression('~data-fit="review">Needs Review<span class="segmented-control__count">1</span>~', $html);
         self::assertSame(1, substr_count($html, '<tr data-fit="review"'));

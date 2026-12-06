@@ -21,7 +21,7 @@ help:
 
 Reach for it when Plex shows a series with the wrong episodes, or with none, because its files are numbered as Sonarr numbers them and TMDB counts the same series another way. Your files keep their names.
 
-*Episode Matching* on {page:ReviewMatches} offers it among the ways out of a series that no TMDB order fits, and *Write .plexmatch Files* there runs it for that series, as [Episode orders](/manual/media-table/episode-orders#ways-out-in-the-order-to-try-them) describes.
+*Episode Matching* on {page:ReviewMatches} offers it among the ways out of a series that every TMDB order numbers differently, and *Write .plexmatch Files* there runs it for that series, as [Episode orders](/manual/media-table/episode-orders#ways-out-in-the-order-to-try-them) describes.
 
 ## What it does
 

@@ -147,7 +147,10 @@ final readonly class EpisodeOrderLine
         return $this->score === null ? 0 : $this->score->same + $this->score->other + $this->score->review + $this->score->missing;
     }
 
-    /** How many of the files fit, in one sentence. A review at its own number is not said to fit. */
+    /**
+     * How many of the files the order has at the same episode number, in one sentence. A file to
+     * review at its own number is not counted, because it is not known yet.
+     */
     public function sentence(): string
     {
         if ($this->score === null) {
@@ -159,8 +162,8 @@ final readonly class EpisodeOrderLine
         }
 
         return $this->score->fitting() === $total
-            ? ($total === 1 ? 'The episode fits' : 'All ' . CountFormatter::withNoun($total, 'episode fits', 'episodes fit'))
-            : CountFormatter::format($this->score->fitting()) . ' of ' . CountFormatter::withNoun($total, 'episode fits', 'episodes fit');
+            ? ($total === 1 ? 'The one episode is at the same episode number' : 'All ' . CountFormatter::format($total) . ' at the same episode number')
+            : CountFormatter::format($this->score->fitting()) . ' of ' . CountFormatter::format($total) . ' at the same episode number';
     }
 
     /**

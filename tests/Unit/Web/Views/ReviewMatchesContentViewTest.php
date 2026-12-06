@@ -160,7 +160,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('data-set-order-wish="order:tvdbAiring"', $html);
         self::assertStringContainsString('<span class="pm-seasons__label">On Disk</span>', $html, 'On Disk is no order to set.');
         self::assertStringNotContainsString('pm-season-marks', $html, 'The card draws no chips under its header, because its table shows what they said.');
-        self::assertStringNotContainsString('All 2 episodes fit TMDB Seasons', $html);
+        self::assertStringNotContainsString('All 2 at the same episode number TMDB Seasons', $html);
         self::assertStringNotContainsString('class="pm-badges"', $html);
         self::assertStringContainsString('<span class="pm-way__mark">' . Icon::EpisodeWayUseOrder->html() . '</span>', $html);
         self::assertStringContainsString('<span class="pm-way__mark">' . Icon::EpisodeWayRename->html() . '</span>', $html);
@@ -198,7 +198,7 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
 
-        self::assertMatchesRegularExpression('~<tr class="is-used" data-season-row="best"[^>]*>.*?<small>Fits Best</small> <small class="pm-seasons__used">Used in Tabularr \(<bdi>from Sonarr</bdi>\)</small>~s', $html);
+        self::assertMatchesRegularExpression('~<tr class="is-used" data-season-row="best"[^>]*>.*?<small data-tooltip="The TMDB order with the most files at the same episode number">Closest</small> <small class="pm-seasons__used">Used in Tabularr \(<bdi>from Sonarr</bdi>\)</small>~s', $html);
         self::assertSame(1, preg_match('~<p class="pm-row-facts">(.*?)</p>~s', $html, $facts));
         self::assertStringNotContainsString('Plex:', $facts[1] ?? '');
         self::assertStringNotContainsString('manages it', $facts[1] ?? '');

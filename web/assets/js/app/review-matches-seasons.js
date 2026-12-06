@@ -43,7 +43,7 @@ export const PICKS = {
     disk: "On Disk",
     tvdb: "TVDB Aired",
     tmdb: "TMDB Aired",
-    best: "TMDB Order That Fits Best",
+    best: "Closest TMDB Order",
 };
 
 /**

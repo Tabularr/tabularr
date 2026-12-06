@@ -61,7 +61,7 @@ final class EpisodeOrderSheetTest extends TestCase
 
         self::assertMatchesRegularExpression('#<div class="eo-actions">\s*<button[^>]*data-action="set-episode-order.open-dialog"[^>]*>Set in Plex…</button>\s*<button[^>]*>Fetch Other TMDB Orders</button>\s*</div>#', $html);
         // The two buttons and the legend share the title's row, over the orders, so the sheet shows them above its fold and gives the orders the rest.
-        self::assertMatchesRegularExpression('#<div class="eo-head">\s*<h3 class="eo-title">How Your 10 Episodes Fit Each Order</h3>\s*<div class="eo-actions">.*?</div>\s*<p class="eo-legend">#s', $html);
+        self::assertMatchesRegularExpression('#<div class="eo-head">\s*<h3 class="eo-title">Your 10 Episodes in Each Order</h3>\s*<div class="eo-actions">.*?</div>\s*<p class="eo-legend">#s', $html);
         self::assertLessThan((int) strpos($html, '<table'), (int) strpos($html, 'class="eo-legend"'));
 
         $none = self::render('episode-orders.php', ['lines' => [], 'canFetch' => true] + self::vars($line));

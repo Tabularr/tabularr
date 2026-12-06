@@ -12,11 +12,11 @@ const {registeredActionNames, installActionDelegation} = await import("app/actio
 
 installActionDelegation();
 
-/** The pair the tests compare most: TheTVDB Aired against the TMDB order that fits best. */
+/** The pair the tests compare most: TheTVDB Aired against the closest TMDB order. */
 const TVDB_BEST = Object.freeze({base: "tvdb", target: "best"});
 
 /**
- * A series' table: On Disk, TMDB Aired that fits best, and TheTVDB Aired, with specials.
+ * A series' table: On Disk, TMDB Aired, the closest order, and TheTVDB Aired, with specials.
  *
  * @param {Record<string, Record<number, number>>} rows
  * @returns {string}
@@ -191,7 +191,7 @@ describe("Metadata Matches comparison picker", () => {
 
     /**
      * Different Seasons lists a series by the TMDB order Tabularr uses, which the row answering to
-     * `used` holds, while the picker starts on the order that fits best. Where that one agrees with
+     * `used` holds, while the picker starts on the closest order. Where that one agrees with
      * TheTVDB, the table says which order the seasons differ in rather than that none differs.
      */
     it("names the TMDB order Tabularr uses where only that order differs from TVDB", () => {

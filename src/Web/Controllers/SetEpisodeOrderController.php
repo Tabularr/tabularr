@@ -367,7 +367,7 @@ final class SetEpisodeOrderController
     public static function wishes(): array
     {
         return array_map(static fn(string $wish): array => ['value' => $wish, 'label' => match ($wish) {
-            'best'             => 'Best Fit of Each Series',
+            'best'             => 'Closest Order of Each Series',
             'order:tmdbAiring' => 'The Movie Database',
             'pin'              => 'TVDB as Now',
             default            => 'Library Default',

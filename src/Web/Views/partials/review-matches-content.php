@@ -132,7 +132,7 @@ $absent = $review['absent'] ?? '';
 $viewText = match (true) {
     $hiddenFiles => 'Each file listed here is one you hid on Wrong Episodes or Waiting for Episode Matching, and it stays hidden while the media server shows it wrong in the same way. Unhide a file to list it there again.',
     $hidden => 'Each title listed here is one you hid, with why it still has no match. Unhide a title to list it on To Decide, Not Found, or a Missing view again.',
-    $orders => 'Each season table marks where the second order chosen above differs from the first. Specials are not counted in how many episodes fit.',
+    $orders => 'Each season table marks where the second order chosen above differs from the first. Specials are not counted in how many episodes are at the same episode number.',
     $moved => 'Each pair listed here is a title whose files are all gone and a title with the same folder name and ID at another folder, as a move that copies and then deletes leaves them. Keep as One Title moves the title to the new folder with its tags, matches, and file history.',
     $query->view === ReviewMatchesQuery::WRONG_WAITING => 'Each file listed here is one a media server shows as the wrong episode, or matches to no episode, in a series that waits under Episode Matching. Such a file often shows right once its series has the order that fits it, so start with the series under Episode Matching.',
     $wrong => 'Each file listed here is one a media server shows as the wrong episode, or matches to no episode, in a series that does not wait under Episode Matching. A file leaves the list when the server shows the episode it holds.',

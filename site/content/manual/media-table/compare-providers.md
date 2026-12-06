@@ -89,21 +89,21 @@ The side of What TVDB Has and TMDB Lacks lists only series, because TMDB's recor
 - each TMDB order Tabularr keeps
 - TVDB's aired order
 
-The TMDB order that fits your files best says *Fits Best*.
+The TMDB order with the most of your files at the same episode number says *Closest*.
 
 <!-- fold What is an episode order? -->
-An episode order is one way of numbering a series' episodes into seasons. TMDB keeps its own order and can hold others, which it calls episode groups, such as the order of the DVDs. Tabularr uses the order that fits your files best, as [Episode orders](episode-orders.md) describes.
+An episode order is one way of numbering a series' episodes into seasons. TMDB keeps its own order and can hold others, which it calls episode groups, such as the order of the DVDs. Tabularr uses the order with the most of your files at the same episode number, as [Episode orders](episode-orders.md) describes.
 <!-- /fold -->
 
-The *Compare* picker in the toolbar chooses the two rows that every table on the page compares, as it does in *Episode Matching*, and [Episode orders](episode-orders.md) describes it. It starts on *TVDB Aired* against *TMDB Order That Fits Best*, which marks each season where that order holds a different number of episodes than TVDB's, and a badge above each table says how many differ, such as “3 of 3 seasons differ.” This browser remembers the pair you choose, so the picker opens on that pair the next time. A series is listed when its seasons on the two sites differ, not counting specials or seasons with no episodes.
+The *Compare* picker in the toolbar chooses the two rows that every table on the page compares, as it does in *Episode Matching*, and [Episode orders](episode-orders.md) describes it. It starts on *TVDB Aired* against *Closest TMDB Order*, which marks each season where that order holds a different number of episodes than TVDB's, and a badge above each table says how many differ, such as “3 of 3 seasons differ.” This browser remembers the pair you choose, so the picker opens on that pair the next time. A series is listed when its seasons on the two sites differ, not counting specials or seasons with no episodes.
 
-The series in which the most seasons differ come first, counted between *TVDB Aired* and *TMDB Order That Fits Best* whatever pair the picker shows, so with that pair the counts in the badges go down from the top of the first page. A season that only one of the two lists counts as a season that differs, and the specials do not count. Series in which as many seasons differ are listed by name. When you choose another pair in the picker, the marks and the badges follow it, but the order of the list stays the same. The line under the list says what comes first.
+The series in which the most seasons differ come first, counted between *TVDB Aired* and *Closest TMDB Order* whatever pair the picker shows, so with that pair the counts in the badges go down from the top of the first page. A season that only one of the two lists counts as a season that differs, and the specials do not count. Series in which as many seasons differ are listed by name. When you choose another pair in the picker, the marks and the badges follow it, but the order of the list stays the same. The line under the list says what comes first.
 
-On TMDB's side, which the switch at the top of the view names What TMDB Has and TVDB Lacks, a series is listed when TVDB's seasons differ from those of the TMDB order Tabularr uses for the series, which is not always *TMDB Order That Fits Best*. When the order that fits best splits the series as TVDB does, no season differs between *TVDB Aired* and *TMDB Order That Fits Best*, so the series comes last, and in place of “No season differs” its badge names the order Tabularr uses, such as “The seasons differ from TVDB Aired only in TMDB DVD, the TMDB order Tabularr uses for this series.” The line under the list says so too while such a series is on the page.
+On TMDB's side, which the switch at the top of the view names What TMDB Has and TVDB Lacks, a series is listed when TVDB's seasons differ from those of the TMDB order Tabularr uses for the series, which is not always *Closest TMDB Order*. When the closest order splits the series as TVDB does, no season differs between *TVDB Aired* and *Closest TMDB Order*, so the series comes last, and in place of “No season differs” its badge names the order Tabularr uses, such as “The seasons differ from TVDB Aired only in TMDB DVD, the TMDB order Tabularr uses for this series.” The line under the list says so too while such a series is on the page.
 
 | Side | Lists |
 |---|---|
-| What TVDB Has and TMDB Lacks | The series whose seasons no TMDB order Tabularr keeps splits as TVDB does. An episode group on TMDB with TVDB's seasons gives every Tabularr user an order that fits |
+| What TVDB Has and TMDB Lacks | The series whose seasons no TMDB order Tabularr keeps splits as TVDB does. An episode group on TMDB with TVDB's seasons gives every Tabularr user an order with every file at the same episode number |
 | What TMDB Has and TVDB Lacks | Every series whose seasons on TVDB differ from those on TMDB |
 
 *TMDB's Episode Groups* opens the part of the series' edit page on TMDB that holds its episode groups, which asks you to sign in first. *TVDB's Seasons* opens the series' page on TVDB at its *Seasons* tab, which shows the aired order first and each other order, such as the DVD order, as a tab beside it, so choose the tab of the order the table compares. The page opens at once, where TVDB's page of every season in one order takes a long time to load. Its address holds the series' name as TVDB writes it, which Tabularr learns each time it reads the series from TVDB, such as in *Scan & Update* or [Get Latest from TVDB](/manual/system-tasks/get-latest-from-tvdb), and until then the button reaches the same page through the series' *TVDB ID*.
@@ -112,6 +112,6 @@ On TMDB's side, which the switch at the top of the view names What TMDB Has and 
 
 *Compare Providers* compares only what each scan keeps of both sites. It sends no request to TMDB or TVDB, so its lists change after the next scan or update, not when you change something on a site.
 
-- Tabularr keeps TMDB's other orders only for a series whose files fit none of them, so an order it never read may already split a series as TVDB does.
+- Tabularr keeps TMDB's other orders only for a series that each of them numbers differently, so an order it never read may already split a series as TVDB does.
 - Tabularr reads only TVDB's aired order, so it cannot tell whether TVDB's DVD, absolute, or alternate order splits a series as TMDB does.
 - A title on neither site, or with a match on neither, is not listed anywhere here.

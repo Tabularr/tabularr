@@ -140,15 +140,15 @@ final class MatchesOverviewModelTest extends TestCase
         self::assertSame('46,521 of 46,605 titles have every match they need.', $model->step(MatchesArea::Titles)->progressText);
         self::assertSame('Decide the 11 titles that have more than one candidate.', $model->step(MatchesArea::Titles)->suggestion);
         self::assertSame([
-            ['133 series fit a TMDB order already.', 'wait'],
-            ['318 series fit no TMDB order.', 'wait'],
-            ['9,914 series fit the order their media server uses.', ''],
+            ['133 series have every file at the same episode number in a TMDB order already.', 'wait'],
+            ['318 series have some files at another episode number in every TMDB order.', 'wait'],
+            ['9,914 series show every file as the right episode in the order their media server uses.', ''],
             ['359 series have ended and show the right episodes.', ''],
             ['23 series wait for their TMDB match under Title Matching.', ''],
             ['1 series has no episodes on TMDB yet.', ''],
         ], self::lines($model->step(MatchesArea::Episodes)));
         self::assertSame('10,273 of 10,748 series show the right episodes.', $model->step(MatchesArea::Episodes)->progressText);
-        self::assertSame('Set the 133 series that fit a TMDB order in Plex.', $model->step(MatchesArea::Episodes)->suggestion);
+        self::assertSame('Set the 133 series that have every file at the same episode number in a TMDB order in Plex.', $model->step(MatchesArea::Episodes)->suggestion);
         self::assertSame([
             ['600 files show the wrong episode in series that do not wait under Episode Matching.', 'worry'],
             ['7,631 files show the wrong episode in series that wait under Episode Matching.', ''],
@@ -202,7 +202,7 @@ final class MatchesOverviewModelTest extends TestCase
         self::assertSame([MatchesNote::TmdbOff], $model->step(MatchesArea::Titles)->notes);
         self::assertSame([MatchesNote::EpisodesNeedTmdb], $model->step(MatchesArea::Episodes)->notes);
         self::assertSame([], $model->step(MatchesArea::Episodes)->counts);
-        self::assertSame('Episode Matching shows how your series fit once TMDB is on.', $model->step(MatchesArea::Episodes)->progressText);
+        self::assertSame('Episode Matching shows which TMDB order has the files of your series at the same episode number once TMDB is on.', $model->step(MatchesArea::Episodes)->progressText);
         self::assertSame([['8,231 files show the wrong episode.', 'worry']], self::lines($model->step(MatchesArea::Servers)));
     }
 
