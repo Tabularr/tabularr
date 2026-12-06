@@ -160,7 +160,8 @@ use App\Web\Templating\AssetVersionStamp;
  *     Source and field labels for filter chips before a builder opens.
  *
  * @param array{
- *     libraries?:            array<int, array{id: int, name: string, root_paths: string[]}>,
+ *     libraries?:            array<int, array{id: int, name: string, root_paths: string[], folders: list<array{id: int, path: string}>}>,
+ *     library_folders?:      array<int, array{id: int, name: string, library_id: int, group: string}>,
  *     title_tags?:           array<int, array{id: string, name: string, color: string, icon: string}>,
  *     mediamanager_tags?:         array<int, array{name: string}>,
  *     mediamanager_custom_formats?: array<int, array{name: string}>

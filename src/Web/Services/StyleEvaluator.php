@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\RowReference;
 use App\Core\Utils\LanguageFlags;
 use App\Library\Exclusions\ExtensionListParser;
 use App\MediaTable\Fields\FilterValueParser;
@@ -110,6 +111,8 @@ final class StyleEvaluator
      *        `@group` value on an extension column expands through.
      * @param (\Closure(): array<int, string>)|null $libraryNames The library names by id, read only
      *        when a style is on the Library column.
+     * @param (\Closure(): array<int, string>)|null $libraryFolderPaths The library folders' paths by
+     *        id, read only when a style is on the Library Folder column.
      */
     public function __construct(
         array $activePresets,
@@ -118,6 +121,7 @@ final class StyleEvaluator
         private readonly array $extensionGroups = [],
         private readonly LanguageFlags $languageFlags = new LanguageFlags(),
         private readonly ?\Closure $libraryNames = null,
+        private readonly ?\Closure $libraryFolderPaths = null,
     ) {
         $this->buildIndex($activePresets);
     }
@@ -588,7 +592,8 @@ final class StyleEvaluator
 
     /**
      * The values with each library id as the library's name, which is what the Library column's
-     * cell holds.
+     * cell holds, and each library folder id as the folder's path, which the Library Folder
+     * column's cell holds.
      *
      * @param array{source: string, field: string} $column
      * @param list<string> $values
@@ -596,10 +601,15 @@ final class StyleEvaluator
      */
     private function namedLibraries(array $column, array $values): array
     {
-        if ($this->libraryNames === null || !LibraryRuleReferences::isLibraryField($column['source'], $column['field'])) {
+        $names = match (LibraryRuleReferences::referenceOf($column['source'], $column['field'])) {
+            RowReference::Library       => $this->libraryNames,
+            RowReference::LibraryFolder => $this->libraryFolderPaths,
+            default                     => null,
+        };
+        if ($names === null) {
             return $values;
         }
-        $names = ($this->libraryNames)();
+        $names = $names();
 
         return array_map(static function (string $value) use ($names): string {
             $id = LibraryRuleReferences::id($value);

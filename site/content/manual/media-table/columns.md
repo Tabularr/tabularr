@@ -117,7 +117,7 @@ The *Name* field at the top of the builder names the preset, and the *Descriptio
 
 | Source | Holds |
 |---|---|
-| *File* | The file's name, path, type, size, and dates, and the folder that holds it: *Folder Name*, *Folder Path*, and *Root Folder*, the first folder of the path with its drive or network share, such as `C:/Movies`, and empty for a file in the top folder |
+| *File* | The file's name, path, type, size, and dates, and the folder that holds it: *Folder Name*, *Folder Path*, and *Root Folder*, the first folder of the path with its drive or network share, such as `C:/Movies`, and empty for a file in the top folder. *Library* names the file's library, and *Library Folder* the one of the library's folders, as {page:Settings.Libraries} lists them, that holds the file |
 | *Title*, *Season / Disc*, and *Episode / Track* | What the library knows about the title the file belongs to, one value per field, taken from the first source that has one in the order of [Metadata Priority](../settings/metadata.md#metadata-priority). [The title's own fields](#the-titles-own-fields) describes the ones that need more than a name |
 | *Container*, *Video*, *Audio*, and *Subtitle* | What is in the file's tracks, read when the file was scanned. *Container* holds the facts of the file as a whole, which MediaInfo calls its general track |
 | *Extra* | Facts from other places, such as the release details in the file's name |

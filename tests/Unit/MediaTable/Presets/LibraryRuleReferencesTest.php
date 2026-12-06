@@ -29,9 +29,71 @@ final class LibraryRuleReferencesTest extends TestCase
         }
 
         // A title tag's value is its stable key, which every installation that has the tag shares.
-        self::assertSame(['file.library_id' => LibraryRuleReferences::LOOKUP, 'title.title_tags' => 'title_tags'], $lookups);
+        self::assertSame([
+            'file.library_id' => LibraryRuleReferences::LOOKUP,
+            'file.library_folder' => LibraryRuleReferences::FOLDER_LOOKUP,
+            'title.title_tags' => 'title_tags',
+        ], $lookups);
         self::assertTrue(LibraryRuleReferences::isLibraryField('file', 'library_id'));
+        self::assertFalse(LibraryRuleReferences::isLibraryField('file', 'library_folder'));
         self::assertFalse(LibraryRuleReferences::isLibraryField('title', 'title_tags'));
+        self::assertSame(
+            [RowReference::Library, RowReference::LibraryFolder, null],
+            [LibraryRuleReferences::referenceOf('file', 'library_id'), LibraryRuleReferences::referenceOf('file', 'library_folder'), LibraryRuleReferences::referenceOf('title', 'title_tags')],
+        );
+    }
+
+    /**
+     * A Library Folder condition leaves an installation as its folders' paths, in a settings file, a
+     * preset file, and a share to the presets website, and lands on the folders of those paths here,
+     * whatever their ids, as a Library condition lands on its libraries.
+     */
+    public function testALibraryFolderConditionTravelsByItsFoldersPaths(): void
+    {
+        $config = ['rules' => [$this->folderRule(['11', '12'])], 'additional_files' => 'matching'];
+
+        foreach ([true, false] as $byName) {
+            $file = LibraryRuleReferences::exportConfig('filter', $config, $this->foldersThere(), $byName);
+            self::assertSame([['/media/Anime', 'D:/Movies'], 'name'], [$this->part($file, 'rules', 0)['values'], $this->part($file, 'rules', 0)['by']]);
+
+            $read = LibraryRuleReferences::readConfig('filter', $file, $this->foldersHere(), !$byName);
+
+            self::assertNull($read['problem']);
+            self::assertEquals(['40', '41'], $this->part($read['config'], 'rules', 0)['values']);
+            self::assertArrayNotHasKey('by', $this->part($read['config'], 'rules', 0));
+        }
+    }
+
+    /** A folder no library here has fails its preset, and a removed folder travels as one already gone. */
+    public function testALibraryFolderConditionThatNamesAFolderThatIsNotHereIsRefused(): void
+    {
+        $file = LibraryRuleReferences::exportConfig('filter', ['rules' => [$this->folderRule(['11', '13'])]], $this->foldersThere(), true);
+        self::assertSame(
+            'Rule 1 names the library folder “/media/Kids”, which is not here.',
+            LibraryRuleReferences::readConfig('filter', $file, $this->foldersHere())['problem'],
+        );
+
+        $gone = LibraryRuleReferences::exportConfig('filter', ['rules' => [$this->folderRule(['77'])]], $this->foldersThere(), true);
+        self::assertSame(
+            'Rule 1 names a library folder that was already gone where the file was written.',
+            LibraryRuleReferences::readConfig('filter', $gone, $this->foldersHere())['problem'],
+        );
+        self::assertSame(
+            'Rule 1 names a library folder by a number that means something only on the installation that wrote the file.',
+            LibraryRuleReferences::readConfig('filter', ['rules' => [$this->folderRule(['11'])]], $this->foldersHere())['problem'],
+        );
+    }
+
+    /** The presets website has no folders, so it keeps the paths, as it keeps the names of libraries. */
+    public function testTheWebsiteKeepsAFoldersPath(): void
+    {
+        $site = new PresetFileReader(new PresetShapes(), null);
+        $json = (string) json_encode(PresetFile::of('filter', 'Mine', ['rules' => [$this->folderRule(['/media/Anime']) + ['by' => 'name']], 'additional_files' => 'matching'], '0.1.0'));
+
+        $read = $site->read($json);
+
+        self::assertTrue($read->isSuccess(), $read->getMessage());
+        self::assertSame([['/media/Anime'], 'name'], [$this->part($read->getValue()->config, 'rules', 0)['values'], $this->part($read->getValue()->config, 'rules', 0)['by']]);
     }
 
     public function testAFilterLandsOnTheSameLibraryUnderAnotherId(): void
@@ -224,6 +286,33 @@ final class LibraryRuleReferencesTest extends TestCase
     private function style(string $id, array $columns, array $values, array $when = []): array
     {
         return ['id' => $id, 'enabled' => true, 'columns' => $columns, 'operator' => 'eq', 'values' => $values, 'when' => $when, 'decoration' => ['borderColor' => 'style-red']];
+    }
+
+    /**
+     * @param list<string> $values
+     * @return array<string, mixed>
+     */
+    private function folderRule(array $values): array
+    {
+        return ['field' => 'library_folder'] + $this->rule($values);
+    }
+
+    private function foldersThere(): ReferenceIndex
+    {
+        return ReferenceDirectories::index([RowReference::LibraryFolder->value => [
+            ['id' => 11, 'key' => '', 'name' => '/media/Anime'],
+            ['id' => 12, 'key' => '', 'name' => 'D:/Movies'],
+            ['id' => 13, 'key' => '', 'name' => '/media/Kids'],
+        ]]);
+    }
+
+    /** The same folders under other ids, one of them spelled in other capitals, and no Kids folder. */
+    private function foldersHere(): ReferenceIndex
+    {
+        return ReferenceDirectories::index([RowReference::LibraryFolder->value => [
+            ['id' => 40, 'key' => '', 'name' => '/media/Anime'],
+            ['id' => 41, 'key' => '', 'name' => 'd:/movies'],
+        ]]);
     }
 
     private function there(): ReferenceIndex

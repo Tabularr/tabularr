@@ -27,6 +27,7 @@ final class StyleEvaluatorFactory
             $this->mediaServerGroupVisibility,
             extensionGroups: $this->extensionGroupService->getMergedGroups(),
             libraryNames: $this->libraryRepository->loadNameMap(...),
+            libraryFolderPaths: $this->libraryRepository->loadFolderPathMap(...),
         );
     }
 }

@@ -12,13 +12,14 @@ use App\Library\References\ReferenceMatch;
 use App\MediaTable\Fields\MediaTableMetadata;
 
 /**
- * Turns the library ids of filter rules, styles, and tag rules into names for a file, and back
- * where a file is read.
+ * Turns the library ids and the library folder ids of filter rules, styles, and tag rules into names
+ * for a file, and back where a file is read.
  *
- * A stored rule on a field whose values come from the libraries holds row ids. In a file its values
- * are names and {@see BY} says so. A settings file adds {@see KEYS}, which decide there. A value
- * without `by` is a row id of another installation and is never used. A rule that names a library
- * this installation does not have fails whole, because without the name it matches other files.
+ * A stored rule on a field whose values come from the libraries or their folders holds row ids. In a
+ * file its values are names, a library's name or a folder's path, and {@see BY} says so. A settings
+ * file adds {@see KEYS}, which decide there. A value without `by` is a row id of another installation
+ * and is never used. A rule that names a library or a folder this installation does not have fails
+ * whole, because without the name it matches other files.
  *
  * @phpstan-type ReadConfig array{config: array<int|string, mixed>, notes: list<PresetNote>, problem: string|null}
  */
@@ -34,7 +35,10 @@ final class LibraryRuleReferences
     /** The `lookup_type` of the fields whose values are library ids. */
     public const string LOOKUP = 'libraries';
 
-    /** @var array<string, true>|null the fields, by `source.field` */
+    /** The `lookup_type` of the fields whose values are library folder ids, `library_paths` rows. */
+    public const string FOLDER_LOOKUP = 'library_folders';
+
+    /** @var array<string, RowReference>|null what each field's values are ids of, by `source.field` */
     private static ?array $fields = null;
 
     private function __construct() {}
@@ -42,12 +46,27 @@ final class LibraryRuleReferences
     /** Whether a field's stored values are library ids. */
     public static function isLibraryField(string $source, string $field): bool
     {
-        self::$fields ??= array_map(
-            static fn(): true => true,
-            array_filter(MediaTableMetadata::filterFields(), static fn(array $meta): bool => ($meta['lookup_type'] ?? '') === self::LOOKUP),
-        );
+        return self::referenceOf($source, $field) === RowReference::Library;
+    }
 
-        return isset(self::$fields[$source . '.' . $field]);
+    /** What a field's stored values are ids of, a library or a library folder, or null for any other field. */
+    public static function referenceOf(string $source, string $field): ?RowReference
+    {
+        if (self::$fields === null) {
+            self::$fields = [];
+            foreach (MediaTableMetadata::filterFields() as $key => $meta) {
+                $kind = match ($meta['lookup_type'] ?? '') {
+                    self::LOOKUP        => RowReference::Library,
+                    self::FOLDER_LOOKUP => RowReference::LibraryFolder,
+                    default             => null,
+                };
+                if ($kind !== null) {
+                    self::$fields[$key] = $kind;
+                }
+            }
+        }
+
+        return self::$fields[$source . '.' . $field] ?? null;
     }
 
     /**
@@ -101,7 +120,11 @@ final class LibraryRuleReferences
     public static function exportRules(array $rules, ReferenceIndex $index, bool $byName): array
     {
         return array_map(
-            static fn(mixed $rule): mixed => is_array($rule) && self::isLibraryRule($rule) ? self::named($rule, $index, $byName) : $rule,
+            static function (mixed $rule) use ($index, $byName): mixed {
+                $kind = is_array($rule) ? self::ruleReference($rule) : null;
+
+                return $kind === null ? $rule : self::named($rule, $kind, $index, $byName);
+            },
             $rules,
         );
     }
@@ -163,10 +186,11 @@ final class LibraryRuleReferences
         $ordinal = 0;
         foreach ($rules as $position => $rule) {
             $ordinal++;
-            if (!is_array($rule) || !self::isLibraryRule($rule)) {
+            $kind = is_array($rule) ? self::ruleReference($rule) : null;
+            if ($kind === null) {
                 continue;
             }
-            ['part' => $rules[$position], 'problem' => $problem] = self::read($rule, $index, $keyed);
+            ['part' => $rules[$position], 'problem' => $problem] = self::read($rule, $kind, $index, $keyed);
             if ($problem !== null) {
                 return ['rules' => $rules, 'problem' => 'Rule ' . $ordinal . $problem];
             }
@@ -185,16 +209,21 @@ final class LibraryRuleReferences
      */
     public static function carry(array $checked, array $part): array
     {
-        $holdsNames = self::holdsNames($part) && (self::isLibraryRule($part) || self::columns($part)[0] !== []);
+        $holdsNames = self::holdsNames($part) && (self::ruleReference($part) !== null || self::columns($part)[0] !== []);
 
         return $holdsNames ? $checked + [self::BY => self::BY_NAME] : $checked;
     }
 
-    /** @param array<array-key, mixed> $rule */
-    private static function isLibraryRule(array $rule): bool
+    /**
+     * What a rule's values are ids of, or null for a rule on any other field and a comparison of two fields.
+     *
+     * @param array<array-key, mixed> $rule
+     */
+    private static function ruleReference(array $rule): ?RowReference
     {
-        return !array_key_exists('compare_to', $rule)
-            && self::isLibraryField(Cast::toString($rule['source'] ?? ''), Cast::toString($rule['field'] ?? ''));
+        return array_key_exists('compare_to', $rule)
+            ? null
+            : self::referenceOf(Cast::toString($rule['source'] ?? ''), Cast::toString($rule['field'] ?? ''));
     }
 
     /**
@@ -209,11 +238,11 @@ final class LibraryRuleReferences
         if (is_array($style['when'] ?? null)) {
             $style['when'] = self::exportRules($style['when'], $index, $byName);
         }
-        [$library, $other] = self::columns($style);
-        if ($library === [] || ($style['values'] ?? []) === []) {
+        [$library, $other, $kind] = self::columns($style);
+        if ($library === [] || $kind === null || ($style['values'] ?? []) === []) {
             return [$style];
         }
-        $named = self::named($style, $index, $byName);
+        $named = self::named($style, $kind, $index, $byName);
         if ($other === []) {
             return [$named];
         }
@@ -234,59 +263,64 @@ final class LibraryRuleReferences
                 return ['style' => $style, 'problem' => ', Only When: ' . $problem];
             }
         }
-        if (self::columns($style)[0] === []) {
+        [$library, , $kind] = self::columns($style);
+        if ($library === [] || $kind === null) {
             return ['style' => $style, 'problem' => null];
         }
-        ['part' => $read, 'problem' => $problem] = self::read($style, $index, $keyed);
+        ['part' => $read, 'problem' => $problem] = self::read($style, $kind, $index, $keyed);
 
         return ['style' => $read, 'problem' => $problem];
     }
 
     /**
-     * A style's columns that show the library, and its other columns.
+     * A style's columns that show ids of one kind, the library or the library folder, its other
+     * columns, and that kind. The kind of the first such column decides, because one list of values
+     * names one kind.
      *
      * @param array<array-key, mixed> $style
-     * @return array{0: list<mixed>, 1: list<mixed>}
+     * @return array{0: list<mixed>, 1: list<mixed>, 2: RowReference|null}
      */
     private static function columns(array $style): array
     {
         $library = [];
         $other = [];
+        $kind = null;
         foreach (is_array($style['columns'] ?? null) ? $style['columns'] : [] as $column) {
-            $isLibrary = is_array($column) && self::isLibraryField(Cast::toString($column['source'] ?? ''), Cast::toString($column['field'] ?? ''));
-            if ($isLibrary) {
+            $columnKind = is_array($column) ? self::referenceOf(Cast::toString($column['source'] ?? ''), Cast::toString($column['field'] ?? '')) : null;
+            $kind ??= $columnKind;
+            if ($columnKind !== null && $columnKind === $kind) {
                 $library[] = $column;
             } else {
                 $other[] = $column;
             }
         }
 
-        return [$library, $other];
+        return [$library, $other, $kind];
     }
 
     /**
-     * A stored rule or style with the names of its libraries. {@see id()} tells an id from a name
-     * a person typed.
+     * A stored rule or style with the names of its libraries, or the paths of its library folders.
+     * {@see id()} tells an id from a name a person typed.
      *
      * @param array<array-key, mixed> $part
      * @return array<array-key, mixed>
      */
-    private static function named(array $part, ReferenceIndex $index, bool $byName): array
+    private static function named(array $part, RowReference $kind, ReferenceIndex $index, bool $byName): array
     {
         $values = self::values($part);
         if ($values === []) {
             return $part;
         }
         $isNames = self::holdsNames($part);
-        $references = array_map(static function (string $value) use ($index, $isNames): PortableReference {
+        $references = array_map(static function (string $value) use ($index, $isNames, $kind): PortableReference {
             $value = trim($value);
             $id = $isNames ? null : self::id($value);
             if ($id !== null) {
-                return $index->describe(RowReference::Library, $id);
+                return $index->describe($kind, $id);
             }
-            $match = $index->find(new PortableReference(RowReference::Library, '', $value));
+            $match = $index->find(new PortableReference($kind, '', $value));
 
-            return $match->isFound() ? $index->describe(RowReference::Library, $match->id) : new PortableReference(RowReference::Library, '', $value);
+            return $match->isFound() ? $index->describe($kind, $match->id) : new PortableReference($kind, '', $value);
         }, $values);
         $part['values'] = array_map(static fn(PortableReference $reference): string => $reference->name, $references);
         $part[self::BY] = self::BY_NAME;
@@ -304,32 +338,32 @@ final class LibraryRuleReferences
      * @param array<array-key, mixed> $part
      * @return array{part: array<array-key, mixed>, problem: string|null}
      */
-    private static function read(array $part, ?ReferenceIndex $index, bool $keyed): array
+    private static function read(array $part, RowReference $kind, ?ReferenceIndex $index, bool $keyed): array
     {
         $values = self::values($part);
         if ($values === []) {
             return ['part' => $part, 'problem' => null];
         }
         if (!self::holdsNames($part)) {
-            return ['part' => $part, 'problem' => ' names a library by a number that means something only on the installation that wrote the file.'];
+            return ['part' => $part, 'problem' => ' names a ' . $kind->noun() . ' by a number that means something only on the installation that wrote the file.'];
         }
         $keys = [];
         if ($keyed) {
             $keys = array_map(Cast::toString(...), Cast::toList($part[self::KEYS] ?? []));
             unset($part[self::KEYS]);
             if (count($keys) !== count($values)) {
-                return ['part' => $part, 'problem' => ' names its libraries in a way that cannot be read.'];
+                return ['part' => $part, 'problem' => ' names its ' . ($kind === RowReference::Library ? 'libraries' : $kind->noun() . 's') . ' in a way that cannot be read.'];
             }
         }
         if ($index === null) {
             $gone = in_array('', array_map(trim(...), $values), true);
 
-            return ['part' => $part, 'problem' => $gone ? ' names ' . (new PortableReference(RowReference::Library, '', ''))->label() . '.' : null];
+            return ['part' => $part, 'problem' => $gone ? ' names ' . (new PortableReference($kind, '', ''))->label() . '.' : null];
         }
         $ids = [];
         $problems = [];
         foreach ($values as $position => $name) {
-            $match = $index->find(PortableReference::fromFile(RowReference::Library, ['key' => $keys[$position] ?? '', 'name' => $name]));
+            $match = $index->find(PortableReference::fromFile($kind, ['key' => $keys[$position] ?? '', 'name' => $name]));
             if ($match->isFound()) {
                 $ids[] = (string) $match->id;
             } else {
