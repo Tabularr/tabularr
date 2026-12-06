@@ -449,23 +449,27 @@ export async function expectStickyTopbar(page) {
 }
 
 /**
- * Swap a server-rendered `/partials/...` fragment into the ctx-dialog anchor, the way the
- * context menus do. An HTMX afterSwap event included, because that is what wires the
- * dialog's JavaScript up.
+ * Loads a server-rendered `/partials/...` fragment into the ctx-dialog anchor through HTMX, with
+ * the target and swap the context menus use, so the dialog's JavaScript sees the swap and the
+ * settle it sees in the app. Edit Tracks draws its files on the settle, so a fragment put in by
+ * hand opened it with no files.
  *
- * Driving the fetch directly rather than clicking through a context menu keeps the snapshot
+ * Driving the request directly rather than clicking through a context menu keeps the snapshot
  * about the dialog: a menu path would photograph whatever the menu did to the page behind it
  * as well, and would break every time the menu's wording moved.
  */
 export async function openCtxDialog(page, url) {
     await page.evaluate(async (partialUrl) => {
-        const response = await fetch(partialUrl, {credentials: "same-origin"});
-        if (!response.ok) {
-            throw new Error(`Dialog fixture ${partialUrl} failed with HTTP ${response.status}`);
+        let status = 0;
+        const onAnswer = (event) => {
+            status = event.detail?.xhr?.status ?? 0;
+        };
+        document.addEventListener("htmx:afterRequest", onAnswer, {once: true});
+        await window.htmx.ajax("GET", partialUrl, {target: "#ctx-dialog-anchor", swap: "innerHTML"});
+        document.removeEventListener("htmx:afterRequest", onAnswer);
+        if (status < 200 || status >= 300) {
+            throw new Error(`Dialog fixture ${partialUrl} failed with HTTP ${status}`);
         }
-        const anchor = document.getElementById("ctx-dialog-anchor");
-        anchor.innerHTML = await response.text();
-        document.dispatchEvent(new CustomEvent("htmx:afterSwap", {detail: {target: anchor, elt: anchor}}));
     }, url);
 }
 
