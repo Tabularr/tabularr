@@ -67,6 +67,7 @@ final class PhpChildConsoleContractTest extends TestCase
      * is named by the constant that holds it.
      */
     private const array NO_APP_BOOT = [
+        'src/Backup/BackupCopy.php' => 'bin/backup-copy.php',
         'src/Core/Files/DiskQuestions.php' => 'bin/disk-answer.php',
         'src/Library/Cleanup/TrashSurvey.php' => 'bin/trash-survey.php',
         'src/Core/Files/PathAnswerProbeFactory.php' => 'PathAnswerChild::WINDOWS_SCRIPT',
