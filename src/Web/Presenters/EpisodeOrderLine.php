@@ -147,7 +147,12 @@ final readonly class EpisodeOrderLine
         return $this->score === null ? 0 : $this->score->same + $this->score->other + $this->score->review + $this->score->missing;
     }
 
-    /** How many of the files fit, in one sentence. A review at its own number is not said to fit. */
+    /**
+     * How many of the files the order has at the same episode number, in one sentence. A file to
+     * review at its own number is at the same episode number, as the counts Metadata Matches stores
+     * count it, so a card and Compare Episodes give one count, and the sentence ends with how many
+     * of those are still to review, so it never stands over a row that says Needs Review unsaid.
+     */
     public function sentence(): string
     {
         if ($this->score === null) {
@@ -157,10 +162,12 @@ final readonly class EpisodeOrderLine
         if ($total === 0) {
             return 'Only specials on disk';
         }
+        $same = $this->score->same;
+        $line = $same === $total
+            ? ($total === 1 ? 'The one episode is at the same episode number' : 'All ' . CountFormatter::format($total) . ' at the same episode number')
+            : CountFormatter::format($same) . ' of ' . CountFormatter::format($total) . ' at the same episode number';
 
-        return $this->score->fitting() === $total
-            ? ($total === 1 ? 'The episode fits' : 'All ' . CountFormatter::withNoun($total, 'episode fits', 'episodes fit'))
-            : CountFormatter::format($this->score->fitting()) . ' of ' . CountFormatter::withNoun($total, 'episode fits', 'episodes fit');
+        return $this->score->reviewAtNumber > 0 ? $line . ', ' . CountFormatter::format($this->score->reviewAtNumber) . ' to review' : $line;
     }
 
     /**

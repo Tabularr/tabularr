@@ -60,10 +60,11 @@ function waiting() {
     return `<tr><td><input type="checkbox" data-set-order-check></td><td><span data-set-order-waiting="Reading…">Not read from Plex yet.</span></td></tr>`;
 }
 
-function several(ids, {mode = "set", wish = "best", writes = true, pageSize = 0, batch = 5, summaries = {}} = {}) {
-    document.body.innerHTML = `<div id="task-log-modal-anchor"><div id="set-episode-order-modal"><div data-set-order="${mode}" data-set-order-connection="plex-1" data-set-order-group="" data-set-order-titles="${ids.join(",")}" data-set-order-page-size="${pageSize || ids.length}" data-set-order-read-batch="${batch}" data-set-order-allowed>
+function several(ids, {mode = "set", wish = "best", writes = true, pageSize = 0, batch = 5, summaries = {}, pick = ""} = {}) {
+    document.body.innerHTML = `<div id="task-log-modal-anchor"><div id="set-episode-order-modal"><div data-set-order="${mode}"${pick === "" ? "" : ` data-set-order-pick="${pick}"`} data-set-order-connection="plex-1" data-set-order-group="" data-set-order-titles="${ids.join(",")}" data-set-order-page-size="${pageSize || ids.length}" data-set-order-read-batch="${batch}" data-set-order-allowed>
         <div class="modal-body">
         <select data-set-order-all><option value="best">Best</option><option value="library">Library</option></select>
+        <input type="checkbox" role="switch" data-set-order-pick-several>
         <button data-action="set-episode-order.filter" data-set-order-filter="" aria-pressed="true" class="segmented-control__item"><span class="segmented-control__count">0</span></button>
         <button data-action="set-episode-order.filter" data-set-order-filter="not-right" aria-pressed="false" class="segmented-control__item"><span class="segmented-control__count">0</span></button>
         <button data-action="set-episode-order.filter" data-set-order-filter="blocked" aria-pressed="false" class="segmented-control__item"><span class="segmented-control__count">0</span></button>
@@ -96,6 +97,13 @@ function one(id, {wish = "best"} = {}) {
 }
 
 const commit = () => document.querySelector("[data-set-order-commit]");
+/** A button that opens the dialog for series in an order. @param {string} titles @param {string} wish */
+const opener = (titles, wish) => {
+    const button = document.createElement("button");
+    button.dataset.setOrderTitles = titles;
+    button.dataset.setOrderWish = wish;
+    return button;
+};
 const master = () => document.querySelector("[data-set-order-check-all]");
 /** Presses the box in the header, which checks every series the filter shows or unchecks them. */
 const checkAll = (checked = true) => {
@@ -217,6 +225,62 @@ describe("set-episode-order", () => {
         await flush();
         expect(posted.at(-1)).toEqual({url: "/ui/set-episode-order", json: {connection: "plex-1", series: ["1=order:tvdbDvd", "2=order:kept", "3=best"], save_first: true, put_back: true, preserve: ["1", "2", "3"], dry_run: false}});
         expect(toast.info).toHaveBeenCalledWith("Set Episode Order in Plex is queued.");
+    });
+
+    it("keeps the card's Set in Plex pressed and busy while its run goes on, through a redraw of the card, and says where the series is listed once it ends", async () => {
+        const card = () => `<div id="review-matches"><div id="review-matches-params" hidden data-refill-url="/partials/metadata-matches/refresh?view=orders&amp;group=switch"></div><article data-match-title="1">`
+            + `<button type="button" class="btn btn--sm" data-action="set-episode-order.open-dialog" data-set-order-titles="1" data-set-order-wish="">Set in Plex…</button>`
+            + `<button type="button" class="btn btn--sm" data-action="set-episode-order.open-dialog" data-set-order-titles="1" data-set-order-wish="best">Set in Plex…</button></article></div>`;
+        const buttons = () => [...document.querySelectorAll("#review-matches .btn")].map((button) => [button.disabled, button.getAttribute("aria-busy"), button.getAttribute("aria-pressed"), button.querySelector(".spinner") !== null]);
+        actions["set-episode-order.open-dialog"](opener("1", ""));
+        const root = several([1]);
+        document.body.insertAdjacentHTML("beforeend", card());
+        answers = {1: row("order:tvdbDvd")};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        checkAll();
+        actions["set-episode-order.start"](commit());
+        await settle();
+
+        expect(buttons()).toEqual([[true, "true", "true", true], [true, "true", "false", true]]);
+        document.getElementById("review-matches").outerHTML = card();
+        document.body.dispatchEvent(new CustomEvent("htmx:afterSettle", {bubbles: true}));
+        expect(buttons()).toEqual([[true, "true", "true", true], [true, "true", "false", true]]);
+
+        requestJson.mockImplementation((url) => Promise.resolve(url.startsWith("/ui/episode-orders/listed")
+            ? {ok: true, data: {data: {sentence: "It is listed under Shows Right and Set in Plex now."}}}
+            : {ok: true, data: {data: {}}}));
+        const redraws = vi.fn();
+        document.body.addEventListener("review-matches-refill", redraws);
+        followJob.mock.calls[0][1]({status: "completed", message: "The order of 1 series is set."});
+        await settle();
+
+        expect(buttons()).toEqual([[false, null, null, false], [false, null, null, false]]);
+        expect(requestJson).toHaveBeenCalledWith("/ui/episode-orders/listed?titles=1", {method: "GET"});
+        expect(toast.success).toHaveBeenCalledWith("The order of 1 series is set. It is listed under Shows Right and Set in Plex now.");
+        expect(redraws).toHaveBeenCalledTimes(1);
+    });
+
+    it("makes the card's Set in Plex ready again when its run fails or is canceled", async () => {
+        for (const [status, said] of [["failed", toast.error], ["canceled", toast.info]]) {
+            actions["set-episode-order.open-dialog"](opener("1", ""));
+            const root = several([1]);
+            document.body.insertAdjacentHTML("beforeend", `<button type="button" class="btn" data-action="set-episode-order.open-dialog" data-set-order-titles="1" data-set-order-wish="">Set in Plex…</button>`);
+            answers = {1: row("order:tvdbDvd")};
+            actions["set-episode-order.opened"](root);
+            await settle();
+            checkAll();
+            actions["set-episode-order.start"](commit());
+            await settle();
+            const button = document.querySelector("body > .btn");
+            expect(button.disabled).toBe(true);
+
+            followJob.mock.calls.at(-1)[1]({status, message: ""});
+            await settle();
+
+            expect([button.disabled, button.hasAttribute("aria-pressed"), status]).toEqual([false, false, status]);
+            expect(said).toHaveBeenCalled();
+        }
     });
 
     it("reads only the shown page, and reads another page when a person moves to it", async () => {
@@ -676,6 +740,48 @@ describe("set-episode-order", () => {
         expect(window.htmx.ajax).toHaveBeenCalledWith("POST", "/partials/set-episode-order", expect.objectContaining({values: {mode: "pin", titles: "4,5", group: "", wish: "", connection: ""}}));
     });
 
+    /**
+     * OWNER-COMPARE-THEN-SET: Compare Episodes opens the dialog on one order with the files that
+     * change shown once the series is read, the sentence that says why it opened, and a Back that
+     * returns to Compare Episodes on the same order.
+     */
+    it("opens from Compare Episodes with the changes shown, the reason, and a way back", async () => {
+        const {openEpisodeOrder} = await import("../../web/assets/js/app/set-episode-order.js");
+        void openEpisodeOrder({titles: [9], wish: "order:a", connection: "plex-1", filter: "change", note: "Setting A can move watch marks.", back: "/partials/title/9/episode-compare?service=tmdb&order=aired"});
+        const root = one(9, {wish: "order:a"});
+        root.insertAdjacentHTML("afterbegin", `<div class="callout" data-set-order-why hidden><svg></svg><span></span></div>`);
+        root.querySelector(".modal-footer").insertAdjacentHTML("afterbegin", `<button data-action="set-episode-order.to-compare" data-set-order-to-compare hidden>Back</button>`);
+        answers = {9: `<div data-set-order-read data-set-order-order="order:a"><button class="segmented-control__item" data-action="set-episode-order.episodes" data-set-order-filter="" aria-pressed="true"></button><button class="segmented-control__item" data-action="set-episode-order.episodes" data-set-order-filter="change" aria-pressed="false"></button><table><tr data-set-order-change="1"></tr><tr data-set-order-change="0"></tr></table></div>`};
+
+        actions["set-episode-order.opened"](root);
+        await settle();
+
+        const why = root.querySelector("[data-set-order-why]");
+        expect([why.hidden, why.lastElementChild.textContent]).toEqual([false, "Setting A can move watch marks."]);
+        expect(root.querySelector("[data-set-order-filter='change']").getAttribute("aria-pressed")).toBe("true");
+        expect([...root.querySelectorAll("tr[data-set-order-change]")].map((row) => row.hidden)).toEqual([false, true]);
+        const back = root.querySelector("[data-set-order-to-compare]");
+        expect(back.hidden).toBe(false);
+
+        actions["set-episode-order.to-compare"](back);
+        expect(window.htmx.ajax).toHaveBeenLastCalledWith("GET", "/partials/title/9/episode-compare?service=tmdb&order=aired", {target: "#task-log-modal-anchor", swap: "innerHTML"});
+    });
+
+    it("opens with no filter, reason, or Back when nothing else opened it", async () => {
+        const {openEpisodeOrder} = await import("../../web/assets/js/app/set-episode-order.js");
+        void openEpisodeOrder({titles: [9], wish: "order:a"});
+        const root = one(9, {wish: "order:a"});
+        root.insertAdjacentHTML("afterbegin", `<div class="callout" data-set-order-why hidden><svg></svg><span></span></div>`);
+        root.querySelector(".modal-footer").insertAdjacentHTML("afterbegin", `<button data-set-order-to-compare hidden>Back</button>`);
+
+        actions["set-episode-order.opened"](root);
+        await settle();
+
+        expect(root.querySelector("[data-set-order-why]").hidden).toBe(true);
+        expect(root.querySelector("[data-set-order-to-compare]").hidden).toBe(true);
+        expect(root.dataset.setOrderShowFirst).toBeUndefined();
+    });
+
     /** Reads every series that can be read, though one request fails, and says what it could not read when it is done. */
     it("reads on past a request that got no answer and says so when it is done", async () => {
         const root = several([1, 2, 3, 4], {batch: 2});
@@ -803,6 +909,75 @@ describe("set-episode-order", () => {
             actions["set-episode-order.start"](commit());
             await flush();
             expect(posted.at(-1).json.series).toEqual(["1=order:z"]);
+        });
+        describe("one series at a time", () => {
+            const pickSeveral = (on) => {
+                const box = /** @type {HTMLInputElement} */ (document.querySelector("[data-set-order-pick-several]"));
+                box.checked = on;
+                actions["set-episode-order.pick-several"](box);
+            };
+
+            it("shows Review only on a series' page, and reviews and sets that series alone", async () => {
+                const root = several([1, 2, 3], {pick: "one"});
+                answers = {1: row("order:a", {name: "One"}), 2: row("order:b", {name: "Two"}), 3: row("order:c", {name: "Three"})};
+                views = {2: true};
+                actions["set-episode-order.opened"](root);
+                await settle();
+                expect(review().hidden).toBe(true);
+                actions["set-episode-order.open-series"](arrow(2));
+                await settle();
+                expect([review().hidden, review().disabled, review().textContent]).toEqual([false, false, "Review"]);
+                actions["set-episode-order.review"](review());
+                await settle();
+                expect(confirmed()).toEqual([["Two", "order:b", "TV Shows", "No watch marks move"]]);
+                expect(commit().textContent).toBe("Set Order");
+                actions["set-episode-order.start"](commit());
+                await flush();
+                expect(posted.at(-1).json.series).toEqual(["2=order:b"]);
+            });
+
+            it("goes back from the review to the series' page, and from the page to the list", async () => {
+                const root = several([1, 2], {pick: "one"});
+                answers = {1: row("order:a", {name: "One"}), 2: row("order:b", {name: "Two"})};
+                views = {1: true, 2: true};
+                actions["set-episode-order.opened"](root);
+                await settle();
+                actions["set-episode-order.open-series"](arrow(2));
+                await settle();
+                actions["set-episode-order.review"](review());
+                await settle();
+                actions["set-episode-order.back"](document.querySelector(".modal-footer [data-action='set-episode-order.back']"));
+                await settle();
+                expect([root.dataset.setOrderStep, document.querySelector("[data-set-order-crumb]")?.textContent]).toEqual(["detail", "Two"]);
+                actions["set-episode-order.back"](document.querySelector("[data-set-order-detail] [data-action='set-episode-order.back']"));
+                expect([root.dataset.setOrderStep, review().hidden]).toEqual(["choose", true]);
+                expect(review().disabled).toBe(true);
+            });
+
+            it("sends the checked series with Choose Several on, and one series again once it is off", async () => {
+                const root = several([1, 2, 3], {pick: "one"});
+                answers = {1: row("order:a"), 2: row("order:b"), 3: row("order:c")};
+                actions["set-episode-order.opened"](root);
+                await settle();
+                pickSeveral(true);
+                expect([root.dataset.setOrderPick, review().hidden]).toEqual(["several", false]);
+                check(1);
+                check(3);
+                expect(review().textContent).toBe("Review 2 Series");
+                pickSeveral(false);
+                expect([root.dataset.setOrderPick, review().hidden, review().disabled]).toEqual(["one", true, true]);
+            });
+
+            it("opens with Choose Several on when the dialog is drawn again with series checked", async () => {
+                const root = several([1, 2], {pick: "one"});
+                document.querySelector("tbody[data-set-order-series='2']")?.setAttribute("data-set-order-checked", "");
+                answers = {1: row("order:a"), 2: row("order:b")};
+                actions["set-episode-order.opened"](root);
+                await settle();
+                expect(root.dataset.setOrderPick).toBe("several");
+                expect(/** @type {HTMLInputElement} */ (document.querySelector("[data-set-order-pick-several]")).checked).toBe(true);
+                expect(review().textContent).toBe("Review 1 Series");
+            });
         });
     });
 });

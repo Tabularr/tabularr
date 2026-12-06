@@ -77,7 +77,11 @@ final class HotRequestStatementsTest extends TestCase
      * waits a quarter second for that lock and is left out while another process holds it, and a
      * BEGIN IMMEDIATE would wait for the main database's lock too. The fixture's TMDB
      * connection makes the pages that show Title Matching read its matches and its connection, about
-     * ten statements each, which the stored counts answer on every worker.
+     * ten statements each, which the stored counts answer on every worker. The Metadata Matches
+     * pages rose by one for the count of Set in Tabularr, because their list shows that view only
+     * while it holds a series, and the second worker by two more, because it checks the plan of
+     * that count and of the count of Set in Plex the first time it runs each, which the top bar,
+     * reading only what waits, no longer does before them.
      *
      * The Folder view reads the files of each folder its block lists with one statement, prepared
      * once and run again for each folder, so its first block, which lists a hundred folders of one
@@ -92,8 +96,8 @@ final class HotRequestStatementsTest extends TestCase
         'flat view block' => ['steady' => 27, 'secondWorker' => 28],
         'top bar alerts' => ['steady' => 37, 'secondWorker' => 37],
         'top bar health' => ['steady' => 33, 'secondWorker' => 33],
-        'metadata matches' => ['steady' => 71, 'secondWorker' => 71],
-        'metadata matches menu' => ['steady' => 39, 'secondWorker' => 39],
+        'metadata matches' => ['steady' => 72, 'secondWorker' => 74],
+        'metadata matches menu' => ['steady' => 40, 'secondWorker' => 40],
         'title page' => ['steady' => 111, 'secondWorker' => 115],
         'media panel' => ['steady' => 22, 'secondWorker' => 29],
         'search' => ['steady' => 14, 'secondWorker' => 17],

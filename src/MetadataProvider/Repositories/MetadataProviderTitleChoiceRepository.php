@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\MetadataProvider\Repositories;
 
+use App\Config\Model\MediaKind;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Database\TitleSearch;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -19,7 +21,10 @@ use App\Core\Utils\RowCast;
 use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\EpisodeOrderSource;
 use App\MetadataProvider\Models\MetadataProviderEpisodeOrder;
+use App\MetadataProvider\Models\PersonDecision;
+use App\MetadataProvider\Models\PersonOrderChoice;
 use App\MetadataProvider\Models\ResolvedEpisodeOrder;
+use App\MetadataProvider\Support\MetadataProviderWinningRow;
 
 /**
  * `metadataprovider_title_choices`, what a person decided for a title per provider type: the
@@ -63,6 +68,189 @@ class MetadataProviderTitleChoiceRepository
         }
 
         return Result::successWithArray($out, 'Confirmed matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * One page of the title matches a person decided on the providers given, newest first: each
+     * match they confirmed, with the name of its record where a connection fetched it, and each
+     * Not on they chose. Your Matches of Metadata Matches lists them. The decisions are read from
+     * the table itself, which holds one row for each title and provider a person decided anything
+     * for, and each title and its record by their own keys, so no title is read on its own.
+     *
+     * @param list<string> $services
+     * @param list<MediaKind> $kinds
+     * @param TitleSearch|null $search Keeps only the titles whose name, year, or folder holds its text.
+     * @return Result<list<PersonDecision>>
+     */
+    public function decisionsPage(array $services, array $kinds, int $limit, int $offset, ?TitleSearch $search = null): Result
+    {
+        $where = self::decided($services, $kinds, $search);
+        if ($where === null) {
+            return Result::successWithArray([], 'No provider to list.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        /* sql-identifier: connectionIsOn() is literal SQL over a literal column */
+        $rows = $this->runner->fetchAll(
+            'SELECT c.media_title_id, c.service, c.provider_id, c.not_on_provider_at IS NOT NULL AS not_on,
+                    COALESCE(c.not_on_provider_at, c.confirmed_at) AS decided_at,
+                    mt.kind, mt.title, mt.title_path, mt.release_year,
+                    (SELECT f.title FROM metadataprovider_titles f
+                      WHERE f.media_title_id = c.media_title_id AND f.service = c.service AND f.provider_id = c.provider_id AND f.title IS NOT NULL
+                        AND ' . MetadataProviderWinningRow::connectionIsOn('f.connection_id') . '
+                      ORDER BY f.connection_id LIMIT 1) AS record_name
+               FROM metadataprovider_title_choices c
+               JOIN media_titles mt ON mt.id = c.media_title_id
+              WHERE ' . $where->sql . '
+              ORDER BY decided_at DESC, mt.title COLLATE NOCASE, c.media_title_id, c.service
+              LIMIT :limit OFFSET :offset',
+            [...$where->bindings, ':limit' => [$limit, SQLITE3_INTEGER], ':offset' => [$offset, SQLITE3_INTEGER]],
+            'title matches a person decided',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $out = [];
+        foreach ($rows->getValue() as $row) {
+            $notOn = RowCast::int($row['not_on'] ?? null) === 1;
+            $out[] = new PersonDecision(
+                RowCast::int($row['media_title_id'] ?? null),
+                RowCast::string($row['service'] ?? null),
+                RowCast::string($row['kind'] ?? null),
+                RowCast::string($row['title'] ?? null),
+                RowCast::string($row['title_path'] ?? null),
+                RowCast::nullableInt($row['release_year'] ?? null),
+                $notOn ? '' : RowCast::string($row['provider_id'] ?? null),
+                $notOn,
+                RowCast::string($row['decided_at'] ?? null),
+                RowCast::string($row['record_name'] ?? null),
+            );
+        }
+
+        return Result::successWithArray($out, 'Decisions read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * How many decisions {@see decisionsPage()} lists over every page.
+     *
+     * @param list<string> $services
+     * @param list<MediaKind> $kinds
+     * @return Result<int>
+     */
+    public function decisionsCount(array $services, array $kinds, ?TitleSearch $search = null): Result
+    {
+        $where = self::decided($services, $kinds, $search);
+        if ($where === null) {
+            return Result::successWithInt(0, 'No provider to count.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $row = $this->runner->fetchOne(
+            'SELECT COUNT(*) AS n FROM metadataprovider_title_choices c JOIN media_titles mt ON mt.id = c.media_title_id WHERE ' . $where->sql,
+            $where->bindings,
+            'title matches a person decided, counted',
+            LogCategory::forClass(self::class),
+        );
+
+        return $row->isFailure() ? $row : Result::successWithInt(RowCast::int(($row->getValue() ?? [])['n'] ?? null), 'Decisions counted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The condition of a decision a person made on one of the providers, for a title of one of the
+     * kinds, or null where no provider or no kind is asked about.
+     *
+     * @param list<string> $services
+     * @param list<MediaKind> $kinds
+     */
+    private static function decided(array $services, array $kinds, ?TitleSearch $search): ?SqlFragment
+    {
+        $kindNames = array_values(array_filter(array_map(static fn(MediaKind $kind): string => $kind->value, $kinds), static fn(string $kind): bool => $kind === MediaKind::Movie->value || $kind === MediaKind::Series->value));
+        if ($services === [] || $kindNames === []) {
+            return null;
+        }
+        $allocator = new SqlPlaceholderAllocator('decided');
+        $in = SqlFragment::inList('c.service', $services, $allocator);
+        $kindIn = SqlFragment::inList('mt.kind', $kindNames, $allocator);
+        $searched = $search?->condition('mt', $allocator->next());
+
+        return new SqlFragment(
+            $in->sql . " AND ((c.provider_id IS NOT NULL AND c.provider_id <> '' AND c.confirmed_at IS NOT NULL) OR c.not_on_provider_at IS NOT NULL) AND " . $kindIn->sql
+                . ($searched === null ? '' : ' AND ' . $searched->sql),
+            [...$in->bindings, ...$kindIn->bindings, ...($searched->bindings ?? [])],
+        );
+    }
+
+    /**
+     * One page of the series whose episode order a person set in Tabularr on one provider, newest
+     * first, which Set in Tabularr of Episode Matching lists. A search keeps the series whose name,
+     * year, or folder holds its text.
+     *
+     * @return Result<list<PersonOrderChoice>>
+     */
+    public function chosenOrdersPage(string $service, int $limit, int $offset, ?TitleSearch $search = null): Result
+    {
+        $where = self::chosenWhere($service, $search);
+        $rows = $this->runner->fetchAll(
+            'SELECT c.media_title_id, c.service, c.episode_order, c.episode_order_group, c.episode_order_name, c.episode_order_chosen_at,
+                    mt.title, mt.title_path, mt.release_year
+               FROM metadataprovider_title_choices c
+               JOIN media_titles mt ON mt.id = c.media_title_id
+              WHERE ' . $where->sql . '
+              ORDER BY c.episode_order_chosen_at DESC, mt.title COLLATE NOCASE, c.media_title_id
+              LIMIT :limit OFFSET :offset',
+            [...$where->bindings, ':limit' => [$limit, SQLITE3_INTEGER], ':offset' => [$offset, SQLITE3_INTEGER]],
+            'episode orders a person set',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $out = [];
+        foreach ($rows->getValue() as $row) {
+            $order = EpisodeOrder::tryFrom(RowCast::string($row['episode_order'] ?? null));
+            if ($order === null) {
+                continue;
+            }
+            $out[] = new PersonOrderChoice(
+                RowCast::int($row['media_title_id'] ?? null),
+                RowCast::string($row['service'] ?? null),
+                RowCast::string($row['title'] ?? null),
+                RowCast::string($row['title_path'] ?? null),
+                RowCast::nullableInt($row['release_year'] ?? null),
+                $order,
+                RowCast::string($row['episode_order_group'] ?? null),
+                RowCast::string($row['episode_order_name'] ?? null),
+                RowCast::string($row['episode_order_chosen_at'] ?? null),
+            );
+        }
+
+        return Result::successWithArray($out, 'Orders a person set read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * How many series {@see chosenOrdersPage()} lists over every page.
+     *
+     * @return Result<int>
+     */
+    public function chosenOrdersCount(string $service, ?TitleSearch $search = null): Result
+    {
+        $where = self::chosenWhere($service, $search);
+        $row = $this->runner->fetchOne(
+            'SELECT COUNT(*) AS n FROM metadataprovider_title_choices c JOIN media_titles mt ON mt.id = c.media_title_id WHERE ' . $where->sql,
+            $where->bindings,
+            'episode orders a person set, counted',
+            LogCategory::forClass(self::class),
+        );
+
+        return $row->isFailure() ? $row : Result::successWithInt(RowCast::int(($row->getValue() ?? [])['n'] ?? null), 'Orders a person set counted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** The condition of an episode order a person set on one provider, kept to a search where one is given. */
+    private static function chosenWhere(string $service, ?TitleSearch $search): SqlFragment
+    {
+        $searched = $search?->condition('mt', ':chosen_search');
+
+        return new SqlFragment(
+            'c.service = :service AND c.episode_order IS NOT NULL AND c.episode_order_chosen_at IS NOT NULL' . ($searched === null ? '' : ' AND ' . $searched->sql),
+            [':service' => [$service, SQLITE3_TEXT], ...($searched->bindings ?? [])],
+        );
     }
 
     /**

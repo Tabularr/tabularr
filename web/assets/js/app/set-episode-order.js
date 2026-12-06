@@ -22,9 +22,16 @@
  * Preserve Watch History shows once a series the dialog would send can have its watch marks moved,
  * which its read says with `data-set-order-preserve`, or is not read yet, and the sentence that
  * watch history stays shows once none can. The save covers only those series.
+ *
+ * While a run this tab started is queued and runs, each button that opens the dialog for its
+ * series, on a card, in the Metadata panel, or in a menu, is disabled and busy, and the one that
+ * opened it stays pressed, through every redraw of the place it stands in. When the run ends, the
+ * buttons are ready again, a view of Metadata Matches is drawn again so a card leaves a view it no
+ * longer belongs to, and the toast says where the series are listed now.
  */
 
 import {registerActions} from "app/actions";
+import {REFILL_EVENT} from "app/review-matches-refill";
 import {countText, formatCount} from "app/count-formatter";
 import {setInlineStatus} from "app/inline-status";
 import {requestJson} from "app/json-request";
@@ -40,6 +47,14 @@ const TASK_NAMES = new Map([["set", "Set Episode Order in Plex"], ["pin", "Pin t
 
 /** The reading of the open dialog, which a later one, another page, or a close ends. */
 let reading = 0;
+
+/**
+ * What the next dialog opened shows first: the filter of one series' episodes once they are read,
+ * the sentence that says why it opened, and the Compare Episodes it goes back to.
+ *
+ * @type {{filter: string, note: string, back: string}}
+ */
+let opening = {filter: "", note: "", back: ""};
 
 /** The parts Plex is being asked about. @type {WeakMap<HTMLElement, Promise<void>>} */
 const asked = new WeakMap();
@@ -75,6 +90,17 @@ function listPartOf(root, part) {
     return parts(root).find((one) => one.dataset.setOrderSeries === part.dataset.setOrderSeries) ?? null;
 }
 
+/**
+ * Whether the dialog for several chooses one series at a time, which it does until a person turns
+ * on Choose Several: the list has no boxes, Review stands only on a series' page, and it sends that
+ * series alone.
+ *
+ * @param {HTMLElement} root @returns {boolean}
+ */
+function picksOne(root) {
+    return root.dataset.setOrderPick === "one";
+}
+
 /** @param {HTMLElement} root @returns {string} the step the dialog for several is at */
 function stepOf(root) {
     return root.dataset.setOrderStep ?? "choose";
@@ -91,6 +117,11 @@ function showStep(root, step) {
         if (part instanceof HTMLElement) {
             part.hidden = !String(part.dataset.setOrderOn).split(" ").includes(step);
         }
+    }
+    // While the dialog chooses one series at a time, Review stands only on a series' page.
+    const review = root.querySelector("[data-set-order-review]");
+    if (review instanceof HTMLElement && picksOne(root) && step === "choose") {
+        review.hidden = true;
     }
 }
 
@@ -198,16 +229,79 @@ function checkboxOf(part) {
 }
 
 /**
+ * The series of each run this tab started that has not ended, by its job, with the order the button
+ * that opened its dialog asked for, which marks that button as the pressed one.
+ *
+ * @type {Map<string, {titles: Set<string>, wish: string}>}
+ */
+const runs = new Map();
+
+/** The order the button that opened the dialog asked for, '' for the best. */
+let openedFor = "";
+
+/** @param {HTMLElement} button @returns {string[]} The series a button opens the dialog for. */
+function titlesOf(button) {
+    return String(button.dataset.setOrderTitles ?? "").split(",").filter((id) => id !== "");
+}
+
+/**
+ * Marks each button that opens the dialog for series a run sets as disabled and busy, and the one
+ * that opened it as pressed, and makes ready each button whose run ended. It runs again after every
+ * swap, so a card, a panel, or a menu drawn again while the run goes on shows it too.
+ *
+ * @param {ParentNode} [scope]
+ */
+export function markRunning(scope = document) {
+    for (const button of scope.querySelectorAll(".btn[data-action='set-episode-order.open-dialog']")) {
+        if (!(button instanceof HTMLButtonElement)) {
+            continue;
+        }
+        const titles = titlesOf(button);
+        const run = titles.length === 0 ? undefined : [...runs.values()].find((one) => titles.every((id) => one.titles.has(id)));
+        const marked = button.dataset.setOrderRunning !== undefined;
+        if (run && !marked) {
+            button.dataset.setOrderRunning = button.disabled ? "disabled" : "";
+            button.disabled = true;
+            button.setAttribute("aria-busy", "true");
+            button.setAttribute("aria-pressed", String((button.dataset.setOrderWish ?? "") === run.wish));
+            button.insertAdjacentHTML("afterbegin", spinnerHtml());
+        } else if (!run && marked) {
+            button.disabled = button.dataset.setOrderRunning === "disabled";
+            delete button.dataset.setOrderRunning;
+            button.removeAttribute("aria-busy");
+            button.removeAttribute("aria-pressed");
+            button.querySelector(":scope > .spinner")?.remove();
+        }
+    }
+}
+
+/**
+ * Says where the series of a run that ended are listed now, '' when Tabularr cannot say.
+ *
+ * @param {Set<string>} titles
+ * @returns {Promise<string>}
+ */
+async function listedNow(titles) {
+    const answer = await requestJson("/ui/episode-orders/listed?titles=" + [...titles].join(","), {method: "GET"});
+    return answer.ok ? String(answer.data?.data?.sentence ?? "") : "";
+}
+
+/**
  * Opens a dialog for series or for a Metadata Matches group.
  *
- * @param {{mode?: string, titles?: Array<number|string>, group?: string, wish?: string, connection?: string, checked?: string[]}} options
+ * Compare Episodes opens it on one order with `filter` "change", a `note` that says why, and the
+ * address of the Compare Episodes that Back goes back to.
+ *
+ * @param {{mode?: string, titles?: Array<number|string>, group?: string, wish?: string, connection?: string, checked?: string[], filter?: string, note?: string, back?: string}} options
  * @returns {Promise<void>} settled once the dialog is drawn or could not be opened
  */
-export function openEpisodeOrder({mode = "set", titles = [], group = "", wish = "", connection = "", checked = []}) {
+export function openEpisodeOrder({mode = "set", titles = [], group = "", wish = "", connection = "", checked = [], filter = "", note = "", back = ""}) {
     if (!window.htmx) {
         return Promise.resolve();
     }
     reading++;
+    openedFor = wish;
+    opening = {filter, note, back};
     const values = {mode, titles: titles.join(","), group, wish, connection};
     return Promise.resolve(/** @type {any} */ (window.htmx).ajax("POST", "/partials/set-episode-order", {
         target: MOUNT,
@@ -270,6 +364,8 @@ async function readUntilWished(root, part) {
             answer(part)?.removeAttribute("data-set-order-read");
         } else if (!drawn(part)) {
             part.dataset.setOrderUnanswered = "";
+        } else {
+            showFirst(root, part);
         }
     } while (wish !== part.dataset.setOrderWish && dialog() === root);
     if (unanswered(part)) {
@@ -330,6 +426,24 @@ function checkAll(master) {
     for (const part of filtered(root).filter(checkable)) {
         part.toggleAttribute("data-set-order-checked", master.checked);
     }
+    sync(root);
+}
+
+/**
+ * Turns Choose Several on or off. On, the list shows a box before each series and Review sends the
+ * checked ones. Off, the boxes keep their checks for the next time it is on, and Review sends the
+ * series whose page is open.
+ *
+ * @param {HTMLElement} root @param {boolean} on
+ */
+function pickSeveral(root, on) {
+    root.dataset.setOrderPick = on ? "several" : "one";
+    delete root.dataset.setOrderOne;
+    const box = root.querySelector("[data-set-order-pick-several]");
+    if (box instanceof HTMLInputElement) {
+        box.checked = on;
+    }
+    showStep(root, stepOf(root));
     sync(root);
 }
 
@@ -484,6 +598,10 @@ function isChosen(part) {
     if (read && "setOrderBlocked" in read.dataset) {
         return false;
     }
+    const root = part.closest("[data-set-order-pick]");
+    if (root instanceof HTMLElement && picksOne(root)) {
+        return part.dataset.setOrderSeries === root.dataset.setOrderOne;
+    }
     return box ? box.checked : read !== null;
 }
 
@@ -526,7 +644,7 @@ function sync(root) {
     const label = String(commit?.dataset.setOrderLabel ?? "");
     if (commit) {
         commit.disabled = series.length === 0 || !("setOrderAllowed" in root.dataset);
-        commit.textContent = several && series.length > 0 ? label + " for " + countText(series.length, "Series", "Series") : label;
+        commit.textContent = several && !picksOne(root) && series.length > 0 ? label + " for " + countText(series.length, "Series", "Series") : label;
     }
     if (dry) {
         dry.disabled = series.length === 0;
@@ -534,7 +652,7 @@ function sync(root) {
     const review = /** @type {HTMLButtonElement|null} */ (root.querySelector("[data-set-order-review]"));
     if (review) {
         review.disabled = series.length === 0;
-        review.textContent = series.length > 0 ? "Review " + countText(series.length, "Series", "Series") : "Review";
+        review.textContent = series.length > 0 && !picksOne(root) ? "Review " + countText(series.length, "Series", "Series") : "Review";
     }
     if (several) {
         showFiltered(root);
@@ -678,6 +796,75 @@ function turnPage(button) {
     }
 }
 
+/**
+ * Shows the filter the dialog was opened with once its series is read, such as the files that
+ * change when Compare Episodes opened it, and only the first time.
+ *
+ * @param {HTMLElement} root @param {HTMLElement} part
+ */
+function showFirst(root, part) {
+    const filter = root.dataset.setOrderShowFirst ?? "";
+    const button = filter === "" ? null : part.querySelector(`[data-action='set-episode-order.episodes'][data-set-order-filter='${filter}']`);
+    if (button instanceof HTMLElement) {
+        delete root.dataset.setOrderShowFirst;
+        filterEpisodes(button);
+    }
+}
+
+/**
+ * Takes what the dialog was opened with: the filter to show first, the sentence that says why it
+ * opened, and the Compare Episodes its Back goes back to.
+ *
+ * @param {HTMLElement} root
+ */
+export function takeOpening(root) {
+    const {filter, note, back} = opening;
+    opening = {filter: "", note: "", back: ""};
+    if (filter !== "") {
+        root.dataset.setOrderShowFirst = filter;
+    }
+    const button = root.querySelector("[data-set-order-to-compare]");
+    if (back !== "" && button instanceof HTMLElement) {
+        button.dataset.setOrderBackTo = back;
+        button.hidden = false;
+    }
+    const why = root.querySelector("[data-set-order-why]");
+    // The callout's last element is its text, after its icon.
+    if (note !== "" && why instanceof HTMLElement && why.lastElementChild) {
+        why.lastElementChild.textContent = note;
+        why.hidden = false;
+    }
+}
+
+/** Goes back to the Compare Episodes the dialog was opened from. @param {HTMLElement} button */
+function backToCompare(button) {
+    const url = button.dataset.setOrderBackTo ?? "";
+    if (url === "" || !window.htmx) {
+        return;
+    }
+    reading++;
+    void Promise.resolve(/** @type {any} */ (window.htmx).ajax("GET", url, {target: MOUNT, swap: "innerHTML"}))
+        .catch(() => toast.error("Compare Episodes could not be opened again."));
+}
+
+/**
+ * Follows a run another dialog started, such as Set in Plex in Compare Episodes: the buttons of its
+ * series show it, and when it ends the toast says where they are listed now and `then` hears how it
+ * ended.
+ *
+ * @param {string} jobId @param {string} title @param {string} wish
+ * @param {(status: string, message: string) => void} then
+ */
+export function followRun(jobId, title, wish, then) {
+    const titles = new Set([title]);
+    runs.set(jobId, {titles, wish});
+    markRunning();
+    followJob(jobId, ({status, message}) => {
+        void ended(jobId, titles, status, message, "Set Episode Order in Plex");
+        then(status, message);
+    });
+}
+
 /** Shows the episodes of one filter. @param {HTMLElement} button */
 function filterEpisodes(button) {
     const flag = {change: "setOrderChange", wrong: "setOrderWrong", mix: "setOrderMix"}[String(button.dataset.setOrderFilter)] ?? "";
@@ -714,19 +901,35 @@ function showLibrary(button) {
 }
 
 /**
- * Opens the episodes of one series in place of the list, under a crumb back to it, in the order its
- * row shows, and keeps the list's scroll for Back.
+ * Opens the page of one series in place of the list, its episodes under a crumb back to it, in the
+ * order its row shows, and keeps the list's scroll for Back.
  *
  * @param {HTMLElement} button
  */
 function openSeries(button) {
     const root = dialog();
     const part = button.closest("[data-set-order-series]");
-    const body = root?.querySelector("[data-set-order-detail-body]");
-    if (!root || !(part instanceof HTMLElement) || !(body instanceof HTMLElement)) {
+    if (!root || !(part instanceof HTMLElement)) {
         return;
     }
     root.dataset.setOrderScroll = String(scroller(root)?.scrollTop ?? 0);
+    openPage(root, part);
+}
+
+/**
+ * Draws the page of the series of a row of the list. While the dialog chooses one series at a time,
+ * that series is the one its Review sends.
+ *
+ * @param {HTMLElement} root @param {HTMLElement} part
+ */
+function openPage(root, part) {
+    const body = root.querySelector("[data-set-order-detail-body]");
+    if (!(body instanceof HTMLElement)) {
+        return;
+    }
+    if (picksOne(root)) {
+        root.dataset.setOrderOne = String(part.dataset.setOrderSeries);
+    }
     const one = document.createElement("div");
     one.dataset.setOrderSeries = String(part.dataset.setOrderSeries);
     one.innerHTML = "<p class=\"so-detail__waiting\" data-set-order-waiting=\"Reading the series from Plex…\"></p>";
@@ -736,19 +939,27 @@ function openSeries(button) {
         crumb.textContent = part.querySelector(".so-name__text")?.textContent?.trim() ?? "";
     }
     showStep(root, "detail");
+    sync(root);
     scrollTo(root, 0);
     void readOne(root, one, answer(part)?.dataset.setOrderOrder || String(part.dataset.setOrderWish ?? ""));
 }
 
 /**
- * Back from the episodes of one series or from step two: the list shows again at the scroll it had,
- * and a series of its page that was taken out of the drawn ones meanwhile is read again.
+ * Back from the page of one series or from step two: the list shows again at the scroll it had, and a
+ * series of its page that was taken out of the drawn ones meanwhile is read again. While the dialog
+ * chooses one series at a time, Back from step two shows that series' page again.
  */
 function back() {
     const root = dialog();
     if (!root) {
         return;
     }
+    const page = picksOne(root) && stepOf(root) === "confirm" ? parts(root).find((part) => part.dataset.setOrderSeries === root.dataset.setOrderOne) : undefined;
+    if (page) {
+        openPage(root, page);
+        return;
+    }
+    delete root.dataset.setOrderOne;
     root.querySelector("[data-set-order-detail-body]")?.replaceChildren();
     showStep(root, "choose");
     scrollTo(root, Number(root.dataset.setOrderScroll) || 0);
@@ -1023,10 +1234,13 @@ async function start(dryRun, button) {
         return;
     }
     const jobId = String(response.data?.data?.job_id ?? "");
+    const titles = new Set(series.map((pair) => pair.split("=")[0]));
     if (dryRun) {
         say(root, "The dry run is queued. Its result is in the task's log.", {busy: true});
     } else {
+        runs.set(jobId, {titles, wish: openedFor});
         close();
+        markRunning();
         toast.info(name + " is queued.");
     }
     followJob(jobId, ({status, message}) => {
@@ -1034,15 +1248,29 @@ async function start(dryRun, button) {
             say(root, message || "The dry run did not finish.", {tone: status === "failed" ? "error" : ""});
             return;
         }
-        if (status === "completed") {
-            toast.success(message);
-        } else if (status === "canceled") {
-            toast.info("The run was canceled.");
-        } else {
-            toast.error(message || name + " failed.");
-        }
-        document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true}));
+        void ended(jobId, titles, status, message, name);
     });
+}
+
+/**
+ * Makes the buttons of a run that ended ready again, says how it ended and where its series are
+ * listed now, and has the counts and a view of Metadata Matches follow.
+ *
+ * @param {string} jobId @param {Set<string>} titles @param {string} status @param {string} message @param {string} name
+ */
+async function ended(jobId, titles, status, message, name) {
+    runs.delete(jobId);
+    markRunning();
+    if (status === "completed") {
+        const listed = await listedNow(titles);
+        toast.success(listed === "" ? message : message + " " + listed);
+    } else if (status === "canceled") {
+        toast.info("The run was canceled.");
+    } else {
+        toast.error(message || name + " failed.");
+    }
+    document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true}));
+    document.body.dispatchEvent(new CustomEvent(REFILL_EVENT, {bubbles: true}));
 }
 
 /** Closes the dialog and ends its reading. */
@@ -1094,6 +1322,13 @@ function reopen(root, overrides = {}) {
     });
 }
 
+// A card, a panel, or a menu drawn again while a run goes on shows that run on its buttons too.
+document.addEventListener("htmx:afterSettle", () => {
+    if (runs.size > 0) {
+        markRunning();
+    }
+});
+
 registerActions({
     "set-episode-order.open-dialog": (button) => void openEpisodeOrder({
         mode: button.dataset.setOrderMode,
@@ -1102,6 +1337,13 @@ registerActions({
         wish: button.dataset.setOrderWish,
     }),
     "set-episode-order.opened": (root) => {
+        takeOpening(root);
+        // A dialog drawn again with series checked, as another order for every series draws it, keeps Choose Several on.
+        if (picksOne(root) && parts(root).some((part) => "setOrderChecked" in part.dataset)) {
+            pickSeveral(root, true);
+        } else if (picksOne(root)) {
+            showStep(root, stepOf(root));
+        }
         sync(root);
         void readPage(root);
     },
@@ -1133,6 +1375,12 @@ registerActions({
         }
     },
     "set-episode-order.check-all": checkAll,
+    "set-episode-order.pick-several": (box) => {
+        const root = dialog();
+        if (root && box instanceof HTMLInputElement) {
+            pickSeveral(root, box.checked);
+        }
+    },
     "set-episode-order.filter": filterSeries,
     "set-episode-order.page": turnPage,
     "set-episode-order.read-again": () => void readAgain(),
@@ -1142,6 +1390,7 @@ registerActions({
     "set-episode-order.library": showLibrary,
     "set-episode-order.open-series": openSeries,
     "set-episode-order.back": back,
+    "set-episode-order.to-compare": backToCompare,
     "set-episode-order.review": (button) => void review(button),
     "set-episode-order.start": (button) => void start(false, button),
     "set-episode-order.dry-run": (button) => void start(true, button),

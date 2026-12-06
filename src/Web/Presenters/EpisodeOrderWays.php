@@ -26,7 +26,7 @@ final class EpisodeOrderWays
     public const string NOT_OFFERED = 'Not offered';
 
     /** The sentence of a way a TMDB order that fits makes unneeded. */
-    private const string ORDER_FITS = 'A TMDB order already holds every file at its own number.';
+    private const string ORDER_FITS = 'A TMDB order already has every file at the same episode number.';
 
     /**
      * The four ways, or none for a group with nothing to do or a series not counted yet.
@@ -55,13 +55,13 @@ final class EpisodeOrderWays
         $score = $best->score;
         $total = $best->total();
         if ($score === null || !self::fits($best)) {
-            return new EpisodeOrderWay(Icon::EpisodeWayUseOrder, 'Use a TMDB order that fits', ['No TMDB order fits this series.', self::closest($row, $best)], EpisodeOrderWayState::Out);
+            return new EpisodeOrderWay(Icon::EpisodeWayUseOrder, 'Set a TMDB Order With Every File at the Same Episode Number', ['Every TMDB order numbers some of this series\' files differently.', self::closest($row, $best)], EpisodeOrderWayState::Out);
         }
         $review = $score->toReview();
         // Set in Plex is there where a media server offers TMDB's orders for the series, which
         // the row's server order names.
         $plex = $row->serverOrder !== '';
-        $sentences = [$best->name() . ' holds ' . ($review === 0 ? self::all($total) : CountFormatter::format($score->fitting()) . ' of the ' . CountFormatter::withNoun($total, 'file', 'files')) . ' at their own numbers.'];
+        $sentences = [$best->name() . ' has ' . ($review === 0 ? self::all($total) : CountFormatter::format($score->fitting()) . ' of the ' . CountFormatter::withNoun($total, 'file', 'files')) . ' at the same episode number.'];
         if ($plex) {
             $sentences = [...$sentences, ...self::asWellNotOffered($row, $best)];
         }
@@ -70,24 +70,24 @@ final class EpisodeOrderWays
         }
         $use = $best->inUse ? [] : [EpisodeOrderWayAction::UseOrder];
         if (!$plex) {
-            $sentences[] = 'Use makes Tabularr number TMDB\'s episodes by it, so your files take their episode names and dates from it.';
+            $sentences[] = 'Set in Tabularr makes Tabularr number TMDB\'s episodes by it, so your files take their episode names and dates from it.';
 
-            return new EpisodeOrderWay(Icon::EpisodeWayUseOrder, 'Use ' . $best->name() . ' in Tabularr', $sentences, EpisodeOrderWayState::Best, $use);
+            return new EpisodeOrderWay(Icon::EpisodeWayUseOrder, 'Set Episode Order in Tabularr', $sentences, EpisodeOrderWayState::Best, $use, order: $best->name());
         }
-        $name = 'Use ' . $best->name() . ' in Tabularr and in Plex';
+        $name = 'Set Episode Order in Tabularr and Plex';
         if ($best->offered === EpisodeOrderLine::NOT_OFFERED) {
             $sentences[] = 'Plex does not list this order for the series, so Set in Plex cannot set it.';
             $sentences[] = $best->inUse
                 ? 'Tabularr numbers TMDB\'s episodes by it already, so your files take their episode names and dates from it.'
-                : 'Use still makes Tabularr number TMDB\'s episodes by it, so your files take their episode names and dates from it.';
+                : 'Set in Tabularr still makes Tabularr number TMDB\'s episodes by it, so your files take their episode names and dates from it.';
 
-            return new EpisodeOrderWay(Icon::EpisodeWayUseOrder, $name, $sentences, EpisodeOrderWayState::Out, $use);
+            return new EpisodeOrderWay(Icon::EpisodeWayUseOrder, $name, $sentences, EpisodeOrderWayState::Out, $use, order: $best->name());
         }
         $sentences[] = $best->offered === EpisodeOrderLine::OFFERED_UNKNOWN
             ? 'Plex lists TMDB\'s orders for a series only after it refreshes the series, so refresh it in Plex and sync to see whether Plex offers this one.'
             : 'Plex then shows every file as the right episode.';
 
-        return new EpisodeOrderWay(Icon::EpisodeWayUseOrder, $name, $sentences, EpisodeOrderWayState::Best, [...$use, EpisodeOrderWayAction::SetInPlex]);
+        return new EpisodeOrderWay(Icon::EpisodeWayUseOrder, $name, $sentences, EpisodeOrderWayState::Best, [...$use, EpisodeOrderWayAction::SetInPlex], order: $best->name());
     }
 
     private static function plexmatch(EpisodeOrderReviewRow $row, EpisodeOrderLine $best, EpisodeOrderWay $use): EpisodeOrderWay
@@ -138,14 +138,14 @@ final class EpisodeOrderWays
         $tvdb = $row->tvdbLine();
         $next = 'The next scan then offers it here as an order.';
         if ($tvdb === null) {
-            return new EpisodeOrderWay(Icon::EpisodeWayAddOrder, $name, ['Add an episode group on TMDB whose seasons hold your files at their own numbers.', $next], EpisodeOrderWayState::Open, $actions);
+            return new EpisodeOrderWay(Icon::EpisodeWayAddOrder, $name, ['Add an episode group on TMDB whose seasons have your files at the same episode number.', $next], EpisodeOrderWayState::Open, $actions);
         }
         $differ = self::differingSeasons($best, $tvdb);
         if ($differ === []) {
             $score = $best->score;
             $sentences = $score !== null && $score->other > 0
-                ? ['Correct the numbers of the ' . CountFormatter::withNoun($score->other, 'episode', 'episodes') . ' on TMDB that Compare Episodes lists.', $best->name() . ' then fits.']
-                : ['Add the episodes that ' . $best->name() . ' does not list on TMDB.', $best->name() . ' then fits.'];
+                ? ['Correct the numbers of the ' . CountFormatter::withNoun($score->other, 'episode', 'episodes') . ' on TMDB that Compare Episodes lists.', $best->name() . ' then has every file at the same episode number.']
+                : ['Add the episodes that ' . $best->name() . ' does not list on TMDB.', $best->name() . ' then has every file at the same episode number.'];
 
             return new EpisodeOrderWay(Icon::EpisodeWayAddOrder, $name, $sentences, EpisodeOrderWayState::Open, $actions);
         }
@@ -183,7 +183,7 @@ final class EpisodeOrderWays
         $inUse = array_find($row->lines, static fn(EpisodeOrderLine $line): bool => $line->inUse && $line->service === $best->service);
         $offered = 'Offered, because no media manager manages this series, so a rename lasts.';
         if ($inUse === null) {
-            return new EpisodeOrderWay(Icon::EpisodeWayRename, $name, [$offered, 'Use a TMDB order first, because a rename gives the files the numbers of the order Tabularr uses for the series.'], EpisodeOrderWayState::Open);
+            return new EpisodeOrderWay(Icon::EpisodeWayRename, $name, [$offered, 'Set a TMDB order in Tabularr first, because a rename gives the files the numbers of the order Tabularr uses for the series.'], EpisodeOrderWayState::Open);
         }
         $sentences = [$offered];
         $other = $inUse->score->other ?? 0;
@@ -191,7 +191,7 @@ final class EpisodeOrderWays
             ? 'It gives ' . CountFormatter::withNoun($other, 'file', 'files') . ' the numbers of ' . $inUse->name() . ', the order Tabularr uses for this series.'
             : 'It gives the files the numbers of ' . $inUse->name() . ', the order Tabularr uses for this series.';
         if ($inUse !== $best) {
-            $sentences[] = 'Use ' . $best->name() . ' first to rename to the closest order instead.';
+            $sentences[] = 'Set ' . $best->name() . ' in Tabularr first to rename to the closest order instead.';
         }
         $sentences[] = 'Every media server then shows the files as the right episodes.';
 
@@ -217,8 +217,8 @@ final class EpisodeOrderWays
 
         return match (count($names)) {
             0 => [],
-            1 => [$names[0] . ' fits as well, but Plex does not offer it. Click its name in the table to use it in Tabularr instead.'],
-            default => [ListWords::joined($names) . ' fit as well, but Plex does not offer them. Click a name in the table to use one of them in Tabularr instead.'],
+            1 => [$names[0] . ' has every file at the same episode number as well, but Plex does not offer it. Click its name in the table to set it in Tabularr instead.'],
+            default => [ListWords::joined($names) . ' have every file at the same episode number as well, but Plex does not offer them. Click a name in the table to set one of them in Tabularr instead.'],
         };
     }
 
@@ -233,8 +233,8 @@ final class EpisodeOrderWays
         $fitting = CountFormatter::format($best->score?->fitting() ?? 0) . ' of the ' . CountFormatter::withNoun($best->total(), 'file', 'files');
 
         return count($row->tmdbLines()) === 1
-            ? $best->name() . ', the only TMDB order, holds ' . $fitting . ' at their own numbers.'
-            : 'The closest one, ' . $best->name() . ', holds ' . $fitting . ' at their own numbers.';
+            ? $best->name() . ', the only TMDB order, has ' . $fitting . ' at the same episode number.'
+            : 'The closest one, ' . $best->name() . ', has ' . $fitting . ' at the same episode number.';
     }
 
     /**

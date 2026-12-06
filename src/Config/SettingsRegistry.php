@@ -2565,8 +2565,10 @@ final class SettingsRegistry
     public const int METADATA_LOCK_FAILED_SERIES_MAX = 3;
     /** Run cap of Set Episode Order in Plex, which waits for Plex after each series. A run of hundreds takes hours. */
     public const int EPISODE_ORDER_RUN_TIME_LIMIT_SECONDS = 43200;
-    /** Between two reads of a series whose order changed. Plex was done in 2 to 14 s on the lab's shows. */
+    /** Between two reads of a series whose order changed, on a server that cannot say whether it updates. Plex was done in 2 to 14 s on the lab's shows. */
     public const int EPISODE_ORDER_SETTLE_POLL_SECONDS = 3;
+    /** Between two questions to a server that says whether it updates, as Plex does under its activities, and before the first one. */
+    public const int EPISODE_ORDER_SETTLE_ACTIVITY_POLL_MS = 500;
     /** How long a series may take before what it shows is reported as it is. */
     public const int EPISODE_ORDER_SETTLE_MAX_SECONDS = 180;
     /**

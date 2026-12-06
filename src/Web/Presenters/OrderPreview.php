@@ -23,6 +23,9 @@ use App\MediaServer\EpisodeOrders\ServerShow;
  */
 final readonly class OrderPreview
 {
+    /** What Order Now and the New Order menu say of an order Plex marks as no longer offered. */
+    public const string STOPPED = 'Plex stopped offering it';
+
     /**
      * @param list<ServerShow> $shows The series in each library, none when Plex did not answer.
      * @param string|null $orderId The order the wish means, '' for the library's, null for none.
@@ -92,7 +95,8 @@ final readonly class OrderPreview
     }
 
     /**
-     * The orders to choose from, Library Default last.
+     * The orders to choose from, Library Default last. An order Plex stopped offering says so with
+     * the words Order Now says it with, so the menu and the columns agree.
      *
      * @return list<array{value: string, label: string, selected: bool}>
      */
@@ -100,7 +104,7 @@ final readonly class OrderPreview
     {
         $choices = [];
         foreach ($this->shows === [] ? [] : $this->shows[0]->orders as $order) {
-            $choices[] = ['value' => 'order:' . $order->id, 'label' => $order->name, 'selected' => $order->id === $this->orderId];
+            $choices[] = ['value' => 'order:' . $order->id, 'label' => $order->stopped ? $order->name . ', ' . self::STOPPED : $order->name, 'selected' => $order->id === $this->orderId];
         }
         $choices[] = ['value' => 'library', 'label' => 'Library Default', 'selected' => $this->orderId === ''];
 
@@ -171,11 +175,11 @@ final readonly class OrderPreview
     }
 
     /**
-     * The one line the list of several series gives a series in its Episodes column: how many files of every
-     * library are not right afterward and of how many, else how many are not known, else that every
-     * file is right. The badge holds the count and `of` the total beside it, empty when it says all.
+     * The one chip the list of several series gives a series in its Episodes column: how many files of
+     * every library are not right afterward and of how many, else how many are not known, else that
+     * every file is right. The chip holds the whole count, so nothing stands beside it.
      *
-     * @return array{text: string, tone: BadgeTone, of: string}|null
+     * @return array{text: string, tone: BadgeTone}|null
      */
     public function episodesLine(): ?array
     {
@@ -183,20 +187,20 @@ final readonly class OrderPreview
             return null;
         }
         if ($this->plan->isSame()) {
-            return ['text' => 'No Change', 'tone' => BadgeTone::Neutral, 'of' => ''];
+            return ['text' => 'No Change', 'tone' => BadgeTone::Neutral];
         }
         $total = count($this->plan->all());
-        $of = 'of ' . CountFormatter::format($total);
+        $of = ' of ' . CountFormatter::format($total);
         $notRight = $this->plan->notRight();
         if ($notRight > 0) {
-            return ['text' => CountFormatter::format($notRight) . ' not right', 'tone' => BadgeTone::Danger, 'of' => $of];
+            return ['text' => CountFormatter::format($notRight) . $of . ' not right', 'tone' => BadgeTone::Danger];
         }
         $unknown = $this->plan->counts()[OrderResult::Unknown->value] ?? 0;
         if ($unknown > 0) {
-            return ['text' => CountFormatter::format($unknown) . ' not known', 'tone' => BadgeTone::Neutral, 'of' => $of];
+            return ['text' => CountFormatter::format($unknown) . $of . ' not known', 'tone' => BadgeTone::Neutral];
         }
 
-        return ['text' => $total === 1 ? 'The file is right' : 'All ' . CountFormatter::format($total) . ' right', 'tone' => BadgeTone::Success, 'of' => ''];
+        return ['text' => $total === 1 ? 'The file is right' : 'All ' . CountFormatter::format($total) . ' right', 'tone' => BadgeTone::Success];
     }
 
     /** @return list<array{text: string, tone: BadgeTone}> */

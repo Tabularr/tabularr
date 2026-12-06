@@ -119,7 +119,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->exec("INSERT INTO metadataprovider_title_choices (media_title_id, service, not_on_provider_at, not_on_provider_folder) VALUES (13, 'themoviedb', '" . self::NOW . "', 'Series 13')");
 
         self::assertSame(
-            ['switch' => 1, 'needs' => 3, 'ended' => 1, 'unmatched' => 1, 'unfetched' => 1, 'not' => 2, 'fits' => 2, 'hidden' => 1, 'changed' => 0],
+            ['switch' => 1, 'needs' => 3, 'ended' => 1, 'unmatched' => 1, 'unfetched' => 1, 'not' => 2, 'fits' => 2, 'hidden' => 1, 'chosen' => 0, 'changed' => 0],
             $this->review()->counts()->getValue(),
             'Series 8 is not counted yet, so it is in none.',
         );
@@ -572,7 +572,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertSame(EpisodeOrderLine::NOT_OFFERED, $row->best()->offered);
         self::assertSame(EpisodeOrderLine::OFFERED, $row->lines[1]->offered);
         self::assertTrue($row->lines[1]->inUse);
-        self::assertSame('Fits TMDB g1, which Plex does not offer', $row->label());
+        self::assertSame('Every file at the same episode number in TMDB g1, which Plex does not offer', $row->label());
         self::assertSame('', $row->note(), 'The way out says what Plex cannot do.');
         self::assertStringContainsString('does not list this order', $row->ways()[0]->why());
         self::assertSame([1, 2], $row->seasonTable()['seasons']);
@@ -700,16 +700,16 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             self::assertEquals($rows, $parts, $value);
             self::assertSame($sentence, $line->sentence());
         };
-        $agree('aired:', '1 of 3 episodes fit');
-        $agree('alternate:g1', '2 of 3 episodes fit');
+        $agree('aired:', '1 of 3 at the same episode number');
+        $agree('alternate:g1', '2 of 3 at the same episode number');
         self::assertSame(['alternate:g1', 'aired:'], array_map(static fn(EpisodeOrderLine $line): string => $line->value, $this->review()->linesFor(1)->getValue()), 'The best fit of now comes first.');
         self::assertTrue($this->review()->linesFor(1)->getValue()[0]->best);
 
         $this->exec("UPDATE media_files SET deleted_at = '" . self::NOW . "' WHERE id = 1202");
-        $agree('alternate:g1', 'All 2 episodes fit');
+        $agree('alternate:g1', 'All 2 at the same episode number');
 
         $this->exec('DELETE FROM metadataprovider_entry_matches');
-        $agree('aired:', '0 of 2 episodes fit');
+        $agree('aired:', '0 of 2 at the same episode number');
     }
 
     /** TheTVDB's one order is read from its own list. */
@@ -720,7 +720,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
         $compared = $this->review()->compare(1, self::TMDB, 'aired:')->getValue();
 
-        self::assertSame('1 of 3 episodes fit', $compared['lines'][0]->sentence());
+        self::assertSame('1 of 3 at the same episode number', $compared['lines'][0]->sentence());
     }
 
     /** A provider that holds no episodes any longer leaves no match, so its orders hold no count of one. */
@@ -887,7 +887,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
         $this->exec('UPDATE metadataprovider_titles SET episodes_to_review = NULL, episode_lists_fetched_at = NULL');
         self::assertSame('Not counted yet', $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0]->label(), 'An update left it to the next merge.');
-        self::assertSame('1 of 2 episodes fit', $this->review()->linesFor(1)->getValue()[0]->sentence(), 'The list of one series is counted now.');
+        self::assertSame('1 of 2 at the same episode number', $this->review()->linesFor(1)->getValue()[0]->sentence(), 'The list of one series is counted now.');
     }
 
     /** A person asks at once, keeps what answered, and reads why the rest did not. */
@@ -1197,6 +1197,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             ),
             new \App\MetadataProvider\EpisodeRename\EpisodeRenameRepository($this->main, $this->factory, $this->logger),
             new \App\MediaServer\Plexmatch\PlexmatchReaders([]),
+            new \App\MetadataProvider\Repositories\MetadataProviderTitleChoiceRepository($this->main, $this->logger, $this->factory),
         );
     }
 
@@ -1217,9 +1218,26 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertCount(2, $this->review()->changes(20, 0)->getValue());
     }
 
+    public function testTheCountsOfWhatCanWaitLeaveOutWhatWasSetSoTheTopBarRunsNeitherCount(): void
+    {
+        $this->exec("INSERT OR IGNORE INTO connections (id, config_key, name, type) VALUES (70, 'plex-70', 'Plex', 'plex')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, guid, remote_episode_order, created_at, updated_at) VALUES (1, 70, 'plex', '701', 'plex://show/a', 'tvdbAiring', '2020-01-01 00:00:00', '2020-01-01 00:00:00')");
+        $changes = new OrderChangeRepository($this->main, $this->logger, $this->factory);
+        self::assertTrue($changes->record(70, 'server-a', new ServerShow('701', 'plex://show/a', 'Show', null, '1', 'TV', '', [], 'tmdbAiring', null, 1), 'tvdbDvd')->isSuccess());
+
+        $all = $this->review()->counts();
+        $waiting = $this->review()->counts(null, whatWasSet: false);
+
+        self::assertTrue($all->isSuccess(), $all->getMessage());
+        self::assertTrue($waiting->isSuccess(), $waiting->getMessage());
+        self::assertSame(1, $all->getValue()[EpisodeOrderGroup::Changed->value]);
+        self::assertArrayHasKey(EpisodeOrderGroup::Chosen->value, $all->getValue());
+        self::assertSame(array_diff_key($all->getValue(), [EpisodeOrderGroup::Changed->value => 0, EpisodeOrderGroup::Chosen->value => 0]), $waiting->getValue());
+    }
+
     /**
      * A search keeps the series of a group whose name, year, or folder name holds its text, and
-     * counts them, and Changed in Plex keeps the shows whose name or title holds it.
+     * counts them, and Set in Plex keeps the shows whose name or title holds it.
      */
     /**
      * Each series' group is kept until the database changes, so a page of a group reads only the

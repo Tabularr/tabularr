@@ -56,7 +56,7 @@ class MatchesOverview implements SharedCountSource
         if ($titles->isFailure()) {
             return $titles;
         }
-        $episodes = $this->episodes();
+        $episodes = $this->episodes(whatWasSet: true);
         if ($episodes->isFailure()) {
             return $episodes;
         }
@@ -88,6 +88,7 @@ class MatchesOverview implements SharedCountSource
             servers: $s['servers'],
             compare: $compare->getValue(),
             matched: $t['matched'],
+            yours: $t['yours'],
         ), 'Metadata Matches counted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -167,7 +168,7 @@ class MatchesOverview implements SharedCountSource
         if ($model->step(MatchesArea::Titles)->waiting() > 0) {
             return $model;
         }
-        $episodes = $this->episodes()->log($this->resultHandler, __METHOD__);
+        $episodes = $this->episodes(whatWasSet: false)->log($this->resultHandler, __METHOD__);
         if ($episodes->isFailure()) {
             return null;
         }
@@ -190,18 +191,19 @@ class MatchesOverview implements SharedCountSource
 
     /**
      * Whether Episodes is on, how many series each of its groups holds, and the counts of
-     * Media Server Episodes, all from one read of the stored groups.
+     * Media Server Episodes, all from one read of the stored groups. Without what was set, the
+     * groups leave out Set in Tabularr and Set in Plex, which the top bar never counts.
      *
      * @return Result<array{on: bool, groups: array<string, int>, servers: array{shown: int, waiting: int, servers: list<array{name: string, shown: int, wrong: int}>}}>
      */
-    private function episodes(): Result
+    private function episodes(bool $whatWasSet): Result
     {
         $on = $this->orders->available();
         $snapshot = $on ? $this->orders->snapshot() : Result::successWithObject(new EpisodeOrderGroupSnapshot());
         if ($snapshot->isFailure()) {
             return $snapshot;
         }
-        $groups = $on ? $this->orders->counts($snapshot->getValue()) : Result::successWithArray([]);
+        $groups = $on ? $this->orders->counts($snapshot->getValue(), $whatWasSet) : Result::successWithArray([]);
         if ($groups->isFailure()) {
             return $groups;
         }

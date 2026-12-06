@@ -188,6 +188,11 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=#episode-compare-body', 'innerHTML'],
             ['hx-target=#episode-compare-body', 'innerHTML'],
         ],
+        'partials/episode-compare-footer.php' => [
+            // Set in Tabularr and its Undo draw the footer again, with its sentence and its buttons.
+            ['hx-target=#episode-compare-footer', 'outerHTML'],
+            ['hx-target=#episode-compare-footer', 'outerHTML'],
+        ],
         'partials/extension-groups-edit-row.php' => [
             ['hx-target=#extension-groups-settings', 'outerHTML'],
         ],
@@ -332,6 +337,11 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=next .pm-way__status', 'innerHTML'],
             ['hx-target=next .pm-way__status', 'innerHTML'],
+            // The Undo of the way out that says Set in Tabularr is done draws the card again.
+            ['hx-target=closest [data-match-target]', 'outerHTML'],
+        ],
+        'partials/review-matches-order-chosen.php' => [
+            ['hx-target=closest [data-match-target]', 'outerHTML'],
         ],
         'partials/review-matches-search.php' => [
             ['hx-target=#review-matches-search', 'outerHTML'],
@@ -346,6 +356,9 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=closest tbody', 'outerHTML'],
             ['hx-target=closest tr', 'outerHTML'],
             ['hx-target=closest tr', 'outerHTML'],
+        ],
+        'partials/review-matches-yours.php' => [
+            ['hx-target=closest [data-match-target]', 'outerHTML'],
         ],
         'partials/scan-button.php' => [
             ['id=scan-libraries-btn', 'none'],

@@ -6,7 +6,7 @@
 
 import { afterEach, describe, it, expect } from 'vitest';
 import {
-    escapeHtml, groupedFieldName, isolate, isolatePath, nameHtml, partsHtml, pathHtml, setParts,
+    escapeHtml, groupedFieldName, isolate, isolatePath, nameHtml, partsHtml, partsHtmlOf, pathHtml, setParts,
     optionNameHtml,
     extractErrorMessage,
     getDefaultPresetId,
@@ -122,6 +122,10 @@ describe('partsHtml() and setParts()', () => {
     it('writes each part as an escaped span with a space between, and leaves an empty part out', () => {
         expect(partsHtml(['2007', '', 'R&D', null, '3 files'])).toBe('<span>2007</span> <span>R&amp;D</span> <span>3 files</span>');
         expect(partsHtml([])).toBe('');
+    });
+
+    it('wraps parts that are already HTML, such as a chip, each in a span of its own, and leaves an empty part out', () => {
+        expect(partsHtmlOf(['Drama', '', '<span class="badge">New</span>'])).toBe('<span>Drama</span> <span><span class="badge">New</span></span>');
     });
 
     it('fills an element with a line of its own that holds the parts, so the element keeps its own class', () => {

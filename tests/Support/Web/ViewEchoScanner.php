@@ -205,6 +205,8 @@ final class ViewEchoScanner
         // The line above a list of each task's value writes only counts it escapes and the
         // words On and Off, and the rest is fixed.
         'countsHtml'              => \App\Web\Presenters\TaskOptionValues::class,
+        // The heading of the column of what Tabularr knows of a title escapes its text and its tooltip.
+        'headingHtml'             => \App\Web\Presenters\InTabularrHeading::class,
     ];
 
     /**
@@ -219,6 +221,8 @@ final class ViewEchoScanner
      */
     private const array ESCAPING_STATIC_CALLS = [
         'ViewEscape::escape' => \App\Web\Presenters\ViewEscape::class,
+        // A row's heading escapes the row's name, and its tooltip is a fixed sentence.
+        'InTabularrHeading::rowHeading' => \App\Web\Presenters\InTabularrHeading::class,
         'ViewEscape::path' => \App\Web\Presenters\ViewEscape::class,
         // A name, a list of names, and a shown path escape each value inside fixed isolating
         // `<bdi>` tags, and a list joins them with fixed words.
@@ -366,6 +370,8 @@ final class ViewEchoScanner
         'Badge::html' => \App\Web\Presenters\Badge::class,
         'Badge::open' => \App\Web\Presenters\Badge::class,
         'Badge::close' => \App\Web\Presenters\Badge::class,
+        // Several badges as a line of parts, each drawn through `Badge::html()`.
+        'Badge::parts' => \App\Web\Presenters\Badge::class,
         // A callout's start escapes its element, classes and every attribute name and value it
         // takes, and its tone and icon are enum cases. Its end joins the words the view wrote
         // between the two, which the scanner proves on their own, and escapes the element.
@@ -1337,6 +1343,18 @@ final class ViewEchoScanner
             return self::ESCAPED;
         }
 
+        // `LineParts::htmlOf([...])` only wraps each part in a span, so it is as safe as the
+        // least safe element of its array, each classified on its own.
+        $parts = self::partsArgument($operand);
+        if ($parts !== null) {
+            $verdict = self::ESCAPED;
+            foreach ($parts as $element) {
+                $verdict = self::worst($verdict, self::classify($element, $symbols, $rawNames));
+            }
+
+            return $verdict;
+        }
+
         // `ModalChrome::titleHtml($markup, ...)` is as safe as its markup.
         $markupArgument = self::markupArgument($operand);
         if ($markupArgument !== null) {
@@ -1664,6 +1682,54 @@ final class ViewEchoScanner
         }
 
         return $argument;
+    }
+
+    /**
+     * The elements of the array literal `LineParts::htmlOf()` is called with, each without a
+     * leading spread, or null for any other operand, which includes a call with a variable in
+     * place of the literal.
+     *
+     * @param list<array{0: int|string, 1: string}> $operand
+     * @return list<list<array{0: int|string, 1: string}>>|null
+     */
+    private static function partsArgument(array $operand): ?array
+    {
+        if (count($operand) < 7
+            || !self::isName($operand[0][0])
+            || !str_ends_with(ltrim($operand[0][1], '\\'), 'LineParts')
+            || $operand[1][0] !== T_DOUBLE_COLON
+            || $operand[2][1] !== 'htmlOf'
+            || $operand[3][0] !== '('
+            || $operand[4][0] !== '['
+            || $operand[count($operand) - 2][0] !== ']'
+            || $operand[count($operand) - 1][0] !== ')') {
+            return null;
+        }
+
+        $elements = [];
+        $current = [];
+        $depth = 0;
+        foreach (array_slice($operand, 5, -2) as $token) {
+            if ($token[0] === '(' || $token[0] === '[' || $token[0] === '{') {
+                $depth++;
+            } elseif ($token[0] === ')' || $token[0] === ']' || $token[0] === '}') {
+                $depth--;
+            }
+            if ($depth === 0 && $token[0] === ',') {
+                $elements[] = $current;
+                $current = [];
+
+                continue;
+            }
+            if (!($current === [] && $token[0] === T_ELLIPSIS)) {
+                $current[] = $token;
+            }
+        }
+        if ($current !== []) {
+            $elements[] = $current;
+        }
+
+        return $depth === 0 ? $elements : null;
     }
 
     /**

@@ -24,6 +24,9 @@ use App\MediaServer\EpisodeOrders\OrderRunReport;
 use App\MediaServer\EpisodeOrders\OrderServerFactory;
 use App\MediaServer\EpisodeOrders\OrderWish;
 use App\MediaServer\MediaServerPause;
+use App\Realtime\Mercure\Events\ProviderMatchesChangedEvent;
+use App\Realtime\Mercure\MercurePublisher;
+use App\Realtime\Mercure\MercureTopics;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
@@ -69,6 +72,7 @@ final readonly class SetEpisodeOrderSystemTask implements ExecutableTask
         private VersionedCache $cache,
         private ResultHandler $resultHandler,
         private MediaServerPause $pause,
+        private MercurePublisher $publisher,
     ) {}
 
     /** @return Result<null> */
@@ -107,6 +111,12 @@ final readonly class SetEpisodeOrderSystemTask implements ExecutableTask
             return Result::runtimeFailure(ReaderMessage::of($ran))->withCategory(LogCategory::forClass(self::class));
         }
         $report = $ran->getValue();
+        if ($report->setIds !== []) {
+            // Every open page draws again a view of Metadata Matches that shows a series the run set,
+            // so its card leaves a view it no longer belongs to, in this tab and every other.
+            $this->publisher->publishEvent(MercureTopics::tasks(), new ProviderMatchesChangedEvent($report->setIds, redraw: true))
+                ->log($this->resultHandler, __METHOD__);
+        }
         $stopped = $this->deadline->runLimitFailure();
         if ($stopped !== null) {
             return $stopped;

@@ -87,7 +87,7 @@ A tab opens the sheet under the band on that tab's pane. Clicking the open tab, 
 | *File* | The file's name, folder, size, dates, container, and the tools that wrote it |
 | *Tracks* | Every track of the file, with its codec, language, and flags. A *Forced* flag is gold and a *Default* flag teal, so a track with both shows two flags you can tell apart. *Edit Tracks* opens the track editor on it |
 | *Episodes* or *Tracklist* | Every episode of the season, or every track of the album, side by side with their files |
-| *Order* | For a series, how your files fit each episode order, and which order each metadata provider follows |
+| *Order* | For a series, how many of your files each episode order has at the same episode number, and which order each metadata provider follows |
 | *Sources* | What each media manager, media server, metadata provider, and the title's NFO files say about it, one at a time |
 | *Cast* | The title's cast, with the role each one plays |
 | *Tags* | Your title tags, and the tags each connection keeps for the title |
@@ -137,7 +137,7 @@ Clicking another row closes the sheet. The pin beside the sheet's close button k
 
 ### Episode order
 
-On a series' *Order* tab, a table shows how your episodes fit each order, and *Compare* opens them side by side. [Episode orders](episode-orders.md) explains both, and the notice above the table when a media server shows the wrong episode.
+On a series' *Order* tab, a table shows how many of your episodes each order has at the same episode number, and *Compare* opens them side by side. [Episode orders](episode-orders.md) explains both, and the notice above the table when a media server shows the wrong episode.
 
 Beside it, an episode order for each metadata provider decides which order that provider's episode names and air dates follow: one for TVDB and one for TMDB when both connections are enabled. The two choices come first, each with the lines that describe it, and the sentence that explains them follows. In a narrow window the choices are below the table, and the line above it says which orders are chosen and links to them. *Automatic* follows Sonarr, then Plex, then the NFO file, then the library path, and otherwise *Aired*. On TMDB, an episode group the series uses in Plex comes before Sonarr. The lines below say which order the provider's episodes are in, and how many of your episodes have a different number there or aren't matched to an episode. An episode with a different number still gets the provider's name, date, and image.
 

@@ -15,6 +15,10 @@ use App\MediaServer\EpisodeOrders\OrderOutcome;
 use App\MediaServer\EpisodeOrders\OrderRequest;
 use App\MediaServer\EpisodeOrders\OrderRunReport;
 use App\MediaServer\WatchHistory\WatchHistoryStore;
+use App\Realtime\Mercure\Events\ProviderMatchesChangedEvent;
+use App\Realtime\Mercure\MercureEvent;
+use App\Realtime\Mercure\MercurePublisher;
+use App\Realtime\Mercure\MercureTopics;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskDeadline;
@@ -112,6 +116,22 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
         self::assertCount(2, (new WatchHistoryStore($this->logger))->saves());
     }
 
+    /**
+     * A run that set an order tells every open page which series it set, so a view of Metadata
+     * Matches that shows one of them, in this tab or another, is drawn again and its card leaves a
+     * view it no longer belongs to. A dry run and a run that set nothing tell nothing.
+     */
+    public function testARunThatSetAnOrderTellsEveryPageWhichSeriesItSet(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders];
+
+        self::assertTrue($this->runWith(['series' => ['1=order:tvdbDvd'], 'dry_run' => true])->isSuccess());
+        self::assertSame([], $this->published, 'A dry run sets nothing.');
+        self::assertSame('The order of 1 series is set.', $this->runWith(['series' => ['1=order:tvdbDvd']])->getMessage());
+
+        self::assertEquals([new ProviderMatchesChangedEvent([1], redraw: true)], $this->published);
+    }
+
     public function testAnOptionThatDoesNotReadIsRefused(): void
     {
         $this->allowed = [ConnectionChange::EpisodeOrders];
@@ -159,13 +179,29 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
     /** Why the connection is paused now, '' while it is not. */
     private string $paused = '';
 
+    /** @var list<MercureEvent> What the runs told every open page. */
+    private array $published = [];
+
+    private function publisher(): MercurePublisher
+    {
+        $publisher = self::createStub(MercurePublisher::class);
+        $publisher->method('publishEvent')->willReturnCallback(function (string $topic, MercureEvent $event): Result {
+            self::assertSame(MercureTopics::tasks(), $topic);
+            $this->published[] = $event;
+
+            return Result::success('Published.');
+        });
+
+        return $publisher;
+    }
+
     /**
      * @param array<string, mixed> $options
      * @return Result<mixed>
      */
     private function runWith(array $options, ?ConnectionRegistry $registry = null): Result
     {
-        $task = new SetEpisodeOrderSystemTask($this->orderServers(), $registry ?? StubConnectionRegistry::of([$this->connection()]), $this->connectionRows(), $this->runner(), new TaskDeadline(new SettableMonotonicClock()), self::createStub(VersionedCache::class), new ResultHandler($this->logger), new \Tests\Support\StubMediaServerPause(fn(): string => $this->paused));
+        $task = new SetEpisodeOrderSystemTask($this->orderServers(), $registry ?? StubConnectionRegistry::of([$this->connection()]), $this->connectionRows(), $this->runner(), new TaskDeadline(new SettableMonotonicClock()), self::createStub(VersionedCache::class), new ResultHandler($this->logger), new \Tests\Support\StubMediaServerPause(fn(): string => $this->paused), $this->publisher());
         $context = new TaskExecutionContext(9, TaskKeys::of(SetEpisodeOrderSystemTask::class), $options + ['connection_ids' => [2]], [], null);
 
         return $task->execute($context, self::createStub(TaskProgressReporter::class));

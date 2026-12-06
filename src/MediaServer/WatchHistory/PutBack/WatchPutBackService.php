@@ -55,6 +55,8 @@ class WatchPutBackService
     /** A put back that finds another server at the connection's address. */
     private const string ANOTHER_SERVER = '%s answers as another server than the one the watch history was saved from, so nothing was put back there. The saved history is in ' . SettingsPath::Backups->value . ', and Restore Watch History with Clear Marks Not in the Save puts it back once that server answers again.';
     private const string BUSY = 'Another run changes %s, or its watch history is being put back. Run this again when that has ended.';
+    /** A put back whose server keeps showing the files of two libraries as other episodes. */
+    private const string SPLIT = '%s shows some files of these series as other episodes in one library than in another, so their marks were not put back. Refresh the series in each library in %s, and Restore Watch History After Renames puts the marks back.';
 
     public function __construct(
         private readonly WatchPutBackLedgers $ledgers,
@@ -396,7 +398,10 @@ class WatchPutBackService
             $this->logger->info(LogText::name($connection->name) . ' dropped marks that were put back, so they were put back again.', LogCategory::forClass(self::class));
         }
 
-        return ['report' => $report, 'problems' => $problems, 'again' => $again];
+        // A mark the server refused is still where the rename left it, so the save stays owed.
+        $refused = $report !== null && $report->total('failed') > 0;
+
+        return ['report' => $report, 'problems' => $problems, 'again' => $again || $refused];
     }
 
     /**
@@ -529,6 +534,13 @@ class WatchPutBackService
      * A server that shows none of the changes is asked once to scan, since a run that was stopped
      * asked for nothing.
      *
+     * Two libraries that hold the same files must also show each file as the same episode, because
+     * a server keeps marks by the episode, so a file one library shows as the episode another file
+     * is in the other library would take the marks of both. Plex shows a series that way after its
+     * order changed until each library refreshes it, which it does not do by itself, so the server
+     * is asked once at the start to refresh the series. A change the run itself told the server is
+     * refreshed whatever the connection's Scan Requests choice says, as the run's own refresh was.
+     *
      * @param list<WatchAccount> $accounts
      * @param list<string> $seriesIds
      * @param list<string> $titlePaths
@@ -545,6 +557,7 @@ class WatchPutBackService
         $alike = 0;
         $before = '';
         $asked = false;
+        $refreshed = false;
         $mapper = (new PathMapper($connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
         while (true) {
             if ($stop()) {
@@ -554,8 +567,9 @@ class WatchPutBackService
             $items = $read->isSuccess() ? array_merge(...array_values($read->getValue())) : [];
             $listed = self::paths($items, $mapper);
             $missing = array_diff($expected, $listed);
+            $split = self::librariesDisagree($items, $mapper);
             $elapsed = $this->clock->now() - $began;
-            $enough = $missing === [] || ($this->clock->now() - $since >= SettingsRegistry::WATCH_PUT_BACK_PARTIAL_SECONDS && array_intersect($part->left(), $listed) === [] && array_intersect($expected, $listed) !== []);
+            $enough = !$split && ($missing === [] || ($this->clock->now() - $since >= SettingsRegistry::WATCH_PUT_BACK_PARTIAL_SECONDS && array_intersect($part->left(), $listed) === [] && array_intersect($expected, $listed) !== []));
             $now = self::shape($items);
             $alike = $read->isSuccess() && $enough && $now === $before ? $alike + 1 : 0;
             $before = $now;
@@ -563,7 +577,21 @@ class WatchPutBackService
                 return Result::success('The server lists the files.', LogLevel::Debug);
             }
             if ($elapsed >= SettingsRegistry::WATCH_PUT_BACK_WAIT_SECONDS) {
-                return Result::runtimeFailure(sprintf('%s did not list the files in time.', LogText::name($connection->name)), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+                return Result::runtimeFailure(
+                    $split ? sprintf(self::SPLIT, LogText::name($connection->name), LogText::name($connection->name)) : sprintf('%s did not list the files in time.', LogText::name($connection->name)),
+                    LogLevel::Warning,
+                )->withCategory(LogCategory::forClass(self::class));
+            }
+            if (!$refreshed && $split) {
+                $refreshed = true;
+                $this->logger->info('Asking ' . LogText::name($connection->name) . ' to refresh the series in each library, because it shows some of their files as other episodes in one library than in another.', LogCategory::forClass(self::class));
+                if ($part->changed) {
+                    foreach ($titlePaths as $titlePath) {
+                        $this->notifier->refreshTitleFor($connection->id, $titlePath);
+                    }
+                } else {
+                    $this->notifier->rescanTitlesFor($connection->id, $titlePaths, true);
+                }
             }
             if (!$asked && $missing !== [] && $elapsed >= SettingsRegistry::WATCH_PUT_BACK_ASK_AFTER_SECONDS) {
                 $asked = true;
@@ -573,6 +601,47 @@ class WatchPutBackService
             $say(sprintf('Waiting for %s to list the files.', $connection->name));
             $pause();
         }
+    }
+
+    /**
+     * Whether two libraries show one episode at other files, among the files both of them list: the
+     * key the server keeps an episode's marks under stands at one file in a library and at another
+     * file in the other. A key that is an item's own id is shared with no other item, and files only
+     * one library lists, such as a second copy of an episode in a library of its own, are left out.
+     *
+     * @param list<WatchItem> $items
+     */
+    private static function librariesDisagree(array $items, PathMapper $mapper): bool
+    {
+        /** @var array<string, array<string, array<string, true>>> $held paths by library and by key */
+        $held = [];
+        /** @var array<string, array<string, true>> $listed paths by library */
+        $listed = [];
+        foreach ($items as $item) {
+            foreach (WatchFileParts::localPaths($item, $mapper) as $path) {
+                $listed[$item->libraryId][$path] = true;
+                if ($item->stateKey !== $item->remoteId) {
+                    $held[$item->libraryId][$item->stateKey][$path] = true;
+                }
+            }
+        }
+        $libraries = array_map(strval(...), array_keys($held));
+        foreach ($libraries as $at => $one) {
+            foreach (array_slice($libraries, $at + 1) as $other) {
+                $both = array_intersect_key($listed[$one], $listed[$other]);
+                foreach ($held[$one] as $key => $paths) {
+                    $here = array_keys(array_intersect_key($paths, $both));
+                    $there = array_keys(array_intersect_key($held[$other][$key] ?? [], $both));
+                    sort($here);
+                    sort($there);
+                    if ($here !== [] && $there !== [] && $here !== $there) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

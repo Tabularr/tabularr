@@ -336,6 +336,10 @@ describe("reading the machine's state", () => {
         expect(document.getElementById("mac-desc").textContent).toBe("Tabularr opens in the menu bar when you sign in.");
         const badges = [...document.querySelectorAll("[data-macos-only]")].map((badge) => badge.textContent);
         expect(badges).toEqual(["Windows and Linux only", "Windows and Linux only"]);
+        // The name and its chip are the parts of one line, set apart by the gap every line of parts uses.
+        const line = document.querySelector("[data-macos-only]")?.parentElement?.parentElement;
+        expect(line?.className).toBe("parts parts--inline");
+        expect(line?.firstElementChild?.textContent).toBe("Label");
     });
 
     /** A Mac window always keeps the system's title bar, so the choice shows System, disabled. */

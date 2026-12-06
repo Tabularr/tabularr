@@ -15,8 +15,8 @@ final class WatchRestoreRun
     /** @var null|\Closure(WatchRestoreLine): void */
     private readonly ?\Closure $each;
 
-    /** @var array{0: string, 1: list<WatchItem>}|null The series' items of the account read last. */
-    private ?array $seriesItems = null;
+    /** @var array<string, array<string, Result<list<WatchItem>>>> The episodes of series as each account holds them, by account and by the series asked for. */
+    private array $series = [];
 
     /**
      * @param bool $sameDatabase Whether the library database is the one the save was made from, so its title
@@ -46,15 +46,49 @@ final class WatchRestoreRun
      */
     public function seriesItems(WatchAccount $account): Result
     {
-        if ($this->seriesItems === null || $this->seriesItems[0] !== $account->id) {
-            $read = $this->history->readSeries($this->connection, $this->baseUrl, $account, $this->save->seriesIds);
-            if ($read->isFailure()) {
-                return $read;
-            }
-            $this->seriesItems = [$account->id, $read->getValue()];
+        return $this->series($account, $this->save->seriesIds);
+    }
+
+    /**
+     * The episodes of these series as the account holds them. Each account's are read once a
+     * restore, or earlier together with other accounts' by {@see readAhead()}, so a restore asks
+     * for no account's series twice.
+     *
+     * @param list<string> $seriesIds
+     * @return Result<list<WatchItem>>
+     */
+    public function series(WatchAccount $account, array $seriesIds): Result
+    {
+        $key = implode(',', $seriesIds);
+        $read = $this->series[$account->id][$key] ?? null;
+        if ($read === null || $read->isFailure()) {
+            // A read of several accounts that failed for this one is asked again on its own, as it was before.
+            $read = $this->history->readSeries($this->connection, $this->baseUrl, $account, $seriesIds);
+            $this->series[$account->id][$key] = $read;
         }
 
-        return Result::successWithArray($this->seriesItems[1], 'Series read.', LogLevel::Debug);
+        return $read;
+    }
+
+    /**
+     * Reads the series of several accounts together, which the server answers a few at a time, so
+     * each account's turn finds its read done. A server with dozens of accounts is then not asked
+     * for them one after another.
+     *
+     * @param list<WatchAccount> $accounts
+     * @param list<string> $seriesIds
+     */
+    public function readAhead(array $accounts, array $seriesIds): void
+    {
+        if ($accounts === [] || $seriesIds === []) {
+            return;
+        }
+        $key = implode(',', $seriesIds);
+        foreach ($this->history->readSeriesOfEach($this->connection, $this->baseUrl, $accounts, $seriesIds) as $index => $read) {
+            $this->series[$accounts[$index]->id][$key] = $read->isFailure()
+                ? $read
+                : Result::successWithArray(array_merge(...array_map(array_values(...), array_values($read->getValue()))), 'Series read.', LogLevel::Debug);
+        }
     }
 
     /** Counts a line, and hands it on when there is something to say about it. */

@@ -42,6 +42,7 @@ final readonly class ReviewMatchRow
      * @param string $titlePath The title's folder in the server's spelling, which the row menu's Copy copies.
      * @param array<string, ?ProviderRecordFacts> $records What each provider's record says of the title, or null where it has not matched it, keyed by service in the order a Matched view's comparison shows them.
      * @param array<string, string> $goneIds The title's IDs whose own provider answered it no longer holds them, keyed by column, which the card and the Details mark.
+     * @param array<string, int> $sources How many of the title's details each source gave in its last merge, the most first.
      */
     public function __construct(
         public int $titleId,
@@ -63,7 +64,9 @@ final readonly class ReviewMatchRow
         public string $titlePath = '',
         public array $records = [],
         public array $goneIds = [],
+        public array $sources = [],
     ) {}
+
 
     /**
      * The comparison of what Tabularr knows of the title with TheTVDB's and TMDB's records, which a
@@ -101,7 +104,7 @@ final readonly class ReviewMatchRow
     /** The row's Details: each candidate's signals with both sides, and the provider's edit page. */
     public function details(): ReviewMatchDetails
     {
-        return new ReviewMatchDetails($this->service, $this->label, $this->kind, $this->evidence, $this->ids, $this->idLabels, $this->idColumn, $this->goneIds);
+        return new ReviewMatchDetails($this->service, $this->label, $this->kind, $this->evidence, $this->ids, $this->idLabels, $this->idColumn, $this->goneIds, $this->sources);
     }
 
     /** `Movie` or `Series`. */

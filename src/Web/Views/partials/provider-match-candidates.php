@@ -11,6 +11,7 @@ use App\MetadataProvider\Matching\MatchSignal;
 use App\MetadataProvider\Support\MetadataProviderTitlePage;
 use App\Web\Config\Icon;
 use App\Web\Presenters\EmptyState;
+use App\Web\Presenters\InTabularrHeading;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ProviderMark;
 use App\Web\Presenters\ReviewMatchDetails;
@@ -126,7 +127,7 @@ $providerLabel = ConnectionTypes::find($service)->label ?? $service;
                             <thead>
                                 <tr>
                                     <th scope="col">Signal</th>
-                                    <th scope="col">In Tabularr</th>
+                                    <?php $inTabularr = $details->inTabularr(); ?><?= $inTabularr->headingHtml() ?>
                                     <th class="pm-details-gap" aria-hidden="true"></th>
                                     <th scope="col"><?= ProviderMark::html($service) ?></th>
                                     <th class="pm-details-gap" aria-hidden="true"></th>
@@ -135,7 +136,7 @@ $providerLabel = ConnectionTypes::find($service)->label ?? $service;
                             </thead>
                             <tbody>
                                 <?php foreach ($rows as $line): ?>
-                                    <tr<?= $line['state'] === '' ? '' : ' class="is-' . ViewEscape::escape($line['state']) . '"' ?>><th scope="row"><?= ViewEscape::escape($line['signal']) ?></th>
+                                    <tr<?= $line['state'] === '' ? '' : ' class="is-' . ViewEscape::escape($line['state']) . '"' ?>><?= InTabularrHeading::rowHeading($line['signal']) ?>
                                         <?php $cut = !ReviewMatchDetails::wraps($line['signal']); ?>
                                         <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"><?php $idLinks = $line['titleLinks'] ?? []; $idText = $line['title']; $idCut = $cut; require __DIR__ . '/provider-match-id-lines.php'; ?></td>
                                         <td class="pm-details-arrow"><?= Icon::SignalSides->html() ?></td>

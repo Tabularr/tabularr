@@ -22,7 +22,7 @@ $pickerOptions = [
     'disk' => 'On Disk',
     'tvdb' => 'TVDB Aired',
     'tmdb' => 'TMDB Aired',
-    'best' => 'TMDB Order That Fits Best',
+    'best' => 'Closest TMDB Order',
 ];
 $pickerSelect = static function (string $role, string $label) use ($pickerOptions): string {
     $html = '<select class="control control--sm pm-picker__select" data-season-pick="' . ViewEscape::escape($role) . '" data-action-change="review-matches.season-pick" aria-label="' . ViewEscape::escape($label) . '" data-tooltip="' . ViewEscape::escape($label) . '">';

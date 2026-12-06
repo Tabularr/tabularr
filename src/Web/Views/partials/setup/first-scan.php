@@ -6,6 +6,7 @@ use App\MediaInfo\DetailedMediaInfoMode;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\Spinner;
 use App\Web\Presenters\ViewEscape;
@@ -71,7 +72,7 @@ $robotUrl = ($showIllustrations ?? true) ? SettingsRegistry::randomIllustrationU
                         <span class="choice-card__body">
                             <span class="icon-tile icon-tile--sm" aria-hidden="true"><?php if ($mode === DetailedMediaInfoMode::Automatic): ?><?= Icon::AutomaticRule->html() ?><?php elseif ($mode === DetailedMediaInfoMode::Never): ?><?= Icon::ScanningPage->html() ?><?php else: ?><?= Icon::Search->html() ?><?php endif; ?></span>
                             <span class="setup-option__text">
-                                <span class="choice-card__title"><?= ViewEscape::escape($mode->label()) ?><?php if ($mode === DetailedMediaInfoMode::Automatic): ?> <?= Badge::html('Recommended', BadgeTone::Accent) ?><?php endif; ?></span>
+                                <span class="choice-card__title"><span class="parts parts--inline"><?= LineParts::htmlOf([ViewEscape::escape($mode->label()), $mode === DetailedMediaInfoMode::Automatic ? Badge::html('Recommended', BadgeTone::Accent) : '']) ?></span></span>
                                 <?php [$before, $after] = array_pad(explode(DetailedMediaInfoMode::SLOWDOWN, $mode->description(), 2), 2, null); ?>
                                 <span class="choice-card__desc"><?= ViewEscape::escape($before) ?><?php if ($after !== null): ?><strong><?= ViewEscape::escape(DetailedMediaInfoMode::SLOWDOWN) ?></strong><?= ViewEscape::escape($after) ?><?php endif; ?></span>
                             </span>

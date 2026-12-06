@@ -4,10 +4,19 @@
  * match, which takes the place of its episode when Change is chosen, and the further list Add an
  * Episode gives a file that holds more than one episode. A request that fails says why in the
  * dialog and leaves its list as it was.
+ *
+ * Set in Plex in the footer asks Plex what setting the order does. When Plex shows nothing the list
+ * cannot, the order is set at once: the button shows its work while the run goes on, and then the
+ * footer says the order is set, with Undo in the button's place. Otherwise Set Episode Order in
+ * Plex opens on the order with the files that change shown and a sentence saying why, and its Back
+ * comes back here on the same order.
  */
 import {registerActions} from "app/actions";
 import {extractErrorMessage} from "app/core";
 import {setInlineStatus} from "app/inline-status";
+import {requestJson} from "app/json-request";
+import {followRun, openEpisodeOrder} from "app/set-episode-order";
+import {spinnerHtml} from "app/spinner";
 import {toast} from "app/toast";
 
 /**
@@ -209,6 +218,85 @@ export async function exportList(link, event) {
     setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
+/**
+ * Set in Plex from the footer: sets the order at once, or opens Set Episode Order in Plex on it
+ * with the reason, or says why nothing is set.
+ *
+ * @param {HTMLElement} button
+ */
+export async function setInPlex(button) {
+    const footer = button.closest("#episode-compare-footer");
+    const status = footer?.querySelector("[data-compare-footer-status]") ?? null;
+    const {compareTitle: title = "", compareWish: wish = "", compareName: name = "", compareBack: back = ""} = button.dataset;
+    const label = button.textContent ?? "";
+    working(button, true, label);
+    setInlineStatus(status, "Reading the series from Plex…", {busy: true});
+    const answer = await requestJson("/ui/title/" + encodeURIComponent(title) + "/set-episode-order/direct", {json: {wish, name}});
+    if (!answer.ok) {
+        working(button, false, label);
+        setInlineStatus(status, answer.message, {tone: "error"});
+        return;
+    }
+    const data = answer.data?.data ?? {};
+    if (typeof data.review === "string") {
+        working(button, false, label);
+        setInlineStatus(status, "");
+        void openEpisodeOrder({titles: [title], wish, connection: String(data.connection ?? ""), filter: "change", note: data.review, back});
+        return;
+    }
+    if (typeof data.nothing === "string") {
+        working(button, false, label);
+        setInlineStatus(status, data.nothing);
+        return;
+    }
+    setInlineStatus(status, "Setting " + name + " in Plex…", {busy: true});
+    followRun(String(data.job_id ?? ""), title, wish, (ended, message) => {
+        if (!button.isConnected) {
+            return;
+        }
+        if (ended !== "completed") {
+            working(button, false, label);
+            setInlineStatus(status, message || "Set Episode Order in Plex failed.", {tone: "error"});
+            return;
+        }
+        setInlineStatus(status, name + " is set in Plex.", {tone: "success"});
+        button.replaceWith(undoButton(title));
+    });
+}
+
+/**
+ * Shows the button pressed and busy while Plex is read and the order is set, as every button
+ * that opens Set Episode Order in Plex shows a run of its series.
+ *
+ * @param {HTMLElement} button @param {boolean} busy @param {string} label
+ */
+function working(button, busy, label) {
+    /** @type {HTMLButtonElement} */ (button).disabled = busy;
+    if (busy) {
+        button.setAttribute("aria-busy", "true");
+        button.setAttribute("aria-pressed", "true");
+        button.innerHTML = spinnerHtml();
+        button.append(label);
+    } else {
+        button.removeAttribute("aria-busy");
+        button.removeAttribute("aria-pressed");
+        button.textContent = label;
+    }
+}
+
+/** @param {string} title @returns {HTMLButtonElement} the Undo that stands where Set in Plex did */
+function undoButton(title) {
+    const undo = document.createElement("button");
+    undo.type = "button";
+    undo.className = "btn btn--primary";
+    undo.dataset.action = "set-episode-order.open-dialog";
+    undo.dataset.setOrderMode = "undo";
+    undo.dataset.setOrderTitles = title;
+    undo.dataset.tooltip = "Opens Undo Episode Order, which sets the order Plex had before";
+    undo.textContent = "Undo…";
+    return undo;
+}
+
 ["htmx:responseError", "htmx:sendError", "htmx:timeout"].forEach((name) => document.addEventListener(name, showFailure));
 
 document.addEventListener("htmx:beforeRequest", (event) => {
@@ -230,4 +318,5 @@ registerActions({
     "episode-compare.change": (button) => showChoices(button),
     "episode-compare.add": (button) => addEpisode(button),
     "episode-compare.export": (link, event) => void exportList(link, event),
+    "episode-compare.set-in-plex": (button) => void setInPlex(button),
 });
