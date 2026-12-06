@@ -31,6 +31,12 @@ use App\Web\Presenters\EpisodeOrderPanel;
  */
 class EpisodeOrderChoices
 {
+    /** The words that say a choice's refetch was not queued, which the reason follows. */
+    private const string NOT_QUEUED = 'the refetch could not be queued: ';
+
+    /** What follows a provider's name where choosing its order put it first for the series. */
+    private const string FIRST_NOW = " is now the series' first source.";
+
     public function __construct(
         private readonly MetadataProviderEpisodeRepository $episodes,
         private readonly MetadataProviderTitleChoiceRepository $choices,
@@ -103,7 +109,30 @@ class EpisodeOrderChoices
             }
         }
 
-        return Result::successWithString('Undone. Tabularr numbers this series as it did before, and ' . $chosen->getValue()->providerLabel . ' fetches its episodes again in the background.', 'Use undone.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+        return self::undone($chosen->getValue());
+    }
+
+    /**
+     * What an Undo of Use says it did, from the panel of the order it chose again. The refetch of
+     * the series' episodes is promised only where it was queued, and otherwise the sentence says
+     * why it could not be, as Use's own sentence does.
+     *
+     * @return Result<string>
+     */
+    public static function undone(EpisodeOrderPanel $chosen): Result
+    {
+        if (!$chosen->noticeIsError) {
+            return Result::successWithString('Undone. Tabularr numbers this series as it did before, and ' . $chosen->providerLabel . ' fetches its episodes again in the background.', 'Use undone.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+        }
+        // The first source that choosing the order moved is put back after it, so its sentence is left out.
+        $notice = str_replace(' ' . $chosen->providerLabel . self::FIRST_NOW, '', $chosen->notice);
+        $at = strpos($notice, self::NOT_QUEUED);
+
+        return Result::successWithString(
+            'Undone, and the order chosen before is saved again' . ($at === false ? '. ' . $notice : ', but ' . substr($notice, $at)),
+            'Use undone without a refetch.',
+            LogLevel::Notice,
+        )->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -152,10 +181,10 @@ class EpisodeOrderChoices
             return self::invalid('The title is not a series.');
         }
         $moved = $first->getValue()['before'];
-        $says = $moved === null ? '' : ' ' . $built->providerLabel . " is now the series' first source.";
+        $says = $moved === null ? '' : ' ' . $built->providerLabel . self::FIRST_NOW;
         $notice = $launched->isSuccess()
             ? $built->withNotice('Saved. ' . $built->providerLabel . ' fetches this series\' episodes again in the background.' . $says, undo: $moved)
-            : $built->withNotice('Saved, but the refetch could not be queued: ' . rtrim(ReaderMessage::of($launched), '.') . '.' . $says, true, $moved);
+            : $built->withNotice('Saved, but ' . self::NOT_QUEUED . rtrim(ReaderMessage::of($launched), '.') . '.' . $says, true, $moved);
 
         return Result::successWithObject($notice, 'Episode order chosen.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }

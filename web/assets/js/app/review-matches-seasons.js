@@ -25,7 +25,10 @@ import {countNoun, formatCount} from "app/count-formatter";
 import {isolate} from "app/core";
 import {openMenu} from "app/menu-controller";
 import {pinPopoverToAnchor} from "app/popover-anchor";
-import {toast} from "app/toast";
+import {dismissToast, toast} from "app/toast";
+
+/** Each toast `showDone` put up that may still show, with the element it was shown beside. */
+const doneToasts = new Map();
 
 const STORAGE_KEY = "review_matches_compare_pair";
 
@@ -450,12 +453,31 @@ export function showDone(element) {
     if (!element.hidden) {
         element.focus({preventScroll: true});
     }
+    dismissOutdated();
+    let shown;
     if (element.hidden) {
-        toast[tone](message, {placement: "stack"});
+        shown = toast[tone](message, {placement: "stack"});
     } else if (element.classList.contains("pm-seasons__pick--menu")) {
-        toast[tone](message, {anchor: underSeasons(element), side: "below-start"});
+        shown = toast[tone](message, {anchor: underSeasons(element), side: "below-start"});
     } else {
-        toast[tone](message, {anchor: element});
+        shown = toast[tone](message, {anchor: element});
+    }
+    doneToasts.set(shown, element);
+}
+
+/**
+ * Takes away each toast of an earlier Use or Undo whose card was drawn again since, which the
+ * element it was shown beside leaving the page tells, because the card no longer shows what it
+ * says, so the toast of a Use never stands beside the toast of the Undo that reversed it.
+ */
+function dismissOutdated() {
+    for (const [shown, beside] of doneToasts) {
+        if (!shown.isConnected) {
+            doneToasts.delete(shown);
+        } else if (!beside.isConnected) {
+            doneToasts.delete(shown);
+            dismissToast(shown);
+        }
     }
 }
 

@@ -1204,6 +1204,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — *Undo* after *Use in Tabularr* puts back the series' first source.** On an episode
+  order card of *Metadata Matches*, a *Use* that made TMDB the first source of a series whose first
+  source was the default kept TMDB first after its *Undo*, so the series kept TMDB's name, season
+  names, episode names, genres, and certification. *Undo* now puts the default back.
+- **UI — *Undo* after *Use in Tabularr* says when its refetch could not be queued, and the toast of
+  the *Use* leaves.** The toast of an *Undo* said that the series' episodes were fetched again even
+  when the refetch could not be queued, and the toast of the *Use* it reversed stayed beside it. The
+  *Undo*'s toast now says that the refetch could not be queued and why, and the toast of the *Use*
+  leaves when the *Undo* answers.
+- **UI — A long record name stays inside its card on *Metadata Matches*.** A TMDB or TVDB record
+  whose name holds a long word with no spaces ran past the card in *To Decide* and in the card
+  *Confirm* draws, and gave the page a sideways scrollbar. The name now breaks at the card's edge.
 - **Library — A Jellyfin or Emby library with thousands of items of one sort name is read in
   full.** A Jellyfin walk sorts by sort name, name, and date added, and an Emby walk by sort name
   and item id, so a music library of 7,000 tracks with one sort name is stored and counted rather
