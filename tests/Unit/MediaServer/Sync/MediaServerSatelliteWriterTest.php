@@ -1356,6 +1356,85 @@ final class MediaServerSatelliteWriterTest extends TestCase
     }
 
     /**
+     * Property: while items join and leave a listing of long runs of one sort name at random places
+     * between pages, before the walk's place, inside the run it is reading, or after it, and the
+     * server sometimes fails a request once, which the walk asks again, or twice, which fails the
+     * page, a walk by the sort key never applies an item twice, counts a page that failed twice as
+     * failed, and when it sees no move and no failed page has read every item that
+     * stayed in the listing from the first page to the last. That is what lets a Jellyfin or Emby
+     * library be marked filled only when it is.
+     */
+    public function testATiedWalkReadsEveryItemThatStayedOrSaysItDidNotWhileItemsJoinAndLeave(): void
+    {
+        $wrong = [];
+        for ($seed = 1; $seed <= 800; $seed++) {
+            mt_srand($seed);
+            $count = mt_rand(4, 160);
+            $names = mt_rand(1, 5);
+            $pageSize = mt_rand(2, 16);
+            $listing = [];
+            foreach (range(0, $count - 1) as $n) {
+                $listing[] = ['Id' => 'i' . $n, 'SortName' => 'n' . mt_rand(0, $names - 1)];
+            }
+            usort($listing, static fn(array $a, array $b): int => strcmp($a['SortName'], $b['SortName']));
+            $stayed = array_fill_keys(array_column($listing, 'Id'), true);
+            $changes = mt_rand(0, 4);
+            $failAt = $seed % 5 === 0 ? mt_rand(1, 6) : 0;
+            $failsTwice = $seed % 10 === 0;
+            $added = 0;
+
+            $stats = new MediaServerSyncStats();
+            $seen = [];
+            $requests = 0;
+            $this->writer()->eachPage(
+                $stats,
+                $pageSize,
+                static function (int $start, int $limit) use (&$listing, &$requests, &$stayed, &$changes, &$added, $failAt, $failsTwice, $names): Result {
+                    $requests++;
+                    if ($requests === $failAt || ($failsTwice && $failAt > 0 && $requests === $failAt + 1)) {
+                        return Result::runtimeFailure('Operation timed out after 30001 milliseconds with 0 bytes received', LogLevel::Debug)->withCategory('test');
+                    }
+                    if ($requests > 1 && $changes > 0 && mt_rand(0, 1) === 1) {
+                        $changes--;
+                        if ($listing !== [] && mt_rand(0, 1) === 1) {
+                            $at = mt_rand(0, count($listing) - 1);
+                            unset($stayed[$listing[$at]['Id']]);
+                            array_splice($listing, $at, 1);
+                        } else {
+                            $listing[] = ['Id' => 'added' . ++$added, 'SortName' => 'n' . mt_rand(0, $names)];
+                            usort($listing, static fn(array $a, array $b): int => strcmp($a['SortName'], $b['SortName']));
+                        }
+                    }
+
+                    return self::tiedPage($listing, $start, $limit);
+                },
+                static function (array $item) use (&$seen): void {
+                    $seen[] = Cast::toString($item['Id']);
+                },
+                false,
+                itemKey: self::itemKey(...),
+                tieKey: self::tieKey(...),
+            );
+
+            if ($requests >= 2000) {
+                $wrong[] = sprintf('seed %d did not stop', $seed);
+            }
+            if (count($seen) !== count(array_unique($seen))) {
+                $wrong[] = sprintf('seed %d applied an item twice', $seed);
+            }
+            if ($failsTwice && $failAt > 0 && $requests > $failAt && $stats->getPagesFailed() === 0) {
+                $wrong[] = sprintf('seed %d did not count the failed page', $seed);
+            }
+            $unread = array_values(array_diff(array_keys($stayed), $seen));
+            if ($stats->getListingsMoved() === 0 && $stats->getPagesFailed() === 0 && $unread !== []) {
+                $wrong[] = sprintf('seed %d saw no move and passed over %s', $seed, implode(', ', $unread));
+            }
+        }
+
+        self::assertSame([], $wrong);
+    }
+
+    /**
      * A walk that read fewer distinct items than the listing counts has not read the whole listing,
      * whatever its pages showed, so it counts as a move, and its caller reads the listing again
      * rather than let a sweeping pass remove the item it did not read. Here the server counts seven
