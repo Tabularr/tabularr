@@ -61,6 +61,20 @@ final class ButtonsWithNamesAreCutTest extends TestCase
         self::assertSame([], $found, 'Each of these buttons shows a name, so it is btn--cut, its label sits in <span class="btn__cut">, and ValueTitle::attribute() gives it the whole label as its tooltip.');
     }
 
+    /**
+     * A cut button shrinks only as far as the boxes around it let it. A dialog's form grid with
+     * no column template grows its one column to the widest name, and the footer's end group
+     * grows to its widest button, so either one carried Merge and Delete or a tag editor's
+     * connection button past the dialog's edge.
+     */
+    public function testADialogsFormAndFooterLetACutButtonShrink(): void
+    {
+        $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/modals.css');
+
+        self::assertMatchesRegularExpression('~\n\.modal-form-grid \{[^}]*grid-template-columns: minmax\(0, 1fr\);~', $css, 'The form grid\'s column is as wide as the dialog and no wider.');
+        self::assertMatchesRegularExpression('~\n\.modal-footer__actions \{[^}]*min-width: 0;~', $css, 'The footer\'s end group may be narrower than its buttons.');
+    }
+
     public function testTheFeaturesThatCutTheirOwnLabelsDoSo(): void
     {
         foreach (self::CUT_BY_THEIR_FEATURE as $class => $stylesheet) {

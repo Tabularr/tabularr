@@ -641,8 +641,11 @@
  * meaning .field, .field-help, the heights and the focus rings, and this owns where
  * those controls sit inside a dialog. A settings page that is not a modal has a full
  * content column to stack in and does not want it. */
+/* The one column is as wide as the dialog and no wider, so a long name in a row, such as one in
+   a button that cuts it, never widens the form past the dialog's edge. */
 .modal-form-grid {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
 }
 
@@ -960,10 +963,13 @@
 
 /* The end group is as wide as its buttons, and grows into the free width of its row, which
    its feedback takes. Its buttons sit at the end, and wrap as the footer does, so a long row
-   breaks inside the dialog. */
+   breaks inside the dialog. It may also be narrower than its buttons, so a button that shows a
+   name, `btn--cut`, cuts the name inside the footer rather than widen the group past the
+   dialog's edge. */
 .modal-footer__actions {
     display: flex;
     flex: 1 1 auto;
+    min-width: 0;
     flex-wrap: wrap;
     justify-content: flex-end;
     align-items: center;
