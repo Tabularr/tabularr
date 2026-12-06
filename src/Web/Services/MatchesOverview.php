@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionRegistry;
+use App\Connections\Registry\ConnectionRole;
 use App\Core\Database\Changes\SharedCountSource;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -43,6 +46,7 @@ class MatchesOverview implements SharedCountSource
         private readonly WrongEpisodeReview $wrong,
         private readonly CompareProviders $compare,
         private readonly ResultHandler $resultHandler,
+        private readonly ConnectionRegistry $connections,
     ) {}
 
     /**
@@ -75,6 +79,7 @@ class MatchesOverview implements SharedCountSource
             matchingOn: $this->titles->matchingIsOn(),
             episodesOn: $episodesOn,
             serversOn: $s['servers'] !== [],
+            serversConnected: $this->serversConnected(),
             toDecide: $t['toDecide'],
             notFound: $t['notFound'],
             moved: $t['moved'],
@@ -178,6 +183,7 @@ class MatchesOverview implements SharedCountSource
             matchingOn: $figures->matchingOn,
             episodesOn: $episodesOn,
             serversOn: $s['servers'] !== [],
+            serversConnected: $this->serversConnected(),
             toDecide: $figures->toDecide,
             notFound: $figures->notFound,
             moved: $figures->moved,
@@ -186,6 +192,19 @@ class MatchesOverview implements SharedCountSource
             wrongShown: $s['shown'],
             wrongWaiting: $s['waiting'],
             servers: $s['servers'],
+        ));
+    }
+
+    /**
+     * The media server connections that are turned on, such as Plex, Jellyfin, and Emby, whether or
+     * not Tabularr has read their series yet. It reads the connections Tabularr keeps in memory, so it
+     * asks no server.
+     */
+    private function serversConnected(): int
+    {
+        return count(array_filter(
+            $this->connections->getEnabledConnections(),
+            static fn(Connection $connection): bool => ConnectionRole::forType($connection->type) === ConnectionRole::MediaServer,
         ));
     }
 

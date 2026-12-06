@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Services;
 
+use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -19,6 +20,7 @@ use App\Web\Services\MatchesOverview;
 use App\Web\Services\ProviderMatchReview;
 use App\Web\Services\WrongEpisodeReview;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\StubConnectionRegistry;
 
 /**
  * The top bar reads the cheap counts of Title Matching first and stops there while something waits in
@@ -62,6 +64,31 @@ final class MatchesOverviewTest extends TestCase
         self::assertSame([11, 4, [['name' => 'Plex Main', 'shown' => 500, 'wrong' => 15]]], [$figures->wrongShown, $figures->wrongWaiting, $figures->servers]);
         self::assertSame(6, $figures->hidden, 'Hidden counts the files a person hid beside the titles.');
         self::assertSame(['count' => 11, 'name' => 'Metadata Matches, 11 files wait under Media Server Episodes'], $overview->waiting());
+    }
+
+    /**
+     * The figures count the media server connections that are turned on, so the overview tells a
+     * server that is connected but not read yet from no server at all. Sonarr and a media server
+     * that is turned off are not counted.
+     */
+    public function testTheFiguresCountTheMediaServersThatAreTurnedOn(): void
+    {
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('available')->willReturn(false);
+        $wrong = self::createStub(WrongEpisodeReview::class);
+        $wrong->method('hiddenCount')->willReturn(Result::successWithInt(0));
+        $wrong->method('servers')->willReturn(Result::successWithArray([]));
+        $wrong->method('counts')->willReturn(Result::successWithArray([]));
+        $connections = StubConnectionRegistry::of([
+            StubConnectionRegistry::connection('plex'),
+            StubConnectionRegistry::connection('jellyfin'),
+            StubConnectionRegistry::connection('emby', enabled: false),
+            StubConnectionRegistry::connection('sonarr'),
+        ]);
+
+        $figures = self::overview(self::titlesWithNothingWaiting(), $orders, $wrong, connections: $connections)->figures()->getValue();
+
+        self::assertSame([false, 2], [$figures->serversOn, $figures->serversConnected]);
     }
 
     public function testWhileEpisodesIsOffEveryFileShownWrongIsShownWrong(): void
@@ -205,14 +232,14 @@ final class MatchesOverviewTest extends TestCase
         self::assertSame([true, false], $asked, 'The whole figures and the top bar\'s counts are read.');
     }
 
-    private static function overview(ProviderMatchReview $titles, EpisodeOrderReview $orders, WrongEpisodeReview $wrong, ?CompareProviders $compare = null): MatchesOverview
+    private static function overview(ProviderMatchReview $titles, EpisodeOrderReview $orders, WrongEpisodeReview $wrong, ?CompareProviders $compare = null, ?ConnectionRegistry $connections = null): MatchesOverview
     {
         if ($compare === null) {
             $compare = self::createStub(CompareProviders::class);
             $compare->method('figures')->willReturn(Result::successWithNullableObject(null, CompareFigures::class));
         }
 
-        return new MatchesOverview($titles, $orders, $wrong, $compare, new ResultHandler(self::createStub(LoggerInterface::class)));
+        return new MatchesOverview($titles, $orders, $wrong, $compare, new ResultHandler(self::createStub(LoggerInterface::class)), $connections ?? StubConnectionRegistry::empty());
     }
 
     private static function titlesWithNothingWaiting(): ProviderMatchReview

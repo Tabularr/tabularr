@@ -20,6 +20,8 @@ final readonly class MatchesFigures
      * @param bool $matchingOn Whether Match Titles by Name is on.
      * @param bool $episodesOn Whether TMDB is usable, which Episodes needs.
      * @param bool $serversOn Whether a media server that holds series is on and read.
+     * @param int $serversConnected The media server connections that are turned on, read or not, so
+     *        a server whose series Tabularr has not read yet is told from no server at all.
      * @param int $toDecide The titles To Decide lists.
      * @param array<string, int> $notFound The titles Not Found lists, keyed by the provider's label.
      * @param int $moved The pairs Moved Titles lists.
@@ -42,6 +44,7 @@ final readonly class MatchesFigures
         public bool $matchingOn = true,
         public bool $episodesOn = true,
         public bool $serversOn = true,
+        public int $serversConnected = 0,
         public int $toDecide = 0,
         public array $notFound = [],
         public int $moved = 0,
