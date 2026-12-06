@@ -228,6 +228,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Docs — The Mac guides say to choose Allow when macOS asks whether Tabularr may find devices on
+  local networks.** The Mac app and Homebrew on a Mac guides say macOS asks this once, soon after
+  Tabularr first starts, and that without it Tabularr cannot reach Sonarr, Radarr, Plex, or any
+  other app on another computer.
+- **Docs — The Mac app and Homebrew guides show pictures of Tabularr's Mac app as it is now.** The
+  menu bar menu, the question before Stop Server, the window, Login Items, the folder question, and
+  Finder's replace question were taken again on macOS 27 in dark and light.
 - **Desktop — A run nobody started raises a desktop notification only when it brings news.** A
   scheduled or automatic run, such as the nightly Check for Updates, raises one only when it finds
   something to tell, such as a new version, while a run a person started still raises one whatever

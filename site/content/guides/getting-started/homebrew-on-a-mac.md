@@ -81,6 +81,8 @@ macOS says in a notification that Tabularr can run in the background, and System
 
 ![Login Items in System Settings, with Tabularr running in the background](shot:mac-login-items "Login Items lists the service as Tabularr. The other entries belong to the Mac the shot was taken on."){.narrow}
 
+macOS also asks once whether Tabularr may find devices on local networks, the first time Tabularr looks for apps on your network, often within a minute of its first start. Choose Allow, because Tabularr reaches Sonarr, Radarr, Plex, and the other apps you connect through your network, and without it Tabularr cannot reach any app on another computer. System Settings → Privacy & Security → Local Network lists the answer as Tabularr, and turning it on there later has the same effect.
+
 <!-- fold What is a background service on a Mac? -->
 
 A service is a program that runs with no window. macOS starts a per-user service, which it calls a launch agent, when you sign in and stops it when you sign out. `brew services` writes the agent and asks macOS to run it, so you never edit the file yourself.
