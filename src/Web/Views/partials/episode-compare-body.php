@@ -51,7 +51,7 @@ $entryVals = static fn(int $entryId): string => Json::encodeValue(['service' => 
     <select class="control control--sm eo-order" name="pick" aria-label="Episode Order"
             hx-get="/partials/title/<?= (int) $titleId ?>/episode-compare?body=1" hx-trigger="change" hx-target="#episode-compare-body" hx-swap="innerHTML">
         <?php foreach ($compared['lines'] as $line): ?>
-            <option value="<?= ViewEscape::escape($line->service . '|' . $line->value) ?>"<?= $line->service === $compared['service'] && $line->value === $compared['value'] ? ' selected' : '' ?>><?= ViewEscape::escape($line->name() . ' · ' . $line->sentence()) ?></option>
+            <option value="<?= ViewEscape::escape($line->service . '|' . $line->value) ?>"<?= $line->service === $compared['service'] && $line->value === $compared['value'] ? ' selected' : '' ?>><?= ViewEscape::escape($line->name() . ': ' . $line->sentence()) ?></option>
         <?php endforeach; ?>
     </select>
     <div class="segmented-control segmented-control--sm" role="group" aria-label="Episodes">
@@ -81,7 +81,7 @@ $entryVals = static fn(int $entryId): string => Json::encodeValue(['service' => 
     <tbody>
     <?php foreach ($compared['rows'] as $row): ?>
         <tr data-fit="<?= ViewEscape::escape($row->filter()->value ?? '') ?>"<?= $row->note() !== '' ? ' class="is-warning"' : '' ?>>
-            <td class="data-table__main eo-name"<?= ValueTitle::attribute(trim($row->number . ' ' . $row->name)) ?>><span class="eo-clip"><span class="eo-number"><?= ViewEscape::escape($row->number) ?></span> <?= ViewEscape::escape($row->name) ?></span></td>
+            <td class="data-table__main eo-name"<?= ValueTitle::attribute(trim($row->number . ' ' . $row->name)) ?>><span class="eo-clip"><span class="eo-number"><?= ViewEscape::escape($row->number) ?></span> <?= ViewEscape::name($row->name) ?></span></td>
             <?php if ($shown['date']): ?><td class="data-table__muted data-table__end eo-date<?= $row->date === '' ? ' data-table__blank' : '' ?>" data-label="Aired"><?= ViewEscape::escape($row->date) ?></td><?php endif; ?>
             <td class="eo-episode<?= $row->state === EpisodeMatchState::Sure ? '' : ' eo-episode--choice' ?>" data-label="<?= ViewEscape::escape($compared['provider']) ?>">
                 <?php if ($row->state === EpisodeMatchState::Sure): ?>

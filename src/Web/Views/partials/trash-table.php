@@ -248,7 +248,7 @@ $removalLabels = [
                     <td class="data-table__fill data-table__main trash-file">
                         <span class="trash-file-name"<?= ValueTitle::attribute($entry->filePath !== '' ? $showPath($entry->filePath) : $entry->filename) ?>><?= MiddleCut::html($displayName) ?></span>
                         <?php if ($isCopy): ?>
-                            <span class="trash-file-dir"<?= ValueTitle::attribute($showPath($entry->filePath)) ?> dir="ltr"><?= MiddleCut::html('Copy of ' . basename($entry->filePath)) ?></span>
+                            <span class="trash-file-dir"<?= ValueTitle::attribute($showPath($entry->filePath)) ?> dir="ltr"><?= MiddleCut::html(basename($entry->filePath), 'Copy of ') ?></span>
                         <?php elseif ($directoryLabel !== ''): ?>
                             <span class="trash-file-dir"<?= ValueTitle::attribute($directoryLabel) ?> dir="ltr"><?= ViewEscape::shownPath($directoryLabel) ?></span>
                         <?php endif; ?>

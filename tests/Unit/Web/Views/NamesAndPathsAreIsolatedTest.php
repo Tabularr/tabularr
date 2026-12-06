@@ -12,20 +12,22 @@ use Tests\Support\Prose\IsolatedValueEchoes;
 use Tests\Support\ReadsFolders;
 
 /**
- * A view writes each name that a sentence carries through `ViewEscape::name()` and each path it
- * shows as the disk has it through `ViewEscape::shownPath()`, so a right-to-left name, or one that
- * holds a direction override, never turns the rest of its sentence or its path around.
+ * A view writes each name it shows through `ViewEscape::name()` and each path it shows as the disk
+ * has it through `ViewEscape::shownPath()`, so a right-to-left name, or one that holds a direction
+ * override, never turns the words or the number beside it around, as "סדרות 4K" would read
+ * "4 סדרותK", and never turns the rest of its sentence or its path around.
  *
  * A name is a value whose expression ends in a word such as name, title, folder, file, tag, library,
- * or connection, and it is in a sentence when words stand before or after it in the same block of
- * text, inside an inline element such as `<strong>` or `<code>` or outside it. A path is a value that
+ * or connection, wherever the view shows it as text: in a sentence, or alone, as a library chip or
+ * a group header. Text inside an option of a select is passed, because an option holds text alone
+ * and no `<bdi>` element. A path is a value that
  * goes through `$showPath()`, `$showHostPath()`, or `PathNormalizer::forDisplay()`, or whose
  * expression ends in path or dir, wherever the page shows it. An echo that only looks like one, such
  * as a count of files, is allowed by an entry of `data/isolated-value-exceptions.php`, which says why.
- * `tests/js/names-in-sentences-are-isolated.test.js` holds the scripts to the same rule.
+ * `tests/js/names-and-paths-are-isolated.test.js` holds the scripts to the same rule.
  */
 #[ReadsFolders('src/Web/Views')]
-final class NamesInSentencesAreIsolatedTest extends TestCase
+final class NamesAndPathsAreIsolatedTest extends TestCase
 {
     private const string VIEWS = __DIR__ . '/../../../../src/Web/Views';
 
@@ -37,7 +39,7 @@ final class NamesInSentencesAreIsolatedTest extends TestCase
     /** An expression that shows a path, through a path display helper or by its name. */
     private const string PATH = '/^(?:\$show(?:Host)?Path|PathNormalizer::forDisplay|dirname)\(|(?:\$|->|\[\')\w*?(?:path|dir|directory)(?:\'\])?$/i';
 
-    public function testEveryNameInASentenceAndEveryShownPathIsIsolated(): void
+    public function testEveryShownNameAndPathIsIsolated(): void
     {
         $exceptions = self::exceptions();
         $used = [];
@@ -53,11 +55,11 @@ final class NamesInSentencesAreIsolatedTest extends TestCase
             }
         }
 
-        self::assertSame([], $findings, 'Write a name in a sentence with ViewEscape::name() and a shown path with ViewEscape::shownPath(). A value that is neither goes into tests/Unit/Web/Views/data/isolated-value-exceptions.php with why.');
+        self::assertSame([], $findings, 'Write a shown name with ViewEscape::name() and a shown path with ViewEscape::shownPath(). A value that is neither goes into tests/Unit/Web/Views/data/isolated-value-exceptions.php with why.');
         self::assertSame([], array_keys(array_diff_key($exceptions, $used)), 'These exceptions allow a value no view echoes any more, so remove them.');
     }
 
-    public function testTheGuardFindsANameInASentenceAndAShownPath(): void
+    public function testTheGuardFindsAShownNameAndAShownPath(): void
     {
         $source = "<p>Tabularr has not scanned the <?= ViewEscape::escape(\$names) ?> libraries.</p>\n"
             . "<p>In <strong><?= ViewEscape::escape(\$library->name) ?></strong></p>\n"
@@ -65,14 +67,18 @@ final class NamesInSentencesAreIsolatedTest extends TestCase
             . "<div title=\"Open <?= ViewEscape::escape(\$title) ?>\"><?= ViewEscape::escape(\$showPath(\$file)) ?></div>\n"
             . "<p>The details are in <?= ViewEscape::shownPath(\$showHostPath(\$logPath)) ?>, from <?= ViewEscape::name(\$appName) ?>.</p>\n"
             . "<?php \$folderLabel = \$folder !== '' ? \$showPath(\$folder) : ''; ?>\n"
-            . "<span class=\"dir\"><?= ViewEscape::escape(\$folderLabel) ?></span>\n";
+            . "<span class=\"dir\"><?= ViewEscape::escape(\$folderLabel) ?></span>\n"
+            . "<span class=\"chip\"><?= ViewEscape::escape(\$library->name) ?></span>\n"
+            . "<select><option value=\"<?= ViewEscape::escape(\$code) ?>\"><?= ViewEscape::escape(\$languageName) ?></option></select>\n";
 
         self::assertSame(
             [
-                [1, 'names a value in a sentence without ViewEscape::name()', '$names'],
-                [2, 'names a value in a sentence without ViewEscape::name()', '$library->name'],
+                [1, 'shows a name without ViewEscape::name()', '$names'],
+                [2, 'shows a name without ViewEscape::name()', '$library->name'],
+                [3, 'shows a name without ViewEscape::name()', "\$row['name']"],
                 [4, 'shows a path without ViewEscape::shownPath()', '$showPath($file)'],
                 [7, 'shows a path without ViewEscape::shownPath()', '$folderLabel'],
+                [8, 'shows a name without ViewEscape::name()', '$library->name'],
             ],
             array_map(static fn(array $echo): array => [$echo['line'], $echo['finding'], $echo['value']], self::echoesOf($source)),
         );

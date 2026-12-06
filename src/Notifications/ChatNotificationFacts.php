@@ -391,7 +391,7 @@ final class ChatNotificationFacts
             'runtime' => $seconds !== null && $seconds >= 60 ? CountFormatter::format((int) round($seconds / 60)) . ' min' : '',
             'rated'   => Cast::toString($title['certification'] ?? ''),
             'genres'  => implode(', ', Cast::toStringList($title['genres'] ?? null)),
-            'ratings' => implode(' · ', $scores),
+            'ratings' => implode(', ', $scores),
             'library' => Cast::toString(self::object($data, 'library')['name'] ?? ''),
         ];
     }

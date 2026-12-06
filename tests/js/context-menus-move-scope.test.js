@@ -36,6 +36,7 @@ describe('path operation mode preview', () => {
                 <div data-path-operation-affected="titles" hidden>Title files</div>
                 <input name="destination_path"
                        value="/media/Series/ANIME/Akane-banashi (2026)">
+                <p data-dest-shown><code></code></p>
                 <button data-path-operation-submit disabled>Move</button>
                 <div class="inline-status inline-status--error"><span class="inline-status__text">Cannot continue: collision.</span></div>
                 <div data-media-manager-move-helper
@@ -89,6 +90,17 @@ describe('path operation mode preview', () => {
         expect(destination.value).toBe('/media/Series/ANIME-DUB');
         expect(document.querySelector('[data-path-operation-result]').textContent)
             .toBe('/media/Series/ANIME-DUB/Season 01');
+    });
+
+    it('shows the typed destination under the field with each folder name isolated', () => {
+        const dialog = document.querySelector('[data-path-operation-dialog]');
+        const override = String.fromCodePoint(0x202E);
+        document.querySelector('input[name="destination_path"]').value = `/media/${override}Series`;
+
+        updatePathOperationDialog(dialog);
+
+        expect(document.querySelector('[data-dest-shown] code').innerHTML)
+            .toBe(`/<bdi>media</bdi>/<bdi>${override}Series</bdi>`);
     });
 
     it('clears a stale collision warning after the user changes the destination', () => {

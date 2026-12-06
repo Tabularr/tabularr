@@ -238,7 +238,7 @@ final readonly class SubtitleFileActionStep
         ];
     }
 
-    /** A subtitle's language and type, as `English · SDH · SRT`. */
+    /** A subtitle's language and type, as `English, SDH, SRT`. */
     private function trackDescription(SubtitleSource $source): string
     {
         $parts = [$this->languageName($source)];
@@ -250,7 +250,7 @@ final readonly class SubtitleFileActionStep
         }
         $parts[] = $source->format->label();
 
-        return implode(' · ', $parts);
+        return implode(', ', $parts);
     }
 
     private function languageName(SubtitleSource $source): string

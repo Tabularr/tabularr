@@ -4,7 +4,7 @@
  * the facts about it beside. A big preset is searched here, and nothing it does asks for anything.
  */
 import {badgeHtml} from "app/badge";
-import {escapeHtml, optionNameHtml} from "app/core";
+import {escapeHtml, nameHtml, optionNameHtml} from "app/core";
 import {countText, formatCount} from "app/count-formatter";
 import {emptyLineHtml} from "app/empty-state";
 import {iconHtml} from "app/icons";
@@ -65,7 +65,7 @@ export function setTagsTableHtml(tags) {
         const group = tag.group === "" ? '<span class="preset-browser-few">No group</span>'
             : escapeHtml(tag.group) + (tag.groupNew ? " " + badgeHtml("New", {tone: "accent", small: true}) : "");
         const rules = tag.rules.length === 0 ? '<span class="preset-browser-few">No rule gives it.</span>'
-            : tag.rules.map((rule) => `<p><b>${escapeHtml(rule.name)}</b> ${escapeHtml(rule.when)}</p>` + (rule.note ? `<p>${escapeHtml(rule.note)}</p>` : "")).join("");
+            : tag.rules.map((rule) => `<p><b>${nameHtml(rule.name)}</b> ${escapeHtml(rule.when)}</p>` + (rule.note ? `<p>${escapeHtml(rule.note)}</p>` : "")).join("");
         return `<tr><td class="preset-browser-mark-sample">${setChipsHtml([tag], 1)}</td>`
             + `<td class="preset-browser-mark-columns">${group}</td><td class="preset-browser-set-rules">${rules}</td></tr>`;
     }).join("");
@@ -137,7 +137,7 @@ export function sideHtml(preset, options) {
         : `<a class="preset-browser-link" href="${escapeHtml(options.page)}" target="_blank" rel="noopener noreferrer">${iconHtml("external-links")}View on ${escapeHtml(ONLINE_PRESET_HOST)}</a>`;
     const refused = preset.refused ? `<p class="preset-browser-refused">${escapeHtml(preset.refused)} It cannot be imported.</p>` : "";
     return `<aside class="preset-browser-side"><p class="preset-browser-kicker">${escapeHtml(KIND_NAMES[options.kind] + (options.online ? "" : ", included"))}</p>`
-        + `<h2>${escapeHtml(preset.name)}</h2><p class="preset-browser-side-description">${escapeHtml(preset.description)}</p>${refused}${standing}`
+        + `<h2>${nameHtml(preset.name)}</h2><p class="preset-browser-side-description">${escapeHtml(preset.description)}</p>${refused}${standing}`
         + `<dl class="preset-browser-facts">${factsHtml}</dl>`
         + (author + page === "" ? "" : `<div class="preset-browser-links">${author}${page}</div>`) + "</aside>";
 }

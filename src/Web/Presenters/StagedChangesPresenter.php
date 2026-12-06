@@ -152,7 +152,7 @@ final class StagedChangesPresenter
                 'Size',
                 from: $this->bytes->format($sourceBytes),
                 to: $this->bytes->format($outputBytes),
-                note: StagedFilesPresenter::percent($outputBytes, $sourceBytes) . ' · ' . StagedFilesPresenter::signed($this->bytes, $outputBytes - $sourceBytes),
+                note: StagedFilesPresenter::percent($outputBytes, $sourceBytes) . ', ' . StagedFilesPresenter::signed($this->bytes, $outputBytes - $sourceBytes),
             );
         }
 

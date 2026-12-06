@@ -379,7 +379,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
                             <p class="pm-row-status"><?= Badge::html($row->stateLabel(), $row->state === 'review' ? BadgeTone::Info : BadgeTone::Muted, small: true) ?></p>
                         <?php endif; ?>
                         <h2 class="pm-row-title"><?= ViewEscape::escape(TitleYear::name($row->title, $row->year)) ?></h2>
-                        <p class="pm-row-folder"><span><?= ViewEscape::escape($row->kindLabel()) ?></span><span><?= ViewEscape::escape($row->label) ?></span><span data-tooltip="The title's folder"><?= ViewEscape::escape($row->folder) ?></span></p>
+                        <p class="pm-row-folder"><span><?= ViewEscape::escape($row->kindLabel()) ?></span><span><?= ViewEscape::escape($row->label) ?></span><span data-tooltip="The title's folder"><?= ViewEscape::name($row->folder) ?></span></p>
                         <?php if ($facts !== [] || $idLinks !== []): ?>
                             <p class="pm-row-facts">
                                 <?php foreach ($facts as $fact): ?>

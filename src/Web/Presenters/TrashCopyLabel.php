@@ -15,7 +15,7 @@ use App\Library\Files\TrashCopyTrack;
 final class TrashCopyLabel
 {
     /**
-     * The track a copy holds, as "Track 3 · eng · SRT · Signs", with its number, its language,
+     * The track a copy holds, as "Track 3, eng, SRT, Signs", with its number, its language,
      * the format of the copy, and its title, or "In trash" for a copy of no track.
      *
      * @param array<array-key, mixed> $copy One entry of a monitor row's `trash_copies`.
@@ -29,7 +29,7 @@ final class TrashCopyLabel
         $info = TrashCopyTrack::fromJson(Cast::toString($copy['track_json'] ?? ''));
         $format = $extension !== '' ? $extension : ($info !== null ? $info->format : '');
 
-        return implode(' · ', array_filter([
+        return implode(', ', array_filter([
             'Track ' . Cast::toInt($copy['track']),
             $info !== null ? $info->language : '',
             strtoupper($format),

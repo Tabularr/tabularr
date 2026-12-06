@@ -111,7 +111,7 @@ $noConnection = 'No usable Sonarr or Radarr connection matches these files.';
                     <summary class="ctx-dialog-affected-summary"><?= ViewEscape::escape($heading) ?></summary>
                     <div class="ctx-dialog-affected-list">
                         <?php foreach ($filePaths as $filePath): ?>
-                            <div class="er-selected-file"><?= ViewEscape::escape(basename($filePath)) ?></div>
+                            <div class="er-selected-file"><?= ViewEscape::name(basename($filePath)) ?></div>
                         <?php endforeach; ?>
                     </div>
                 </details>
@@ -211,7 +211,7 @@ $noConnection = 'No usable Sonarr or Radarr connection matches these files.';
                                            data-original="<?= ViewEscape::escape($original) ?>"
                                         <?= $checked ? ' checked' : '' ?>
                                         <?= $mixed ? ' data-effective-state="mixed"' : '' ?>>
-                                    <span><?= ViewEscape::escape($label) ?><?= isset($overrides[$name]) ? ' · Local override' : '' ?></span>
+                                    <span><?= ViewEscape::escape($label) ?><?= isset($overrides[$name]) ? ' (local override)' : '' ?></span>
                                 </label>
                             <?php endforeach; ?>
                             <?php if (isset($overrides['proper']) || isset($overrides['repack'])): ?>

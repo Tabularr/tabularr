@@ -15,6 +15,7 @@ use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\InlineStatus;
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\Logo;
 use App\Web\Presenters\MediaDetailTitlePanel;
 use App\Web\Presenters\StatusTone;
@@ -193,13 +194,13 @@ $factsHtml = static function (array $rows) use ($rowValueHtml, $eventHtml): stri
                 <div class="media-detail__block">
                     <div class="media-detail__block-head"><span class="media-detail__eyebrow"><?= ViewEscape::escape($memberTerm !== '' ? $memberTerm : 'Episode') ?></span></div>
                     <h4 class="media-detail__block-title"><?= $copySlot('<span>' . ViewEscape::escape($entryName) . '</span>', $entryName, 'Copy the ' . strtolower($memberTerm !== '' ? $memberTerm : 'episode') . ' title') ?></h4>
-                    <div class="media-detail__meta">
-                        <?= ViewEscape::escape(implode(' · ', array_filter([
+                    <div class="media-detail__meta"><span class="parts">
+                        <?= LineParts::html([
                             $code,
                             $dateOnly($entry['release_date'] ?? '') !== '' ? $datedWord . $dateOnly($entry['release_date'] ?? '') : '',
                             $formatDuration(Cast::toFloat($entry['duration'] ?? 0)),
-                        ]))) ?>
-                    </div>
+                        ]) ?>
+                    </span></div>
                     <?php if ($entrySummary !== ''): ?>
                         <p class="media-detail__summary"><?= ViewEscape::escape($entrySummary) ?></p>
                     <?php endif; ?>
@@ -210,13 +211,13 @@ $factsHtml = static function (array $rows) use ($rowValueHtml, $eventHtml): stri
                 <div class="media-detail__block">
                     <div class="media-detail__block-head"><span class="media-detail__eyebrow"><?= ViewEscape::escape($groupTerm !== '' ? $groupTerm : 'Folder') ?></span></div>
                     <h4 class="media-detail__block-title"><?= ViewEscape::escape($folderSummary->volumeName !== '' ? $folderSummary->volumeName : trim($groupTerm . ' ' . (int) $folderSummary->volume)) ?></h4>
-                    <div class="media-detail__meta">
-                        <?= ViewEscape::escape(implode(' · ', array_filter([
+                    <div class="media-detail__meta"><span class="parts">
+                        <?= LineParts::html([
                             CountFormatter::withNoun($folderSummary->fileCount, $memberNoun, $memberNoun . 's'),
                             $folderSummary->airedFrom !== '' ? $datedWord . $folderSummary->airedFrom . ($folderSummary->airedTo !== $folderSummary->airedFrom ? ' to ' . $folderSummary->airedTo : '') : '',
                             $formatDuration($folderSummary->duration),
-                        ]))) ?>
-                    </div>
+                        ]) ?>
+                    </span></div>
                     <?php if ($folderSummary->volumeSummary !== ''): ?>
                         <p class="media-detail__summary"><?= ViewEscape::escape($folderSummary->volumeSummary) ?></p>
                     <?php endif; ?>
@@ -264,7 +265,7 @@ $factsHtml = static function (array $rows) use ($rowValueHtml, $eventHtml): stri
                 <?php if ($genres !== [] || $seriesMeta !== []): ?>
                     <div class="media-detail__genres">
                         <?php foreach ($genres as $genre): ?><?= Badge::html(Cast::toString($genre), small: true) ?><?php endforeach; ?>
-                        <?php if ($seriesMeta !== []): ?><span class="media-detail__meta"><?= ViewEscape::escape(implode(' · ', $seriesMeta)) ?></span><?php endif; ?>
+                        <?php if ($seriesMeta !== []): ?><span class="media-detail__meta"><span class="parts parts--inline"><?= LineParts::html($seriesMeta) ?></span></span><?php endif; ?>
                     </div>
                 <?php endif; ?>
             </div>
@@ -273,10 +274,10 @@ $factsHtml = static function (array $rows) use ($rowValueHtml, $eventHtml): stri
                 <div class="media-detail__block media-detail__block--wide media-detail__block--artist">
                     <div class="media-detail__block-head"><span class="media-detail__eyebrow">Artist</span></div>
                     <?php if ($albumArtists->several): ?>
-                        <h4 class="media-detail__block-title"><?= ViewEscape::escape($albumArtist->name) ?></h4>
+                        <h4 class="media-detail__block-title"><?= ViewEscape::name($albumArtist->name) ?></h4>
                     <?php endif; ?>
                     <?php if ($albumArtist->dates() !== []): ?>
-                        <div class="media-detail__meta"><?= ViewEscape::escape(implode(' · ', $albumArtist->dates())) ?></div>
+                        <div class="media-detail__meta"><span class="parts"><?= LineParts::html($albumArtist->dates()) ?></span></div>
                     <?php endif; ?>
                     <?php if ($albumArtist->biography !== ''): ?>
                         <p class="media-detail__summary media-detail__summary--clamped media-detail__summary--lines"><?= ViewEscape::escape($albumArtist->biography) ?></p>

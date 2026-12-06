@@ -9,6 +9,7 @@ use App\Web\Help\HelpDialog;
 use App\Web\Presenters\HeldLibrariesPanel;
 use App\Web\Presenters\ModalChrome;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -83,7 +84,7 @@ $when = static function (string $utc) use ($dateFormatter): string {
                     <tbody>
                     <?php foreach ($counts as $row): ?>
                         <tr>
-                            <th scope="row"><?= ViewEscape::escape($row['label']) ?></th>
+                            <th scope="row" class="data-table__fill"<?= ValueTitle::attribute($row['label']) ?>><?= ViewEscape::escape($row['label']) ?></th>
                             <td class="data-table__num"><?= ViewEscape::escape(CountFormatter::format($row['count'])) ?></td>
                         </tr>
                     <?php endforeach; ?>
@@ -102,7 +103,7 @@ $when = static function (string $utc) use ($dateFormatter): string {
                 <label>Database File</label>
                 <div class="restore-report-facts">
                     <div><code><?= ViewEscape::shownPath($databasePath) ?></code></div>
-                    <div><?= ViewEscape::escape($databaseSize) ?> &middot; schema v<?= $schemaVersion ?></div>
+                    <div class="parts"><span><?= ViewEscape::escape($databaseSize) ?></span> <span>schema v<?= $schemaVersion ?></span></div>
                 </div>
             </div>
 

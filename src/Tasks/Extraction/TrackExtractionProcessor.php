@@ -133,11 +133,11 @@ class TrackExtractionProcessor
             }
             if (!$ledger->claim($path, $source)) {
                 $taken++;
-                $keptTags[] = ['text' => $label . ' · ' . self::TAKEN_IN_RUN, 'title' => basename($path)];
+                $keptTags[] = ['text' => $label . ', ' . lcfirst(self::TAKEN_IN_RUN), 'title' => basename($path)];
                 continue;
             }
             if (!$request->overwrite && (file_exists(WindowsLongPath::forPhp($path)) || is_link(WindowsLongPath::forPhp($path)))) {
-                $keptTags[] = ['text' => $label . ' · Already extracted', 'title' => basename($path)];
+                $keptTags[] = ['text' => $label . ', already extracted', 'title' => basename($path)];
                 continue;
             }
             if (file_exists(WindowsLongPath::forPhp($path))) {

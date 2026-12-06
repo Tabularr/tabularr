@@ -98,7 +98,7 @@ $hideAllVals = Json::encodeValue(['from' => 'review', 'group' => $query->group])
                 <tr class="pm-wrong-head">
                     <th colspan="4" scope="rowgroup">
                         <div class="pm-wrong-head__in">
-                            <a class="pm-wrong-head__name" href="<?= ViewEscape::escape(TitlePage::path($head->titleId, $head->title)) ?>" data-tooltip="<?= ViewEscape::escape($seriesName) ?>"><?= ViewEscape::escape($seriesName) ?></a>
+                            <a class="pm-wrong-head__name" href="<?= ViewEscape::escape(TitlePage::path($head->titleId, $head->title)) ?>" data-tooltip="<?= ViewEscape::escape($seriesName) ?>"><?= ViewEscape::name($seriesName) ?></a>
                             <span class="pm-wrong-head__count"><?= ViewEscape::escape(CountFormatter::withNoun($seriesFiles[$head->titleId] ?? count($run), 'file', 'files')) ?></span>
                             <?php if (!$hiddenFiles): ?>
                                 <button type="button" class="btn btn--sm btn--ghost pm-wrong-head__hide" hx-post="/ui/title/<?= (int) $head->titleId ?>/wrong-episodes/hide" hx-vals="<?= ViewEscape::escape($hideAllVals) ?>"

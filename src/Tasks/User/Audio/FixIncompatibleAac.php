@@ -201,7 +201,7 @@ class FixIncompatibleAac extends AbstractBatchProcessor
                 && $trackChannels === '6'
                 && in_array($trackChannelLayout, $layouts, true)
             ) {
-                $fixedTags[] = ['text' => 'Track ' . $trackId . ' · ' . $trackChannelLayout, 'title' => 'AAC · 6 channels'];
+                $fixedTags[] = ['text' => 'Track ' . $trackId . ', ' . $trackChannelLayout, 'title' => 'AAC with 6 channels'];
 
                 $this->logger->debug('Tracks to fix: ');
                 $this->logger->debug(

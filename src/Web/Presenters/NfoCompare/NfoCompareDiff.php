@@ -93,7 +93,7 @@ final readonly class NfoCompareDiff
 
     public function head(string $side, int $tags): string
     {
-        return $side . ' · ' . CountFormatter::withNoun($tags, 'tag', 'tags');
+        return $side . ' (' . CountFormatter::withNoun($tags, 'tag', 'tags') . ')';
     }
 
     /**

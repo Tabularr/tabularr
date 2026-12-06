@@ -227,7 +227,7 @@ require __DIR__ . '/../partials/_path-display.php';
                     older version, and start it. The page that opens lists the backups there are.</li>
                 <?php elseif ($updateBackupGone): ?>
                 <li>If it keeps failing, go back to the version you had with an older backup. The backup
-                    Tabularr made before the update, <code><?= ViewEscape::escape($updateBackupName) ?></code>, is no
+                    Tabularr made before the update, <code><?= ViewEscape::name($updateBackupName) ?></code>, is no
                     longer in its folder, and Tabularr does not make another one of a database the update
                     has partly changed, so what Tabularr recorded after the older backup is lost.
                     Stop Tabularr, move the files whose names start with <code><?= ViewEscape::escape(MainDatabase::DEFAULT_FILE_NAME) ?></code> and
@@ -235,7 +235,7 @@ require __DIR__ . '/../partials/_path-display.php';
                     older version, and start it. The page that opens lists the backups that are left.</li>
                 <?php else: ?>
                 <li>If it keeps failing, go back to the version you had, with the backup Tabularr made
-                    before the update<?php if ($updateBackup !== ''): ?>, <code><?= ViewEscape::escape($updateBackupName) ?></code><?php endif; ?>.
+                    before the update<?php if ($updateBackup !== ''): ?>, <code><?= ViewEscape::name($updateBackupName) ?></code><?php endif; ?>.
                     Stop Tabularr, move the files whose names start with <code><?= ViewEscape::escape(MainDatabase::DEFAULT_FILE_NAME) ?></code> and
                     <code><?= ViewEscape::escape(RuntimeDatabase::DB_FILE_NAME) ?></code> out of the database folder, install the
                     older version, and start it. The page that opens lists the backups, and the backup made

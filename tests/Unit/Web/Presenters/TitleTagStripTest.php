@@ -170,7 +170,7 @@ final class TitleTagStripTest extends TestCase
         $config->method('settingBool')->willReturn(false);
         $strip = new TitleTagStrip(new TitleTagAssignmentRepository($main, $logger, $factory), new TitleTagRepository($main, $logger, $factory), self::createStub(CsrfService::class), $config, new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'), new ResultHandler($logger), \Tests\Support\TitleAppTagEditorFactory::create($main, $logger, $factory), self::createStub(TitleModalArt::class));
         $html = $strip->laneHtml(7, false);
-        self::assertMatchesRegularExpression('/title-tag-chip-label">Anime.*title-tag-chip-label">Zulu/s', $html);
+        self::assertMatchesRegularExpression('/title-tag-chip-label"><bdi>Anime.*title-tag-chip-label"><bdi>Zulu/s', $html);
         self::assertStringNotContainsString('title-tag-lane--sm', $html);
         self::assertTrue($this->db->exec('DROP TABLE media_title_tags'));
         $failure = $strip->response(7, false, false);

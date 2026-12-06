@@ -5,6 +5,7 @@ use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\ListWords;
 use App\Web\Config\Icon;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
@@ -53,7 +54,8 @@ if ($connections !== []) {
             $parts[] = $count($byRole[$role->name], strtolower($role->label()), strtolower($role->pluralLabel()));
         }
     }
-    $subtitle = implode(' · ', $parts);
+    $total = array_shift($parts);
+    $subtitle = $parts === [] ? $total : $total . ': ' . ListWords::joined($parts);
 }
 
 $shellSections = [

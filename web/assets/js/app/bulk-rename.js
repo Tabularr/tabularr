@@ -6,7 +6,7 @@
 import {requestJson} from "app/json-request";
 import {setCalloutText} from "app/callout";
 import {confirmDialog} from "app/confirm";
-import {extractErrorMessage, isolate} from "app/core";
+import {extractErrorMessage, isolate, setParts} from "app/core";
 import {countText, formatCount} from "app/count-formatter";
 import {EMPTIED_REASON, NO_NAME_REASON, computeSubtitleName, restoreSubtitleTags, numberedConflictName, conflictKey, findSidecarConflicts, diffSegments, leavesNoName, numberIndexes, replaceError, rulesFromForm, sidecarTarget, splitExtension} from "app/rename-rules";
 import {applyEdits, emptyEditList, parseEditListJson, serializeEditList} from "app/rename-edits";
@@ -1016,11 +1016,14 @@ function refreshPreview(root) {
 
     const skippedCount = Number(root.dataset.brSkipped || "0");
     if (meta) {
-        meta.textContent = formatCount(selectedCount) + " / " + formatCount(rows.length) + " selected  ·  " + formatCount(changed) + " changed" +
-            (shortened.size > 0 ? "  ·  " + formatCount(shortened.size) + " shortened" : "") +
-            (sidecarCount > 0 ? "  ·  " + countText(sidecarCount, "sidecar", "sidecars") : "") +
-            (skippedCount > 0 ? "  ·  " + formatCount(skippedCount) + " skipped" : "") +
-            (conflictCount > 0 ? "  ·  " + countText(conflictCount, "conflict", "conflicts") : "");
+        setParts(meta, [
+            formatCount(selectedCount) + " / " + formatCount(rows.length) + " selected",
+            formatCount(changed) + " changed",
+            shortened.size > 0 ? formatCount(shortened.size) + " shortened" : "",
+            sidecarCount > 0 ? countText(sidecarCount, "sidecar", "sidecars") : "",
+            skippedCount > 0 ? formatCount(skippedCount) + " skipped" : "",
+            conflictCount > 0 ? countText(conflictCount, "conflict", "conflicts") : "",
+        ]);
     }
 
     if (selectedCount === 0) {

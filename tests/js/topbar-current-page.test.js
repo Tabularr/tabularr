@@ -54,3 +54,30 @@ describe('the top bar', () => {
         expect(declarations('web/assets/css/app/layout.css', '.topbar-actions').gap).toBe('var(--space-2)');
     });
 });
+
+describe('the top bar Tasks link', () => {
+    /** Every rule of layout.css whose selector names the Tasks link's name. */
+    function rulesOnTheTasksName() {
+        const root = postcss.parse(fs.readFileSync(path.join(ROOT, 'web/assets/css/app/layout.css'), 'utf8'));
+        const found = [];
+        root.walkRules((rule) => {
+            if (/topbar-task/u.test(rule.selector) && /topbar-btn-label/u.test(rule.selector)) {
+                found.push(rule.selector.replace(/\s+/gu, ' ').trim());
+            }
+        });
+        return found;
+    }
+
+    it('shows its name Tasks while nothing runs, as Settings shows its name, and drops it only at the fit step that drops both', () => {
+        expect(rulesOnTheTasksName()).toEqual([
+            '.topbar[data-fit-steps~="control-icons"] :is(.topbar-tasks-btn, .topbar-settings-btn) .topbar-btn-label',
+        ]);
+    });
+
+    it('holds the hidden count in place, unseen, while the bar measures its room', () => {
+        expect(declarations('web/assets/css/app/layout.css', '.topbar.is-fitting .topbar-task-count[hidden]')).toEqual({
+            display: 'inline-flex',
+            visibility: 'hidden',
+        });
+    });
+});

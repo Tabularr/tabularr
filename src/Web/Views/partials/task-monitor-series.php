@@ -30,7 +30,7 @@ $rowClass = $seriesStatus->rowClass();
     <span class="tmr-time"></span>
     <span class="tmr-status-icon" aria-hidden="true"><i class="<?= ViewEscape::escape($statusIcon) ?>"></i></span>
     <div class="tmr-main">
-        <div class="tmr-name"<?= ValueTitle::attribute($series->titlePath) ?>><span class="tmr-name-head"><?= ViewEscape::escape($series->title) ?></span></div>
+        <div class="tmr-name"<?= ValueTitle::attribute($series->titlePath) ?>><span class="tmr-name-head"><?= ViewEscape::name($series->title) ?></span></div>
         <div class="tmr-result tmr-result--<?= ViewEscape::escape($seriesStatus->value) ?>"><?= ViewEscape::escape($series->summary) ?></div>
         <?php if ($series->detail !== ''): ?>
             <p class="tmr-detail-text"><?= ViewEscape::escape($series->detail) ?></p>

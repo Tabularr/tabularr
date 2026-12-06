@@ -9,6 +9,7 @@ use App\Web\Help\HelpDialog;
 use App\Web\Presenters\AppLink;
 use App\Web\Presenters\ModalChrome;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -71,7 +72,7 @@ $dateFormatter = $dateFormatter ?? null;
                     <tbody>
                     <?php foreach ($outcome->counts as $row): ?>
                         <tr>
-                            <th scope="row"><?= ViewEscape::escape($row['label']) ?></th>
+                            <th scope="row" class="data-table__fill"<?= ValueTitle::attribute($row['label']) ?>><?= ViewEscape::escape($row['label']) ?></th>
                             <td class="data-table__num"><?= ViewEscape::escape(CountFormatter::format($row['count'])) ?></td>
                         </tr>
                     <?php endforeach; ?>
@@ -140,7 +141,7 @@ $dateFormatter = $dateFormatter ?? null;
                     </span>
                     <ul class="report-notes" aria-labelledby="import-report-keys-label">
                         <?php foreach ($outcome->keysNeeded as $name): ?>
-                            <li><?= ViewEscape::escape($name) ?></li>
+                            <li><?= ViewEscape::name($name) ?></li>
                         <?php endforeach; ?>
                     </ul>
                 </div>
@@ -196,7 +197,7 @@ $dateFormatter = $dateFormatter ?? null;
                     <ul class="report-notes report-notes--scrollable" aria-labelledby="import-report-trigger-urls-label">
                         <?php foreach ($outcome->changedTriggerUrls as $changed): ?>
                             <li>
-                                <?= ViewEscape::escape($changed['name']) ?>:
+                                <?= ViewEscape::name($changed['name']) ?>:
                                 <?php if ($changed['oldPath'] !== ''): ?>
                                     <code><?= ViewEscape::shownPath($changed['oldPath']) ?></code> is now
                                 <?php else: ?>

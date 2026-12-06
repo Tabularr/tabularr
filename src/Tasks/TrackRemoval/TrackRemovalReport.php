@@ -73,7 +73,7 @@ final class TrackRemovalReport
             ], static fn(string $part): bool => $part !== '');
             $items[] = [
                 'text'  => in_array(strtolower($code), ['', 'null', 'und'], true) ? 'Undetermined' : ($name !== '' ? $name : strtoupper($code)),
-                'title' => implode(' · ', $title),
+                'title' => implode(', ', $title),
             ];
         }
 

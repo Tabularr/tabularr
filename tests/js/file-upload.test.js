@@ -166,7 +166,7 @@ describe('runUpload', () => {
 
         await runUpload(state, 1536);
 
-        expect(progress).toBe('50% · 1.50 KB of 3.00 KB · 1.50 KB/s');
+        expect(progress).toBe('50% 1.50 KB of 3.00 KB 1.50 KB/s');
     });
 
     it('sends a damaged chunk again', async () => {

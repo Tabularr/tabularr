@@ -37,7 +37,7 @@ $marked = static function (string $text) use ($words): string {
                 <?php foreach ($hits as $hit): ?>
                     <li><a class="help-list-item help-list-item--hit" href="<?= ViewEscape::escape($hit->page->url()) ?>">
                         <span class="help-list-title"><?= $marked($hit->page->title) ?></span>
-                        <span class="help-list-place"><?= ViewEscape::escape($hit->page->sectionTitle . ' / ' . $hit->page->groupTitle) ?></span>
+                        <span class="help-list-place"><?= ViewEscape::name($hit->page->sectionTitle) ?> / <?= ViewEscape::name($hit->page->groupTitle) ?></span>
                         <span class="help-list-desc"><?= $marked($hit->text) ?></span>
                     </a></li>
                 <?php endforeach; ?>

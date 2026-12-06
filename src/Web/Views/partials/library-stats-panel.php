@@ -19,6 +19,7 @@ use App\Web\Presenters\GrowthMeasures;
 use App\Web\Presenters\LibraryBandSets;
 use App\Web\Presenters\LibraryGrowth;
 use App\Web\Presenters\LibraryStatsFilterLinks;
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\PosterInitials;
 use App\Web\Presenters\Spinner;
 use App\Web\Presenters\StateDot;
@@ -465,7 +466,7 @@ $libraryComputeUrl = '/partials/library-panel/compute';
                         </div>
                     <?php endif; ?>
                 </div>
-                <h2 class="library-stats-name"><?= ViewEscape::escape($libraryName); ?></h2>
+                <h2 class="library-stats-name"><?= ViewEscape::name($libraryName); ?></h2>
                 <?php // The figures wait for the first file, so a library nothing was found in yet shows no row of zeros.?>
                 <?php if ($fileCount > 0): ?>
                     <div class="library-stats-figures">
@@ -483,7 +484,6 @@ $libraryComputeUrl = '/partials/library-panel/compute';
                         <?php if ($recentTitleCount > 0): ?>
                             <span class="library-stats-shelf__words"><?= ViewEscape::escape(CountFormatter::withNoun($recentTitleCount, ...$titleNoun)); ?><span class="library-stats-shelf__since"> in the last 30 days</span></span>
                             <?php if ($recentHref !== ''): ?>
-                                <span aria-hidden="true">·</span>
                                 <a class="library-stats-shelf__link" data-temp-filter href="<?= ViewEscape::escape($recentHref); ?>"
                                    data-tooltip="Show the files of the titles added in the last 30 days">Show in Table</a>
                             <?php endif; ?>
@@ -679,21 +679,23 @@ $libraryComputeUrl = '/partials/library-panel/compute';
                     'text'   => LibraryBandSets::columns($textSets, 3),
                 ];
                 $captions = [
-                    'titles' => $titleCount > 0 ? CountFormatter::withNoun($titleCount, ...$titleNoun) . ' · ' . CountFormatter::format($recentTitleCount) . ' added in the last 30 days' : '',
+                    'titles' => $titleCount > 0 ? [CountFormatter::withNoun($titleCount, ...$titleNoun), CountFormatter::format($recentTitleCount) . ' added in the last 30 days'] : [],
                     'files'  => $fileCount > 0
-                        ? CountFormatter::withNoun($fileCount, 'file', 'files')
-                            . ($folderCount > 0 ? ' in ' . CountFormatter::withNoun($folderCount, 'folder', 'folders') : '')
-                            . ' · average ' . $formatBytes($averageFileSizeBytes) . ' · largest ' . $formatBytes($largestFileSizeBytes)
-                        : '',
-                    'video'  => $videoTotal > 0 ? CountFormatter::withNoun($videoTotal, 'video track', 'video tracks') : '',
-                    'audio'  => $audioTotal > 0 ? CountFormatter::withNoun($audioTotal, 'audio track', 'audio tracks') : '',
-                    'text'   => $textTotal > 0 ? CountFormatter::withNoun($textTotal, 'subtitle track', 'subtitle tracks') . ' · ' . $subtitleCoveragePct . '% of titles have subtitles' : '',
+                        ? [
+                            CountFormatter::withNoun($fileCount, 'file', 'files') . ($folderCount > 0 ? ' in ' . CountFormatter::withNoun($folderCount, 'folder', 'folders') : ''),
+                            'average ' . $formatBytes($averageFileSizeBytes),
+                            'largest ' . $formatBytes($largestFileSizeBytes),
+                        ]
+                        : [],
+                    'video'  => $videoTotal > 0 ? [CountFormatter::withNoun($videoTotal, 'video track', 'video tracks')] : [],
+                    'audio'  => $audioTotal > 0 ? [CountFormatter::withNoun($audioTotal, 'audio track', 'audio tracks')] : [],
+                    'text'   => $textTotal > 0 ? [CountFormatter::withNoun($textTotal, 'subtitle track', 'subtitle tracks'), $subtitleCoveragePct . '% of titles have subtitles'] : [],
                 ];
                 ?>
                 <?php foreach ($sectionColumns as $sectionKey => $columns): ?>
                     <section data-library-section="<?= ViewEscape::escape($sectionKey); ?>" aria-label="<?= ViewEscape::escape($sectionName($sectionKey)); ?>"<?= $sectionKey === $firstSection ? '' : ' hidden'; ?>>
-                        <?php if ($captions[$sectionKey] !== ''): ?>
-                            <p class="library-stats-drawer__caption"><?= ViewEscape::escape($captions[$sectionKey]); ?></p>
+                        <?php if ($captions[$sectionKey] !== []): ?>
+                            <p class="library-stats-drawer__caption"><span class="parts"><?= LineParts::html($captions[$sectionKey]); ?></span></p>
                         <?php endif; ?>
                         <div class="library-stats-grid">
                             <?php foreach ($columns as $column): ?>

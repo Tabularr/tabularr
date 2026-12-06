@@ -416,8 +416,23 @@ export function toggleOrderMenu(button) {
 }
 
 /**
+ * The block an order's toast sits under: the last of the season table and the notes under it,
+ * before the ways out, so the toast covers neither those notes, the hint above the table, nor
+ * the side bar, and runs from the left edge the name shares with them. A card with no ways out
+ * keeps the toast under the name.
+ *
+ * @param {HTMLElement} name
+ * @returns {HTMLElement}
+ */
+function underSeasons(name) {
+    const above = name.closest("[data-match-target]")?.querySelector(".pm-ways-head")?.previousElementSibling;
+    return above instanceof HTMLElement && !above.hidden ? above : name;
+}
+
+/**
  * Shows what Use in Tabularr or its Undo did as a toast beside the button that now stands where
- * the pressed one did, and gives that button the focus, once the card drawn again is in the page.
+ * the pressed one did, under the season table and its notes for an order's name, and gives that
+ * button the focus, once the card drawn again is in the page.
  * The button forgets the message, so a later mount of the same card shows it no more. A holder
  * that is hidden, where the card has no such button, leaves the toast to the corner.
  *
@@ -435,7 +450,13 @@ export function showDone(element) {
     if (!element.hidden) {
         element.focus({preventScroll: true});
     }
-    toast[tone](message, element.hidden ? {placement: "stack"} : {anchor: element});
+    if (element.hidden) {
+        toast[tone](message, {placement: "stack"});
+    } else if (element.classList.contains("pm-seasons__pick--menu")) {
+        toast[tone](message, {anchor: underSeasons(element), side: "below-start"});
+    } else {
+        toast[tone](message, {anchor: element});
+    }
 }
 
 registerActions({

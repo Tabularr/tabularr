@@ -130,7 +130,7 @@ final class TaskHistorySearchTest extends TestCase
     public static function triggerLabels(): iterable
     {
         yield 'command line' => ['cli', '"Command line"'];
-        yield 'file changes' => ['watch', '"File changes"'];
+        yield 'file changes' => ['watch', '"files changed"'];
         yield 'manual label' => ['manual', 'manually Academy'];
         yield 'automatic label' => ['auto-missing', 'automatically'];
         yield 'scan libraries' => ['scan-all', '"Scan Libraries"'];

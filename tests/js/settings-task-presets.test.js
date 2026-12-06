@@ -158,7 +158,7 @@ describe("new preset dialog", () => {
         page.openNewPresetModal();
         click('.kind-card[data-kind="convert"]');
 
-        expect([el("task-preset-new-back").hidden, subtitle(), markIcon()]).toEqual([false, "Convert · 2 tasks", "fa-solid fa-rotate"]);
+        expect([el("task-preset-new-back").hidden, subtitle(), markIcon()]).toEqual([false, "Convert 2 tasks", "fa-solid fa-rotate"]);
 
         click("#task-preset-new-back");
         expect([el("task-preset-new-back").hidden, subtitle(), markIcon()]).toEqual([true, "", "fa-solid fa-bookmark"]);
@@ -190,7 +190,7 @@ describe("new preset dialog", () => {
 
         await vi.waitFor(() => expect(el("task-preset-new-modal").hidden).toBe(false));
         expect(document.activeElement).toBe(document.querySelector('[data-kind-picker-page="convert"] [data-service="remux"]'));
-        expect(subtitle()).toBe("Convert · 2 tasks");
+        expect(subtitle()).toBe("Convert 2 tasks");
         expect(triggered).toEqual([]);
     });
 

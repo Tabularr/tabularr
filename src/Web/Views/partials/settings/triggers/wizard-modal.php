@@ -226,7 +226,7 @@ $appConnections = is_array($appConnections ?? null) ? $appConnections : [];
                                 <?php if (count($connections) > 1): ?>
                                     <div class="wizard-set-webhook__connections">
                                         <?php foreach ($connections as $connection): ?>
-                                            <label class="field-check"><input type="checkbox" value="<?= ViewEscape::escape($connection['id']) ?>" data-wizard-app-connection checked> <?= ViewEscape::escape($connection['name']) ?><span class="wizard-set-webhook__added" data-wizard-app-added="<?= ViewEscape::escape($connection['id']) ?>" hidden>Added</span></label>
+                                            <label class="field-check"><input type="checkbox" value="<?= ViewEscape::escape($connection['id']) ?>" data-wizard-app-connection checked> <?= ViewEscape::name($connection['name']) ?><span class="wizard-set-webhook__added" data-wizard-app-added="<?= ViewEscape::escape($connection['id']) ?>" hidden>Added</span></label>
                                         <?php endforeach; ?>
                                     </div>
                                 <?php else: ?>

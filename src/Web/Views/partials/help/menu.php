@@ -69,11 +69,11 @@ $shows = static fn(HelpPageEntry $page, bool $inGroup): bool => $page->parent ==
 <?php endif; ?>
 <nav class="sidebar-pages" aria-label="Help pages" data-help-menu>
     <?php foreach ($index !== null ? $index->sections : [] as $section): ?>
-        <div class="sidebar-nav-heading"><?= ViewEscape::escape($section->title) ?></div>
+        <div class="sidebar-nav-heading"><?= ViewEscape::name($section->title) ?></div>
         <?php foreach ($section->groups as $group): ?>
             <?php $open = $holdsCurrent($group); ?>
             <details class="sidebar-nav-group sidebar-nav-group--titles"<?= $open ? ' open' : '' ?>>
-                <summary class="sidebar-nav-group-summary"><?= Icon::ExpandRow->html() ?><span><?= ViewEscape::escape($group->title) ?></span></summary>
+                <summary class="sidebar-nav-group-summary"><?= Icon::ExpandRow->html() ?><span><?= ViewEscape::name($group->title) ?></span></summary>
                 <div class="sidebar-nav-group-links">
                     <?php if ($group->overview !== null): ?>
                         <?= $link($group->overview, 'Overview') ?>

@@ -767,7 +767,7 @@ describe('an edit opens on the form', () => {
         expect(document.getElementById('connection-back').hidden).toBe(true);
         expect(document.getElementById('connection-cancel').hidden).toBe(true);
         expect(document.getElementById('connection-modal-title').textContent).toBe('Edit Connection');
-        expect(document.getElementById('connection-modal-subtitle').textContent).toBe('Sonarr · Media manager');
+        expect(document.getElementById('connection-modal-subtitle').textContent).toBe('Sonarr Media manager');
         expect(document.querySelector('#connection-modal-mark .logo').dataset.logo).toBe('sonarr');
     });
 

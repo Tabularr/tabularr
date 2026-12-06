@@ -1353,7 +1353,7 @@ describe('the option form in the modal', () => {
         editor.refresh();
 
         expect(resetAll().hidden).toBe(false);
-        expect(host.querySelector('[data-more-meta]').textContent).toBe('1 option · 1 changed');
+        expect(host.querySelector('[data-more-meta]').textContent).toBe('1 option, 1 changed');
 
         host.querySelector('[data-option-key="force"]').checked = false;
         editor.refresh();

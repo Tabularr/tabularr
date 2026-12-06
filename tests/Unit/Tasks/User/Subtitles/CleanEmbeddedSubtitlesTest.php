@@ -486,7 +486,7 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->changed);
         self::assertSame('Cleaned 1 subtitle', $outcome->report?->summary);
-        self::assertSame([['text' => 'Track 2 · spa · SRT', 'title' => '']], $outcome->report->details[0]->items);
+        self::assertSame([['text' => 'Track 2, spa, SRT', 'title' => '']], $outcome->report->details[0]->items);
     }
 
     public function testAPlanRunSkipsAVideoThatChangedAfterItsPreview(): void

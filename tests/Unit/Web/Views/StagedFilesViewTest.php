@@ -64,7 +64,7 @@ final class StagedFilesViewTest extends TestCase
         foreach (['data-panel="outputs"', 'data-panel="changes"', 'data-action="staged.accept"', 'data-action="staged.reject"'] as $control) {
             self::assertStringContainsString($control, $html);
         }
-        self::assertStringContainsString('Part 1 · S01E01', $html);
+        self::assertStringContainsString('Part 1 (S01E01)', $html);
         self::assertStringContainsString('Cut at 22:31', $html);
         self::assertStringContainsString('data-id="7" data-index="0" data-offset="1321"', $html, 'Last 30 s starts 30 seconds before the cut');
         self::assertStringContainsString('data-id="7" data-index="1" data-offset="0"', $html);
@@ -180,7 +180,7 @@ final class StagedFilesViewTest extends TestCase
 
         $path = htmlspecialchars(PathNormalizer::forDisplay($season . '/Show S01E03.mkv'), ENT_QUOTES);
         self::assertMatchesRegularExpression(
-            '~<span class="copy-slot"><span class="sf-out-name" title="Show S01E03\.mkv" data-title-value>Show S01E03\.mkv</span><button type="button" class="copy-slot__button" data-action="clipboard\.copy"\s+'
+            '~<span class="copy-slot"><span class="sf-out-name" title="Show S01E03\.mkv" data-title-value><bdi>Show S01E03\.mkv</bdi></span><button type="button" class="copy-slot__button" data-action="clipboard\.copy"\s+'
             . 'data-copy-text="' . preg_quote($path, '~') . '" data-tooltip="Copy the full path" aria-label="Copy the full path of Show S01E03\.mkv">~',
             $html,
         );
@@ -305,7 +305,7 @@ final class StagedFilesViewTest extends TestCase
         self::assertStringContainsString('<input type="hidden" name="job" value="12" data-staged-param>', $html);
         self::assertStringContainsString('<input type="hidden" name="page" value="1" data-staged-param>', $html);
         self::assertMatchesRegularExpression('~class="chip is-on" aria-pressed="true" data-action="staged\.filter-task" data-task="' . TaskKeys::of(ConvertToMp4::class) . '"~', $html);
-        self::assertStringContainsString('<span data-runs-label>' . TaskKeys::of(ConvertToMp4::class) . ' · Task #12</span>', $html);
+        self::assertStringContainsString('<span data-runs-label>' . TaskKeys::of(ConvertToMp4::class) . ' (Task #12)</span>', $html);
         self::assertMatchesRegularExpression('~name="q" value="show"[^>]*data-staged-param hx-preserve~', $html);
         self::assertSame(2, substr_count($html, 'data-staged-row'));
         self::assertStringContainsString('1–2 of 2 files', $html);
@@ -328,7 +328,7 @@ final class StagedFilesViewTest extends TestCase
             stagedAt: '2026-09-24 10:00:00',
         )]);
 
-        self::assertStringContainsString('<span class="sf-name" data-tooltip="' . htmlspecialchars(PathNormalizer::forDisplay('/tv/Show/Show S01E03.mp4'), ENT_QUOTES) . '">Show S01E03.mp4</span>', $html);
+        self::assertStringContainsString('<span class="sf-name" data-tooltip="' . htmlspecialchars(PathNormalizer::forDisplay('/tv/Show/Show S01E03.mp4'), ENT_QUOTES) . '"><bdi>Show S01E03.mp4</bdi></span>', $html);
         self::assertStringNotContainsString('sf-path', $html);
     }
 

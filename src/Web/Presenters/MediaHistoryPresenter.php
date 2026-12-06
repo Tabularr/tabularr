@@ -720,7 +720,7 @@ final class MediaHistoryPresenter
                     'label'  => $label,
                     'value'  => $value,
                     'text'   => $measures->text($measure, $value),
-                    'detail' => implode(' · ', array_filter($details[$measure] ?? [])),
+                    'detail' => implode(', ', array_filter($details[$measure] ?? [])),
                 ];
             }
             $previousSize = $sizeBytes;

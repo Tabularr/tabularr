@@ -71,7 +71,7 @@ final class MediaInfoResponsePresenter
                 'is_default'      => (bool) ($track->default ?? ($idx === 0)),
                 'needs_transcode' => $isIncompatible,
                 // Fidelity figures, which the audio preview player prints as pills
-                // reading "FLAC · 44.1 kHz · 24-bit · 1.1 Mbps". Null when the source
+                // reading "FLAC, 44.1 kHz, 24-bit, 1.1 Mbps". Null when the source
                 // did not report them, and the client then omits the pill rather than
                 // inventing a value.
                 'sampling_rate'   => $track->samplingRate,

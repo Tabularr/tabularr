@@ -68,7 +68,7 @@ final class MediaDetailComparisonPartialsTest extends TestCase
         self::assertStringContainsString('<table class="data-table data-table--sm data-table--pan data-table--sticky data-table--hover data-table--select">', $html);
         self::assertStringContainsString('<tr data-file-id="1" data-action="media-panel.open-file">', $html);
         self::assertStringContainsString('<tr class="is-selected" aria-current="true" data-file-id="2" data-action="media-panel.open-file">', $html);
-        self::assertStringContainsString('<td><button type="button" class="media-detail__file-open" data-tooltip="Show this file\'s details">Episode 1</button></td>', $html);
+        self::assertStringContainsString('<td><button type="button" class="media-detail__file-open" data-tooltip="Show this file\'s details"><bdi>Episode 1</bdi></button></td>', $html);
     }
 
     /**
@@ -234,8 +234,8 @@ final class MediaDetailComparisonPartialsTest extends TestCase
         self::assertStringContainsString('Totals across 2 files', $html);
         self::assertStringContainsString('<td>2 files</td>', $html);
         self::assertStringContainsString('<td class="media-detail__odd">1 file</td>', $html);
-        self::assertStringContainsString('EN English', $html);
-        self::assertStringContainsString('<td class="data-table__wrap">Commentary</td>', $html);
+        self::assertStringContainsString('EN <bdi>English</bdi>', $html);
+        self::assertStringContainsString('<td class="data-table__wrap"><bdi>Commentary</bdi></td>', $html);
         self::assertStringContainsString('<td class="data-table__wrap"><span class="data-table__none">None</span></td>', $html);
     }
 

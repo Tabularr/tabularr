@@ -17,7 +17,7 @@ final class OpeningRulesCardTest extends TestCase
     {
         $html = $this->card([$this->row(new OpeningRule('r1', 'video', new OpeningChoice(OpeningChoiceKind::UserApp, 'V & L', OpeningChoiceKind::Preview)), ['mkv', 'mp4'])]);
 
-        self::assertStringContainsString('<strong>Video</strong>', $html);
+        self::assertStringContainsString('<strong><bdi>Video</bdi></strong>', $html);
         self::assertStringContainsString('2 extensions', $html);
         self::assertStringContainsString('Opens in <span class="option-name">V &amp; L</span>. A browser shows <span class="option-name">Preview</span>.', $html);
         self::assertStringContainsString('aria-label="Move Video" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"', $html);
@@ -32,7 +32,7 @@ final class OpeningRulesCardTest extends TestCase
     {
         $html = $this->card([$this->row(new OpeningRule(OpeningRule::EVERYTHING_ELSE, OpeningRule::EVERYTHING_ELSE, new OpeningChoice(OpeningChoiceKind::Preview)), [])]);
 
-        self::assertStringContainsString('<strong>Everything Else</strong>', $html);
+        self::assertStringContainsString('<strong><bdi>Everything Else</bdi></strong>', $html);
         self::assertStringContainsString('data-rule-everything-else', $html);
         self::assertStringNotContainsString('shared-builder-drag-handle', $html);
         self::assertStringNotContainsString('shared-builder-row-num', $html);

@@ -27,7 +27,7 @@ interface ScanProgressListener
      * @param int       $percent Overall scan progress, 0–100.
      * @param string    $message One-line description of the current work, already
      *                           formatted for display, such as
-     *                           "Scanning files 12,000 of 366,000 · step 1/6". It reads left
+     *                           "Scanning files 12,000 of 366,000, step 1/6". It reads left
      *                           to right in falling importance, because the dashboard chip
      *                           shows about its first 45 characters and hides the rest behind
      *                           a hover title.

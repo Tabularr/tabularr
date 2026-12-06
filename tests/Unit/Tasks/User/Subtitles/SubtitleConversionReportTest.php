@@ -34,8 +34,8 @@ final class SubtitleConversionReportTest extends TestCase
         self::assertSame(FileReportDetail::TAGS, $report->details[0]->kind);
         self::assertSame('Converted', $report->details[0]->label);
         self::assertSame([
-            ['text' => 'Track 3 · eng · ASS', 'title' => 'Signs'],
-            ['text' => 'Track 5 · jpn · ASS', 'title' => ''],
+            ['text' => 'Track 3, eng, ASS', 'title' => 'Signs'],
+            ['text' => 'Track 5, jpn, ASS', 'title' => ''],
         ], $report->details[0]->items);
     }
 
@@ -55,7 +55,7 @@ final class SubtitleConversionReportTest extends TestCase
         self::assertSame('Converted 1 VTT subtitle to SRT', $report->summary);
         self::assertCount(2, $report->details);
         self::assertSame('Cleaned', $report->details[1]->label);
-        self::assertSame([['text' => 'Track 4 · SRT', 'title' => '']], $report->details[1]->items);
+        self::assertSame([['text' => 'Track 4, SRT', 'title' => '']], $report->details[1]->items);
     }
 
     public function testADryRunSaysWhatARealRunWouldDo(): void
@@ -85,7 +85,7 @@ final class SubtitleConversionReportTest extends TestCase
             'srt',
         );
 
-        self::assertSame('Converted 1 ASS subtitle to SRT (Track 3 · eng · ASS; Styled: Track 4 · eng · ASS)', $report->toLogLine());
+        self::assertSame('Converted 1 ASS subtitle to SRT (Track 3, eng, ASS; Styled: Track 4, eng, ASS)', $report->toLogLine());
     }
 
     /** Several languages read as one phrase. */

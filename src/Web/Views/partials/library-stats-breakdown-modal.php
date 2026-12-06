@@ -43,7 +43,7 @@ $filter = LibraryStatsFilterLinks::forDimension($dimension);
         </div>
         <div class="modal-body breakdown-body">
             <div class="breakdown-meta">
-                <span><?= ViewEscape::escape($scopeName) ?></span>
+                <span><?= ViewEscape::name($scopeName) ?></span>
                 <span><?= ViewEscape::escape(CountFormatter::withNoun($uniqueValues, 'unique value', 'unique values')) ?></span>
             </div>
             <?php if ($rows === []): ?>

@@ -235,7 +235,7 @@ final class MediaInfoComparePresenter
             . (($music->trackPositionTotal ?? 0) > 0 ? ' of ' . $music->trackPositionTotal : '');
 
         return new CompareLine(
-            implode(' · ', array_filter([trim((string) $music?->album), trim((string) $music?->albumPerformer)])),
+            implode(' by ', array_filter([trim((string) $music?->album), trim((string) $music?->albumPerformer)])),
             array_values(array_filter([$track, $music?->originalYear === null ? '' : (string) $music->originalYear])),
         );
     }

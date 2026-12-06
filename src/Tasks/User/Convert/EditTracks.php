@@ -326,7 +326,7 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
         $items = [];
         foreach ($dropped as $track) {
             $items[] = [
-                'text'  => ucfirst($track['type']->value) . ($track['language'] !== '' ? ' · ' . $track['language'] : ''),
+                'text'  => ucfirst($track['type']->value) . ($track['language'] !== '' ? ', ' . $track['language'] : ''),
                 'title' => $track['title'],
             ];
         }

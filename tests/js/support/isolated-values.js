@@ -147,10 +147,14 @@ export function unisolatedValues(source) {
         let before = "";
         /** @type {Array<{line: number, expression: string, before: string, after: string}>} */
         let waiting = [];
+        // A template that writes an element is HTML, and a name it shows is checked wherever it
+        // stands, alone or in a sentence. A template without one may be a request address or a
+        // selector, so only a name with words beside it is read as shown.
+        const isHtml = template.parts.some((part) => /<[a-zA-Z/]/.test(part.text ?? ""));
         const endBlock = () => {
             for (const name of waiting) {
-                if (/[\p{L}"“(:]\s*$/u.test(name.before) || /^\s*[\p{L}"”):]/u.test(name.after)) {
-                    found.push({line: name.line, expression: name.expression, finding: "names a value in a sentence without isolate() or nameHtml()"});
+                if (isHtml || /[\p{L}"“(:]\s*$/u.test(name.before) || /^\s*[\p{L}"”):]/u.test(name.after)) {
+                    found.push({line: name.line, expression: name.expression, finding: "shows a name without isolate() or nameHtml()"});
                 }
             }
             waiting = [];

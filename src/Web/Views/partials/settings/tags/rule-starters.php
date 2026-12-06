@@ -47,7 +47,7 @@ foreach ($starters as $starter) {
                         <?php foreach ($list as $starter): ?>
                             <li class="ttag-starter">
                                 <div class="ttag-starter-text">
-                                    <span class="ttag-starter-name"><?= ViewEscape::escape($starter['name']) ?></span>
+                                    <span class="ttag-starter-name"><?= ViewEscape::name($starter['name']) ?></span>
                                     <?= TitleTagChip::render(['label' => $starter['tag']['label'], 'color' => $starter['tag']['color'], 'icon' => $starter['tag']['icon']]) ?>
                                     <p class="ttag-starter-desc"><?= ViewEscape::escape($starter['description']) ?></p>
                                 </div>

@@ -152,7 +152,7 @@ final class SearchEndpointsTest extends ControllerDatabaseTest
         $plex = ['source' => 'plex_title', 'field' => 'title', 'operator' => 'neq', 'values' => ['x'], 'enabled' => true];
         $broken = ['source' => 'file', 'field' => 'file_size', 'operator' => 'lt', 'values' => ['huge'], 'enabled' => true];
         $or = ['connector' => 'or'];
-        $huge = 'The preset\'s condition File · File Size < “huge” matches no file, because “huge” is not a size.';
+        $huge = 'The preset\'s condition File Size < “huge” matches no file, because “huge” is not a size.';
         $notConnected = static fn(string $service): string => $service . ' is not connected, so the preset\'s conditions on it match no file.';
         $body = static function (Response $response): array {
             $decoded = json_decode($response->getBody(), true, 16, JSON_THROW_ON_ERROR);
@@ -179,12 +179,12 @@ final class SearchEndpointsTest extends ControllerDatabaseTest
         self::assertSame([
             'The preset\'s condition matches no file, because it is not a list of fields.',
             'The preset\'s condition “file.nope” = “x” matches no file, because this version has no field “file.nope”.',
-            'The preset\'s condition File · Filename “nope” “.mkv” matches no file, because the field does not take the operator “nope”.',
+            'The preset\'s condition File Filename “nope” “.mkv” matches no file, because the field does not take the operator “nope”.',
         ], $warnings($this->search('/api/v1/files/search', ['filterPreset' => self::uid(7)])));
 
         // A rule with no value says so, beside the groups that apply, and one that is none widens nothing.
         $valueless = ['source' => 'file', 'field' => 'file_size', 'operator' => 'gt', 'values' => [], 'enabled' => true];
-        $noValue = 'The preset\'s condition File · File Size > matches no file, because it has no value.';
+        $noValue = 'The preset\'s condition File Size > matches no file, because it has no value.';
         $this->preset(10, 'No value', [$valueless]);
         $this->preset(11, 'No value among others', [$valueless + $or, $big]);
         $this->preset(12, 'Not a rule', ['garbage', $named]);

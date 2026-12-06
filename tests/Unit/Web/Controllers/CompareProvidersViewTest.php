@@ -65,7 +65,7 @@ final class CompareProvidersViewTest extends TestCase
         self::assertStringNotContainsString('Start with the 15&nbsp;titles that TVDB has and TMDB lacks.', $body, 'The Suggested line names this view, so it is left out here.');
         self::assertStringContainsString('href="/metadata-matches/compare?view=compare-titles&amp;has=tmdb"', $body, 'The switch opens the same view on the other side.');
         self::assertStringContainsString('<article class="card card--sm pm-row" data-match-target>', $body);
-        self::assertStringContainsString('<h2 class="pm-row-title">Famous Last Words (2025)</h2>', $body);
+        self::assertStringContainsString('<h2 class="pm-row-title"><bdi>Famous Last Words (2025)</bdi></h2>', $body);
         self::assertStringContainsString('<a class="pm-link" href="https://thetvdb.com/dereferrer/series/467036" target="_blank" rel="noreferrer noopener" aria-label="Open TVDB 467036" data-tooltip="Opens TVDB 467036 in a new tab">TVDB</a> 467036', $body);
         self::assertStringContainsString('<p class="pm-row-knows">Sonarr names TMDB 314622, so TMDB may list it under another name.</p>', $body);
         self::assertStringContainsString('href="https://www.themoviedb.org/search/tv?query=Famous%20Last%20Words"', $body);

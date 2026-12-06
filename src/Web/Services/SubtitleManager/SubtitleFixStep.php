@@ -240,6 +240,6 @@ final readonly class SubtitleFixStep
         }
         $language = $source->languageCode === '' ? 'No language' : $this->languageUtils->displayName($source->language !== '' ? $source->language : $source->languageCode);
 
-        return implode(' · ', [$source->title !== '' ? $source->title : $language, 'Track ' . ($source->streamOrder ?? '?'), $source->format->label()]);
+        return implode(', ', [$source->title !== '' ? $source->title : $language, 'Track ' . ($source->streamOrder ?? '?'), $source->format->label()]);
     }
 }

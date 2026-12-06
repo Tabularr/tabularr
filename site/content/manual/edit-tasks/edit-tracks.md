@@ -194,7 +194,7 @@ Track 5  Text   SRT     Spanish
 
 ```text title="After"
 Removed 2 tracks
-Removed: Audio · spa, Text · spa
+Removed: Audio, spa and Text, spa
 
 Track 0  Video  HEVC
 Track 1  Audio  E-AC-3  English   Default

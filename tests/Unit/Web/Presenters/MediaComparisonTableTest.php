@@ -135,7 +135,7 @@ final class MediaComparisonTableTest extends TestCase
 
         $table = MediaComparisonTable::build($files, [], 0, null, new ByteFormatter(), null, withVolume: true);
 
-        self::assertSame(['Severance · Cold Harbor', 'Deceptive Bends · Song'], array_column($table->rows, 'title'));
+        self::assertSame(['Severance, Cold Harbor', 'Deceptive Bends, Song'], array_column($table->rows, 'title'));
         self::assertSame(['S02E09', '3'], array_column($table->rows, 'code'));
 
         $oneTitle = MediaComparisonTable::build([$files[0]], [], 0, null, new ByteFormatter(), null, withVolume: true);

@@ -67,7 +67,7 @@ $groups = $groups ?? [];
                     <?php endif; ?>
                 </div>
                 <div class="default-apps-files">
-                    <strong><?= ViewEscape::escape($title) ?></strong>
+                    <strong><?= ViewEscape::name($title) ?></strong>
                     <span class="settings-row-desc"><?= ViewEscape::escape($files) ?></span>
                 </div>
                 <div class="default-apps-line">

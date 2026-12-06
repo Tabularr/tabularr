@@ -139,7 +139,7 @@ final class NoticeControllerTest extends TestCase
         $body = $this->controller()->firstScanNotice(new Request('GET', '/libraries/first-scan-notice'))->getBody();
 
         self::assertStringContainsString('These libraries have not been scanned yet', $body);
-        self::assertStringContainsString('Tabularr has not scanned the <bdi>Movies</bdi> and <bdi>TV &amp; Anime</bdi> libraries yet, so the Media page shows none of their files.', $body);
+        self::assertStringContainsString('Tabularr has not scanned the <bdi>Movies</bdi> and <bdi>TV &amp; Anime</bdi> libraries yet, so the Media Table shows none of their files.', $body);
         self::assertStringContainsString('&quot;library_ids&quot;:&quot;4,7&quot;', $body);
         self::assertStringContainsString('Start First Scan', $body);
         self::assertStringContainsString('hx-trigger="' . self::NOTICE_RELOADS . '"', $body);

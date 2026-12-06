@@ -48,7 +48,7 @@
  */
 
 import {badgeClass, badgeHtml} from "app/badge";
-import {escapeHtml} from "app/core";
+import {escapeHtml, nameHtml} from "app/core";
 import {logoHtml} from "app/logo";
 import {openMenu} from "app/menu-controller";
 import {presetDescriptionShown} from "app/preset-description";
@@ -862,7 +862,7 @@ export function createComboBox(config) {
         const isDisabled = Boolean(opt.disabled) && !isParent;
         const disabledAttrs = isDisabled ? ' disabled aria-disabled="true"' : "";
 
-        return `<button class="menu-item combobox-option${parentClass}${described}${sel}${hl}${parentActive}${optClass}" type="button" data-value="${escapeHtml(opt.value)}"${tooltipAttr}${parentAttrs}${disabledAttrs} role="option"${sel ? ' aria-selected="true"' : ' aria-selected="false"'}>${checkHtml}${iconHtml}<span class="menu-item-label">${escapeHtml(opt.label)}${descriptionHtml}</span>${optionHintHtml}${optionMarkHtml}${optionBadgeHtml}${arrowHtml}</button>`;
+        return `<button class="menu-item combobox-option${parentClass}${described}${sel}${hl}${parentActive}${optClass}" type="button" data-value="${escapeHtml(opt.value)}"${tooltipAttr}${parentAttrs}${disabledAttrs} role="option"${sel ? ' aria-selected="true"' : ' aria-selected="false"'}>${checkHtml}${iconHtml}<span class="menu-item-label">${nameHtml(opt.label)}${descriptionHtml}</span>${optionHintHtml}${optionMarkHtml}${optionBadgeHtml}${arrowHtml}</button>`;
     }
 
     /**
@@ -984,11 +984,11 @@ export function createComboBox(config) {
         const primary = currentButtonLabel?.primary || "";
         const secondary = currentButtonLabel?.secondary || "";
         input.value = currentButtonLabel ? (primary || secondary) : displayLabel();
-        summary.textContent = primary && secondary ? " · " + secondary : "";
+        summary.textContent = primary && secondary ? secondary : "";
         summary.hidden = summary.textContent === "";
         wrapper.classList.toggle("combobox--summary", !summary.hidden);
         wrapper.classList.toggle("combobox--muted-label", primary === "" && secondary !== "");
-        const fullLabel = [primary, secondary].filter(Boolean).join(" · ");
+        const fullLabel = [primary, secondary].filter(Boolean).join(", ");
         // The tooltip stays on the trigger's own text, because the menu inside the wrapper
         // would inherit a title set on the wrapper and show it over every option.
         const tooltip = currentButtonLabel?.tooltip || fullLabel;
@@ -1747,7 +1747,7 @@ export function createComboBox(config) {
             const typed = input.value.trim();
             // Compared against the display rather than against `currentValue`. An option
             // whose label differs from its value, such as a remote tag reading
-            // "Anime · #208" that stores "208", leaves the box showing the label, which
+            // "Anime (#208)" that stores "208", leaves the box showing the label, which
             // never equals the value, so a value test reads an untouched field as edited
             // and recommits the label over the key just picked.
             if (typed === "") {

@@ -158,7 +158,7 @@ function rejectMessage(ids) {
 }
 
 /**
- * The selection's size change, as the header states the page's: "5.51 GB → 3.65 GB · 66% · −1.86 GB".
+ * The selection's size change, as the header states the page's: "5.51 GB → 3.65 GB, 66%, −1.86 GB".
  *
  * @param {number} original
  * @param {number} output
@@ -170,8 +170,8 @@ export function sizeChange(original, output) {
     }
     const diff = output - original;
     return format(original) + " → " + format(output)
-        + " · " + Math.round(output / original * 100) + "%"
-        + " · " + (diff < 0 ? "−" : "+") + formatStaged(Math.abs(diff));
+        + ", " + Math.round(output / original * 100) + "%"
+        + ", " + (diff < 0 ? "−" : "+") + formatStaged(Math.abs(diff));
 }
 
 /** @param {Element} element @returns {HTMLElement | null} */

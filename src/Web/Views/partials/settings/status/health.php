@@ -180,7 +180,7 @@ if ($actionNote !== '') {
                             <?= match ($issue->severity) { HealthSeverity::Reminder => Icon::StatusInfo->html(), HealthSeverity::Warning => Icon::StatusWarning->html(), HealthSeverity::Error => Icon::StatusError->html() } ?>
                         </span>
                         <div class="status-health-text">
-                            <strong class="status-health-title"><?= ViewEscape::escape($issue->title) ?></strong>
+                            <strong class="status-health-title"><?= ViewEscape::name($issue->title) ?></strong>
                             <span class="status-health-message"><?= ViewEscape::escape($issue->message) ?></span>
                             <?php if ($held !== null): ?>
                                 <span class="status-health-message"><?= ViewEscape::escape($held->removal !== null ? HeldLibrariesPanel::state($held->removal) : $held->problem) ?></span>

@@ -229,9 +229,9 @@ describe('clientPathHeading()', () => {
     });
 
     it("heads the client's paths with Client and the browser's system", () => {
-        expect(clientPathHeading({platform: 'Win32'})).toBe('Client · Windows');
-        expect(clientPathHeading({platform: 'MacIntel'})).toBe('Client · macOS');
-        expect(clientPathHeading({platform: 'Linux x86_64'})).toBe('Client · Linux');
+        expect(clientPathHeading({platform: 'Win32'})).toBe('Client (Windows)');
+        expect(clientPathHeading({platform: 'MacIntel'})).toBe('Client (macOS)');
+        expect(clientPathHeading({platform: 'Linux x86_64'})).toBe('Client (Linux)');
     });
 
     it('reads Client alone for a browser whose system the platform does not name', () => {

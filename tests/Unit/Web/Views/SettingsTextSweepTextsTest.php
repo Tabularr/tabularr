@@ -90,7 +90,7 @@ final class SettingsTextSweepTextsTest extends TestCase
         yield 'The page is called Media Table, and the text said the Media page' => [
             'partials/settings/media-table/section-filters.php',
             'looks only in the library and the folder that the Media Table page shows now.',
-            'looks only in the library and the folder that the Media page shows now.',
+            'looks only in the library and the folder that the Media Table shows now.',
         ];
         yield 'Leads with the thing that changes, with its articles' => [
             'partials/settings/media-table/section-filters.php',

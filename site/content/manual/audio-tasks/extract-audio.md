@@ -106,7 +106,7 @@ Track 3  Audio  French   AC-3  6 channels
 
 ```text title="After"
 Extracted 1 audio track
-Outputs: Track 1 · English · AC-3 · L R C LFE Ls Rs
+Outputs: Track 1 (English, AC-3, L R C LFE Ls Rs)
 
 Audio 1 selected: All tracks; Track Languages to Extract: en
 Audio 2 left unchanged: Extract Commentary Tracks is off

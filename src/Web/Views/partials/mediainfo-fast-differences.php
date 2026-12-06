@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\MediaInfo\MediaInfoParseSpeed;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -23,8 +24,8 @@ use App\Web\Presenters\ViewEscape;
     <?php foreach (MediaInfoParseSpeed::FAST_DIFFERENCES as $difference): ?>
         <tr>
             <th scope="row" class="data-table__fit"><?= ViewEscape::escape($difference['track']) ?></th>
-            <td><?= ViewEscape::escape($difference['field']) ?></td>
-            <td><?= ViewEscape::escape($difference['fast']) ?></td>
+            <td class="data-table__fit"><?= ViewEscape::escape($difference['field']) ?></td>
+            <td class="data-table__fill"<?= ValueTitle::attribute($difference['fast']) ?>><?= ViewEscape::escape($difference['fast']) ?></td>
         </tr>
     <?php endforeach; ?>
     </tbody>

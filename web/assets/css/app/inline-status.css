@@ -30,10 +30,14 @@
     line-height: inherit;
 }
 
-/* A message may carry line breaks, such as a list of collisions. */
+/* A message may carry line breaks, such as a list of collisions. A place with room for one line
+   alone sets `--inline-status-text-wrap` to nowrap, `--inline-status-text-clip` to hidden, and
+   `--inline-status-text-overflow` to ellipsis, so a longer message is cut at the end of the room. */
 .inline-status__text {
     min-width: 0;
-    white-space: pre-line;
+    overflow: var(--inline-status-text-clip, visible);
+    text-overflow: var(--inline-status-text-overflow, clip);
+    white-space: var(--inline-status-text-wrap, pre-line);
 }
 
 /* What to do about what the message says, after it in the same paragraph, in the text color, so a

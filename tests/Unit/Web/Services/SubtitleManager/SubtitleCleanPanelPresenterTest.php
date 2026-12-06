@@ -78,7 +78,7 @@ final class SubtitleCleanPanelPresenterTest extends TestCase
 
         $panel = $this->present($this->track->key(), $preview);
 
-        self::assertSame('English · Track 2 · ASS', $panel['name']);
+        self::assertSame('English, Track 2, ASS', $panel['name']);
         self::assertSame('ass', $panel['playerKind']);
         self::assertSame(2, $panel['position']);
         self::assertNotNull($panel['diff']);

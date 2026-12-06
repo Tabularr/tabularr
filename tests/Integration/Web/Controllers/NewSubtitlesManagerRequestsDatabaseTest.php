@@ -66,7 +66,7 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
 
         $row = $this->pageRow();
 
-        self::assertStringContainsString('opensubtitlescom · 91.67%', $row);
+        self::assertStringContainsString('opensubtitlescom, 91.67%', $row);
         self::assertStringContainsString('>Synced by Bazarr<', $row);
         self::assertStringContainsString('Bazarr moved it 1.3 seconds later when it synced the subtitle with the sound of the video after the download.', $row);
     }

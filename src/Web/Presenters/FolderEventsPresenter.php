@@ -165,7 +165,7 @@ final class FolderEventsPresenter
         }
         $place = count($folders) === 1 ? (string) array_key_first($folders) : CountFormatter::withNoun(count($folders), 'folder', 'folders');
 
-        return implode(' · ', array_filter([$place, ListWords::joined($counts)], static fn(string $part): bool => $part !== ''));
+        return implode(', ', array_filter([$place, ListWords::joined($counts)], static fn(string $part): bool => $part !== ''));
     }
 
     /** @return FileLine */

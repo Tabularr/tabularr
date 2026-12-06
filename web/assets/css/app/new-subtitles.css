@@ -344,12 +344,12 @@
 }
 
 /* The short wait while the background has not read the subtitle manager's history yet, which sits
-   after a dot on the line of when the subtitle was listed, so the row is as high as after a read
+   after the time on the line of when the subtitle was listed, set apart by the gap of a line of parts, so the row is as high as after a read
    that found nothing. The time stays whole, and a long date format cuts the wait short with an
    ellipsis rather than wrap the line, because its tooltip says the whole sentence. */
 .ns-when--waiting {
     display: flex;
-    gap: var(--space-2);
+    gap: var(--space-6);
     min-width: 0;
 }
 
@@ -363,10 +363,6 @@
     color: var(--text-muted);
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-.ns-download--waiting::before {
-    content: "· ";
 }
 
 /* A read no subtitle manager answered is drawn in the warning colors, so it does not read as a wait. */

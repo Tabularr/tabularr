@@ -15,7 +15,7 @@
 import {guardField, installFillGuard} from "app/fill-guard";
 import {requestJson} from "app/json-request";
 import {setCalloutText} from "app/callout";
-import {extractErrorMessage, pathHtml} from "app/core";
+import {extractErrorMessage, pathHtml, setParts} from "app/core";
 import {countText, formatCount} from "app/count-formatter";
 import {joinedList} from "app/list-words";
 import {closeModal, openModal, setModalMessageEl as setModalMessage, settleModalFormRequest, showFolderState, wireModalBackdropClose} from "app/settings-editor-core";
@@ -766,7 +766,7 @@ function openConnectionModal(cardEl) {
     if (isEdit) {
         kindPicker?.close();
         const choice = kindPicker?.choiceFor(type) || null;
-        showConnectionHeader("Edit Connection", choice ? choice.label + " · " + choice.kindLabel : "", choice?.tile || null);
+        showConnectionHeader("Edit Connection", choice ? [choice.label, choice.kindLabel] : "", choice?.tile || null);
         showNameHelp(type);
         applyAutofillType(type);
         setConnectionDialogStep("form");
@@ -787,7 +787,7 @@ function connectionTypeInput() {
  * Writes the dialog's title, the line under it and the mark beside it.
  *
  * @param {string} title
- * @param {string} subtitle the service and its kind, or "" to hide the line
+ * @param {string|Array<string>} subtitle the service and its kind as the parts of the line, or "" to hide the line
  * @param {HTMLElement|null} tile the chosen service's tile, whose logo the mark copies, or
  *   null for the plug
  */
@@ -795,8 +795,8 @@ function showConnectionHeader(title, subtitle, tile) {
     /** @type {HTMLElement} */ (document.getElementById("connection-modal-title")).textContent = title;
     const line = document.getElementById("connection-modal-subtitle");
     if (line) {
-        line.textContent = subtitle;
-        line.hidden = subtitle === "";
+        setParts(line, Array.isArray(subtitle) ? subtitle : [subtitle]);
+        line.hidden = (Array.isArray(subtitle) ? subtitle.join("") : subtitle) === "";
     }
     const mark = document.getElementById("connection-modal-mark");
     const logo = tile?.querySelector(".kind-picker-logo") || null;

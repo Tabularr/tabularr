@@ -505,11 +505,11 @@ final class MigrationGateTest extends TestCase
         file_put_contents($backup, 'a backup');
         $there = (string) preg_replace('/\s+/', ' ', (string) $this->gate()->blockingResponse($this->pageRequest('/'), 'test-nonce')?->getBody());
 
-        $sentence = 'The backup Tabularr made before the update, <code>pre_update_v0.1.0_from_v50_20261128_101500.db.gz</code>, is no longer in its folder';
+        $sentence = 'The backup Tabularr made before the update, <code><bdi>pre_update_v0.1.0_from_v50_20261128_101500.db.gz</bdi></code>, is no longer in its folder';
         self::assertStringContainsString($sentence, $gone);
         self::assertStringNotContainsString('gate-backups', $gone, 'the backup is named without its folder');
         self::assertStringNotContainsString($sentence, $there);
-        self::assertStringContainsString('with the backup Tabularr made before the update, <code>pre_update_v0.1.0_from_v50_20261128_101500.db.gz</code>', $there);
+        self::assertStringContainsString('with the backup Tabularr made before the update, <code><bdi>pre_update_v0.1.0_from_v50_20261128_101500.db.gz</bdi></code>', $there);
     }
 
     /**

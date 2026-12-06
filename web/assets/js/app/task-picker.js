@@ -3,7 +3,7 @@ import {dom, taskKey as roleKey} from "app/dom";
 import {csrfToken} from "app/csrf";
 import {countText, formatCount} from "app/count-formatter";
 import {registerActions} from "app/actions";
-import {escapeHtml, extractErrorMessage, isMediaTablePage, liveUpdateLog, pathHtml, settingsLinkHtml, settingsPath} from "app/core";
+import {escapeHtml, extractErrorMessage, isMediaTablePage, liveUpdateLog, nameHtml, pathHtml, settingsLinkHtml, settingsPath} from "app/core";
 import {badgeHtml} from "app/badge";
 import {calloutHtml} from "app/callout";
 import {confirmDialog} from "app/confirm";
@@ -615,7 +615,7 @@ function renderViewTarget(chip, list) {
  */
 function renderFixedTarget(chip, list, target) {
     const name = target.charAt(0).toUpperCase() + target.slice(1);
-    chip.innerHTML = `<i class="${iconClasses("run-target")}" aria-hidden="true"></i><span><strong>${escapeHtml(name)}</strong></span>`;
+    chip.innerHTML = `<i class="${iconClasses("run-target")}" aria-hidden="true"></i><span><strong>${nameHtml(name)}</strong></span>`;
     list.innerHTML = "";
     list.hidden = true;
 }

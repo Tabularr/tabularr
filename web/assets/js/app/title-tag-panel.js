@@ -48,7 +48,7 @@ import {
 import {countText} from "app/count-formatter";
 import {openMetadataChoices} from "app/metadata-choices";
 import {openMetadataMatches} from "app/metadata-matches";
-import {buildCrossPageTitleUrl, escapeHtml} from "app/core";
+import {buildCrossPageTitleUrl, escapeHtml, nameHtml} from "app/core";
 import {isMercureLive} from "app/mercure-stream";
 import {pathNavJumpTo, pathNavOpenTitle} from "app/path-nav";
 import {focusedOpener, pushLayer} from "app/escape-layers";
@@ -214,7 +214,7 @@ function titleCommandsHtml(button, subject) {
     const files = fileCount === 1 ? "the title's file" : `all ${countText(fileCount, "file", "files")} of the title`;
     const covers = hasFolder && fileCount > 0 ? ` data-tooltip="${escapeHtml(`Each command covers ${files}, in any view`)}"` : "";
     let html = `<div class="menu-heading menu-heading--subject"${covers}>`
-        + `<span class="menu-item-label">${escapeHtml(subject.name)}</span>`
+        + `<span class="menu-item-label">${nameHtml(subject.name)}</span>`
         + (hasFolder && summary !== "" ? `<span class="menu-item-meta">${escapeHtml(summary)}</span>` : "")
         + "</div>";
     html += '<div class="menu-sep"></div>';

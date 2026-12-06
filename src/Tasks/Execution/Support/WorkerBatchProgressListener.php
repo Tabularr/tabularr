@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution\Support;
 
+use App\Core\Logging\LogText;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\Events\TaskProgressEvent;
@@ -147,14 +148,14 @@ final class WorkerBatchProgressListener implements BatchProgressListener
         }
 
         $this->reporter->setCurrentMediaFileId($mediaFileId);
-        $this->reporter->emit('running', $this->lastJobPercent, $this->lastProgressLine !== '' ? $this->lastProgressLine : 'Processing ' . basename($path) . '…');
+        $this->reporter->emit('running', $this->lastJobPercent, $this->lastProgressLine !== '' ? $this->lastProgressLine : 'Processing ' . LogText::name(basename($path)) . '…');
     }
 
     public function onUpdateStarted(string $titlePath): void
     {
         $this->stages?->updateStarted($titlePath);
         $this->reporter->forceNextStageFlush();
-        $this->reporter->emit('running', $this->lastJobPercent, 'Asking connections to rescan ' . basename($titlePath) . '…');
+        $this->reporter->emit('running', $this->lastJobPercent, 'Asking connections to rescan ' . LogText::name(basename($titlePath)) . '…');
     }
 
     public function onUpdateFinished(): void
@@ -196,7 +197,7 @@ final class WorkerBatchProgressListener implements BatchProgressListener
         $this->reporter->emit('running', $this->lastJobPercent, sprintf(
             '%s %s… %d%%',
             self::TRANSFER_VERBS[$label] ?? 'Copying',
-            basename($filePath),
+            LogText::name(basename($filePath)),
             $percent,
         ));
     }

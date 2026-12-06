@@ -9,6 +9,7 @@ use App\Web\Config\GeneralSearchTypeCatalog;
 use App\Web\Config\Icon;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\JumpLinks;
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -21,7 +22,7 @@ use App\Web\Presenters\ViewEscape;
  *     media_title_id?: int|null,
  *     title?: string,
  *     display_title?: string,
- *     display_meta?: string,
+ *     display_meta?: list<string>,
  *     title_path?: string,
  *     title_name?: string,
  *     nav_path?: string,
@@ -155,7 +156,7 @@ require __DIR__ . '/_path-display.php';
     };
     $inLibrary = ($item['in_library'] ?? true) !== false;
     $displayTitle = Cast::toString($item['display_title'] ?? '');
-    $displayMeta = Cast::toString($item['display_meta'] ?? '');
+    $displayMeta = Cast::toStringList($item['display_meta'] ?? null);
     ?>
     <a class="search-suggestion-item<?= $inLibrary ? '' : ' is-not-in-library'; ?>"
             role="option"
@@ -183,16 +184,16 @@ require __DIR__ . '/_path-display.php';
         </span>
         <span class="suggestion-text">
             <span class="suggestion-title"><?= ViewEscape::escape($displayTitle !== '' ? $displayTitle : '-'); ?></span>
-            <span class="suggestion-meta">
-                <?= ViewEscape::escape($displayMeta !== '' ? $displayMeta : GeneralSearchTypeCatalog::label($entityType)); ?>
+            <span class="suggestion-meta parts">
+                <?= LineParts::html($displayMeta !== [] ? $displayMeta : [GeneralSearchTypeCatalog::label($entityType)]); ?>
                 <?php if (!empty($item['tvdb_id'])): ?>
-                    <span class="suggestion-label">TVDB</span><span class="suggestion-id"><?= ViewEscape::escape(Cast::toString($item['tvdb_id'])); ?></span>
+                    <span><span class="suggestion-label">TVDB</span> <span class="suggestion-id"><?= ViewEscape::escape(Cast::toString($item['tvdb_id'])); ?></span></span>
                 <?php endif; ?>
                 <?php if (!empty($item['tmdb_id'])): ?>
-                    <span class="suggestion-label">TMDB</span><span class="suggestion-id"><?= ViewEscape::escape(Cast::toString($item['tmdb_id'])); ?></span>
+                    <span><span class="suggestion-label">TMDB</span> <span class="suggestion-id"><?= ViewEscape::escape(Cast::toString($item['tmdb_id'])); ?></span></span>
                 <?php endif; ?>
                 <?php if (!empty($item['imdb_id'])): ?>
-                    <span class="suggestion-label">IMDb</span><span class="suggestion-id"><?= ViewEscape::escape(Cast::toString($item['imdb_id'])); ?></span>
+                    <span><span class="suggestion-label">IMDb</span> <span class="suggestion-id"><?= ViewEscape::escape(Cast::toString($item['imdb_id'])); ?></span></span>
                 <?php endif; ?>
                 <?php if (!$inLibrary): ?>
                     <?php // The row still opens, landing on the metadata with an empty file

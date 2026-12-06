@@ -74,7 +74,7 @@ describe('createComboBox()', () => {
         });
         const input = container.querySelector('.combobox-input');
         expect(input.value).toBe('Hide extras');
-        expect(container.querySelector('.combobox-summary').textContent).toBe(' · Task results');
+        expect(container.querySelector('.combobox-summary').textContent).toBe('Task results');
         expect(container.querySelector('.combobox-summary').title).toBe('Task results: Job #12');
         expect(container.querySelector('.combobox').hasAttribute('title')).toBe(false);
         expect(container.querySelector('.combobox-menu').getAttribute('data-tooltip')).toBe('');
@@ -505,7 +505,8 @@ describe('option title attribute (empty-field hints)', () => {
         const option = container.querySelector('.combobox-option[data-value="scan-and-update"]');
         const label = option.querySelector('.menu-item-label');
         expect(label.textContent).toBe('Scan & Update');
-        expect(label.children.length).toBe(0);
+        expect([...label.children].map((child) => child.tagName)).toEqual(["BDI"]);
+        expect(label.firstElementChild.children.length).toBe(0);
         expect(container.querySelector('input.combobox-input').value).toBe('Scan & Update');
     });
 
@@ -523,7 +524,8 @@ describe('option title attribute (empty-field hints)', () => {
 
         const label = container.querySelector('.menu-item-label');
         expect(label.textContent).toBe('A & <b>B</b>');
-        expect(label.children.length).toBe(0);
+        expect([...label.children].map((child) => child.tagName)).toEqual(["BDI"]);
+        expect(label.firstElementChild.children.length).toBe(0);
     });
 });
 

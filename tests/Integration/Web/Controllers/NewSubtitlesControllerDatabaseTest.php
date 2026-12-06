@@ -87,7 +87,7 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
 
         $html = $this->controller()->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting']))->getBody();
 
-        self::assertStringContainsString('>opensubtitlescom · 91.67%</span>', $html);
+        self::assertStringContainsString('>opensubtitlescom, 91.67%</span>', $html);
         self::assertStringContainsString('data-tooltip="Bazarr downloaded this subtitle from opensubtitlescom with a score of 91.67%. It matched the series and episode, and not the release group."', $html);
         self::assertStringContainsString('>Bazarr follows another Sonarr or Radarr</span>', $html);
     }
@@ -127,7 +127,7 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
         // The background stores the read, and the row drawn after it names the provider.
         $this->insert('media_subtitle_downloads', ['subtitle_hash' => 'hash-' . self::ENGLISH, 'connection_id' => 1, 'outcome' => 'found', 'provider' => 'podnapisi', 'score' => 88.0, 'action' => 'downloaded', 'asked' => 1, 'read_at' => '2026-11-28 10:01:00']);
         $read = $this->controller()->facts(new Request('POST', '/ui/new-subtitles/facts', body: ['ids' => [(string) self::ENGLISH]]))->getBody();
-        self::assertStringContainsString('>podnapisi · 88%</span>', $read);
+        self::assertStringContainsString('>podnapisi, 88%</span>', $read);
         self::assertStringNotContainsString('data-download-owed', $read);
     }
 

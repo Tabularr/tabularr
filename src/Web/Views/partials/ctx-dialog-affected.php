@@ -60,7 +60,7 @@ $summaryText = implode(' across ', $summaryParts);
             ?>
             <div class="ctx-dialog-affected-group">
                 <i class="fa-solid fa-folder" aria-hidden="true"></i>
-                <span class="ctx-dialog-affected-group-name"><?= ViewEscape::escape($folderName) ?></span>
+                <span class="ctx-dialog-affected-group-name"><?= ViewEscape::name($folderName) ?></span>
                 <span class="ctx-dialog-affected-group-count"><?= ViewEscape::escape(CountFormatter::withNoun($fileCount, 'file', 'files')) ?></span>
             </div>
             <?php foreach ($files as $childFilename): ?>

@@ -705,9 +705,9 @@ final class ScanEnrichmentRunnerTest extends TestCase
         $this->runEnrichment(new ScanGates(populateMediaInfo: true), rawDirs: [], cleanupDirs: ['/lib'], listener: $listener, state: $state);
 
         $messages = array_column($listener->events, 2);
-        self::assertNotSame([], array_filter($messages, static fn(string $message): bool => str_contains($message, '1 of 2 files · measuring with 2 reads at once')), implode("
+        self::assertNotSame([], array_filter($messages, static fn(string $message): bool => str_contains($message, '1 of 2 files, measuring with 2 reads at once')), implode("
 ", $messages));
-        self::assertNotSame([], array_filter($messages, static fn(string $message): bool => str_contains($message, '2 of 2 files · 3 reads at once, because 4 at once were not clearly faster')), implode("
+        self::assertNotSame([], array_filter($messages, static fn(string $message): bool => str_contains($message, '2 of 2 files, 3 reads at once, because 4 at once were not clearly faster')), implode("
 ", $messages));
     }
 
@@ -743,7 +743,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
 
         $messages = array_column($listener->events, 2);
         $checking = array_values(array_filter($messages, static fn(string $message): bool => str_contains($message, 'before they are read')));
-        self::assertSame(['Reading MediaInfo 0 of 3 files · checking 2 of 3 files before they are read'], array_map(static fn(string $message): string => explode(' · step', $message)[0], $checking), implode("\n", $messages));
+        self::assertSame(['Reading MediaInfo 0 of 3 files, checking 2 of 3 files before they are read'], array_map(static fn(string $message): string => explode(', step', $message)[0], $checking), implode("\n", $messages));
         self::assertNotSame([], array_filter($messages, static fn(string $message): bool => str_starts_with($message, 'Reading MediaInfo 1 of 3 files') && !str_contains($message, 'checking')), implode("\n", $messages));
     }
 
@@ -3355,7 +3355,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         $this->runEnrichment(ScanGates::scan(), rawDirs: ['/raw'], cleanupDirs: ['/cleanup'], listener: $listener, state: $state, unlistedFileRescans: $this->unlistedFileRescans(new \ArrayObject()));
 
         $messages = array_column($listener->events, 2);
-        self::assertContains('Checking unlisted files: finding the changed files the media managers did not list · step 10 of 11', $messages);
+        self::assertContains('Checking unlisted files: finding the changed files the media managers did not list, step 10 of 11', $messages);
         foreach ($messages as $message) {
             self::assertStringNotContainsString('Sonarr and Radarr', $message);
         }
@@ -4173,7 +4173,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
             progress: $progress,
         );
 
-        self::assertSame(['Pass 2 of 3: music · TV', 'Pass 3 of 3: titles read during the scan · TV'], $notes);
+        self::assertSame(['Pass 2 of 3: music, TV', 'Pass 3 of 3: titles read during the scan, TV'], $notes);
     }
 
     /** A force shape whose wave 2 syncs 10 deferred albums for Lidarr, then runs each owed read pass. */
@@ -5087,7 +5087,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         )));
         self::assertSame([
             2,
-            ['Reading MediaInfo 1 of 2 files · reconciling music tags: 1,000 examined · step 1 of 2', 'Reading MediaInfo 1 of 2 files · routing people credits: 2,000 examined · step 1 of 2'],
+            ['Reading MediaInfo 1 of 2 files, reconciling music tags: 1,000 examined, step 1 of 2', 'Reading MediaInfo 1 of 2 files, routing people credits: 2,000 examined, step 1 of 2'],
         ], [$state->stats()->getMediaInfoFailures(), $notes]);
     }
 

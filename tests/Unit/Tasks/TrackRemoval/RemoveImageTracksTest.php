@@ -138,7 +138,7 @@ final class RemoveImageTracksTest extends TestCase
         self::assertFalse($outcome->changed);
         self::assertNotNull($outcome->report);
         self::assertSame('Would remove 1 image track', $outcome->report->summary);
-        self::assertSame('Track 1 · V_MJPEG', $outcome->report->details[0]->items[0]['text']);
+        self::assertSame('Track 1, V_MJPEG', $outcome->report->details[0]->items[0]['text']);
         self::assertSame('Cover', $outcome->report->details[0]->items[0]['title']);
         self::assertSame(FileReportTagTone::Removed, $outcome->report->details[0]->tone);
         self::assertSame([], $this->writes);

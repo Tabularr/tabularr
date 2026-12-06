@@ -98,7 +98,7 @@ $whenHtml = match (true) {
             <span data-tooltip="A subtitle track inside the video"><?= Icon::SubtitleEmbedded->html('sm-origin sm-origin--embedded') ?><span class="sr-only">Track inside the video,</span></span>
             <span class="sm-tn" data-tooltip="Track number"><span class="sr-only">track </span><?= ViewEscape::escape((string) $row->trackNumber) ?></span>
             <?php if ($pageRow->trackTitle !== ''): ?>
-                <span class="sm-t ns-name"><?= ViewEscape::escape($pageRow->trackTitle) ?></span>
+                <span class="sm-t ns-name"><?= ViewEscape::name($pageRow->trackTitle) ?></span>
             <?php else: ?>
                 <span class="sm-t ns-name is-none">No title</span>
             <?php endif; ?>
@@ -113,12 +113,12 @@ $whenHtml = match (true) {
         <?php endif; ?>
     </span>
     <span class="ns-facts">
-        <span class="ns-episode"><?php if ($episode !== ''): ?><span class="ns-episode-code"><?= ViewEscape::escape($episode) ?></span><?php if ($pageRow->episodeTitle !== ''): ?><span class="ns-episode-title"><?= ViewEscape::escape($pageRow->episodeTitle) ?></span><?php endif; ?><?php endif; ?></span>
+        <span class="ns-episode"><?php if ($episode !== ''): ?><span class="ns-episode-code"><?= ViewEscape::escape($episode) ?></span><?php if ($pageRow->episodeTitle !== ''): ?><span class="ns-episode-title"><?= ViewEscape::name($pageRow->episodeTitle) ?></span><?php endif; ?><?php endif; ?></span>
         <span class="ns-lang">
             <?php if ($pageRow->languageCode === ''): ?>
                 <span class="sm-muted">No language</span>
             <?php else: ?>
-                <?= $flagSpec === null ? '' : (FlagIcon::renderFlagImg($flagSpec, $pageRow->languageName, nameBeside: true) ?? '') ?><span><?= ViewEscape::escape($pageRow->languageName) ?></span>
+                <?= $flagSpec === null ? '' : (FlagIcon::renderFlagImg($flagSpec, $pageRow->languageName, nameBeside: true) ?? '') ?><span><?= ViewEscape::name($pageRow->languageName) ?></span>
             <?php endif; ?>
         </span>
         <span class="sm-ty ns-flags">

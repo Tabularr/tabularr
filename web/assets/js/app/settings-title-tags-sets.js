@@ -6,7 +6,7 @@
  * The server reads and checks every set before any of it is shown, and again when it is added, so what
  * comes back was checked, and every text in it is still set as text here.
  */
-import {escapeHtml} from "app/core";
+import {escapeHtml, nameHtml} from "app/core";
 import {importTooLarge, mostBytesOf, textBytes} from "app/import-limit";
 import {calloutHtml} from "app/callout";
 import {copyText} from "app/clipboard";
@@ -149,7 +149,7 @@ export function contentsHtml(plan) {
             + (tag.taken ? '<span class="ttag-sets-mark">Here already</span>' : "")
             + (tag.media_panel ? "" : '<span class="ttag-sets-mark">Hidden in Media Panel</span>')).join("")}</div></div>`).join("");
     const labels = new Map(plan.tags.map((tag) => [tag.key, tag]));
-    const rulesHtml = plan.rules.map((rule) => `<li class="ttag-sets-rule"><div class="ttag-sets-rule-head"><strong>${escapeHtml(rule.name)}</strong>`
+    const rulesHtml = plan.rules.map((rule) => `<li class="ttag-sets-rule"><div class="ttag-sets-rule-head"><strong>${nameHtml(rule.name)}</strong>`
         + `<span class="ttag-sets-chips">${rule.tags.map((key) => labels.has(key) ? chipHtml(/** @type {PlannedTag} */ (labels.get(key))) : "").join("")}</span></div>`
         + (rule.description ? `<p>${escapeHtml(rule.description)}</p>` : "")
         + `<p class="ttag-sets-when">${escapeHtml(rule.when)}</p><p class="ttag-sets-mode">${escapeHtml(rule.mode)}</p></li>`).join("");
@@ -475,7 +475,7 @@ export async function openExport() {
         const host = el("ttag-set-export-rules");
         listed = Array.isArray(rules.data?.data) ? rules.data.data : [];
         if (host) {
-            host.innerHTML = listed.length === 0 ? emptyLineHtml("No rule yet.") : listed.map((rule) => `<label class="ttag-set-export-rule"><input type="checkbox" value="${escapeHtml(String(rule.id))}" checked> <span>${escapeHtml(String(rule.name))}</span></label>`).join("");
+            host.innerHTML = listed.length === 0 ? emptyLineHtml("No rule yet.") : listed.map((rule) => `<label class="ttag-set-export-rule"><input type="checkbox" value="${escapeHtml(String(rule.id))}" checked> <span>${nameHtml(String(rule.name))}</span></label>`).join("");
         }
     } catch (error) {
         setDialogMessage(modal, error instanceof Error ? error.message : "Could not load the tags and rules.", "error");

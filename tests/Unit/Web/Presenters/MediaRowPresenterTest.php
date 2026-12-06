@@ -485,9 +485,9 @@ final class MediaRowPresenterTest extends TestCase
         // opened the filtered browser view, so an inert one here made the same
         // thing behave two ways on one screen. Keyed by tag_key, which is the
         // identity saved filters point at and which survives a rename.
-        self::assertStringContainsString('<span class="title-tag-chip-label">One</span></a>', $html);
+        self::assertStringContainsString('<span class="title-tag-chip-label"><bdi>One</bdi></span></a>', $html);
         self::assertStringContainsString('fa-one', $html);
-        self::assertStringContainsString('<span class="title-tag-chip-label">Four</span></a>', $html);
+        self::assertStringContainsString('<span class="title-tag-chip-label"><bdi>Four</bdi></span></a>', $html);
         self::assertStringNotContainsString('>Five<', $html);
         self::assertStringContainsString('href="' . htmlspecialchars(
             TitleTag::filterUrl('one'),
@@ -496,7 +496,7 @@ final class MediaRowPresenterTest extends TestCase
         ) . '"', $html);
         // The overflow marker stands for several tags at once, so it opens nothing.
         self::assertStringContainsString(
-            'title-tag-overflow"><span class="title-tag-chip-label">+1</span></span>',
+            'title-tag-overflow"><span class="title-tag-chip-label"><bdi>+1</bdi></span></span>',
             $html,
         );
     }

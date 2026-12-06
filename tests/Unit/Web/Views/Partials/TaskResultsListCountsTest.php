@@ -19,10 +19,10 @@ final class TaskResultsListCountsTest extends TestCase
             self::job(3, 5, ''),
         ]);
 
-        self::assertStringContainsString('· 1,234 untracked', $html);
+        self::assertStringContainsString('<span class="task-results-item-finding">1,234 untracked</span>', $html);
         self::assertStringNotContainsString('found', $html);
         self::assertStringContainsString('None flagged', $html);
-        self::assertStringNotContainsString('· 5', $html);
+        self::assertStringNotContainsString('<span class="task-results-item-finding">5', $html);
     }
 
     public function testEarlierRunsStayFoldedAndRetainNativeResultLinksAndEscapedScope(): void

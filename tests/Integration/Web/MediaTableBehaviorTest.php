@@ -937,8 +937,8 @@ final class MediaTableBehaviorTest extends TestCase
 
         self::assertMatchesRegularExpression('/data-filter-notice>.*' . preg_quote(
             'Not connected: Emby. The filter\'s conditions on it match no file.'
-            . ' The filter\'s condition File · File Size > “garbage” matches no file, because “garbage” is not a size.'
-            . ' The filter\'s condition File · File Modified newer than or on “soon” matches no file, because “soon” is not a date.',
+            . ' The filter\'s condition File Size > “garbage” matches no file, because “garbage” is not a size.'
+            . ' The filter\'s condition File Modified newer than or on “soon” matches no file, because “soon” is not a date.',
             '/',
         ) . '\s*</s', self::readable($page));
     }

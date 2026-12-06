@@ -73,7 +73,7 @@ describe('temp filter as a path-nav chip', () => {
         tempInput().value = JSON.stringify([AV1_RULE]);
 
         expect(pathNavFilterChips()).toEqual([
-            expect.objectContaining({key: 'Video · Format: ', value: 'AV1'}),
+            expect.objectContaining({key: 'Video Format: ', value: 'AV1'}),
         ]);
     });
 

@@ -224,7 +224,7 @@ describe("task preset dialog", () => {
         await mounted();
         const header = document.querySelector("[data-task-preset-dialog] .modal-header");
         expect(header.querySelector(".modal-title").textContent).toBe("New Preset");
-        expect(header.querySelector(".modal-header__subtitle").textContent).toBe("Convert \u00B7 Convert");
+        expect(header.querySelector(".modal-header__subtitle").textContent).toBe("Convert Convert");
         expect(header.querySelector(".kind-picker-logo i").className).toBe("fa-solid fa-file-video");
         await cancel();
         await expect(result).resolves.toBeUndefined();

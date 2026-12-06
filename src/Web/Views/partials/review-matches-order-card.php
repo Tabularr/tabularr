@@ -77,7 +77,7 @@ $placed = $seasonDoneIndex !== null || ($doneAt !== 'menu' && ($wayUndo || $wayU
         <div class="pm-row-id">
             <p class="pm-label<?= $group->offersWays() ? ' pm-label--needs' : '' ?>"><?= ViewEscape::escape($row->label()) ?></p>
             <h2 class="pm-row-title"><?= ViewEscape::escape(TitleYear::name($row->title, $row->year)) ?></h2>
-            <p class="pm-row-folder"><span data-tooltip="The title's folder"><?= ViewEscape::escape($row->folder) ?></span></p>
+            <p class="pm-row-folder"><span data-tooltip="The title's folder"><?= ViewEscape::name($row->folder) ?></span></p>
             <p class="pm-row-facts">
                 <?php foreach ($row->facts() as $fact): ?>
                     <span><?= ViewEscape::escape($fact) ?></span>
@@ -134,7 +134,7 @@ $placed = $seasonDoneIndex !== null || ($doneAt !== 'menu' && ($wayUndo || $wayU
                         <?php $wayIconHtml = $way->icon->html(); ?>
                         <span class="pm-way__mark"><?= $wayIconHtml ?></span>
                         <div>
-                            <p class="pm-way__name"><?= ViewEscape::escape($way->name) ?><?php if ($way->state === EpisodeOrderWayState::Best): ?> <?= Badge::html('Fits this series best', BadgeTone::Accent, small: true) ?><?php elseif ($way->mark !== ''): ?> <?= Badge::html($way->mark, small: true) ?><?php endif; ?></p>
+                            <p class="pm-way__name"><?= ViewEscape::name($way->name) ?><?php if ($way->state === EpisodeOrderWayState::Best): ?> <?= Badge::html('Fits this series best', BadgeTone::Accent, small: true) ?><?php elseif ($way->mark !== ''): ?> <?= Badge::html($way->mark, small: true) ?><?php endif; ?></p>
                             <p class="pm-way__why"><?= ViewEscape::escape($way->why()) ?></p>
                         </div>
                         <?php $undoHere = $wayUndo && $way === $useWay; ?>
@@ -181,7 +181,7 @@ $placed = $seasonDoneIndex !== null || ($doneAt !== 'menu' && ($wayUndo || $wayU
         <ul class="pm-shows">
             <?php foreach ($row->servers as $server): ?>
                 <li>
-                    <b><?= ViewEscape::escape($server->name) ?></b>
+                    <b><?= ViewEscape::name($server->name) ?></b>
                     <?php if ($server->wrong() === 0): ?>
                         <span class="pm-shows__right"><?= Icon::StatusCompleted->html('pm-shows__check') ?> <?= ViewEscape::escape($server->sentence()) ?></span>
                     <?php else: ?>

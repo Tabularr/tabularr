@@ -86,7 +86,7 @@ final class ProviderMatchControllerTest extends TestCase
 
         self::assertStringContainsString('<div class="callout callout--success pm-confirmed" role="status">', $body, 'The box is the success callout.');
         self::assertStringContainsString('<img src="/ui/provider-match/poster?service=themoviedb&amp;path=%2Fdark.jpg"', $body, 'The record\'s poster stands where the candidate\'s did.');
-        self::assertStringContainsString('<p class="pm-candidate-head"><span class="pm-candidate-title">Dark (2017)</span></p>', $body, 'The record\'s name heads the box where the candidate\'s did.');
+        self::assertStringContainsString('<p class="pm-candidate-head"><span class="pm-candidate-title"><bdi>Dark (2017)</bdi></span></p>', $body, 'The record\'s name heads the box where the candidate\'s did.');
         // The callout keeps a sentence's first word with the next one, so the line is found by its start.
         self::assertLessThan((int) strpos($body, 'Confirmed. TMDB'), (int) strpos($body, 'pm-candidate-title'));
         self::assertMatchesRegularExpression('~<div class="inline-status inline-status--success"><i[^>]*></i><span class="inline-status__text">Confirmed\. TMDB&nbsp;fetches this title in the background\.</span></div>~', $body, 'The line is in the success color.');
@@ -159,7 +159,7 @@ final class ProviderMatchControllerTest extends TestCase
         self::assertStringContainsString('<table class="pm-details pm-details--signals pm-details-only">', $dialog);
         self::assertStringContainsString('class="pm-block"', $confirmed, 'The dialog draws its match block again.');
         self::assertLessThan((int) strpos($confirmed, '<table class="pm-details pm-differences">'), (int) strpos($confirmed, 'Confirmed. TMDB'));
-        self::assertStringContainsString('<span class="pm-candidate-title">Heat (1995)</span>', $confirmed, 'The dialog draws the same box as the row.');
+        self::assertStringContainsString('<span class="pm-candidate-title"><bdi>Heat (1995)</bdi></span>', $confirmed, 'The dialog draws the same box as the row.');
         self::assertStringContainsString('<th scope="col"><span class="sr-only">Edit on TMDB</span></th>', $confirmed);
         self::assertStringContainsString('href="https://www.themoviedb.org/movie/949/edit?active_nav_item=primary_facts"', $confirmed);
     }
@@ -298,7 +298,7 @@ final class ProviderMatchControllerTest extends TestCase
         self::assertStringContainsString('<td class="pm-details-side pm-details-cut"><span title="2 seasons, 28 episodes" data-title-value>2 seasons, 28 episodes</span></td>', $body);
         self::assertStringContainsString('<td class="pm-details-side pm-details-cut"><span title="2 seasons, 30 episodes" data-title-value>2 seasons, 30 episodes</span></td>', $body);
         self::assertSame(2, substr_count($body, 'class="btn btn--xs btn--quiet btn--faint pm-site-edit" href="https://thetvdb.com/series/949/edit"'), 'TheTVDB edits a series by its ID, so every candidate has its Edit on TVDB.');
-        self::assertSame(2, preg_match_all('~<span class="pm-candidate-title">[^<]+</span>\s*<a class="btn btn--xs btn--quiet btn--faint pm-site-edit"[^>]*>.*?Edit on TVDB</a>~s', $body), 'Edit on the provider follows the candidate\'s name.');
+        self::assertSame(2, preg_match_all('~<span class="pm-candidate-title"><bdi>[^<]+</bdi></span>\s*<a class="btn btn--xs btn--quiet btn--faint pm-site-edit"[^>]*>.*?Edit on TVDB</a>~s', $body), 'Edit on the provider follows the candidate\'s name.');
         self::assertStringNotContainsString('pm-edit', $body, 'The table after Confirm took the place of the pencil.');
     }
 
@@ -623,7 +623,7 @@ final class ProviderMatchControllerTest extends TestCase
         $dialog = $this->controller($review)->dialog(new Request('GET', '/partials/ctx-dialog/metadata-matches', ['title_id' => '1']))->getBody();
 
         foreach (['block' => $block, 'dialog' => $dialog] as $where => $body) {
-            self::assertMatchesRegularExpression('~<p class="pm-try"><span class="pm-try-lead">Try searching for:</span> <button type="button" class="pm-try-name" data-action="provider-match.try-name" data-try-field="pm-rematch-detail-1-[a-z]+">La Chaleur</button></p>~', $body, $where);
+            self::assertMatchesRegularExpression('~<p class="pm-try"><span class="pm-try-lead">Try searching for:</span> <button type="button" class="pm-try-name" data-action="provider-match.try-name" data-try-field="pm-rematch-detail-1-[a-z]+"><bdi>La Chaleur</bdi></button></p>~', $body, $where);
         }
     }
 

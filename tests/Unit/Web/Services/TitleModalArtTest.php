@@ -19,7 +19,7 @@ final class TitleModalArtTest extends TestCase
     {
         $art = $this->titleArt()->forTitle(7, 'Show', ['Sonarr Main']);
 
-        self::assertSame(['Show', '2007 · Sonarr Main', '/poster', '/fanart'], [$art?->name, $art?->meta, $art?->poster, $art?->backdrop]);
+        self::assertSame(['Show', ['2007', 'Sonarr Main'], '/poster', '/fanart'], [$art?->name, $art?->meta, $art?->poster, $art?->backdrop]);
     }
 
     public function testTheStoredNameStandsInForAMissingOne(): void

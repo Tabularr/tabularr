@@ -158,10 +158,10 @@ final class HelpRoutesTest extends TestCase
     {
         $html = $this->dispatch('/help/guides/getting-started/debian-and-ubuntu')->getBody();
 
-        self::assertMatchesRegularExpression('~<nav class="help-crumbs" aria-label="Breadcrumb">\s+<a href="/help">Help</a>\s+<span>Guides</span>\s+'
-            . '<a href="/help/guides/getting-started">Getting started</a>\s+<a href="/help/guides/getting-started/install-on-linux">Install on Linux</a>\s+</nav>~', $html);
+        self::assertMatchesRegularExpression('~<nav class="help-crumbs" aria-label="Breadcrumb">\s+<a href="/help">Help</a>\s+<span><bdi>Guides</bdi></span>\s+'
+            . '<a href="/help/guides/getting-started"><bdi>Getting started</bdi></a>\s+<a href="/help/guides/getting-started/install-on-linux"><bdi>Install on Linux</bdi></a>\s+</nav>~', $html);
         self::assertMatchesRegularExpression('~<div class="help-finder">\s+<a class="btn btn--sm" href="/help">.*All Help Pages</a>\s+<form class="help-finder-form" role="search" action="/help">~', $html);
-        self::assertMatchesRegularExpression('~<p class="help-page-meta">[^<]*minutes? to read</p>~', $html);
+        self::assertMatchesRegularExpression('~<p class="help-page-meta"><span class="parts"><span>\d+ minutes? to read</span></span></p>~', $html);
         self::assertStringContainsString('<a class="help-pager-link" href="/help/guides/getting-started/install-on-linux"><small>Previous</small>', $html);
         self::assertStringContainsString('<a class="help-pager-link help-pager-link--next" href="/help/guides/getting-started/fedora-rocky-and-rhel"><small>Next</small>', $html);
         self::assertSame(1, substr_count($html, 'aria-current="page" href="/help/guides/getting-started/debian-and-ubuntu"'));

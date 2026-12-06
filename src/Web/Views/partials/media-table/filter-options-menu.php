@@ -75,7 +75,7 @@ $default = static fn(string $key): string => SettingsRegistry::defaultBool($key)
         <div class="menu-heading">Search and Tags</div>
         <?php // The box is checked while the stored ui.top_search_all_libraries is off, and
               // data-default stays the stored default, which app/filter-options turns round.?>
-        <label class="menu-item" data-tooltip="A search from the top bar looks only in the library and the folder that the Media page shows.">
+        <label class="menu-item" data-tooltip="A search from the top bar looks only in the library and the folder that the Media Table shows.">
             <input type="checkbox" data-action-change="filter-options.save-flag"
                    data-setting-key="ui.top_search_all_libraries"
                    data-default="<?= $default('ui.top_search_all_libraries') ?>"

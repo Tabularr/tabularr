@@ -111,7 +111,7 @@ final class SettingsConnectionsTableViewTest extends TestCase
         self::assertSame(1, $this->nodeCount($xpath, '//*[@id="connection-modal"]//input[@id="connection-id"][@type="hidden"]'));
         self::assertSame(0, $this->nodeCount($xpath, '//*[@id="connection-modal"]//label[@for="connection-id"]'));
         self::assertSame(1, $this->nodeCount($xpath, '//*[@id="connection-path-mapping-modal"]'));
-        self::assertStringContainsString('4 connections · 2 media managers · 1 media server · 1 encoder', $html);
+        self::assertStringContainsString('4 connections: 2 media managers, 1 media server, and 1 encoder', $html);
     }
 
     /**
@@ -126,7 +126,7 @@ final class SettingsConnectionsTableViewTest extends TestCase
 
         $html = $this->renderer->render('pages/settings/connections.php', $payload);
 
-        self::assertStringContainsString('5 connections · 2 media managers · 1 media server · 1 subtitle manager · 1 encoder', $html);
+        self::assertStringContainsString('5 connections: 2 media managers, 1 media server, 1 subtitle manager, and 1 encoder', $html);
     }
 
     /**

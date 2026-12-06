@@ -49,7 +49,7 @@ $headed = $differences?->headsBox() ?? false;
             <span class="media-panel-poster media-panel-poster--empty pm-poster" aria-hidden="true"><?= Icon::ReviewMatches->html() ?></span>
         <?php endif; ?>
         <div class="pm-candidate-body">
-            <p class="pm-candidate-head"><span class="pm-candidate-title"><?= ViewEscape::escape($differences->record) ?></span></p>
+            <p class="pm-candidate-head"><span class="pm-candidate-title"><?= ViewEscape::name($differences->record) ?></span></p>
             <?= InlineStatus::html($noticeText, StatusTone::Success) ?>
             <?php if ($differences->rows === []): ?>
                 <p class="pm-differences-none"><?= ViewEscape::escape($differences->label) ?> agrees with everything Tabularr knows of this title.</p>

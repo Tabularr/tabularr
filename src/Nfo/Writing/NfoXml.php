@@ -52,7 +52,7 @@ final class NfoXml
         }
         $parts = array_filter(array_map(static fn(NfoElement $child): string => self::shown($child), $element->children), static fn(string $part): bool => $part !== '');
 
-        return implode(' · ', $parts);
+        return implode(', ', $parts);
     }
 
     /** Text as XML holds it. What XML forbids is dropped, and bytes that are not UTF-8 are replaced. */

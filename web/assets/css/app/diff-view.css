@@ -121,6 +121,12 @@
     color: var(--text);
 }
 
+/* Why a cue changed, set apart from what changed by the gap of a line of parts, which the note's
+   own gap widens to, rather than by a dot. */
+.diff-view__note-reason {
+    margin-left: calc(var(--space-6) - var(--space-4));
+}
+
 .diff-view__note-actions {
     display: inline-flex;
     flex-wrap: wrap;

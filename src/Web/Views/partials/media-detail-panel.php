@@ -253,7 +253,7 @@ $mediaTitleId = $isFileView ? Cast::toInt($detail['media_title_id'] ?? 0) : $med
 // of that path would carry.
 $titleCommandsSummary = CountFormatter::withNoun($titleFolderCounts['files'], 'file', 'files');
 if ($groupTerm !== '' && $titleFolderCounts['volumes'] > 0) {
-    $titleCommandsSummary .= ' · ' . CountFormatter::withNoun($titleFolderCounts['volumes'], strtolower($groupTerm), strtolower($groupTerm) . 's');
+    $titleCommandsSummary .= ' in ' . CountFormatter::withNoun($titleFolderCounts['volumes'], strtolower($groupTerm), strtolower($groupTerm) . 's');
 }
 $titleWriteRefusal = $titlePath !== '' && $writePolicy !== null ? $writePolicy->verdictFor($titlePath)->refusal : null;
 
@@ -285,7 +285,7 @@ if ($kind === MediaKind::Series && $entry !== null && ($entry['number'] ?? null)
     $trackTotal = Cast::toInt($detail['track_total'] ?? 0);
     $discPos = Cast::toInt($detail['disc_position'] ?? 0);
     // A disc number is noise on the 93% of albums that have one disc.
-    $discPrefix = $discPos > 0 && Cast::toInt($detail['disc_total'] ?? 0) > 1 ? 'Disc ' . $discPos . ' · ' : '';
+    $discPrefix = $discPos > 0 && Cast::toInt($detail['disc_total'] ?? 0) > 1 ? 'Disc ' . $discPos . ', ' : '';
     $code = $trackPos > 0 ? $discPrefix . 'Track ' . $trackPos . ($trackTotal > 0 ? ' / ' . $trackTotal : '') : '';
 }
 if ($isVolumeFolder && $folderSummary !== null) {
@@ -728,8 +728,9 @@ if ($linkedSources !== [] || $sites !== []) {
 // The tab summaries: the file's size and runtime, and what its tracks hold.
 $fileSize = Cast::toInt($detail['file_size'] ?? 0);
 $runtime = $formatDuration(Cast::toFloat($detail['duration'] ?? 0));
-$fileSummary = implode(' · ', array_filter([$fileSize > 0 ? $formatBytes($fileSize) : '', $runtime]));
-$tracksSummary = '';
+// Each summary is the parts of its line, which the tab sets apart by a gap.
+$fileSummary = array_values(array_filter([$fileSize > 0 ? $formatBytes($fileSize) : '', $runtime]));
+$tracksSummary = [];
 if ($hasTracks && $filePanels !== null) {
     $audio = $filePanels->audioTracks;
     $defaultAudio = $audio[0] ?? null;
@@ -748,18 +749,18 @@ if ($hasTracks && $filePanels !== null) {
         }
     }
     $subtitleCount = count($filePanels->subtitleTracks);
-    $tracksSummary = implode(' · ', array_filter([
+    $tracksSummary = array_values(array_filter([
         $filePanels->videoLabel,
         $audioPart,
         $subtitleCount > 0 ? CountFormatter::withNoun($subtitleCount, 'subtitle', 'subtitles') : '',
     ]));
 }
 if ($hasFolderFiles && $folderSummary !== null) {
-    $fileSummary = implode(' · ', array_filter([
+    $fileSummary = array_values(array_filter([
         $folderSummary->size > 0 ? $formatBytes($folderSummary->size) : '',
         $formatDuration($folderSummary->duration),
     ]));
-    $tracksSummary = implode(' · ', array_filter([$folderSummary->video, $folderSummary->audio]));
+    $tracksSummary = array_values(array_filter([$folderSummary->video, $folderSummary->audio]));
 }
 ?>
 <?php /*

@@ -175,7 +175,7 @@ foreach ($renamePresets as $preset) {
                                     <span class="br-mark" aria-hidden="true"></span>
                                 </div>
                                 <div class="br-names">
-                                    <div class="br-old-name"><?= ViewEscape::escape($f['filename']) ?></div>
+                                    <div class="br-old-name"><?= ViewEscape::name($f['filename']) ?></div>
                                     <div class="br-new-name"></div>
                                 </div>
                             </div>
@@ -294,7 +294,7 @@ foreach ($renamePresets as $preset) {
                             <span class="br-group-label" id="br-match-mode-label">Match</span>
                             <div class="segmented-control segmented-control--sm" id="br-match-mode" role="radiogroup" aria-labelledby="br-match-mode-label">
                                 <?php foreach (['literal' => 'Literal', 'wildcard' => 'Wildcard', 'regex' => 'Regex'] as $matchValue => $matchName): ?>
-                                    <input type="radio" class="segmented-control__input" id="br-match-mode-<?= ViewEscape::escape($matchValue) ?>" name="match_mode" value="<?= ViewEscape::escape($matchValue) ?>"<?= $matchMode === $matchValue ? ' checked' : '' ?>><label class="segmented-control__item" for="br-match-mode-<?= ViewEscape::escape($matchValue) ?>"><?= ViewEscape::escape($matchName) ?></label>
+                                    <input type="radio" class="segmented-control__input" id="br-match-mode-<?= ViewEscape::escape($matchValue) ?>" name="match_mode" value="<?= ViewEscape::escape($matchValue) ?>"<?= $matchMode === $matchValue ? ' checked' : '' ?>><label class="segmented-control__item" for="br-match-mode-<?= ViewEscape::escape($matchValue) ?>"><?= ViewEscape::name($matchName) ?></label>
                                 <?php endforeach; ?>
                             </div>
                         </span>

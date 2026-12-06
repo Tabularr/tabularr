@@ -115,7 +115,7 @@ final class StagedFilesPresenter
                 'count'     => count($rows),
                 'originals' => $this->bytes->format($originalBytes),
                 'outputs'   => $this->bytes->format($outputBytes),
-                'change'    => self::signed($this->bytes, $outputBytes - $originalBytes) . ' · ' . self::percent($outputBytes, $originalBytes),
+                'change'    => self::signed($this->bytes, $outputBytes - $originalBytes) . ', ' . self::percent($outputBytes, $originalBytes),
                 'state'     => self::sizeState($outputBytes, $originalBytes),
             ],
             'pills'  => array_values($pills),
@@ -125,7 +125,7 @@ final class StagedFilesPresenter
                 'task'     => $query->task,
                 'job'      => $query->job,
                 'search'   => $query->search,
-                'runLabel' => $query->job === 0 ? 'All runs' : ($run === null ? '' : $run['label'] . ' · ') . 'Task #' . $query->job,
+                'runLabel' => $query->job === 0 ? 'All runs' : ($run === null ? 'Task #' . $query->job : $run['label'] . ' (Task #' . $query->job . ')'),
             ],
             'pagination' => [
                 'page'       => $page,
@@ -356,7 +356,7 @@ final class StagedFilesPresenter
         $position = 0.0;
         foreach ($outputs as $output) {
             $length = $output['lengthSeconds'] ?? 0.0;
-            $episode = preg_match('/S\d+E\d+/i', $output['name'], $match) === 1 ? ' · ' . strtoupper($match[0]) : '';
+            $episode = preg_match('/S\d+E\d+/i', $output['name'], $match) === 1 ? ' (' . strtoupper($match[0]) . ')' : '';
             $segments[] = [
                 'at'    => PlaybackClock::format($position),
                 'share' => round($position / $total * 100, 2),

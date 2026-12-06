@@ -46,10 +46,10 @@ final class PresetCardsTest extends TestCase
         self::assertSame(8, $card['size'], 'A style that is off is not counted.');
         self::assertCount(PresetCards::CARD_MARKS, $card['marks']);
         self::assertSame(6, $card['marked']);
-        self::assertSame(['Video · Format'], $card['marks'][0]['columns']);
+        self::assertSame(['Video Format'], $card['marks'][0]['columns']);
         self::assertSame('= HEVC', $card['marks'][0]['condition']);
         self::assertStringContainsString('HEVC', $card['marks'][0]['sample_html']);
-        self::assertContains('Video · Format', $card['columns'], 'A card is found by the columns it reads.');
+        self::assertContains('Video Format', $card['columns'], 'A card is found by the columns it reads.');
     }
 
     public function testStylesThatLookAlikeShareAMark(): void
@@ -70,7 +70,7 @@ final class PresetCardsTest extends TestCase
         $when = [['source' => 'title', 'field' => 'kind', 'operator' => 'eq', 'values' => ['movie'], 'connector' => 'and', 'enabled' => true]];
         $details = self::cards()->details('style', ['styles' => [self::style('file_size', 'is_not_null', [], ['textColor' => 'style-teal'], $when, 'file')]]);
 
-        self::assertSame('is not empty, only when Title · Kind = Movie', $details['marks'][0]['condition']);
+        self::assertSame('is not empty, only when Title Kind = Movie', $details['marks'][0]['condition']);
     }
 
     public function testAFilterCardJoinsEachRuleToTheOneBefore(): void
@@ -107,8 +107,8 @@ final class PresetCardsTest extends TestCase
         $config = [['key' => 'volume.number', 'enabled' => true], ['key' => 'entry.volume_plus_entry', 'enabled' => true]];
 
         $musicOnly = new PresetCards(new StyleSampler(new PresetPreviewFactory()), FixedLibraryRegistry::musicOnly());
-        self::assertSame(['Disc · Number', 'Track · Disc + Track'], $musicOnly->details('column', $config)['lines']);
-        self::assertSame(['Season / Disc · Number', 'Episode / Track · Season / Disc + Episode / Track'], self::cards()->details('column', $config)['lines']);
+        self::assertSame(['Disc Number', 'Track Disc + Track'], $musicOnly->details('column', $config)['lines']);
+        self::assertSame(['Season / Disc Number', 'Episode / Track Season / Disc + Episode / Track'], self::cards()->details('column', $config)['lines']);
     }
 
     public function testTheDetailsHoldEveryMarkAndThePresetsFile(): void

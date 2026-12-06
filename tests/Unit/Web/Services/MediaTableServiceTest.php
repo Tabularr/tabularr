@@ -272,7 +272,7 @@ final class MediaTableServiceTest extends TestCase
         $item = $items[0] ?? null;
         self::assertIsArray($item);
         self::assertSame(
-            ['x flux.mkv', 'Heat (1995)', '/movies/Heat/x flux.mkv', 900, 'movie', 'Heat'],
+            ['x flux.mkv', ['Heat (1995)'], '/movies/Heat/x flux.mkv', 900, 'movie', 'Heat'],
             [$item['display_title'], $item['display_meta'], $item['nav_path'], $item['nav_file_id'], $item['title_kind'], $item['title_name']],
         );
     }

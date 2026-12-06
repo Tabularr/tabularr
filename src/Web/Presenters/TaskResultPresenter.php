@@ -30,7 +30,7 @@ use App\Tasks\Jobs\TaskJob;
  *    finder names its matches, as "12 untracked of 3,600 checked".
  * 2. Compress to the shortest sentence that is still complete. A run that modified
  *    everything it touched says "3 files modified" rather than
- *    "3 processed · 3 modified · 0 unchanged". A run that modified nothing says "3 files
+ *    "3 processed; 3 modified; 0 unchanged". A run that modified nothing says "3 files
  *    processed", because "processed" already means looked at and left alone. Only a
  *    partial result needs both numbers, as "3 of 10 files modified".
  *    A file counts once. A clause that only says files were looked at leaves out the ones
@@ -53,10 +53,10 @@ final class TaskResultPresenter
      * What joins two independent clauses of one summary, and the token
      * {@see summaryParts()} splits a finished sentence back apart on. Every clause boundary
      * in this class goes through it, including the ones written as a suffix, such as
-     * `· none untracked` and `· no changes needed`, which are clauses and are meant to land
+     * `; none untracked` and `; no changes needed`, which are clauses and are meant to land
      * on their own line.
      */
-    private const string SEPARATOR = ' · ';
+    private const string SEPARATOR = '; ';
 
     /**
      * One-line, profile-aware result summary for a job row. Active jobs render
@@ -85,10 +85,10 @@ final class TaskResultPresenter
     /**
      * The same sentence, as its independent clauses.
      *
-     * The clauses are independent. "3 of 10 files modified · 2 failed · 1 skipped" is
-     * three separate facts that {@see summary()} joins with a middot, and it is not a
+     * The clauses are independent. "3 of 10 files modified; 2 failed; 1 skipped" is
+     * three separate facts that {@see summary()} joins with a semicolon, and it is not a
      * sentence that reads well wrapped. The dashboard's results column is narrow, so a long
-     * one ellipsizes as "1 file processed · no changes ne…" and the reader loses the half
+     * one ellipsizes as "1 file processed; no changes ne…" and the reader loses the half
      * that says what happened. Handing the caller the clauses lets a narrow column stack
      * them one per line, and a wide column, or a `title` tooltip, rejoin them.
      *
@@ -350,7 +350,7 @@ final class TaskResultPresenter
 
     /**
      * A finder counts in its own words, as "12 untracked of 3,600 checked", and a run that
-     * found nothing says so, as "3,600 checked · none untracked".
+     * found nothing says so, as "3,600 checked; none untracked".
      */
     private function finderSummary(int $processed, int $leftAlone, int $matched, TaskResultWording $wording): string
     {
@@ -377,11 +377,11 @@ final class TaskResultPresenter
      * differs, so this profile says both halves out loud: what was done, in the task's own
      * verb, or that the run looked and found nothing to do.
      *
-     * The `· no changes needed` suffix is the departure from Mutation, where bare
+     * The `; no changes needed` suffix is the departure from Mutation, where bare
      * "processed" implies examined and left alone. Here the reader cannot see the
      * difference between a run that tagged nothing because everything was tagged and one
      * that never reached Sonarr, so the sentence states it, for the reason a finder says
-     * `· none untracked`.
+     * `; none untracked`.
      */
     private function metadataSummary(int $processed, int $leftAlone, int $changed, int $wouldChange, TaskResultWording $wording): string
     {
@@ -391,7 +391,7 @@ final class TaskResultPresenter
         }
 
         if ($changed <= 0) {
-            return $this->files($leftAlone, $wording->processed) . ' · no changes needed';
+            return $this->files($leftAlone, $wording->processed) . self::SEPARATOR . 'no changes needed';
         }
 
         return $this->partOfWhole($changed, $processed, $wording->changed, $wording);

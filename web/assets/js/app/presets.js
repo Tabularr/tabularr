@@ -550,7 +550,7 @@ function renderFilterPresetSelect() {
         const preset = appState.filterPresets.find((item) => String(item.id) === nextValue);
         const sources = nonPresetFilterSources();
         const primary = preset ? String(preset.name || "Preset") : (sources.length === 0 ? "Show All" : "");
-        const secondary = sources.map((source) => source.label).join(" · ");
+        const secondary = sources.map((source) => source.label).join(", ");
         const tooltip = [
             ...(preset ? ["Filter preset: " + primary] : []),
             ...sources.map((source) => source.label + ": " + source.value),

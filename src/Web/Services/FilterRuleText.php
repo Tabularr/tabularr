@@ -10,6 +10,7 @@ use App\MediaTable\Fields\MediaTableMetadata;
 use App\MediaTable\Fields\TaskResultFields;
 use App\MediaTable\Fields\TrackPosition;
 use App\MediaTable\Presets\PresetNote;
+use App\Web\Presenters\FieldName;
 use App\Web\Presenters\LibraryVocabulary;
 use App\Web\Query\FilterRuleReader;
 use App\Web\Query\FilterValueConditions;
@@ -60,7 +61,7 @@ final class FilterRuleText
 
     /**
      * What a rule that cannot be read does, as the end of a sentence that starts with whose it is:
-     * `condition File · File Size > “huge” matches no file, because “huge” is not a size.`
+     * `condition File Size > “huge” matches no file, because “huge” is not a size.`
      *
      * @param array<string, mixed> $rule
      */
@@ -92,7 +93,7 @@ final class FilterRuleText
      * A rule's field, operator, and every value, each by the name the builder shows, so a reader
      * can set them apart. The values are not quoted. A rule that compares two fields has no
      * values, and its operator names the field it compares with, as in
-     * `at least 50% below Calc: Title · Average File Size`.
+     * `at least 50% below Calc: Title Average File Size`.
      *
      * @param array<string, mixed> $rule
      * @return array{field: string, operator: string, values: list<string>}
@@ -143,7 +144,7 @@ final class FilterRuleText
     private static function fieldName(array $rule, string $source, string $field, LibraryVocabulary $vocabulary): string
     {
         if ($source === TaskResultFields::SOURCE) {
-            return 'Task Results · ' . PresetNote::quote($field);
+            return FieldName::of('Task Results', PresetNote::quote($field));
         }
         foreach (MediaTableMetadata::conditionLabels() as $group) {
             if ($group['group'] !== $source) {
@@ -151,10 +152,7 @@ final class FilterRuleText
             }
             foreach ($group['fields'] as $candidate) {
                 if ($candidate['field'] === $field) {
-                    return implode(' · ', array_filter(
-                        [$vocabulary->label($group['label']), self::trackName($rule), $vocabulary->label($candidate['label'])],
-                        static fn(string $part): bool => $part !== '',
-                    ));
+                    return FieldName::of($vocabulary->label($group['label']), self::trackName($rule), $vocabulary->label($candidate['label']));
                 }
             }
         }

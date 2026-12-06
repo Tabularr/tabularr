@@ -23,7 +23,7 @@ import {browserSystemName, clientMounts, clientPathHeading, displayPath, hasClie
 import {readCellText} from "app/cell-text";
 import {copyText} from "app/clipboard";
 import {closeColumnBuilder} from "app/column-builder";
-import {buildCrossPagePathNavUrl, escapeHtml, extractErrorMessage, isMediaTablePage, nameHtml, pathHtml} from "app/core";
+import {buildCrossPagePathNavUrl, escapeHtml, extractErrorMessage, isMediaTablePage, nameHtml, partsHtml, pathHtml} from "app/core";
 import {confirmDialog} from "app/confirm";
 import {csrfToken, csrfHeaders} from "app/csrf";
 import {beginDelayedButtonBusy, beginDelayedDialogBusy} from "app/ctx-busy";
@@ -1828,7 +1828,7 @@ function ctxFileOpenRows(action, previewable, primaryMedia, disabledClass, disab
             }
             openWithChildren.push(ctxItem(
                 "desktop-user-app",
-                `<i class="fa-solid fa-arrow-up-right-from-square"></i> ${escapeHtml(name)}`,
+                `<i class="fa-solid fa-arrow-up-right-from-square"></i> ${nameHtml(name)}`,
                 disabledClass,
                 disabledTitle + ` data-user-app="${escapeHtml(name)}"`,
             ));
@@ -3690,10 +3690,16 @@ function updatePathOperationDialog(dialog, replaceDestination = false, clearColl
         if (resultSuffix !== "") {
             resultOutput.innerHTML = pathHtml(displayPath(buildMoveResultPath(destinationInput.value, resultSuffix)));
         } else if (mode !== "files" && resultCount > 1 && destinationInput.value !== "") {
-            resultOutput.innerHTML = pathHtml(displayPath(destinationInput.value)) + " \u00b7 " + escapeHtml(sourceLabel);
+            resultOutput.innerHTML = `<span>${pathHtml(displayPath(destinationInput.value))}</span> ` + partsHtml([sourceLabel]);
         } else {
             resultOutput.innerHTML = pathHtml(displayPath(destinationInput.value));
         }
+    }
+    // The field draws its value as typed, so the line under it shows the same path with each
+    // folder name isolated, where a name that turns the text around turns nothing else.
+    const shownDestination = dialog.querySelector("[data-dest-shown] code");
+    if (shownDestination) {
+        shownDestination.innerHTML = pathHtml(displayPath(destinationInput.value));
     }
     refreshFittedDestination(dialog, mode === "files" && resultSuffix !== "" ? sourceDisplay : "", destinationInput.value);
     if (sourceNameOutput instanceof HTMLElement) {

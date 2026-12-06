@@ -207,7 +207,7 @@ final class ChatNotificationTest extends TestCase
             'Runtime' => '85 min',
             'Rated'   => 'NR',
             'Genres'  => 'Action, Crime',
-            'Ratings' => 'IMDb 8 · TMDB 6.8 · Rotten Tomatoes 96%',
+            'Ratings' => 'IMDb 8, TMDB 6.8, Rotten Tomatoes 96%',
             'Library' => 'Videos',
         ], $this->facts($chat));
         self::assertEquals([

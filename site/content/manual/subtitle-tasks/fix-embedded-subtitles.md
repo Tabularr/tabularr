@@ -46,7 +46,7 @@ A track the fix does not change stays as it was, and when no track changes, the 
 7. It writes every fixed track back in one pass: mkvmerge for Matroska, which copies every other track as it is and keeps each track's ID, or FFmpeg for MP4. It then checks that the new video holds the same tracks in the same positions with the same properties, its chapters and attachments included, before it goes further.
 8. It keeps the original video and installs the new one in its place, or holds it in *Staged Files*.
 
-The task monitor's line says "Fixed 2 subtitles", with a tag for each fixed track such as "Track 3 · eng · SRT", a *No fix needed* tag for each track left as it was, and an *Empty* tag for each empty track.
+The task monitor's line says "Fixed 2 subtitles", with a tag for each fixed track such as "Track 3, eng, SRT", a *No fix needed* tag for each track left as it was, and an *Empty* tag for each empty track.
 
 ### Undo
 

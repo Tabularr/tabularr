@@ -6,6 +6,7 @@ use App\Web\Config\Icon;
 use App\Web\Help\HelpIndex;
 use App\Web\Help\HelpPage;
 use App\Web\Presenters\AppLink;
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -43,15 +44,15 @@ require __DIR__ . '/../../partials/settings/_shell.php';
     <header class="help-page-head" data-page-head>
         <nav class="help-crumbs" aria-label="Breadcrumb">
             <a href="<?= ViewEscape::escape(AppLink::url(AppDestination::Help)) ?>"><?= ViewEscape::escape(AppDestination::Help->label()) ?></a>
-            <span><?= ViewEscape::escape($entry->sectionTitle) ?></span>
+            <span><?= ViewEscape::name($entry->sectionTitle) ?></span>
             <?php foreach ($index->ancestors($entry->path) as $ancestor): ?>
-                <a href="<?= ViewEscape::escape($ancestor->url()) ?>"><?= ViewEscape::escape($ancestor->title) ?></a>
+                <a href="<?= ViewEscape::escape($ancestor->url()) ?>"><?= ViewEscape::name($ancestor->title) ?></a>
             <?php endforeach; ?>
         </nav>
-        <h1><?= ViewEscape::escape($entry->title) ?></h1>
+        <h1><?= ViewEscape::name($entry->title) ?></h1>
         <p class="help-page-lede"><?= ViewEscape::escape($entry->description) ?></p>
         <?php if ($meta !== []): ?>
-            <p class="help-page-meta"><?= ViewEscape::escape(implode(' · ', $meta)) ?></p>
+            <p class="help-page-meta"><span class="parts"><?= LineParts::html($meta) ?></span></p>
         <?php endif; ?>
     </header>
 

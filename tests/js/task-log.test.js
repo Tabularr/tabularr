@@ -289,7 +289,7 @@ describe('live detail and status', () => {
         globalThis.fetch = vi.fn().mockResolvedValue(answer({chunk: '', progress: 'Processing file 3/57: a.mkv', lastLineAge: 125}));
         mountTaskLog();
         await settled();
-        expect(document.getElementById('task-log-progress').textContent).toBe('Processing file 3/57: a.mkv · Last line 2 min ago');
+        expect(document.getElementById('task-log-progress').textContent).toBe('Processing file 3/57: a.mkv Last line 2 min ago');
     });
 
     it('says an age in its largest whole unit', () => {

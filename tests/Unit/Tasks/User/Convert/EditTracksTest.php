@@ -550,7 +550,7 @@ final class EditTracksTest extends TestCase
         $result = $this->task($applier)->processItem($this->item('D:/m/x.mkv'));
         $outcome = $result->isSuccess() ? $result->getValue() : null;
         $verb = $dryRun ? 'Would remove' : 'Removed';
-        $items = array_slice([['text' => 'Text · ja', 'title' => 'Signs'], ['text' => 'Text', 'title' => 'Unknown']], 0, $removed);
+        $items = array_slice([['text' => 'Text, ja', 'title' => 'Signs'], ['text' => 'Text', 'title' => 'Unknown']], 0, $removed);
 
         self::assertSame([
             !$dryRun, $dryRun, !$dryRun,

@@ -394,7 +394,7 @@ $conditionChoices = [
                                                         <div class="settings-tools" role="group" aria-label="Insert a value">
                                                             <?php foreach ($event['names'] as $valueName): ?>
                                                                 <button type="button" class="btn btn--ghost btn--sm" data-action="notifications.insert-name"
-                                                                        data-name="<?= ViewEscape::escape($valueName) ?>"><code>{<?= ViewEscape::escape($valueName) ?>}</code></button>
+                                                                        data-name="<?= ViewEscape::escape($valueName) ?>"><code>{<?= ViewEscape::name($valueName) ?>}</code></button>
                                                             <?php endforeach; ?>
                                                         </div>
                                                     </div>

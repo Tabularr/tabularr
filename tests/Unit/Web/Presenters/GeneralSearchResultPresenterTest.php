@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
  * Covers the two lines a general-search hit renders as.
  *
  * The bug this class exists to prevent: an entry hit rendered in the *title*
- * idiom. `One More Time (2026)` over `JUJUTSU KAISEN · S3 E2` reads as a show
+ * idiom. `One More Time (2026)` over `JUJUTSU KAISEN   S3 E2` reads as a show
  * called "One More Time" released in 2026. The year on that row is the
  * episode's air year, and the thing that actually distinguishes the row from
  * its siblings (the ordinal) was buried in the meta line. So the assertions
@@ -35,7 +35,7 @@ final class GeneralSearchResultPresenterTest extends TestCase
         );
 
         self::assertSame('S03E02: One More Time', GeneralSearchResultPresenter::title($hit));
-        self::assertSame('JUJUTSU KAISEN · 2026', GeneralSearchResultPresenter::meta($hit));
+        self::assertSame(['JUJUTSU KAISEN', '2026'], GeneralSearchResultPresenter::meta($hit));
         self::assertStringNotContainsString(
             '2026',
             GeneralSearchResultPresenter::title($hit),
@@ -57,7 +57,7 @@ final class GeneralSearchResultPresenterTest extends TestCase
 
         self::assertSame('Track 11: One More Time', GeneralSearchResultPresenter::title($hit));
         self::assertSame(
-            'April Wine · The Nature of the Beast · 1981',
+            ['April Wine', 'The Nature of the Beast', '1981'],
             GeneralSearchResultPresenter::meta($hit),
         );
     }
@@ -80,11 +80,11 @@ final class GeneralSearchResultPresenterTest extends TestCase
         );
 
         self::assertSame(
-            'Armin van Buuren · Feel Again · Disc 2 · 2023',
+            ['Armin van Buuren', 'Feel Again', 'Disc 2', '2023'],
             GeneralSearchResultPresenter::meta($onDisc(2)),
         );
         self::assertSame(
-            'Armin van Buuren · Feel Again · 2023',
+            ['Armin van Buuren', 'Feel Again', '2023'],
             GeneralSearchResultPresenter::meta($onDisc(1)),
         );
     }
@@ -125,7 +125,7 @@ final class GeneralSearchResultPresenterTest extends TestCase
 
         self::assertSame('S02E04', GeneralSearchResultPresenter::title($hit));
         self::assertStringNotContainsString('Berlin', GeneralSearchResultPresenter::title($hit));
-        self::assertSame('Berlin · 2023', GeneralSearchResultPresenter::meta($hit));
+        self::assertSame(['Berlin', '2023'], GeneralSearchResultPresenter::meta($hit));
     }
 
     /** A missing year must not leave the separator dangling. */
@@ -140,7 +140,7 @@ final class GeneralSearchResultPresenterTest extends TestCase
             entryNumber: 1,
         );
 
-        self::assertSame('Elle', GeneralSearchResultPresenter::meta($hit));
+        self::assertSame(['Elle'], GeneralSearchResultPresenter::meta($hit));
     }
 
     // Titles: the year *is* part of the identity, so it stays up top
@@ -150,7 +150,7 @@ final class GeneralSearchResultPresenterTest extends TestCase
         $hit = $this->hit(entityType: 'movie', title: 'The Dark Knight', releaseYear: 2008);
 
         self::assertSame('The Dark Knight (2008)', GeneralSearchResultPresenter::title($hit));
-        self::assertSame('Movie', GeneralSearchResultPresenter::meta($hit));
+        self::assertSame(['Movie'], GeneralSearchResultPresenter::meta($hit));
     }
 
     public function testATitleThatAlreadyCarriesItsYearDoesNotGainASecondOne(): void
@@ -170,7 +170,7 @@ final class GeneralSearchResultPresenterTest extends TestCase
         );
 
         self::assertSame('Discovery (2001)', GeneralSearchResultPresenter::title($hit));
-        self::assertSame('Daft Punk', GeneralSearchResultPresenter::meta($hit));
+        self::assertSame(['Daft Punk'], GeneralSearchResultPresenter::meta($hit));
     }
 
     /** Artists and people have no context to show, so the type word fills the line. */
@@ -180,7 +180,7 @@ final class GeneralSearchResultPresenterTest extends TestCase
             $hit = $this->hit(entityType: $type, title: 'Daft Punk');
 
             self::assertSame('Daft Punk', GeneralSearchResultPresenter::title($hit));
-            self::assertSame($label, GeneralSearchResultPresenter::meta($hit));
+            self::assertSame([$label], GeneralSearchResultPresenter::meta($hit));
         }
     }
 
@@ -196,11 +196,11 @@ final class GeneralSearchResultPresenterTest extends TestCase
         );
 
         self::assertSame('Some.File.2160p.mkv', GeneralSearchResultPresenter::title($file(MediaKind::Movie, 'Heat', '', 1995)));
-        self::assertSame('Heat (1995)', GeneralSearchResultPresenter::meta($file(MediaKind::Movie, 'Heat', '', 1995)));
-        self::assertSame('The Wire (2002)', GeneralSearchResultPresenter::meta($file(MediaKind::Series, 'The Wire', '', 2002)));
-        self::assertSame('Daft Punk · Discovery · 2001', GeneralSearchResultPresenter::meta($file(MediaKind::Music, 'Discovery', 'Daft Punk', 2001)));
-        self::assertSame('Untyped', GeneralSearchResultPresenter::meta($file(null, 'Untyped')));
-        self::assertSame('File', GeneralSearchResultPresenter::meta($file(null, '', '', 1999)), 'A file with no title names its type.');
+        self::assertSame(['Heat (1995)'], GeneralSearchResultPresenter::meta($file(MediaKind::Movie, 'Heat', '', 1995)));
+        self::assertSame(['The Wire (2002)'], GeneralSearchResultPresenter::meta($file(MediaKind::Series, 'The Wire', '', 2002)));
+        self::assertSame(['Daft Punk', 'Discovery', '2001'], GeneralSearchResultPresenter::meta($file(MediaKind::Music, 'Discovery', 'Daft Punk', 2001)));
+        self::assertSame(['Untyped'], GeneralSearchResultPresenter::meta($file(null, 'Untyped')));
+        self::assertSame(['File'], GeneralSearchResultPresenter::meta($file(null, '', '', 1999)), 'A file with no title names its type.');
     }
 
     private function hit(

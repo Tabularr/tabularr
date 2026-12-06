@@ -196,7 +196,7 @@ $checkedFor = static fn(string $name, bool $default): bool => $firstRender ? $de
                                     <summary class="ctx-dialog-affected-summary">Files Hidden by Filters</summary>
                                     <div class="ctx-dialog-affected-list">
                                         <?php foreach ($sample as $name): ?>
-                                            <div class="ctx-dialog-affected-item"><?= ViewEscape::escape($name) ?></div>
+                                            <div class="ctx-dialog-affected-item"><?= ViewEscape::name($name) ?></div>
                                         <?php endforeach; ?>
                                         <?php if ($hidden > count($sample)): ?>
                                             <div class="ctx-dialog-affected-item">and <?= ViewEscape::escape(CountFormatter::format($hidden - count($sample))) ?> more</div>

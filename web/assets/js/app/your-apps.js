@@ -15,7 +15,7 @@
 
 import {registerActions} from "app/actions";
 import {confirmAsk} from "app/confirm";
-import {escapeHtml, isolate} from "app/core";
+import {escapeHtml, isolate, nameHtml} from "app/core";
 import {rulesNamingApp} from "app/default-apps";
 import {addUserApp, isDesktopShell, listUserAppPrograms, onUserAppsChanged, pickUserAppProgram, removeUserApp} from "app/desktop-shell";
 import {emptyLineHtml} from "app/empty-state";
@@ -73,7 +73,7 @@ function render(apps) {
             ? inlineStatusHtml("This program is no longer on this computer. Change Program to choose it again.", {tone: "warning", small: true})
             : "";
         return `<div class="default-apps-app" role="listitem" data-your-app="${name}">`
-            + `<div class="default-apps-app-text"><strong>${name}</strong>`
+            + `<div class="default-apps-app-text"><strong>${nameHtml(app.name)}</strong>`
             + `<span class="settings-row-desc default-apps-app-program"${valueTitleHtml(app.program)}>${escapeHtml(app.program)}</span>${missing}</div>`
             + "<div class=\"default-apps-app-actions\">"
             + `<button type="button" class="btn btn--sm" data-action="your-apps.change" aria-label="Change the program ${name} runs">Change Program…</button>`

@@ -194,7 +194,7 @@ $pillClass = static fn(string $tone): string => match ($tone) {
                                 default => 'No tag of ' . $app . ' is in this list.',
                             }) ?></p>
                         <?php else: ?>
-                            <div class="card card--flush data-table-stack"><table class="data-table data-table--sm data-table--stack">
+                            <div class="card card--flush data-table-stack"><table class="data-table data-table--stack">
                                 <thead>
                                 <tr>
                                     <th class="data-table__fit"><?= ViewEscape::escape($app) ?> Tag</th>

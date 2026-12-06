@@ -129,7 +129,7 @@ $files = match (true) {
                     <dl class="gate-facts">
                         <div class="gate-fact">
                             <dt>Backup</dt>
-                            <dd><code><?= ViewEscape::escape($backupName) ?></code>, <span class="gate-fact-size"><?= ViewEscape::escape($backupSize) ?></span></dd>
+                            <dd><code><?= ViewEscape::name($backupName) ?></code>, <span class="gate-fact-size"><?= ViewEscape::escape($backupSize) ?></span></dd>
                         </div>
                         <?php if ($backupDirectory !== ''): ?>
                             <div class="gate-fact">

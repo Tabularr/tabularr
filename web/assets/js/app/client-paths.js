@@ -219,7 +219,7 @@ function browserSystemName(nav) {
 
 /**
  * The heading over a Copy submenu's client path rows: Client, the word Client Path
- * Translation uses, and the browser's system after it, as "Client · Windows". A browser
+ * Translation uses, and the browser's system after it, as "Client (Windows)". A browser
  * on a system the platform does not name reads "Client" alone.
  *
  * @param {{platform?: string, userAgentData?: {platform?: string}}} [nav]
@@ -227,7 +227,7 @@ function browserSystemName(nav) {
  */
 function clientPathHeading(nav = /** @type {any} */ (globalThis.navigator)) {
     const system = browserSystemName(nav);
-    return system === "" ? "Client" : `Client · ${system}`;
+    return system === "" ? "Client" : `Client (${system})`;
 }
 
 export {

@@ -89,7 +89,7 @@ require __DIR__ . '/_header-sub.php';
         <article class="card card--sm ttag-sync-app ttag-sync-app--<?= ViewEscape::escape($state) ?>" data-connection-id="<?= (int) $id ?>">
             <div class="ttag-sync-app-head">
                 <?= ServiceMark::html($card->type, 'sm') ?>
-                <span class="ttag-sync-app-name"<?= ValueTitle::attribute($card->name) ?>><?= ViewEscape::escape($card->name) ?></span>
+                <span class="ttag-sync-app-name"<?= ValueTitle::attribute($card->name) ?>><?= ViewEscape::name($card->name) ?></span>
                 <?= StateDot::html(StateDotTone::forTagSync($state), $stateName) ?>
                 <?php if ($mode !== TagSyncMode::Off): ?>
                     <button type="button" class="btn btn--icon btn--xs btn--ghost"

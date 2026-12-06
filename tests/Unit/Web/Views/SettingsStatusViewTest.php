@@ -51,7 +51,7 @@ final class SettingsStatusViewTest extends TestCase
 
         $subtitle = $xpath->evaluate('string(//p[contains(@class, "settings-header-sub")])');
         self::assertIsString($subtitle);
-        self::assertSame('v1.2.3 · PHP 8.5.0 · SQLite 3.49.0 · Windows', trim($subtitle));
+        self::assertSame('v1.2.3, PHP 8.5.0, SQLite 3.49.0, and Windows', trim($subtitle));
     }
 
     public function testMeasurementCompletionRefreshesStorageAndHealthWithoutSelectingTheLaunchResponse(): void

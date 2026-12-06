@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use App\Core\AppVersion;
 use App\Core\Utils\Cast;
+use App\Core\Utils\ListWords;
 use App\Web\Config\SettingsDestination;
 use App\Web\Presenters\AppLink;
 use App\Web\Presenters\ViewEscape;
@@ -98,7 +99,7 @@ $subtitleParts = array_values(array_filter([
 ], static fn(string $part): bool => $part !== ''));
 $subtitle = $subtitleParts === []
     ? 'What needs attention, how much space Tabularr uses, and what it runs on.'
-    : implode(' · ', $subtitleParts);
+    : ListWords::joined($subtitleParts);
 
 require __DIR__ . '/../../partials/settings/status/_sections.php';
 /** @var callable(string, string=): string $sectionHead */

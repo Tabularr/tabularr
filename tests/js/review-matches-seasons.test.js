@@ -334,6 +334,34 @@ describe("What Use in Tabularr or its Undo did on an Episode Matching card", () 
         expect(document.querySelectorAll(".toast").length).toBe(before, "A later mount of the same card shows nothing again.");
     });
 
+    it("sits below an order's name, from its left edge, after a Use or an Undo from the order's menu", () => {
+        document.body.insertAdjacentHTML("beforeend", '<button type="button" class="pm-seasons__pick pm-seasons__pick--menu" data-done-notice="Saved." data-done-tone="success">TMDB Aired</button>');
+        const name = /** @type {HTMLElement} */ (document.querySelector(".pm-seasons__pick--menu"));
+        name.getBoundingClientRect = () => /** @type {DOMRect} */ ({top: 300, bottom: 330, left: 200, right: 300, width: 100, height: 30, x: 200, y: 300, toJSON: () => ({})});
+        showDone(name);
+        const shown = /** @type {HTMLElement} */ (Array.from(document.querySelectorAll(".toast")).at(-1));
+        expect(shown.classList.contains("toast--anchored")).toBe(true);
+        expect(shown.style.left).toBe("200px", "The toast starts where the name starts, so it covers neither the card's note nor the side bar.");
+    });
+
+    it("sits below the season table and the notes under it, from the name's left edge, on a card with notes", () => {
+        document.body.insertAdjacentHTML("beforeend", `
+            <article data-match-target>
+                <div class="pm-season-block"><button type="button" class="pm-seasons__pick pm-seasons__pick--menu" data-done-notice="Saved." data-done-tone="success">TMDB Aired</button></div>
+                <div class="inline-status" id="newest-note">The newest episode of this series does not fit the episode order Tabularr uses.</div>
+                <h3 class="pm-ways-head">Ways Out, in the Order to Try Them</h3>
+            </article>`);
+        const name = /** @type {HTMLElement} */ (document.querySelector("article .pm-seasons__pick--menu"));
+        name.getBoundingClientRect = () => /** @type {DOMRect} */ ({top: 300, bottom: 330, left: 200, right: 300, width: 100, height: 30, x: 200, y: 300, toJSON: () => ({})});
+        const note = /** @type {HTMLElement} */ (document.getElementById("newest-note"));
+        note.getBoundingClientRect = () => /** @type {DOMRect} */ ({top: 420, bottom: 440, left: 200, right: 700, width: 500, height: 20, x: 200, y: 420, toJSON: () => ({})});
+        showDone(name);
+        const shown = /** @type {HTMLElement} */ (Array.from(document.querySelectorAll(".toast")).at(-1));
+        expect(shown.style.top).toBe("448px", "The toast starts under the note, which it would cover under a lower order's name.");
+        expect(shown.style.left).toBe("200px");
+        expect(document.activeElement).toBe(name);
+    });
+
     it("goes to the corner in its tone where the card has no button in that place", () => {
         showDone(/** @type {HTMLElement} */ (document.querySelector("span[hidden]")));
         const shown = Array.from(document.querySelectorAll(".toast")).at(-1);

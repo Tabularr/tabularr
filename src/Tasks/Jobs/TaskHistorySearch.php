@@ -14,31 +14,31 @@ final class TaskHistorySearch
     /** How a run started and from where, by the job's origin. */
     public const array TRIGGER_LABELS = [
         'manual' => 'Started manually',
-        'search-bar' => 'Started manually · Search',
-        'scan-all' => 'Started manually · Scan Libraries',
-        'schedule-manual' => 'Started manually · Schedule',
-        'cli' => 'Started manually · Command line',
-        'read-detailed-retry' => 'Started manually · Read Detailed MediaInfo and Run Again',
+        'search-bar' => 'Started manually from the search bar',
+        'scan-all' => 'Started manually by Scan Libraries',
+        'schedule-manual' => 'Started manually from its schedule',
+        'cli' => 'Started manually from the command line',
+        'read-detailed-retry' => 'Started manually by Read Detailed MediaInfo and Run Again',
         'schedule' => 'Started on schedule',
-        'schedule-catchup' => 'Started on schedule · Catch-up',
+        'schedule-catchup' => 'Started on schedule as a catch-up run',
         'auto' => 'Started automatically',
         'auto-missing' => 'Started automatically',
-        'watch' => 'Started automatically · File changes',
-        'recent-changes' => 'Started automatically · Recent changes',
-        'script' => 'Started automatically · Script trigger',
-        'external' => 'Started automatically · API',
+        'watch' => 'Started automatically after files changed',
+        'recent-changes' => 'Started automatically by Get Recent Changes from Managers and Servers',
+        'script' => 'Started automatically by a script trigger',
+        'external' => 'Started automatically by the API',
     ];
 
     /**
-     * How a run started and from where, from its origin, such as "Started automatically · API".
+     * How a run started and from where, from its origin, such as "Started automatically by the API".
      * A label the caller chose that differs from the origin follows in parentheses, as in
-     * "Started automatically · API (servarr)", so no label reads as a person or a schedule.
+     * "Started automatically by the API (servarr)", so no label reads as a person or a schedule.
      */
     public static function startedLabel(string $origin, string $label = ''): string
     {
         $descriptor = ConnectionTypes::find($origin);
         $text = $descriptor !== null ? self::connectionLabel($descriptor) : null;
-        $text ??= self::TRIGGER_LABELS[$origin] ?? 'Started · ' . ucfirst($origin);
+        $text ??= self::TRIGGER_LABELS[$origin] ?? 'Started by ' . ucfirst($origin);
         $label = trim($label);
 
         return $label !== '' && $label !== $origin ? $text . ' (' . $label . ')' : $text;
@@ -84,14 +84,14 @@ final class TaskHistorySearch
     }
 
     /**
-     * The label of a run that a connection's webhook started, such as "Started automatically ·
-     * Sonarr import", or null for a role whose webhook starts no run.
+     * The label of a run that a connection's webhook started, such as "Started automatically by
+     * a Sonarr import", or null for a role whose webhook starts no run.
      */
     private static function connectionLabel(ConnectionTypeDescriptor $descriptor): ?string
     {
         return match ($descriptor->role) {
-            ConnectionRole::MediaManager => 'Started automatically · ' . $descriptor->label . ' import',
-            ConnectionRole::SubtitleManager => 'Started automatically · ' . $descriptor->label . ' download',
+            ConnectionRole::MediaManager => 'Started automatically by a ' . $descriptor->label . ' import',
+            ConnectionRole::SubtitleManager => 'Started automatically by a ' . $descriptor->label . ' download',
             default => null,
         };
     }

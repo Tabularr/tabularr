@@ -300,7 +300,7 @@ describe("createAudioPlayer()", () => {
 
         expect(container.querySelector(".aplayer-title")?.textContent).toBe("Bad Guy");
         expect(container.querySelector(".aplayer-subtitle")?.textContent)
-            .toBe("Billie Eilish · When We All Fall Asleep · 2019");
+            .toBe("Billie Eilish When We All Fall Asleep 2019");
     });
 
     // Real library data: mediainfo's Performer is multi-value, and a well-tagged
@@ -317,7 +317,7 @@ describe("createAudioPlayer()", () => {
         });
 
         expect(container.querySelector(".aplayer-subtitle")?.textContent)
-            .toBe("M2M · Shades of Purple · 2000");
+            .toBe("M2M Shades of Purple 2000");
     });
 
     // The other tag delimiters mean a list just as much as a semicolon does, and

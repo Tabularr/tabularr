@@ -34,7 +34,7 @@ final class DeveloperSettingsViewTest extends TestCase
         self::assertStringContainsString('ui.table_pinned_columns', $html);
         self::assertStringContainsString('app_settings', $html);
         self::assertStringContainsString('internal state', $html);
-        self::assertStringContainsString('Default:', $html);
+        self::assertStringContainsString(', default:', $html);
         self::assertStringNotContainsString('hx-post="/settings/save"', $html);
         self::assertStringNotContainsString('type="submit"', $html);
     }

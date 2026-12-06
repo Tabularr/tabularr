@@ -6,7 +6,7 @@
 
 import { afterEach, describe, it, expect } from 'vitest';
 import {
-    escapeHtml, isolate, isolatePath, nameHtml, pathHtml,
+    escapeHtml, groupedFieldName, isolate, isolatePath, nameHtml, partsHtml, pathHtml, setParts,
     optionNameHtml,
     extractErrorMessage,
     getDefaultPresetId,
@@ -115,6 +115,41 @@ describe('isolate(), nameHtml() and pathHtml()', () => {
         const holder = document.createElement('div');
         holder.innerHTML = pathHtml(path);
         expect(holder.textContent).toBe(path);
+    });
+});
+
+describe('partsHtml() and setParts()', () => {
+    it('writes each part as an escaped span with a space between, and leaves an empty part out', () => {
+        expect(partsHtml(['2007', '', 'R&D', null, '3 files'])).toBe('<span>2007</span> <span>R&amp;D</span> <span>3 files</span>');
+        expect(partsHtml([])).toBe('');
+    });
+
+    it('fills an element with a line of its own that holds the parts, so the element keeps its own class', () => {
+        const element = document.createElement('p');
+        element.className = 'modal-header__subtitle';
+        element.textContent = 'old';
+        setParts(element, ['Sonarr', '', 'Media manager']);
+        const line = element.firstElementChild;
+        expect(element.className).toBe('modal-header__subtitle');
+        expect(element.children).toHaveLength(1);
+        expect(line?.className).toBe('parts');
+        expect([...(line?.children ?? [])].map((span) => span.textContent)).toEqual(['Sonarr', 'Media manager']);
+        expect(element.textContent).toBe('Sonarr Media manager');
+        setParts(element, ['Sonarr'], {cut: true});
+        expect(element.firstElementChild?.className).toBe('parts parts--cut');
+        setParts(element, []);
+        expect(element.childNodes).toHaveLength(0);
+    });
+});
+
+describe('groupedFieldName()', () => {
+    it('reads a field with its group as one name, and says a word at the seam once', () => {
+        expect(groupedFieldName('Video', 'Width')).toBe('Video Width');
+        expect(groupedFieldName('Audio', 'Track 2', 'Language')).toBe('Audio Track 2 Language');
+        expect(groupedFieldName('File', 'File Size')).toBe('File Size');
+        expect(groupedFieldName('Calc: Title', 'Title Avg Size')).toBe('Calc: Title Avg Size');
+        expect(groupedFieldName('', 'Kind')).toBe('Kind');
+        expect(groupedFieldName('File', 'Filename')).toBe('File Filename');
     });
 });
 

@@ -323,34 +323,33 @@ final class LibraryStatsController
     /** Human labels for the only dimensions the live modal accepts. */
     private function libraryStatsDimensionTitle(string $dimension): ?string
     {
-        $separator = " \u{00B7} ";
         $title = match ($dimension) {
-            'title.kinds' => 'Titles' . $separator . 'Media Type',
-            'title.statuses' => 'Titles' . $separator . 'Status',
-            'title.certifications' => 'Titles' . $separator . 'Certification',
-            'title.original_languages' => 'Titles' . $separator . 'Original Language',
-            'title.release_years' => 'Titles' . $separator . 'Release Year',
-            'title.studios' => 'Titles' . $separator . 'Studio / Network',
-            'title.genres' => 'Titles' . $separator . 'Genres',
-            'video.codecs' => 'Video' . $separator . 'Codecs',
-            'video.format_profiles' => 'Video' . $separator . 'Format Profile',
-            'video.format_levels' => 'Video' . $separator . 'Format Level',
-            'video.resolutions' => 'Video' . $separator . 'Resolution',
-            'video.display_aspect_ratios' => 'Video' . $separator . 'Aspect Ratio',
-            'video.frame_rates' => 'Video' . $separator . 'Frame Rate',
-            'video.colour_primaries' => 'Video' . $separator . 'Colour Primaries',
-            'audio.languages' => 'Audio' . $separator . 'Languages',
-            'audio.codecs' => 'Audio' . $separator . 'Codecs',
-            'audio.format_commercials' => 'Audio' . $separator . 'Commercial Name',
-            'audio.channels' => 'Audio' . $separator . 'Channels',
-            'audio.channel_layouts' => 'Audio' . $separator . 'Channel Layout',
-            'audio.bit_rate_modes' => 'Audio' . $separator . 'Bit Rate Mode',
-            'audio.bit_depths' => 'Audio' . $separator . 'Bit Depth',
-            'audio.sampling_rates' => 'Audio' . $separator . 'Sampling Rate',
-            'audio.service_kinds' => 'Audio' . $separator . 'Service Kind',
-            'text.languages' => 'Text' . $separator . 'Languages',
-            'text.codecs' => 'Text' . $separator . 'Codecs',
-            'text.service_kinds' => 'Text' . $separator . 'Service Kind',
+            'title.kinds' => 'Titles by Media Type',
+            'title.statuses' => 'Titles by Status',
+            'title.certifications' => 'Titles by Certification',
+            'title.original_languages' => 'Titles by Original Language',
+            'title.release_years' => 'Titles by Release Year',
+            'title.studios' => 'Titles by Studio / Network',
+            'title.genres' => 'Titles by Genre',
+            'video.codecs' => 'Video Codecs',
+            'video.format_profiles' => 'Video Format Profile',
+            'video.format_levels' => 'Video Format Level',
+            'video.resolutions' => 'Video Resolution',
+            'video.display_aspect_ratios' => 'Video Aspect Ratio',
+            'video.frame_rates' => 'Video Frame Rate',
+            'video.colour_primaries' => 'Video Colour Primaries',
+            'audio.languages' => 'Audio Languages',
+            'audio.codecs' => 'Audio Codecs',
+            'audio.format_commercials' => 'Audio Commercial Name',
+            'audio.channels' => 'Audio Channels',
+            'audio.channel_layouts' => 'Audio Channel Layout',
+            'audio.bit_rate_modes' => 'Audio Bit Rate Mode',
+            'audio.bit_depths' => 'Audio Bit Depth',
+            'audio.sampling_rates' => 'Audio Sampling Rate',
+            'audio.service_kinds' => 'Audio Service Kind',
+            'text.languages' => 'Text Languages',
+            'text.codecs' => 'Text Codecs',
+            'text.service_kinds' => 'Text Service Kind',
             default => null,
         };
         if ($title !== null) {
@@ -367,7 +366,7 @@ final class LibraryStatsController
             return null;
         }
 
-        return 'Files' . $separator . ucfirst($category) . ' Extensions';
+        return ucfirst($category) . ' File Extensions';
     }
 
     /** Launches a full statistics recalculation from the settings page. */

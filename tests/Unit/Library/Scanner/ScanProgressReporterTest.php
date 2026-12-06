@@ -61,7 +61,7 @@ final class ScanProgressReporterTest extends TestCase
         self::assertSame(ScanPhases::of('radarr'), $phase);
         // Radarr owns 98% of the band, and the merge's sliver follows it.
         self::assertSame(33, $percent);
-        self::assertSame('Updating Radarr data 340 of 1,000 titles · Some Show · step 1 of 2', $message);
+        self::assertSame('Updating Radarr data 340 of 1,000 titles, Some Show, step 1 of 2', $message);
     }
 
     /**
@@ -75,7 +75,7 @@ final class ScanProgressReporterTest extends TestCase
         $reporter->beginPhase(ScanPhase::mediaInfo());
         $reporter->advance(5, 10);
 
-        self::assertSame('Reading MediaInfo 5 of 10 files · step 3 of 11', $this->listener->lastMessage());
+        self::assertSame('Reading MediaInfo 5 of 10 files, step 3 of 11', $this->listener->lastMessage());
     }
 
     /**
@@ -89,12 +89,12 @@ final class ScanProgressReporterTest extends TestCase
         $reporter->beginPhase(ScanPhases::of('jellyfin'));
         $reporter->advance(0, 1, 'Music');
 
-        self::assertSame('Updating Jellyfin data: Music · step 8 of 11', $this->listener->lastMessage());
+        self::assertSame('Updating Jellyfin data: Music, step 8 of 11', $this->listener->lastMessage());
 
         $reporter->note('Music: 149,000 of 296,260 tracks');
 
         self::assertSame(
-            'Updating Jellyfin data: Music: 149,000 of 296,260 tracks · step 8 of 11',
+            'Updating Jellyfin data: Music: 149,000 of 296,260 tracks, step 8 of 11',
             $this->listener->lastMessage(),
         );
     }
@@ -123,7 +123,7 @@ final class ScanProgressReporterTest extends TestCase
         $reporter->beginPhase(ScanPhase::mediaInfo());
         $reporter->advance(1, 4);
 
-        self::assertSame('Reading MediaInfo 1 of 4 files · step 1 of 2', $this->listener->lastMessage());
+        self::assertSame('Reading MediaInfo 1 of 4 files, step 1 of 2', $this->listener->lastMessage());
     }
 
     /**
@@ -135,10 +135,10 @@ final class ScanProgressReporterTest extends TestCase
         $reporter = $this->reporter(ScanGates::scan());
         $reporter->beginPhase(ScanPhase::reconcile(), 0, 'building file list…');
 
-        self::assertSame('Scanning files: building file list… · step 1 of 11', $this->listener->lastMessage());
+        self::assertSame('Scanning files: building file list…, step 1 of 11', $this->listener->lastMessage());
 
         $reporter->note('comparing against the database');
-        self::assertSame('Scanning files: comparing against the database · step 1 of 11', $this->listener->lastMessage());
+        self::assertSame('Scanning files: comparing against the database, step 1 of 11', $this->listener->lastMessage());
     }
 
     public function testUncountedPhaseWithNoDetailStillSaysItIsWorking(): void
@@ -146,7 +146,7 @@ final class ScanProgressReporterTest extends TestCase
         $reporter = $this->reporter(ScanGates::forcePopulateMediaServer('plex'));
         $reporter->beginPhase(ScanPhases::of('plex'));
 
-        self::assertSame('Updating Plex data: working… · step 1 of 2', $this->listener->lastMessage());
+        self::assertSame('Updating Plex data: working…, step 1 of 2', $this->listener->lastMessage());
     }
 
     /**
@@ -210,7 +210,7 @@ final class ScanProgressReporterTest extends TestCase
 
         [, $percent, $message] = $this->listener->last();
         self::assertSame($plan->endPercentOf(ScanPhase::reconcile()), $percent);
-        self::assertSame('Scanning files done (100 files) · step 1 of 11', $message);
+        self::assertSame('Scanning files done (100 files), step 1 of 11', $message);
     }
 
     /**
@@ -370,7 +370,7 @@ final class ScanProgressReporterTest extends TestCase
         $reporter->advance(0, 2);
         $reporter->advance(1, 2, 'Some Album');
         $lidarr = $this->stage($reporter, 'lidarr');
-        self::assertSame([1, 2, 'Pass 3 of 3: never matched titles · Some Album'], [$lidarr->done, $lidarr->total, $lidarr->note]);
+        self::assertSame([1, 2, 'Pass 3 of 3: never matched titles, Some Album'], [$lidarr->done, $lidarr->total, $lidarr->note]);
         $reporter->advance(2, 2);
         $reporter->endLane(ScanPhases::of('lidarr'));
         $reporter->endConcurrentGroup();
@@ -755,7 +755,7 @@ final class ScanProgressReporterTest extends TestCase
         $reporter->note('Series: reading full metadata for matched titles');
         $reporter->endLane($plex);
 
-        self::assertSame('Pass 3 of 3: titles read during the scan · Series: reading full metadata for matched titles', $this->stage($reporter, 'plex')->note);
+        self::assertSame('Pass 3 of 3: titles read during the scan, Series: reading full metadata for matched titles', $this->stage($reporter, 'plex')->note);
     }
 
     /**
@@ -896,7 +896,7 @@ final class ScanProgressReporterTest extends TestCase
     /**
      * A wave-2 pass of a media server keeps its name in the message and its walk's count in the
      * count cell, and the read of titles by ID counts its titles there, where Emby's row read
-     * `pass 2 of 2: titles read during the scan · titles` with no count.
+     * `pass 2 of 2: titles read during the scan, titles` with no count.
      */
     public function testAWaveTwoPassOfAMediaServerShowsItsCountInTheCountCell(): void
     {
@@ -910,7 +910,7 @@ final class ScanProgressReporterTest extends TestCase
         $reporter->setParentLane($emby, 'music', 2);
         $reporter->note('Music: 500 of 1,850 tracks', 0.27, new ProgressCount('Music', 500, 1850, 'tracks'));
         $row = $this->stage($reporter, 'emby');
-        self::assertSame(['Pass 2 of 3: music · Music', '500 of 1,850 tracks'], [$row->note, $row->figure]);
+        self::assertSame(['Pass 2 of 3: music, Music', '500 of 1,850 tracks'], [$row->note, $row->figure]);
 
         $reporter->setParentLane($emby, 'titles read during the scan');
         $reporter->advance(0, 40, 'titles');

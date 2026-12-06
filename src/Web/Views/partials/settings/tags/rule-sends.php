@@ -56,7 +56,7 @@ $shown = isset($shown) && is_array($shown) ? $shown : [];
                     <span class="ttag-rule-send-tag"><?= ViewEscape::escape($send->tagLabel) ?></span>
                     <span class="ttag-rule-send-arrow" aria-hidden="true">→</span>
                     <?= ServiceMark::html($send->connectionType, 'sm') ?>
-                    <span class="ttag-rule-send-app"><?= ViewEscape::escape($send->connectionName) ?></span>
+                    <span class="ttag-rule-send-app"><?= ViewEscape::name($send->connectionName) ?></span>
                 </label>
                 <span class="ttag-rule-send-note">
                     <?php if ($send->blocked()): ?><?= Icon::StatusWarning->html('ttag-rule-send-warn') ?><?php endif; ?>

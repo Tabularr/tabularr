@@ -392,7 +392,7 @@ final class TitleTagPageControllerTest extends TestCase
         $html = $response->getBody();
         self::assertStringContainsString('id="ttag-apps"', $html);
         self::assertStringContainsString('id="ttag-nav"', $html);
-        self::assertStringContainsString('id="ttag-header-sub" class="settings-header-sub">2 tags · no connection looking for new tags', $html);
+        self::assertStringContainsString('id="ttag-header-sub" class="settings-header-sub">2 tags, and no connection looks for new tags', $html);
         self::assertMatchesRegularExpression('/class="section-nav-item ttag-nav-item is-off is-active"[^>]*data-view="app:2" aria-current="page"/', $html);
         self::assertSame(1, preg_match_all('/ is-active"/', $html));
         self::assertStringContainsString('id="ttag-pane" class="ttag-pane" data-view="app:2"', $html);
@@ -513,7 +513,7 @@ final class TitleTagPageControllerTest extends TestCase
         $pane = $this->controller->view(new Request('GET', '/partials/tags/view', ['view' => 'all']))->getBody();
 
         self::assertMatchesRegularExpression('/<button type="button" class="btn ttag-views" data-ttag-views aria-expanded="false" aria-controls="ttag-nav">/', $pane);
-        self::assertStringContainsString('<span class="ttag-views-label">All tags</span>', $pane);
+        self::assertStringContainsString('<span class="ttag-views-label"><bdi>All tags</bdi></span>', $pane);
         self::assertMatchesRegularExpression('~<span class="ttag-group-name">([^<]+)</span><button type="button" class="ttag-group-peek" data-help data-help-title="\\1" aria-expanded="false" aria-label="Group: \\1">[^<]+</button><span data-help-body hidden>\d+ tags? (is|are) in this group\.</span>~', $pane);
     }
 
@@ -686,7 +686,7 @@ final class TitleTagPageControllerTest extends TestCase
         $pane = $this->controller->view(new Request('GET', '/partials/tags/view', ['view' => 'group:1']))->getBody();
 
         self::assertStringContainsString(
-            '<p class="ttag-pane-sub">1 tag · new tags whose name starts with <code class="code-token">-</code> join this group</p>',
+            '<p class="ttag-pane-sub">1 tag, and new tags whose name starts with <code class="code-token">-</code> join this group</p>',
             $pane,
         );
         self::assertStringContainsString('placeholder="Find a tag in this group"', $pane);
@@ -767,7 +767,7 @@ final class TitleTagPageControllerTest extends TestCase
         $pane = $this->pane(['view' => 'app:1']);
 
         self::assertMatchesRegularExpression(
-            '/<span class="ttag-group-ref"><span class="ttag-group-dot" style="--ttag-group-color:var\(--style-slate\)" aria-hidden="true"><\/span><span class="ttag-group-name" title="Release Groups" data-title-value>Release Groups<\/span><\/span>/',
+            '/<span class="ttag-group-ref"><span class="ttag-group-dot" style="--ttag-group-color:var\(--style-slate\)" aria-hidden="true"><\/span><span class="ttag-group-name" title="Release Groups" data-title-value><bdi>Release Groups<\/bdi><\/span><\/span>/',
             $pane,
         );
     }
@@ -993,7 +993,7 @@ final class TitleTagPageControllerTest extends TestCase
 
         $pane = $this->pane(['view' => 'unlinked']);
         self::assertStringContainsString('data-view="unlinked"', $pane);
-        self::assertStringContainsString('>Unlinked</h2>', $pane);
+        self::assertStringContainsString('><bdi>Unlinked</bdi></h2>', $pane);
         self::assertStringContainsString('>anime</code>', $pane);
         self::assertStringContainsString('Remove Block', $pane);
         self::assertStringContainsString('hx-post="/ui/tags/skips/unblock"', $pane);

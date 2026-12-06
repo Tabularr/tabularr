@@ -417,7 +417,7 @@ final class TitleTagPartialsTest extends TestCase
         self::assertStringContainsString('data-title-tag-limit="3"', $html);
         self::assertMatchesRegularExpression(
             '/<span class="title-tag-chip title-tag-overflow" data-title-tag-hover data-title-tag-overflow tabindex="0"[^>]*>'
-                . '<span class="title-tag-chip-label">\+6<\/span>/',
+                . '<span class="title-tag-chip-label"><bdi>\+6<\/bdi><\/span>/',
             $html,
         );
         self::assertStringContainsString('aria-label="Show 6 more title tags"', $html);
@@ -460,7 +460,7 @@ final class TitleTagPartialsTest extends TestCase
         self::assertSame(2, substr_count($html, 'data-temp-filter'));
         self::assertMatchesRegularExpression(
             '/<span class="title-tag-chip title-tag-overflow" data-title-tag-hover data-title-tag-overflow hidden[^>]*>'
-                . '<span class="title-tag-chip-label">\+0<\/span>/',
+                . '<span class="title-tag-chip-label"><bdi>\+0<\/bdi><\/span>/',
             $html,
         );
         self::assertStringNotContainsString('title-tag-source-chip', $html);
@@ -540,7 +540,7 @@ final class TitleTagPartialsTest extends TestCase
 
         self::assertSame(1, substr_count($html, 'class="title-tag-chip title-tag-source-chip"'));
         self::assertStringContainsString(
-            '<span class="title-tag-chip-label">Plex</span><span class="title-tag-source-count">3</span>',
+            '<span class="title-tag-chip-label"><bdi>Plex</bdi></span><span class="title-tag-source-count">3</span>',
             $html,
         );
         self::assertStringContainsString('data-title-tag-source="plex" data-title-tag-count="3" hidden', $html);

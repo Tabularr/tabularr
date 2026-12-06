@@ -344,8 +344,8 @@ final class ConvertAssToSrtTest extends TestCase
         self::assertSame(FileReportDetail::TAGS, $tags->kind);
         self::assertSame('Converted', $tags->label);
         self::assertSame([
-            ['text' => 'Track 3 · eng · ASS', 'title' => 'Signs'],
-            ['text' => 'Track 5 · en · ASS', 'title' => ''],
+            ['text' => 'Track 3, eng, ASS', 'title' => 'Signs'],
+            ['text' => 'Track 5, en, ASS', 'title' => ''],
         ], $tags->items);
     }
 
@@ -373,7 +373,7 @@ final class ConvertAssToSrtTest extends TestCase
         self::assertNotNull($outcome->report);
         self::assertSame('Would convert 1 ASS subtitle to SRT', $outcome->report->summary);
         self::assertSame('Would convert', $outcome->report->details[0]->label);
-        self::assertSame([['text' => 'Track 3 · eng · ASS', 'title' => '']], $outcome->report->details[0]->items);
+        self::assertSame([['text' => 'Track 3, eng, ASS', 'title' => '']], $outcome->report->details[0]->items);
     }
 
     /** A file whose only change was a cleaned subtitle says so rather than claiming a conversion. */
@@ -392,7 +392,7 @@ final class ConvertAssToSrtTest extends TestCase
         self::assertNotNull($outcome->report);
         self::assertSame('Cleaned 1 subtitle', $outcome->report->summary);
         self::assertSame('Cleaned', $outcome->report->details[0]->label);
-        self::assertSame([['text' => 'Track 4 · eng · SRT', 'title' => '']], $outcome->report->details[0]->items);
+        self::assertSame([['text' => 'Track 4, eng, SRT', 'title' => '']], $outcome->report->details[0]->items);
     }
 
     /** A workflow failure reports the task's cause, with the workflow's message as output. */

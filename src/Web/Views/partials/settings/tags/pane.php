@@ -70,8 +70,8 @@ $searchLabel = 'Find a tag or a connection tag';
 if ($kind === 'error') {
     $title = 'Tag view';
 } elseif ($view === 'all' && $summary !== null) {
-    $sub = $plural($summary->tagCount, 'tag', 'tags') . ' · ' . CountFormatter::format($summary->linkedCount()) . ' linked to a connection · '
-        . CountFormatter::format($summary->localCount) . ' local · ' . CountFormatter::format($summary->archivedCount) . ' archived';
+    $sub = $plural($summary->tagCount, 'tag', 'tags') . ': ' . CountFormatter::format($summary->linkedCount()) . ' linked to a connection, '
+        . CountFormatter::format($summary->localCount) . ' local, and ' . CountFormatter::format($summary->archivedCount) . ' archived';
 } elseif ($view === 'local') {
     $iconHtml = '<span class="icon-tile" aria-hidden="true">' . Icon::EditItem->html() . '</span>';
     $title = 'Local only';
@@ -104,7 +104,7 @@ if ($kind === 'error') {
             $title = $group->name;
             $joinHtml = TagFilterText::anyHtml($groupJoinFilters[$group->id] ?? []);
             $subHtml = ViewEscape::escape($plural($summary->groupTagCount($group->id), 'tag', 'tags'))
-                . ($joinHtml === '' ? '' : ' · new tags whose ' . $joinHtml . ' join this group');
+                . ($joinHtml === '' ? '' : ', and new tags whose ' . $joinHtml . ' join this group');
         }
     }
 } elseif ($kind === 'app' && ($connection ?? null) instanceof TagSyncConnection) {
@@ -128,7 +128,7 @@ if ($kind === 'error') {
         : 'synced ' . ($dates !== null ? $dates->eventHtml($settings->lastRunAt) : ViewEscape::escape($settings->lastRunAt));
     $dotState = $summary?->connection($connection->connectionId)?->state() ?? $settings->mode->value;
     $subHtml = StateDot::html(StateDotTone::forTagSync($dotState)) . ' '
-        . ViewEscape::escape(array_shift($parts)) . ' · ' . implode(' · ', array_map(
+        . ViewEscape::escape(array_shift($parts)) . ', ' . implode(', ', array_map(
             static fn(string $part): string => str_contains($part, '<time') ? $part : ViewEscape::escape($part),
             $parts,
         ));
@@ -224,13 +224,13 @@ if ($switches !== []) {
     <header class="ttag-pane-head">
         <button type="button" class="btn ttag-views" data-ttag-views aria-expanded="false" aria-controls="ttag-nav">
             <span class="ttag-views-icon" data-ttag-views-icon aria-hidden="true"></span>
-            <span class="ttag-views-label"><?= ViewEscape::escape($title) ?></span>
+            <span class="ttag-views-label"><?= ViewEscape::name($title) ?></span>
             <span class="ttag-nav-count" data-ttag-views-count></span>
             <i class="fa-solid fa-chevron-down ttag-bulk-caret" aria-hidden="true"></i>
         </button>
         <?= $iconHtml ?>
         <div class="ttag-pane-title">
-            <h2 id="ttag-pane-title"><?= ViewEscape::escape($title) ?></h2>
+            <h2 id="ttag-pane-title"><?= ViewEscape::name($title) ?></h2>
             <?php if ($subHtml !== ''): ?>
                 <p class="ttag-pane-sub"><?= $subHtml ?></p>
             <?php endif; ?>

@@ -173,7 +173,7 @@ final class SetupSecuritySafetyViewTest extends TestCase
             $this->texts($xpath, '//label//span[@data-setup-when="library_read_only=1"]'),
         );
         self::assertSame(['mkvtoolnix'], $this->values($xpath, '//input[@data-setup-checks-when="library_read_only=0"]'));
-        self::assertStringContainsString('Not installed · 28.33 MB', $this->text($xpath, '//input[@value="mkvtoolnix"]/following-sibling::span'));
+        self::assertStringContainsString('Not installed, 28.33 MB', $this->text($xpath, '//input[@value="mkvtoolnix"]/following-sibling::span'));
         self::assertStringContainsString('Installed', $this->text($xpath, '//input[@value="ffmpeg"]/following-sibling::span'));
     }
 

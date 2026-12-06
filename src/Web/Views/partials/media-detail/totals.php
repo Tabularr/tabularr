@@ -37,9 +37,9 @@ $capNote = $capNote ?? '';
                 <tr>
                     <td<?= $row['odd'] ? ' class="media-detail__odd"' : '' ?>><?= ViewEscape::escape(CountFormatter::withNoun($row['files'], 'file', 'files')) ?></td>
                     <td><?= ViewEscape::escape($row['kindLabel']) ?></td>
-                    <td><?php if ($row['language'] !== ''): ?><?= ViewEscape::escape($row['language']) ?> <?= ViewEscape::escape($row['languageName']) ?><?php elseif (!$isGroup): ?><span class="data-table__none">None</span><?php endif; ?></td>
+                    <td><?php if ($row['language'] !== ''): ?><?= ViewEscape::escape($row['language']) ?> <?= ViewEscape::name($row['languageName']) ?><?php elseif (!$isGroup): ?><span class="data-table__none">None</span><?php endif; ?></td>
                     <td><?= ViewEscape::escape($row['format']) ?></td>
-                    <td class="data-table__wrap"><?php if ($row['title'] !== ''): ?><?= ViewEscape::escape($row['title']) ?><?php elseif (!$isGroup): ?><span class="data-table__none">None</span><?php endif; ?></td>
+                    <td class="data-table__wrap"><?php if ($row['title'] !== ''): ?><?= ViewEscape::name($row['title']) ?><?php elseif (!$isGroup): ?><span class="data-table__none">None</span><?php endif; ?></td>
                     <td><?= $row['defaultIn'] > 0 ? ViewEscape::escape(CountFormatter::withNoun($row['defaultIn'], 'file', 'files')) : '' ?></td>
                 </tr>
             <?php endforeach; ?>

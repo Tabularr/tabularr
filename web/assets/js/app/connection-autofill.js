@@ -24,7 +24,7 @@
  */
 
 import {requestJson} from "app/json-request";
-import {extractErrorMessage} from "app/core";
+import {extractErrorMessage, setParts} from "app/core";
 import {registerActions} from "app/actions";
 
 /** The channel the sign-in return page posts on. */
@@ -606,7 +606,7 @@ function addressButton(server, address, chosen) {
     place.textContent = where;
     const kind = document.createElement("span");
     kind.className = "connection-sign-in__address-kind";
-    kind.textContent = (address.local ? "Local" : "Remote") + (address.ssl ? " · Secure" : "");
+    kind.textContent = (address.local ? "Local" : "Remote") + (address.ssl ? ", secure" : "");
     button.append(place, kind);
     button.addEventListener("click", () => {
         applyGrant(server, address);
@@ -678,11 +678,10 @@ function foundButton(service) {
     text.className = "connection-finder__text";
     const name = document.createElement("span");
     name.className = "connection-finder__name";
-    name.textContent = service.label + (service.name ? " · " + service.name : "");
+    name.textContent = service.label + (service.name ? " (" + service.name + ")" : "");
     const detail = document.createElement("span");
     detail.className = "connection-finder__detail";
-    detail.textContent = service.address + ":" + service.port + (service.version ? " · " + service.version : "")
-        + (service.added ? " · Added as " + service.added : "");
+    setParts(detail, [service.address + ":" + service.port, service.version || "", service.added ? "Added as " + service.added : ""]);
     text.append(name, detail);
     button.append(text);
     button.addEventListener("click", () => {

@@ -92,12 +92,13 @@ $footerNext = match (true) {
      hx-select-oob="#task-monitor-state, #tm-side-run, #task-monitor-stage-progress, #task-monitor-stages-content"
      hx-disinherit="hx-select hx-target hx-select-oob"<?= $oob ? ' hx-swap-oob="true"' : '' ?>>
     <div class="modal-statusbar">
-        <span class="tm-progress-status<?= $footerStatusClass ?>" id="task-monitor-progress-status" role="status"><?= ViewEscape::escape($footerStatusLabel) ?></span>
-        <span aria-hidden="true">·</span>
-        <span id="tm-run-duration-label"><?= in_array($footerStatus, ['queued', 'starting'], true) ? 'Waiting' : ($footerActive ? 'Elapsed' : 'Total time') ?></span>
-        <span id="tm-run-duration"
-              data-started-at="<?= ViewEscape::escape($startedAtIso) ?>"
-              data-finished-at="<?= ViewEscape::escape($finishedAtIso) ?>"><?= ViewEscape::escape($job !== null ? TaskMonitorSidePanel::durationLabel($job) : '—') ?></span>
+        <span class="parts parts--inline">
+            <span class="tm-progress-status<?= $footerStatusClass ?>" id="task-monitor-progress-status" role="status"><?= ViewEscape::escape($footerStatusLabel) ?></span>
+            <span><span id="tm-run-duration-label"><?= in_array($footerStatus, ['queued', 'starting'], true) ? 'Waiting' : ($footerActive ? 'Elapsed' : 'Total time') ?></span>
+                <span id="tm-run-duration"
+                      data-started-at="<?= ViewEscape::escape($startedAtIso) ?>"
+                      data-finished-at="<?= ViewEscape::escape($finishedAtIso) ?>"><?= ViewEscape::escape($job !== null ? TaskMonitorSidePanel::durationLabel($job) : '—') ?></span></span>
+        </span>
     </div>
     <?php
     if ($footerPagination !== null) {

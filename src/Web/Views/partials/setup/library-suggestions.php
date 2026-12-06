@@ -115,7 +115,7 @@ foreach ($set->notes as $note) {
                         <div class="choice-card__body"><div class="setup-lib__grid">
                             <span class="setup-lib__head">
                                 <span class="icon-tile icon-tile--sm" aria-hidden="true"><?= $kindIconHtml ?></span>
-                                <span class="setup-lib__title"><span class="choice-card__title"><?= ViewEscape::escape($library->name) ?></span><?= Badge::html(LibraryRowWords::kind($kinds), BadgeTone::Muted) ?></span>
+                                <span class="setup-lib__title"><span class="choice-card__title"><?= ViewEscape::name($library->name) ?></span><?= Badge::html(LibraryRowWords::kind($kinds), BadgeTone::Muted) ?></span>
                                 <span class="setup-lib__apps" aria-label="Linked apps"><?= $logos(...$linked) ?></span>
                             </span>
                             <ul class="setup-lib__paths">
@@ -165,7 +165,7 @@ foreach ($set->notes as $note) {
                         <div class="choice-card__body"><div class="setup-lib__grid">
                             <label class="setup-lib__head" for="<?= ViewEscape::escape($checkboxId) ?>">
                                 <span class="icon-tile icon-tile--sm" aria-hidden="true"><?= $kindIconHtml ?></span>
-                                <span class="setup-lib__title"><span class="choice-card__title"><?= ViewEscape::escape($suggestion->name) ?></span><?= Badge::html(LibraryRowWords::kind($kinds), BadgeTone::Muted) ?></span>
+                                <span class="setup-lib__title"><span class="choice-card__title"><?= ViewEscape::name($suggestion->name) ?></span><?= Badge::html(LibraryRowWords::kind($kinds), BadgeTone::Muted) ?></span>
                                 <span class="setup-lib__apps" aria-label="Linked apps"><?= $logos(...$suggestion->apps()) ?></span>
                             </label>
                             <ul class="setup-lib__paths">

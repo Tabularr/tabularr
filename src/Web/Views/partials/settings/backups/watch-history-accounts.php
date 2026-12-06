@@ -7,6 +7,7 @@ use App\MediaServer\WatchHistory\WatchAccounts;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -48,16 +49,16 @@ $readWith = static fn(WatchAccountKind $kind): string => match ($kind) {
         <?php foreach ($accounts->accounts as $account): ?>
             <tr>
                 <td class="data-table__fit"><input type="checkbox" data-watch-account="<?= ViewEscape::escape($account->id) ?>" aria-label="<?= ViewEscape::escape($account->name) ?>" checked></td>
-                <td class="data-table__fill"><?= ViewEscape::escape($account->name) ?></td>
-                <td><?= ViewEscape::escape($account->kind->label()) ?></td>
-                <td class="data-table__muted"><?= ViewEscape::escape($readWith($account->kind)) ?></td>
+                <td class="data-table__fill"<?= ValueTitle::attribute($account->name) ?>><?= ViewEscape::name($account->name) ?></td>
+                <td class="data-table__fit"><?= ViewEscape::escape($account->kind->label()) ?></td>
+                <td class="data-table__fit data-table__muted"><?= ViewEscape::escape($readWith($account->kind)) ?></td>
             </tr>
         <?php endforeach; ?>
         <?php foreach ($accounts->unread as $account): ?>
             <tr class="is-disabled">
                 <td class="data-table__fit"></td>
-                <td class="data-table__fill"><?= ViewEscape::escape($account->name) ?></td>
-                <td colspan="2" class="data-table__muted data-table__wrap"><?= ViewEscape::escape($account->reason) ?></td>
+                <td class="data-table__fill"<?= ValueTitle::attribute($account->name) ?>><?= ViewEscape::name($account->name) ?></td>
+                <td colspan="2" class="data-table__fill data-table__muted"<?= ValueTitle::attribute($account->reason) ?>><?= ViewEscape::escape($account->reason) ?></td>
             </tr>
         <?php endforeach; ?>
         </tbody>

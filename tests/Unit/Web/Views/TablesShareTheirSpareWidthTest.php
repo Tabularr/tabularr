@@ -76,6 +76,13 @@ final class TablesShareTheirSpareWidthTest extends TestCase
         'partials/settings/libraries/master-detail.php' => 'The paths table, whose columns take set widths from the values of every library so that picking one moves no column, and which has no spare width beside its paths at any window width.',
         'partials/media-detail/folder-files.php' => 'A comparison that scrolls sideways under its name in a narrow panel, where the name takes what the figures leave.',
         'partials/set-episode-order/episodes.php' => 'The Set Episode Order in Plex dialog, whose tables follow its own review.',
+        'partials/history-file-tasks.php' => 'The tasks in a History dialog, which is too narrow to have width to spare, where the task takes what its date and its status leave.',
+        'partials/import-report-modal.php' => 'Two columns in a report dialog, a label and its value, where the value takes what the label leaves.',
+        'partials/restore-report-modal.php' => 'Two columns in a report dialog, a label and its value, where the value takes what the label leaves.',
+        'partials/mediainfo-fast-differences.php' => 'A list in a dialog, which is too narrow to have width to spare, where the field takes what its two values leave.',
+        'partials/review-matches-order-changes.php' => 'The changes on an episode order card, which is too narrow to have width to spare, where the series takes what its numbers leave.',
+        'partials/settings/metadata/plex-provider-libraries.php' => 'The libraries in a Plex provider dialog, which is too narrow to have width to spare, where the name takes what its counts leave.',
+        'partials/settings/tasks/task-option-values.php' => 'A list in a dialog, which is too narrow to have width to spare, where the value takes what its name leaves.',
     ];
 
     /**

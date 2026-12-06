@@ -25,9 +25,9 @@ $remaining = max(0, $cast->total - count($cast->members));
                 <?php endif; ?>
             </div>
             <div class="detail-cast-text">
-                <a class="detail-cast-name" href="<?= ViewEscape::escape(MediaDetailCastPanel::filterUrl($member->name)) ?>"><?= ViewEscape::escape($member->name) ?></a>
+                <a class="detail-cast-name" href="<?= ViewEscape::escape(MediaDetailCastPanel::filterUrl($member->name)) ?>"><?= ViewEscape::name($member->name) ?></a>
                 <?php if ($member->characterName !== ''): ?>
-                    <span class="detail-cast-character"><?= ViewEscape::escape($member->characterName) ?></span>
+                    <span class="detail-cast-character"><?= ViewEscape::name($member->characterName) ?></span>
                 <?php endif; ?>
             </div>
         </div>

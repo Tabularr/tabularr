@@ -660,7 +660,7 @@ describe('choosing the source', () => {
         expect(shown('.wizard-step[data-step="1"]')).toBe(true);
         expect(visible('wizard-kind-picker')).toBe(false);
         expect(el('webhook-setup-title').textContent).toBe('Edit Trigger');
-        expect(el('webhook-setup-subtitle').textContent).toBe('Sonarr · Media manager');
+        expect(el('webhook-setup-subtitle').textContent).toBe('Sonarr Media manager');
         expect(visible('wizard-change-source')).toBe(true);
         expect(visible('wizard-back')).toBe(false);
     });
@@ -676,7 +676,7 @@ describe('choosing the source', () => {
         click('wizard-back');
         expect(shown('.wizard-step[data-step="1"]')).toBe(true);
         expect(/** @type {HTMLInputElement} */ (el('wizard-source')).value).toBe('sonarr');
-        expect(el('webhook-setup-subtitle').textContent).toBe('Sonarr · Media manager');
+        expect(el('webhook-setup-subtitle').textContent).toBe('Sonarr Media manager');
     });
 
     it('saves an edit to the source Change Source chose', async () => {
@@ -685,7 +685,7 @@ describe('choosing the source', () => {
         click('wizard-change-source');
         pickSource('bazarr');
 
-        expect(el('webhook-setup-subtitle').textContent).toBe('Bazarr · Subtitles');
+        expect(el('webhook-setup-subtitle').textContent).toBe('Bazarr Subtitles');
         click('wizard-next');
         click('wizard-save');
         await settle();

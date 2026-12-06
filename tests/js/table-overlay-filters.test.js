@@ -87,7 +87,7 @@ describe('empty-table overlay filter chips', () => {
             tempInput().value = JSON.stringify([AV1_RULE]);
 
             expect(collectActiveFilters()).toEqual([
-                expect.objectContaining({key: 'Video · Format: ', value: 'AV1'}),
+                expect.objectContaining({key: 'Video Format: ', value: 'AV1'}),
             ]);
         });
 

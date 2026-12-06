@@ -98,6 +98,30 @@
     display: none;
 }
 
+/* Where the buttons take two lines beside the title, as several pages' do at 960 pixels, a line
+   under them would grow the header and move the title, so the status stands on Save's line
+   instead, before Save, in the room the line leaves. app/settings-save-place marks the group and
+   says where Save's line is. The message keeps one line there, cut with an ellipsis where it is
+   longer than the room. */
+.settings-page .settings-action-bar-actions[data-save-beside] {
+    position: relative;
+}
+
+.settings-page .settings-action-bar-actions[data-save-beside] > .settings-save-status {
+    position: absolute;
+    top: var(--save-line-top, 0);
+    right: calc(var(--save-line-end, 0px) + var(--space-4));
+    left: 0;
+    align-items: center;
+    height: var(--save-line-height, auto);
+    margin: 0;
+    overflow: hidden;
+
+    --inline-status-text-wrap: nowrap;
+    --inline-status-text-clip: hidden;
+    --inline-status-text-overflow: ellipsis;
+}
+
 /* A refused save's message, in a row of its own across the header. It takes room in the
    header's flow, so a reason of a sentence or two covers nothing. settings-form.js adds the
    row on the first refusal, so a page that saves cleanly keeps its header as it is. */

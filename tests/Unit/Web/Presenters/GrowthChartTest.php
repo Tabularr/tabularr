@@ -54,8 +54,8 @@ final class GrowthChartTest extends TestCase
         $html = self::line([1, 2, 3]);
 
         self::assertSame(3, substr_count($html, 'class="growth-chart__hit"'));
-        self::assertStringContainsString('data-chart-tip="Point 0 · 1 u"', $html);
-        self::assertStringContainsString('data-chart-tip="Point 1 · 2 u · 2 added"', $html);
+        self::assertStringContainsString('data-chart-tip="Point 0: 1 u"', $html);
+        self::assertStringContainsString('data-chart-tip="Point 1: 2 u, 2 added"', $html);
         self::assertStringContainsString('aria-label="Files from Point 0, 1 u, to Point 2, 3 u"', $html);
     }
 
@@ -130,8 +130,8 @@ final class GrowthChartTest extends TestCase
         self::assertSame(1, substr_count($html, 'is-now'));
         self::assertStringContainsString('is-now" style="height:100%"', $html);
         self::assertSame(2, substr_count($html, '<a class="growth-chart__column" data-temp-filter href="/t'));
-        self::assertStringContainsString('<span class="growth-chart__column" data-chart-tip="Point 0 · 0 u">', $html);
-        self::assertStringContainsString('aria-label="Point 2 · 5 u"', $html);
+        self::assertStringContainsString('<span class="growth-chart__column" data-chart-tip="Point 0: 0 u">', $html);
+        self::assertStringContainsString('aria-label="Point 2: 5 u"', $html);
         self::assertStringContainsString('<span class="growth-chart__axis-end">Point 2<b>5 u</b></span>', $html);
     }
 

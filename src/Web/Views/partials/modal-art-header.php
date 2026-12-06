@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\ModalArt;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Templating\AssetVersionStamp;
@@ -34,9 +35,9 @@ $artBackdrops = $art->backdrops->stamped(AssetVersionStamp::fromServer());
         <img class="modal-art__poster" src="<?= ViewEscape::escape($art->poster) ?>" alt="" data-action-error="modal-art.poster-fallback">
     <?php endif; ?>
     <div class="modal-art__id">
-        <p class="modal-art__name"><?= ViewEscape::escape($art->name) ?></p>
-        <?php if ($art->meta !== '' || $artFactsHtml !== ''): ?>
-            <p class="modal-art__meta"><?= ViewEscape::escape($art->meta) ?><?= $art->meta !== '' && $artFactsHtml !== '' ? ' · ' : '' ?><?= $artFactsHtml ?></p>
+        <p class="modal-art__name"><?= ViewEscape::name($art->name) ?></p>
+        <?php if ($art->meta !== [] || $artFactsHtml !== ''): ?>
+            <p class="modal-art__meta parts parts--cut"><?= LineParts::html($art->meta) ?><?= $artFactsHtml ?></p>
         <?php endif; ?>
     </div>
 </div>

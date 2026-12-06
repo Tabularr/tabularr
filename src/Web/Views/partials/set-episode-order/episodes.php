@@ -26,7 +26,7 @@ $several = $plan !== null && count($plan->shows) > 1;
 <?php if ($several && !$libraryInToolbar): ?>
     <div class="segmented-control segmented-control--sm so-filter" role="group" aria-label="Library">
         <?php foreach ($plan->shows as $index => $show): ?>
-            <button type="button" class="segmented-control__item" aria-pressed="<?= $index === 0 ? 'true' : 'false' ?>" data-action="set-episode-order.library" data-set-order-library="<?= ViewEscape::escape($show->remoteId) ?>"><?= ViewEscape::escape($show->libraryName) ?> <span class="segmented-control__count"><?= count($preview->episodesOf($show)) ?></span></button>
+            <button type="button" class="segmented-control__item" aria-pressed="<?= $index === 0 ? 'true' : 'false' ?>" data-action="set-episode-order.library" data-set-order-library="<?= ViewEscape::escape($show->remoteId) ?>"><?= ViewEscape::name($show->libraryName) ?> <span class="segmented-control__count"><?= count($preview->episodesOf($show)) ?></span></button>
         <?php endforeach; ?>
     </div>
 <?php endif; ?>
@@ -51,8 +51,8 @@ $several = $plan !== null && count($plan->shows) > 1;
                         $thenTitle = $episode->then?->matched() === true ? $episode->then->title : 'Not matched';
                         ?>
                         <td<?= $holds === '' ? '' : ' data-so-label="File Holds"' . ValueTitle::attribute($holds) ?>><?= ViewEscape::escape($holds) ?></td>
-                        <td data-so-label="Plex Shows Now"<?= ValueTitle::attribute($nowTitle) ?>><?= ViewEscape::escape($nowTitle) ?></td>
-                        <td data-so-label="Plex Will Show"<?= ValueTitle::attribute($thenTitle) ?>><?= ViewEscape::escape($thenTitle) ?></td>
+                        <td data-so-label="Plex Shows Now"<?= ValueTitle::attribute($nowTitle) ?>><?= ViewEscape::name($nowTitle) ?></td>
+                        <td data-so-label="Plex Will Show"<?= ValueTitle::attribute($thenTitle) ?>><?= ViewEscape::name($thenTitle) ?></td>
                         <td data-so-label="Result"><?= Badge::html(OrderPreview::resultText($episode->result), OrderPreview::resultTone($episode->result), small: true) ?></td>
                     </tr>
                 <?php endforeach; ?>

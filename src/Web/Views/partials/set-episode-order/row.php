@@ -46,16 +46,16 @@ $orderLabel = $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New O
 <tr<?= $can ? '' : ' class="is-disabled"' ?> data-set-order-read data-set-order-order="<?= ViewEscape::escape($preview->wish()) ?>"
     data-set-order-not-right="<?= (int) ($preview->plan?->notRight() ?? 0) ?>" data-set-order-mixes="<?= (int) $preview->marksCanMove() ?>"<?= $preview->preservesWatchHistory() ? ' data-set-order-preserve' : '' ?><?= $can ? '' : ' data-set-order-blocked' ?><?= $preview->kept ? ' data-set-order-kept' : '' ?>>
     <td class="data-table__fit so-check"><input type="checkbox"<?= $can ? '' : ' disabled' ?> aria-label="<?= ViewEscape::escape($preview->name) ?>" data-set-order-check data-action-change="set-episode-order.checked"><template data-set-order-confirm>
-        <td class="so-name"><span class="so-name__text"<?= ValueTitle::attribute($preview->name) ?>><?= ViewEscape::escape($preview->name) ?></span></td>
-        <td class="so-order" data-so-label="<?= $orderLabel ?>"><span class="so-order-name"><?= ViewEscape::escape($orderName) ?></span><?php if ($orderKind !== ''): ?> <span class="so-order-kind"><?= ViewEscape::escape($orderKind) ?></span><?php endif; ?></td>
-        <td data-so-label="Libraries"><?php foreach ($preview->libraries() as $library): ?><span class="so-library"<?= ValueTitle::attribute($library) ?>><?= ViewEscape::escape($library) ?></span><?php endforeach; ?></td>
+        <td class="so-name"><span class="so-name__text"<?= ValueTitle::attribute($preview->name) ?>><?= ViewEscape::name($preview->name) ?></span></td>
+        <td class="so-order" data-so-label="<?= $orderLabel ?>"><span class="so-order-name"><?= ViewEscape::name($orderName) ?></span><?php if ($orderKind !== ''): ?> <span class="so-order-kind"><?= ViewEscape::escape($orderKind) ?></span><?php endif; ?></td>
+        <td data-so-label="Libraries"><?php foreach ($preview->libraries() as $library): ?><span class="so-library"<?= ValueTitle::attribute($library) ?>><?= ViewEscape::name($library) ?></span><?php endforeach; ?></td>
         <td<?= $badges === [] ? '' : ' data-so-label="Watch History"' ?>><?php foreach ($badges as $badge): ?><?= Badge::html($badge['text'], $badge['tone'], small: true) ?> <?php endforeach; ?></td>
     </template></td>
     <td class="so-name"><div class="so-name__line">
         <?php if ($preview->plan !== null && !$preview->plan->isSame()): ?>
             <button type="button" class="so-expand" aria-label="<?= ViewEscape::escape('Episodes of ' . $preview->name) ?>" data-action="set-episode-order.open-series"><?= Icon::Forward->html() ?></button>
         <?php endif; ?>
-        <span class="so-name__text"<?= ValueTitle::attribute($preview->name) ?>><?= ViewEscape::escape($preview->name) ?></span>
+        <span class="so-name__text"<?= ValueTitle::attribute($preview->name) ?>><?= ViewEscape::name($preview->name) ?></span>
         <?php if ($stale): ?><?= Badge::html('Out of Date', BadgeTone::Warning, small: true, attributes: ['data-tooltip' => 'Tabularr read this series from Plex more than a week ago.']) ?><?php endif; ?>
     </div></td>
     <td class="so-now"<?= ValueTitle::attribute($orderNow) ?> data-so-label="Order Now"><span class="so-now__text"><?= ViewEscape::escape($orderNow) ?></span><?php if ($show?->stoppedOffering() === true): ?> <span class="so-now__note">Plex stopped offering it</span><?php endif; ?></td>

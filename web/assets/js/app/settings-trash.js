@@ -400,7 +400,7 @@ export function initTrashPage() {
         }
         if (emptyTotal) {
             emptyTotal.hidden = state === "removed";
-            emptyTotal.textContent = countLoading ? "Counting…" : `${countText(count, "file", "files")} · ${formatBytes(bytes)}`;
+            emptyTotal.textContent = countLoading ? "Counting…" : `${countText(count, "file", "files")}, ${formatBytes(bytes)}`;
             emptyTotal.dataset.tooltip = countLoading || count === 0 ? ""
                 : "The count includes copies that may be skipped. Size excludes backups without recorded sizes.";
         }

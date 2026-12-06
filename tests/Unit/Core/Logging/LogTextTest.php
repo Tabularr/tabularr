@@ -48,6 +48,8 @@ final class LogTextTest extends TestCase
             'a line and a paragraph separator'  => ["a\u{2028}b\u{2029}c", 'a\u{2028}b\u{2029}c'],
             'a right-to-left override'          => ["a\u{202e}gpj.exe", 'a\u{202e}gpj.exe'],
             'a direction isolate'               => ["a\u{2066}b\u{2069}", 'a\u{2066}b\u{2069}'],
+            'a first-strong isolate left open'  => ["a\u{2068}b", 'a\u{2068}b'],
+            'a pair with an isolate inside'     => ["\u{2068}a\u{2067}b\u{2069}", '\u{2068}a\u{2067}b\u{2069}'],
         ];
     }
 
@@ -95,5 +97,44 @@ final class LogTextTest extends TestCase
             'A "\u{202e}RTL שלום" B \u{202a}\u{202b}\u{202c}\u{202d}\u{202e}\u{2066}\u{2067}\u{2068}\u{2069}' . "\nC \u{200f}",
             LogText::directionSafe("A \"\u{202e}RTL שלום\" B " . $marks . "\nC \u{200f}"),
         );
+    }
+
+    /**
+     * A name that {@see LogText::name()} isolates is closed in the text, so its first-strong
+     * isolate and the mark that closes it stay as they are in a line and in a run's sentence, and
+     * an override inside the name is still written as its escape.
+     */
+    public function testAClosedFirstStrongIsolateAroundANameStays(): void
+    {
+        $line = "Checking the \u{2068}סדרות 4K\u{2069} library and \u{2068}a\u{202e}b\u{2069}.";
+        $expected = "Checking the \u{2068}סדרות 4K\u{2069} library and \u{2068}a\\u{202e}b\u{2069}.";
+
+        self::assertSame($expected, LogText::directionSafe($line));
+        self::assertSame($expected, LogText::printable($line));
+    }
+
+    /**
+     * A right-to-left name, or one that holds a direction mark, is isolated, so a number after
+     * it stays with it and the words around it keep their order, and a name in a left-to-right
+     * script is written as it is, so a log stays plain to read.
+     */
+    public function testANameIsIsolatedWhenItHoldsARightToLeftCharacterOrADirectionMark(): void
+    {
+        self::assertSame("\u{2068}סדרות 4K\u{2069}", LogText::name('סדרות 4K'));
+        self::assertSame("\u{2068}مكتبة\u{2069}", LogText::name('مكتبة'));
+        self::assertSame("\u{2068}a\\u{202e}b\u{2069}", LogText::name("a\u{202e}b"));
+        self::assertSame("\u{2068}a\\u{2068}b\u{2069}", LogText::name("a\u{2068}b"));
+        self::assertSame("\u{2068}a\u{200f}\u{2069}", LogText::name("a\u{200f}"));
+        self::assertSame('Movies 4K', LogText::name('Movies 4K'));
+        self::assertSame('千と千尋', LogText::name('千と千尋'));
+        self::assertSame('', LogText::name(''));
+    }
+
+    /** A path isolates each of its names that needs it, between separators that stay where they are. */
+    public function testAPathIsolatesEachNameBetweenItsSeparators(): void
+    {
+        self::assertSame("/media/\u{2068}סדרות 4K\u{2069}/Show/\u{2068}פרק 1.mkv\u{2069}", LogText::path('/media/סדרות 4K/Show/פרק 1.mkv'));
+        self::assertSame("T:\\TV\\\u{2068}סדרות\u{2069}", LogText::path('T:\TV\סדרות'));
+        self::assertSame('/media/Movies/a.mkv', LogText::path('/media/Movies/a.mkv'));
     }
 }

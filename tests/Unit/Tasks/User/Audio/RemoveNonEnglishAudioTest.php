@@ -173,8 +173,8 @@ final class RemoveNonEnglishAudioTest extends TestCase
         self::assertNotNull($outcome->report);
         self::assertSame('Would remove 2 audio tracks', $outcome->report->summary);
         self::assertSame([
-            ['text' => 'French', 'title' => 'Track 4 · AC-3 · French dub'],
-            ['text' => 'Portuguese (Brazil)', 'title' => 'Track 6 · AAC'],
+            ['text' => 'French', 'title' => 'Track 4, AC-3, French dub'],
+            ['text' => 'Portuguese (Brazil)', 'title' => 'Track 6, AAC'],
         ], $outcome->report->details[0]->items);
         self::assertSame([], $this->commands);
     }

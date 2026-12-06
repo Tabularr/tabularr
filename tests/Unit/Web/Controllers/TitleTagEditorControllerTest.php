@@ -362,7 +362,7 @@ final class TitleTagEditorControllerTest extends TestCase
         self::assertStringContainsString('name="icon" value="fa-star"', $html);
         self::assertMatchesRegularExpression('/<button(?![^>]*hidden)[^>]*data-ttag-editor-no-color[^>]*>/', $html);
         self::assertStringContainsString('&quot;name&quot;:&quot;group_id&quot;,&quot;value&quot;:&quot;1&quot;', $html);
-        self::assertStringContainsString('<span class="ttag-link-connection">Sonarr A</span>', $html);
+        self::assertStringContainsString('<span class="ttag-link-connection"><bdi>Sonarr A</bdi></span>', $html);
         self::assertStringContainsString('<code class="code-token code-token--clip">anime</code>', $html);
         self::assertStringContainsString('<span class="ttag-link-titles">1 title</span>', $html);
         self::assertStringContainsString('1 from Sonarr A', $html);
@@ -482,7 +482,7 @@ final class TitleTagEditorControllerTest extends TestCase
     public function testLinkAnAppTagOffersOnlyThatInstancesTagsAndPullsTheOneChosen(): void
     {
         $add = $this->controller->links($this->routed('GET', '/partials/tags/editor/2/links', 2, [], ['connection' => '2']))->getBody();
-        self::assertStringContainsString('<span class="ttag-link-connection">Sonarr B</span>', $add);
+        self::assertStringContainsString('<span class="ttag-link-connection"><bdi>Sonarr B</bdi></span>', $add);
         // Sonarr B's tag 7 is kids, which is also the dashed form of the label, so it starts on Pull.
         self::assertStringContainsString('&quot;value&quot;:&quot;kids&quot;', $add);
         self::assertMatchesRegularExpression('/value="inbound" checked/', $add);

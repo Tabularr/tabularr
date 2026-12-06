@@ -439,6 +439,12 @@
     display: none;
 }
 
+/* The destination as it reads with each folder name isolated, under the field that draws it as
+   typed. A long path breaks between any two characters rather than widen the dialog. */
+.ctx-dialog-dest-shown {
+    overflow-wrap: anywhere;
+}
+
 /* Saved path lists open under the destination field. The list scrolls inside its own body,
    and an open favorite form shows in full, so the card itself never scrolls. */
 .ctx-dialog-dest-panel {

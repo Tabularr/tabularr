@@ -100,7 +100,7 @@ final class OnlinePresetBrowserTest extends TestCase
         self::assertSame(['count' => 38, 'average' => 4.7, 'order' => 4.5], $good['standing']);
         self::assertSame([298, '2026-09-26', true], [$good['saves'], $good['published'], $good['recent']]);
         $rule = Cast::toStringKeyedArray(Cast::toList(Cast::toStringKeyedArray($good['card'])['rules'] ?? null)[0] ?? null);
-        self::assertSame('Video · Format', $rule['field'] ?? null);
+        self::assertSame('Video Format', $rule['field'] ?? null);
         self::assertSame('', $good['refused']);
         self::assertSame('https://presets.tabularr.com/p/00000001', $good['page']);
         self::assertNotSame('', $refused['refused'], 'A preset this version cannot read is not said so.');
@@ -135,10 +135,10 @@ final class OnlinePresetBrowserTest extends TestCase
         self::assertTrue($browser->list('filter', $now)->isSuccess());
 
         $this->markKeptCard('Tabularr 0.0.1 abc');
-        self::assertSame('Video · Format', self::ruleField($browser->list('filter', $now + 60)->getValue()['presets'][0]), 'Cards another build made were shown.');
+        self::assertSame('Video Format', self::ruleField($browser->list('filter', $now + 60)->getValue()['presets'][0]), 'Cards another build made were shown.');
 
         $this->markKeptCard();
-        self::assertSame('Video · Format', self::ruleField($browser->list('filter', $now + SettingsRegistry::ONLINE_PRESETS_LIST_TTL_SECONDS)->getValue()['presets'][0]), 'The cards of the list before were shown.');
+        self::assertSame('Video Format', self::ruleField($browser->list('filter', $now + SettingsRegistry::ONLINE_PRESETS_LIST_TTL_SECONDS)->getValue()['presets'][0]), 'The cards of the list before were shown.');
         self::assertCount(2, $this->http->sent);
     }
 

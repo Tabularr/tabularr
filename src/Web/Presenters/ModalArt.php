@@ -20,9 +20,10 @@ final readonly class ModalArt
     /** The artwork kinds a backdrop is taken from, in the order tried. */
     private const array BACKDROP_KINDS = ['fanart', 'banner', 'poster'];
 
+    /** @param list<string> $meta The parts of the line under the name, the year first. */
     private function __construct(
         public string $name,
-        public string $meta,
+        public array $meta,
         public string $poster,
         public string $backdrop,
         public TitleBackdrop $backdrops,
@@ -45,8 +46,8 @@ final readonly class ModalArt
             return null;
         }
         $year = Cast::toString($artwork['release_year'] ?? '');
-        $meta = array_filter([$year, ...$facts], static fn(string $part): bool => $part !== '' && $part !== '0');
+        $meta = array_values(array_filter([$year, ...$facts], static fn(string $part): bool => $part !== '' && $part !== '0'));
 
-        return new self($name, implode(' · ', $meta), trim(Cast::toString($artwork['poster'] ?? '')), $backdrops->first()['url'], $backdrops);
+        return new self($name, $meta, trim(Cast::toString($artwork['poster'] ?? '')), $backdrops->first()['url'], $backdrops);
     }
 }

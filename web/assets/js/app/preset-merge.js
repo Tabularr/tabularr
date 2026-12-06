@@ -21,7 +21,7 @@ import {
 } from "app/column-builder";
 import {columnDraftHeld} from "app/column-draft";
 import {isMultiTrackSource} from "app/condition-catalog";
-import {escapeHtml, extractErrorMessage, isolate} from "app/core";
+import {escapeHtml, extractErrorMessage, isolate, nameHtml} from "app/core";
 import {countText, formatCount} from "app/count-formatter";
 import {markDropLine} from "app/drop-line";
 import {emptyLineHtml} from "app/empty-state";
@@ -303,7 +303,7 @@ function itemHtml(kind, preset, place, total) {
         + handle
         + `<label class="checkbox-hit-area"><input type="checkbox" id="${inputId}" data-preset-id="${id}"`
         + ` data-action-change="builder.merge-check"${on ? " checked" : ""}><span class="checkbox-hit-area__ring"></span></label>`
-        + `<label class="preset-merge-name" for="${inputId}" data-tooltip="${name}">${name}</label>`
+        + `<label class="preset-merge-name" for="${inputId}" data-tooltip="${name}">${nameHtml(String(preset.name || "Preset"))}</label>`
         + `<span class="preset-merge-count" data-tooltip="${countText(count, KINDS[kind].one, KINDS[kind].many)}">${formatCount(count)}</span></div>`;
 }
 
@@ -362,7 +362,7 @@ function partHtml(kind, part, index, overlaps) {
     for (const {first, columns} of overlaps.filter((pair) => pair.second === part.preset)) {
         facts.push(`after ${isolate(first.name)} on ${countText(columns.length, "column", "columns")}`);
     }
-    return `<strong>${formatCount(index + 1)}. ${escapeHtml(String(part.preset.name))}</strong> <span>${escapeHtml(facts.join(", "))}</span>`;
+    return `<strong>${formatCount(index + 1)}. ${nameHtml(String(part.preset.name))}</strong> <span>${escapeHtml(facts.join(", "))}</span>`;
 }
 
 /**
@@ -376,7 +376,7 @@ function partHtml(kind, part, index, overlaps) {
  */
 function noteLines(kind, presets, result, overlaps) {
     const lines = [];
-    const strong = (/** @type {*} */ preset) => `<strong>${escapeHtml(String(preset.name))}</strong>`;
+    const strong = (/** @type {*} */ preset) => `<strong>${nameHtml(String(preset.name))}</strong>`;
     if (kind === "style" && presets.length > 1) {
         for (const {first, second, columns} of overlaps.slice(0, MAX_NAMED_PAIRS)) {
             const marked = columns.length === 1

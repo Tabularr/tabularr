@@ -7,6 +7,7 @@ use App\MediaServer\EpisodeOrders\OrderChange;
 use App\MediaServer\EpisodeOrders\OrderOutcome;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -24,11 +25,11 @@ $dateFormatter = $dateFormatter ?? null;
     <tbody>
     <?php foreach ($changes as $change): ?>
         <tr<?= $change->changedSince() || $change->titleId === null ? ' class="is-disabled"' : '' ?>>
-            <td class="so-name"><?= ViewEscape::escape($change->title) ?></td>
-            <td class="data-table__muted" data-so-label="Order Before"><?= ViewEscape::escape($change->orderBeforeName) ?></td>
-            <td data-so-label="Order Now"><?= ViewEscape::escape($change->orderAfterName) ?></td>
-            <td class="data-table__muted" data-so-label="Changed"><?= $dateFormatter !== null ? $dateFormatter->eventHtml($change->changedAt) : ViewEscape::escape($change->changedAt) ?></td>
-            <td<?= $change->outcome === '' ? '' : ' data-so-label="Watch History"' ?>><?php if ($change->outcome !== ''): ?><?= Badge::html($change->outcome, $change->outcomeKind === OrderOutcome::WARNING ? BadgeTone::Warning : BadgeTone::Success, small: true, wrap: true) ?><?php endif; ?></td>
+            <td class="so-name data-table__fill"<?= ValueTitle::attribute($change->title) ?>><?= ViewEscape::name($change->title) ?></td>
+            <td class="data-table__fit data-table__muted" data-so-label="Order Before"><?= ViewEscape::name($change->orderBeforeName) ?></td>
+            <td class="data-table__fit" data-so-label="Order Now"><?= ViewEscape::name($change->orderAfterName) ?></td>
+            <td class="data-table__fit data-table__muted" data-so-label="Changed"><?= $dateFormatter !== null ? $dateFormatter->eventHtml($change->changedAt) : ViewEscape::escape($change->changedAt) ?></td>
+            <td class="data-table__fit"<?= $change->outcome === '' ? '' : ' data-so-label="Watch History"' ?>><?php if ($change->outcome !== ''): ?><?= Badge::html($change->outcome, $change->outcomeKind === OrderOutcome::WARNING ? BadgeTone::Warning : BadgeTone::Success, small: true, wrap: true) ?><?php endif; ?></td>
             <td class="data-table__actions">
                 <?php if ($change->titleId === null): ?>
                     <?= Badge::html('No longer in the library', BadgeTone::Muted, small: true) ?>

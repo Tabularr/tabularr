@@ -151,8 +151,8 @@ final class MediaServerWalkProgressTest extends TestCase
      */
     public function testASlowPageNamesTheServerAndItsTime(): void
     {
-        self::assertSame(' · Emby answers slowly, 31 s per page', MediaServerWalkProgress::slowServer('Emby', 31.2));
-        self::assertSame(' · Plex answers slowly, 10 s per page', MediaServerWalkProgress::slowServer('Plex', 10.0));
+        self::assertSame(', Emby answers slowly, 31 s per page', MediaServerWalkProgress::slowServer('Emby', 31.2));
+        self::assertSame(', Plex answers slowly, 10 s per page', MediaServerWalkProgress::slowServer('Plex', 10.0));
         self::assertSame('', MediaServerWalkProgress::slowServer('Jellyfin', 9.9));
     }
 
@@ -161,8 +161,8 @@ final class MediaServerWalkProgressTest extends TestCase
     {
         $count = MediaServerWalkProgress::count('Music', 'tracks', 149000, 296000, MediaServerWalkProgress::slowServer('Emby', 31.0));
 
-        self::assertSame(['Music · Emby answers slowly, 31 s per page', '149,000 of 296,000 tracks'], [$count->label, $count->figure()]);
-        self::assertSame('Emby answers slowly, 31 s per page', MediaServerWalkProgress::count('', 'tracks', 1, 2, ' · Emby answers slowly, 31 s per page')->label);
+        self::assertSame(['Music, Emby answers slowly, 31 s per page', '149,000 of 296,000 tracks'], [$count->label, $count->figure()]);
+        self::assertSame('Emby answers slowly, 31 s per page', MediaServerWalkProgress::count('', 'tracks', 1, 2, ', Emby answers slowly, 31 s per page')->label);
     }
 
     /** The nouns of a walk tell an advance that counts them from one that counts libraries. */

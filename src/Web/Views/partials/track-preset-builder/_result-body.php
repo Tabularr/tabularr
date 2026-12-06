@@ -60,7 +60,7 @@ $kindIconHtml = [
                                 <li class="<?= $trackClasses ?>" data-issue-track-order="<?= (int) $track['sourceOrder'] ?>" data-issue-track-kind="<?= ViewEscape::escape($track['sourceKind']) ?>"<?= $tipAttributes ?>>
                                     <span class="tpb-result-position"><?= ViewEscape::escape($track['position']) ?></span>
                                     <span class="tpb-result-language"><?= ViewEscape::escape($track['language']) ?></span>
-                                    <span class="tpb-result-name<?= $track['titled'] ? '' : ' tpb-result-name--untitled' ?>"><?= ViewEscape::escape($track['name']) ?></span>
+                                    <span class="tpb-result-name<?= $track['titled'] ? '' : ' tpb-result-name--untitled' ?>"><?= ViewEscape::name($track['name']) ?></span>
                                     <span class="tpb-result-badges">
                                         <?php foreach ($track['badges'] as $badge): ?>
                                             <?= Badge::html($badge['label'], $badge['tone'], small: true) ?>

@@ -36,8 +36,8 @@ final class TagPaneLinkedTagNameTest extends TestCase
         ]));
 
         self::assertMatchesRegularExpression(
-            '~<span class="title-tag-chip"[^>]*' . preg_quote(ValueTitle::attribute($name), '~') . '[^>]*><span class="title-tag-chip-label">'
-                . preg_quote($name, '~') . '</span>~',
+            '~<span class="title-tag-chip"[^>]*' . preg_quote(ValueTitle::attribute($name), '~') . '[^>]*><span class="title-tag-chip-label"><bdi>'
+                . preg_quote($name, '~') . '</bdi></span>~',
             $html,
         );
     }
@@ -56,7 +56,7 @@ final class TagPaneLinkedTagNameTest extends TestCase
             'tag_label' => 'Kids', 'direction' => 'inbound', 'group_id' => 2, 'group_name' => $group,
         ]));
 
-        self::assertStringContainsString('<span class="ttag-group-name"' . ValueTitle::attribute($group) . '>' . $group . '</span>', $html);
+        self::assertStringContainsString('<span class="ttag-group-name"' . ValueTitle::attribute($group) . '><bdi>' . $group . '</bdi></span>', $html);
     }
 
     /** A name with markup characters stays text in the title as it does in the label. */

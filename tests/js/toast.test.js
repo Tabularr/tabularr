@@ -576,6 +576,28 @@ describe("a toast pinned to its trigger", () => {
         expect(element.style.top).toBe(`${34 + 8}px`);
     });
 
+    it("sits below a name at the start of a card and runs from its left edge, when asked to", () => {
+        sizeToasts({width: 200, height: 40});
+        window.innerHeight = 800;
+        const anchor = trigger({top: 300, bottom: 330, right: 500});
+
+        const element = toast.success("Saved.", {anchor, side: "below-start"});
+
+        expect(element.style.top).toBe(`${330 + 8}px`);
+        expect(element.style.left).toBe(`${500 - 100}px`);
+    });
+
+    it("flips above a name at the start of a card when there is no room below it", () => {
+        sizeToasts({width: 200, height: 40});
+        window.innerHeight = 360;
+        const anchor = trigger({top: 300, bottom: 330, right: 500});
+
+        const element = toast.success("Saved.", {anchor, side: "below-start"});
+
+        expect(element.style.top).toBe(`${300 - 40 - 8}px`);
+        expect(element.style.left).toBe(`${500 - 100}px`);
+    });
+
     it("flips below the trigger rather than sitting across the topbar", () => {
         sizeToasts({width: 200, height: 40});
         const topbar = document.createElement("header");

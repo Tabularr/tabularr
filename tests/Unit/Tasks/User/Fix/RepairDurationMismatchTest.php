@@ -1126,9 +1126,9 @@ final class RepairDurationMismatchTest extends TestCase
         }
         $tags = array_values(array_filter($outcome->report->details, static fn($detail): bool => $detail->kind === 'tags'));
         $expectedTags = match ($stage) {
-            'subtitle changed', 'subtitle validation' => [['Trimmed', \App\Tasks\Batch\Results\FileReportTagTone::Changed, ['Track 2 · eng · SRT', 'Track 3 · eng · ASS']]],
-            'within duration' => [['Within video duration', \App\Tasks\Batch\Results\FileReportTagTone::Kept, ['Track 2 · eng · SRT']]],
-            'empty' => [['Empty', \App\Tasks\Batch\Results\FileReportTagTone::Kept, ['Track 3 · eng · ASS']]],
+            'subtitle changed', 'subtitle validation' => [['Trimmed', \App\Tasks\Batch\Results\FileReportTagTone::Changed, ['Track 2, eng, SRT', 'Track 3, eng, ASS']]],
+            'within duration' => [['Within video duration', \App\Tasks\Batch\Results\FileReportTagTone::Kept, ['Track 2, eng, SRT']]],
+            'empty' => [['Empty', \App\Tasks\Batch\Results\FileReportTagTone::Kept, ['Track 3, eng, ASS']]],
             default => [],
         };
         if (($changed || $wouldChange) && $stage !== 'remux changed' && $stage !== 'dry remux') {

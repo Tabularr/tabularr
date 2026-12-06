@@ -12,6 +12,7 @@ use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -127,13 +128,13 @@ class ConnectionDataClearSystemTask implements ExecutableTask
     private function clear(ConnectionDataClear $clear, TaskProgressReporter $reporter): Result
     {
         $verb = $clear->deleted ? 'Deleting' : 'Clearing';
-        $reporter->emit('running', 1, sprintf('%s the data of %s.', $verb, $clear->name), null, 'info');
+        $reporter->emit('running', 1, sprintf('%s the data of %s.', $verb, LogText::name($clear->name)), null, 'info');
 
         return $this->clears->run($clear, function (int $deleted, int $total) use ($clear, $verb, $reporter): bool {
             $reporter->emit(
                 'running',
                 $total < 1 ? 1 : max(1, min(self::DELETE_PERCENT, intdiv($deleted * self::DELETE_PERCENT, $total))),
-                sprintf('%s the data of %s: %s.', $verb, $clear->name, CountFormatter::withNoun($deleted, 'row', 'rows')),
+                sprintf('%s the data of %s: %s.', $verb, LogText::name($clear->name), CountFormatter::withNoun($deleted, 'row', 'rows')),
                 null,
                 'info',
             );

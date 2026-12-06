@@ -4,7 +4,7 @@
  * server as the table draws it, and every text a person wrote is escaped.
  */
 import {badgeHtml} from "app/badge";
-import {escapeHtml, isolate} from "app/core";
+import {escapeHtml, isolate, nameHtml} from "app/core";
 import {countText, formatCount} from "app/count-formatter";
 import {iconHtml} from "app/icons";
 import {ratingStars, shownAverage} from "app/preset-browser-list";
@@ -181,7 +181,7 @@ export function expandedCardHtml(preset, options) {
         : `<span>${escapeHtml(preset.category)}</span><span>Tabularr</span>`;
     return `<article class="preset-browser-item preset-browser-item--expanded ${escapeHtml(stateClasses(preset, options))}" data-template-id="${escapeHtml(preset.id)}">`
         + `<div class="preset-browser-sample">${sampleHtml(options.kind, preset.card, "expanded")}</div>`
-        + `<div class="preset-browser-item-body"><div class="preset-browser-item-head"><h3>${escapeHtml(preset.name)}</h3>${size}</div>`
+        + `<div class="preset-browser-item-body"><div class="preset-browser-item-head"><h3>${nameHtml(preset.name)}</h3>${size}</div>`
         + `<div class="preset-browser-item-meta">${meta}</div><p class="preset-browser-item-description">${escapeHtml(preset.description)}</p></div>`
         + checkHtml(preset, options) + openButtonHtml(preset, options) + "</article>";
 }
@@ -199,7 +199,7 @@ export function compactCardHtml(preset, options) {
         : `<span>${escapeHtml(preset.category)}</span>`;
     return `<article class="preset-browser-item preset-browser-item--compact ${escapeHtml(stateClasses(preset, options))}" data-template-id="${escapeHtml(preset.id)}">`
         + `<div class="preset-browser-sample">${sampleHtml(options.kind, preset.card, "compact")}</div>`
-        + `<div class="preset-browser-item-body"><div class="preset-browser-item-head"><h3${valueTitleHtml(preset.name)}>${escapeHtml(preset.name)}</h3>${size}</div>`
+        + `<div class="preset-browser-item-body"><div class="preset-browser-item-head"><h3${valueTitleHtml(preset.name)}>${nameHtml(preset.name)}</h3>${size}</div>`
         + `<div class="preset-browser-item-meta">${meta}</div></div>`
         + checkHtml(preset, options) + openButtonHtml(preset, options) + "</article>";
 }
@@ -276,7 +276,7 @@ export function listRowsHtml(presets, options) {
     const columns = listColumns(options.kind, options.online);
     return presets.map((preset) => {
         const cells = {
-            name: `<td class="preset-browser-td--name">${checkHtml(preset, options)}${escapeHtml(preset.name)}${openButtonHtml(preset, options)}</td>`,
+            name: `<td class="preset-browser-td--name">${checkHtml(preset, options)}${nameHtml(preset.name)}${openButtonHtml(preset, options)}</td>`,
             first: `<td class="preset-browser-td--first">${firstHtml(options.kind, preset.card)}</td>`,
             category: `<td>${escapeHtml(preset.category)}</td>`,
             size: `<td class="preset-browser-td--number">${preset.card ? escapeHtml(sizeText(options.kind, preset.card.size)) : ""}</td>`,

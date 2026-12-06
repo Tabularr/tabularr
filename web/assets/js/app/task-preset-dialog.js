@@ -4,7 +4,7 @@ import {taskKey as roleKey} from "app/dom";
 import {csrfToken} from "app/csrf";
 import {registerActions} from "app/actions";
 import {calloutHtml} from "app/callout";
-import {escapeHtml} from "app/core";
+import {escapeHtml, partsHtml} from "app/core";
 import {iconClasses, iconHtml} from "app/icons";
 import {focusedOpener, pushLayer} from "app/escape-layers";
 import {confirmDialog} from "app/confirm";
@@ -102,11 +102,11 @@ export async function openTaskPresetDialog(taskKey, presetId = null, options = {
 function presetHeaderHtml(def, title, id) {
     const icon = String(def.icon || "") === "" ? iconClasses("task-fallback") : "fa-solid " + String(def.icon);
     const category = String(def.category || "");
-    const type = category === "" ? "" : " · " + category.charAt(0).toUpperCase() + category.slice(1);
+    const type = category === "" ? "" : category.charAt(0).toUpperCase() + category.slice(1);
     return `<div class="modal-header__main modal-header__main--icon">
             <span class="kind-picker-logo kind-picker-logo--head kind-picker-logo--icon" aria-hidden="true"><i class="${escapeHtml(icon)}"></i></span>
             ${modalTitleHtml(title, {id})}
-            <p class="modal-header__subtitle">${escapeHtml(String(def.label || def.key || "") + type)}</p>
+            <p class="modal-header__subtitle parts">${partsHtml([String(def.label || def.key || ""), type])}</p>
         </div>`;
 }
 

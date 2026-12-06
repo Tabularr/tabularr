@@ -11,6 +11,7 @@ use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -77,7 +78,7 @@ class DeleteProviderDetailsSystemTask implements ExecutableTask
             if ($total === 0) {
                 continue;
             }
-            $reporter->emit('running', 1, sprintf('Deleting the details %s kept.', $connection->name), null, 'info');
+            $reporter->emit('running', 1, sprintf('Deleting the details %s kept.', LogText::name($connection->name)), null, 'info');
             $done = 0;
             foreach ($this->details->delete($id->getValue()) as $step) {
                 if ($step->isFailure()) {
@@ -87,7 +88,7 @@ class DeleteProviderDetailsSystemTask implements ExecutableTask
                 $reporter->emit(
                     'running',
                     max(1, min(99, intdiv($done * 100, max(1, $total)))),
-                    sprintf('Deleting the details %s kept: %s.', $connection->name, CountFormatter::withNoun($done, 'row', 'rows')),
+                    sprintf('Deleting the details %s kept: %s.', LogText::name($connection->name), CountFormatter::withNoun($done, 'row', 'rows')),
                     null,
                     'info',
                 );

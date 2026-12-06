@@ -133,12 +133,11 @@ for (const {slug, route, label} of pages) {
         test.skip(!(await save.isVisible()), 'This page has no Save button.');
         const button = await save.boundingBox();
         // A page whose Show Advanced, Reset Defaults, and Save take two lines beside its title, as
-        // several do at 960 pixels, has no room for the status under them, so the status adds a
-        // third line, which grows the header and moves the title. Such a page is marked as failing
-        // until its header is laid out for that, so it turns red, and its mark comes off, once the
-        // status fits.
+        // several do at 960 pixels, has no room for a third line under them, so the status stands on
+        // Save's line, before Save, cut with an ellipsis where it is longer than the room, and the
+        // header neither grows nor moves the title for any message.
         const firstAction = await page.locator('.settings-action-bar-actions > :not(.settings-save-status)').first().boundingBox();
-        test.fail(firstAction !== null && button !== null && button.y > firstAction.y + firstAction.height, "The header's buttons take two lines, so Save's status grows it.");
+        const besideSave = firstAction !== null && button !== null && button.y > firstAction.y + firstAction.height;
         const text = page.locator('.settings-action-bar .settings-header-text');
         const title = await text.boundingBox();
         const header = page.locator('.settings-action-bar');
@@ -154,13 +153,19 @@ for (const {slug, route, label} of pages) {
             expect(await text.boundingBox()).toEqual(title);
             const feedback = await status.boundingBox();
             const bar = await header.boundingBox();
-            expect(feedback.y - (button.y + button.height)).toBeCloseTo(4, 1);
-            expect(feedback.x + feedback.width).toBeCloseTo(button.x + button.width, 1);
+            if (besideSave) {
+                expect(feedback.x + feedback.width, message).toBeLessThanOrEqual(button.x);
+                expect(feedback.y + feedback.height / 2, message).toBeCloseTo(button.y + button.height / 2, 0);
+                expect(bar, message).toEqual(resting);
+            } else {
+                expect(feedback.y - (button.y + button.height)).toBeCloseTo(4, 1);
+                expect(feedback.x + feedback.width).toBeCloseTo(button.x + button.width, 1);
+                if (message === 'Settings saved.') {
+                    expect(bar).toEqual(resting);
+                }
+            }
             expect(feedback.y + feedback.height, message).toBeLessThanOrEqual(bar.y + bar.height);
             expect(feedback.x >= title.x + title.width || feedback.y >= title.y + title.height, message).toBe(true);
-            if (message === 'Settings saved.') {
-                expect(bar).toEqual(resting);
-            }
             await expectNoPageOverflow(page);
         }
         await status.evaluate((host) => { host.innerHTML = ''; });

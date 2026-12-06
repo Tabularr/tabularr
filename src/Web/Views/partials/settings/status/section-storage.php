@@ -64,7 +64,7 @@ $storageActionsHtml = '<button data-setting-key="status.measure" data-setting-se
             <div class="stat-tile">
                 <div class="stat-tile__value" data-visual-nondeterministic="text"><?= ViewEscape::escape($dbSizeLabel !== '' ? $dbSizeLabel : '—') ?></div>
                 <div class="stat-tile__label">Database</div>
-                <div class="stat-tile__caption"<?= ValueTitle::attribute($showHostPath($dbPath)) ?> data-visual-nondeterministic="text"><?= ViewEscape::escape(basename($dbPath)) ?></div>
+                <div class="stat-tile__caption"<?= ValueTitle::attribute($showHostPath($dbPath)) ?> data-visual-nondeterministic="text"><?= ViewEscape::name(basename($dbPath)) ?></div>
             </div>
             <div class="stat-tile">
                 <?php // The caption is the backup directory until a backup exists in it, then the backup's name.?>
@@ -75,7 +75,7 @@ $storageActionsHtml = '<button data-setting-key="status.measure" data-setting-se
                 <?php else: ?>
                     <div class="stat-tile__value" data-visual-nondeterministic="text"><?= $dateFormatter !== null ? $dateFormatter->eventHtml($latestBackupAt) : ViewEscape::escape($latestBackupAt) ?></div>
                     <div class="stat-tile__label">Latest backup</div>
-                    <div class="stat-tile__caption"<?= ValueTitle::attribute($showHostPath($backupDir)) ?> data-visual-nondeterministic="text"><?= ViewEscape::escape($latestBackupName) ?></div>
+                    <div class="stat-tile__caption"<?= ValueTitle::attribute($showHostPath($backupDir)) ?> data-visual-nondeterministic="text"><?= ViewEscape::name($latestBackupName) ?></div>
                 <?php endif; ?>
             </div>
             <div class="stat-tile">

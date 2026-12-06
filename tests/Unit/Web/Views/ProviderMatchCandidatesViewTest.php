@@ -45,7 +45,7 @@ final class ProviderMatchCandidatesViewTest extends TestCase
         $tvdbMovie = $this->candidates([self::candidate('12', 'Heat', slug: 'heat')], service: 'thetvdb');
         $tvdbNoSlug = $this->candidates([self::candidate('12', 'Heat')], service: 'thetvdb');
 
-        self::assertMatchesRegularExpression('~<span class="pm-candidate-title">Heat \(1995\)</span>\s*<a class="btn btn--xs btn--quiet btn--faint pm-site-edit" href="https://www\.themoviedb\.org/movie/949/edit" target="_blank" rel="noreferrer noopener" data-tooltip="Correct this record on TMDB for everybody"><i class="fa-solid fa-pen" aria-hidden="true"></i> Edit on TMDB</a>~', $movie);
+        self::assertMatchesRegularExpression('~<span class="pm-candidate-title"><bdi>Heat \(1995\)</bdi></span>\s*<a class="btn btn--xs btn--quiet btn--faint pm-site-edit" href="https://www\.themoviedb\.org/movie/949/edit" target="_blank" rel="noreferrer noopener" data-tooltip="Correct this record on TMDB for everybody"><i class="fa-solid fa-pen" aria-hidden="true"></i> Edit on TMDB</a>~', $movie);
         self::assertStringNotContainsString('>Fix<', $movie, 'The button says where it edits, not Fix.');
         self::assertStringContainsString('href="https://www.themoviedb.org/tv/40075/edit"', $series);
         self::assertStringContainsString('href="https://thetvdb.com/movies/heat/edit"', $tvdbMovie);
@@ -100,7 +100,7 @@ final class ProviderMatchCandidatesViewTest extends TestCase
             'titleId' => 7, 'service' => 'themoviedb', 'label' => 'TMDB', 'titleKind' => 'movie', 'from' => 'review', 'names' => [],
         ]);
 
-        self::assertMatchesRegularExpression('~<p class="pm-try"><span class="pm-try-lead">Try searching for:</span> <button type="button" class="pm-try-name" data-action="provider-match.try-name" data-try-field="pm-rematch-review-7-themoviedb">Heat</button><button type="button" class="pm-try-name" data-action="provider-match.try-name" data-try-field="pm-rematch-review-7-themoviedb">Ограбление &quot;века&quot;</button></p>~u', $html);
+        self::assertMatchesRegularExpression('~<p class="pm-try"><span class="pm-try-lead">Try searching for:</span> <button type="button" class="pm-try-name" data-action="provider-match.try-name" data-try-field="pm-rematch-review-7-themoviedb"><bdi>Heat</bdi></button><button type="button" class="pm-try-name" data-action="provider-match.try-name" data-try-field="pm-rematch-review-7-themoviedb"><bdi>Ограбление &quot;века&quot;</bdi></button></p>~u', $html);
         self::assertStringNotContainsString(' · ', $html, 'No dot stands between the names, which the space between them parts.');
         self::assertStringNotContainsString('Try searching for', $none);
     }

@@ -922,7 +922,7 @@
                     "key": "view",
                     "label": "Table View",
                     "type": "text",
-                    "description": "The media table view to export, as the table's query string. Run Task fills it from the Media page.",
+                    "description": "The media table view to export, as the table's query string. Run Task fills it from the Media Table.",
                     "default": "",
                     "in_picker": false
                 },

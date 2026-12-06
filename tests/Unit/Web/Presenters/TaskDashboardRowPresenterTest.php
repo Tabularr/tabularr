@@ -169,7 +169,7 @@ final class TaskDashboardRowPresenterTest extends TestCase
         self::assertSame('Completed', $presenter->resultSummary(self::job(), ['fixture' => $system], $result));
         self::assertSame(['Completed'], $presenter->resultSummaryLines(self::job(), ['fixture' => $system], $result));
         $counted = self::job(['result_total' => 5, 'result_evaluated' => 4, 'result_changed' => 2, 'result_failed' => 1]);
-        self::assertSame('2 of 5 files modified · 1 failed', $presenter->resultSummary($counted, [], $result));
+        self::assertSame('2 of 5 files modified; 1 failed', $presenter->resultSummary($counted, [], $result));
         self::assertSame(['2 of 5 files modified', '1 failed'], $presenter->resultSummaryLines($counted, [], $result));
     }
 

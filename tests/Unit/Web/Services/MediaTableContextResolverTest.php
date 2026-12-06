@@ -160,7 +160,7 @@ final class MediaTableContextResolverTest extends TestCase
         self::assertIsArray($context);
 
         self::assertSame([
-            ['text' => '12 untracked', 'tone' => BadgeTone::Accent, 'hint' => '12 untracked of 3,600 checked · 200 skipped'],
+            ['text' => '12 untracked', 'tone' => BadgeTone::Accent, 'hint' => '12 untracked of 3,600 checked; 200 skipped'],
             ['text' => '200 skipped', 'tone' => BadgeTone::Muted, 'hint' => ''],
         ], $context['outcomes']);
         self::assertSame([], array_intersect(['option_groups', 'scope_label', 'scope_paths'], array_keys($context)));

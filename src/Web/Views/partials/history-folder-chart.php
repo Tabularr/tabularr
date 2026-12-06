@@ -200,7 +200,7 @@ $crumbCount = count($crumbSegments);
                 $changePercentLabel = (string) ($bucket['change_percent_label'] ?? '—');
                 ?>
                 <tr>
-                    <td><?= ViewEscape::escape((string) ($bucket['label'] ?? '—')); ?></td>
+                    <td class="data-table__fit"><?= ViewEscape::escape((string) ($bucket['label'] ?? '—')); ?></td>
                     <td class="data-table__num"><?= ViewEscape::escape(CountFormatter::format((int) ($bucket['file_count'] ?? 0))); ?></td>
                     <td class="data-table__num"><?= ViewEscape::escape((string) ($bucket['total_size_label'] ?? '0 B')); ?></td>
                     <td class="data-table__num" data-tooltip="<?= ViewEscape::escape((string) ($bucket['added_title'] ?? '')) ?>"><?= ViewEscape::escape((string) ($bucket['added_label'] ?? '—')); ?></td>

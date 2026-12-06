@@ -19,6 +19,7 @@ declare(strict_types=1);
 
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\DetailStatTables;
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\MetadataChoicesPanel;
 use App\Web\Presenters\ViewEscape;
 
@@ -45,9 +46,9 @@ $tablesHtml = DetailStatTables::facts($panel->about, $dateFormatter, 'About', hu
 <div class="detail-source-grid"><?= $tablesHtml ?></div>
 <?php foreach ($albumArtists?->all() ?? [] as $artist): ?>
     <section class="media-detail__artist-text">
-        <div class="media-detail__block-head"><span class="media-detail__eyebrow"><?= ViewEscape::escape($artist->name) ?></span></div>
+        <div class="media-detail__block-head"><span class="media-detail__eyebrow"><?= ViewEscape::name($artist->name) ?></span></div>
         <?php if ($artist->dates() !== []): ?>
-            <div class="media-detail__meta"><?= ViewEscape::escape(implode(' · ', $artist->dates())) ?></div>
+            <div class="media-detail__meta"><span class="parts"><?= LineParts::html($artist->dates()) ?></span></div>
         <?php endif; ?>
         <?php if ($artist->biography !== ''): ?>
             <p class="media-detail__summary media-detail__summary--whole"><?= ViewEscape::escape($artist->biography) ?></p>

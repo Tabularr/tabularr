@@ -22,7 +22,7 @@ final class AlbumArtistBlockTest extends TestCase
 
         self::assertStringContainsString('<span class="media-detail__eyebrow">Artist</span>', $block);
         self::assertStringNotContainsString('Lanternfish', $block);
-        self::assertStringContainsString('<div class="media-detail__meta">Formed 1998-04-05 · Disbanded 2010</div>', $block);
+        self::assertStringContainsString('<div class="media-detail__meta"><span class="parts"><span>Formed 1998-04-05</span> <span>Disbanded 2010</span></span></div>', $block);
         self::assertStringContainsString('media-detail__summary--clamped media-detail__summary--lines">An ambient trio.</p>', $block);
         self::assertStringContainsString('<div class="media-detail__genres" data-fold-lines="2">', $block);
         self::assertSame(1, preg_match('/<span class="badge[^>]*data-fold-more[^>]*hidden/', $block));
@@ -32,7 +32,7 @@ final class AlbumArtistBlockTest extends TestCase
     {
         $block = $this->block(new AlbumArtistTexts(self::artist('Kelp & Co', 'A duo.'), [self::artist('Lanternfish', 'A trio.')], true));
 
-        self::assertStringContainsString('<h4 class="media-detail__block-title">Kelp &amp; Co</h4>', $block);
+        self::assertStringContainsString('<h4 class="media-detail__block-title"><bdi>Kelp &amp; Co</bdi></h4>', $block);
         self::assertStringNotContainsString('Lanternfish', $block);
         self::assertStringNotContainsString('A trio.', $block);
     }

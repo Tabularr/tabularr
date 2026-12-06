@@ -77,7 +77,7 @@ foreach ($depthLabels as $depth => $label) {
             ?>
             <tr class="path-title-exceptions-row<?= $changed ? ' is-changed' : '' ?>" data-folder="<?= ViewEscape::escape($row->folder) ?>"<?php if ($suggested !== null): ?> data-suggested-depth="<?= (int) $suggested ?>"<?php endif; ?>>
                 <td class="data-table__wrap">
-                    <span class="path-title-exceptions-name"><?= ViewEscape::escape($row->folder) ?></span>
+                    <span class="path-title-exceptions-name"><?= ViewEscape::name($row->folder) ?></span>
                     <?php if ($row->onDisk === false): ?>
                         <?= Badge::html('Not found', BadgeTone::Warning, small: true, attributes: ['data-tooltip' => 'This folder is not on disk, and its exception is kept because a share can be down.']) ?>
                     <?php endif; ?>

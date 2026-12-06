@@ -83,7 +83,7 @@ $uploadPlan = $step['action'] === 'upload' ? ViewEscape::jsonAttribute($step['up
                     <div class="sm-sg">
                         <div class="sm-sg-head">
                             <span class="sm-ep"><?= ViewEscape::escape($group['code']) ?></span>
-                            <span class="sm-ttl"><?= ViewEscape::escape($group['title']) ?></span>
+                            <span class="sm-ttl"><?= ViewEscape::name($group['title']) ?></span>
                         </div>
                         <?php foreach ($group['rows'] as $row): ?>
                             <?php if ($previewable): ?>
@@ -93,7 +93,7 @@ $uploadPlan = $step['action'] === 'upload' ? ViewEscape::jsonAttribute($step['up
                                            aria-label="Include <?= ViewEscape::escape($row['name']) ?>" data-action-change="subtitles.step-include"><span class="checkbox-hit-area__ring"></span></label>
                                     <button type="button" class="sm-si-pick" data-action="subtitles.step-focus" data-key="<?= ViewEscape::escape($row['key']) ?>"<?= $row['included'] ? '' : ' disabled' ?>>
                                         <span class="sm-origin<?= $row['external'] ? '' : ' sm-origin--embedded' ?>"><?= $row['external'] ? FileIcon::forFile($row['name']) : Icon::SubtitleEmbedded->html() ?></span>
-                                        <span class="sm-si-label"><?php if ($row['number'] !== ''): ?><span class="sm-tn" data-tooltip="Track number"><?= ViewEscape::escape($row['number']) ?></span><?php endif; ?><span class="sm-si-name<?= $row['external'] ? ' is-file' : '' ?>"><?= ViewEscape::escape($row['name']) ?></span></span>
+                                        <span class="sm-si-label"><?php if ($row['number'] !== ''): ?><span class="sm-tn" data-tooltip="Track number"><?= ViewEscape::escape($row['number']) ?></span><?php endif; ?><span class="sm-si-name<?= $row['external'] ? ' is-file' : '' ?>"><?= ViewEscape::name($row['name']) ?></span></span>
                                     </button>
                                     <span class="sm-si-result" data-step-result><?php foreach ($row['chips'] as $chip): ?><?= $resultChip($chip['text'], $chip['kind']) ?><?php endforeach; ?></span>
                                 </div>
@@ -103,7 +103,7 @@ $uploadPlan = $step['action'] === 'upload' ? ViewEscape::jsonAttribute($step['up
                                 <input type="checkbox" data-step-include value="<?= ViewEscape::escape($row['key']) ?>"<?= $row['included'] ? ' checked' : '' ?>
                                        data-action-change="subtitles.step-include">
                                 <span class="sm-origin<?= $row['external'] ? '' : ' sm-origin--embedded' ?>"><?= $row['external'] ? FileIcon::forFile($row['name']) : Icon::SubtitleEmbedded->html() ?></span>
-                                <span class="sm-si-label"><?php if ($row['number'] !== ''): ?><span class="sm-tn" data-tooltip="Track number"><?= ViewEscape::escape($row['number']) ?></span><?php endif; ?><span class="sm-si-name<?= $row['external'] ? ' is-file' : '' ?>"><?= ViewEscape::escape($row['name']) ?></span></span>
+                                <span class="sm-si-label"><?php if ($row['number'] !== ''): ?><span class="sm-tn" data-tooltip="Track number"><?= ViewEscape::escape($row['number']) ?></span><?php endif; ?><span class="sm-si-name<?= $row['external'] ? ' is-file' : '' ?>"><?= ViewEscape::name($row['name']) ?></span></span>
                                 <?php if ($row['chips'] !== []): ?>
                                     <span class="sm-si-result">
                                         <?php foreach ($row['chips'] as $chip): ?>

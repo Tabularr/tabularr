@@ -27,7 +27,7 @@ final class CueDiffViewTest extends TestCase
         $html = $this->render(['scope' => 'subtitle-step', 'key' => 'a', 'choiceAction' => 'subtitles.step-line', 'optionAction' => 'subtitles.fix-option']);
 
         self::assertMatchesRegularExpression(
-            '#<div class="diff-view__note">\s*<i class="fa-solid fa-trash"[^>]*></i><span class="diff-view__note-text">Removed</span><span>· An ad.</span>\s*'
+            '#<div class="diff-view__note">\s*<i class="fa-solid fa-trash"[^>]*></i><span class="diff-view__note-text">Removed</span><span class="diff-view__note-reason">An ad.</span>\s*'
             . '<span class="diff-view__note-actions">\s*<button type="button" class="btn btn--link" data-action="subtitles.fix-option" data-option="purge">Purge Ads</button>\s*'
             . '<button type="button" class="btn btn--xs btn--ghost" data-action="subtitles.step-line" data-identity="id-0" data-choice="keep">Keep</button>#',
             $html,
@@ -56,8 +56,8 @@ final class CueDiffViewTest extends TestCase
         self::assertStringContainsString('<span class="diff-view__gone diff-view__gone--added">Added</span>', $html);
         self::assertStringContainsString('<span class="cue-diff__tag">&lt;b&gt;</span>Bold<span class="cue-diff__tag">&lt;/b&gt;</span>', $html);
         self::assertStringContainsString('data-action="compare.pick"', $html);
-        self::assertStringContainsString('Before · 3 cues', $html);
-        self::assertStringContainsString('After · 3 cues', $html);
+        self::assertStringContainsString('Before (3 cues)', $html);
+        self::assertStringContainsString('After (3 cues)', $html);
         self::assertSame(1, substr_count($html, 'class="diff-view__fold"'), 'One fold closes the one run of unchanged rows.');
     }
 

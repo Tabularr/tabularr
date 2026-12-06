@@ -246,7 +246,7 @@ final readonly class SubtitleConvertPanelPresenter
         }
         $language = $source->languageCode === '' ? 'No language' : $this->languageUtils->displayName($source->language !== '' ? $source->language : $source->languageCode);
 
-        return implode(' · ', [$source->title !== '' ? $source->title : $language, 'Track ' . ($source->streamOrder ?? '?'), $source->format->label()]);
+        return implode(', ', [$source->title !== '' ? $source->title : $language, 'Track ' . ($source->streamOrder ?? '?'), $source->format->label()]);
     }
 
     private static function videoOf(SubtitleInventory $inventory, int $videoId): ?VideoSubtitles

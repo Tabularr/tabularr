@@ -51,8 +51,8 @@ $rows = $diff->rows;
 <div class="diff-view<?= ($diffView['class'] ?? '') !== '' ? ' ' . ViewEscape::escape($diffView['class'] ?? '') : '' ?><?= $pickAction !== '' ? ' diff-view--pick' : '' ?>" data-diff
      data-diff-scope="<?= ViewEscape::escape($diffView['scope']) ?>" data-diff-key="<?= ViewEscape::escape($diffView['key']) ?>" data-fold-noun="<?= ViewEscape::escape($diff->foldNoun) ?>">
     <div class="list-head list-head--sm diff-view__head">
-        <span>Before · <?= ViewEscape::escape(CountFormatter::withNoun($diff->beforeCount, 'cue', 'cues')) ?></span>
-        <span>After · <?= ViewEscape::escape(CountFormatter::withNoun($diff->afterCount, 'cue', 'cues')) ?></span>
+        <span>Before (<?= ViewEscape::escape(CountFormatter::withNoun($diff->beforeCount, 'cue', 'cues')) ?>)</span>
+        <span>After (<?= ViewEscape::escape(CountFormatter::withNoun($diff->afterCount, 'cue', 'cues')) ?>)</span>
     </div>
     <?php foreach ($rows as $index => $row):
         $classes = 'diff-view__row diff-view__row--' . $row->tone->value
@@ -84,7 +84,7 @@ $rows = $diff->rows;
             <?php endforeach; ?>
             <?php if ($row->isChanged()): ?>
                 <div class="diff-view__note">
-                    <?php $iconHtml = $row->iconHtml; ?><?= $iconHtml ?><span class="diff-view__note-text"><?= ViewEscape::escape($row->label) ?></span><?php if ($row->reason !== ''): ?><span>· <?= ViewEscape::escape($row->reason) ?></span><?php endif; ?>
+                    <?php $iconHtml = $row->iconHtml; ?><?= $iconHtml ?><span class="diff-view__note-text"><?= ViewEscape::escape($row->label) ?></span><?php if ($row->reason !== ''): ?><span class="diff-view__note-reason"><?= ViewEscape::escape($row->reason) ?></span><?php endif; ?>
                     <?php if ($offer !== '' || $row->notes !== []): ?>
                         <span class="diff-view__note-actions">
                             <?php foreach ($row->notes as $note): ?><?php if ($optionAction !== '' && $note->option !== null): ?><button type="button" class="btn btn--link" data-action="<?= ViewEscape::escape($optionAction) ?>" data-option="<?= ViewEscape::escape($note->option) ?>"><?= ViewEscape::escape($note->label) ?></button><?php else: ?><span><?= ViewEscape::escape($note->label) ?></span><?php endif; ?><?php endforeach; ?>

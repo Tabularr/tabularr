@@ -170,7 +170,7 @@ final class SubtitleUploadStepPresenterTest extends TestCase
 
         self::assertTrue($view->isSuccess(), $view->getMessage());
         $step = $view->getValue()['step'];
-        self::assertSame('1 file for 1 video · 1 needs a video', $step['status']);
+        self::assertSame('1 file for 1 video, 1 needs a video', $step['status']);
         self::assertCount(1, $step['refused']);
     }
 

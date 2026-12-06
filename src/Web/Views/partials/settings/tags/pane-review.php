@@ -105,7 +105,7 @@ $headHtml = $sortHeader('New connection tag', 'remote', 'asc', 'data-table__fit'
             <tbody>
             <?php foreach ($rows->failures as $failure): ?>
                 <tr class="ttag-row--error">
-                    <td class="data-table__fit data-table__main"><span class="ttag-app-link"><?= ServiceMark::html($failure->connectionType, 'sm') ?><?= ViewEscape::escape($failure->connectionName) ?></span></td>
+                    <td class="data-table__fit data-table__main"><span class="ttag-app-link"><?= ServiceMark::html($failure->connectionType, 'sm') ?><?= ViewEscape::name($failure->connectionName) ?></span></td>
                     <td colspan="3" class="data-table__fill data-table__whole" role="alert"><?= ViewEscape::escape('Could not list its tags. ' . ($failure->error ?? '')) ?></td>
                 </tr>
             <?php endforeach; ?>

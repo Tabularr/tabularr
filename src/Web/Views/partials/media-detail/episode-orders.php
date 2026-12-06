@@ -105,7 +105,7 @@ $actions = static function () use ($hasOffers, $canFetch, $titleId): void {
             <?php foreach ($lines as $line): ?>
                 <?php $vals = Json::encodeValue(['from' => 'tab', 'service' => $line->service, 'order' => $line->value]) ?? '{}'; ?>
                 <tr>
-                    <td><?= ViewEscape::escape($line->name()) ?><?php if ($marksBest($line)): ?> <?= Badge::html('Best ' . $line->provider . ' fit', BadgeTone::Success, small: true) ?><?php endif; ?></td>
+                    <td><?= ViewEscape::name($line->name()) ?><?php if ($marksBest($line)): ?> <?= Badge::html('Best ' . $line->provider . ' fit', BadgeTone::Success, small: true) ?><?php endif; ?></td>
                     <td>
                         <div class="eo-fit">
                             <strong><?= ViewEscape::escape($line->sentence()) ?></strong>

@@ -44,7 +44,7 @@ The task encodes each such track again with 6 channels in the standard 5.1 layou
 4. It checks that the new file has a 6-channel track in the output codec and no AAC track left in a listed layout. If the check fails, the new file is deleted and the original stays.
 5. With *Auto-accept Output* on, the new file takes the old one's place and the old one goes to the trash.
 
-The task monitor reports "Re-encoded 1 audio track to AAC", with a tag for each track, such as "Track 2 · L R C Cb Lb Rb".
+The task monitor reports "Re-encoded 1 audio track to AAC", with a tag for each track, such as "Track 2, L R C Cb Lb Rb".
 
 ### Undo
 
@@ -104,7 +104,7 @@ Audio 1  English  AAC  6 channels  L R C Cb Lb Rb  384 kb/s
 
 ```text title="After"
 Re-encoded 1 audio track to AAC
-Re-encoded: Track 2 · L R C Cb Lb Rb
+Re-encoded: Track 2, L R C Cb Lb Rb
 
 Audio 1  English  AAC  6 channels  C L R Ls Rs LFE  384 kb/s
 ```

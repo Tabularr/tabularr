@@ -360,14 +360,14 @@ final class TopSearchSuggestionsViewTest extends TestCase
             'media_title_id' => 7,
             'title' => 'Pilot',
             'display_title' => 'S03E02: Pilot',
-            'display_meta' => 'JUJUTSU KAISEN · 2026',
+            'display_meta' => ['JUJUTSU KAISEN', '2026'],
             'title_path' => '/shows/Jujutsu Kaisen',
             'poster' => '',
             'filter_rules' => [],
         ]]);
 
         self::assertStringContainsString('<span class="suggestion-title">S03E02: Pilot</span>', $html);
-        self::assertStringContainsString('JUJUTSU KAISEN · 2026', $html);
+        self::assertStringContainsString('<span>JUJUTSU KAISEN</span> <span>2026</span>', $html);
         self::assertStringContainsString('data-title="Pilot"', $html);
         self::assertStringNotContainsString('data-title="S03E02: Pilot"', $html);
     }

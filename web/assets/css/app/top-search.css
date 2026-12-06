@@ -211,9 +211,6 @@
     color: var(--accent-text-muted);
 }
 
-.suggestion-text .suggestion-id {
-    padding: 0 var(--space-4) 0 var(--space-3);
-}
 
 .search-suggestions-heading {
     padding: var(--space-3) var(--space-5);
@@ -238,7 +235,6 @@
 }
 
 .search-suggestion-item .suggestion-meta {
-    display: block;
     color: var(--text-muted);
     font-size: var(--text-micro);
     margin-top: 3px;
@@ -258,7 +254,6 @@
 
 .suggestion-flag {
     display: inline-block;
-    margin-left: var(--space-3);
     padding: 0 var(--space-2);
     border: 1px solid var(--border);
     border-radius: var(--radius-xs);

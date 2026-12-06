@@ -370,7 +370,7 @@ final class FixIncompatibleAacTest extends TestCase
         self::assertSame($summary, $outcome->report?->summary);
         if ($mode !== 'unchanged') {
             self::assertSame(
-                [$mode === 'dry' ? 'Would re-encode' : 'Re-encoded', \App\Tasks\Batch\Results\FileReportTagTone::Changed, [['text' => 'Track 1 · L R C Cb Lb Rb', 'title' => 'AAC · 6 channels']]],
+                [$mode === 'dry' ? 'Would re-encode' : 'Re-encoded', \App\Tasks\Batch\Results\FileReportTagTone::Changed, [['text' => 'Track 1, L R C Cb Lb Rb', 'title' => 'AAC with 6 channels']]],
                 [$outcome->report->details[0]->label, $outcome->report->details[0]->tone, $outcome->report->details[0]->items],
             );
         } else {

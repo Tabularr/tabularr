@@ -136,7 +136,7 @@ describe('the Basic Sync panel of step 2', () => {
         expect(newTimes(root, 1)).toEqual(['00:00:02,500', '00:00:04,500']);
         expect(root.querySelectorAll('tr.is-removed')).toHaveLength(1);
         expect(root.querySelector('[data-sync-readout]')?.textContent).toBe('Earlier by 2.5 s');
-        expect(root.querySelector('[data-sync-count]')?.textContent).toBe('2 cues · 1 removed');
+        expect(root.querySelector('[data-sync-count]')?.textContent).toBe('2 cues, 1 removed');
         expect(useSubtitles).toHaveBeenLastCalledWith(root, [{kind: 'text', text: '1\n00:00:00,000 --> 00:00:00,000\nCredits\n\n2\n00:00:02,500 --> 00:00:04,500\nHello.\n'}]);
         expect(render).not.toHaveBeenCalled();
 

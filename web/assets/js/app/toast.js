@@ -13,8 +13,11 @@
  * A toast finds its own place from the element the reader last pressed or focused, so a
  * caller names nothing: a strip above the dialog's footer, else pinned to the trigger, else
  * the shared stack in the corner. `{anchor: element}` pins it to that element instead, for a
- * message whose subject is a field rather than the button that submitted it, and
- * `{placement: "stack"}` forces the corner, for an event that answers no click at all.
+ * message whose subject is a field rather than the button that submitted it, and with
+ * `side: "below-start"` it sits under that element and runs from its left edge, for a name at the
+ * start of a card, or the block under it, where the usual place above it and ending at its right
+ * edge covers what stands to its left. `{placement: "stack"}` forces the corner, for an event that answers no click at
+ * all.
  * `{action: {label, onClick}}` adds one button, such as Undo, which runs `onClick` and
  * dismisses the toast. A toast that reports a Library Access refusal gets the button to its
  * switch without asking, and one that reports libraries on hold the button to Settings → Status. docs/STYLE_GUIDELINES.md "Toast" is the design.
@@ -25,6 +28,7 @@
  * @typedef {{
  *   timeoutMs?: number,
  *   anchor?: HTMLElement | null,
+ *   side?: "above-end" | "below-start",
  *   placement?: "auto" | "stack",
  *   action?: ToastAction | null,
  * }} ToastOptions
@@ -349,6 +353,9 @@ function show(message, variant = "info", opts) {
         toastOwners.set(el, anchor || host);
     }
     el.className = "toast toast--" + variant + (anchor ? " toast--anchored" : "");
+    if (anchor && options.side === "below-start") {
+        el.dataset.toastSide = "below-start";
+    }
     el.setAttribute("role", variant === "error" ? "alert" : "status");
 
     const icons = {
@@ -490,7 +497,9 @@ function clearTop(anchor = null) {
 
 /**
  * Pins an anchored toast above its trigger, flipping below where there is no room, aligned
- * to the trigger's right edge and clamped to the viewport on all four sides. A toast that
+ * to the trigger's right edge and clamped to the viewport on all four sides. A toast asked to sit
+ * `below-start` sits under its trigger, flipping above where there is no room, aligned to the
+ * trigger's left edge. A toast that
  * flips below a trigger near the bottom rises until it ends inside the window, and one taller
  * than the window keeps its top in sight, because the top line says what went wrong. It uses
  * fixed positioning and runs when the toast is shown and again whenever `followAnchor` sees
@@ -514,11 +523,17 @@ function positionNearAnchor(el, anchor) {
     const width = el.offsetWidth;
     const height = el.offsetHeight;
 
+    const belowStart = el.dataset.toastSide === "below-start";
+    const maxTop = window.innerHeight - height - MARGIN;
     let top = rect.top - height - GAP;
-    if (top < clearTop(anchor)) {
+    if (belowStart) {
+        top = rect.bottom + GAP;
+        if (top > maxTop && rect.top - height - GAP >= clearTop(anchor)) {
+            top = rect.top - height - GAP; // no room below the name: flip above
+        }
+    } else if (top < clearTop(anchor)) {
         top = rect.bottom + GAP; // no room above the trigger, or only the topbar's or the head's: flip below
     }
-    const maxTop = window.innerHeight - height - MARGIN;
     if (top > maxTop) {
         top = maxTop;
     }
@@ -526,7 +541,7 @@ function positionNearAnchor(el, anchor) {
         top = MARGIN;
     }
 
-    let left = rect.right - width; // align right edges
+    let left = belowStart ? rect.left : rect.right - width; // align left edges, or right edges
     const maxLeft = window.innerWidth - width - MARGIN;
     if (left > maxLeft) {
         left = maxLeft;

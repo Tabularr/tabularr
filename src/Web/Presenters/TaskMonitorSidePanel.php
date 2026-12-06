@@ -239,7 +239,7 @@ final readonly class TaskMonitorSidePanel
         return implode(' ', $parts);
     }
 
-    /** How a run started and from where, such as "Started manually · Scan Libraries". */
+    /** How a run started and from where, such as "Started manually by Scan Libraries". */
     public static function startedLabel(TaskJob $job): string
     {
         return TaskHistorySearch::startedLabel($job->origin, $job->triggerSource);

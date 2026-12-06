@@ -288,12 +288,12 @@ final class LibraryStatsControllerTest extends TestCase
 
     public function testLibraryStatsBreakdownRendersCanonicalModalForValidDimension(): void
     {
-        $expectedTitle = "Audio \u{00B7} Languages";
+        $expectedTitle = 'Audio Languages';
         $this->viewRenderer->expects(self::once())
             ->method('render')
             ->with(
                 'partials/library-stats-breakdown-modal.php',
-                self::callback(static fn(array $payload): bool => ($payload['dimensionTitle'] ?? null) === "Audio \u{00B7} Languages"),
+                self::callback(static fn(array $payload): bool => ($payload['dimensionTitle'] ?? null) === 'Audio Languages'),
             )
             ->willReturn('<div class="modal-backdrop">' . $expectedTitle . '</div>');
 
@@ -367,36 +367,36 @@ final class LibraryStatsControllerTest extends TestCase
     public static function dimensions(): array
     {
         return [
-            'kinds' => ['title.kinds', 'Titles · Media Type'],
-            'statuses' => ['title.statuses', 'Titles · Status'],
-            'certifications' => ['title.certifications', 'Titles · Certification'],
-            'original languages' => ['title.original_languages', 'Titles · Original Language'],
-            'release years' => ['title.release_years', 'Titles · Release Year'],
-            'studios' => ['title.studios', 'Titles · Studio / Network'],
-            'genres' => ['title.genres', 'Titles · Genres'],
-            'video codecs' => ['video.codecs', 'Video · Codecs'],
-            'profiles' => ['video.format_profiles', 'Video · Format Profile'],
-            'levels' => ['video.format_levels', 'Video · Format Level'],
-            'resolutions' => ['video.resolutions', 'Video · Resolution'],
-            'aspect ratios' => ['video.display_aspect_ratios', 'Video · Aspect Ratio'],
-            'frame rates' => ['video.frame_rates', 'Video · Frame Rate'],
-            'primaries' => ['video.colour_primaries', 'Video · Colour Primaries'],
-            'audio languages' => ['audio.languages', 'Audio · Languages'],
-            'audio codecs' => ['audio.codecs', 'Audio · Codecs'],
-            'commercials' => ['audio.format_commercials', 'Audio · Commercial Name'],
-            'channels' => ['audio.channels', 'Audio · Channels'],
-            'layouts' => ['audio.channel_layouts', 'Audio · Channel Layout'],
-            'bit rate modes' => ['audio.bit_rate_modes', 'Audio · Bit Rate Mode'],
-            'bit depths' => ['audio.bit_depths', 'Audio · Bit Depth'],
-            'sampling rates' => ['audio.sampling_rates', 'Audio · Sampling Rate'],
-            'audio kinds' => ['audio.service_kinds', 'Audio · Service Kind'],
-            'text languages' => ['text.languages', 'Text · Languages'],
-            'text codecs' => ['text.codecs', 'Text · Codecs'],
-            'text kinds' => ['text.service_kinds', 'Text · Service Kind'],
-            'video extensions' => ['files.extensions.video', 'Files · Video Extensions'],
-            'audio extensions' => ['files.extensions.audio', 'Files · Audio Extensions'],
-            'image extensions' => ['files.extensions.image', 'Files · Image Extensions'],
-            'subtitle extensions' => ['files.extensions.subtitle', 'Files · Subtitle Extensions'],
+            'kinds' => ['title.kinds', 'Titles by Media Type'],
+            'statuses' => ['title.statuses', 'Titles by Status'],
+            'certifications' => ['title.certifications', 'Titles by Certification'],
+            'original languages' => ['title.original_languages', 'Titles by Original Language'],
+            'release years' => ['title.release_years', 'Titles by Release Year'],
+            'studios' => ['title.studios', 'Titles by Studio / Network'],
+            'genres' => ['title.genres', 'Titles by Genre'],
+            'video codecs' => ['video.codecs', 'Video Codecs'],
+            'profiles' => ['video.format_profiles', 'Video Format Profile'],
+            'levels' => ['video.format_levels', 'Video Format Level'],
+            'resolutions' => ['video.resolutions', 'Video Resolution'],
+            'aspect ratios' => ['video.display_aspect_ratios', 'Video Aspect Ratio'],
+            'frame rates' => ['video.frame_rates', 'Video Frame Rate'],
+            'primaries' => ['video.colour_primaries', 'Video Colour Primaries'],
+            'audio languages' => ['audio.languages', 'Audio Languages'],
+            'audio codecs' => ['audio.codecs', 'Audio Codecs'],
+            'commercials' => ['audio.format_commercials', 'Audio Commercial Name'],
+            'channels' => ['audio.channels', 'Audio Channels'],
+            'layouts' => ['audio.channel_layouts', 'Audio Channel Layout'],
+            'bit rate modes' => ['audio.bit_rate_modes', 'Audio Bit Rate Mode'],
+            'bit depths' => ['audio.bit_depths', 'Audio Bit Depth'],
+            'sampling rates' => ['audio.sampling_rates', 'Audio Sampling Rate'],
+            'audio kinds' => ['audio.service_kinds', 'Audio Service Kind'],
+            'text languages' => ['text.languages', 'Text Languages'],
+            'text codecs' => ['text.codecs', 'Text Codecs'],
+            'text kinds' => ['text.service_kinds', 'Text Service Kind'],
+            'video extensions' => ['files.extensions.video', 'Video File Extensions'],
+            'audio extensions' => ['files.extensions.audio', 'Audio File Extensions'],
+            'image extensions' => ['files.extensions.image', 'Image File Extensions'],
+            'subtitle extensions' => ['files.extensions.subtitle', 'Subtitle File Extensions'],
         ];
     }
 

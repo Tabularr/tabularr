@@ -383,6 +383,23 @@ final class EpisodeOrderReviewRowTest extends TestCase
     }
 
     /**
+     * A continuing series whose newest episode does not fit the order in use says so in one plain
+     * sentence in the card's note, after any order that could not be fetched, and a series whose
+     * newest episode fits says nothing of it.
+     */
+    public function testTheNoteSaysWhenTheNewestEpisodeDoesNotFitTheOrderInUse(): void
+    {
+        $sentence = 'The newest episode of this series does not fit the episode order Tabularr uses.';
+        $doesNotFit = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'continuing', EpisodeOrderGroup::Needs, [1 => 3], [], '', '', '', true, true, newestFits: false);
+        $failed = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'continuing', EpisodeOrderGroup::Needs, [1 => 3], [], '', '', '', true, true, newestFits: false, orderFailures: ['TMDB Seasons could not be fetched.']);
+        $fits = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'continuing', EpisodeOrderGroup::Needs, [1 => 3], [], '', '', '', false, true, newestFits: true);
+
+        self::assertSame($sentence, $doesNotFit->note());
+        self::assertSame('TMDB Seasons could not be fetched. ' . $sentence, $failed->note());
+        self::assertSame('', $fits->note());
+    }
+
+    /**
      * @param array<int, int> $onDisk
      * @param list<EpisodeOrderLine> $lines
      * @param list<EpisodeServerShows> $servers

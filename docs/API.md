@@ -604,7 +604,7 @@ same tasks when it is saved, and also refuses to be turned on for a task whose `
 - A job answers its `origin` beside `triggerSource`, and every place that says who started a
   run reads the origin. A label that differs follows it in parentheses, so a call labeled
   `manual` reads "API (manual)" in a chat notification's Started By and "Started
-  automatically · API (manual)" on the jobs page, never "You".
+  automatically by the API (manual)" on the jobs page, never "You".
 - `POST /api/v1/jobs/{id}/retry` records the origin and the label `external`, as a launch does,
   so an API retry never counts as a person's run. It keeps the File List Source the job named.
   A job no person, schedule, or CLI started walked the disk under Automatic, and the retry walks

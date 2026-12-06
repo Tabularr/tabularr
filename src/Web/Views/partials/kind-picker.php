@@ -107,7 +107,7 @@ $kindPickerRow = static function (string $value, string $label, string $icon, st
                         <?php endif; ?>
                     </span>
                     <span class="kind-card__text">
-                        <span class="kind-card__name"><?= ViewEscape::escape($kind['name']) ?><?php if ($kindPickerRows): ?><?= Badge::html((string) count($kind['services']), BadgeTone::Muted, small: true, extra: 'kind-card__count') ?><?php endif; ?></span>
+                        <span class="kind-card__name"><?= ViewEscape::name($kind['name']) ?><?php if ($kindPickerRows): ?><?= Badge::html((string) count($kind['services']), BadgeTone::Muted, small: true, extra: 'kind-card__count') ?><?php endif; ?></span>
                         <span class="kind-card__line"><?= ViewEscape::escape($kind['line']) ?></span>
                     </span>
                     <?= Icon::Forward->html('kind-card__arrow') ?>

@@ -137,7 +137,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                             data-job="<?= ViewEscape::escape($run['jobId']) ?>">
                         <i class="fa-solid <?= ViewEscape::escape($run['icon']) ?> menu-item-icon" aria-hidden="true"></i>
                         <span class="menu-item-label"><?= ViewEscape::escape($run['label']) ?>
-                            <small class="sf-run-detail">Task #<?= ViewEscape::escape($run['jobId']) ?><?= $run['trigger'] !== '' ? ' · ' . ViewEscape::escape($run['trigger']) : '' ?> · <?= $when($run['startedAt']) ?></small>
+                            <small class="sf-run-detail">Task #<?= ViewEscape::escape($run['jobId']) ?><?= $run['trigger'] !== '' ? ', ' . ViewEscape::escape(lcfirst($run['trigger'])) : '' ?>, <?= $when($run['startedAt']) ?></small>
                         </span>
                         <b class="menu-item-meta"><?= ViewEscape::escape(CountFormatter::format($run['count'])) ?></b>
                     </button>
@@ -151,7 +151,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
 <div class="card card--flush sf-list" role="table" aria-label="Staged Files">
     <div class="list-head sf-list-head" role="row">
         <span role="columnheader" class="sf-list-head-check"><label class="checkbox-hit-area"><input type="checkbox" class="sf-check" data-action-change="staged.select-all" aria-label="Select every file shown"><span class="checkbox-hit-area__ring"></span></label></span>
-        <span role="columnheader"<?= $ariaSort('date') ?>>Task · <?= $sortButton('date', 'Date', 'Sort by the date the file was staged') ?></span>
+        <span role="columnheader"<?= $ariaSort('date') ?>>Task and <?= $sortButton('date', 'Date', 'Sort by the date the file was staged') ?></span>
         <span role="columnheader"<?= $ariaSort('file') ?>><?= $sortButton('file', 'File', 'Sort by file name') ?></span>
         <span role="columnheader" class="sf-size-head"<?= $ariaSort('size', 'percent') ?>>
             <?= $sortButton('size', 'Size', "Sort by the original's size") ?>
@@ -172,12 +172,12 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                 <span role="cell"><label class="checkbox-hit-area"><input type="checkbox" class="sf-check" data-action-change="staged.select" aria-label="Select <?= ViewEscape::escape($row['fileName']) ?>"<?= $accepting ?>><span class="checkbox-hit-area__ring"></span></label></span>
                 <span role="cell" class="sf-task">
                     <span class="sf-task-name"><i class="fa-solid <?= ViewEscape::escape($row['taskIcon']) ?>" aria-hidden="true"></i><?= ViewEscape::escape($row['taskLabel']) ?></span>
-                    <small><a href="<?= ViewEscape::escape(AppLink::url(AppDestination::Staged, query: ['job' => $row['jobId']])) ?>" class="sf-run-link" data-action="staged.filter-run" data-job="<?= ViewEscape::escape($row['jobId']) ?>"
+                    <small class="parts"><a href="<?= ViewEscape::escape(AppLink::url(AppDestination::Staged, query: ['job' => $row['jobId']])) ?>" class="sf-run-link" data-action="staged.filter-run" data-job="<?= ViewEscape::escape($row['jobId']) ?>"
                               data-tooltip="Show only this run">Task #<?= ViewEscape::escape($row['jobId']) ?></a>
-                        · <?= $when($row['stagedAt']) ?></small>
+                        <span><?= $when($row['stagedAt']) ?></span></small>
                 </span>
                 <span role="cell" class="sf-file">
-                    <span class="sf-name" data-tooltip="<?= ViewEscape::escape($row['path']) ?>"><?= ViewEscape::escape($row['fileName']) ?></span>
+                    <span class="sf-name" data-tooltip="<?= ViewEscape::escape($row['path']) ?>"><?= ViewEscape::name($row['fileName']) ?></span>
                     <?php if ($row['tags'] !== []): ?>
                         <span class="sf-tags">
                             <?php foreach ($row['tags'] as $tag): ?>
@@ -274,7 +274,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                         $part = 'Part ' . ($partNumber + 1);
                         ?>
                         <div class="sf-out-row">
-                            <span class="copy-slot"><span class="sf-out-name"<?= ValueTitle::attribute($output['name']) ?>><?= ViewEscape::escape($output['name']) ?></span><button type="button" class="copy-slot__button" data-action="clipboard.copy"
+                            <span class="copy-slot"><span class="sf-out-name"<?= ValueTitle::attribute($output['name']) ?>><?= ViewEscape::name($output['name']) ?></span><button type="button" class="copy-slot__button" data-action="clipboard.copy"
                                     data-copy-text="<?= ViewEscape::escape($output['path']) ?>" data-tooltip="Copy the full path" aria-label="Copy the full path of <?= ViewEscape::escape($output['name']) ?>"><?= Icon::CopyOutline->html() ?></button></span>
                             <span><?= ViewEscape::escape($output['start']) ?></span>
                             <span><?= ViewEscape::escape($output['length']) ?></span>

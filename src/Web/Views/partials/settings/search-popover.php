@@ -41,9 +41,9 @@ use App\Web\Presenters\SearchField;
         include __DIR__ . '/search-results.php';
         ?>
     </div>
-    <div class="settings-search-foot">
-        <kbd class="settings-search-key">↑</kbd><kbd class="settings-search-key">↓</kbd> to move
-        · <kbd class="settings-search-key">Enter</kbd> opens the page and scrolls to the row
-        · <kbd class="settings-search-key">Esc</kbd> closes
-    </div>
+    <div class="settings-search-foot"><div class="parts">
+        <span><kbd class="settings-search-key">↑</kbd><kbd class="settings-search-key">↓</kbd> to move</span>
+        <span><kbd class="settings-search-key">Enter</kbd> opens the page and scrolls to the row</span>
+        <span><kbd class="settings-search-key">Esc</kbd> closes</span>
+    </div></div>
 </div>

@@ -74,16 +74,16 @@ $count = static fn(array $counts, string $key): int => Cast::toInt($counts[$key]
                     <tbody>
                     <?php foreach ($runs as $listed): ?>
                         <tr>
-                            <td><a href="/settings/developer/matcher-calibration?run=<?= ViewEscape::escape($listed->id) ?>"><?= ViewEscape::escape($listed->id) ?></a><?= $listed->id === $run?->id ? ' (shown)' : '' ?></td>
-                            <td><?= ViewEscape::escape($listed->provider) ?></td>
-                            <td><?= ViewEscape::escape($listed->level->label()) ?></td>
-                            <td><?= ViewEscape::escape($listed->scope) ?></td>
-                            <td><?= ViewEscape::escape(implode(', ', array_map(static fn(NameStyle $s): string => $s->label(), $listed->styles))) ?></td>
-                            <td><?= ViewEscape::escape($listed->state) ?></td>
+                            <td class="data-table__fit"><a href="/settings/developer/matcher-calibration?run=<?= ViewEscape::escape($listed->id) ?>"><?= ViewEscape::escape($listed->id) ?></a><?= $listed->id === $run?->id ? ' (shown)' : '' ?></td>
+                            <td class="data-table__fit"><?= ViewEscape::escape($listed->provider) ?></td>
+                            <td class="data-table__fit"><?= ViewEscape::escape($listed->level->label()) ?></td>
+                            <td class="data-table__fit"><?= ViewEscape::escape($listed->scope) ?></td>
+                            <td class="data-table__fit"><?= ViewEscape::escape(implode(', ', array_map(static fn(NameStyle $s): string => $s->label(), $listed->styles))) ?></td>
+                            <td class="data-table__fit"><?= ViewEscape::escape($listed->state) ?></td>
                             <td class="data-table__num"><?= ViewEscape::escape($listed->titles) ?></td>
                             <td class="data-table__num"><?= ViewEscape::escape($listed->sent) ?></td>
                             <td class="data-table__num"><?= ViewEscape::escape($listed->recorded) ?></td>
-                            <td><?= ViewEscape::escape($listed->startedAt) ?> UTC</td>
+                            <td class="data-table__fit"><?= ViewEscape::escape($listed->startedAt) ?> UTC</td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>
@@ -113,7 +113,7 @@ $count = static fn(array $counts, string $key): int => Cast::toInt($counts[$key]
                     <tbody>
                     <?php foreach (CalibrationOutcome::listOrder() as $listed): ?>
                         <tr>
-                            <td><a href="<?= ViewEscape::escape($link(['outcome' => $listed->value, 'style' => $styleKey, 'page' => 0])) ?>"><?= ViewEscape::escape($listed->label()) ?></a></td>
+                            <td class="data-table__fit"><a href="<?= ViewEscape::escape($link(['outcome' => $listed->value, 'style' => $styleKey, 'page' => 0])) ?>"><?= ViewEscape::escape($listed->label()) ?></a></td>
                             <?php foreach ($groups as $group): ?>
                                 <td class="data-table__num"><?= ViewEscape::escape($count(Cast::toStringKeyedArray($outcomes[$group] ?? null), $listed->value)) ?></td>
                             <?php endforeach; ?>
@@ -130,8 +130,8 @@ $count = static fn(array $counts, string $key): int => Cast::toInt($counts[$key]
                         <?php foreach (SettingsRegistry::METADATA_PROVIDER_CALIBRATION_CURVE_MARGINS as $margin): ?>
                             <?php $point = Cast::toStringKeyedArray(Cast::toStringKeyedArray($curve[CalibrationSummary::ALL] ?? null)[CalibrationSummary::point($score, $margin)] ?? null); ?>
                             <tr>
-                                <td><?= ViewEscape::escape(sprintf('%.2f', $score)) ?></td>
-                                <td><?= ViewEscape::escape(sprintf('%.2f', $margin)) ?></td>
+                                <td class="data-table__fit"><?= ViewEscape::escape(sprintf('%.2f', $score)) ?></td>
+                                <td class="data-table__fit"><?= ViewEscape::escape(sprintf('%.2f', $margin)) ?></td>
                                 <td class="data-table__num"><?= ViewEscape::escape($count($point, CalibrationOutcome::AcceptedRight->value)) ?></td>
                                 <td class="data-table__num"><?= ViewEscape::escape($count($point, CalibrationOutcome::AcceptedWrong->value)) ?></td>
                                 <td class="data-table__num"><?= ViewEscape::escape($count($point, CalibrationOutcome::AcceptedMaybeRight->value)) ?></td>
@@ -153,7 +153,7 @@ $count = static fn(array $counts, string $key): int => Cast::toInt($counts[$key]
                     <?php foreach ($floors as $floor => $point): ?>
                         <?php $point = Cast::toStringKeyedArray($point); ?>
                         <tr>
-                            <td><?= ViewEscape::escape($floor) ?></td>
+                            <td class="data-table__fit"><?= ViewEscape::escape($floor) ?></td>
                             <td class="data-table__num"><?= ViewEscape::escape($count($point, CalibrationOutcome::AcceptedRight->value)) ?></td>
                             <td class="data-table__num"><?= ViewEscape::escape($count($point, CalibrationOutcome::AcceptedWrong->value)) ?></td>
                             <td class="data-table__num"><?= ViewEscape::escape($count($point, CalibrationOutcome::AcceptedMaybeRight->value)) ?></td>
@@ -168,7 +168,7 @@ $count = static fn(array $counts, string $key): int => Cast::toInt($counts[$key]
 
                 <?php if ($forms !== []): ?>
                     <h3>Names Found by a Retried Form</h3>
-                    <table class="data-table data-table--sm">
+                    <table class="data-table">
                         <thead><tr><th>Form</th><th>Outcomes</th></tr></thead>
                         <tbody>
                         <?php foreach ($forms as $form => $byOutcome): ?>
@@ -182,7 +182,7 @@ $count = static fn(array $counts, string $key): int => Cast::toInt($counts[$key]
                 <?php endif; ?>
 
                 <h3>Each Signal Alone, Titles with a Clear Truth</h3>
-                <table class="data-table data-table--sm">
+                <table class="data-table">
                     <thead><tr><th>Signal</th><?php foreach ($groups as $group): ?><th><?= ViewEscape::escape(ucfirst($group)) ?>: Right, Tied, Wrong, None</th><?php endforeach; ?></tr></thead>
                     <tbody>
                     <?php foreach (['score', ...array_map(static fn(MatchSignal $signal): string => $signal->value, MatchSignal::cases())] as $signal): ?>
@@ -198,7 +198,7 @@ $count = static fn(array $counts, string $key): int => Cast::toInt($counts[$key]
                 </table>
 
                 <h3>Causes</h3>
-                <table class="data-table data-table--sm">
+                <table class="data-table">
                     <thead><tr><th>Outcome</th><th>Cause</th><th class="data-table__num">Titles</th><th>Examples</th></tr></thead>
                     <tbody>
                     <?php foreach ($causes as $causeOutcome => $byCause): ?>
@@ -207,7 +207,7 @@ $count = static fn(array $counts, string $key): int => Cast::toInt($counts[$key]
                                 <td><?= ViewEscape::escape(CalibrationOutcome::tryFrom($causeOutcome)?->label() ?? $causeOutcome) ?></td>
                                 <td><?= ViewEscape::escape(CalibrationCause::tryFrom($cause)?->label() ?? $cause) ?></td>
                                 <td class="data-table__num"><?= ViewEscape::escape(Cast::toInt($titles)) ?></td>
-                                <td><?= ViewEscape::escape(implode(' · ', array_map(Cast::toString(...), Cast::toList(Cast::toStringKeyedArray($examples[$causeOutcome] ?? null)[$cause] ?? null)))) ?></td>
+                                <td><?= ViewEscape::escape(implode(', ', array_map(Cast::toString(...), Cast::toList(Cast::toStringKeyedArray($examples[$causeOutcome] ?? null)[$cause] ?? null)))) ?></td>
                             </tr>
                         <?php endforeach; ?>
                     <?php endforeach; ?>
@@ -227,18 +227,18 @@ $count = static fn(array $counts, string $key): int => Cast::toInt($counts[$key]
                 <?php if ($results === []): ?>
                     <p class="data-table-caption">No titles have this outcome.</p>
                 <?php else: ?>
-                    <table class="data-table data-table--sm">
+                    <table class="data-table">
                         <thead><tr><th>Folder</th><th>Searched</th><th>Truth</th><th>Cause</th><th>Candidates: Id, Title, Year, Score, and Signals</th></tr></thead>
                         <tbody>
                         <?php foreach ($results as $result): ?>
                             <tr>
-                                <td><?= ViewEscape::escape($result->folderName) ?><br><span class="data-table__muted"><?= ViewEscape::escape($result->style->label()) ?>, <?= ViewEscape::escape($result->kind->value) ?></span></td>
-                                <td><?= ViewEscape::escape($result->queryName) ?><?= $result->queryYear === null ? '' : ' (' . ViewEscape::escape($result->queryYear) . ')' ?><?= $result->queryForm !== MatchQueryForm::AsWritten ? ', ' . ViewEscape::escape(strtolower($result->queryForm->label())) : '' ?><?= $result->withoutYear ? ', without year' : '' ?></td>
-                                <td><?= ViewEscape::escape($result->truthState->label()) ?> <?= ViewEscape::escape($result->truthId) ?><br><?= ViewEscape::escape($result->truthTitle) ?><?= $result->truthYear === null ? '' : ' (' . ViewEscape::escape($result->truthYear) . ')' ?><?= $result->sourceAnswer !== '' ? '<br>' . ViewEscape::escape($result->sourceAnswer) . ' named ' . ViewEscape::escape($result->sourceAnswerId) : '' ?></td>
+                                <td><?= ViewEscape::name($result->folderName) ?><br><span class="data-table__muted"><?= ViewEscape::escape($result->style->label()) ?>, <?= ViewEscape::escape($result->kind->value) ?></span></td>
+                                <td><?= ViewEscape::name($result->queryName) ?><?= $result->queryYear === null ? '' : ' (' . ViewEscape::escape($result->queryYear) . ')' ?><?= $result->queryForm !== MatchQueryForm::AsWritten ? ', ' . ViewEscape::escape(strtolower($result->queryForm->label())) : '' ?><?= $result->withoutYear ? ', without year' : '' ?></td>
+                                <td><?= ViewEscape::escape($result->truthState->label()) ?> <?= ViewEscape::escape($result->truthId) ?><br><?= ViewEscape::name($result->truthTitle) ?><?= $result->truthYear === null ? '' : ' (' . ViewEscape::escape($result->truthYear) . ')' ?><?= $result->sourceAnswer !== '' ? '<br>' . ViewEscape::escape($result->sourceAnswer) . ' named ' . ViewEscape::escape($result->sourceAnswerId) : '' ?></td>
                                 <td><?= ViewEscape::escape(CalibrationCause::of($result)->label()) ?></td>
                                 <td>
                                     <?php foreach ($result->candidates as $candidate): ?>
-                                        <div class="data-table__line"><?= $candidate['id'] === $result->truthId ? '✓ ' : '' ?><?= ViewEscape::escape($candidate['id']) ?> · <?= ViewEscape::escape($candidate['title']) ?><?= $candidate['year'] === null ? '' : ' (' . ViewEscape::escape($candidate['year']) . ')' ?> · <?= ViewEscape::escape(sprintf('%.3f', $candidate['score'])) ?>
+                                        <div class="data-table__line"><?= $candidate['id'] === $result->truthId ? '✓ ' : '' ?><?= ViewEscape::escape($candidate['id']) ?>: <?= ViewEscape::name($candidate['title']) ?><?= $candidate['year'] === null ? '' : ' (' . ViewEscape::escape($candidate['year']) . ')' ?>, score <?= ViewEscape::escape(sprintf('%.3f', $candidate['score'])) ?>
                                             <span class="data-table__muted"><?= ViewEscape::escape(implode(', ', array_map(static fn(string $signal, ?float $value): string => $signal . ' ' . ($value === null ? '–' : sprintf('%.2f', $value)), array_keys($candidate['signals']), $candidate['signals']))) ?></span><?php $linked = array_map(static fn(string $scheme, string $id): string => $scheme . ' ' . $id . ($result->namesId($scheme, $id) ? ' named' : ''), array_keys($candidate['ids']), $candidate['ids']); ?>
                                             <?php if ($linked !== []): ?><br><span class="data-table__muted">Links <?= ViewEscape::escape(implode(', ', $linked)) ?></span><?php endif; ?></div>
                                     <?php endforeach; ?>

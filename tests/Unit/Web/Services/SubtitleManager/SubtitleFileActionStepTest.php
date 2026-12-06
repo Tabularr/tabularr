@@ -49,7 +49,7 @@ final class SubtitleFileActionStepTest extends TestCase
             array_column($panel['groups'][0]['lines'], 'result'),
             'The listed .en.srt takes the plain name, so the first track carries its number.',
         );
-        self::assertSame('English · SDH · SRT', $panel['groups'][0]['lines'][1]['about']);
+        self::assertSame('English, SDH, SRT', $panel['groups'][0]['lines'][1]['about']);
         self::assertTrue($panel['groups'][0]['lines'][0]['resultIsFile']);
         $keys = array_column($panel['options']['fields'] ?? [], 'key');
         self::assertContains('track_numbers', $keys);
@@ -79,7 +79,7 @@ final class SubtitleFileActionStepTest extends TestCase
         $kept = $this->panel(SubtitleApplyAction::Embed, $inventory, [$file], SubtitleOrigin::External);
         $replaced = $this->panel(SubtitleApplyAction::Embed, $inventory, [$file], SubtitleOrigin::External, ['keep_existing_subtitles' => false, 'keep_subtitle_files' => true]);
 
-        self::assertSame('English · SRT', $kept['groups'][0]['lines'][0]['result']);
+        self::assertSame('English, SRT', $kept['groups'][0]['lines'][0]['result']);
         self::assertSame('The file moves to the trash.', $kept['groups'][0]['lines'][0]['resultNote']);
         self::assertSame(['text' => 'Keeps its 1 embedded subtitle track.', 'warn' => false], $kept['groups'][0]['notes'][0], 'Keep embedded subtitles is on by default.');
         self::assertSame('The file stays beside the video.', $replaced['groups'][0]['lines'][0]['resultNote']);

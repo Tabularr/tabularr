@@ -2935,7 +2935,7 @@ describe("the Copy submenu heads the client's paths with Client and its system",
 
         expect(submenuRows('Copy')).toEqual([
             'Filename', 'Filename without Extension', 'Folder Path', 'Full Path',
-            '--', '# Client · Windows', 'Folder Path', 'Full Path',
+            '--', '# Client (Windows)', 'Folder Path', 'Full Path',
             '--', '# Table', 'Row as JSON', 'Rows as Text',
         ]);
         expect(clientIcons()).toEqual(['fa-brands fa-windows', 'fa-brands fa-windows']);
@@ -2946,7 +2946,7 @@ describe("the Copy submenu heads the client's paths with Client and its system",
 
         showFolderContextMenu(20, 20, '/library/Show', 'Show');
 
-        expect(submenuRows('Copy')).toEqual(['Folder Name', 'Folder Path', '--', '# Client · macOS', 'Folder Path']);
+        expect(submenuRows('Copy')).toEqual(['Folder Name', 'Folder Path', '--', '# Client (macOS)', 'Folder Path']);
         expect(clientIcons()).toEqual(['fa-brands fa-apple']);
     });
 
@@ -2955,7 +2955,7 @@ describe("the Copy submenu heads the client's paths with Client and its system",
 
         showMixedContextMenu(20, 20, [{type: 'file', id: 7}, {type: 'folder', path: '/library/Show'}], [{id: 7}], [{path: '/library/Show'}]);
 
-        expect(submenuRows('Copy')).toEqual(['Names', 'Full Paths', '--', '# Client · Linux', 'Full Paths', '--', '# Table', 'Rows as Text']);
+        expect(submenuRows('Copy')).toEqual(['Names', 'Full Paths', '--', '# Client (Linux)', 'Full Paths', '--', '# Table', 'Rows as Text']);
         expect(clientIcons()).toEqual(['fa-brands fa-linux']);
     });
 

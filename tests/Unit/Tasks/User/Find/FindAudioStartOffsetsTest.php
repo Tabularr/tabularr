@@ -200,12 +200,12 @@ final class FindAudioStartOffsetsTest extends TestCase
     /** @return iterable<string, array{string, int, int, string, bool, list<array{string, FileReportTagTone, list<string>}>}> */
     public static function reportPaths(): iterable
     {
-        yield 'match' => ['measured', 120_000_000, 100, 'Track 2 starts at 120 ms, at or over the minimum of 100 ms', true, [['Start offsets', FileReportTagTone::Found, ['Track 2 · 120 ms']]]];
-        yield 'multiple matches' => ['multiple', 120_000_000, 100, 'Track 2 starts at 120 ms, at or over the minimum of 100 ms', true, [['Start offsets', FileReportTagTone::Found, ['Track 2 · 120 ms', 'Track 5 · 150 ms']]]];
-        yield 'boundary' => ['measured', 50_000_000, 50, 'Track 2 starts at 50 ms, at or over the minimum of 50 ms', true, [['Start offsets', FileReportTagTone::Found, ['Track 2 · 50 ms']]]];
+        yield 'match' => ['measured', 120_000_000, 100, 'Track 2 starts at 120 ms, at or over the minimum of 100 ms', true, [['Start offsets', FileReportTagTone::Found, ['Track 2 at 120 ms']]]];
+        yield 'multiple matches' => ['multiple', 120_000_000, 100, 'Track 2 starts at 120 ms, at or over the minimum of 100 ms', true, [['Start offsets', FileReportTagTone::Found, ['Track 2 at 120 ms', 'Track 5 at 150 ms']]]];
+        yield 'boundary' => ['measured', 50_000_000, 50, 'Track 2 starts at 50 ms, at or over the minimum of 50 ms', true, [['Start offsets', FileReportTagTone::Found, ['Track 2 at 50 ms']]]];
         yield 'miss' => ['measured', 49_500_000, 50, 'Track 2 starts at 49.5 ms, under the minimum of 50 ms', false, []];
         yield 'zero' => ['measured', 0, 0, 'Every audio track starts at 0 ms', false, []];
-        yield 'nanosecond' => ['measured', 1, 0, 'Track 2 starts at 0.000001 ms instead of 0 ms', true, [['Start offsets', FileReportTagTone::Found, ['Track 2 · 0.000001 ms']]]];
+        yield 'nanosecond' => ['measured', 1, 0, 'Track 2 starts at 0.000001 ms instead of 0 ms', true, [['Start offsets', FileReportTagTone::Found, ['Track 2 at 0.000001 ms']]]];
         yield 'no track' => ['empty', 0, 100, 'No track', false, []];
         yield 'other kind' => ['other', 200_000_000, 100, 'No audio track', false, []];
         yield 'failure' => ['failure', 0, 100, 'Could not read the track timestamps', false, []];

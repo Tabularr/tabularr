@@ -498,7 +498,7 @@
    below says.
 
    A master item is a name over a caption of counts, both of which ellipsize, and the
-   caption of All Libraries, such as "21 paths · 1,234,567 files · 243.75 TB", needs the
+   caption of All Libraries, such as "21 paths  1,234,567 files  243.75 TB", needs the
    300px to stay on one line once the count of files passes a million. The detail beside
    it holds a table whose path column takes what the other columns leave. */
 .settings-master-frame {
@@ -570,6 +570,7 @@
 /* The muted caption fades on the selected wash, so the selected item's caption takes the body
    text, a step below its name, which reads at 4.5 to 1 or better on the wash in both themes. */
 .settings-master-item:is(.is-active, [aria-selected="true"]) .settings-master-item-caption {
+    display: block;
     color: var(--text);
 }
 

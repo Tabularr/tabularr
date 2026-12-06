@@ -115,7 +115,7 @@ require __DIR__ . '/_path-display.php';
                     <button type="button" class="folder-picker__row-open" data-fp-enter
                             aria-label="Open the <?= ViewEscape::escape($childName) ?> library">
                         <i class="<?= Icon::FolderPickerLibrary->classes() ?> folder-picker__row-icon" aria-hidden="true"></i>
-                        <span class="folder-picker__row-name"<?= ValueTitle::attribute($childName) ?>><?= ViewEscape::escape($childName) ?></span>
+                        <span class="folder-picker__row-name"<?= ValueTitle::attribute($childName) ?>><?= ViewEscape::name($childName) ?></span>
                         <?php if ($childPaths === []): ?>
                             <span class="folder-picker__row-meta">Tabularr cannot reach its folders</span>
                         <?php endif; ?>
@@ -141,7 +141,7 @@ require __DIR__ . '/_path-display.php';
                 <button type="button" class="folder-picker__row-open" data-fp-enter
                         aria-label="Open <?= ViewEscape::escape($childName) ?>">
                     <i class="fa-solid fa-folder folder-picker__row-icon" aria-hidden="true"></i>
-                    <span class="folder-picker__row-name"<?= ValueTitle::attribute($childName) ?>><?= ViewEscape::escape($childName) ?></span>
+                    <span class="folder-picker__row-name"<?= ValueTitle::attribute($childName) ?>><?= ViewEscape::name($childName) ?></span>
                     <?php if ($childLibraryName !== ''): ?>
                         <span class="folder-picker__row-meta"<?= ValueTitle::attribute('in the ' . $childLibraryName . ' library') ?>>in the <?= ViewEscape::name($childLibraryName) ?> library</span>
                     <?php endif; ?>

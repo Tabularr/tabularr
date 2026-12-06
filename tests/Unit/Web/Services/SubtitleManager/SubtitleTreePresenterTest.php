@@ -40,7 +40,7 @@ final class SubtitleTreePresenterTest extends TestCase
         self::assertFalse($video->detailsRead);
         self::assertSame('4 subtitles', $video->summary());
         self::assertSame(['.en.srt', 'Harbor.Lights.S01E04.eng.srt', 'English', 'English SDH'], array_map(static fn(SubtitleTreeTrack $track): string => $track->name, $video->tracks));
-        self::assertSame('1 file · 4 subtitles', $tree->summary());
+        self::assertSame('1 file, 4 subtitles', $tree->summary());
     }
 
     public function testATrackCarriesItsLanguageNameFlagsFormatAndEveryRefusal(): void
@@ -61,7 +61,7 @@ final class SubtitleTreePresenterTest extends TestCase
         self::assertTrue($tracks[3]->imageBased);
         self::assertSame(SubtitleActionRules::IMAGE_BASED, $tracks[3]->refusals['clean']);
         self::assertSame(2, $tracks[2]->trackNumber, 'A track is numbered by its stream order, as the task reports name it.');
-        self::assertSame('English · Track 2 · English', $tracks[2]->chipTitle());
+        self::assertSame('English, Track 2, English', $tracks[2]->chipTitle());
     }
 
     public function testAnExternalFileNotNamedAfterItsVideoSaysSoAndHowItMatched(): void

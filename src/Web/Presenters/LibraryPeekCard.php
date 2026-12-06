@@ -32,6 +32,8 @@ final readonly class LibraryPeekCard
      * @param list<string> $genres
      * @param list<array{key: string, label: string, url: string}> $sources
      * @param list<array{label: string, url: string}> $sites
+     * @param list<string> $inLibrary the parts of the In the library line
+     * @param list<string> $tracks the parts of the Tracks line
      */
     public function __construct(
         public int $titleId,
@@ -43,8 +45,8 @@ final readonly class LibraryPeekCard
         public array $ratings,
         public string $overview,
         public ?int $addedAt,
-        public string $inLibrary,
-        public string $tracks,
+        public array $inLibrary,
+        public array $tracks,
         public array $genres,
         public array $sources,
         public array $sites,
@@ -96,8 +98,8 @@ final readonly class LibraryPeekCard
             ratings: array_slice(TitleSources::ratings($sources), 0, self::RATINGS),
             overview: TitleSources::overview($sources, Cast::toString($detail['summary'] ?? '')),
             addedAt: $summary?->addedAt,
-            inLibrary: $summary === null ? '' : self::inLibrary($summary, $kind, $bytes),
-            tracks: $summary === null ? '' : self::tracks($summary),
+            inLibrary: $summary === null ? [] : self::inLibrary($summary, $kind, $bytes),
+            tracks: $summary === null ? [] : self::tracks($summary),
             genres: array_slice(TitleSources::genres($sources, $textLists), 0, self::GENRES),
             sources: array_map(
                 static fn(array $source): array => ['key' => $source['key'], 'label' => $source['label'], 'url' => $source['url']],
@@ -108,8 +110,12 @@ final readonly class LibraryPeekCard
         );
     }
 
-    /** `2 seasons · 38 files · 41.6 GB`, or for a movie `1 file · 61.8 GB · 2h 46m`. */
-    private static function inLibrary(TitleDetailsSummary $summary, ?MediaKind $kind, ByteFormatter $bytes): string
+    /**
+     * `2 seasons`, `38 files`, and `41.6 GB`, or for a movie `1 file`, `61.8 GB`, and `2h 46m`.
+     *
+     * @return list<string>
+     */
+    private static function inLibrary(TitleDetailsSummary $summary, ?MediaKind $kind, ByteFormatter $bytes): array
     {
         $groupTerm = $kind?->groupTerm();
         $parts = [];
@@ -124,17 +130,21 @@ final readonly class LibraryPeekCard
             $parts[] = MediaDetailTitlePanel::duration($summary->runtime);
         }
 
-        return implode(' · ', $parts);
+        return $parts;
     }
 
-    /** The commonest video and audio format, then how many subtitle languages the files carry. */
-    private static function tracks(TitleDetailsSummary $summary): string
+    /**
+     * The commonest video and audio format, then how many subtitle languages the files carry.
+     *
+     * @return list<string>
+     */
+    private static function tracks(TitleDetailsSummary $summary): array
     {
         $video = array_key_first($summary->videoFormats);
         $audio = array_key_first($summary->audioFormats);
         $subtitles = count($summary->subtitleLanguages);
 
-        return implode(' · ', array_filter([
+        return array_values(array_filter([
             $video === null ? '' : (string) $video,
             $audio === null ? '' : (string) $audio,
             $subtitles > 0 ? CountFormatter::withNoun($subtitles, 'subtitle language', 'subtitle languages') : '',

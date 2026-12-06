@@ -1806,7 +1806,7 @@ class TaskRegistry implements TaskLabels
             1,
             TaskDefinition::SCOPE_SYSTEM,
             [
-                ['key' => \App\Tasks\System\ExportAsCsvSystemTask::OPTION_VIEW, 'type' => 'text', 'label' => 'Table View', 'description' => 'The media table view to export, as the table\'s query string. Run Task fills it from the Media page.', 'showInTaskPicker' => false, 'shown_as' => \App\Tasks\System\ExportAsCsvSystemTask::OPTION_VIEW_SUMMARY],
+                ['key' => \App\Tasks\System\ExportAsCsvSystemTask::OPTION_VIEW, 'type' => 'text', 'label' => 'Table View', 'description' => 'The media table view to export, as the table\'s query string. Run Task fills it from the Media Table.', 'showInTaskPicker' => false, 'shown_as' => \App\Tasks\System\ExportAsCsvSystemTask::OPTION_VIEW_SUMMARY],
                 ['key' => \App\Tasks\System\ExportAsCsvSystemTask::OPTION_VIEW_SUMMARY, 'type' => 'text', 'label' => 'Table View in Words', 'description' => 'The view\'s filter, sort, and columns in words, which Run Task fills in and the Task Monitor shows as the Table View. The export reads only the Table View.', 'showInTaskPicker' => false],
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL, 'folded' => true],
             ],

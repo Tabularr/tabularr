@@ -46,7 +46,7 @@ final class StagedFilesPresenterTest extends TestCase
 
         self::assertSame(3, $model['totals']['count']);
         self::assertSame('smaller', $model['totals']['state']);
-        self::assertSame('−496 MB · 87%', $model['totals']['change']);
+        self::assertSame('−496 MB, 87%', $model['totals']['change']);
         self::assertSame([[TaskKeys::of(SplitMultiEpisodeFile::class), 2], [TaskKeys::of(ConvertToMp4::class), 1]], array_map(
             static fn(array $pill): array => [$pill['taskKey'], $pill['count']],
             $model['pills'],
@@ -277,7 +277,7 @@ final class StagedFilesPresenterTest extends TestCase
         self::assertSame(3, $model['totals']['count']);
         self::assertCount(2, $model['pills']);
         self::assertCount(2, $model['runs']);
-        self::assertSame(['task' => TaskKeys::of(ConvertToMp4::class), 'job' => 12, 'search' => 'show', 'runLabel' => TaskKeys::of(SplitMultiEpisodeFile::class) . ' · Task #12'], $model['filter']);
+        self::assertSame(['task' => TaskKeys::of(ConvertToMp4::class), 'job' => 12, 'search' => 'show', 'runLabel' => TaskKeys::of(SplitMultiEpisodeFile::class) . ' (Task #12)'], $model['filter']);
         self::assertSame(1, $model['pagination']['total']);
     }
 
@@ -449,7 +449,7 @@ final class StagedFilesPresenterTest extends TestCase
             new StagedFile('/missing/three', '/tv/last.MKV', StagedFileRole::Part, OutputKind::AddIndependent, 3.0, 4.0),
         ], 1000, '2026-10-01 10:00:00', reviewReason: 'Check the cut.');
         $model = $presenter->present([$row], [], [8 => true], new StagedFilesQuery(search: ' ÉPISODE '));
-        self::assertSame(['count' => 1, 'originals' => '2.93 KB', 'outputs' => '1,000 B', 'change' => '−2 KB · 33%', 'state' => 'smaller'], $model['totals']);
+        self::assertSame(['count' => 1, 'originals' => '2.93 KB', 'outputs' => '1,000 B', 'change' => '−2 KB, 33%', 'state' => 'smaller'], $model['totals']);
         self::assertSame(1, $model['needsLook']);
         self::assertSame(1, $model['runs'][0]['count']);
         self::assertSame('All runs', $model['filter']['runLabel']);
@@ -464,8 +464,8 @@ final class StagedFilesPresenterTest extends TestCase
         self::assertSame([1.0, 2.0, 4.0], array_column($view['outputs'], 'lengthSeconds'));
         self::assertSame([true, true, true], array_column($view['outputs'], 'missing'));
         self::assertSame([
-            ['at' => '0:00', 'share' => 0.0, 'width' => 14.29, 'label' => 'Part 1 · S01E01'],
-            ['at' => '0:01', 'share' => 14.29, 'width' => 28.57, 'label' => 'Part 2 · S01E02'],
+            ['at' => '0:00', 'share' => 0.0, 'width' => 14.29, 'label' => 'Part 1 (S01E01)'],
+            ['at' => '0:01', 'share' => 14.29, 'width' => 28.57, 'label' => 'Part 2 (S01E02)'],
             ['at' => '0:03', 'share' => 42.86, 'width' => 57.14, 'label' => 'Part 3'],
         ], $view['cuts']);
         self::assertSame(1, (new StagedFilesQuery())->page);
