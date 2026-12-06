@@ -14,8 +14,10 @@
  * password go to the sign-in alone, and the password field is emptied once it answers. A
  * sign-in whose approval page is on another site, such as Plex's, opens
  * that page in a window of its own as the button is pressed, and the page the site sends the
- * browser back to tells this dialog through the `connection-sign-in` broadcast channel.
- * Continue asks the same question by hand, and nothing asks on a timer. A dialog that is
+ * browser back to tells this dialog through the `connection-sign-in` broadcast channel. In the
+ * desktop window the page opens in the person's web browser, which cannot tell this window, so
+ * the dialog asks when the window has the focus again. Continue asks the same question by hand,
+ * and nothing asks on a timer. A dialog that is
  * canceled or starts over, a Continue that fails, and a page that is left tell the server to
  * drop the sign-in and the keys it granted.
  *

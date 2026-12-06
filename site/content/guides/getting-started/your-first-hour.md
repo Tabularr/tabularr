@@ -107,7 +107,7 @@ Opening another step from the list on the left, pressing *Back*, or using the br
 The *Connections* step looks for Plex, Sonarr, Radarr, Lidarr, Bazarr, Jellyfin, and Emby on this computer, at the ports they use out of the box. Each one that answers gets a row with its address already filled in.
 
 - For Sonarr, Radarr, and Lidarr, paste its API key. The row tells you where it shows the key and links to that page.
-- For Plex, choose *Sign In with Plex*. Plex's sign-in page opens in a window of its own, and Tabularr keeps the server's key, never your password.
+- For Plex, choose *Sign In with Plex*. Plex's sign-in page opens in a window of its own, or in your web browser in the Tabularr desktop app, and Tabularr keeps the server's key, never your password.
 - For Jellyfin and Emby, enter the username and password of an administrator of the server. Saving the connection creates an API key named Tabularr in the server, and Tabularr keeps that key, never your password. Jellyfin also offers *Use Quick Connect*, which signs in with a code instead of a password.
 - For Plex, Jellyfin, and Emby, the row also has *API Key* under its sign-in, past a line that says OR, because either one connects. It takes a key you copied, and the row says where the server shows or creates one.
 

@@ -187,7 +187,7 @@ $linkAddress = static fn(string $host, int $port): string => $address(
                             <?php if ($choice): ?>
                                 <p class="field-help setup-conn__help" id="<?= ViewEscape::escape($id) ?>-sign-in-help" data-setup-sign-in-field>
                                     <?php if ($connectWith === 'account'): ?>
-                                        <?= ViewEscape::escape($label . ' opens its sign-in page in a window of its own. Tabularr stores the key of the server you pick, and never your password.') ?>
+                                        <?= ViewEscape::escape($label . ' opens its sign-in page. Tabularr stores the key of the server you pick, and never your password.') ?>
                                     <?php else: ?>
                                         <?= ViewEscape::escape('Sign in as an administrator of ' . $label . '. When the connection is saved, Tabularr creates an API key named Tabularr and stores that key, never your password.') ?>
                                     <?php endif; ?>
