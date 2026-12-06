@@ -18,6 +18,30 @@ use PHPUnit\Framework\TestCase;
  */
 final class TmdbEpisodeMapperTest extends TestCase
 {
+    /**
+     * TMDB's community often names a type 2 group Absolute or Absolute Order, so Tabularr's own
+     * Absolute over the aired seasons takes a name no group of that kind reads as, and a group
+     * named as an order listed before it takes a number after its name.
+     */
+    public function testEachOrderOfASeriesIsNamedApartFromEveryOther(): void
+    {
+        $group = static fn(string $id, string $name, int $type): array => ['id' => $id, 'name' => $name, 'type' => $type, 'episode_count' => 3];
+        $orders = TmdbEpisodeMapper::orders(['number_of_episodes' => 3, 'episode_groups' => ['results' => [
+            $group('g1', 'Absolute Order', 2),
+            $group('g2', 'Absolute', 2),
+            $group('g3', 'Seasons', 7),
+            $group('g4', ' seasons ', 7),
+            $group('g5', 'Seasons 2', 7),
+            $group('g6', 'Aired', 1),
+        ]]]);
+
+        self::assertSame(
+            [['aired', 'Aired', ''], ['absolute', 'Absolute from Aired', ''], ['absolute', 'Absolute Order', 'g1'], ['absolute', 'Absolute', 'g2'],
+                ['alternate', 'Seasons', 'g3'], ['alternate', 'seasons 3', 'g4'], ['alternate', 'Seasons 2', 'g5'], ['alternate', 'Aired 2', 'g6']],
+            array_map(static fn(MetadataProviderEpisodeOrder $order): array => [$order->order->value, $order->name, $order->id], $orders),
+        );
+    }
+
     /** The raw `order` starts anywhere and TMDB lists the groups in any order. */
     public function testListsBecomeSeasonsFromOneInTheirOrderWhateverItsValuesAre(): void
     {

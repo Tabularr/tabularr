@@ -878,9 +878,12 @@ alternate whatever its type, so it joins the files by season and number. A group
 leaves the steps after it to answer, with the record below, and so does an NFO file's alternate, which names
 no provider.
 
-TMDB's own seasons are its Aired order, and Absolute numbers its seasons 1 and up in one run.
-Every other TMDB order is a community episode group: type 2 is Absolute, type 3 is DVD, and the
-rest are named alternates. TheTVDB numbers a series in up to seven season types: `official` is
+TMDB's own seasons are its Aired order, and Absolute numbers its seasons 1 and up in one run
+under the name Absolute from Aired, because TMDB's community names many of its groups Absolute or
+Absolute Order. Every other TMDB order is a community episode group: type 2 is Absolute, type 3 is
+DVD, and the rest are named alternates. A group whose name repeats an earlier order's, ignoring
+case, takes the lowest number from 2 after its name that no order of the series has, so every
+place that lists a series' orders names each one apart. TheTVDB numbers a series in up to seven season types: `official` is
 Aired, `dvd` is DVD, and `absolute` is Absolute, its own numbering of each, and `alternate`,
 `regional`, `altdvd`, and `alttwo` are named alternates, named by the type's `alternateName`,
 such as Netflix, which is the name Sonarr stores. A resolved order takes the provider's own numbering of it, else the
