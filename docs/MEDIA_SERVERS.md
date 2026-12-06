@@ -539,7 +539,13 @@ request and no walk.
   starts at the first item of that run, and the run comes back on the next page as a set, in
   any order, followed by the items that sort higher. A page the run fills is asked again from the
   same place with twice as many items, up to 32 times the page size, and a longer run counts as a
-  failed page. The listing moved when the next page does not open with as many items of that
+  failed page. A grown page is also bounded by its bytes: the walk judges the size of the larger
+  page from the bytes and the items of the page before, and a page that would pass
+  `SettingsRegistry::MEDIASERVER_TIED_PAGE_MAX_BYTES`, 8 MB, counts as a failed page too, with a
+  warning on the Events page, and the walk goes on with the next library. A page of 8,000
+  episodes was about 18 MB of JSON and took about five times that once decoded, so a stand-in
+  that gave 17,202 episodes one sort name ended Finish Media Server Reads at its memory limit
+  before the bound. The listing moved when the next page does not open with as many items of that
   sort name as the run held, when the page on which the run ends lacks an item of the run read
   before, or when it lists an item outside the run that the walk read already. Emby kept its order
   for movies, episodes, and tracks with or without an order asked, and Jellyfin kept it for movies

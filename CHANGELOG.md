@@ -994,6 +994,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — Finish Media Server Reads no longer stops on a Jellyfin or Emby library whose
+  items share one sort name.** A walk asks for a larger page while the items at the end of a page
+  share one sort name, and a library of thousands of episodes with one sort name made pages of
+  tens of megabytes that ended the task at its memory limit, again on every run. A larger page now
+  stays under 8 MB as well as under 32 times the page size, and a page that would pass it is
+  counted as failed with a warning on the Events page, and the other libraries are still read.
+
 - **Connections — A match confirmed on Metadata Matches right after Add to Plex reaches Plex.**
   Add to Plex now keeps which libraries hold the Tabularr Metadata Provider in their agent as soon
   as it gives them the agent, so a title confirmed on Metadata Matches in such a library is
