@@ -88,7 +88,8 @@ the `webhooks` section.
 Beside the IDs, `data` carries the names a message shows, read at the flush: a file change's
 `taskName`, `title`, `entries`, and `library`, a title's `library`, and a scan's `libraries`. A task's
 `targetPathsAfterRun` maps each target path to the path of the version the run wrote, read from
-`runtime.job_files`.
+`runtime.job_files` for the target paths alone, so the read grows with the paths the event names
+rather than with every file the run wrote.
 
 `NotificationPayloads` is the port, and `App\Web\Api\V1\Notifications\V1NotificationPayloads`
 implements it with the v1 resource classes, so no resource shape has a second producer. The

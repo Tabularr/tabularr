@@ -281,10 +281,11 @@ user already has everything the process can do.
    task's results show every file the task produced.
 6. Read only still wins, so "Library access: Read only" refuses a writing task in a work
    folder.
-7. Removing a work folder on Settings, Libraries purges its rows through
-   `LibraryDataPurger::purgeByPath()`, the user-confirmed purge
-   [MEDIA_IDENTITY.md](MEDIA_IDENTITY.md) allows. Removing a library only soft-deletes its
-   files, and that is the one difference between the two.
+7. Removing a work folder on Settings, Libraries queues Purge Scanned Data, which purges its
+   rows through `LibraryDataPurger::purgeByPath()`, the user-confirmed purge
+   [MEDIA_IDENTITY.md](MEDIA_IDENTITY.md) allows, and removes the work folder once the purge
+   succeeds. Removing a library only soft-deletes its files, and that is the one difference
+   between the two.
 
 ### The entry
 
