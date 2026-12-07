@@ -1361,7 +1361,7 @@ All notable changes to this project are documented here. The format follows
   picture shows the card's current words, Compare Episodes shows Batman: The Brave and the Bold with
   its three files at another number among the rest, and the preset menu picture shows the Filter
   Preset Builder with nothing behind it.
-- **Metadata — Every TMDB episode order of a series has a name of its own.** Tabularr's own order,
+- **Connections — Every TMDB episode order of a series has a name of its own.** Tabularr's own order,
   which numbers TMDB's aired seasons in one run, is named *Absolute from Aired*, so it is no longer
   listed beside an episode group named Absolute as if they were one order, and when two of a
   series' episode groups have the same name, the second has a number after its name.
