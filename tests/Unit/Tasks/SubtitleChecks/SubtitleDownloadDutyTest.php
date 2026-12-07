@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\SubtitleChecks;
 
-use Tests\Support\AssertsResults;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -18,6 +17,7 @@ use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadRepository;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleReadDeadline;
 use App\Tasks\SubtitleChecks\SubtitleDownloadDuty;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\AssertsResults;
 
 /**
  * The duty reads the subtitle manager's history in the background, in passes of a bounded size:

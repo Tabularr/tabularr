@@ -36,13 +36,15 @@ final readonly class EpisodeOrderReviewRow
      * @param string $tvdbUrl The series' page on TheTVDB, '' when it has none.
      * @param string $tvdbId The series' TheTVDB ID, '' when it has none.
      * @param string $orderSource Where the TMDB order Tabularr numbers the series by came from, in
-     *                            the words the Used in Tabularr tag puts in parentheses after it,
-     *                            such as "from Sonarr" or "your choice", or '' when not known.
+     *                            the words the tooltip of Tabularr's icon in the Used By column puts
+     *                            in parentheses, such as "matches Sonarr", "from Plex", or "your
+     *                            choice", or '' when not known.
      * @param bool $canFetchOrders Whether TMDB holds the series' episodes and its other orders were
      *                             never fetched or one failed, which Fetch Other TMDB Orders asks for.
      * @param NextEpisode|null $nextEpisode The next episode a media server will not match by its number, or null.
      * @param list<string> $nextEpisodeServers The names of the media server types that show the series, which the warning names.
      * @param list<string> $withoutEpisodeNumber The paths of the series' files whose names hold no episode number, which the card lists.
+     * @param list<EpisodeOrderUser> $usedBy The apps that use an order of the series, in the order of their icons.
      */
     public function __construct(
         public int $titleId,
@@ -75,6 +77,7 @@ final readonly class EpisodeOrderReviewRow
         public ?NextEpisode $nextEpisode = null,
         public array $nextEpisodeServers = [],
         public array $withoutEpisodeNumber = [],
+        public array $usedBy = [],
     ) {}
 
     /**
@@ -215,7 +218,7 @@ final readonly class EpisodeOrderReviewRow
     /**
      * The facts under the series' folder: its status and how many seasons and episodes it has on
      * disk. Which order Plex shows it in and which one Tabularr uses are in the season table, in
-     * its In Plex column and its Used in Tabularr tag, so the facts leave them out.
+     * its Used By column, so the facts leave them out.
      *
      * @return list<string>
      */
@@ -272,6 +275,16 @@ final readonly class EpisodeOrderReviewRow
     }
 
     /**
+     * Whether an app is being moved to an order of the series: Tabularr while it fetches the
+     * episodes in the order a person set or took back, or a media server while Tabularr sets its
+     * order, so the Order tab draws itself again when a task ends.
+     */
+    public function waits(): bool
+    {
+        return array_any($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->state === EpisodeOrderUser::WAITING);
+    }
+
+    /**
      * Every season of the series in a column of its own, specials first as season 0, and the
      * episodes each row lists in each season: On Disk, then each TMDB order, then TheTVDB's. Each
      * row carries the keys the comparison picker names it by, `disk`, `tmdb` for TMDB Aired, `best`
@@ -281,19 +294,23 @@ final readonly class EpisodeOrderReviewRow
      * row carries ''.
      *
      * On Disk's `fit` says how many files on disk the orders' counts are out of, `3 files`, or ''
-     * while no TMDB order is counted. Each order row also says how many files it holds at their own
-     * numbers as `fit`, `3 of 3`, whether that is every file as `fits`, and whether Plex offers it as `inPlex`: Offered, Not
+     * while no order is counted. Each order row, TheTVDB's included, also says how many files it
+     * holds at their own numbers as `fit`, `3 of 3`, or '' while its counts are not stored, whether
+     * that is every file as `fits`, and whether Plex offers it as `inPlex`: Offered, Not
      * offered, After a refresh, or '' where no Plex offers orders for the series and for
-     * TheTVDB's orders, whose last day the view says. The order Plex shows the series in now adds
-     * "(Current)" when the series is set to it, or "(Library Default)" when the series follows its
-     * library, as `plexNow` says for TheTVDB's row. `service` and `value` name the order for Use
-     * and Compare Episodes, `inUse` says Tabularr follows it, `used` says the row is the TMDB order
-     * Tabularr numbers the series by, which the table tags Used in Tabularr, and `tvdb` marks
+     * TheTVDB's orders, whose words the view gives from the day Plex stopped offering them.
+     * `usedBy` holds one slot for each app that uses an order of the series, in the order of
+     * {@see $usedBy}, with the app's icon where it uses the row's order and null where it does not,
+     * so the icons line up across the rows, and `elsewhere` lists the apps whose order has no row.
+     * `service` and `value` name the order for Use and Compare Episodes, `inUse` says Tabularr
+     * follows it, `used` says the row is the TMDB order Tabularr numbers the series by, or is to
+     * number it by once its fetch has finished, which the table sets in bold under Tabularr's icon
+     * or its spinner, and `tvdb` marks
      * TheTVDB's own row. `label` is the order's whole name, such as "TMDB Aired", and `provider` and
      * `own` are its two parts, "TMDB" and "Aired", which a card's table shows apart so a long name
      * in a right-to-left script is cut at its own end.
      *
-     * @return array{seasons: list<int>, rows: list<array{label: string, provider: string, own: string, keys: list<string>, best: bool, cells: list<int>, wish: string, fit: string, fits: bool, inPlex: string, plexNow: string, tvdb: bool, inUse: bool, used: bool, service: string, value: string}>}
+     * @return array{seasons: list<int>, rows: list<array{label: string, provider: string, own: string, keys: list<string>, best: bool, cells: list<int>, wish: string, fit: string, fits: bool, inPlex: string, plexNow: string, usedBy: list<EpisodeOrderUser|null>, tvdb: bool, inUse: bool, used: bool, service: string, value: string}>, elsewhere: list<EpisodeOrderUser>}
      */
     public function seasonTable(): array
     {
@@ -303,8 +320,14 @@ final readonly class EpisodeOrderReviewRow
         }
         $seasons = array_values(array_unique($seasons));
         sort($seasons);
-        $rows = [['label' => 'On Disk', 'provider' => '', 'own' => 'On Disk', 'keys' => ['disk'], 'best' => false, 'cells' => self::cells($this->onDisk, $seasons), 'wish' => '', 'fit' => '', 'fits' => false, 'inPlex' => '', 'plexNow' => '', 'tvdb' => false, 'inUse' => false, 'used' => false, 'service' => '', 'value' => '']];
-        foreach ($this->lines as $line) {
+        // An app whose order has no row keeps no slot, because no row could show its icon.
+        $slots = array_values(array_filter($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->line !== null));
+        $usedBy = static fn(?int $index): array => array_map(static fn(EpisodeOrderUser $user): ?EpisodeOrderUser => $index !== null && $user->line === $index ? $user : null, $slots);
+        // The bold row follows Tabularr's icon, so a Set in Tabularr moves it the moment it is
+        // saved, and a fetch that failed leaves no row bold.
+        $tabularr = array_find($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->logo === EpisodeOrderUser::TABULARR);
+        $rows = [['label' => 'On Disk', 'provider' => '', 'own' => 'On Disk', 'keys' => ['disk'], 'best' => false, 'cells' => self::cells($this->onDisk, $seasons), 'wish' => '', 'fit' => '', 'fits' => false, 'inPlex' => '', 'plexNow' => '', 'usedBy' => $usedBy(null), 'tvdb' => false, 'inUse' => false, 'used' => false, 'service' => '', 'value' => '']];
+        foreach ($this->lines as $index => $line) {
             $keys = [];
             if ($line === $this->tvdbLine()) {
                 $keys[] = 'tvdb';
@@ -326,43 +349,40 @@ final readonly class EpisodeOrderReviewRow
                 'best'    => $line->best && !$tvdb,
                 'cells'   => self::cells($line->seasons, $seasons),
                 'wish'    => $this->plexWish($line),
-                'fit'     => $tvdb || $line->score === null ? '' : CountFormatter::format($fitting) . ' of ' . CountFormatter::format($line->total()),
-                'fits'    => !$tvdb && $line->total() > 0 && $fitting === $line->total(),
-                'inPlex'  => $tvdb || $this->serverOrder === '' ? '' : self::offeredWords($line->offered, $line->inPlexNow),
+                'fit'     => $line->score === null ? '' : CountFormatter::format($fitting) . ' of ' . CountFormatter::format($line->total()),
+                'fits'    => $line->total() > 0 && $fitting === $line->total(),
+                'inPlex'  => $tvdb || $this->serverOrder === '' ? '' : self::offeredWords($line->offered),
                 'plexNow' => $this->serverOrder === '' ? '' : $line->inPlexNow,
+                'usedBy'  => $usedBy($index),
                 'tvdb'    => $tvdb,
                 'inUse'   => $line->inUse,
-                'used'    => $line->inUse && !$tvdb,
+                'used'    => $tabularr === null ? $line->inUse && !$tvdb : $tabularr->line === $index && $tabularr->state !== EpisodeOrderUser::FAILED,
                 'service' => $line->service,
                 'value'   => $line->value,
             ];
         }
         // On Disk's cell under Same Number as on Disk says how many files the counts below it are
-        // out of, which every TMDB order counts against the same files on disk.
+        // out of, which every order counts against the same files on disk, so TheTVDB's counts
+        // answer while no TMDB order is counted.
         $counted = array_find($this->lines, fn(EpisodeOrderLine $line): bool => $line->best && $line !== $this->tvdbLine() && $line->score !== null)
-            ?? array_find($this->lines, fn(EpisodeOrderLine $line): bool => $line !== $this->tvdbLine() && $line->score !== null);
+            ?? array_find($this->lines, fn(EpisodeOrderLine $line): bool => $line !== $this->tvdbLine() && $line->score !== null)
+            ?? array_find($this->lines, static fn(EpisodeOrderLine $line): bool => $line->score !== null);
         $rows[0]['fit'] = $counted === null ? '' : CountFormatter::withNoun($counted->total(), 'file', 'files');
 
-        return ['seasons' => $seasons, 'rows' => $rows];
+        return ['seasons' => $seasons, 'rows' => $rows, 'elsewhere' => array_values(array_filter($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->line === null))];
     }
 
     /**
-     * What the In Plex column says of a TMDB order, with "(Current)" on the order the series is
-     * set to in Plex and "(Library Default)" on its library's order when it follows its library.
+     * What the In Plex column says of a TMDB order: whether Plex offers it for the series. Which
+     * order Plex shows the series in is the Plex icon's in the Used By column.
      */
-    private static function offeredWords(string $offered, string $plexNow = ''): string
+    private static function offeredWords(string $offered): string
     {
-        $words = match ($offered) {
+        return match ($offered) {
             EpisodeOrderLine::OFFERED         => 'Offered',
             EpisodeOrderLine::NOT_OFFERED     => 'Not offered',
             EpisodeOrderLine::OFFERED_UNKNOWN => 'After a refresh',
             default                           => '',
-        };
-
-        return $words === '' ? '' : $words . match ($plexNow) {
-            EpisodeOrderLine::PLEX_CURRENT => ' (Current)',
-            EpisodeOrderLine::PLEX_LIBRARY => ' (Library Default)',
-            default                        => '',
         };
     }
 

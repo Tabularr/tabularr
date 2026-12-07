@@ -209,6 +209,9 @@ final class ViewEchoScanner
         'countsHtml'              => \App\Web\Presenters\TaskOptionValues::class,
         // The heading of the column of what Tabularr knows of a title escapes its text and its tooltip.
         'headingHtml'             => \App\Web\Presenters\InTabularrHeading::class,
+        // An app's icon in Used By escapes its logo key and its tooltip, and its classes, the
+        // spinner, and the failure's mark are fixed.
+        'appIconHtml'             => \App\Web\Presenters\EpisodeOrderUser::class,
     ];
 
     /**

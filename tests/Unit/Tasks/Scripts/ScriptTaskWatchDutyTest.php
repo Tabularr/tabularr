@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Scripts;
 
-use Tests\Support\AssertsResults;
 use App\Config\SettingsRegistry;
 use App\Core\Cache\VersionedCache;
 use App\Core\DataFolder\HandFilledFolder;
@@ -15,6 +14,7 @@ use App\Tasks\Scripts\ScriptTaskProbeLauncher;
 use App\Tasks\Scripts\ScriptTaskSwitch;
 use App\Tasks\Scripts\ScriptTaskWatchDuty;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\AssertsResults;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Files\DeniesReads;
 use Tests\Support\Tasks\UsesScriptTaskDatabase;

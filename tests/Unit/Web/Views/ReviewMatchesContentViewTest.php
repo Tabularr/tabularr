@@ -20,6 +20,7 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\EpisodeOrderReviewRow;
+use App\Web\Presenters\EpisodeOrderUser;
 use App\Web\Presenters\EpisodeServerShows;
 use App\Web\Presenters\MatchesNote;
 use App\Web\Presenters\ReviewMatchDetails;
@@ -252,17 +253,17 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
-     * The row of the TMDB order Tabularr uses is in bold and its tag says where the order came from,
-     * and the facts under the folder leave out what the table shows.
+     * The row of the TMDB order Tabularr uses is in bold under Tabularr's icon, whose tooltip says
+     * where the order came from, and the facts under the folder leave out what the table shows.
      */
     public function testTheOrderTabularrUsesIsBoldAndSaysWhereItCameFrom(): void
     {
         $seasons = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), true, EpisodeOrderLine::OFFERED, true);
-        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$seasons], 'Plex: the library\'s default order', '', '', false, true, null, tmdbService: 'themoviedb', managedBy: 'Sonarr', orderSource: 'from Sonarr');
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$seasons], 'Plex: the library\'s default order', '', '', false, true, null, tmdbService: 'themoviedb', managedBy: 'Sonarr', orderSource: 'matches Sonarr', usedBy: [new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr numbers this series by TMDB Seasons (matches Sonarr).', 0)]);
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
 
-        self::assertMatchesRegularExpression('~<tr class="is-used" data-season-row="best"[^>]*>.*?<small data-tooltip="The TMDB order with the most files at the same episode number">Closest</small> <small class="pm-seasons__used">Used in Tabularr \(<bdi>from Sonarr</bdi>\)</small>~s', $html);
+        self::assertMatchesRegularExpression('~<tr class="is-used" data-season-row="best"[^>]*>.*?<small data-tooltip="The TMDB order with the most files at the same episode number">Closest</small> <small class="pm-seasons__tag" data-season-tag></small>\s*</th>\s*<td class="pm-seasons__users"><span class="pm-users"><span class="pm-users__slot" data-tooltip="Tabularr numbers this series by TMDB Seasons \(matches Sonarr\).">~s', $html);
         self::assertSame(1, preg_match('~<p class="pm-row-facts">(.*?)</p>~s', $html, $facts));
         self::assertStringNotContainsString('Plex:', $facts[1] ?? '');
         self::assertStringNotContainsString('manages it', $facts[1] ?? '');
@@ -906,6 +907,30 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertSame(2, substr_count($html, '<span>Set <'));
         self::assertLessThan((int) strpos($html, $long), (int) strpos($html, 'שעת נעילה'), 'The newest order set comes first, as the page lists them.');
         self::assertStringNotContainsString('Export Table as CSV', $html, 'The view has no CSV file, as Set in Plex has none.');
+    }
+
+    /**
+     * OWNER-ORDER-MARKS-LAG-SET: a row of Set by You says while Tabularr fetches the episodes in the
+     * order set, with the spinner that draws the page again when a task ends, and says why the fetch
+     * failed when it did.
+     */
+    public function testSetByYouSaysWhileTheEpisodesAreFetchedAndWhyTheFetchFailed(): void
+    {
+        $chosen = [
+            ['choice' => new PersonOrderChoice(2, 'themoviedb', 'Dark', '/tv/Dark', 2017, EpisodeOrder::Alternate, '62e3', 'Seasons', '2026-12-03 09:00:00', 'aired'), 'provider' => 'TMDB', 'poster' => ''],
+            ['choice' => new PersonOrderChoice(1, 'themoviedb', 'Ozark', '/tv/Ozark', 2017, EpisodeOrder::Dvd, '', '', '2026-12-01 10:00:00', null, 'TMDB did not answer.', '2026-12-01 10:01:00'), 'provider' => 'TMDB', 'poster' => ''],
+            ['choice' => new PersonOrderChoice(3, 'themoviedb', 'Heat', '/tv/Heat', 1995, EpisodeOrder::Aired, '', '', '2026-12-01 09:00:00', 'aired'), 'provider' => 'TMDB', 'poster' => ''],
+        ];
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'chosen' => $chosen, 'wrong' => [], 'groups' => ['chosen' => 3], 'series' => '', 'total' => 3, 'page' => 1, 'pages' => 1, 'error' => ''],
+            'query' => new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Chosen->value, providers: self::PROVIDERS),
+        ]);
+
+        self::assertSame(1, substr_count($html, 'data-order-waiting'), 'Only the order whose episodes are being fetched waits.');
+        self::assertMatchesRegularExpression('~<span data-order-waiting><i class="[^"]*fa-spin spinner" aria-hidden="true"></i> Tabularr fetches the episodes of this series in this order</span>~', $html);
+        self::assertStringContainsString('<span class="inline-status inline-status--sm inline-status--error">', $html);
+        self::assertStringContainsString('<span class="inline-status__text">Tabularr could not fetch the episodes of this series in this order: TMDB did not answer.</span>', $html);
     }
 
     /** With no order set, Set in Tabularr says in a sentence where an order is set that it lists. */

@@ -75,6 +75,22 @@ function runEndedWithFailures(parsed) {
 }
 
 /**
+ * The body event a run's end raises, however it ended, after which a page that waits on a task,
+ * such as a card whose episode order is being fetched or set, draws itself again.
+ */
+const RUN_ENDED_EVENT = "task-run-ended";
+
+/**
+ * Says whether the event is the end of a run, rather than its progress or a file's end inside it.
+ *
+ * @param {*} parsed the decoded task.progress payload
+ * @returns {boolean}
+ */
+function runEnded(parsed) {
+    return TERMINAL_STATUSES.has(String(parsed?.status || "").toLowerCase()) && String(parsed?.media_file_id || "") === "";
+}
+
+/**
  * Says whether this event can have changed the number of active tasks.
  *
  * Progress ticks and transitions between active states keep the same membership. They do
@@ -242,6 +258,9 @@ function initMercureHook() {
                     if (parsed?.task_key && parsed.task_key === taskKey("acceptStaged")) {
                         document.body.dispatchEvent(new CustomEvent("staged-outputs-changed", {bubbles: true}));
                     }
+                }
+                if (runEnded(parsed)) {
+                    document.body.dispatchEvent(new CustomEvent(RUN_ENDED_EVENT, {bubbles: true}));
                 }
                 if (runEndedWithFailures(parsed)) {
                     document.body.dispatchEvent(new CustomEvent("health-may-have-changed", {bubbles: true}));
@@ -522,5 +541,7 @@ export {
     activeTaskCountMayHaveChanged,
     initMercureHook,
     isScanStatusTransition,
+    RUN_ENDED_EVENT,
+    runEnded,
     runEndedWithFailures,
 };

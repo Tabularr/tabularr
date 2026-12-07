@@ -37,7 +37,7 @@ Open it from the right-click menu: *Rename…* on one file, *Rename Selected Fil
 
 1. The run takes the dialog's plan: the files, the mode, and the rules, template, list, or edits. For *Rules*, *Template*, and *Edit*, it works out each name again from the file's current name, so it writes what the preview showed even if the preview was a moment old.
 2. It skips a file that is no longer where the plan found it.
-3. It checks the new name: it must not be empty, must have no slash, and must not start with a dot when the old name did not, because that would hide the file on Linux.
+3. It checks the new name: it must not be empty, must have no slash, and must not start with a dot when the old name did not, because that would hide the file on Linux. On Windows it must have no backslash either, while on Linux and macOS a backslash is part of the name.
 4. A new name equal to the current one leaves the file as it is. A name that differs only in letter case counts as a rename.
 5. With *Rename Sidecars* on, it finds the files beside each video whose names start with the video's name, such as `Movie.en.srt` or `Movie-poster.jpg`, and swaps the old part of their name for the new one. A file the plan renames on its own gets the name the plan gives it.
 6. It shortens a name that is too long for the folder if *Long Name Handling* says so, leaving room for the longest sidecar.

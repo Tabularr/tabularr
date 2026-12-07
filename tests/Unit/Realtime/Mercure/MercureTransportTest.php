@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Realtime\Mercure;
 
-use Tests\Support\AssertsResults;
 use App\Config\SettingsRegistry;
 use App\Core\Http\SystemCertificateStore;
 use App\Core\Logging\LoggerInterface;
@@ -18,6 +17,7 @@ use App\Realtime\Mercure\MercureTopics;
 use App\Realtime\Mercure\MercureTransport;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\AssertsResults;
 use Tests\Support\Http\MercureCurlScript;
 use Tests\Support\Net\FixedPortSocketTable;
 use Tests\Support\Temp\CreatesTemporaryDirectories;

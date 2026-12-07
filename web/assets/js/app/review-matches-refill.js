@@ -20,6 +20,11 @@
  * A run of Set Episode Order in Plex names the series it set with `redraw`, because a series it set
  * may still belong to the view it is on, so a view that shows one of them is drawn again in place
  * and the server says which cards stay.
+ *
+ * A card whose episode order is still being fetched or set in Plex marks the spinner that stands in
+ * an app's icon with `data-order-waiting`, and while one does, the page is drawn again in place when
+ * a task ends, the body event `task-run-ended` that app/mercure raises, so the card shows the
+ * order the app uses once the work has finished, or the failure's mark, and nothing polls.
  */
 
 /** The body event a Hide, a Hide All, or an Unhide that took rows off the page raises. */
@@ -137,6 +142,14 @@ document.addEventListener("htmx:afterRequest", (event) => {
     const card = cardOf(event);
     if (card !== null && event instanceof CustomEvent && event.detail.failed) {
         delete card.dataset[DECIDING];
+    }
+});
+
+// A card that waits for an order to be fetched or set is drawn again once a task ends.
+document.addEventListener("task-run-ended", () => {
+    const htmx = /** @type {{htmx?: HtmxAjax}} */ (/** @type {unknown} */ (window)).htmx;
+    if (htmx && document.querySelector("#review-matches [data-order-waiting]") !== null) {
+        void refillPage(htmx);
     }
 });
 

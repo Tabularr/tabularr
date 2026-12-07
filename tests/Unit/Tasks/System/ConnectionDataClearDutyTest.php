@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\System;
 
-use Tests\Support\AssertsResults;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\System\ConnectionDataClearDuty;
 use App\Tasks\System\ConnectionDataClearLauncher;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\AssertsResults;
 use Tests\Support\Clock\SettableMonotonicClock;
 
 /** The duty starts a clear nobody started, once a minute, and waits after a run that ended. */

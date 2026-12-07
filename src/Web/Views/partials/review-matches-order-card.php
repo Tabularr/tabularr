@@ -133,7 +133,6 @@ $keptWay = !$placed && $doneAt !== 'menu' && $undoVals !== '' && $ways === [] &&
         </div>
     <?php endif; ?>
     <?php
-    $seasonUsedSource = $row->orderSource;
     $seasonTitleId = $row->titleId;
     $seasonOrderMenus = true;
     $seasonDoneAttrs = $seasonDoneIndex === null ? '' : $doneAttrs;

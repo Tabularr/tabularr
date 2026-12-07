@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Config\Model\MediaKind;
+use App\Config\Model\MetadataSource;
 use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\EpisodeOrderSource;
 use App\MetadataProvider\Models\MetadataProviderEpisodeOrder;
@@ -125,7 +127,8 @@ final readonly class EpisodeOrderPanel
                 ? [$provider . ' could not fetch this series\' episodes: ' . rtrim($state->failure, '.') . '.']
                 : [$provider . ' has not fetched this series\' episodes yet.'];
         }
-        $source = EpisodeOrderSource::tryFrom($state->source);
+        // An order fetched in place of one the provider lacks came from no stored source.
+        $source = $state->fellBack ? null : EpisodeOrderSource::tryFrom($state->source);
         // TVDB names its order "Aired Order", which needs no second "order".
         $held = self::heldOrder($state);
         $lines = [sprintf(
@@ -133,7 +136,7 @@ final readonly class EpisodeOrderPanel
             $provider,
             $held,
             preg_match('/\border$/i', $held) === 1 ? '' : ' order',
-            $source === null ? '' : ', ' . $source->label(),
+            $source === null ? '' : ' (' . $source->tag(EpisodeOrderSource::requestNamesTheOrder($state->request, $state->fellBack), MetadataSourceName::of(MetadataSource::SERVARR, MediaKind::Series)) . ')',
         )];
         if ($state->fellBack) {
             $lines[] = sprintf(

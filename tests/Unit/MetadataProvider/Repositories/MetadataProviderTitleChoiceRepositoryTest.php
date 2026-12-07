@@ -129,6 +129,35 @@ final class MetadataProviderTitleChoiceRepositoryTest extends LibraryMutationDat
         self::assertSame(1, $choices->chosenOrdersCount('themoviedb')->getValue(), 'A cleared choice leaves the list.');
     }
 
+    /**
+     * OWNER-ORDER-MARKS-LAG-SET: Set by You says while Tabularr fetches the episodes of an order a
+     * person set, and why the fetch failed when it did after the order was set, from the provider's
+     * row the episodes are stored in.
+     */
+    public function testAnOrderAPersonSetSaysWhileItsEpisodesAreFetchedAndWhyTheFetchFailed(): void
+    {
+        $choices = $this->repository();
+        self::assertTrue($choices->chooseOrder(2, 'themoviedb', new MetadataProviderEpisodeOrder(EpisodeOrder::Alternate, 'Seasons', '62e3'))->isSuccess());
+        $this->exec("UPDATE metadataprovider_title_choices SET episode_order_chosen_at = '2026-12-01 10:00:00'");
+        $state = static fn(): array => array_map(static fn(PersonOrderChoice $choice): array => [$choice->fetchState(), $choice->failure], $choices->chosenOrdersPage('themoviedb', 10, 0)->getValue());
+
+        self::assertSame([[PersonOrderChoice::FETCHING, '']], $state(), 'No episodes are stored for the series yet.');
+
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (7, 'tmdb-1', 'TMDB', 'themoviedb')");
+        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, title, fetched_at, episodes_fetched_at, episode_order, episode_order_request, created_at, updated_at)
+            VALUES (2, 7, 'themoviedb', '70523', 'source_id', 'Dark', 'now', '2026-11-30 10:00:00', 'aired', 'aired', '2026-11-30 10:00:00', '2026-11-30 10:00:00')");
+        self::assertSame([[PersonOrderChoice::FETCHING, '']], $state(), 'The episodes are stored in the order from before.');
+
+        $this->exec("UPDATE metadataprovider_titles SET episode_order = NULL, episode_order_request = NULL, episodes_fetched_at = NULL, episodes_failure = 'TMDB did not answer.', updated_at = '2026-12-01 10:01:00'");
+        self::assertSame([[PersonOrderChoice::FAILED, 'TMDB did not answer.']], $state());
+
+        $this->exec("UPDATE metadataprovider_title_choices SET episode_order_chosen_at = '2026-12-01 10:02:00'");
+        self::assertSame([[PersonOrderChoice::FETCHING, 'TMDB did not answer.']], $state(), 'An order set again after the failure waits for its own fetch.');
+
+        $this->exec("UPDATE metadataprovider_titles SET episode_order = 'alternate', episode_order_request = 'id:62e3', episodes_fetched_at = '2026-12-01 10:03:00', episodes_failure = NULL");
+        self::assertSame([['', '']], $state());
+    }
+
     private function repository(): MetadataProviderTitleChoiceRepository
     {
         return new MetadataProviderTitleChoiceRepository($this->main, $this->logger, $this->factory);

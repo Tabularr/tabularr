@@ -299,8 +299,7 @@
 /* Every cell of the row of the TMDB order Tabularr numbers the series by is in bold, its name and
    its values alike, so a person sees at once which order is in use, while its tags keep the normal
    weight of a tag. The values keep the colors that mark them, such as the accent of an order that
-   holds every file. Its Used in Tabularr tag reads as a fact of the row in the text's strongest
-   color, not as a mark of the comparison picker. */
+   holds every file. Tabularr's icon in the Used By column stands on the same row. */
 .pm-seasons tr.is-used > .pm-seasons__name {
     color: var(--text-emphasis);
 }
@@ -311,10 +310,6 @@
 
 .pm-seasons tr.is-used > .pm-seasons__name small {
     font-weight: 400;
-}
-
-.pm-seasons .pm-seasons__used {
-    color: var(--text-emphasis);
 }
 
 /* The name of an order Plex can set, which opens Set Episode Order in Plex with it chosen. It reads
@@ -385,9 +380,9 @@
 }
 
 /* A card's table names orders with a chevron and their tags, so its name column is wider than the
-   comparison's. The name stays on its line, and tags that do not fit beside it, such as Fits Best,
-   Used in Tabularr with its source, and the picker's tag together, wrap under it rather than end
-   in an ellipsis that hides the picker's tag. */
+   comparison's. The name stays on its line, and tags that do not fit beside it, such as Closest
+   and the picker's tag together, wrap under it rather than end in an ellipsis that hides the
+   picker's tag. */
 .pm-seasons--orders .pm-seasons__name {
     width: 22rem;
     min-width: 22rem;
@@ -415,20 +410,99 @@
     white-space: normal;
 }
 
-/* In Plex wraps to a second line, because "Offered (Library Default)" and "Current until
-   December 3" are longer than the column, and the order Plex shows the series in now reads in
-   the text's strongest color. */
+/* In Plex says only whether Plex offers the order, so it is narrow, and "No longer offered" wraps
+   to a second line rather than widen it. Which order Plex shows the series in is the Plex icon's
+   in Used By. */
 .pm-seasons .pm-seasons__plex {
-    width: 9.5rem;
-    min-width: 9.5rem;
-    max-width: 9.5rem;
+    width: 5.5rem;
+    min-width: 5.5rem;
+    max-width: 5.5rem;
     line-height: 1.25;
     white-space: normal;
 }
 
-.pm-seasons td.pm-seasons__plex.is-now {
-    color: var(--text-emphasis);
-    font-weight: 600;
+/* Used By: a slot for each app that uses an order of the series, in one order on every row, so
+   the icons of apps that agree stand in one row and a slot with no icon keeps its place. Each icon
+   is the app's logo at the size of the caption text's line. */
+.pm-seasons .pm-seasons__users {
+    width: auto;
+    white-space: nowrap;
+}
+
+.pm-users {
+    display: inline-flex;
+    gap: var(--space-3);
+    align-items: center;
+    vertical-align: middle;
+}
+
+.pm-users__slot {
+    display: inline-flex;
+    width: 16px;
+    height: 16px;
+    align-items: center;
+    justify-content: center;
+}
+
+/*
+ * An app's icon: the square that holds the app's logo, named for a screen reader by its tooltip,
+ * with the logo filling it. The logo is the logo component inside the square, so its look stays
+ * the component's.
+ */
+.pm-users__logo {
+    display: inline-flex;
+    flex: none;
+    width: 16px;
+    height: 16px;
+    align-items: center;
+    justify-content: center;
+}
+
+.pm-users__logo > .logo {
+    width: 100%;
+    min-height: 100%;
+    max-height: 100%;
+}
+
+/*
+ * Tabularr is no connection type, so its icon is the brand's mark rather than a file of the logos:
+ * the light mark on the Light theme and the dark mark on the Dark theme, each on no ground of its
+ * own, as the other apps' logos stand. The logo inside the square takes them from it.
+ */
+.pm-users__logo--tabularr {
+    --logo-on-light: url("../../img/brand/tabularr-mark-light.svg");
+    --logo-on-dark: url("../../img/brand/tabularr-mark-dark.svg");
+}
+
+/*
+ * The spinner that stands in an app's icon while the app is being moved to the order, and the
+ * failure's mark when the move failed.
+ */
+.pm-users__logo--waiting,
+.pm-users__logo--failed {
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+.pm-users__logo--failed {
+    color: var(--danger-icon);
+}
+
+/* The apps whose order the table has no row for, one line each under the table with its icon. */
+.pm-users-elsewhere {
+    display: grid;
+    gap: var(--space-2);
+    margin: var(--space-4) 0 0;
+    padding: 0;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    list-style: none;
+}
+
+.pm-users-elsewhere__item {
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
 }
 
 .pm-seasons td.pm-seasons__fit.is-all {

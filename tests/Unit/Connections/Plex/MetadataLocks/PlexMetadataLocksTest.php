@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Connections\Plex\MetadataLocks;
 
-use Tests\Support\AssertsResults;
 use App\Config\SettingsRegistry;
 use App\Connections\Plex\Clients\PlexApiClient;
 use App\Connections\Plex\MetadataLocks\PlexMetadataLocks;
@@ -14,6 +13,7 @@ use App\MediaServer\MetadataLocks\LockField;
 use App\MediaServer\MetadataLocks\LockItem;
 use App\MediaServer\MetadataLocks\LockItemKind;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\AssertsResults;
 use Tests\Support\Logging\SpyLogger;
 
 /** The requests Plex's metadata locks take and give, in the shapes measured on 1.43.3. */

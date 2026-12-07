@@ -291,6 +291,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Internal — Tabularr is analyzed with PHPStan 2.3.** Every finding the new version reports is
+  fixed in the code or its test, and the custom rules and their tests run as before.
+- **Internal — The bulk-read rule reads the bound a list of IDs gives.** `SqlBoundList::in()` and
+  `SqlBoundValues::of()` build a list of bound values that the rule reads as a bound when its column
+  names a few rows, and the rule now reads SQL built in steps and a hole of another kind as text it
+  cannot vouch for, so a read it passed before because of a hole is now bounded or marked.
+- **Performance — A page reads the database's change marks once.** A page load or a list that asks
+  for several kept counts reads the marks that say whether a table changed once and gives them to
+  each kept count, until the request writes, so the Media page runs 66 statements where it ran 87,
+  and the top bar's alerts 22 where they ran 40.
+- **Docs — The website draws the default of an option the page fills in as Filled in by the
+  page.** The options table of Keep as One Title showed Title Pair to Join with the default 0, a
+  value the option refuses, and the restore tasks did the same.
+- **UI — The .plexmatch tasks say every file is at its own episode number.** Write .plexmatch Files
+  and Remove .plexmatch Files said that every file fits an order, and now say "Every file is at its
+  own episode number in" the order Plex uses, and that Plex lists another order "which has every
+  file at its own episode number".
 - **UI — New Subtitles tells a subtitle with no language apart from one with the wrong language.**
   A subtitle whose name gives no language, and whose text reads as French, now shows French, no tag
   beside the green check, where it showed Reads as French, the alert of a subtitle whose name gives
@@ -1472,6 +1489,41 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Run for Real moves the Task Monitor to the real run every time.** Now and then the monitor
+  stayed on the stopped dry run with no message, because the footer that held the button was drawn
+  again while the request ran and the answer was handed to no part of the page.
+- **UI — A canceled run's Task Monitor counts only the files it reached.** A run stopped partway
+  said "20,000 of 20,000 files" at 32%, and now counts the files it never reached apart.
+- **Tasks — A canceled purge's kept line counts its last batch.**
+- **Library — A Linux or macOS folder whose name holds a backslash is scanned as one folder.** A
+  scan passed such a folder or file by with a warning that the library cannot store its name, and
+  the Scope card drew the backslash as a slash. On Linux and macOS a backslash is now part of the
+  name everywhere a path is split, joined, compared, or shown, and on Windows every backslash still
+  separates names.
+- **UI — The detail band's TVDB and IMDb chips cut a long ID.** An ID over ten characters shows its
+  first ten with the whole ID in its tooltip, as the Links pane shows it, so it leaves room for the
+  title.
+- **UI — Episode Matching lists nothing while no TMDB connection works.** The menu counted every
+  group as 0 while each group still listed the series stored in it, and each list is now empty with
+  a note that says TMDB has to be connected, as Compare Providers does.
+- **UI — A New Subtitles address that names a kind of alert opens that kind.** Opening
+  `/new-subtitles?alert=reads_as` while the page remembered a view, such as Shows, opened the whole
+  list in the remembered view. An address now keeps the alert, the status, the show, and the
+  languages it names, and the remembered Show, Origin, and Language fill in only what it leaves out.
+- **UI — A season table marks which app uses which episode order.** A Used By column puts the icon
+  of Tabularr, Sonarr, and each Plex, Jellyfin, and Emby server on the row of the order it uses,
+  and its tooltip says why. It replaces the Used in Tabularr tag, which said "from Sonarr" when
+  Sonarr named only a kind of order: Tabularr's tooltip says "matches Sonarr", and "from Plex" only
+  when Plex named the TMDB order itself, as the Episode Order column and Metadata Choices now do.
+  In Plex says only Offered, Not offered, or No longer offered.
+- **UI — TVDB Aired says how many files it has at their own episode numbers.** Its Same Number as
+  on Disk cell was always empty, and now gives TheTVDB's own count, such as "100 of 100", in teal
+  when that is every file.
+- **UI — Set in Tabularr and Set in Plex move the marks of the order in use at once.** The icons
+  and the bold row followed only after the fetch or the change in Plex, and now move when the
+  choice is saved, with a spinner in place of the Tabularr or Plex icon until the work has
+  finished, a red mark if it failed, and the table drawn again by itself when it ends. Episode: Set
+  by You says the same of each order.
 - **Docs — The website calls each view of Metadata Matches by the name the app gives it.** The
   manual still said Not Found where the app says Title: No Match, the home page named the Media
   Server Episodes step, which is Media Server Matching, Compare Providers named an Open Missing

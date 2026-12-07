@@ -11,6 +11,7 @@ use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\EpisodeOrderReviewRow;
+use App\Web\Presenters\EpisodeOrderUser;
 use App\Web\Presenters\HelpTipCallout;
 use App\Web\Presenters\ViewEscape;
 
@@ -27,23 +28,23 @@ use App\Web\Presenters\ViewEscape;
  * chevron that opens a menu to use the order in Tabularr, set it in Plex, or compare its episodes,
  * and each row that cannot do one says why. A tip over the table says so until a person hides it.
  * Each order's name is isolated, because a TMDB episode group's name is written by anyone on TMDB
- * and may run right to left. Two columns after the names say how many files each order holds at their own numbers and
- * whether Plex offers it, so a person sees why the best one wins, and which order Plex shows the
- * series in now. The row of the TMDB order Tabularr numbers the series by is in bold and tagged
- * Used in Tabularr with `$seasonUsedSource` in parentheses, such as "Used in Tabularr (from
- * Sonarr)", where the source, which can hold a connection's own name, is isolated from the words
- * around it, while its Fits Best tag keeps
- * the normal weight. The card's table draws no marks above it, because its columns and the blue
- * cells say what they would.
+ * and may run right to left. Three columns after the names say which apps use each order, how
+ * many files each order holds at their own numbers, TheTVDB's row included, and whether Plex
+ * offers it, so a person sees why the best one wins. Used By puts the icon of each app on the row
+ * of the order it uses, Tabularr's, Sonarr's, and each media server's, each in a slot of its own
+ * that keeps its place on every row, so icons in one row mean the apps agree, and its tooltip
+ * says why the app uses that order. The apps whose order has no row are named in a line under the
+ * table. The row of the TMDB order Tabularr numbers the series by is in bold, while its Closest
+ * tag keeps the normal weight. The card's table draws no marks above it, because its columns and
+ * the blue cells say what they would.
  *
- * On a series' Order tab, `$seasonInfo` is true: the table shows the same two columns, the Closest
- * mark, and the Used in Tabularr tag as the card's, but each order's name is plain text, with no
+ * On a series' Order tab, `$seasonInfo` is true: the table shows the same three columns and the
+ * Closest mark as the card's, but each order's name is plain text, with no
  * menu, no tip, and no button, because the tab only shows where the series stands and Metadata
  * Matches is where a person chooses an order. No comparison is marked in it, because the tab has
  * no comparison picker.
  *
- * @var array{seasons: list<int>, rows: list<array{label: string, provider?: string, own?: string, keys: list<string>, best: bool, cells: list<int>, wish?: string, fit?: string, fits?: bool, inPlex?: string, plexNow?: string, tvdb?: bool, inUse?: bool, used?: bool, service?: string, value?: string}>} $seasonTable
- * @var string $seasonUsedSource Where the order Tabularr uses came from, such as "from Sonarr" or "your choice", or '' when it is not known.
+ * @var array{seasons: list<int>, rows: list<array{label: string, provider?: string, own?: string, keys: list<string>, best: bool, cells: list<int>, wish?: string, fit?: string, fits?: bool, inPlex?: string, plexNow?: string, usedBy?: list<EpisodeOrderUser|null>, tvdb?: bool, inUse?: bool, used?: bool, service?: string, value?: string}>, elsewhere?: list<EpisodeOrderUser>} $seasonTable
  * @var int $seasonTitleId The series the orders belong to, which a row that names an order opens the dialog for.
  * @var bool $seasonOrderMenus Whether each order's name opens its menu and the two order columns show.
  * @var bool $seasonInfo Whether the two order columns show with no menu or button, on the Order tab.
@@ -51,7 +52,6 @@ use App\Web\Presenters\ViewEscape;
  * @var string $seasonDoneAttrs The attributes that show what Use or its Undo did as a toast beside that row's name, or ''.
  * @var string $seasonUndoVals What the Undo in that row's menu posts, in place of its Set in Tabularr, or '' for none.
  */
-$seasonUsedSource ??= '';
 $seasonTitleId ??= 0;
 $seasonOrderMenus ??= false;
 $seasonInfo ??= false;
@@ -62,6 +62,8 @@ $menus = $seasonOrderMenus && $seasonTitleId > 0 && !$seasonInfo;
 // The columns of the card, which the Order tab shows too.
 $columns = $menus || $seasonInfo;
 $plexColumn = $columns && array_any($seasonTable['rows'], static fn(array $line): bool => ($line['inPlex'] ?? '') !== '');
+$usersColumn = $columns && ($seasonTable['rows'][0]['usedBy'] ?? []) !== [];
+$elsewhere = $columns ? $seasonTable['elsewhere'] ?? [] : [];
 $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dateFormatter : new DateFormatter();
 ?>
 <div class="pm-season-block<?= $seasonInfo ? ' pm-season-block--info' : '' ?>"<?= $seasonInfo ? '' : ' data-season-block data-on-mount="review-matches.seasons-mount"' ?>>
@@ -77,6 +79,7 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
             <tr>
                 <th scope="col" class="pm-seasons__name">Episodes in Each Season</th>
                 <?php if ($columns): ?>
+                    <?php if ($usersColumn): ?><th scope="col" class="pm-seasons__users">Used By</th><?php endif; ?>
                     <?php // "as on Disk" stays together, so the heading breaks after "Same Number" in its narrow column.?>
                     <th scope="col" class="pm-seasons__fit">Same Number as&nbsp;on&nbsp;Disk</th>
                     <?php if ($plexColumn): ?><th scope="col" class="pm-seasons__plex">In Plex</th><?php endif; ?>
@@ -102,13 +105,16 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                         <?php else: ?>
                             <span class="pm-seasons__label"><?= ViewEscape::name($line['label']) ?></span>
                         <?php endif; ?>
-                        <?php if ($line['best']): ?> <small data-tooltip="The TMDB order with the most files at the same episode number">Closest</small><?php endif; ?><?php if ($columns && ($line['used'] ?? false)): ?> <small class="pm-seasons__used">Used in Tabularr<?php if ($seasonUsedSource !== ''): ?> (<?= ViewEscape::name($seasonUsedSource) ?>)<?php endif; ?></small><?php endif; ?> <small class="pm-seasons__tag" data-season-tag></small>
+                        <?php if ($line['best']): ?> <small data-tooltip="The TMDB order with the most files at the same episode number">Closest</small><?php endif; ?> <small class="pm-seasons__tag" data-season-tag></small>
                     </th>
                     <?php if ($columns): ?>
+                        <?php if ($usersColumn): ?>
+                            <td class="pm-seasons__users"><span class="pm-users"><?php foreach ($line['usedBy'] ?? [] as $user): ?><span class="pm-users__slot"<?= $user === null ? '' : ' data-tooltip="' . ViewEscape::escape($user->why) . '"' ?>><?= $user === null ? '' : $user->appIconHtml() ?></span><?php endforeach; ?></span></td>
+                        <?php endif; ?>
                         <td class="pm-seasons__fit<?= ($line['fits'] ?? false) ? ' is-all' : '' ?>"><?= ViewEscape::escape($line['fit'] ?? '') ?></td>
                         <?php if ($plexColumn): ?>
                             <?php $plexTip = $tvdbRow ? EpisodeOrderLine::tvdbInPlexTooltip($seasonDates) : ''; ?>
-                            <td class="pm-seasons__plex<?= ($line['plexNow'] ?? '') !== '' ? ' is-now' : '' ?>"<?= $plexTip === '' ? '' : ' data-tooltip="' . ViewEscape::escape($plexTip) . '"' ?>><?= ViewEscape::escape($tvdbRow ? EpisodeOrderLine::tvdbInPlexText($seasonDates, $line['plexNow'] ?? '') : ($line['inPlex'] ?? '')) ?></td>
+                            <td class="pm-seasons__plex"<?= $plexTip === '' ? '' : ' data-tooltip="' . ViewEscape::escape($plexTip) . '"' ?>><?= ViewEscape::escape($tvdbRow ? EpisodeOrderLine::tvdbInPlexText($seasonDates) : ($line['inPlex'] ?? '')) ?></td>
                         <?php endif; ?>
                     <?php endif; ?>
                     <?php foreach ($line['cells'] as $index => $count): ?>
@@ -119,6 +125,13 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
             </tbody>
         </table>
     </div>
+    <?php if ($elsewhere !== []): ?>
+        <ul class="pm-users-elsewhere">
+            <?php foreach ($elsewhere as $user): ?>
+                <li class="pm-users-elsewhere__item"><?= $user->appIconHtml() ?><span><?= ViewEscape::escape($user->why) ?></span></li>
+            <?php endforeach; ?>
+        </ul>
+    <?php endif; ?>
     <?php // Each order's menu stands after the table rather than in its row, because the table scrolls sideways and would cut it off, and app/review-matches-seasons places it in the window under the name.?>
     <?php foreach ($menus ? $seasonTable['rows'] : [] as $rowIndex => $line): ?>
         <?php if (($line['service'] ?? '') === '') {

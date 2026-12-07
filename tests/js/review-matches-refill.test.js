@@ -8,6 +8,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 
 const {REFILL_EVENT, refillPage, scrollerOf} = await import("app/review-matches-refill");
+const {RUN_ENDED_EVENT} = await import("app/mercure");
 
 /**
  * @param {string} refill The address that draws the page again.
@@ -143,6 +144,19 @@ describe("review-matches-refill", () => {
 
         document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true, detail: {titleIds: [7], redraw: true}}));
         expect(htmx.calls.map((call) => call.url)).toEqual(["/partials/metadata-matches/refresh?view=orders&group=switch"]);
+    });
+
+    it("draws the page again when a task ends while a card waits for an order to be fetched or set, and not otherwise", () => {
+        page("/partials/metadata-matches/refresh?view=orders&group=needs", "/metadata-matches/episodes?view=orders&group=needs");
+        const htmx = fakeHtmx(`<article>Two</article>`);
+        /** @type {{htmx?: unknown}} */ (/** @type {unknown} */ (window)).htmx = htmx;
+
+        document.body.dispatchEvent(new CustomEvent(RUN_ENDED_EVENT, {bubbles: true}));
+        expect(htmx.calls).toHaveLength(0);
+
+        document.getElementById("review-matches").insertAdjacentHTML("beforeend", `<article data-match-title="7"><span data-order-waiting></span></article>`);
+        document.body.dispatchEvent(new CustomEvent(RUN_ENDED_EVENT, {bubbles: true}));
+        expect(htmx.calls.map((call) => call.url)).toEqual(["/partials/metadata-matches/refresh?view=orders&group=needs"]);
     });
 
     it("leaves the card a decision is sent from to its answer, which the decision's own live update can reach first", () => {

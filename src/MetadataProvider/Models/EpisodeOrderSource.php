@@ -23,16 +23,38 @@ enum EpisodeOrderSource: string
     /** Aired, when no step answers. */
     case Default = 'default';
 
-    /** The phrase the detail panel shows after the order's name. */
-    public function label(): string
+    /**
+     * The words that follow the order's name in parentheses, as in "Tabularr numbers this series
+     * by TMDB Aired (matches Sonarr)." A media manager, a media server, or an NFO file that named only a kind of order,
+     * such as Sonarr's series type, says "matches", because the provider's order was chosen to
+     * match that kind, and only a source that named the provider's order itself by its id, as a
+     * media server names a TMDB episode group, says "from".
+     *
+     * @param bool $namedTheOrder Whether the source named the provider's order by its id.
+     * @param string $managedBy The name of the media manager, such as Sonarr, or '' when it is not known.
+     * @param string $servedBy The name of the media server, such as Plex, or '' when it is not known.
+     */
+    public function tag(bool $namedTheOrder = false, string $managedBy = '', string $servedBy = ''): string
     {
+        $word = $namedTheOrder ? 'from ' : 'matches ';
+
         return match ($this) {
-            self::User         => 'chosen for this series',
-            self::MediaManager => 'from the media manager',
-            self::MediaServer  => 'from the media server',
-            self::NfoFile      => 'from the NFO file',
-            self::Library      => 'from the library path',
+            self::User         => 'your choice',
+            self::MediaManager => $word . ($managedBy !== '' ? $managedBy : 'the media manager'),
+            self::MediaServer  => $word . ($servedBy !== '' ? $servedBy : 'the media server'),
+            self::NfoFile      => 'matches the NFO file',
+            self::Library      => "the library's default",
             self::Default      => 'the default',
         };
+    }
+
+    /**
+     * Whether a stored `episode_order_request` names the provider's order by its id, as
+     * {@see ResolvedEpisodeOrder::requestKey()} writes it, and the episodes were fetched in that
+     * order rather than in the one the rest of the chain resolves when the provider lacks it.
+     */
+    public static function requestNamesTheOrder(string $request, bool $fellBack): bool
+    {
+        return !$fellBack && str_starts_with($request, 'id:') && $request !== 'id:';
     }
 }

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Notifications;
 
-use Tests\Support\AssertsResults;
 use App\Config\SettingsRegistry;
 use App\Core\Models\Result;
 use App\Core\Utils\MonotonicClock;
@@ -13,6 +12,7 @@ use App\Notifications\NotificationDeliveryRepository;
 use App\Notifications\NotificationDispatchDuty;
 use App\Notifications\NotificationSenderLauncher;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\AssertsResults;
 use Tests\Support\Logging\SpyLogger;
 
 /**

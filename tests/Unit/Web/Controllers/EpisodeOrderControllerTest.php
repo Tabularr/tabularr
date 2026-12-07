@@ -27,6 +27,7 @@ use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\EpisodeOrderPanel;
 use App\Web\Presenters\EpisodeOrderReviewRow;
+use App\Web\Presenters\EpisodeOrderUser;
 use App\Web\Services\EpisodeOrderChoices;
 use App\Web\Services\EpisodeOrderReview;
 use App\Web\Services\NextEpisodeWarning;
@@ -40,8 +41,8 @@ use Tests\Support\Web\CheckedViewRenderer;
 final class EpisodeOrderControllerTest extends TestCase
 {
     /**
-     * The tab draws the season table of the series' card from the same partial, with the In Plex
-     * column, the Closest mark, and the Used in Tabularr tag, and the warning of what a media server
+     * The tab draws the season table of the series' card from the same partial, with the Used By
+     * and In Plex columns and the Closest mark, and the warning of what a media server
      * shows wrong, and offers no menu, no choice, and no button that changes anything.
      */
     public function testTheTabShowsTheCardsSeasonTableAndChangesNothing(): void
@@ -57,13 +58,18 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringContainsString('<th scope="col" class="pm-seasons__plex">In Plex</th>', $body);
         self::assertMatchesRegularExpression('~<th scope="row" class="pm-seasons__name">\s*<span class="pm-seasons__label"><bdi>On Disk</bdi></span>~', $body);
         self::assertMatchesRegularExpression('~<span class="pm-seasons__label"><bdi>TMDB Seasons &lt;i&gt;</bdi></span>\s*<small[^>]*>Closest</small>~', $body, 'Anyone on TMDB names a group, so its name is escaped and isolated.');
-        self::assertStringContainsString('<small class="pm-seasons__used">Used in Tabularr (<bdi>from Sonarr</bdi>)</small>', $body);
+        // OWNER-ORDER-USED-BY-ICONS: each app's icon stands on the order it uses, in one slot per app, with its reason as its tooltip.
+        self::assertStringContainsString('<th scope="col" class="pm-seasons__users">Used By</th>', $body);
+        self::assertMatchesRegularExpression('~<tr class="is-used" data-season-row="tmdb"[^>]*>.*?<td class="pm-seasons__users"><span class="pm-users"><span class="pm-users__slot" data-tooltip="Tabularr numbers this series by TMDB Aired \(matches Sonarr\)."><span class="pm-users__logo pm-users__logo--tabularr" role="img" aria-label="Tabularr numbers this series by TMDB Aired \(matches Sonarr\)."><span class="logo" aria-hidden="true"></span></span></span><span class="pm-users__slot"></span><span class="pm-users__slot"></span></span></td>~s', $body);
+        self::assertMatchesRegularExpression('~data-season-row="tvdb".*?<span class="pm-users__slot"></span><span class="pm-users__slot" data-tooltip="Sonarr numbers[^"]*"><span class="pm-users__logo" role="img" aria-label="Sonarr numbers[^"]*"><span class="logo" data-logo="sonarr"~s', $body);
+        self::assertStringContainsString('<li class="pm-users-elsewhere__item"><span class="pm-users__logo" role="img" aria-label="Jellyfin shows this series in its Story Arc order, the display order the series sets, which this table has no row for."><span class="logo" data-logo="jellyfin" aria-hidden="true"></span></span><span>Jellyfin shows this series in its Story Arc order, the display order the series sets, which this table has no row for.</span></li>', $body);
+        self::assertStringNotContainsString('Used in Tabularr', $body);
         self::assertStringContainsString('<td class="pm-seasons__fit is-all">2 of 2</td>', $body);
         // OWNER-SAME-NUMBER-AS-ON-DISK: the column says it counts against the files on disk, and On Disk's cell says how many there are.
         self::assertStringContainsString('<th scope="col" class="pm-seasons__fit">Same Number as&nbsp;on&nbsp;Disk</th>', $body);
-        self::assertMatchesRegularExpression('~<bdi>On Disk</bdi></span>.*?</th>\s*<td class="pm-seasons__fit">2 files</td>~s', $body);
+        self::assertMatchesRegularExpression('~<bdi>On Disk</bdi></span>.*?</th>\s*<td class="pm-seasons__users"><span class="pm-users">(<span class="pm-users__slot"></span>){3}</span></td>\s*<td class="pm-seasons__fit">2 files</td>~s', $body, 'On Disk keeps a place for every slot and shows no icon.');
         self::assertStringNotContainsString('At the Same Episode Number', $body);
-        self::assertStringContainsString('Offered (Current)', $body);
+        self::assertStringNotContainsString('(Current)', $body, 'The Plex icon says which order Plex shows, so In Plex says only Offered.');
         self::assertStringContainsString('Plex shows the wrong episode for 2 files.', $body);
         foreach (['<button', 'hx-post', 'hx-get', 'data-action=', 'role="menu"', 'combobox', 'Compare', 'In Use', 'Set in Tabularr', 'Set in Plex', 'Fetch Other TMDB Orders', 'Automatic'] as $control) {
             self::assertStringNotContainsString($control, $body, 'The tab changes nothing: ' . $control);
@@ -102,6 +108,31 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertSame('', $answer->getBody());
         self::assertSame('none', $answer->getHeaders()['HX-Reswap'] ?? null);
         self::assertStringContainsString('review-matches-refill', $answer->getHeaders()['HX-Trigger'] ?? '');
+    }
+
+    /**
+     * OWNER-ORDER-MARKS-LAG-SET: while Tabularr fetches the episodes of the order a person set, the
+     * Order tab shows the spinner in Tabularr's place on that order's row and draws itself again when
+     * a task ends, and a tab that waits for nothing does not.
+     */
+    public function testTheOrderTabDrawsItselfAgainWhenATaskEndsWhileItWaits(): void
+    {
+        $waiting = self::card();
+        $waiting = new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], $waiting->lines, $waiting->serverOrder, '', '', false, true, tmdbService: 'themoviedb', tmdbId: '7', usedBy: [
+            new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr fetches the episodes of this series in TMDB Seasons (your choice), and numbers the series by that order once the fetch has finished.', 0, EpisodeOrderUser::WAITING),
+        ]);
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('rowFor')->willReturnOnConsecutiveCalls(
+            Result::successWithNullableObject($waiting, EpisodeOrderReviewRow::class, ''),
+            Result::successWithNullableObject(self::card(), EpisodeOrderReviewRow::class, ''),
+        );
+        $controller = $this->controller($orders);
+
+        $tab = $controller->tab($this->get())->getBody();
+        self::assertStringContainsString('<div class="eo-block" id="episode-orders-1" hx-get="/partials/title/1/episode-orders" hx-trigger="task-run-ended from:body" hx-swap="outerHTML">', $tab);
+        self::assertMatchesRegularExpression('~<tr class="is-used"[^>]*>.*?<span class="pm-users__slot" data-tooltip="Tabularr fetches the episodes of this series in TMDB Seasons \(your choice\)[^"]*"><span class="pm-users__logo pm-users__logo--waiting" role="img" aria-label="[^"]*" data-order-waiting><i class="[^"]*fa-spin spinner"~s', $tab, 'The spinner stands in Tabularr\'s place on the chosen order\'s row, which is the bold one.');
+
+        self::assertStringContainsString('<div class="eo-block" id="episode-orders-1">', $controller->tab($this->get())->getBody(), 'A tab that waits for nothing draws itself again for nothing.');
     }
 
     /**
@@ -653,7 +684,12 @@ final class EpisodeOrderControllerTest extends TestCase
             (new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons <i>', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true))->withInPlexNow(EpisodeOrderLine::PLEX_CURRENT),
             new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 1, 2 => 1], new EpisodeOrderScore(1, 1, 0, 0, null), true, EpisodeOrderLine::OFFERED, false),
             new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], null, true),
-        ], $serverOrder, '', '', false, true, orderFailures: $failures, tmdbService: 'themoviedb', tmdbId: $tmdbId, tvdbId: $tvdbId, orderSource: 'from Sonarr', canFetchOrders: $canFetchOrders, nextEpisode: $nextEpisode, nextEpisodeServers: ['Plex'], withoutEpisodeNumber: $withoutEpisodeNumber);
+        ], $serverOrder, '', '', false, true, orderFailures: $failures, tmdbService: 'themoviedb', tmdbId: $tmdbId, tvdbId: $tvdbId, orderSource: 'matches Sonarr', canFetchOrders: $canFetchOrders, nextEpisode: $nextEpisode, nextEpisodeServers: ['Plex'], withoutEpisodeNumber: $withoutEpisodeNumber, usedBy: [
+            new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr numbers this series by TMDB Aired (matches Sonarr).', 1),
+            new EpisodeOrderUser('sonarr', 'Sonarr', 'Sonarr numbers the files of this series in TVDB Aired, the episode order the series has in Sonarr.', 2),
+            new EpisodeOrderUser('jellyfin', 'Jellyfin', 'Jellyfin shows this series in its Story Arc order, the display order the series sets, which this table has no row for.', null),
+            new EpisodeOrderUser('plex', 'Plex', 'Plex shows this series in TMDB Seasons <i>, the order the series is set to.', 0),
+        ]);
     }
 
     /** @param array<string, mixed> $vars */

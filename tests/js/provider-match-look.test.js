@@ -233,7 +233,7 @@ describe("the order in use on the episode order card", () => {
         document.head.append(style);
         document.body.innerHTML = `
             <table class="pm-seasons pm-seasons--orders"><tbody>
-                <tr class="${rowClass}"><th scope="row" class="pm-seasons__name"><span class="pm-seasons__label">TMDB Aired</span> <small>Closest</small> <small class="pm-seasons__used">Used in Tabularr (from Sonarr)</small></th>
+                <tr class="${rowClass}"><th scope="row" class="pm-seasons__name"><span class="pm-seasons__label">TMDB Aired</span> <small>Closest</small></th>
                 <td class="pm-seasons__fit">12 of 12</td><td class="pm-seasons__plex">Offered</td><td data-season="1">10</td><td data-season="2">12</td></tr>
             </tbody></table>`;
         const row = document.querySelector("tr");
@@ -255,7 +255,7 @@ describe("the order in use on the episode order card", () => {
         expect(used.cells).toEqual(["600"]);
     });
 
-    it("keeps the row's tags, such as Used in Tabularr, in the normal weight", () => {
+    it("keeps the row's tags, such as Closest, in the normal weight", () => {
         expect(weights("is-used").tags).toEqual(["400"]);
     });
 });

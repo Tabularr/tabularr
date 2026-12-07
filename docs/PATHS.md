@@ -33,8 +33,13 @@ This document is the reference for each.
 ## The stored form
 
 `PathNormalizer::normalize()` is the one canonical form. It turns backslashes into forward
-slashes, drops a trailing slash, and keeps case. It never trims, because a name may begin or end
-with a space, and a trimmed path names a file that does not exist.
+slashes on Windows, and anywhere for a path Windows roots, such as `C:\…` or `\\nas\media`,
+drops a trailing slash, and keeps case. On Linux and macOS it keeps every other backslash,
+because there a backslash is a legal character in a name, so `Back\Slash Show (2021)` stays one
+folder. `segments()`, `baseName()`, and `holdsASeparator()` follow the same host rule, and
+`holdsASeparator()` is what a rename or a new folder asks about a name a person typed. It never
+trims, because a name may begin or end with a space, and a trimmed path names a file that does
+not exist.
 
 - `MediaFileLifecycleRepository::insertMediaFile()` and `replaceProcessedFile()` are the only
   statements that put a path into `media_files.file_path`, and both normalize it. A rename

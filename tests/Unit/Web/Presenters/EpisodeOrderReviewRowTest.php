@@ -10,6 +10,7 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\EpisodeOrderReviewRow;
+use App\Web\Presenters\EpisodeOrderUser;
 use App\Web\Presenters\EpisodeOrderWay;
 use App\Web\Presenters\EpisodeOrderWayAction;
 use App\Web\Presenters\EpisodeOrderWayState;
@@ -210,59 +211,108 @@ final class EpisodeOrderReviewRowTest extends TestCase
     }
 
     /**
-     * In Plex says which order Plex shows the series in now, the order it is set to or its
-     * library's, the TMDB order Tabularr numbers the series by is tagged, and the line under the
-     * name names Plex's order beside Tabularr's.
+     * OWNER-TVDB-SAME-NUMBER-BLANK: TheTVDB's row says how many files it holds at their own numbers
+     * from its own stored counts, as Aikatsu Stars! holds 100 of 100 in TVDB Aired, and marks it as
+     * every file, but it never takes part in Closest, which names a TMDB order. Its cell stays empty
+     * only while its counts are not stored, and On Disk counts its files while no TMDB order is counted.
+     */
+    public function testTheTvdbRowSaysHowManyFilesItHoldsAtTheSameNumber(): void
+    {
+        $lines = [
+            self::line('Year Season', 'alternate:g1', [1 => 100], new EpisodeOrderScore(100, 0, 0, 0, null), best: true),
+            self::line('Aired', 'aired:', [1 => 100], new EpisodeOrderScore(50, 50, 0, 0, null), inUse: true),
+            new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 100], new EpisodeOrderScore(100, 0, 0, 0, null), true),
+        ];
+        $rows = self::row(EpisodeOrderGroup::Switch, [1 => 100], $lines)->seasonTable()['rows'];
+
+        self::assertSame(['100 files', '100 of 100', '50 of 100', '100 of 100'], array_column($rows, 'fit'));
+        self::assertSame([false, true, false, true], array_column($rows, 'fits'));
+        self::assertSame([false, true, false, false], array_column($rows, 'best'), 'Closest names a TMDB order alone.');
+        self::assertSame([['disk'], ['best'], ['tmdb'], ['tvdb']], array_column($rows, 'keys'));
+
+        $lines[2] = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 100], new EpisodeOrderScore(96, 3, 0, 1, null), true);
+        $rows = self::row(EpisodeOrderGroup::Switch, [1 => 100], $lines)->seasonTable()['rows'];
+        self::assertSame(['96 of 100', false], [$rows[3]['fit'], $rows[3]['fits']]);
+
+        $lines[2] = self::tvdb([1 => 100]);
+        self::assertSame(['', false], array_values(array_intersect_key(self::row(EpisodeOrderGroup::Switch, [1 => 100], $lines)->seasonTable()['rows'][3], ['fit' => 0, 'fits' => 0])), 'TheTVDB\'s counts are not stored yet.');
+
+        $only = [new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 100], new EpisodeOrderScore(100, 0, 0, 0, null), true)];
+        self::assertSame(['100 files', '100 of 100'], array_column(self::row(EpisodeOrderGroup::Needs, [1 => 100], $only)->seasonTable()['rows'], 'fit'), 'On Disk counts the files TheTVDB counted while no TMDB order is counted.');
+    }
+
+    /**
+     * OWNER-ORDER-USED-BY-ICONS: In Plex says only whether Plex offers an order, because the Plex
+     * icon in Used By says which order Plex shows the series in, and each app's icon keeps one slot
+     * on every row, so the icons of apps that agree stand in one row. An app whose order has no row
+     * keeps no slot and is listed apart, and the row Tabularr numbers the series by is the used one.
      */
     public function testTheSeasonTableSaysWhichOrderPlexShowsAndWhichTabularrUses(): void
     {
         $lines = [
             self::line('Seasons', 'alternate:5eb730', [1 => 3], new EpisodeOrderScore(3, 0, 0, 0, null), best: true, offered: EpisodeOrderLine::OFFERED)->withInPlexNow(EpisodeOrderLine::PLEX_CURRENT),
-            self::line('Aired', 'aired:', [1 => 3], new EpisodeOrderScore(1, 2, 0, 0, null), inUse: true, offered: EpisodeOrderLine::OFFERED),
+            self::line('Aired', 'aired:', [1 => 3], new EpisodeOrderScore(1, 2, 0, 0, null), inUse: true, offered: EpisodeOrderLine::OFFERED)->withInPlexNow(EpisodeOrderLine::PLEX_LIBRARY),
             self::tvdb([1 => 3]),
         ];
-        $rows = self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines)->seasonTable()['rows'];
+        $tabularr = new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr numbers this series by TMDB Aired (matches Sonarr).', 1);
+        $sonarr = new EpisodeOrderUser('sonarr', 'Sonarr', 'Sonarr numbers the files of this series in TVDB Aired, the episode order the series has in Sonarr.', 2);
+        $plex = new EpisodeOrderUser('plex', 'Plex', 'Plex shows this series in TMDB Seasons, the order the series is set to.', 0);
+        $jellyfin = new EpisodeOrderUser('jellyfin', 'Jellyfin', 'Jellyfin shows this series in its Story Arc order, the display order the series sets, which this table has no row for.', null);
+        $table = self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines, usedBy: [$tabularr, $sonarr, $jellyfin, $plex])->seasonTable();
 
-        self::assertSame(['', 'Offered (Current)', 'Offered', ''], array_column($rows, 'inPlex'));
-        self::assertSame([false, false, true, false], array_column($rows, 'used'), 'TheTVDB\'s row is no order Tabularr can use.');
+        self::assertSame(['', 'Offered', 'Offered', ''], array_column($table['rows'], 'inPlex'), 'Current and Library Default are the Plex icon\'s.');
+        self::assertSame([[null, null, null], [null, null, $plex], [$tabularr, null, null], [null, $sonarr, null]], array_column($table['rows'], 'usedBy'));
+        self::assertSame([$jellyfin], $table['elsewhere']);
+        self::assertSame([false, false, true, false], array_column($table['rows'], 'used'), 'The row in bold is the one under Tabularr\'s icon.');
 
-        $lines[0] = $lines[0]->withInPlexNow('');
-        $lines[1] = $lines[1]->withInPlexNow(EpisodeOrderLine::PLEX_LIBRARY);
-        self::assertSame(['', 'Offered', 'Offered (Library Default)', ''], array_column(self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines)->seasonTable()['rows'], 'inPlex'));
-
-        $lines[1] = $lines[1]->withInPlexNow('');
-        $lines[2] = $lines[2]->withInPlexNow(EpisodeOrderLine::PLEX_CURRENT);
-        self::assertSame(['', '', '', EpisodeOrderLine::PLEX_CURRENT], array_column(self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines)->seasonTable()['rows'], 'plexNow'));
-        $dates = new DateFormatter();
-        self::assertSame('Current ' . $dates->untilDay(EpisodeOrderLine::OFFERED_UNTIL_DAY), EpisodeOrderLine::tvdbInPlexText($dates, EpisodeOrderLine::PLEX_CURRENT, '2026-12-01'));
-        self::assertSame('Library Default ' . $dates->untilDay(EpisodeOrderLine::OFFERED_UNTIL_DAY), EpisodeOrderLine::tvdbInPlexText($dates, EpisodeOrderLine::PLEX_LIBRARY, '2026-12-01'));
-        self::assertSame(EpisodeOrderLine::offeredUntil($dates, '2026-12-01'), EpisodeOrderLine::tvdbInPlexText($dates, '', '2026-12-01'));
+        $all = self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines, usedBy: [new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', '', 2), new EpisodeOrderUser('sonarr', 'Sonarr', '', 2)])->seasonTable();
+        self::assertSame([[false, false], [false, false], [false, false], [true, true]], array_map(static fn(array $slots): array => array_map(static fn(?EpisodeOrderUser $user): bool => $user !== null, $slots), array_column($all['rows'], 'usedBy')), 'Apps that agree stand in one row.');
+        self::assertSame([], self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines)->seasonTable()['rows'][1]['usedBy'], 'A series no app uses an order of has no slots.');
 
         // The facts leave out what the table shows: the order Plex shows, the order Tabularr uses, and who manages the files.
-        $row = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', EpisodeOrderGroup::Switch, [1 => 3], $lines, "Plex: the library's default, The Movie Database (Aired)", '', '', false, true, managedBy: 'Sonarr', orderSource: 'from Sonarr');
+        $row = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', EpisodeOrderGroup::Switch, [1 => 3], $lines, "Plex: the library's default, The Movie Database (Aired)", '', '', false, true, managedBy: 'Sonarr', orderSource: 'matches Sonarr');
         self::assertSame(['Ended', '1 season, 3 episodes'], $row->facts());
-        self::assertSame('from Sonarr', $row->orderSource, 'The tag of the order Tabularr uses says where it came from.');
-        self::assertSame('', self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines)->orderSource, 'An order whose source is not known is tagged alone.');
+        self::assertSame('matches Sonarr', $row->orderSource, 'The tooltip of Tabularr\'s icon says where its order came from.');
     }
 
     /**
-     * Until the day Plex stops offering TheTVDB's orders the In Plex cell says until when, and from
-     * that day on it says that Plex stopped offering the order on that day, because "until December
-     * 3" reads as a day still to come.
+     * OWNER-ORDER-MARKS-LAG-SET: while an app is being moved to an order the row says it waits, so
+     * the Order tab draws itself again when a task ends, and the bold row is the one Tabularr is to
+     * number the series by, or none while its fetch has failed.
+     */
+    public function testARowWaitsWhileAnAppIsBeingMovedToAnOrder(): void
+    {
+        $lines = [
+            self::line('Seasons', 'alternate:5eb730', [1 => 3], new EpisodeOrderScore(3, 0, 0, 0, null), best: true),
+            self::line('Aired', 'aired:', [1 => 3], new EpisodeOrderScore(1, 2, 0, 0, null), inUse: true),
+        ];
+        $waits = static fn(EpisodeOrderUser ...$usedBy): bool => self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines, usedBy: array_values($usedBy))->waits();
+        $bold = static fn(EpisodeOrderUser ...$usedBy): array => array_column(self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines, usedBy: array_values($usedBy))->seasonTable()['rows'], 'used');
+
+        self::assertFalse($waits(new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', '', 1)));
+        self::assertTrue($waits(new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', '', 1), new EpisodeOrderUser('plex', 'Plex', '', 0, EpisodeOrderUser::WAITING)));
+        self::assertTrue($waits(new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', '', null, EpisodeOrderUser::WAITING)), 'A wait on an order the table has no row for waits too.');
+        self::assertFalse($waits(new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', '', 0, EpisodeOrderUser::FAILED)), 'A failure waits for nothing.');
+
+        self::assertSame([false, true, false], $bold(new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', '', 0, EpisodeOrderUser::WAITING)), 'The bold row moves with Tabularr\'s spinner.');
+        self::assertSame([false, false, false], $bold(new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', '', 0, EpisodeOrderUser::FAILED)));
+    }
+
+    /**
+     * TheTVDB's In Plex cell says Offered until the day Plex stops offering TheTVDB's orders and No
+     * longer offered from that day on, as short as a TMDB order's, and its tooltip names the day.
      */
     public function testTheTvdbCellSaysPlexStoppedOfferingItOnceTheDayHasCome(): void
     {
         $dates = new DateFormatter(DateFormatter::FORMAT_ISO, 'UTC');
 
         self::assertSame('Until 2026-12-03', EpisodeOrderLine::offeredUntil($dates, '2026-12-02'));
-        self::assertSame('Current until 2026-12-03', EpisodeOrderLine::tvdbInPlexText($dates, EpisodeOrderLine::PLEX_CURRENT, '2026-12-02'));
         self::assertSame('Plex stopped offering it on 2026-12-03', EpisodeOrderLine::offeredUntil($dates, '2026-12-03'));
-        // The cell leaves the day out, because it would wrap the narrow column to four lines, and its tooltip names it.
-        self::assertSame('Plex stopped offering it', EpisodeOrderLine::tvdbInPlexText($dates, '', '2026-12-05'));
-        self::assertSame('Current, but Plex stopped offering it', EpisodeOrderLine::tvdbInPlexText($dates, EpisodeOrderLine::PLEX_CURRENT, '2026-12-05'));
-        self::assertSame('Library Default, but Plex stopped offering it', EpisodeOrderLine::tvdbInPlexText($dates, EpisodeOrderLine::PLEX_LIBRARY, '2027-01-10'));
+        self::assertSame('Offered', EpisodeOrderLine::tvdbInPlexText($dates, '2026-12-02'));
+        self::assertSame('No longer offered', EpisodeOrderLine::tvdbInPlexText($dates, '2026-12-05'));
+        self::assertSame('No longer offered', EpisodeOrderLine::tvdbInPlexText($dates, '2027-01-10'));
         self::assertSame("Plex stopped offering TVDB's orders on 2026-12-03.", EpisodeOrderLine::tvdbInPlexTooltip($dates, '2026-12-05'));
-        self::assertSame('', EpisodeOrderLine::tvdbInPlexTooltip($dates, '2026-12-02'), 'Before the day the cell says until when, so it needs no tooltip.');
+        self::assertSame("Plex offers TVDB's orders until 2026-12-03.", EpisodeOrderLine::tvdbInPlexTooltip($dates, '2026-12-02'));
         if (class_exists(\IntlDateFormatter::class)) {
             self::assertSame('Plex stopped offering it on Dec 3, 2026', EpisodeOrderLine::offeredUntil(new DateFormatter(DateFormatter::FORMAT_LOCALE, 'UTC', 'en_US'), '2026-12-05'));
         }
@@ -425,8 +475,9 @@ final class EpisodeOrderReviewRowTest extends TestCase
      * @param array<int, int> $onDisk
      * @param list<EpisodeOrderLine> $lines
      * @param list<EpisodeServerShows> $servers
+     * @param list<EpisodeOrderUser> $usedBy
      */
-    private static function row(EpisodeOrderGroup $group, array $onDisk, array $lines, array $servers = [], string $managedBy = '', string $serverOrder = 'Plex: the library\'s default order'): EpisodeOrderReviewRow
+    private static function row(EpisodeOrderGroup $group, array $onDisk, array $lines, array $servers = [], string $managedBy = '', string $serverOrder = 'Plex: the library\'s default order', array $usedBy = []): EpisodeOrderReviewRow
     {
         return new EpisodeOrderReviewRow(
             1,
@@ -447,6 +498,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
             serverReadsHints: true,
             servers: $servers,
             managedBy: $managedBy,
+            usedBy: $usedBy,
         );
     }
 }

@@ -18,11 +18,15 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\Extensions\FileTypeService;
 use App\Library\Identity\MediaItemKind;
+use App\MediaManager\MediaManagerWinningRow;
+use App\MediaServer\Support\MediaServerWinningRow;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderGrouping;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupSnapshot;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupStore;
@@ -312,6 +316,151 @@ class EpisodeOrderReviewRepository
         }
 
         return Result::successWithArray($seasons, 'Seasons read.', LogLevel::Debug);
+    }
+
+    /**
+     * The orders the apps that hold these series number or show them in, which the Used By column
+     * of a season table marks: the episode order and its name that the winning media manager row
+     * stores, and for each media server in use that holds a series, the order its show sets, its
+     * name and kind, the order of its library, the orders the server lists for the show, and the
+     * newest Set Episode Order run that sets it there. A server that holds a series in two libraries
+     * answers once, for its first row. `tabularr` holds when a person last set the series' TMDB order
+     * and when its TMDB rows last changed, which tells a fetch that failed from one that waits. A
+     * series no app holds is left out.
+     *
+     * @param non-empty-list<int> $titleIds
+     * @param string $tmdb The provider type of TMDB.
+     * @param string $setOrderTask The task key of Set Episode Order in Plex.
+     * @return Result<array<int, array{manager?: array{service: string, order: string, name: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, run?: array{status: string, wish: string, error: string}}>, tabularr?: array{chosenAt: string, changedAt: string}}>>
+     */
+    public function appOrders(array $titleIds, string $tmdb, string $setOrderTask): Result
+    {
+        $in = SqlBoundList::in('mt.id', $titleIds, new SqlPlaceholderAllocator());
+        /* sql-identifier: the winning row subquery is a literal built from constants */
+        $managers = $this->runner->fetchAll(
+            'SELECT mt.id AS media_title_id, st.service, st.episode_order, st.episode_order_name
+               FROM media_titles mt
+               JOIN mediamanager_titles st ON st.id = ' . MediaManagerWinningRow::titleWinningIdSubquery('mt.id') . '
+              WHERE ' . $in->sql,
+            $in->bindings,
+            'episode order of the media manager',
+            LogCategory::forClass(self::class),
+        );
+        if ($managers->isFailure()) {
+            return $managers;
+        }
+        $of = SqlBoundList::in('s.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        /* sql-identifier: the in-use predicate is literal SQL over a literal alias */
+        $servers = $this->runner->fetchAll(
+            'SELECT s.media_title_id, s.connection_id, c.name, s.service, s.episode_order, s.remote_episode_order, s.remote_episode_order_name, s.remote_episode_orders_json,
+                    (SELECT l.episode_order FROM mediaserver_libraries l WHERE l.connection_id = s.connection_id AND l.remote_library_id = s.remote_library_id) AS library_order
+               FROM mediaserver_titles s
+               JOIN connections c ON c.id = s.connection_id
+              WHERE ' . $of->sql . ' AND s.matched_another_work = 0' . MediaServerWinningRow::inUsePredicate('s') . '
+              ORDER BY s.media_title_id, s.connection_id, s.id',
+            $of->bindings,
+            'episode orders of the media servers',
+            LogCategory::forClass(self::class),
+        );
+        if ($servers->isFailure()) {
+            return $servers;
+        }
+        $at = SqlBoundList::in('p.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        $tabularr = $this->runner->fetchAll(
+            'SELECT p.media_title_id, MAX(p.updated_at) AS changed_at,
+                    (SELECT c.episode_order_chosen_at FROM metadataprovider_title_choices c WHERE c.media_title_id = p.media_title_id AND c.service = p.service) AS chosen_at
+               FROM metadataprovider_titles p
+              WHERE ' . $at->sql . ' AND p.service = :tmdb
+              GROUP BY p.media_title_id',
+            $at->bindings + [':tmdb' => [$tmdb, SQLITE3_TEXT]],
+            'when the TMDB order of the series was set and fetched',
+            LogCategory::forClass(self::class),
+        );
+        if ($tabularr->isFailure()) {
+            return $tabularr;
+        }
+        $runs = $this->plexOrderRuns($setOrderTask);
+        if ($runs->isFailure()) {
+            return $runs;
+        }
+        $out = [];
+        foreach ($tabularr->getValue() as $row) {
+            $out[RowCast::int($row['media_title_id'] ?? null)]['tabularr'] = [
+                'chosenAt'  => RowCast::string($row['chosen_at'] ?? null),
+                'changedAt' => RowCast::string($row['changed_at'] ?? null),
+            ];
+        }
+        foreach ($managers->getValue() as $row) {
+            $out[RowCast::int($row['media_title_id'] ?? null)]['manager'] = [
+                'service' => RowCast::string($row['service'] ?? null),
+                'order'   => RowCast::string($row['episode_order'] ?? null),
+                'name'    => RowCast::string($row['episode_order_name'] ?? null),
+            ];
+        }
+        $seen = [];
+        foreach ($servers->getValue() as $row) {
+            $titleId = RowCast::int($row['media_title_id'] ?? null);
+            $connectionId = RowCast::int($row['connection_id'] ?? null);
+            if (isset($seen[$titleId][$connectionId])) {
+                continue;
+            }
+            $seen[$titleId][$connectionId] = true;
+            $out[$titleId]['servers'][] = [
+                'connectionId' => $connectionId,
+                'name'         => RowCast::string($row['name'] ?? null),
+                'service'      => RowCast::string($row['service'] ?? null),
+                'own'          => RowCast::string($row['remote_episode_order'] ?? null),
+                'ownName'      => RowCast::string($row['remote_episode_order_name'] ?? null),
+                'kind'         => RowCast::string($row['episode_order'] ?? null),
+                'library'      => RowCast::string($row['library_order'] ?? null),
+                'list'         => RowCast::string($row['remote_episode_orders_json'] ?? null),
+            ] + (isset($runs->getValue()[$titleId][$connectionId]) ? ['run' => $runs->getValue()[$titleId][$connectionId]] : []);
+        }
+
+        return Result::successWithArray($out, 'Orders of the apps read.', LogLevel::Debug);
+    }
+
+    /** The newest runs of Set Episode Order in Plex read, which only a Set this many runs back can be missed by. */
+    private const int ORDER_RUNS_READ = 200;
+
+    /**
+     * The newest run of Set Episode Order in Plex that sets each series on each connection, by
+     * title and connection: its status, the order it asks for, and why it failed. A preview changes
+     * nothing, so a dry run is left out. The newest runs are read, because a run older than they
+     * are no longer stands for what is being set.
+     *
+     * @return Result<array<int, array<int, array{status: string, wish: string, error: string}>>>
+     */
+    private function plexOrderRuns(string $taskKey): Result
+    {
+        $runs = $this->runner->fetchAll(
+            'SELECT status, options_json, error_message FROM jobs WHERE task_key = :task_key ORDER BY id DESC LIMIT :limit',
+            [':task_key' => [$taskKey, SQLITE3_TEXT], ':limit' => [self::ORDER_RUNS_READ, SQLITE3_INTEGER]],
+            'the newest runs of Set Episode Order in Plex',
+            LogCategory::forClass(self::class),
+        );
+        if ($runs->isFailure()) {
+            return $runs;
+        }
+        $out = [];
+        foreach ($runs->getValue() as $row) {
+            $options = Json::decodeArrayOrEmpty(RowCast::string($row['options_json'] ?? null));
+            if (($options['dry_run'] ?? false) !== false) {
+                continue;
+            }
+            foreach (Cast::toUniquePositiveIntList($options['connection_ids'] ?? null) as $connectionId) {
+                foreach (Cast::toStringList($options['series'] ?? null) as $pair) {
+                    [$titleId, $wish] = [...explode('=', $pair, 2), ''];
+                    $out[(int) $titleId][$connectionId] ??= [
+                        'status' => RowCast::string($row['status'] ?? null),
+                        'wish'   => $wish,
+                        'error'  => RowCast::string($row['error_message'] ?? null),
+                    ];
+                }
+            }
+        }
+
+        return Result::successWithArray($out, 'Runs of Set Episode Order in Plex read.', LogLevel::Debug);
     }
 
     /**

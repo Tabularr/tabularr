@@ -239,6 +239,10 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=#logs-file-inventory', 'innerHTML'],
             ['hx-target=#logs-file-inventory', 'innerHTML'],
         ],
+        'partials/media-detail/episode-orders.php' => [
+            // While an app is being moved to an order, the Order tab draws itself again when a task ends.
+            ['id=(php)', 'outerHTML'],
+        ],
         'partials/media-detail/metadata-locks.php' => [
             // Unlock draws the lines again.
             ['hx-target=closest .media-detail__locks', 'outerHTML'],

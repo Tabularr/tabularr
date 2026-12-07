@@ -332,12 +332,10 @@ final readonly class MetadataChoiceFields
         if ($order === null) {
             return '';
         }
+        // The words the tooltip of Tabularr's icon on Episode Matching gives where the order came from.
         $default = OptionName::html($order->name !== '' ? $order->name : $order->order->label()) . match ($order->source) {
-            EpisodeOrderSource::MediaManager => ', from ' . ViewEscape::escape(MetadataSourceName::of(MetadataSource::SERVARR, $title->kind)),
-            EpisodeOrderSource::MediaServer  => ', from the media server',
-            EpisodeOrderSource::NfoFile      => ', from the NFO file',
-            EpisodeOrderSource::Library      => ', from the library path',
-            default                          => '',
+            EpisodeOrderSource::User, EpisodeOrderSource::Default => '',
+            default => ' (' . ViewEscape::escape($order->source->tag($order->providerOrderId !== '', MetadataSourceName::of(MetadataSource::SERVARR, $title->kind))) . ')',
         };
         $value = $patch->sets(MetadataChoicePart::EpisodeOrder) ? $patch->episodeOrder ?? '' : EpisodeOrderState::valueOf($this->shownOrder($state, $choices, $title->path));
 

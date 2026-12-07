@@ -307,7 +307,7 @@ class MetadataProviderEpisodeRepository
         /* sql-identifier: rowIdSql() is literal SQL over a literal column and a bound placeholder */
         $row = $this->runner->fetchOne(
             'SELECT mt.kind, mt.title_path, p.connection_id, p.episode_order, p.episode_order_name, p.episode_order_source,
-                    p.episode_order_fell_back, p.episode_orders_json, p.episodes_fetched_at, p.episodes_failure,
+                    p.episode_order_request, p.episode_order_fell_back, p.episode_orders_json, p.episodes_fetched_at, p.episodes_failure,
                     p.episodes_at_number, p.episodes_at_another, p.episodes_without_match, p.episodes_to_review
                FROM media_titles mt
                LEFT JOIN metadataprovider_titles p ON p.id = ' . MetadataProviderWinningRow::rowIdSql('mt.id', ':service') . '
@@ -341,6 +341,7 @@ class MetadataProviderEpisodeRepository
             $counted ? RowCast::int($found['episodes_at_another'] ?? null) : 0,
             $counted ? RowCast::int($found['episodes_without_match'] ?? null) : 0,
             RowCast::int($found['episodes_to_review'] ?? null),
+            RowCast::string($found['episode_order_request'] ?? null),
         ), MetadataProviderEpisodeState::class, 'Episode panel state read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 

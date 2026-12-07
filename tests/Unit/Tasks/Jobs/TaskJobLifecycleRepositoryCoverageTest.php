@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Jobs;
 
-use Tests\Support\AssertsResults;
 use App\Config\SettingsRegistry;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Models\Result;
@@ -19,6 +18,7 @@ use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskQueueRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\AssertsResults;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Tasks\CreatesMigratedJobDatabase;
 
