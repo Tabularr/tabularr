@@ -198,14 +198,14 @@ readonly class NewSubtitleRows implements NewSubtitleReads
      *
      * The kinds of alert of each row it read are kept, which the Alerts filter finds the row by
      * and which tell Read New Subtitles that the row is read. A row that waits for an extraction is
-     * kept only when `$keepWaiting` is true, so Read New Subtitles reads it once the extraction
-     * ends, also when no page is open then.
+     * not kept, so Read New Subtitles reads it once the extraction ends, also when no page is open
+     * then.
      *
      * @param list<NewSubtitleListing> $listings
      * @param array<int, string> $ignoredAt
      * @return list<NewSubtitlePageRow>
      */
-    public function readMissing(array $listings, array $ignoredAt = [], bool $keepWaiting = false): array
+    public function readMissing(array $listings, array $ignoredAt = []): array
     {
         $context = $this->context($listings);
         $paths = [];
@@ -263,7 +263,7 @@ readonly class NewSubtitleRows implements NewSubtitleReads
             }
         }
         $rows = $this->rows($listings, $ignoredAt, $trackReads, $compared);
-        $this->keepAlertKinds($rows, $context, $keepWaiting);
+        $this->keepAlertKinds($rows, $context);
 
         return $rows;
     }
@@ -275,10 +275,10 @@ readonly class NewSubtitleRows implements NewSubtitleReads
      * @param list<NewSubtitleListing> $listings
      * @return list<int>
      */
-    public function readRows(array $listings, bool $keepWaiting): array
+    public function readRows(array $listings): array
     {
         $waiting = [];
-        foreach ($this->readMissing($listings, [], $keepWaiting) as $row) {
+        foreach ($this->readMissing($listings) as $row) {
             if ($row->factsWaitVideo !== null) {
                 $waiting[] = $row->listing->id;
             }
@@ -289,18 +289,17 @@ readonly class NewSubtitleRows implements NewSubtitleReads
 
     /**
      * Keeps the kinds of alert of each row, with the subtitle hash and the time it was listed
-     * that the row was read with, leaving out a row that waits for an extraction unless
-     * `$keepWaiting` is true.
+     * that the row was read with, leaving out a row that waits for an extraction.
      *
      * @param list<NewSubtitlePageRow> $rows
      * @param Context $context
      */
-    private function keepAlertKinds(array $rows, array $context, bool $keepWaiting): void
+    private function keepAlertKinds(array $rows, array $context): void
     {
         $kept = [];
         foreach ($rows as $row) {
             $hash = $context['rows'][$row->listing->id]['hash'] ?? '';
-            if ($hash === '' || ($row->factsWaitVideo !== null && !$keepWaiting)) {
+            if ($hash === '' || $row->factsWaitVideo !== null) {
                 continue;
             }
             $kept[] = new NewSubtitleAlertRow($row->listing->id, $hash, $row->listing->listedAt, $row->alerts->kinds);

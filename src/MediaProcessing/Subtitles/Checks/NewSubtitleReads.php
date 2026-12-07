@@ -19,11 +19,11 @@ interface NewSubtitleReads
     /**
      * Reads these rows and keeps the kinds of alert of each, and answers the ids of the rows that
      * wait for the tracks of a video to be extracted, whose extraction the read started. Such a
-     * row is kept as Not Read only when `$keepWaiting` is true, which is the last read a run
-     * gives it, so a run that comes back to it reads it once its video is extracted.
+     * row is not kept, so it stays owed a read, and a later read takes it once its video is
+     * extracted.
      *
      * @param list<NewSubtitleListing> $listings
      * @return list<int>
      */
-    public function readRows(array $listings, bool $keepWaiting): array;
+    public function readRows(array $listings): array;
 }

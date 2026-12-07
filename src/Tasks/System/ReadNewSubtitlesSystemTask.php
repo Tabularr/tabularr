@@ -41,9 +41,10 @@ use Override;
  * It reads no subtitle while a library scan runs or waits, as Read Detailed MediaInfo does not:
  * a scan that starts ends the run between two batches, and the next run goes on after the scan.
  * A track whose cues need its video's tracks extracted starts that extraction, as the page does,
- * and the run waits for those extractions at its end for at most
- * {@see SettingsRegistry::NEW_SUBTITLES_READ_EXTRACTION_WAIT_SECONDS}, so it reads those tracks
- * too, and a track whose video is still being extracted then stays Not Read until the page reads it.
+ * and the run waits for those extractions at its end, reading each track as its extraction ends,
+ * for as long as one ends at least every {@see SettingsRegistry::NEW_SUBTITLES_READ_EXTRACTION_WAIT_SECONDS},
+ * because a library's first rows can wait on hundreds of videos. A track whose extraction has not
+ * ended then is not kept, so it stays owed a read, and the next run reads it.
  */
 final readonly class ReadNewSubtitlesSystemTask implements ExecutableTask
 {
@@ -115,7 +116,7 @@ final readonly class ReadNewSubtitlesSystemTask implements ExecutableTask
                     break;
                 }
                 $before = min($ids);
-                $pending = $this->readBatch($ids, false);
+                $pending = $this->readBatch($ids);
                 foreach ($pending as $id) {
                     if (count($waiting) < self::WAITING_ROWS) {
                         $waiting[] = $id;
@@ -147,22 +148,22 @@ final readonly class ReadNewSubtitlesSystemTask implements ExecutableTask
      * @param list<int> $ids
      * @return list<int>
      */
-    private function readBatch(array $ids, bool $keepWaiting): array
+    private function readBatch(array $ids): array
     {
         $listings = $this->checks->listingsByIds($ids)->log($this->resultHandler, __METHOD__);
         if ($listings->isFailure()) {
             return [];
         }
-        $pending = $this->reads->readRows($listings->getValue(), $keepWaiting);
-        $this->notifier->subtitlesRead($keepWaiting ? $ids : array_values(array_diff($ids, $pending)));
+        $pending = $this->reads->readRows($listings->getValue());
+        $this->notifier->subtitlesRead(array_values(array_diff($ids, $pending)));
 
         return $pending;
     }
 
     /**
      * Waits for the extractions the reads started and reads their rows as each ends, until none
-     * waits or the wait's time is up, when the rows still waiting are kept as Not Read. A scan or
-     * a cancel ends the wait, and the rows still waiting stay for the next run.
+     * waits, or until no extraction ended for a whole wait, when the rows still waiting stay for
+     * the next run. A scan or a cancel ends the wait too.
      *
      * @param list<int> $waiting
      * @return string why the wait ended early, or empty
@@ -171,18 +172,21 @@ final readonly class ReadNewSubtitlesSystemTask implements ExecutableTask
     {
         $reporter->emit('running', 90, sprintf('Waiting for the tracks of %s to be extracted.', CountFormatter::withNoun(count($waiting), 'subtitle', 'subtitles')), null, 'info');
         $until = $this->clock->now() + SettingsRegistry::NEW_SUBTITLES_READ_EXTRACTION_WAIT_SECONDS;
-        while ($waiting !== []) {
+        while ($waiting !== [] && $this->clock->now() < $until) {
             ($this->pause)(SettingsRegistry::NEW_SUBTITLES_READ_EXTRACTION_LOOK_SECONDS);
             $stopped = $this->stopReason($reporter);
             if ($stopped !== '') {
                 return $stopped;
             }
-            $last = $this->clock->now() >= $until;
             $still = [];
             foreach (array_chunk($waiting, max(1, $this->batch)) as $ids) {
-                $still = [...$still, ...$this->readBatch($ids, $last)];
+                $still = [...$still, ...$this->readBatch($ids)];
             }
-            $waiting = $last ? [] : $still;
+            if (count($still) < count($waiting)) {
+                // An extraction ended, so more are under way, and the wait starts again.
+                $until = $this->clock->now() + SettingsRegistry::NEW_SUBTITLES_READ_EXTRACTION_WAIT_SECONDS;
+            }
+            $waiting = $still;
         }
 
         return '';

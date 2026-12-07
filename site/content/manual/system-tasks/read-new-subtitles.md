@@ -28,7 +28,7 @@ Before the task reaches a subtitle, the page reads it itself when it shows its r
 
 1. It reads the subtitles that wait for a check first, the newest first, and then the checked and the ignored ones, ten at a time.
 2. After each ten, every open *New Subtitles* page draws those rows again with their alerts.
-3. A subtitle track inside a video whose lines Tabularr must read from the video starts that reading, as the page does. At its end, the task waits up to 5 minutes for those readings, and reads each track as its reading ends. A track whose reading takes longer is under *Not Read* in the *Alerts* filter until the page reads it.
+3. A subtitle whose alerts need the subtitle tracks inside its video, for the track's own lines or to compare its timing with another subtitle of the video, starts the reading of that video, as the page does. Reading a video's tracks means reading the whole video once. At its end, the task waits for those readings and works out each subtitle's alerts as its reading ends, for as long as a reading ends at least every 5 minutes. A subtitle whose reading takes longer is under *Not Read* in the *Alerts* filter until the next run reads it.
 4. Before each ten, it checks whether a library scan runs or waits to run. If one does, it stops and says how far it got, so the scan has the drives to itself, and it starts again after the scan with the subtitles that are left.
 
 It runs beside every other task. It does not count toward {setting:tasks.max_parallel_workers}, so it never makes a task you start wait, and it never waits for one.

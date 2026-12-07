@@ -714,10 +714,15 @@ the database by keyset when its turn comes, `NewSubtitleAlertRepository::owedIds
 `ReadNewSubtitlesMemoryTest` holds. The batch goes through `NewSubtitleReads`, a port of the
 domain that `NewSubtitleRows` implements, so the task and the page's own request read a row the
 same way, and `NewSubtitleRows::readMissing()` keeps the kinds of every row it read, the page's
-request included. A track whose video is being extracted is not kept, so it stays Not Read. The
-task waits for those extractions at its end, looking every 5 seconds for at most
-`NEW_SUBTITLES_READ_EXTRACTION_WAIT_SECONDS`, 300, and on its last look it keeps the tracks that
-still wait as Not Read, so the duty does not start run after run for them. Before each batch the
+request included. A row whose video's tracks are being extracted, for its own cues or for the
+comparison with another subtitle of the video, is not kept, so it stays owed. The task waits for
+those extractions at its end and reads each row as its extraction ends, looking every 5 seconds,
+for as long as one ends at least every `NEW_SUBTITLES_READ_EXTRACTION_WAIT_SECONDS`, 300, because
+the first rows of a library can wait on hundreds of videos, which took about four seconds each to
+extract over NFS on a lab guest. A row still waiting then stays owed, and the duty's wait between
+runs keeps it from starting run after run for it. It tracks at most 1,000 waiting rows, and the
+next run reads the rest. The extractions themselves run in the extraction workers the read
+started, which a library scan does not stop. Before each batch the
 task ends if a library scan runs or waits, as Read Detailed MediaInfo does, and the duty starts it
 again after the scan. It runs beside every task, as `TaskRegistry::keysBesideEveryTask()` names it.
 

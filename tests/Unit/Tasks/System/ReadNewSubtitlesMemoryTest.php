@@ -41,7 +41,10 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * Mirrors: src/Tasks/System/ReadNewSubtitlesSystemTask.php
  *
  * A run of Read New Subtitles takes no more memory for more rows, because it reads the rows a
- * batch at a time from the database and holds one batch. List Existing Subtitles can list a
+ * batch at a time from the database and holds one batch. The doubles the run calls once a batch
+ * are plain classes, because a PHPUnit stub with a configured method keeps every call, about 400
+ * bytes each, which would grow with the rows. The first run loads what every run reuses, so it is
+ * not compared. List Existing Subtitles can list a
  * whole library's subtitles at once, 300,000 rows on a large library, and a run that held every
  * row's id would grow with them. The reads themselves are a stand-in that keeps each row's kinds,
  * so the run walks every row as it does on a server.
@@ -62,7 +65,9 @@ final class ReadNewSubtitlesMemoryTest extends TestCase
     public function testARunTakesNoMoreMemoryForMoreRows(): void
     {
         $growth = [];
-        foreach (['small' => 200, 'large' => 30_000] as $name => $rows) {
+        // The first run loads the classes and the statements, which every later run reuses, so it
+        // warms up and is not compared.
+        foreach (['warm-up' => 50, 'small' => 2_000, 'large' => 30_000] as $name => $rows) {
             $db = $this->migratedDatabase($name);
             $this->seedRows($db, $rows);
             $task = $this->task($db);
@@ -107,28 +112,16 @@ final class ReadNewSubtitlesMemoryTest extends TestCase
         $mainDatabase = self::createStub(MainDatabase::class);
         $mainDatabase->method('getDb')->willReturn($db);
         $logger = self::createStub(LoggerInterface::class);
-        $checks = self::createStub(SubtitleChecks::class);
-        $checks->method('settings')->willReturn(new NewSubtitleSettings(true, ['EN'], true, false));
-        $checks->method('listingsByIds')->willReturnCallback(static fn(array $ids): Result => Result::successWithArray(array_map(
-            static function (mixed $id): NewSubtitleListing {
-                $id = RowCast::int($id);
-
-                return new NewSubtitleListing($id, $id, null, 'E' . $id . '.en.srt', '/media/Example/E' . $id . '.en.srt', NewSubtitleSource::Scan, NewSubtitleReason::New, '', null, 1, 'Example', null, 'series', 1, $id, language: 'EN');
-            },
-            $ids,
-        )));
         $facts = self::createStub(SubtitleContentFactsService::class);
         $facts->method('rulesKey')->willReturn(self::RULES);
-        $scans = self::createStub(ActiveLibraryScans::class);
-        $scans->method('any')->willReturn(Result::successWithBool(false));
 
         return new ReadNewSubtitlesSystemTask(
             new NewSubtitleAlertRepository($mainDatabase, $logger, new SqliteRunnerFactory()),
-            $checks,
+            new ListsEachRow(),
             new KeepsEachRowRead($db),
             $facts,
             self::createStub(NewSubtitlesNotifier::class),
-            $scans,
+            new NoScanRuns(),
             new SystemMonotonicClock(),
             self::createStub(RunOptions::class),
             new ResultHandler($logger),
@@ -137,10 +130,7 @@ final class ReadNewSubtitlesMemoryTest extends TestCase
 
     private function reporter(): TaskProgressReporter
     {
-        $reporter = self::createStub(TaskProgressReporter::class);
-        $reporter->method('isCancelRequested')->willReturn(false);
-
-        return $reporter;
+        return new ReportsNothing();
     }
 
     private function migratedDatabase(string $name): SqliteConnection
@@ -164,6 +154,56 @@ final class ReadNewSubtitlesMemoryTest extends TestCase
     }
 }
 
+/** Lists the rows a run asks for as subtitle files of one show, keeping no call. */
+final class ListsEachRow extends SubtitleChecks
+{
+    public function __construct() {}
+
+    #[\Override]
+    public function settings(): NewSubtitleSettings
+    {
+        return new NewSubtitleSettings(true, ['EN'], true, false);
+    }
+
+    #[\Override]
+    public function listingsByIds(array $ids): Result
+    {
+        return Result::successWithArray(array_map(
+            static fn(int $id): NewSubtitleListing => new NewSubtitleListing($id, $id, null, 'E' . $id . '.en.srt', '/media/Example/E' . $id . '.en.srt', NewSubtitleSource::Scan, NewSubtitleReason::New, '', null, 1, 'Example', null, 'series', 1, $id, language: 'EN'),
+            $ids,
+        ));
+    }
+}
+
+/** Takes the run's progress and keeps none of it, and no cancel is asked. */
+final class ReportsNothing extends TaskProgressReporter
+{
+    /** @noinspection PhpMissingParentConstructorInspection — nothing below the reporting is used. */
+    public function __construct() {}
+
+    /** @param array<string, mixed> $extra */
+    #[\Override]
+    public function emit(string $status, int $percent, string $message, ?string $currentFile = null, string $logLevel = 'info', array $extra = []): void {}
+
+    #[\Override]
+    public function isCancelRequested(): bool
+    {
+        return false;
+    }
+}
+
+/** Answers that no library scan runs, keeping no call. */
+final class NoScanRuns extends ActiveLibraryScans
+{
+    public function __construct() {}
+
+    #[\Override]
+    public function any(): Result
+    {
+        return Result::successWithBool(false);
+    }
+}
+
 /**
  * Keeps each row it is handed as read with no kinds, as the page's reads keep the kinds of the
  * rows they read, in one statement per batch, so the run's memory is its own.
@@ -172,7 +212,7 @@ final readonly class KeepsEachRowRead implements NewSubtitleReads
 {
     public function __construct(private SqliteConnection $db) {}
 
-    public function readRows(array $listings, bool $keepWaiting): array
+    public function readRows(array $listings): array
     {
         $ids = implode(',', array_map(static fn(NewSubtitleListing $listing): int => $listing->id, $listings));
         $this->db->exec('INSERT OR REPLACE INTO runtime.cache_new_subtitle_alerts (new_subtitle_id, subtitle_hash, listed_at, rules_key, alert_kinds)
