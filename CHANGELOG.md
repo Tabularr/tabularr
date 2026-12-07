@@ -1424,6 +1424,14 @@ All notable changes to this project are documented here. The format follows
   order, and pressing it reads the order from Plex first and acts on what Plex shows. The footer
   says when Tabularr last read the series' order from Plex, and a sync or Set in Plex keeps that
   time. Updating adds the column that holds it.
+- **Performance — Purging a library's scanned data starts at once, however large the
+  library.** Before *Purge Scanned Data* removed anything, it listed the files and titles to
+  remove by reading every file Tabularr keeps, which took about 20 seconds on a library of a
+  million files whichever library it purged. It now reads only the files and titles under the
+  library's own folders, which takes under a quarter of a second for 535,000 files. The purge of
+  TV Shows took 62.7 and 75.2 seconds against the 72.2 and 72.7 seconds the purge inside the
+  page took before it ran in the background, and Music 64.5 seconds twice against 62.1 and 65.6,
+  while the purge's memory stayed near 100 MB.
 - **UI — The detail band's Metadata line gives way at narrow widths, and Links keeps its columns
   apart.** The "Metadata from Sonarr, Plex, TheTVDB, and TMDB" line beside the tabs wrapped
   upward toward the IDs from 960 pixels to 1,450 pixels wide, and below 960 pixels it took a line
