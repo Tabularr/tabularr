@@ -27,7 +27,7 @@ A purge is a restart from scratch for what it purges. Every file record goes, wi
 
 1. It waits while a scan or a read of a connection runs, and none of them starts while it runs, so a scan never adds a file to a library while its purge removes them.
 2. It finds the files and the titles it purges, and keeps their numbers in a list of its own.
-3. It deletes the files 2,000 at a time, each batch in one step, and then the titles 200 at a time, each title with its episodes or tracks in one step. The dialog that started it and {page:Tasks} show how many it has removed.
+3. It deletes the files 10,000 at a time, each batch in one step, and then the titles 1,000 at a time, each title with its episodes or tracks in one step. The dialog that started it and {page:Tasks} show how many it has removed.
 4. It removes the people who are credited on no title anymore.
 5. When you asked to remove the library, the path, or the work folder with its data, it removes it from the settings once the whole purge succeeded.
 
@@ -78,5 +78,5 @@ A purge frees space inside the database file without making the file smaller. [O
 A purge of a music library with 317,000 files, closed with *Close* while it ran and finished on {page:Tasks}.
 
 ```text title="Closing line"
-Purged the scanned data of Music: 317,117 files and 21,604 titles.
+Purged the scanned data of Music: 317,117 files and 22,852 titles.
 ```

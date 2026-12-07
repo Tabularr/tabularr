@@ -2494,16 +2494,25 @@ final class SettingsRegistry
     /**
      * How many files one transaction of a purge deletes, with every row that hangs off them.
      *
-     * The purge of a library's 317,117 files took 115 seconds, so a batch holds the write lock
-     * for under a second and holds about 2,000 ids in memory, whatever the size of the library.
+     * Each commit writes the pages its batch changed and passes the WAL's checkpoint threshold,
+     * so a commit costs about as much as the deletes before it when batches are small. On a copy
+     * of a library of 317,117 files, batches of 2,000 took 132 seconds for the files, and
+     * batches of 10,000 took 65 seconds, holding the write lock about 2 seconds each, far under
+     * the 30 seconds {@see self::SQLITE_BUSY_TIMEOUT_MS} lets another writer wait. A batch keeps
+     * about 10,000 ids in memory, whatever the size of the library.
      */
-    public const int PURGE_FILE_BATCH = 2_000;
+    public const int PURGE_FILE_BATCH = 10_000;
 
     /**
      * How many titles one transaction of a purge deletes, with their items, entries, volumes and
      * every row that hangs off them, so a purge that stops between two leaves each title whole.
+     *
+     * The same copy's 22,852 titles took 72 seconds in batches of 200 and 47 seconds in batches
+     * of 1,000, each holding the write lock about 2 seconds.
      */
-    public const int PURGE_TITLE_BATCH = 200;
+    public const int PURGE_TITLE_BATCH = 1_000;
+
+
     /** How many trash copies with no recorded volume one Clean Up Tabularr Data pass asks about. */
     public const int TRASH_VOLUME_RECORD_BATCH = 5000;
     /** How many events one read of the trash copy adoption holds in memory. */

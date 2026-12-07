@@ -57,6 +57,15 @@ final class LibraryDataPurgerMemoryTest extends TestCase
 
     private const string NOW = '2026-12-06 00:00:00';
 
+    /**
+     * Batches smaller than both libraries, so each purge holds one full batch at its peak and
+     * any difference between the two is memory that grows with the number of files.
+     */
+    private const int FILE_BATCH = 500;
+
+    /** The title batch, smaller than both libraries for the same reason. */
+    private const int TITLE_BATCH = 50;
+
     private string $tempDir;
 
     protected function setUp(): void
@@ -170,6 +179,8 @@ final class LibraryDataPurgerMemoryTest extends TestCase
             $resultHandler,
             $logger,
             new PurgeWorkTables($mainDatabase, $runners, $logger),
+            fileBatch: self::FILE_BATCH,
+            titleBatch: self::TITLE_BATCH,
         );
     }
 
