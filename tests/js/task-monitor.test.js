@@ -1210,7 +1210,7 @@ describe('a Run for Real', () => {
 
         handleRunForRealResponse({detail: {successful: false, xhr: {responseText: JSON.stringify({ok: false, error: {message: 'Rename Files cannot run: Library Access is read only.'}})}}});
 
-        expect(error).toHaveBeenCalledWith('Rename Files cannot run: Library Access is read only.');
+        expect(error).toHaveBeenCalledWith('Rename Files cannot run: Library Access is read only.', {placement: 'stack'});
         expect(window.htmx.ajax).not.toHaveBeenCalled();
     });
 });
