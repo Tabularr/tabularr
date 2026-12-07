@@ -12,7 +12,6 @@ use App\MetadataProvider\NextEpisode\NextEpisode;
 /** One series on Metadata Matches' Episode Matching area. */
 final readonly class EpisodeOrderReviewRow
 {
-
     /** The value of TMDB's aired order, which the comparison picker names TMDB Aired. */
     public const string TMDB_AIRED = 'aired:';
 

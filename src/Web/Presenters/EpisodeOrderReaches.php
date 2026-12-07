@@ -202,7 +202,7 @@ final class EpisodeOrderReaches
         }
         $type = $server->typeLabel !== '' ? $server->typeLabel : $server->name;
         $why = $server->readsFrom !== '' && $server->readsFrom !== $line->provider
-            ? $type . ' reads the episodes of this series from ' . $server->readsFrom . ', so its display orders are ' . $server->readsFrom . '\'s. To show it in a ' . $line->provider . ' order, put ' . ($line->provider === 'TVDB' ? 'TheTVDB' : 'TheMovieDb') . ' first among the episode metadata downloaders of its library in ' . $type . ', and refresh the series.'
+            ? $type . ' reads the episodes of this series from ' . $server->readsFrom . ', so its display orders are ' . $server->readsFrom . '\'s. To show it in a ' . $line->provider . ' order, put ' . $line->provider . ' first among the episode metadata downloaders of its library in ' . $type . ', and refresh the series.'
             : 'Tabularr cannot set the order ' . $type . ' shows. Open the series in ' . $type . ', choose Edit metadata in its menu, and choose this order under Display order.';
 
         return self::withFact(new EpisodeOrderReach(EpisodeOrderReach::SERVER, $server->name, EpisodeOrderReach::NOT_POSSIBLE, $why, logo: $server->logo), $shows);

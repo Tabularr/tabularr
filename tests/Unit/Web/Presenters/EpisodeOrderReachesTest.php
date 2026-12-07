@@ -171,7 +171,7 @@ final class EpisodeOrderReachesTest extends TestCase
 
         $tmdb = self::named($row->reaches(1, new DateFormatter()), 'Jellyfin');
         self::assertSame(EpisodeOrderReach::NOT_POSSIBLE, $tmdb->state);
-        self::assertSame('Jellyfin reads the episodes of this series from TVDB, so its display orders are TVDB\'s. To show it in a TMDB order, put TheMovieDb first among the episode metadata downloaders of its library in Jellyfin, and refresh the series.', $tmdb->why);
+        self::assertSame('Jellyfin reads the episodes of this series from TVDB, so its display orders are TVDB\'s. To show it in a TMDB order, put TMDB first among the episode metadata downloaders of its library in Jellyfin, and refresh the series.', $tmdb->why);
         self::assertSame(EpisodeOrderReach::DONE, self::named($row->reaches(2, new DateFormatter(), self::AFTER_TVDB_STOP), 'Jellyfin')->state);
     }
 

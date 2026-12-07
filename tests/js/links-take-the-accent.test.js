@@ -82,7 +82,7 @@ describe('links', () => {
             // The Clear button of a saved secret, a danger action rather than a link.
             'settings-connections.css .connection-secret-clear',
             // Links drawn in a warning or an information color, whose hover cannot be a color.
-            'provider-match.css .pm-shows__wrong:hover',
+            'provider-match.css .pm-reach__wrong:hover',
             'settings-title-tags-page.css a.ttag-sync-app-when--review:hover',
             // A provider's credit and a source's name in the detail band, which keep the text color
             // over artwork, where the accent disappears, so the underline alone marks the link.

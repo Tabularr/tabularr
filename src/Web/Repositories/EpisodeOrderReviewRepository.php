@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Repositories;
 
 use App\Config\Model\MediaKind;
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\Changes\SharedCounts;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlBoundList;
@@ -357,8 +358,8 @@ class EpisodeOrderReviewRepository
             'SELECT s.media_title_id, s.connection_id, c.name, s.service, s.episode_order, s.remote_episode_order, s.remote_episode_order_name, s.remote_episode_orders_json,
                     (SELECT l.episode_order FROM mediaserver_libraries l WHERE l.connection_id = s.connection_id AND l.remote_library_id = s.remote_library_id) AS library_order,
                     (SELECT l.reads_nfo FROM mediaserver_libraries l WHERE l.connection_id = s.connection_id AND l.remote_library_id = s.remote_library_id) AS reads_nfo,
-                    CASE WHEN EXISTS (SELECT 1 FROM media_entries me JOIN mediaserver_entries e ON e.media_entry_id = me.id AND e.connection_id = s.connection_id WHERE me.media_title_id = s.media_title_id AND e.tmdb_id IS NOT NULL) THEN \'TMDB\'
-                         WHEN EXISTS (SELECT 1 FROM media_entries me JOIN mediaserver_entries e ON e.media_entry_id = me.id AND e.connection_id = s.connection_id WHERE me.media_title_id = s.media_title_id AND e.tvdb_id IS NOT NULL) THEN \'TVDB\'
+                    CASE WHEN EXISTS (SELECT 1 FROM media_entries me JOIN mediaserver_entries e ON e.media_entry_id = me.id AND e.connection_id = s.connection_id AND ' . ConnectionInUseSql::predicate('e.connection_id') . ' WHERE me.media_title_id = s.media_title_id AND e.tmdb_id IS NOT NULL) THEN \'TMDB\'
+                         WHEN EXISTS (SELECT 1 FROM media_entries me JOIN mediaserver_entries e ON e.media_entry_id = me.id AND e.connection_id = s.connection_id AND ' . ConnectionInUseSql::predicate('e.connection_id') . ' WHERE me.media_title_id = s.media_title_id AND e.tvdb_id IS NOT NULL) THEN \'TVDB\'
                          ELSE \'\' END AS reads_from
                FROM mediaserver_titles s
                JOIN connections c ON c.id = s.connection_id
