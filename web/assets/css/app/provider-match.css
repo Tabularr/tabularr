@@ -585,11 +585,14 @@
     border-style: dashed;
 }
 
-/* The way's name and its chip, which stand inside it as a line of parts. */
+/* The way's name and its chip, which stand inside it as a line of parts. Each part is a flex item,
+   which never shrinks below its longest word unless that word may break, so an order name with no
+   spaces breaks where it meets the card's edge instead of running under the way's buttons. */
 .pm-way__name {
     margin: 0;
     color: var(--text-emphasis);
     font-weight: 600;
+    overflow-wrap: anywhere;
 }
 
 /* The order a way sets, or Set in Tabularr names, in the accent's text color after what it does. */
