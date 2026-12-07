@@ -50,11 +50,12 @@ let reading = 0;
 
 /**
  * What the next dialog opened shows first: the filter of one series' episodes once they are read,
- * the sentence that says why it opened, and the Compare Episodes it goes back to.
+ * the sentence that says why it opened, and the Compare Episodes it goes back to with the modal
+ * anchor that one is drawn in.
  *
- * @type {{filter: string, note: string, back: string}}
+ * @type {{filter: string, note: string, back: string, into: string}}
  */
-let opening = {filter: "", note: "", back: ""};
+let opening = {filter: "", note: "", back: "", into: ""};
 
 /** The parts Plex is being asked about. @type {WeakMap<HTMLElement, Promise<void>>} */
 const asked = new WeakMap();
@@ -289,22 +290,24 @@ async function listedNow(titles) {
 /**
  * Opens a dialog for series or for a Metadata Matches group.
  *
- * Compare Episodes opens it on one order with `filter` "change", a `note` that says why, and the
- * address of the Compare Episodes that Back goes back to.
+ * Compare Episodes opens it on one order with `filter` "change", a `note` that says why, the
+ * address of the Compare Episodes that Back goes back to, and `into`, the modal anchor Compare
+ * Episodes is drawn in, so a Compare Episodes stacked over the Task Monitor leaves it open.
  *
- * @param {{mode?: string, titles?: Array<number|string>, group?: string, wish?: string, connection?: string, checked?: string[], filter?: string, note?: string, back?: string}} options
+ * @param {{mode?: string, titles?: Array<number|string>, group?: string, wish?: string, connection?: string, checked?: string[], filter?: string, note?: string, back?: string, into?: string}} options
  * @returns {Promise<void>} settled once the dialog is drawn or could not be opened
  */
-export function openEpisodeOrder({mode = "set", titles = [], group = "", wish = "", connection = "", checked = [], filter = "", note = "", back = ""}) {
+export function openEpisodeOrder({mode = "set", titles = [], group = "", wish = "", connection = "", checked = [], filter = "", note = "", back = "", into = ""}) {
     if (!window.htmx) {
         return Promise.resolve();
     }
     reading++;
     openedFor = wish;
-    opening = {filter, note, back};
+    const target = into === "" ? MOUNT : into;
+    opening = {filter, note, back, into: target};
     const values = {mode, titles: titles.join(","), group, wish, connection};
     return Promise.resolve(/** @type {any} */ (window.htmx).ajax("POST", "/partials/set-episode-order", {
-        target: MOUNT,
+        target,
         swap: "innerHTML",
         values: checked.length > 0 ? {...values, checked: checked.join(",")} : values,
     })).catch(() => toast.error("The episode orders could not be opened."));
@@ -818,14 +821,15 @@ function showFirst(root, part) {
  * @param {HTMLElement} root
  */
 export function takeOpening(root) {
-    const {filter, note, back} = opening;
-    opening = {filter: "", note: "", back: ""};
+    const {filter, note, back, into} = opening;
+    opening = {filter: "", note: "", back: "", into: ""};
     if (filter !== "") {
         root.dataset.setOrderShowFirst = filter;
     }
     const button = root.querySelector("[data-set-order-to-compare]");
     if (back !== "" && button instanceof HTMLElement) {
         button.dataset.setOrderBackTo = back;
+        button.dataset.setOrderBackInto = into;
         button.hidden = false;
     }
     const why = root.querySelector("[data-set-order-why]");
@@ -843,7 +847,8 @@ function backToCompare(button) {
         return;
     }
     reading++;
-    void Promise.resolve(/** @type {any} */ (window.htmx).ajax("GET", url, {target: MOUNT, swap: "innerHTML"}))
+    const target = button.dataset.setOrderBackInto || MOUNT;
+    void Promise.resolve(/** @type {any} */ (window.htmx).ajax("GET", url, {target, swap: "innerHTML"}))
         .catch(() => toast.error("Compare Episodes could not be opened again."));
 }
 

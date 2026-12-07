@@ -19,14 +19,18 @@ vi.mock("app/set-episode-order", () => ({
 
 const {setInPlex} = await import("app/episode-compare");
 
-/** @returns {HTMLButtonElement} the footer's Set in Plex */
-function footer() {
-    document.body.innerHTML = `
+/**
+ * The footer's Set in Plex, in a Compare Episodes opened in the modal anchor named.
+ *
+ * @param {string} anchor @returns {HTMLButtonElement}
+ */
+function footer(anchor = "task-log-modal-anchor") {
+    document.body.innerHTML = `<div id="${anchor}"><div class="modal-backdrop" id="episode-compare-modal">
         <div class="modal-footer" id="episode-compare-footer">
             <div class="inline-status" id="episode-compare-footer-status" data-compare-footer-status></div>
             <button type="button" class="btn btn--primary" data-action="episode-compare.set-in-plex" data-compare-title="7" data-compare-wish="order:tmdbAiring"
                     data-compare-name="TMDB Aired" data-compare-back="/partials/title/7/episode-compare?service=tmdb&amp;order=aired">Set in Plex</button>
-        </div>`;
+        </div></div></div>`;
     return /** @type {HTMLButtonElement} */ (document.querySelector("button"));
 }
 
@@ -75,10 +79,24 @@ describe("Set in Plex in Compare Episodes", () => {
             filter: "change",
             note: "Setting TMDB Aired can move watch marks, so Set Episode Order in Plex lists the files that change and saves the watch history before you set it.",
             back: "/partials/title/7/episode-compare?service=tmdb&order=aired",
+            into: "#task-log-modal-anchor",
         });
         expect(button.disabled).toBe(false);
         expect(button.textContent).toBe("Set in Plex");
         expect(followed).toEqual([]);
+    });
+
+    /**
+     * ORDER-STAND-IN-AND-PICTURES 5 COMPARE-OPENERS: the Task Monitor opens Compare Episodes in the
+     * anchor stacked over it, so Set Episode Order in Plex opens there too and leaves the Task
+     * Monitor open under it, rather than replace the Task Monitor and open under Compare Episodes.
+     */
+    it("opens Set Episode Order in Plex in the layer Compare Episodes is in", async () => {
+        requestJson.mockResolvedValue({ok: true, data: {data: {review: "Plex would not show 21 files as the right episode.", connection: "plex-1"}}});
+
+        await setInPlex(footer("task-monitor-stack-anchor"));
+
+        expect(openEpisodeOrder).toHaveBeenCalledWith(expect.objectContaining({into: "#task-monitor-stack-anchor"}));
     });
 
     it("says why nothing is set, and a failure leaves the button ready", async () => {

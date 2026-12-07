@@ -45,7 +45,8 @@ All notable changes to this project are documented here. The format follows
   would show every file as the list does and no watch mark can move, and otherwise opens *Set
   Episode Order in Plex* on that order with the files that change shown, the reason it opened, and
   *Back* to the comparison. An order Plex does not offer for the series leaves *Set in Plex* off,
-  with the reason beside it.
+  with the reason beside it. A *Compare Episodes* opened from the *Task Monitor* opens *Set Episode
+  Order in Plex* over it and goes *Back* there, so the *Task Monitor* stays open under both.
 - **UI — Set in Tabularr lists every series whose episode order you set.** A view of that name
   under *Episode Matching* on *Metadata Matches* lists each series whose order a person set in
   Tabularr, the newest first, with *Undo* on each, and every *Use in Tabularr* button is named *Set

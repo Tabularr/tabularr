@@ -773,6 +773,26 @@ describe("set-episode-order", () => {
         expect(window.htmx.ajax).toHaveBeenLastCalledWith("GET", "/partials/title/9/episode-compare?service=tmdb&order=aired", {target: "#task-log-modal-anchor", swap: "innerHTML"});
     });
 
+    /**
+     * ORDER-STAND-IN-AND-PICTURES 5 COMPARE-OPENERS: a Compare Episodes stacked over the Task
+     * Monitor opens the dialog in its own layer, and Back draws Compare Episodes there again, so
+     * the Task Monitor stays open under both.
+     */
+    it("opens in the layer of the Compare Episodes that opened it, and Back returns there", async () => {
+        const {openEpisodeOrder} = await import("../../web/assets/js/app/set-episode-order.js");
+        void openEpisodeOrder({titles: [9], wish: "order:a", connection: "plex-1", filter: "change", note: "Setting A can move watch marks.", back: "/partials/title/9/episode-compare?service=tmdb&order=aired", into: "#task-monitor-stack-anchor"});
+        expect(window.htmx.ajax).toHaveBeenLastCalledWith("POST", "/partials/set-episode-order", expect.objectContaining({target: "#task-monitor-stack-anchor"}));
+        const root = one(9, {wish: "order:a"});
+        root.querySelector(".modal-footer").insertAdjacentHTML("afterbegin", `<button data-action="set-episode-order.to-compare" data-set-order-to-compare hidden>Back</button>`);
+        answers = {};
+
+        actions["set-episode-order.opened"](root);
+        await settle();
+        actions["set-episode-order.to-compare"](root.querySelector("[data-set-order-to-compare]"));
+
+        expect(window.htmx.ajax).toHaveBeenLastCalledWith("GET", "/partials/title/9/episode-compare?service=tmdb&order=aired", {target: "#task-monitor-stack-anchor", swap: "innerHTML"});
+    });
+
     it("opens with no filter, reason, or Back when nothing else opened it", async () => {
         const {openEpisodeOrder} = await import("../../web/assets/js/app/set-episode-order.js");
         void openEpisodeOrder({titles: [9], wish: "order:a"});
