@@ -28,6 +28,9 @@ final readonly class NewSubtitlesQuery
     /** The address of one page of the content, which the toolbar and the pager fetch. */
     public const string PARTIAL_PATH = '/partials/new-subtitles';
 
+    /** The address of the Alerts menu with its counts, which the list asks for once it is drawn. */
+    public const string ALERTS_PATH = '/partials/new-subtitles/alerts';
+
     /** The most languages a request names, which is far more than any list holds. */
     private const int MAX_LANGUAGES = 64;
 
@@ -157,6 +160,26 @@ final readonly class NewSubtitlesQuery
         }
         $path = $partial ? self::PARTIAL_PATH : AppLink::url(AppDestination::NewSubtitles);
 
+        return self::address($path, $fields);
+    }
+
+    /**
+     * The address of the Alerts menu with its counts for this view's filters, which the page
+     * does not change, so it holds no page number.
+     */
+    public function alertsUrl(): string
+    {
+        $fields = $this->fields();
+        if ($this->status === NewSubtitlesView::Waiting) {
+            unset($fields['status']);
+        }
+
+        return self::address(self::ALERTS_PATH, $fields);
+    }
+
+    /** @param array<string, string|list<string>> $fields */
+    private static function address(string $path, array $fields): string
+    {
         $pairs = [];
         foreach ($fields as $name => $value) {
             foreach (is_array($value) ? $value : [$value] as $one) {

@@ -61,7 +61,7 @@ final class NewSubtitlesAlertFilterDatabaseTest extends ControllerDatabaseTest
 
         self::assertStringContainsString('id="new-subtitle-' . self::ENGLISH . '"', $page);
         self::assertStringContainsString('id="new-subtitle-' . self::MISLABELED . '"', $page);
-        self::assertSame([['', 'All', '2'], ['not_read', 'Not Read', '2']], $this->menu($page));
+        self::assertSame([['', 'All', '2'], ['not_read', 'Not Read', '2']], $this->menu($this->alerts(['alert' => 'not_read'])));
         self::assertStringNotContainsString('id="new-subtitle-', $this->content(['alert' => 'reads_as']));
     }
 
@@ -80,8 +80,9 @@ final class NewSubtitlesAlertFilterDatabaseTest extends ControllerDatabaseTest
         self::assertStringContainsString('id="new-subtitle-' . self::MISLABELED . '"', $page);
         self::assertStringNotContainsString('id="new-subtitle-' . self::ENGLISH . '"', $page);
         self::assertSame('/new-subtitles?alert=reads_as', $response->getHeaders()['HX-Push-Url'] ?? null);
-        self::assertSame([['', 'All', '2'], ['reads_as', 'Reads as Another Language', '1'], ['no_alerts', 'No Alerts', '1']], $this->menu($page));
+        self::assertSame([['', 'All', '2'], ['reads_as', 'Reads as Another Language', '1'], ['no_alerts', 'No Alerts', '1']], $this->menu($this->alerts(['alert' => 'reads_as'])));
         self::assertSame('reads_as', $this->comboValue($page));
+        self::assertSame('reads_as', $this->comboValue($this->alerts(['alert' => 'reads_as'])));
     }
 
     /** The status menu's counts and Select All Shown with Move to Trash take only the rows of the chosen kind. */
@@ -107,7 +108,29 @@ final class NewSubtitlesAlertFilterDatabaseTest extends ControllerDatabaseTest
         $this->readEveryRow();
         $this->db->exec("UPDATE media_new_subtitles SET listed_at = '2026-12-07 11:00:00', reason_kind = 'video_changed' WHERE id = " . self::MISLABELED);
 
-        self::assertSame([['', 'All', '2'], ['video_changed', 'Video Changed', '1'], ['not_read', 'Not Read', '1'], ['no_alerts', 'No Alerts', '1']], $this->menu($this->content([])));
+        self::assertSame([['', 'All', '2'], ['video_changed', 'Video Changed', '1'], ['not_read', 'Not Read', '1'], ['no_alerts', 'No Alerts', '1']], $this->menu($this->alerts([])));
+    }
+
+    /**
+     * The list draws the Alerts menu without counting the kinds of alert of its rows, which on a
+     * large library takes a few tenths of a second, and the menu asks for its counts once the list
+     * is drawn, for the same filters, so nobody waits for them and every count is read anew. Until
+     * they arrive the menu offers All and the kind chosen, without a count.
+     */
+    public function testTheListDrawsTheMenuWithoutCountsAndTheMenuAsksForThemAfter(): void
+    {
+        $this->readEveryRow();
+
+        $page = $this->content(['alert' => 'reads_as', 'q' => 'Example & "Friends"']);
+
+        self::assertSame([['', 'All', ''], ['reads_as', 'Reads as Another Language', '']], $this->menu($page));
+        self::assertSame('reads_as', $this->comboValue($page));
+        self::assertSame(1, preg_match('/<div id="ns-alerts" data-combo="[^"]*" hx-get="([^"]*)" hx-trigger="load" hx-swap="outerHTML"><\/div>/', $page, $lazy), 'The menu asks for its counts once it is drawn.');
+        self::assertSame('/partials/new-subtitles/alerts?alert=reads_as&amp;q=Example%20%26%20%22Friends%22', $lazy[1] ?? null);
+        $counted = $this->alerts(['alert' => 'reads_as']);
+        self::assertStringNotContainsString('hx-get', $counted, 'The menu with its counts asks for nothing more.');
+        self::assertStringNotContainsString('HX-Push-Url', implode(' ', array_keys($this->controller()->alerts(new Request('GET', '/partials/new-subtitles/alerts', ['alert' => 'reads_as']))->getHeaders())));
+        self::assertSame([['', 'All', '2'], ['reads_as', 'Reads as Another Language', '1'], ['no_alerts', 'No Alerts', '1']], $this->menu($counted));
     }
 
     private function readEveryRow(): void
@@ -116,6 +139,16 @@ final class NewSubtitlesAlertFilterDatabaseTest extends ControllerDatabaseTest
         $reporter->method('isCancelRequested')->willReturn(false);
         $result = $this->service(ReadNewSubtitlesSystemTask::class)->execute(new TaskExecutionContext(1, TaskKeys::of(ReadNewSubtitlesSystemTask::class), [], [], null), $reporter);
         self::assertTrue($result->isSuccess(), $result->getMessage());
+    }
+
+    /**
+     * The Alerts menu as the list asks for it with its counts.
+     *
+     * @param array<string, string> $query
+     */
+    private function alerts(array $query): string
+    {
+        return $this->controller()->alerts(new Request('GET', '/partials/new-subtitles/alerts', ['status' => 'waiting', ...$query]))->getBody();
     }
 
     /** @param array<string, string> $query */
