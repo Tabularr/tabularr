@@ -17,7 +17,6 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
-use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertRepository;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleListing;
