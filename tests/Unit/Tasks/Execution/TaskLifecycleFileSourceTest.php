@@ -259,6 +259,8 @@ final class TaskLifecycleFileSourceTest extends TestCase
         $jobs = self::createStub(TaskJobRepository::class);
         $jobs->method('getById')->willReturn(Result::successWithObject($job));
         $jobs->method('setReviewed')->willReturn(Result::successWithInt(0));
+        // The dry run has no real run yet, so Run for Real launches one.
+        $jobs->method('realRunIdsOf')->willReturn(Result::successWithArray([]));
         $handler = self::createStub(TaskHandler::class);
         $handler->method('launch')->willReturnCallback(function (array $input): Result {
             $this->launches[] = $input;

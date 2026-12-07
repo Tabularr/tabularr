@@ -918,7 +918,9 @@ class TaskHandler
             'result_columns' => $definition->getResultColumns(),
         ])->log($this->resultHandler, __METHOD__);
 
-        if ($jobCreateResult->isFailure()) {
+        // A no-op is a second Run for Real of a dry run that already has its real run, whose
+        // answer names that run, and nothing was written.
+        if ($jobCreateResult->isFailureOrNoOp()) {
             return $jobCreateResult;
         }
 

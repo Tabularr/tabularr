@@ -219,14 +219,71 @@ function liveHost() {
  * @param {HTMLElement} host
  */
 function placeInHost(el, host) {
-    const target = /** @type {HTMLElement} */ (Array.from(host.querySelectorAll(FOOTER_SELECTOR)).find((footer) => !footer.closest("[hidden]")) || host);
+    const target = stripTarget(host);
     target.classList.add("toast-host");
     target.querySelectorAll(".toast--scoped").forEach((previous) => {
         stopClock(/** @type {HTMLElement} */ (previous));
+        anchorTrackers.get(/** @type {HTMLElement} */ (previous))?.();
         previous.remove();
     });
     el.classList.add("toast--scoped");
     target.appendChild(el);
+}
+
+/**
+ * The element a host's strip goes in: its first footer that is not hidden, else the host.
+ *
+ * @param {HTMLElement} host
+ * @returns {HTMLElement}
+ */
+function stripTarget(host) {
+    return /** @type {HTMLElement} */ (Array.from(host.querySelectorAll(FOOTER_SELECTOR)).find((footer) => !footer.closest("[hidden]")) || host);
+}
+
+/**
+ * Keeps a strip on screen while the element it lives in is replaced, as an anchored toast is
+ * kept when its anchor goes.
+ *
+ * A footer the server sends again, as the Task Monitor's is about once a second while a run
+ * works, replaces the element the strip was appended to and took the strip with it, so the
+ * answer to a press in that footer was gone before it could be read. The page is watched while
+ * the strip shows, which is seconds: when the strip leaves the document while its host stays,
+ * it moves into the host's footer of the moment, and when the host itself leaves, such as a
+ * dialog that closes to open the next task, it moves to the shared stack. Either way it keeps
+ * its clock and its message. A strip that was dismissed, or that a newer strip replaced, is no
+ * longer followed.
+ *
+ * @param {HTMLElement} el
+ * @param {HTMLElement} host
+ */
+function followHost(el, host) {
+    if (typeof MutationObserver !== "function") {
+        return;
+    }
+    const removal = new MutationObserver(() => {
+        if (el.isConnected) {
+            return;
+        }
+        if (el.classList.contains("toast--leaving")) {
+            stop();
+            return;
+        }
+        if (host.isConnected && isLive(host)) {
+            const target = stripTarget(host);
+            target.classList.add("toast-host");
+            target.appendChild(el);
+            return;
+        }
+        stop();
+        el.classList.remove("toast--scoped");
+        moveToStack(el);
+    });
+    const stop = () => {
+        removal.disconnect();
+        anchorTrackers.delete(el);
+    };
+    removal.observe(document.body, {childList: true, subtree: true});
+    anchorTrackers.set(el, stop);
 }
 
 /**
@@ -400,6 +457,7 @@ function show(message, variant = "info", opts) {
 
     if (host) {
         placeInHost(el, host);
+        followHost(el, host);
     } else if (anchor) {
         // An anchored toast floats on the body with fixed positioning, so it is pinned next
         // to its trigger rather than living in the shared stack.

@@ -111,6 +111,8 @@ final class TaskLifecycleServiceTest extends TestCase
 
     private TaskHandler&Stub $taskHandler;
     private TaskJobRepository&Stub $jobRepo;
+    /** @var list<int> The real runs the job repository names for the dry run. */
+    private array $realRunIds = [];
     private TaskJobLifecycleRepository&MockObject $lifecycleRepo;
     private MercurePublisher&MockObject $mercure;
 
@@ -119,6 +121,7 @@ final class TaskLifecycleServiceTest extends TestCase
         $this->taskHandler = self::createStub(TaskHandler::class);
         $this->jobRepo = self::createStub(TaskJobRepository::class);
         $this->jobRepo->method('setReviewed')->willReturn(Result::successWithInt(0));
+        $this->jobRepo->method('realRunIdsOf')->willReturnCallback(fn(): Result => Result::successWithArray($this->realRunIds));
         $this->lifecycleRepo = $this->createMock(TaskJobLifecycleRepository::class);
         $this->mercure = $this->createMock(MercurePublisher::class);
         $this->mercure->method('publishJobQueued')->willReturn(Result::success());
@@ -591,6 +594,46 @@ final class TaskLifecycleServiceTest extends TestCase
 
         self::assertTrue($result->isSuccess());
         self::assertSame(['job_id' => 99], $result->getValue());
+    }
+
+    /**
+     * A dry run that already has its real run answers a second Run for Real with that run's
+     * number and launches nothing, whether it finished or was stopped by the first press, so a
+     * second press or a second tab never runs its files twice.
+     */
+    public function testASecondRunForRealOfOneDryRunLaunchesNothing(): void
+    {
+        $this->jobRepo->method('getById')->willReturnOnConsecutiveCalls(
+            Result::successWithObject($this->job(status: 'completed', options: ['dry_run' => true])),
+            Result::successWithObject($this->job(status: 'running', options: ['dry_run' => true])),
+        );
+        $this->realRunIds = [12];
+        $this->taskHandler->method('launch')->willReturnCallback(static function (): Result {
+            self::fail('A dry run that has its real run must not launch another.');
+        });
+        $this->lifecycleRepo->expects(self::never())->method('requestCancel');
+
+        foreach ([1, 2] as $press) {
+            $result = $this->service()->runForReal(7);
+            self::assertTrue($result->isInvalidArgumentFailure(), 'Press ' . $press);
+            self::assertSame('Task #12 already runs dry run #7 for real.', $result->getMessage());
+        }
+    }
+
+    /**
+     * Two presses at once both find no real run before the launch, and the insert refuses the
+     * second inside its write transaction. That answer stops nothing either.
+     */
+    public function testARealRunRefusedAtTheInsertStopsNothing(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(status: 'running', options: ['dry_run' => true])));
+        $this->taskHandler->method('launch')->willReturn(Result::noOp('Task #12 already runs dry run #7 for real.'));
+        $this->lifecycleRepo->expects(self::never())->method('requestCancel');
+
+        $result = $this->service()->runForReal(7);
+
+        self::assertTrue($result->isNoOp());
+        self::assertSame('Task #12 already runs dry run #7 for real.', $result->getMessage());
     }
 
     public function testRealRunPropagatesLookupFailure(): void

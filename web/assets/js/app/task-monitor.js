@@ -1621,11 +1621,7 @@ function handleRunForRealResponse(event) {
     const newJobId = Number(body.data?.job_id || 0);
     if (!event?.detail?.successful || body.ok !== true || newJobId < 1) {
         const message = extractErrorMessage(body, "");
-        // The refusal goes to the corner stack rather than the footer's status line, because a
-        // dry run that keeps working re-sends its footer with every pull of the file list, and
-        // the line went with it. A toast pinned to the button was too narrow for a refusal
-        // that carries a button of its own, such as Change Access.
-        toast.error(message || "The task did not start.", {placement: "stack"});
+        toast.error(message || "The task did not start.");
         return;
     }
     queueAffectedRowsForTask(String(body.data?.task_key || ""), [], body.data?.target_paths || [], String(newJobId));

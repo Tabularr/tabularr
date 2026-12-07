@@ -227,6 +227,15 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         );
     }
 
+    /**
+     * The answer to a Run for Real of a dry run that already has its real run, which names that
+     * run so the person can open it.
+     */
+    public static function alreadyRunForReal(int $realRunId, int $dryRunId): string
+    {
+        return 'Task #' . $realRunId . ' already runs dry run #' . $dryRunId . ' for real.';
+    }
+
     /** @param array<string, mixed> $payload *
      * @return Result<int>
      */
@@ -373,9 +382,29 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         $stmt->bindValue(':result_snapshot_json', $snapshotJson, SQLITE3_TEXT);
 
         $rollbackOutcome = null;
+        $existingRealRunId = 0;
         /** @var Result<int>|false $result */
         $result = $this->transactionRunner->runImmediate(
-            function () use ($stmt, $payload, &$rollbackOutcome): Result|false {
+            function () use ($stmt, $payload, $realRunOfJobId, &$rollbackOutcome, &$existingRealRunId): Result|false {
+                // A dry run is run for real once. The read sits inside the write transaction, so
+                // two presses that both found no real run before their launch still make one.
+                if ($realRunOfJobId > 0) {
+                    $existing = $this->sqliteStatementRunner->fetchOne(
+                        'SELECT id FROM jobs WHERE real_run_of_job_id = :dry_run ORDER BY id DESC',
+                        [':dry_run' => [$realRunOfJobId, SQLITE3_INTEGER]],
+                        'createJob real run of',
+                        LogCategory::forClass(self::class),
+                    );
+                    if ($existing->isFailure()) {
+                        $rollbackOutcome = $existing;
+                        return false;
+                    }
+                    $existingRow = $existing->getValue();
+                    if (is_array($existingRow)) {
+                        $existingRealRunId = RowCast::int($existingRow['id'] ?? null);
+                        return false;
+                    }
+                }
                 $writeResult = $this->sqliteStatementRunner->executeWrite($stmt, 'TaskJobLifecycleRepository createJob');
                 if ($writeResult === false) {
                     return false;
@@ -395,6 +424,10 @@ class TaskJobLifecycleRepository implements JobCancelRequests
             },
             'createJob',
         );
+        if ($result === false && $existingRealRunId > 0) {
+            return Result::noOp(self::alreadyRunForReal($existingRealRunId, $realRunOfJobId), LogLevel::Notice)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
         if ($result === false) {
             return $rollbackOutcome ?? Result::databaseFailure(
                 $this->formatDatabaseError($this->db->lastErrorCode(), $this->db->lastErrorMsg(), 'create job'),

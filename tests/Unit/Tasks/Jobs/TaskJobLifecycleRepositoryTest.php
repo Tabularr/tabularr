@@ -335,6 +335,26 @@ final class TaskJobLifecycleRepositoryTest extends TestCase
         self::assertNull(self::assertSucceeded($this->readRepo->getById($dryRun))->realRunOfJobId);
     }
 
+    /**
+     * A dry run is run for real once. The insert reads the dry run's real run inside its own
+     * write transaction, so a second Run for Real, from a second tab or a second press, makes
+     * no second job, and its answer names the real run that already carries the dry run out.
+     */
+    public function testASecondRealRunOfOneDryRunMakesNoJob(): void
+    {
+        $snapshot = TaskResultSnapshot::forProfile(TaskResultProfile::Mutation);
+        $dryRun = self::assertSucceeded($this->repo->createJob(['result_snapshot' => $snapshot, 'task_key' => 'test-task', 'options' => ['dry_run' => true]]));
+        $first = self::assertSucceeded($this->repo->createJob(['result_snapshot' => $snapshot, 'task_key' => 'test-task', 'real_run_of_job_id' => $dryRun, 'options' => ['dry_run' => false]]));
+        $jobsBefore = (int) $this->db->querySingle('SELECT COUNT(*) FROM jobs');
+
+        $second = $this->repo->createJob(['result_snapshot' => $snapshot, 'task_key' => 'test-task', 'real_run_of_job_id' => $dryRun, 'options' => ['dry_run' => false]]);
+
+        self::assertTrue($second->isNoOp(), 'A second real run of one dry run is refused, not created.');
+        self::assertSame('Task #' . $first . ' already runs dry run #' . $dryRun . ' for real.', $second->getMessage());
+        self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM jobs WHERE real_run_of_job_id = ' . $dryRun));
+        self::assertSame($jobsBefore, (int) $this->db->querySingle('SELECT COUNT(*) FROM jobs'));
+    }
+
     /** A run stores the origin its route named apart from its label, and a launch naming none takes its label. */
     public function testARunStoresItsOriginApartFromItsLabel(): void
     {

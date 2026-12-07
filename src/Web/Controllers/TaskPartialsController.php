@@ -1184,14 +1184,15 @@ class TaskPartialsController
     }
 
     /**
-     * The real runs of a dry run that Run for Real stopped, newest first, which its footer opens.
-     * Any other run, and a failed read, list none, so no other monitor pays for the read.
+     * The real runs of a dry run that Run for Real stopped or that finished, newest first, which
+     * its footer opens in place of Run for Real. Any other run, and a failed read, list none, so
+     * no other monitor pays for the read.
      *
      * @return list<int>
      */
     private function realRunIdsOf(?TaskJob $job): array
     {
-        if ($job === null || !$job->isDryRun() || $job->status !== 'canceled') {
+        if ($job === null || !$job->isDryRun() || !in_array($job->status, ['canceled', 'completed', 'completed_with_errors'], true)) {
             return [];
         }
         $result = $this->taskJobRepository->realRunIdsOf($job->id)->log($this->resultHandler, __METHOD__);

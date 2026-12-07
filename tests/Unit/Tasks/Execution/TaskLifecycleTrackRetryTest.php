@@ -193,6 +193,7 @@ final class TaskLifecycleTrackRetryTest extends TestCase
         $repo->method('getById')->willReturn(Result::successWithObject($job));
         $repo->method('countActiveByTaskKey')->willReturn(Result::successWithInt(0));
         $repo->method('setReviewed')->willReturn(Result::successWithInt(0));
+        $repo->method('realRunIdsOf')->willReturn(Result::successWithArray([]));
         $lifecycle = self::createStub(TaskJobLifecycleRepository::class);
         $lifecycle->method('reconcileOrphanedActiveJobs')->willReturn(Result::successWithInt(0));
         $lifecycle->method('createJob')->willReturnCallback($this->recordQueuedJob(...));

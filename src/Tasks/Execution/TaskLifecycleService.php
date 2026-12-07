@@ -172,6 +172,18 @@ class TaskLifecycleService
             return Result::invalidArgumentFailure('Only a dry run that waits, works, or completed can run for real.', LogLevel::Notice)
                 ->withCategory(LogCategory::forClass(self::class));
         }
+        // A dry run is run for real once, so a second press or a second tab answers with the
+        // real run it already has. The job's insert refuses a second one too, for two presses
+        // that both pass this read at once.
+        $realRuns = $this->taskJobRepository->realRunIdsOf($jobId)->log($this->resultHandler, __METHOD__);
+        if ($realRuns->isFailure()) {
+            return $realRuns;
+        }
+        $realRunIds = $realRuns->getValue();
+        if ($realRunIds !== []) {
+            return Result::invalidArgumentFailure(TaskJobLifecycleRepository::alreadyRunForReal(Cast::toInt(reset($realRunIds)), $jobId), LogLevel::Notice)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
 
         $launch = $this->taskHandler->launch([
             'preset_ids' => [],
