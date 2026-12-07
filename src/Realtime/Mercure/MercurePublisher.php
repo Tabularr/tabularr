@@ -123,9 +123,9 @@ class MercurePublisher
      *
      * @return Result<null>
      */
-    public function publishJobQueued(int $jobId, string $taskKey, string $status, int $percent = 0): Result
+    public function publishJobQueued(int $jobId, string $taskKey, string $status, int $percent = 0, ?string $message = null): Result
     {
-        $event = $this->labeled(TaskProgressEvent::queued($jobId, $taskKey, $status, $percent));
+        $event = $this->labeled(TaskProgressEvent::queued($jobId, $taskKey, $status, $percent, $message));
 
         return $this->gatedPublish($event->toArray(), [
             [MercureTopics::tasks(), PresenceTopicClass::Browser, PresencePolicy::FailOpen],

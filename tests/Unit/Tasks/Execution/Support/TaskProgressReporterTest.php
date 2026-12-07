@@ -300,6 +300,38 @@ final class TaskProgressReporterTest extends TestCase
     }
 
     /**
+     * A line that states work already committed is written inside the cadence window and waits
+     * for the database, because a cancel stops the worker with no closing line and the row then
+     * keeps the last line it got. The line after it is paced as before.
+     */
+    public function testALineOfCommittedWorkIsAlwaysWritten(): void
+    {
+        $written = [];
+        $jobRepository = $this->createMock(TaskJobLifecycleRepository::class);
+        $jobRepository->expects($this->exactly(3))->method('updateProgress')
+            ->willReturnCallback(static function (int $jobId, string $status, int $percent, string $message, ?string $rawOutput, ?string $stagesJson, ?int $mediaFileId, mixed $counts, bool $unlessBusy) use (&$written): Result {
+                $written[] = [$message, $unlessBusy];
+                return Result::success();
+            });
+        $mercurePublisher = self::createStub(MercurePublisher::class);
+        $mercurePublisher->method('publishTaskEvent')->willReturn(Result::success());
+        $reporter = new TaskProgressReporter(new \App\Core\Utils\SystemMonotonicClock(), $jobRepository, $mercurePublisher, self::createStub(ResultHandler::class), 5, TaskKeys::of(ConvertToMp4::class));
+
+        $reporter->emit('running', 10, 'Removed 10,000 of 45,938 files.');
+        $reporter->writeNextLine();
+        $reporter->emit('running', 20, 'Removed 20,000 of 45,938 files.');
+        $reporter->writeNextLine();
+        $reporter->emit('running', 30, 'Removed 30,000 of 45,938 files.');
+        $reporter->emit('running', 31, 'A tick inside the cadence window.');
+
+        self::assertSame([
+            ['Removed 10,000 of 45,938 files.', false],
+            ['Removed 20,000 of 45,938 files.', false],
+            ['Removed 30,000 of 45,938 files.', false],
+        ], $written);
+    }
+
+    /**
      * A failed or canceled run closes at the percent it last wrote, whatever its caller
      * passes, and a completed one at the percent it is handed.
      *

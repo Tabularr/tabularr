@@ -727,6 +727,24 @@ final class TaskLifecycleServiceTest extends TestCase
     }
 
     /**
+     * A run Cancel Task ends says how far it got, so its event carries the last line the run
+     * wrote, such as the files a purge removed, and the Task Monitor keeps showing it.
+     */
+    public function testACanceledRunsEventCarriesTheLastLineItWrote(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject(
+            $this->job(status: 'running', latestLogLine: 'Removed 190,000 of 193,044 files.', workerPid: 0),
+        ));
+        $this->lifecycleRepo->method('requestCancel')->willReturn(Result::success());
+        $this->lifecycleRepo->method('forceCancelFinalize')->willReturn(Result::success());
+        $this->mercure->expects($this->once())->method('publishJobQueued')
+            ->with(7, TaskKeys::of(ConvertToMkv::class), 'canceled', self::anything(), 'Removed 190,000 of 193,044 files.')
+            ->willReturn(Result::success());
+
+        self::assertTrue($this->service()->cancel(7)->isSuccess());
+    }
+
+    /**
      * A scan whose worker is gone ran no cleanup of its own, so the stop deletes the saved
      * rounds of every scan whose process is gone, which runtime.db would otherwise keep until
      * the next scan starts.

@@ -7,6 +7,7 @@ namespace App\Web\Presenters;
 use App\Config\SettingsRegistry;
 use App\Core\RowReference;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DbClock;
 use App\Library\References\ReferenceIndex;
@@ -349,6 +350,14 @@ final readonly class TaskMonitorSidePanel
         }
         if ($text === '') {
             return 'None';
+        }
+        // A list of IDs a field declares `count_of` for says how many it holds, because a run that
+        // names thousands of checked titles would otherwise fill the panel with their numbers.
+        $countOf = $field['count_of'] ?? null;
+        if (is_array($countOf) && count($countOf) === 2) {
+            $count = count(array_filter(explode(',', $text), static fn(string $id): bool => trim($id) !== ''));
+
+            return CountFormatter::format($count) . ' ' . Cast::toString($count === 1 ? $countOf[0] : $countOf[1]);
         }
 
         if (($field['key'] ?? '') === UpdateLibraryStatisticsSystemTask::LIBRARY_ID_OPTION

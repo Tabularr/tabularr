@@ -44,13 +44,17 @@ final class TaskMonitorStagesViewTest extends TestCase
     /** A run with no checklist shows what it said last, which is its closing sentence once it is over. */
     public function testARunWithNoChecklistShowsItsOwnLine(): void
     {
-        foreach (['running', 'completed', 'completed_with_errors'] as $status) {
+        foreach (['running', 'completed', 'completed_with_errors', 'canceled'] as $status) {
             $html = $this->render($status, StageSnapshot::empty(), 'Backed up 2 databases.');
             self::assertStringContainsString('<span>Backed up 2 databases.</span>', $html);
         }
         $long = rtrim(str_repeat('Plex: Restored 34 marks for 2 accounts. 12 marks are already so. ', 12));
         self::assertStringContainsString('<span>' . $long . '</span>', $this->render('completed', StageSnapshot::empty(), $long), 'A long line is whole.');
-        // A queued, failed, or canceled run says its message above the checklist.
+        // A canceled run shows the last thing it said, such as how far a purge got, because the
+        // notice above says only that it was canceled.
+        self::assertStringContainsString('<span>Removed 190,000 of 193,044 files.</span>', $this->render('canceled', StageSnapshot::empty(), 'Removed 190,000 of 193,044 files.'));
+        self::assertStringContainsString('<span>The task was canceled before reporting any stages.</span>', $this->render('canceled', StageSnapshot::empty()));
+        // A queued or failed run says its message above the checklist.
         self::assertStringContainsString('<span>The task failed before reporting any stages.</span>', $this->render('failed', StageSnapshot::empty(), 'It broke.'));
         self::assertStringContainsString('<span>No detail available for this run.</span>', $this->render('completed', StageSnapshot::empty()));
     }

@@ -32,8 +32,11 @@ let fallbackTimer = null;
 /** @type {(() => void) | null} */
 let streamOpenOff = null;
 
-/** A run with one of these shows its own line where it has no checklist. The others say it above. */
-const LINE_STATUSES = new Set(["running", "completed", "completed_with_errors"]);
+/**
+ * A run with one of these shows its own line where it has no checklist, and a canceled one how far
+ * it got, which its cancel's event carries. The others say it above.
+ */
+const LINE_STATUSES = new Set(["running", "completed", "completed_with_errors", "canceled"]);
 
 const ACTIVE_STATUSES = new Set(["queued", "starting", "running", "cancel_requested"]);
 

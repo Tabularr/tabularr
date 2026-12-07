@@ -57,9 +57,22 @@ final class PurgeScannedDataSystemTask implements ExecutableTask
     public const string REMOVE_PATH = 'path';
     public const string REMOVE_WORK_FOLDER = 'work-folder';
 
+    /** What the Task Monitor calls each removal, so a run's settings read as words. */
+    public const array REMOVE_CHOICES = [
+        ['value' => self::REMOVE_LIBRARY, 'label' => 'The Library'],
+        ['value' => self::REMOVE_PATH, 'label' => 'The Library Path'],
+        ['value' => self::REMOVE_WORK_FOLDER, 'label' => 'The Work Folder'],
+    ];
+
     /** Which chosen titles a launch purges, the empty titles or the albums without audio or video. */
     public const string PURGE_EMPTY_TITLES = 'empty-titles';
     public const string PURGE_ALBUMS_WITHOUT_MEDIA = 'albums-without-media';
+
+    /** What the Task Monitor calls each kind of chosen titles. */
+    public const array TITLE_CHOICES = [
+        ['value' => self::PURGE_EMPTY_TITLES, 'label' => 'Empty Titles'],
+        ['value' => self::PURGE_ALBUMS_WITHOUT_MEDIA, 'label' => 'Albums Without Audio or Video'],
+    ];
 
     /** The share of the progress bar the files take, with the titles after them. */
     private const int FILES_PERCENT = 85;
@@ -117,6 +130,9 @@ final class PurgeScannedDataSystemTask implements ExecutableTask
             $percent = $step === 'files'
                 ? max(1, intdiv($done * self::FILES_PERCENT, max(1, $total)))
                 : self::FILES_PERCENT + intdiv($done * (99 - self::FILES_PERCENT), max(1, $total));
+            // The batch is committed, so its count is written, because a cancel stops the worker
+            // before it can say more and the monitor keeps the last line written.
+            $reporter->writeNextLine();
             $reporter->emit('running', $percent, $step === 'files'
                 ? sprintf('Removed %s of %s.', CountFormatter::format($done), CountFormatter::withNoun($total, 'file', 'files'))
                 : sprintf('Removed %s of %s.', CountFormatter::format($done), CountFormatter::withNoun($total, 'title', 'titles')), null, 'info');

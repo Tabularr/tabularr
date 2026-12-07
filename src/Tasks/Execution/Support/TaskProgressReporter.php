@@ -53,6 +53,9 @@ class TaskProgressReporter
      */
     private bool $forceNextFlush = false;
 
+    /** Whether the next line states committed work, so it is written and waits for the database. */
+    private bool $mustWriteNext = false;
+
     /**
      * Builds this run's stage checklist on demand, or null for a task that has none.
      *
@@ -111,7 +114,8 @@ class TaskProgressReporter
         if ((JobLifecycle::tryFrom($normalizedStatus)?->isTerminal() ?? false) && !JobLifecycle::statusEndsAtFullPercent($normalizedStatus)) {
             $percent = $this->lastWrittenPercent;
         }
-        $mustWrite = $this->isMilestone($normalizedStatus, $percent);
+        $mustWrite = $this->isMilestone($normalizedStatus, $percent) || $this->mustWriteNext;
+        $this->mustWriteNext = false;
         $isMilestone = $mustWrite || $this->forceNextFlush;
 
         // Coalesce here: a non-milestone tick inside the cadence window is dropped
@@ -265,6 +269,18 @@ class TaskProgressReporter
     {
         $this->emit('running', 5, 'Worker started for ' . LogText::name($label) . '.', $currentFile, 'debug');
         $this->forceNextFlush = true;
+    }
+
+    /**
+     * Makes the next line a write that waits for the database, inside the cadence window too.
+     *
+     * It is for a line that states work already committed, such as a purge's count after each
+     * batch. Cancel Task stops the worker without a closing line, so the monitor keeps the last
+     * line written, and a dropped line would say fewer rows were removed than were.
+     */
+    public function writeNextLine(): void
+    {
+        $this->mustWriteNext = true;
     }
 
     /** Publishes the next stage transition even inside the normal progress interval. */
