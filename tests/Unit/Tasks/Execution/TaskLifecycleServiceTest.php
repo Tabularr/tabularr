@@ -543,8 +543,10 @@ final class TaskLifecycleServiceTest extends TestCase
         self::assertSame($plan, $captured['plan'], 'The real run takes every file of the plan, not only the one the dry run reached.');
         self::assertSame(['dry_run' => false, 'update_version_tag' => 0], $captured['options']);
         self::assertSame(7, $captured['real_run_of_job_id']);
-        self::assertSame(99, $result->getValue()['job_id'] ?? null);
-        self::assertTrue($result->getValue()['stopped_dry_run'] ?? null, 'The answer says the dry run was stopped.');
+        $answer = $result->getValue();
+        self::assertIsArray($answer);
+        self::assertSame(99, $answer['job_id'] ?? null);
+        self::assertTrue($answer['stopped_dry_run'] ?? null, 'The answer says the dry run was stopped.');
     }
 
     /** A dry run that waits in the queue is canceled before it starts, as Cancel Task cancels it. */

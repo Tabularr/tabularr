@@ -7,6 +7,7 @@ namespace App\Tasks\User\Metadata;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionChange;
 use App\Connections\Registry\ConnectionRole;
+use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -151,7 +152,7 @@ final class LockMetadataInPlex extends AbstractMetadataLockTask implements TaskO
         }
         $kept = $this->keptBy($dryRunId, self::groupKey($titlePath));
         if ($kept->isFailure()) {
-            return $kept;
+            return Result::databaseFailure('What the dry run showed of the series or movie could not be read')->withCause($kept)->withCategory(LogCategory::forClass(self::class));
         }
 
         return $kept->getValue() === []
