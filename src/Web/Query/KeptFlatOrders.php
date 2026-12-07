@@ -223,20 +223,13 @@ class KeptFlatOrders
             if ($marks['token'] !== $kept['journal_token'] || $kept['journal_seq'] < $marks['pruned'] || $kept['journal_seq'] > $marks['journal'] || $kept['file_seq'] > $marks['files']) {
                 return 'rebuild';
             }
-            $pending = $this->ok($this->runner->fetchScalarInt(
-                'SELECT COUNT(*) FROM media_changes WHERE seq > :from AND seq <= :to',
-                [':from' => [$kept['journal_seq'], SQLITE3_INTEGER], ':to' => [$marks['journal'], SQLITE3_INTEGER]],
-                'kept flat view order journal size',
-                LogCategory::forClass(self::class),
-            ));
-            if ($pending === null) {
+            // The cap counts the files the journal's rows stand for, a title's row every file of it.
+            $files = $this->folderViews->fillChanged($kept['journal_seq'], $marks['journal'], $kept['file_seq'], $marks['files']);
+            if ($files === null) {
                 return false;
             }
-            if ($pending + $marks['files'] - $kept['file_seq'] > SettingsRegistry::KEPT_FOLDER_VIEW_MAX_CHANGES) {
+            if ($files > SettingsRegistry::KEPT_FOLDER_VIEW_MAX_CHANGES) {
                 return 'rebuild';
-            }
-            if (!$this->folderViews->fillChanged($kept['journal_seq'], $marks['journal'], $kept['file_seq'], $marks['files'])) {
-                return false;
             }
             $changed = $order(true);
             $listed = $this->ok($this->runner->fetchScalarInt(

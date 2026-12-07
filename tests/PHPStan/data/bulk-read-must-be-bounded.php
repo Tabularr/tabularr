@@ -197,4 +197,57 @@ final class BulkReadOffenders
             static fn(array $row): bool => true,
         );
     }
+
+    /**
+     * Flagged: a join compares the key with every row of another table, so it pins nothing. The
+     * kept Folder view's catch-up read its changed files' folders this way.
+     */
+    public function joinOnly(): void
+    {
+        $this->runner->fetchAll(
+            'SELECT m.file_id, d.directory FROM media_files mf JOIN cache_folder_view_dirs d ON d.id = mf.media_item_id WHERE mf.deleted_at IS NULL',
+            [],
+            '[fixture] join only'
+        );
+    }
+
+    /** Flagged: `IN (SELECT ...)` over a table nothing bounds is as big as that table. */
+    public function openSubquery(): void
+    {
+        $this->runner->fetchAll(
+            'SELECT mf.id, mf.file_path FROM media_files mf WHERE mf.id IN (SELECT id FROM temp.kept_folder_changed)',
+            [],
+            '[fixture] open subquery'
+        );
+    }
+
+    /** Allowed: the subquery reads a list PHP binds. */
+    public function boundSubquery(string $ids): void
+    {
+        $this->runner->fetchAll(
+            'SELECT mf.id, mf.file_path FROM media_files mf JOIN media_items mi ON mi.id = mf.media_item_id WHERE mf.id IN (SELECT value FROM json_each(:ids))',
+            [':ids' => [$ids, SQLITE3_TEXT]],
+            '[fixture] bound subquery'
+        );
+    }
+
+    /** Allowed: a join beside a pin on a value. */
+    public function joinBesideAPin(int $titleId): void
+    {
+        $this->runner->fetchAll(
+            'SELECT mf.id FROM media_files mf JOIN media_items mi ON mi.id = mf.media_item_id WHERE mi.media_title_id = :title',
+            [':title' => [$titleId, SQLITE3_INTEGER]],
+            '[fixture] join beside a pin'
+        );
+    }
+
+    /** Allowed: the marker may carry its reason. */
+    public function markedWithItsReason(): void
+    {
+        $this->runner->fetchColumnList(
+            'SELECT /* bulk-read-allow: one int per title */ mt.id FROM media_titles mt JOIN media_items mi ON mi.media_title_id = mt.id',
+            [],
+            '[fixture] marked with its reason'
+        );
+    }
 }

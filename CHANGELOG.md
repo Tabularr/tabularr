@@ -1368,6 +1368,13 @@ All notable changes to this project are documented here. The format follows
 - **UI — A card of Episode Matching leaves every open tab once its series is set in Plex.** After
   *Set Episode Order in Plex* sets a series, its card leaves *Ready to Switch* in each tab that
   shows it, not only in the tab that set it.
+- **Performance — A Folder view opened while a library scan fills in new titles no longer stops
+  the page.** After a library is purged, its first scan fills in a year, its ids, and its added
+  date on thousands of new titles at once, and a Folder view kept across the scan read every file
+  of those titles into memory, so the web worker ran out of memory and every later open of the
+  view failed the same way. A Folder view or a Flat view's order now counts the files a change
+  stands for, builds itself again when more than 100,000 files changed, and brings itself up to
+  date in the database, using no more memory for a large change than for a small one.
 - **Diagnostics — `/api/health` reads the disk each time it is asked.** A data folder whose disk
   filled after Tabularr started answers that storage is full, with status 503, rather than the
   free space it had at the start.

@@ -80,7 +80,7 @@ class MediaServerTitleAbsenceRepository
     public function relinkedTitleFiles(): Result
     {
         $fetch = $this->sqliteStatementRunner->fetchAll(
-            'SELECT a.connection_id, mf.id AS media_file_id
+            'SELECT /* bulk-read-allow: one row per file of a title a media server found again, read by a scan or a sync task, whose memory limit is sized for a whole library */ a.connection_id, mf.id AS media_file_id
                FROM "runtime"."mediaserver_title_absences" a
                JOIN media_items mi ON mi.media_title_id = a.media_title_id
                JOIN media_files mf ON mf.media_item_id = mi.id AND mf.deleted_at IS NULL

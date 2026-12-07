@@ -82,9 +82,8 @@ class EpisodeOrderReviewRepository
     public function wrongSeriesGroups(EpisodeOrderGroupSnapshot $snapshot): Result
     {
         $series = $this->kept->remember('series-shown-wrong', fn(): Result => $this->runner->fetchColumnList(
-            /* bulk-read-allow: one row per series with a file a media server shows wrong, about 370 on the reference library */
             /* sql-identifier: JUDGED is a literal constant */
-            'SELECT DISTINCT me.media_title_id FROM mediaserver_entries s INDEXED BY idx_mediaserver_entries_shown_episode
+            'SELECT /* bulk-read-allow: one row per series with a file a media server shows wrong, about 370 on the reference library */ DISTINCT me.media_title_id FROM mediaserver_entries s INDEXED BY idx_mediaserver_entries_shown_episode
                CROSS JOIN media_entries me ON me.id = s.media_entry_id
                JOIN connections c ON c.id = s.connection_id AND ' . ShownEpisodeRepository::JUDGED . '
               WHERE s.shown_episode IS NOT NULL AND s.shown_episode_hidden_at IS NULL',

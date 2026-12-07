@@ -388,10 +388,16 @@ A statement error is never swallowed.
   hundreds of thousands of rows against a 256 MB web tier. Bound it with a top-level
   `LIMIT`, an `=` or `IN` on a column `SettingsRegistry::ROW_IDENTIFYING_COLUMNS` lists, or a
   bare-aggregate projection. `library_id` and `connection_id` are not on that list, because
-  one library or one connection holds a large share of the rows. Otherwise stream it
-  with `fetchUntil()` and keep only what you need. A read that is bounded by
-  something the SQL cannot show, such as a PHP-side count guard or a projection so narrow the
-  whole library fits, says so with `/* bulk-read-allow */` and the number.
+  one library or one connection holds a large share of the rows. The `=` or `IN` compares the
+  column with a value, a placeholder, a number, or a text, or with a list of them, such as
+  `IN (SELECT value FROM json_each(:ids))`, because a join's `ON d.id = m.dir_id` compares it
+  with every row of another table, and `IN (SELECT id FROM temp.changed)` with as many rows as
+  that table holds. A kept Folder view's catch-up read 316,000 rows through both and ran a web
+  worker out of its 256 MB. Otherwise stream it with `fetchUntil()` and keep only what you need,
+  or do the work in SQLite over a TEMP table, so the rows never reach PHP. A read that is
+  bounded by something the SQL cannot show, such as a PHP-side count guard or a projection so
+  narrow the whole library fits, says so inside its SQL with `/* bulk-read-allow */`, or with
+  `/* bulk-read-allow: <what bounds it> */`, and the number.
   Enforced: `BulkReadMustBeBoundedRule`. This rule is about the size of a result, and
   `QueryPlanAuditor` is about the shape of a plan. Both out-of-memory failures seen in
   production planned as clean index seeks.
@@ -3043,7 +3049,7 @@ other in both directions, plus the count above.
 | `NoEchoForLoggingRule` | No `echo` or `print` in `App\` outside the allowlisted output boundaries, because messages go through `LoggerInterface` |
 | `SettingReadMustUseRegistryDefaultRule` | No inline default restated for a registered settings key, because the registry owns defaults |
 | `FetchOneMustNotIncludeLimitRule` | No `LIMIT` in SQL handed to `fetchOne()`, which appends its own and refuses a second |
-| `BulkReadMustBeBoundedRule` | `fetchAll()` or `fetchColumnList()` over a library-sized table carries a bound (`LIMIT`, `=` or `IN` on a row-identifying column, a bare aggregate) or `/* bulk-read-allow */` |
+| `BulkReadMustBeBoundedRule` | `fetchAll()` or `fetchColumnList()` over a library-sized table carries a bound (`LIMIT`, `=` or `IN` of a row-identifying column with a value or a bound list, a bare aggregate) or `/* bulk-read-allow */` |
 | `MutatingTaskMustClaimRule` | A `mutatesFiles` task with its own `processItem()` calls `claimFileForMutation()` |
 | `TaskResultMustCarryReportRule` | A user task's results carry a `FileReport`: no bare no-op, dry-run no-op, reportless outcome, or passed-up failure, and a failure's first line is fixed text |
 | `TaskSkipReasonMustBeDeclaredRule` | A task's own reason for leaving a file as it was is a `TaskSkip` built from a constant carrying `#[SkipReason]` on the task, with every placeholder filled |

@@ -521,8 +521,7 @@ class ShownEpisodeRepository
     public function seriesOn(int $connectionId): Result
     {
         $rows = $this->runner->fetchColumnList(
-            /* bulk-read-allow: one int per series of one server, about 11,000 on the reference library */
-            'SELECT mt.id FROM media_titles mt WHERE mt.kind = :kind
+            'SELECT /* bulk-read-allow: one int per series of one server, about 11,000 on the reference library */ mt.id FROM media_titles mt WHERE mt.kind = :kind
                 AND EXISTS (SELECT 1 FROM media_entries me CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id AND s.connection_id = :connection_id WHERE me.media_title_id = mt.id)
               ORDER BY mt.id',
             [':kind' => [MediaKind::Series->titleKind(), SQLITE3_TEXT], ':connection_id' => [$connectionId, SQLITE3_INTEGER]],

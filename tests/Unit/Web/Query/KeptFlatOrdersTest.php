@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Query;
 
+use App\Config\SettingsRegistry;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\Changes\ConnectionChangeProbe;
 use App\Core\Database\Changes\RunningWriters;
@@ -171,6 +172,29 @@ final class KeptFlatOrdersTest extends LibraryMutationDatabaseTest
         self::assertSame(99, RowCast::int($this->rows('SELECT total_files FROM runtime.cache_flat_orders')[0]['total_files'] ?? null), 'The order was not built again.');
         $this->exec("UPDATE media_files SET file_extension = 'srt' WHERE id = 100");
         self::assertSame($this->fullOrder($state), $this->blocks($orders, $state), 'A file that joined the view builds the order again.');
+    }
+
+    /**
+     * FOLDER-VIEW-CATCH-UP-MEMORY 1: a row of a title stands for every file of the title, so an order
+     * whose journal holds a title row that stands for more files than the cap is built again rather
+     * than read past its files, even when none of them is a file the view shows.
+     */
+    public function testAnOrderWhoseTitleRowStandsForMoreFilesThanTheCapIsBuiltAgain(): void
+    {
+        $this->seedTitle(3, 'Gamma', '/media/Gamma', ['kind' => 'series']);
+        $this->exec('WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < ' . SettingsRegistry::KEPT_FOLDER_VIEW_MAX_CHANGES . ")
+            INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+            SELECT 1000 + i, 30, '/media/Gamma/Disc ' || (i / 50) || '/t' || i || '.mkv', 't' || i || '.mkv', 'mkv', 1, 1, 'now' FROM n");
+        $this->exec('DELETE FROM media_changes');
+        $state = $this->state(self::SRT, 'filename', 'asc');
+        $orders = $this->keptOrders();
+        $this->blocks($orders, $state);
+        $this->exec('UPDATE runtime.cache_flat_orders SET built_at = 0');
+
+        $this->exec('UPDATE media_titles SET release_year = 2001 WHERE id = 3');
+
+        self::assertSame($this->fullOrder($state), $this->blocks($orders, $state));
+        self::assertNotSame(0, RowCast::int($this->rows('SELECT built_at FROM runtime.cache_flat_orders')[0]['built_at'] ?? null), 'The order was built again.');
     }
 
     /**
