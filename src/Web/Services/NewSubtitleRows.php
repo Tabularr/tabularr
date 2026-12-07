@@ -449,7 +449,7 @@ readonly class NewSubtitleRows
             refusal: $refusal,
             videoFileName: $video['fileName'] ?? '',
             videoEdition: trim((string) ($video['edition'] ?? '')),
-            videoRelease: NewSubtitleRowText::release($video['quality'] ?? null, $video['resolution'] ?? null, $video['group'] ?? null),
+            videoRelease: NewSubtitleRowText::release($video['quality'] ?? null, $video['resolution'] ?? null, $video['group'] ?? null, $video['codec'] ?? null),
         );
     }
 

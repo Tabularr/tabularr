@@ -79,15 +79,15 @@ final class NewSubtitleRowText
      * quality Radarr or Sonarr holds, or the one Tabularr read from the file's name, else the
      * resolution, such as 1080p, or empty when nothing holds either. A release group, which the
      * caller passes only when another video of the movie draws the same label, follows after a
-     * space, as in WEBDL-1080p TURG.
+     * space, as in WEBDL-1080p TURG, and a video codec, which the caller passes only when another
+     * video draws the same group too, follows the group the same way, as in Bluray-1080p NCmt x265.
      */
-    public static function release(?string $quality, ?int $resolution, ?string $group = null): string
+    public static function release(?string $quality, ?int $resolution, ?string $group = null, ?string $codec = null): string
     {
         $quality = trim((string) $quality);
         $release = $quality !== '' ? $quality : ($resolution === null || $resolution <= 0 ? '' : $resolution . 'p');
-        $group = trim((string) $group);
 
-        return $group === '' ? $release : trim($release . ' ' . $group);
+        return trim(implode(' ', array_filter([$release, trim((string) $group), trim((string) $codec)], static fn(string $part): bool => $part !== '')));
     }
 
     /**

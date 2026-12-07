@@ -15,6 +15,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\Library\Release\ReleaseFactsParser;
+use App\Library\Rename\ArrMediaInfoFormatter;
 use App\Library\Rename\SidecarFiles;
 use App\Web\Presenters\NewSubtitleRowText;
 
@@ -110,11 +111,14 @@ class NewSubtitleDetailsRepository
      * `group` is the release group, such as TURG, held in the same order, when another live video
      * of the same title that is no episode draws the same edition and release, and null otherwise,
      * so two videos of a movie whose labels are alike still tell themselves apart. The other videos
-     * are read in the same statement.
+     * are read in the same statement. `codec` is the video codec as a release name spells it, such
+     * as x264 or x265, read from the first video track, when another of those videos draws the same
+     * group too, and null otherwise, so two Bluray-1080p NCmt videos read Bluray-1080p NCmt x264 and
+     * Bluray-1080p NCmt x265.
      *
      * @param list<int> $videoIds
      * @param list<string> $videoExtensions lower case, without dots
-     * @return Result<array<int, array{fileName: string, lengthMs: int|null, fps: float|null, size: int|null, mtime: int|null, edition: string|null, quality: string|null, resolution: int|null, group: string|null}>>
+     * @return Result<array<int, array{fileName: string, lengthMs: int|null, fps: float|null, size: int|null, mtime: int|null, edition: string|null, quality: string|null, resolution: int|null, group: string|null, codec: string|null}>>
      */
     public function videos(array $videoIds, array $videoExtensions): Result
     {
@@ -135,7 +139,8 @@ class NewSubtitleDetailsRepository
                        WHERE mf.id IN (SELECT id FROM wanted))
              SELECT mf.id, mf.filename, mf.file_size, mf.file_mtime, g.duration, mi.media_title_id, mi.kind AS item_kind,
                     mf.id IN (SELECT id FROM wanted) AS wanted,
-                    vt.frame_rate, vt.width, vt.height, r.resolution AS release_resolution,
+                    vt.frame_rate, vt.width, vt.height, vt.format AS video_format, vt.codec_id, vt.encoded_library_name,
+                    r.resolution AS release_resolution,
                     coalesce((SELECT trim(mm.edition) FROM mediamanager_files mm WHERE mm.media_file_id = mf.id AND trim(coalesce(mm.edition, '')) <> '' AND " . ConnectionInUseSql::predicate('mm.connection_id') . " ORDER BY mm.id LIMIT 1),
                              nullif(trim(r.edition), '')) AS edition,
                     coalesce((SELECT trim(mm.quality_name) FROM mediamanager_files mm WHERE mm.media_file_id = mf.id AND trim(coalesce(mm.quality_name, '')) <> '' AND " . ConnectionInUseSql::predicate('mm.connection_id') . " ORDER BY mm.id LIMIT 1),
@@ -159,6 +164,8 @@ class NewSubtitleDetailsRepository
         $byId = [];
         $labels = [];
         $groups = [];
+        $grouped = [];
+        $codecs = [];
         foreach ($rows->getValue() as $row) {
             $seconds = RowCast::nullableFloat($row['duration'] ?? null);
             $fps = RowCast::nullableFloat($row['frame_rate'] ?? null);
@@ -174,12 +181,23 @@ class NewSubtitleDetailsRepository
                 'resolution' => RowCast::nullableInt($row['release_resolution'] ?? null)
                     ?? ReleaseFactsParser::pictureResolution(RowCast::nullableInt($row['width'] ?? null), RowCast::nullableInt($row['height'] ?? null)),
                 'group' => null,
+                'codec' => null,
             ];
             $label = trim((string) $video['edition']) . "\n" . NewSubtitleRowText::release($video['quality'], $video['resolution']);
             if (RowCast::string($row['item_kind'] ?? null) !== 'entry' && $label !== "\n") {
                 $key = RowCast::int($row['media_title_id'] ?? null) . "\n" . RowCast::string($row['item_kind'] ?? null) . "\n" . $label;
                 $labels[$key][] = $id;
-                $groups[$id] = [$key, RowCast::nullableString($row['release_group'] ?? null)];
+                $group = RowCast::nullableString($row['release_group'] ?? null);
+                $groups[$id] = [$key, $group];
+                $grouped[$key . "
+" . trim((string) $group)][] = $id;
+                $codecs[$id] = [$key . "
+" . trim((string) $group), ArrMediaInfoFormatter::videoCodec(
+                    RowCast::nullableString($row['video_format'] ?? null),
+                    RowCast::nullableString($row['codec_id'] ?? null),
+                    RowCast::nullableString($row['encoded_library_name'] ?? null),
+                    $video['fileName'],
+                )];
             }
             if (RowCast::int($row['wanted'] ?? null) === 1) {
                 $byId[$id] = $video;
@@ -188,6 +206,11 @@ class NewSubtitleDetailsRepository
         foreach ($groups as $id => [$key, $group]) {
             if (isset($byId[$id]) && count($labels[$key]) > 1) {
                 $byId[$id]['group'] = $group;
+            }
+        }
+        foreach ($codecs as $id => [$key, $codec]) {
+            if (isset($byId[$id]) && count($grouped[$key]) > 1 && $codec !== '') {
+                $byId[$id]['codec'] = $codec;
             }
         }
 

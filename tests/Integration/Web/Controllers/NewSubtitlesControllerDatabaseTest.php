@@ -839,6 +839,31 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
         self::assertSame('<span class="ns-video"><span class="ns-video-name"><bdi>Theatrical</bdi></span><span class="ns-video-detail"><bdi>WEBDL-1080p</bdi></span></span>', $video(), 'A video that is gone is no other video of the movie.');
     }
 
+    /**
+     * When two videos of a movie still read alike with their release group, as two Bluray-1080p
+     * NCmt videos do, the release names the video codec after the group, as a release name spells
+     * it, so x264 and x265 tell them apart. Nothing more is added when the codec is the same too.
+     */
+    public function testAMoviesVideoCellNamesTheVideoCodecWhenTheGroupIsTheSameToo(): void
+    {
+        $this->db->exec("UPDATE media_titles SET kind = 'movie'");
+        $video = fn(): string => $this->videoCell($this->rowOf(self::ENGLISH, $this->controller()->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting']))->getBody()));
+        $now = '2026-11-28 10:00:00';
+        foreach ([1 => 'My.Darling.Clementine.1946.mkv', 3 => 'unscanned.mkv'] as $file => $name) {
+            $this->insert('media_file_releases', ['media_file_id' => $file, 'quality_name' => 'Bluray-1080p', 'edition' => 'Theatrical', 'release_group' => 'NCmt', 'parsed_from' => $name, 'parser_version' => 6, 'created_at' => $now, 'updated_at' => $now]);
+        }
+        $this->db->exec("UPDATE mediainfo_video_tracks SET format = 'HEVC', encoded_library_name = 'x265' WHERE media_file_id = 1");
+        $this->insert('mediainfo_video_tracks', ['media_file_id' => 3, 'stream_order' => 0, 'unique_id' => 'other-uid', 'format' => 'AVC', 'encoded_library_name' => 'x264', 'width' => 1920, 'height' => 1080]);
+        self::assertSame('<span class="ns-video"><span class="ns-video-name"><bdi>Theatrical</bdi></span><span class="ns-video-detail"><bdi>Bluray-1080p NCmt x265</bdi></span></span>', $video(), 'The same group names the video codec.');
+
+        $this->db->exec("UPDATE media_file_releases SET release_group = 'FLUX' WHERE media_file_id = 3");
+        self::assertSame('<span class="ns-video"><span class="ns-video-name"><bdi>Theatrical</bdi></span><span class="ns-video-detail"><bdi>Bluray-1080p NCmt</bdi></span></span>', $video(), 'Groups that differ name no codec.');
+
+        $this->db->exec("UPDATE media_file_releases SET release_group = 'NCmt' WHERE media_file_id = 3");
+        $this->db->exec("UPDATE mediainfo_video_tracks SET format = 'HEVC', encoded_library_name = 'x265' WHERE media_file_id = 3");
+        self::assertSame('<span class="ns-video"><span class="ns-video-name"><bdi>Theatrical</bdi></span><span class="ns-video-detail"><bdi>Bluray-1080p NCmt x265</bdi></span></span>', $video(), 'The same codec adds nothing past it.');
+    }
+
     /** Writes `$text` as the row's subtitle file and keeps the hash of its bytes on the row, as a scan would. */
     /**
      * A group's heading says Movie only for a title that is a movie. A subtitle of a series whose
