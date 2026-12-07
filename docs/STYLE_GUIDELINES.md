@@ -1629,6 +1629,9 @@ All modals share this anatomy. Reuse `.modal-backdrop`, `.modal-content`, `.moda
   `initialFocus: "cancel"`, so a key meant for the page confirms nothing. Such a dialog goes on from
   its OK button alone, so Enter on a checked box confirms nothing either. An `hx-confirm` asks for it
   with `data-confirm-focus="cancel"`, and for a box that has to be checked with `data-confirm-check`.
+  An `hx-confirm` whose request changes the region its button sits in, as Run for Real does when it
+  stops a dry run, carries `data-confirm-hold`, so no refresh of that region removes the button
+  before its answer arrives.
   Every confirmation is a `confirmAsk()`, and no view or script draws one of its own.
   `ConfirmsGoThroughTheConfirmScriptTest` fails a dialog whose red or amber button submits it,
   unless it lists the dialog with the reason it is not a yes-or-no question.

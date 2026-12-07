@@ -35,8 +35,10 @@ use App\Web\Presenters\ViewEscape;
  *
  * Run for Real is offered while a dry run waits or works too, beside Cancel Task, and its
  * question then says the dry run stops first and the real run takes every file the dry run was
- * given. A dry run it stopped ends canceled, and its footer opens the real run with Open Task, as
- * a retried run opens its retry.
+ * given. The stop refreshes this footer before the answer arrives, so the button holds its swap
+ * shield until its request ends, as `data-confirm-hold` in htmx-confirm.js says. A dry run it
+ * stopped ends canceled, and its footer opens the real run with Open Task, as a retried run opens
+ * its retry.
  */
 $jobId = Cast::toInt($jobId ?? 0);
 $job = ($job ?? null) instanceof TaskJob ? $job : null;
@@ -175,6 +177,7 @@ $footerNext = match (true) {
                         ? 'The dry run stops first. Then the task runs for real over every file the dry run was given, including the files it has not reached yet, so those files can change.'
                         : 'This launches the task over the same scope with dry run turned off, so files can change.' ?>"
                     data-confirm-title="Run for Real" data-confirm-ok="Run for Real" data-confirm-cancel="<?= $footerRealWhileWorking ? 'Keep Running' : 'Cancel' ?>"
+                    <?= $footerRealWhileWorking ? 'data-confirm-hold' : '' ?>
                     data-hx-after-request="task-monitor.ran-for-real">
                 <?= Icon::RunLive->html() ?> Run for Real
             </button>

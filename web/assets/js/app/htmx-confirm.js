@@ -239,8 +239,16 @@ export function initHtmxConfirm() {
         void answer.then(function (ok) {
             // Lifted before the request rather than after, because the confirmed request's
             // own response may swap the region the button sits in and a shield still up would
-            // eat the update that was asked for.
-            unshield();
+            // eat the update that was asked for. An element with `data-confirm-hold` keeps it
+            // until its request ends instead, because its request changes what the region
+            // around it shows, as Run for Real does when it stops a dry run, and a refresh
+            // that arrives before the answer would detach it so that it never hears the answer.
+            const holds = ok && elt !== null && elt.hasAttribute("data-confirm-hold");
+            if (holds) {
+                elt.addEventListener("htmx:afterRequest", unshield, {once: true});
+            } else {
+                unshield();
+            }
             if (!ok) {
                 return;
             }

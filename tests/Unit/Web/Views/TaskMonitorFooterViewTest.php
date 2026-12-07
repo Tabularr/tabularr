@@ -71,12 +71,14 @@ final class TaskMonitorFooterViewTest extends TestCase
                 $button->getAttribute('hx-confirm'),
             );
             self::assertSame('task-monitor.ran-for-real', $button->getAttribute('data-hx-after-request'));
+            self::assertTrue($button->hasAttribute('data-confirm-hold'), 'The stop refreshes the footer, so the button holds its shield until its answer arrives.');
             self::assertStringNotContainsString('Stop', $button->textContent);
         }
 
         $finished = $this->element($this->render('completed', true), '//button[@hx-post="/ui/tasks/42/run-for-real"]');
         self::assertSame('This launches the task over the same scope with dry run turned off, so files can change.', $finished->getAttribute('hx-confirm'));
         self::assertSame('Cancel', $finished->getAttribute('data-confirm-cancel'));
+        self::assertFalse($finished->hasAttribute('data-confirm-hold'));
     }
 
     /** A dry run that Run for Real stopped opens its real run, as a retried run opens its retry. */
