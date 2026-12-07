@@ -600,10 +600,11 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
                 return null;
             }
         }
-        $leftFiles = $counts['left'];
-        $joined = $counts['files joined'];
+        // Every step ran and gave its count, or the method returned above.
+        $leftFiles = $counts['left'] ?? 0;
+        $joined = $counts['files joined'] ?? 0;
         $totals['total_files'] += $joined - $leftFiles;
-        $totals['total_dirs'] += $newDirs - $counts['empty folders'];
+        $totals['total_dirs'] += $newDirs - ($counts['empty folders'] ?? 0);
 
         return ['totals' => $totals, 'moved' => $leftFiles + $joined];
     }

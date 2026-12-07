@@ -120,8 +120,11 @@ final class BulkReadMustBeBoundedRule implements Rule
         }
 
         // A statement with runtime holes may hide its bound in one, so only a whole constant
-        // statement is held to a pin on a value, see constrainsRowIdentifyingColumn().
-        $whole = $scope->getType($sqlArg)->getConstantStrings() !== [];
+        // statement is held to a pin on a value, see constrainsRowIdentifyingColumn(). A shipped
+        // migration step never changes, so it cannot take a marker, and it runs once, so it keeps
+        // the reading it shipped under.
+        $whole = $scope->getType($sqlArg)->getConstantStrings() !== []
+            && !\str_starts_with($scope->getNamespace() ?? '', 'App\\Core\\Database\\Migration\\');
         foreach ($this->readableSqlTexts($sqlArg, $scope) as $sql) {
             // The marker may carry its reason, `/* bulk-read-allow: one row per library */`.
             if (\str_contains($sql, self::ALLOW_MARKER) || \str_contains($sql, '/* bulk-read-allow:')) {
