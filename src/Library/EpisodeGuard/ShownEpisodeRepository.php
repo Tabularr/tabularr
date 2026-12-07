@@ -171,7 +171,7 @@ class ShownEpisodeRepository
     /**
      * How many files stand under each kind, hidden ones left out, or only the hidden ones when
      * `$hidden` is true, which Hidden on Metadata Matches lists. A search counts only the files
-     * of the series whose name, year, or folder holds its text, and a set of series keeps or
+     * of the series the search finds by name, year, folder, or ID, and a set of series keeps or
      * leaves out the files of those series.
      *
      * The statement names the order its tables are read in, so it plans the same on a database
@@ -273,7 +273,7 @@ class ShownEpisodeRepository
      * @param list<ShownEpisodeKind> $kinds
      * @param int|null $titleId Only those of one series.
      * @param string|null $eventId Only those one event names.
-     * @param TitleSearch|null $search Only those of the series whose name, year, or folder holds its text.
+     * @param TitleSearch|null $search Only those of the series the search finds by name, year, folder, or ID.
      * @param ShownEpisodeSeries|null $series Only those of a set of series, or all but those.
      * @param bool $hidden Only the files a person hid.
      * @return Result<list<ShownEpisodeRow>>

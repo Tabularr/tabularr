@@ -209,7 +209,7 @@ class EpisodeOrderReview
     }
 
     /**
-     * How many series of a group hold a search's text in their name, year, or folder, which is
+     * How many series of a group a search finds by name, year, folder, or ID, which is
      * the total Episode Orders shows while a person searches.
      *
      * @return Result<int>
@@ -229,7 +229,7 @@ class EpisodeOrderReview
 
     /**
      * One page of a group. A negative limit reads the group whole. A search keeps the series
-     * whose name, year, or folder holds its text.
+     * the search finds by name, year, folder, or ID.
      *
      * @return Result<list<EpisodeOrderReviewRow>>
      */
@@ -330,8 +330,8 @@ class EpisodeOrderReview
 
     /**
      * One page of the series whose TMDB episode order a person set in Tabularr, the newest first,
-     * which Set in Tabularr lists. A negative limit reads them all. A search keeps the series whose
-     * name, year, or folder holds its text.
+     * which Set in Tabularr lists. A negative limit reads them all. A search keeps the series it
+     * finds by name, year, folder, or ID.
      *
      * @return Result<list<PersonOrderChoice>>
      */
@@ -400,7 +400,7 @@ class EpisodeOrderReview
 
     /**
      * One page of the series whose order the app set in a media server, the newest first. A
-     * search keeps the series whose name, year, or folder holds its text.
+     * search keeps the series the search finds by name, year, folder, or ID.
      *
      * @return Result<list<OrderChange>>
      */

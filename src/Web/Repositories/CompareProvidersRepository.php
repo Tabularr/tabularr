@@ -44,8 +44,8 @@ use App\Web\Presenters\CompareSide;
  *   episodes are split. On the TheTVDB side a series is listed only when no TMDB order Tabularr
  *   keeps splits it as TheTVDB does, because such an order already gives a person what they need.
  *
- * A search keeps the titles whose name, year, or folder holds its text, and a search of digits
- * also keeps the titles whose id on either site is that number.
+ * A search keeps the titles it finds by name, year, folder, or ID, and a search of digits also
+ * keeps the titles whose record on either site has that number as its ID.
  */
 class CompareProvidersRepository
 {

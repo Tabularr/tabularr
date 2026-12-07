@@ -97,7 +97,7 @@ class EpisodeOrderReviewRepository
     }
 
     /**
-     * How many series of a group hold a search's text in their name, year, or folder.
+     * How many series of a group a search finds by name, year, folder, or ID.
      *
      * @return Result<int>
      */
@@ -108,7 +108,7 @@ class EpisodeOrderReviewRepository
 
     /**
      * One page of a group by title. A negative limit reads them all. A search keeps the series
-     * whose name, year, or folder holds its text.
+     * the search finds by name, year, folder, or ID.
      *
      * The stored groups name the series of the page through an index, and only their rows are
      * read, 500 at a time for a whole group, which Export Table as CSV and a group's titles read.

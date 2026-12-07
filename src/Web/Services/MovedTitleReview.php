@@ -41,7 +41,7 @@ class MovedTitleReview implements SharedCountSource
 
     /**
      * How many pairs wait, among titles of these kinds or of every kind, 0 when the count
-     * cannot be read. A search counts only the pairs whose name, year, or folder holds its text.
+     * cannot be read. A search counts only the pairs the search finds by name, year, folder, or ID.
      *
      * It is read each time from the index of the open pairs, so the Moved Titles view's count
      * always matches the rows it lists. A failed read counts 0.
@@ -90,8 +90,8 @@ class MovedTitleReview implements SharedCountSource
     }
 
     /**
-     * One page of the pairs that wait, the earliest found first. A search keeps the pairs whose
-     * name, year, or folder holds its text.
+     * One page of the pairs that wait, the earliest found first. A search keeps the pairs it
+     * finds by name, year, folder, or ID.
      *
      * @param list<MediaKind>|null $kinds
      * @return Result<list<MovedTitleRow>>

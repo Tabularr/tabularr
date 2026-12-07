@@ -24,8 +24,7 @@ use App\Web\Http\Request;
  * Servers can be narrowed to one series. The Compare Providers area's views are Missing Titles,
  * Unlinked Records, and Different Seasons, each for one side, what TheTVDB has and TMDB lacks or
  * the other way, and Unlinked Records can keep only the records that name another record or only
- * those that name none, which its group holds. The search narrows every view to the titles whose name, year, or folder holds its
- * text, and it stays when the view, the type, or the group changes, because a person who looks
+ * those that name none, which its group holds. The search narrows every view to the titles it finds by name, year, folder, or ID, and it stays when the view, the type, or the group changes, because a person who looks
  * for one title looks for it in every view. Every value lives in the query string, so a reload,
  * Back and the pager keep it, and a value the page does not offer reads as the default. A view
  * the address names that is not there, an unknown one or the Missing view of a provider that is

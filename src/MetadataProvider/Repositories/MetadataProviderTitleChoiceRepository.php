@@ -79,7 +79,7 @@ class MetadataProviderTitleChoiceRepository
      *
      * @param list<string> $services
      * @param list<MediaKind> $kinds
-     * @param TitleSearch|null $search Keeps only the titles whose name, year, or folder holds its text.
+     * @param TitleSearch|null $search Keeps only the titles the search finds by name, year, folder, or ID.
      * @return Result<list<PersonDecision>>
      */
     public function decisionsPage(array $services, array $kinds, int $limit, int $offset, ?TitleSearch $search = null): Result

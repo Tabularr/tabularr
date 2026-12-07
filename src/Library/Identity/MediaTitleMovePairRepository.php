@@ -441,7 +441,7 @@ class MediaTitleMovePairRepository
      * How many pairs are open, among titles of these kinds or of every kind.
      *
      * @param list<string>|null $titleKinds `media_titles.kind` values, or null for every kind.
-     * @param TitleSearch|null $search Counts only the pairs whose old or new title's name, year, or folder holds its text.
+     * @param TitleSearch|null $search Counts only the pairs whose old or new title the search finds by name, year, folder, or ID.
      * @return Result<int>
      */
     public function countOpen(?array $titleKinds = null, ?TitleSearch $search = null): Result
@@ -460,7 +460,7 @@ class MediaTitleMovePairRepository
      * One page of the open pairs, the earliest found first.
      *
      * @param list<string>|null $titleKinds `media_titles.kind` values, or null for every kind.
-     * @param TitleSearch|null $search Keeps only the pairs whose old or new title's name, year, or folder holds its text.
+     * @param TitleSearch|null $search Keeps only the pairs whose old or new title the search finds by name, year, folder, or ID.
      * @return Result<list<MediaTitleMovePair>>
      */
     public function openPage(?array $titleKinds, int $limit, int $offset, ?TitleSearch $search = null): Result

@@ -6,7 +6,8 @@ namespace App\Core\Database;
 
 /**
  * The text a person types to narrow a list of titles, which keeps a title when each word of the
- * text is held by its name, its year, or its folder name, with ASCII letters matched in either case.
+ * text is held by its name, its year, or its folder name, with ASCII letters matched in either case,
+ * or when the word is an ID the title holds.
  *
  * Each word is matched on its own, so "little tragedies 1980" keeps Little Tragedies (1980) because
  * "little" and "tragedies" are in its name and "1980" is its year, while the whole text is in none
@@ -16,6 +17,16 @@ namespace App\Core\Database;
  * the folder a row shows, so a word such as "media" does not match every title by its library's
  * path. Each word is bound as one LIKE pattern with LIKE's own wildcards escaped, so a percent
  * sign, an underscore, or a backslash in a word matches itself.
+ *
+ * A word that reads as an ID also keeps the titles that hold it, so a link can open a view with one
+ * title found, and a person can paste an ID from a provider's page. A word of digits is a TMDB or a
+ * TheTVDB ID, `tmdb-1399` or `tvdb-121361` names the site, as a folder name such as
+ * `Show (2011) {tmdb-1399}` does, and `tt0944947` or `imdb-tt0944947` is an IMDb ID. Brackets and
+ * braces around a word are left out, and `tmdbid-`, `tmdb:`, and `tmdb://` read as `tmdb-` does. A
+ * word of 24 hexadecimal digits is the ID of a TMDB episode group, which keeps the series whose
+ * stored episode orders hold it. A title holds an ID in its own row of `media_titles` or in a
+ * provider's row of `metadataprovider_titles`, which keeps the IDs that provider's record names, so
+ * a title whose sources disagree is found by each of them.
  */
 final readonly class TitleSearch
 {
@@ -24,6 +35,9 @@ final readonly class TitleSearch
 
     /** The most words matched, because each adds three tests to every row and ten name any title. */
     public const int MAX_WORDS = 10;
+
+    /** The most digits an ID has, which keeps every ID within an SQLite integer. */
+    private const int MAX_ID_DIGITS = 12;
 
     /** @param non-empty-list<string> $words */
     private function __construct(public string $text, public array $words) {}
@@ -82,17 +96,77 @@ final readonly class TitleSearch
         $conditions = [];
         foreach ($this->words as $index => $word) {
             $name = $placeholder . '_w' . $index;
+            $ids = self::idsOf($word, $alias, $name);
             $conditions[] = [
                 'condition' => new SqlFragment(
                     "({$alias}.title LIKE {$name} ESCAPE '\\'"
                     . " OR CAST({$alias}.release_year AS TEXT) LIKE {$name} ESCAPE '\\'"
-                    . " OR ({$alias}.title_path LIKE {$name} ESCAPE '\\' AND {$folder} LIKE {$name} ESCAPE '\\'))",
-                    [$name => [self::pattern($word), SQLITE3_TEXT]],
+                    . " OR ({$alias}.title_path LIKE {$name} ESCAPE '\\' AND {$folder} LIKE {$name} ESCAPE '\\')"
+                    . ($ids === null ? '' : ' OR ' . $ids->sql) . ')',
+                    [$name => [self::pattern($word), SQLITE3_TEXT]] + ($ids?->bindings ?? []),
                 ),
                 'placeholder' => $name,
             ];
         }
 
         return $conditions;
+    }
+
+    /**
+     * The IDs a word names, in the class docblock's forms, as the sites they belong to.
+     *
+     * @return array{tmdb?: int, tvdb?: int, imdb?: string, group?: string}
+     */
+    private static function idsIn(string $word): array
+    {
+        $bare = trim($word, '[](){}');
+        $digits = '(\d{1,' . self::MAX_ID_DIGITS . '})';
+        if (preg_match('/^' . $digits . '$/', $bare, $match) === 1) {
+            return ['tmdb' => (int) $match[1], 'tvdb' => (int) $match[1]];
+        }
+        if (preg_match('/^(tmdb|tvdb)(?:id)?(?:-|:|=|:\/\/)?' . $digits . '$/i', $bare, $match) === 1) {
+            return [strtolower($match[1]) => (int) $match[2]];
+        }
+        if (preg_match('/^(?:imdb(?:id)?(?:-|:|=|:\/\/)?)?(tt\d{1,' . self::MAX_ID_DIGITS . '})$/i', $bare, $match) === 1) {
+            return ['imdb' => strtolower($match[1])];
+        }
+        if (preg_match('/^[0-9a-f]{24}$/i', $bare) === 1) {
+            return ['group' => strtolower($bare)];
+        }
+
+        return [];
+    }
+
+    /**
+     * The test that the title `$alias` holds an ID the word names, or null for a word that names
+     * none. Each subquery names no column of the outer row, so SQLite reads it once for the whole
+     * query rather than once for each title.
+     */
+    private static function idsOf(string $word, string $alias, string $name): ?SqlFragment
+    {
+        $ids = self::idsIn($word);
+        $own = [];
+        $provider = [];
+        $bindings = [];
+        foreach (['tmdb', 'tvdb', 'imdb'] as $site) {
+            if (!isset($ids[$site])) {
+                continue;
+            }
+            $bound = $name . '_' . $site;
+            $own[] = "{$alias}.{$site}_id = {$bound}";
+            $provider[] = "{$site}_id = {$bound}";
+            $bindings[$bound] = [$ids[$site], is_int($ids[$site]) ? SQLITE3_INTEGER : SQLITE3_TEXT];
+        }
+        $tests = $own;
+        if ($provider !== []) {
+            $tests[] = "{$alias}.id IN (SELECT media_title_id FROM metadataprovider_titles WHERE " . implode(' OR ', $provider) . ')';
+        }
+        if (isset($ids['group'])) {
+            $bound = $name . '_group';
+            $tests[] = "{$alias}.id IN (SELECT media_title_id FROM metadataprovider_episode_orders WHERE order_id = {$bound})";
+            $bindings[$bound] = [$ids['group'], SQLITE3_TEXT];
+        }
+
+        return $tests === [] ? null : new SqlFragment(implode(' OR ', $tests), $bindings);
     }
 }

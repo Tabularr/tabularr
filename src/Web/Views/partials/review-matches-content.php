@@ -63,8 +63,8 @@ use App\Web\Services\TopbarPagesNotifier;
  * empty state says which kind holds them.
  *
  * The toolbar has the toggles on the left, the kind of title before Details, and the search on the
- * right, as the task dashboard has them. The search field narrows the view to the titles whose
- * name, year, or folder holds its text, which the server applies, so the count, the line above the
+ * right, as the task dashboard has them. The search field narrows the view to the titles it finds
+ * by name, year, folder, or TMDB, TVDB, or IMDb ID, which the server applies, so the count, the line above the
  * rows, and the pager count what it finds while the Matches list keeps each view's whole count.
  * The field carries hx-preserve, so the text a person types while a search is fetched is never
  * replaced, and it sends the view, type, group, series, and page size from
@@ -236,7 +236,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
         <div class="list-toolbar__end">
             <?= SearchField::open(small: true, extra: 'pm-search') ?>
                 <input type="search" id="review-matches-search" class="search-field-input" name="q" value="<?= ViewEscape::escape($searchText) ?>"
-                       placeholder="Search names, years, and folders" aria-label="Search this view by name, year, or folder" maxlength="<?= ViewEscape::escape((string) TitleSearch::MAX_LENGTH) ?>"
+                       placeholder="Search names, years, folders, and IDs" aria-label="Search this view by name, year, folder, or TMDB, TVDB, or IMDb ID" maxlength="<?= ViewEscape::escape((string) TitleSearch::MAX_LENGTH) ?>"
                        hx-get="<?= ViewEscape::escape(ReviewMatchesQuery::PARTIAL_PATH) ?>" hx-trigger="input changed delay:300ms, search"
                        hx-include="#review-matches-params" hx-target="#review-matches" hx-swap="innerHTML" hx-sync="this:replace" hx-preserve>
             <?= SearchField::close() ?>
@@ -280,7 +280,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
     require __DIR__ . '/review-matches-yours.php';
     ?>
 <?php elseif ($searchText !== '' && $review['pairs'] === [] && $review['rows'] === []): ?>
-    <?= EmptyState::html('No title in this view matches “' . $searchText . '”.', 'The search looks in each title\'s name, year, and folder name. Clear the search field to list every title in this view.', icon: Icon::Search) ?>
+    <?= EmptyState::html('No title in this view matches “' . $searchText . '”.', 'The search looks in each title\'s name, year, and folder name, and finds a title by its TMDB, TVDB, or IMDb ID. Clear the search field to list every title in this view.', icon: Icon::Search) ?>
 <?php elseif ($moved && $review['pairs'] === []): ?>
     <?= EmptyState::html('No title is waiting at a new folder.', 'A scan lists a title here when all its files are gone and a title with the same folder name and ID holds files at another folder.', icon: Icon::ReviewMatches) ?>
 <?php elseif ($moved): ?>

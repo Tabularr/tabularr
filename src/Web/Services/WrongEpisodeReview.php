@@ -50,7 +50,7 @@ class WrongEpisodeReview
 
     /**
      * How many files stand under each kind that is on, of the library or of one series. A search
-     * counts only the files of the series whose name, year, or folder holds its text, and a set of
+     * counts only the files of the series the search finds by name, year, folder, or ID, and a set of
      * series keeps or leaves out the files of those series.
      *
      * @return Result<array<string, int>> Keyed by kind.
@@ -107,7 +107,7 @@ class WrongEpisodeReview
 
     /**
      * One page of the files, of the library or of one series. A negative limit reads them all. A
-     * search keeps the files of the series whose name, year, or folder holds its text, and a set
+     * search keeps the files of the series the search finds by name, year, folder, or ID, and a set
      * of series keeps or leaves out the files of those series.
      *
      * @param list<ShownEpisodeKind> $kinds
@@ -167,7 +167,7 @@ class WrongEpisodeReview
 
     /**
      * One page of the files of the kinds that are on that a person hid, the latest hidden first,
-     * for Hidden. A search keeps the files of the series whose name, year, or folder holds its text.
+     * for Hidden. A search keeps the files of the series the search finds by name, year, folder, or ID.
      *
      * @return Result<list<array{row: ShownEpisodeRow, link: string}>>
      */
