@@ -111,7 +111,7 @@ final class PurgeScannedDataSystemTask implements ExecutableTask
         $libraryId = $this->libraryId();
         $path = $this->path();
         $what = $this->scopeName($libraryId, $path);
-        $reporter->emit('running', 1, 'Finding the scanned data of ' . $what . '.', null, 'info');
+        $reporter->emit('running', 5, 'Finding the scanned data of ' . $what . '.', null, 'info');
         $stopped = false;
         $progress = static function (string $step, int $done, int $total) use ($reporter, &$stopped): bool {
             $percent = $step === 'files'
@@ -167,8 +167,13 @@ final class PurgeScannedDataSystemTask implements ExecutableTask
     private function purgeChosenTitles(TaskProgressReporter $reporter): Result
     {
         $albums = $this->chosenTitles() === self::PURGE_ALBUMS_WITHOUT_MEDIA;
-        $reporter->emit('running', 1, $albums ? 'Removing the albums without audio or video.' : 'Removing the empty titles.', null, 'info');
         $titleIds = $this->titleIds();
+        // The removal is one transaction, so this line stays until it ends. The albums are the
+        // ones the person chose, so the line counts them. The empty titles are every one the
+        // purge finds plus the held ones the person checked, which only the purge counts.
+        $reporter->emit('running', 6, $albums
+            ? 'Removing ' . CountFormatter::withNoun(count($titleIds), 'album without audio or video', 'albums without audio or video') . '.'
+            : 'Removing the empty titles.', null, 'info');
         $purged = $albums ? $this->albumsWithoutMedia->remove($titleIds) : $this->purger->purgeTitlesEmptiedByMoves($titleIds);
         $purged->log($this->resultHandler, __METHOD__);
         if ($purged->isFailure()) {

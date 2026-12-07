@@ -352,6 +352,10 @@ final class TaskWorkerServiceTest extends TestCase
         $factory->method('create')->willReturn(Result::successWithArray(['task' => $task], '', LogLevel::Debug));
 
         $reporter = self::createStub(TaskProgressReporter::class);
+        // The worker's start line, which the reporter writes as a line of its own.
+        $reporter->method('started')->willReturnCallback(function (string $label): void {
+            $this->emittedMessages[] = 'Worker started for ' . $label . '.';
+        });
         $reporter->method('emit')->willReturnCallback(
             function (string $status, int $percent, string $message, ?string $file = null, string $level = 'info', array $extra = []): void {
                 $this->emittedLevel = $level;

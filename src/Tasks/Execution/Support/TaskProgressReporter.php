@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Events\EventFlusher;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Progress\StageSnapshot;
 use App\Core\Utils\Cast;
@@ -249,6 +250,21 @@ class TaskProgressReporter
     public function setResultCounts(TaskRunSummary $counts): void
     {
         $this->resultCounts = $counts;
+    }
+
+    /**
+     * Writes the worker's start line for the task named `$label`, and makes the task's own first
+     * line after it a write too.
+     *
+     * The task says what it does at once, such as "Removing 5,000 empty titles.", which falls in
+     * the cadence window this line opens and was dropped, so a task of one long step showed the
+     * start line for its whole run. The one flush it arms is spent on the next line, and the lines
+     * after that are paced as before.
+     */
+    public function started(string $label, ?string $currentFile): void
+    {
+        $this->emit('running', 5, 'Worker started for ' . LogText::name($label) . '.', $currentFile, 'debug');
+        $this->forceNextFlush = true;
     }
 
     /** Publishes the next stage transition even inside the normal progress interval. */

@@ -71,7 +71,7 @@ final class PurgeScannedDataSystemTaskTest extends TestCase
         $outcome = $this->outcome(['purge_library_id' => 7, 'then_remove' => 'library', 'remove_key' => 'movies']);
 
         self::assertSame([
-            [1, 'Finding the scanned data of Movies.'],
+            [5, 'Finding the scanned data of Movies.'],
             [42, 'Removed 1,000 of 2,000 files.'],
             [92, 'Removed 50 of 100 titles.'],
         ], $messages);
@@ -159,7 +159,7 @@ final class PurgeScannedDataSystemTaskTest extends TestCase
 
         $outcome = $this->outcome(['purge_titles' => PurgeScannedDataSystemTask::PURGE_EMPTY_TITLES, 'purge_title_ids' => '7,9']);
 
-        self::assertSame([[1, 'Removing the empty titles.']], $messages);
+        self::assertSame([[6, 'Removing the empty titles.']], $messages);
         self::assertSame('Removed 3 empty titles.', $outcome);
     }
 

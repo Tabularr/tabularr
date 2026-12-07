@@ -274,6 +274,32 @@ final class TaskProgressReporterTest extends TestCase
     }
 
     /**
+     * The worker's start line is followed at once by the task's own first line, such as "Removing
+     * 5,000 empty titles." The first line falls in the cadence window and was dropped, so a task
+     * of one long step said "Worker started" for its whole run. The start line arms one flush, so
+     * the task's first line is written and published, and the lines after it are paced again.
+     */
+    public function testTheTasksFirstLineAfterTheWorkersStartIsAlwaysWritten(): void
+    {
+        $written = [];
+        $jobRepository = $this->createMock(TaskJobLifecycleRepository::class);
+        $jobRepository->expects($this->exactly(2))->method('updateProgress')
+            ->willReturnCallback(static function (int $jobId, string $status, int $percent, string $message) use (&$written): Result {
+                $written[] = $message;
+                return Result::success();
+            });
+        $mercurePublisher = self::createStub(MercurePublisher::class);
+        $mercurePublisher->method('publishTaskEvent')->willReturn(Result::success());
+        $reporter = new TaskProgressReporter(new \App\Core\Utils\SystemMonotonicClock(), $jobRepository, $mercurePublisher, self::createStub(ResultHandler::class), 5, TaskKeys::of(ConvertToMp4::class));
+
+        $reporter->started('Convert to MP4', '/media/a.mkv');
+        $reporter->emit('running', 1, 'Removing 5,000 empty titles.');
+        $reporter->emit('running', 2, 'A tick inside the cadence window.');
+
+        self::assertSame(['Worker started for Convert to MP4.', 'Removing 5,000 empty titles.'], $written);
+    }
+
+    /**
      * A failed or canceled run closes at the percent it last wrote, whatever its caller
      * passes, and a completed one at the percent it is handed.
      *
