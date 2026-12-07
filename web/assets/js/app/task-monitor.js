@@ -1609,7 +1609,7 @@ function openTaskMonitorFor(jobId) {
 /**
  * Opens the real run after a successful launch, and says so when Run for Real stopped the dry
  * run this monitor shows to start it.
- * @param {{detail?: {successful?: boolean, xhr?: {responseText: string}}}} event
+ * @param {{detail?: {successful?: boolean, elt?: Element, xhr?: {responseText: string}}}} event
  */
 function handleRunForRealResponse(event) {
     let body;
@@ -1621,7 +1621,16 @@ function handleRunForRealResponse(event) {
     const newJobId = Number(body.data?.job_id || 0);
     if (!event?.detail?.successful || body.ok !== true || newJobId < 1) {
         const message = extractErrorMessage(body, "");
-        toast.error(message || "The task did not start.");
+        // The refusal is pinned to the button rather than written as the footer's status line,
+        // because a dry run that keeps working re-sends its footer with every pull of the file
+        // list, and the line went with it. An anchored toast moves to the corner when its
+        // button is replaced, so the sentence stays for its whole reading time.
+        const pressed = event?.detail?.elt;
+        if (pressed instanceof HTMLElement && pressed.isConnected) {
+            toast.error(message || "The task did not start.", {anchor: pressed});
+        } else {
+            toast.error(message || "The task did not start.");
+        }
         return;
     }
     queueAffectedRowsForTask(String(body.data?.task_key || ""), [], body.data?.target_paths || [], String(newJobId));
