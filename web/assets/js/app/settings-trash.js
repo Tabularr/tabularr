@@ -485,7 +485,7 @@ export function initTrashPage() {
         const label = selected.selected_ids ? "Delete Selected" : (filtered ? "Delete Matches" : "Empty Trash");
         const confirmed = await confirmDialog({
             title: label,
-            message: `This permanently deletes up to ${countText(count, "file", "files")} recorded in trash and marks missing copies as gone. Their recorded size is ${formatBytes(countPayload.bytes)}, not counting backups without a recorded size.`,
+            message: `This permanently deletes ${countText(count, "file", "files")} from the trash, ${formatBytes(countPayload.bytes)} in all, not counting kept copies whose size was never recorded. A file that is already gone from the disk is marked as gone.`,
             listLabel: "What goes:",
             list: confirmLines("emptyTrash"),
             variant: "danger",

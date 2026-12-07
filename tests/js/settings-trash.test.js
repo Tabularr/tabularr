@@ -147,7 +147,7 @@ describe("settings-trash restore feedback", () => {
         document.getElementById("trash-empty").click();
         await vi.waitFor(() => expect(confirmDialog).toHaveBeenCalledWith(expect.objectContaining({
             title: "Delete Selected",
-            message: "This permanently deletes up to 4 files recorded in trash and marks missing copies as gone. Their recorded size is 4.00 KB, not counting backups without a recorded size.",
+            message: "This permanently deletes 4 files from the trash, 4.00 KB in all, not counting kept copies whose size was never recorded. A file that is already gone from the disk is marked as gone.",
         })));
         const url = fetch.mock.calls.at(-1)[0];
         expect(JSON.parse(new URL(url, "http://test").searchParams.get("selected_ids"))).toEqual(["file:1", "file:2", "file:3"]);
@@ -443,7 +443,7 @@ describe("settings-trash restore feedback", () => {
         expect(fetch.mock.calls.some(([url]) => url.includes("q=Show"))).toBe(true);
         expect(confirmDialog).toHaveBeenCalledWith(expect.objectContaining({
             variant: "danger",
-            message: "This permanently deletes up to 2 files recorded in trash and marks missing copies as gone. Their recorded size is 2.00 KB, not counting backups without a recorded size.",
+            message: "This permanently deletes 2 files from the trash, 2.00 KB in all, not counting kept copies whose size was never recorded. A file that is already gone from the disk is marked as gone.",
         }));
         expect(postForm).toHaveBeenCalledWith("/settings/trash/empty", {q: "Show", state: "", source: "user", task: ""}, {}, expect.any(Function));
         expect(window.htmx.ajax).toHaveBeenCalledWith("GET", "/settings/trash/table?page=1", {
