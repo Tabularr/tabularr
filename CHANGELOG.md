@@ -1370,8 +1370,8 @@ All notable changes to this project are documented here. The format follows
   so the episode numbers line up and the episodes sort in their order. When only some episodes need
   it cut, those fail and keep their names, and the result says how to make room for the whole show's
   title, rather than giving one episode a show's title the others do not have. An episode whose
-  show's title an earlier run cut shorter than the others' fails too, and the run's closing note
-  names it.
+  show's title an earlier run cut shorter than the others end up with fails too, and the run's
+  closing note names it, while one an earlier run cut less than the others is cut further to match.
 - **Docs — The home page's three preset builder pictures line up at one size.** The picture of the
   Style Preset Builder shows the whole right side of the builder, with the preview of how each cell
   looks and the buttons at its foot, at the same size as the Column Preset Builder and Filter Preset

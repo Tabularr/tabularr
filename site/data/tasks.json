@@ -2356,7 +2356,7 @@
                     "key": "shorten_show_title",
                     "label": "Shorten the Show's Title",
                     "type": "checkbox",
-                    "description": "The show's title in an episode's name also loses words from its end, at whole words, once the episode title is down to its fewest characters. It is cut the same in every episode of a season folder in the run: when every episode needs it cut, each loses as many words as the one that needs the most, and when only some do, those fail rather than get a show's title the other episodes do not have. An episode whose show's title an earlier run cut differently fails too, and the run's closing note names it. When this is off, the show's title is never cut, and only the episode title is.",
+                    "description": "The show's title in an episode's name also loses words from its end, at whole words, once the episode title is down to its fewest characters. It is cut the same in every episode of a season folder in the run: when every episode needs it cut, each loses as many words as the one that needs the most, and when only some do, those fail rather than get a show's title the other episodes do not have. An episode an earlier run cut counts as needing the cut it has. When its show's title is shorter than the one the other episodes of its folder end up with, it fails, because the task cannot put the cut words back, and the run's closing note names it. When this is off, the show's title is never cut, and only the episode title is.",
                     "default": false
                 },
                 {

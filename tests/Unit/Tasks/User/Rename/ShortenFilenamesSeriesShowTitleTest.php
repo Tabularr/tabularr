@@ -191,6 +191,51 @@ final class ShortenFilenamesSeriesShowTitleTest extends TestCase
         );
     }
 
+    /**
+     * A season an earlier version cut file by file, as it left A Returner's Magic Should Be Special
+     * on the lab guest: three episodes have "A Returner's Magic Should...", seven have "A Returner's
+     * Magic Should Be...", and the two whose names it could not shorten enough keep the whole show's
+     * title. Every episode needs its show's title cut, the whole ones too, so each gets the cut the
+     * one that needs the most has. The seven are cut further to match, the three keep their names, and
+     * the two whole ones fail because no cut fits them. None of them is an earlier cut that cannot be
+     * put back, because the show's title the folder gets is no longer than theirs.
+     */
+    public function testWhenEveryEpisodeNeedsTheCutAnEarlierCutLongerThanTheSharedOneIsCutFurther(): void
+    {
+        $root = '/media/media/media/Series/ANIME-DUAL';
+        $folder = $root . '/A Returner\'s Magic Should Be Special (2023) {tvdb-432815}/Season 01';
+        $titles = [1 => 'Destruction', 'The Test', 'Comrades', 'Forming a Party', 'Rapier', 'Final Round', 'Magical Beasts', 'Crash', 'Showdown', 'Respite', 'A Raid', 'Anti-Mage'];
+        $show = static fn(int $episode): string => match (true) {
+            in_array($episode, [1, 6, 12], true) => 'A Returner\'s Magic Should...',
+            in_array($episode, [4, 7], true)     => 'A Returner\'s Magic Should Be Special',
+            default                              => 'A Returner\'s Magic Should Be...',
+        };
+        $name = static fn(int $episode, string $showTitle): string => sprintf('%s (2023) - S01E%02d - %03d - [CMv3][HDTV-1080p][10bit][x265][AAC 2.0][EN+JA] - %s -Judas.mkv', $showTitle, $episode, $episode, $titles[$episode]);
+        $names = [];
+        foreach ($titles as $episode => $title) {
+            $names[sprintf('E%02d', $episode)] = $name($episode, $show($episode));
+        }
+
+        $outcomes = $this->runOver($folder, $names, ['target_path_length' => 240], [$root]);
+
+        self::assertSame(['E04', 'E07'], array_keys(array_filter($outcomes, static fn(ProcessOutcome $outcome): bool => $outcome->isFailed())));
+        self::assertSame(ShortenFilenames::WOULD_BE_TOO_LONG, $outcomes['E04']->report?->summary);
+        self::assertSame(ShortenFilenames::WOULD_BE_TOO_LONG, $outcomes['E07']->report?->summary);
+        foreach ([1, 6, 12] as $episode) {
+            $outcome = $outcomes[sprintf('E%02d', $episode)];
+            self::assertFalse($outcome->wouldChange || $outcome->isFailed(), 'an episode that already has the shared show\'s title keeps its name');
+        }
+        foreach ([2, 3, 5, 8, 9, 10, 11] as $episode) {
+            $outcome = $outcomes[sprintf('E%02d', $episode)];
+            self::assertSame($name($episode, 'A Returner\'s Magic Should...'), self::newName($outcome));
+            self::assertStringContainsString('the show\'s title would keep 25 of its 36 characters to match the other episodes in its folder', $outcome->report->summary ?? '');
+        }
+        self::assertSame(
+            '2 files would fail, because their names cannot be shortened enough. Shorten the name of the folder "A Returner\'s Magic Should Be Special (2023) {tvdb-432815}" by at least 4 characters.',
+            $this->closingNote(),
+        );
+    }
+
     /** Only the files the run holds are compared, so a run without the earlier cut changes nothing. */
     public function testAFileTheRunDoesNotHoldIsNotCompared(): void
     {
