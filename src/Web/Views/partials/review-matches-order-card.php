@@ -153,6 +153,21 @@ $keptWay = !$placed && $doneAt !== 'menu' && $undoVals !== '' && $ways === [] &&
                     hx-target="closest [data-match-target]" hx-swap="outerHTML"<?= $busy ?>><?= $spinner ?> Hide for This Series</button>
         </div>
     <?php endif; ?>
+    <?php if ($row->withoutEpisodeNumber !== []): ?>
+        <?php // A file a scan could place on no episode, because its name holds no episode number, waits for a person to rename it.?>
+        <h3 class="pm-ways-head">Files Without an Episode Number</h3>
+        <ul class="pm-ways" data-files-without-episode-number>
+            <?php foreach ($row->filesWithoutEpisodeNumber() as $unnumbered): ?>
+                <li class="pm-way is-best">
+                    <span class="pm-way__mark"><?= Icon::EpisodeWayRename->html() ?></span>
+                    <div>
+                        <p class="pm-way__name"><span data-tooltip="<?= ViewEscape::escape($unnumbered['path']) ?>"><?= ViewEscape::name($unnumbered['shown']) ?></span></p>
+                        <p class="pm-way__why"><?= ViewEscape::escape(EpisodeOrderReviewRow::withoutEpisodeNumberSentence()) ?></p>
+                    </div>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    <?php endif; ?>
     <?php foreach ($ways === [] ? [] : [['Ways Out, in the Order to Try Them', array_slice($ways, 0, 1)], ['If That Is Not Enough', array_slice($ways, 1)]] as [$waysHead, $waysPart]): ?>
         <?php if ($waysPart !== []): ?>
             <h3 class="pm-ways-head"><?= ViewEscape::escape($waysHead) ?></h3>

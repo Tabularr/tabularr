@@ -19,6 +19,7 @@ use App\Core\Utils\RowCast;
 use App\Library\EpisodeGuard\ShownEpisodeSeries;
 use App\Library\Merge\MetadataMergeService;
 use App\Library\Models\ArtworkKind;
+use App\Library\Scanner\MediaKindEntryParsers;
 use App\MediaServer\EpisodeOrders\OrderChange;
 use App\MediaServer\EpisodeOrders\OrderChangeRepository;
 use App\MediaServer\EpisodeOrders\ServerShow;
@@ -80,7 +81,47 @@ class EpisodeOrderReview
         private readonly MetadataProviderTitleChoiceRepository $titleChoices,
         private readonly NextEpisodeWarning $nextEpisodes,
         private readonly EpisodeOrderFetch $fetch,
+        private readonly MediaKindEntryParsers $names,
     ) {}
+
+    /**
+     * Each series' files whose names hold no episode number, such as `Season 01/The Lonely
+     * Pride.mkv`, keyed by the series' ID, the series in the order of their names. A scan gives
+     * such a file an item of its own, and Tabularr never guesses its episode from its title, so
+     * No Episode Number and the series' card list it until a person renames it with its season and
+     * episode. A file whose name holds a number that names no episode, such as S08E00, is left out,
+     * because its name has a number.
+     *
+     * @return Result<array<int, list<array{id: int, path: string}>>>
+     */
+    public function filesWithoutEpisodeNumber(): Result
+    {
+        $read = $this->review->unplacedSeriesFiles();
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $bySeries = [];
+        foreach ($read->getValue() as $file) {
+            if ($this->names->parse(MediaKind::Series, $file['path'], true)->entryNumbers === []) {
+                $bySeries[$file['title']][] = ['id' => $file['id'], 'path' => $file['path']];
+            }
+        }
+
+        return Result::successWithArray($bySeries, 'Files without an episode number read.', LogLevel::Debug);
+    }
+
+    /**
+     * The series No Episode Number lists that a search finds, one page in the order of their names.
+     * A negative limit reads them all.
+     *
+     * @return Result<list<int>>
+     */
+    private function seriesWithoutEpisodeNumber(int $limit, int $offset, ?TitleSearch $search = null): Result
+    {
+        $files = $this->filesWithoutEpisodeNumber();
+
+        return $files->isFailure() ? $files : $this->review->seriesAmong(array_keys($files->getValue()), $limit, $offset, $search);
+    }
 
     /** Whether the view has a provider whose orders it can show. */
     public function available(): bool
@@ -125,6 +166,11 @@ class EpisodeOrderReview
                 $counts[$group->value] = $read->getValue()[$group->value] ?? 0;
             }
         }
+        $unnumbered = $this->filesWithoutEpisodeNumber();
+        if ($unnumbered->isFailure()) {
+            return $unnumbered;
+        }
+        $counts[EpisodeOrderGroup::NoEpisodeNumber->value] = count($unnumbered->getValue());
         if (!$whatWasSet) {
             return Result::successWithArray($counts, 'Episode order groups that can wait counted.', LogLevel::Debug);
         }
@@ -211,6 +257,11 @@ class EpisodeOrderReview
         if ($group === EpisodeOrderGroup::Chosen) {
             return $this->titleChoices->chosenOrdersCount($this->service(ExternalIdScheme::Tmdb), $search);
         }
+        if ($group === EpisodeOrderGroup::NoEpisodeNumber) {
+            $series = $this->seriesWithoutEpisodeNumber(-1, 0, $search);
+
+            return $series->isFailure() ? $series : Result::successWithInt(count($series->getValue()), '', LogLevel::Debug);
+        }
         $snapshot = $this->review->snapshot();
 
         return $snapshot->isFailure() ? $snapshot : $this->review->searchedCount($snapshot->getValue(), $group, $search);
@@ -225,6 +276,15 @@ class EpisodeOrderReview
     public function page(EpisodeOrderGroup $group, int $limit, int $offset, ?TitleSearch $search = null): Result
     {
         $tmdb = $this->service(ExternalIdScheme::Tmdb);
+        if ($group === EpisodeOrderGroup::NoEpisodeNumber) {
+            $series = $this->seriesWithoutEpisodeNumber($limit, $offset, $search);
+            $listed = $series->isFailure() ? $series : $this->review->rowsOf($series->getValue(), $tmdb, $this->service(ExternalIdScheme::Tvdb));
+            if ($listed->isFailure() || $listed->getValue() === []) {
+                return $listed->isFailure() ? $listed : Result::successWithArray([], 'No series has a file without an episode number.', LogLevel::Debug);
+            }
+
+            return $this->rowsOf($listed->getValue(), $tmdb);
+        }
         $snapshot = $this->review->snapshot();
         if ($snapshot->isFailure()) {
             return $snapshot;
@@ -272,6 +332,9 @@ class EpisodeOrderReview
     private function rowsOf(array $listed, string $tmdb): Result
     {
         $rows = [];
+        // The files without an episode number only add to a card, so a failed read draws the cards without them.
+        $unnumbered = $this->filesWithoutEpisodeNumber()->log($this->resultHandler, __METHOD__);
+        $unnumbered = $unnumbered->isSuccess() ? $unnumbered->getValue() : [];
         foreach (array_chunk($listed, 500) as $chunk) {
             $ids = array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $chunk);
             $orders = $this->orders->ordersOf($ids, $tmdb);
@@ -312,6 +375,7 @@ class EpisodeOrderReview
                     array_map(fn(array $server): EpisodeServerShows => EpisodeServerShows::of($server, $this->plexmatchReaders->forType($server['service']) !== null, ConnectionTypes::find($server['service'])->label ?? ''), $servers->isSuccess() ? $servers->getValue()[$titleId] ?? [] : []),
                     $manager === '' ? '' : ConnectionTypes::find($manager)->label ?? $manager,
                     $nextEpisodes->isSuccess() ? $nextEpisodes->getValue()[$titleId] ?? null : null,
+                    array_map(static fn(array $file): string => $file['path'], $unnumbered[$titleId] ?? []),
                 );
             }
         }
@@ -371,6 +435,9 @@ class EpisodeOrderReview
             $chosen = $this->chosen(-1, 0);
 
             return $chosen->isFailure() ? $chosen : Result::successWithArray(array_map(static fn(PersonOrderChoice $choice): int => $choice->titleId, $chosen->getValue()), '', LogLevel::Debug);
+        }
+        if ($group === EpisodeOrderGroup::NoEpisodeNumber) {
+            return $this->seriesWithoutEpisodeNumber(-1, 0);
         }
         if ($group === EpisodeOrderGroup::Changed) {
             $changes = $this->changes->page(-1, 0);
@@ -736,8 +803,9 @@ class EpisodeOrderReview
      * @param list<EpisodeServerShows> $servers What each media server shows of the series.
      * @param string $managedBy The media manager that names the series' files, '' for none.
      * @param array{episode: NextEpisode, servers: list<string>}|null $nextEpisode The next episode to warn of, or null.
+     * @param list<string> $withoutEpisodeNumber The paths of the series' files whose names hold no episode number.
      */
-    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null): EpisodeOrderReviewRow
+    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null, array $withoutEpisodeNumber = []): EpisodeOrderReviewRow
     {
         $group = EpisodeOrderGroup::tryFrom(RowCast::string($row['grp'] ?? null)) ?? EpisodeOrderGroup::Needs;
         $tmdb = $this->service(ExternalIdScheme::Tmdb);
@@ -780,6 +848,7 @@ class EpisodeOrderReview
             $this->canFetchOrders($row, $failures),
             $nextEpisode['episode'] ?? null,
             $nextEpisode['servers'] ?? [],
+            $withoutEpisodeNumber,
         );
     }
 

@@ -130,6 +130,20 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringContainsString('data-done-notice="The warning of the next episode is hidden for this series."', $hidden);
     }
 
+    /**
+     * A series' card lists each file whose name holds no episode number with its path inside the
+     * series' folder, the whole path in its tooltip, and the sentence that says to rename it, and a
+     * card with none lists nothing.
+     */
+    public function testTheCardListsEachFileWithoutAnEpisodeNumberAndSaysToRenameIt(): void
+    {
+        $row = self::card(group: EpisodeOrderGroup::Fits, withoutEpisodeNumber: ['/tv/Star Harbor/Season 01/The Lonely <Pride>.mkv']);
+        $card = $this->render('partials/review-matches-order-card.php', ['row' => $row]);
+
+        self::assertMatchesRegularExpression('~<h3 class="pm-ways-head">Files Without an Episode Number</h3>\s*<ul class="pm-ways" data-files-without-episode-number>\s*<li class="pm-way is-best">.*?<span data-tooltip="/tv/Star Harbor/Season 01/The Lonely &lt;Pride&gt;\.mkv"><bdi>Season 01/The Lonely &lt;Pride&gt;\.mkv</bdi></span>.*?<p class="pm-way__why">Its name has no episode number, so rename it with its season and episode, such as S01E03, and Tabularr places it at the next scan\.</p>~s', $card);
+        self::assertStringNotContainsString('data-files-without-episode-number', $this->render('partials/review-matches-order-card.php', ['row' => self::card(group: EpisodeOrderGroup::Fits)]));
+    }
+
     /** TheTVDB's row says the last day Plex offered TheTVDB's orders in the date format of Settings, as the card's does. */
     public function testTheInPlexColumnNamesTheLastDayOfTheTvdbsOrdersInTheDateFormat(): void
     {
@@ -602,14 +616,15 @@ final class EpisodeOrderControllerTest extends TestCase
     /**
      * @param list<EpisodeOrderLine>|null $lines The orders, or null for TMDB Seasons, which fits and Plex shows, TMDB Aired in use, and TheTVDB's Aired.
      * @param list<string> $failures
+     * @param list<string> $withoutEpisodeNumber
      */
-    private static function card(EpisodeOrderGroup $group = EpisodeOrderGroup::Switch, string $tmdbId = '7', string $tvdbId = '', ?array $lines = null, string $serverOrder = 'Plex: the library\'s default order', array $failures = [], bool $canFetchOrders = false, ?NextEpisode $nextEpisode = null): EpisodeOrderReviewRow
+    private static function card(EpisodeOrderGroup $group = EpisodeOrderGroup::Switch, string $tmdbId = '7', string $tvdbId = '', ?array $lines = null, string $serverOrder = 'Plex: the library\'s default order', array $failures = [], bool $canFetchOrders = false, ?NextEpisode $nextEpisode = null, array $withoutEpisodeNumber = []): EpisodeOrderReviewRow
     {
         return new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', $group, [1 => 2], $lines ?? [
             (new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons <i>', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true))->withInPlexNow(EpisodeOrderLine::PLEX_CURRENT),
             new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 1, 2 => 1], new EpisodeOrderScore(1, 1, 0, 0, null), true, EpisodeOrderLine::OFFERED, false),
             new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], null, true),
-        ], $serverOrder, '', '', false, true, orderFailures: $failures, tmdbService: 'themoviedb', tmdbId: $tmdbId, tvdbId: $tvdbId, orderSource: 'from Sonarr', canFetchOrders: $canFetchOrders, nextEpisode: $nextEpisode, nextEpisodeServers: ['Plex']);
+        ], $serverOrder, '', '', false, true, orderFailures: $failures, tmdbService: 'themoviedb', tmdbId: $tmdbId, tvdbId: $tvdbId, orderSource: 'from Sonarr', canFetchOrders: $canFetchOrders, nextEpisode: $nextEpisode, nextEpisodeServers: ['Plex'], withoutEpisodeNumber: $withoutEpisodeNumber);
     }
 
     /** @param array<string, mixed> $vars */

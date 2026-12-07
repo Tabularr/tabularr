@@ -59,6 +59,7 @@ Each series with files is in one group, and each group shows how many series it 
 |---|---|
 | *Episode: Order Found* | A TMDB order has every file at the same episode number, and Plex isn't using it yet. *Set in Plex…* sets the series to that order where Plex offers it |
 | *Episode: No Match* | Every TMDB order numbers some of the files differently, so a media server that numbers the series by TMDB shows some of its files as the wrong episode. Each row lists the ways out in the order to try them |
+| *Episode: No Episode Number* | A file of the series has no episode number in its name, such as `Season 01/The Lonely Pride.mkv`, so Tabularr matches it to no episode. The series' card lists each such file with its path. Rename the file with its season and episode, such as S01E03, and Tabularr places it at the next scan. Tabularr never guesses the episode from the episode's title in the name |
 | *Episode: Kept on TVDB* | The series has ended, TVDB's order has its files at the same episode number, Plex shows it correctly today and isn't using a TMDB order for it, and every TMDB order numbers some of its files differently. Nothing new will air, so nothing has to change. *Pin to TVDB…* sets TVDB's order on the series itself, so changing the library's default doesn't affect it |
 | *Episode: Missing TMDB* | No TMDB series is matched to it yet. Match it under *Title: Missing TMDB* in the *Title Matching* area of [Metadata Matches](metadata-matches.md), or add the series on TMDB if it is not there |
 | *Episode: Not Fetched* | It is matched, but a scan hasn't fetched its TMDB episodes yet. If the last fetch failed, the row says why. If the matched ID is wrong, choose another under *Title: Missing TMDB* |
@@ -70,7 +71,7 @@ Each series with files is in one group, and each group shows how many series it 
 
 ![The *Episode: Order Found* group of Episode Matching, with Slam Dunk, an anime that one TMDB order has at the same episode numbers](shot:episode-orders "*Episode: Order Found*. For each order the series shows how many of its files are at the same episode number, whether Plex offers it, how many episodes it holds in each season, and the ways out in the order to try them.")
 
-*Episode: Missing TMDB*, *Episode: Not Fetched*, *Episode: Hidden*, *Episode: Set by You*, and *Episode: Set in Plex* only show when they have a series in them. A series under *Episode: Set by You* or *Episode: Set in Plex* is in its own group too.
+*Episode: No Episode Number*, *Episode: Missing TMDB*, *Episode: Not Fetched*, *Episode: Hidden*, *Episode: Set by You*, and *Episode: Set in Plex* only show when they have a series in them. A series under *Episode: No Episode Number*, *Episode: Set by You*, or *Episode: Set in Plex* is in its own group too, and its card names that group.
 
 The search field above the list keeps the series of the group you are on whose name, year, or folder name holds the text you type, as the [search in Metadata Matches](metadata-matches.md#the-title-matching-views) does. *Export Table as CSV* saves the series of the group that the search keeps, so the file holds what the page shows.
 
@@ -124,6 +125,10 @@ Under *Episode: Order Found*, when every Plex server still shows every file as t
 | *Rename Files to Episode Order…* | Starts {task:3b3ffe32} on the series once you confirm. It can't help while Sonarr or another media manager manages the series, because the manager would rename the files back |
 
 A line under the button says whether the task was started.
+
+### Files without an episode number
+
+A series with a file whose name has no episode number shows the file under *Files Without an Episode Number* on its card, in whichever group the series is in. Each file shows its path inside the series' folder, with the whole path in its tooltip, and the sentence "Its name has no episode number, so rename it with its season and episode, such as S01E03, and Tabularr places it at the next scan." A name with a number that names no episode, such as S08E00, is not listed, because it has a number.
 
 ### What each media server shows
 

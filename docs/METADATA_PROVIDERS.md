@@ -1266,6 +1266,15 @@ The Episode Matching area of Metadata Matches puts each series with files in one
 | Episode: Kept on TVDB | That ended, that no Plex library plays under a TMDB order, that Plex shows with IDs and no file wrong, and whose files fit TheTVDB's order |
 | Episode: No Match | Any other |
 
+- No Episode Number (`NoEpisodeNumber`) lists each series with a live video file that a scan gave a
+  `dedicated` item, because the file's name read no episode, and whose name `MediaKindEntryParsers`
+  still reads no episode number from, such as `Season 01/The Lonely Pride.mkv`. A name with a number
+  that names no episode, such as S08E00, is left out. `EpisodeOrderReviewRepository::unplacedSeriesFiles()`
+  reads the candidates through `SharedCounts`, `EpisodeOrderReview::filesWithoutEpisodeNumber()` reads
+  each name again, and every card of the series lists the files with their paths, so the series is in
+  its stored group too. The overview counts it as waiting, because a person renames the file, and
+  Tabularr never guesses an episode from the episode's title in a name. See
+  [MEDIA_IDENTITY.md](MEDIA_IDENTITY.md) for the dedicated item.
 - Set in Plex lists `mediaserver_order_changes`, and a series in it is in its other group too. See
   [MEDIA_SERVERS.md "Episode orders"](MEDIA_SERVERS.md#episode-orders). Set in Tabularr (`Chosen`)
   lists the rows of `metadataprovider_title_choices` with an `episode_order_chosen_at`, the newest
@@ -1277,8 +1286,9 @@ The Episode Matching area of Metadata Matches puts each series with files in one
   `Fits` and `EpisodeOrderFit`.
 - A series whose files are not counted yet is in none. The view's count leaves Episode: Not Fetched, Shows
   Right, and Hidden out. The overview counts Episode: Order Found and Episode: No Match as what waits in the
-  area, and the top bar counts them while the overview suggests Episode Matching. Episode: Missing TMDB, Episode: Not Fetched,
-  Hidden, Set in Tabularr, and Set in Plex show only while they hold a series.
+  area, and Episode: No Episode Number after them, and the top bar counts them while the overview suggests Episode
+  Matching. Episode: No Episode Number, Episode: Missing TMDB, Episode: Not Fetched, Hidden, Set in Tabularr, and Set in
+  Plex show only while they hold a series.
 - `EpisodeOrderGroup` lists the groups in the order a person works through them, which is not the
   order of the rules: Episode: Order Found, Episode: No Match, and Episode: Kept on TVDB come first.
 - A row of Episode: Order Found or Episode: No Match lists its ways out, which `EpisodeOrderWays` builds from the

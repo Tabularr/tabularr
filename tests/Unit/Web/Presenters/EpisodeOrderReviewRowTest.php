@@ -29,11 +29,11 @@ final class EpisodeOrderReviewRowTest extends TestCase
         }
     }
 
-    /** The two groups that wait come first, the one a click finishes before the one that needs a choice. */
+    /** The three groups that wait come first, the one a click finishes before the one that needs a choice and the one that needs a file renamed. */
     public function testTheGroupsHaveTheirNamesInTheirOrder(): void
     {
         self::assertSame(
-            ['Order Found', 'No Match', 'Kept on TVDB', 'Missing TMDB', 'Not Fetched', 'No Episodes', 'Matched', 'Hidden', 'Set by You', 'Set in Plex'],
+            ['Order Found', 'No Match', 'No Episode Number', 'Kept on TVDB', 'Missing TMDB', 'Not Fetched', 'No Episodes', 'Matched', 'Hidden', 'Set by You', 'Set in Plex'],
             array_map(static fn(EpisodeOrderGroup $group): string => $group->label(), EpisodeOrderGroup::cases()),
         );
         self::assertSame([EpisodeOrderGroup::Switch, EpisodeOrderGroup::Needs], array_values(array_filter(EpisodeOrderGroup::cases(), static fn(EpisodeOrderGroup $group): bool => $group->offersWays())));

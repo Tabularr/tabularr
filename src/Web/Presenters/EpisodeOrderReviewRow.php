@@ -42,6 +42,7 @@ final readonly class EpisodeOrderReviewRow
      *                             never fetched or one failed, which Fetch Other TMDB Orders asks for.
      * @param NextEpisode|null $nextEpisode The next episode a media server will not match by its number, or null.
      * @param list<string> $nextEpisodeServers The names of the media server types that show the series, which the warning names.
+     * @param list<string> $withoutEpisodeNumber The paths of the series' files whose names hold no episode number, which the card lists.
      */
     public function __construct(
         public int $titleId,
@@ -73,7 +74,31 @@ final readonly class EpisodeOrderReviewRow
         public bool $canFetchOrders = false,
         public ?NextEpisode $nextEpisode = null,
         public array $nextEpisodeServers = [],
+        public array $withoutEpisodeNumber = [],
     ) {}
+
+    /**
+     * The series' files whose names hold no episode number, each with its path inside the series'
+     * folder, such as `Season 01/The Lonely Pride.mkv`, which the card shows, and its whole path,
+     * which the tooltip shows. A path outside the folder is shown whole.
+     *
+     * @return list<array{shown: string, path: string}>
+     */
+    public function filesWithoutEpisodeNumber(): array
+    {
+        $folder = rtrim($this->folder, '/') . '/';
+
+        return array_map(static fn(string $path): array => [
+            'shown' => $folder !== '/' && str_starts_with($path, $folder) ? substr($path, strlen($folder)) : $path,
+            'path' => $path,
+        ], $this->withoutEpisodeNumber);
+    }
+
+    /** The sentence under each file whose name holds no episode number, which says what to do. */
+    public static function withoutEpisodeNumberSentence(): string
+    {
+        return 'Its name has no episode number, so rename it with its season and episode, such as S01E03, and Tabularr places it at the next scan.';
+    }
 
     /**
      * The sentence that warns of the next episode, where a media server will not match it by the

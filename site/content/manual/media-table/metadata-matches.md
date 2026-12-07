@@ -129,6 +129,7 @@ Each view is named by a short term for the state of what it lists, and the term 
 |---|---|
 | *Order Found* | A TMDB order matches every file of the series at its episode number, and it is not set yet. |
 | *No Match* | No TMDB order matches every file of the series at its episode number. |
+| *No Episode Number* | A file of the series has no episode number in its name, so no episode is matched to it. |
 | *Kept on TVDB* | The series has ended, and Plex shows its files as the right episodes in TVDB's order. |
 | *Missing TMDB* | The series has no TMDB match yet. |
 | *Not Fetched* | The series' episodes have not been fetched from TMDB yet. |
