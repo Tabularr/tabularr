@@ -60,7 +60,7 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringContainsString('<small class="pm-seasons__used">Used in Tabularr (<bdi>from Sonarr</bdi>)</small>', $body);
         self::assertStringContainsString('<td class="pm-seasons__fit is-all">2 of 2</td>', $body);
         // OWNER-SAME-NUMBER-AS-ON-DISK: the column says it counts against the files on disk, and On Disk's cell says how many there are.
-        self::assertStringContainsString('<th scope="col" class="pm-seasons__fit">Same Number as' . "\u{00A0}on\u{00A0}Disk</th>", $body);
+        self::assertStringContainsString('<th scope="col" class="pm-seasons__fit">Same Number as&nbsp;on&nbsp;Disk</th>', $body);
         self::assertMatchesRegularExpression('~<bdi>On Disk</bdi></span>.*?</th>\s*<td class="pm-seasons__fit">2 files</td>~s', $body);
         self::assertStringNotContainsString('At the Same Episode Number', $body);
         self::assertStringContainsString('Offered (Current)', $body);
