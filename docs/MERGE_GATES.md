@@ -272,6 +272,13 @@ Git does not ignore counts too. It then runs these.
   `SchemaNamingTest`, `NewDatabaseConfirmTest`, `SupportExportSanitizerTest`, and
   `IdSequenceFloorTest` do, so a new table can fail it however few tests name what changed. About
   20 files, which take about 35 seconds together, run with the guards for such a change.
+- The test files that name a script directly under `bin/` or `web/` that requires a changed file by
+  hand, or a file such a file requires by hand in turn, or that is itself changed. Such a script runs
+  the files it requires with no autoloader, as `bin/disk-answer.php` runs `ShareRootCheck.php` under
+  `php -n`, so a change that makes one of them use another class breaks the script though no test
+  names the changed file. `DiskQuestionsTest` names only the script, and a branch whose check left
+  it out was rejected at its landing. Only a require of a path built from `__DIR__` is followed, and
+  these tests run with the guards.
 - The code style check, PHPStan, ESLint, and Stylelint on the changed files, and the Vitest files that
   reach a changed script, stylesheet, or JSON file. PHPStan also reads the files that name a
   connection type the change adds, as the paragraph about connection types below describes.
@@ -290,7 +297,13 @@ what changed, the check says so and runs none of them, because the landing runs 
 CS Fixer about the changed files itself, so it leaves `CodeStyleTest` out, unless the change edits the
 fixer's configuration.
 
-PHPStan on some files sees only those, and each run has a cache of its own. A rule that needs the whole program, such as
+When the change edits `composer.lock`, `composer.json`, or a `phpstan*.neon` file at the root, the
+check runs PHPStan on the whole tree, as the landing does, in place of the changed files, because a
+dependency or a setting PHPStan types every file against can break a file the change never touched.
+Moving nikic/php-parser to 5.9 changed no file under `src/`, and the landing found two rules whose
+argument lists the new parser widened.
+
+Otherwise PHPStan on some files sees only those, and each run has a cache of its own. A rule that needs the whole program, such as
 `property.constructorOnlyReadonly`, says nothing there, and neither does it find what the change breaks
 in a file it did not touch. The landing finds both.
 

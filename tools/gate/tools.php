@@ -262,7 +262,8 @@ final class GateTools
     {
         $there = array_values(array_filter(array_map(strval(...), array_keys($changes)), fn(string $path): bool => is_file($this->tree . '/' . $path)));
         $php = array_values(preg_grep('/\.php$/', $there) ?: []);
-        $analyzed = array_values(array_unique([...$this->analyzed($php), ...$this->analyzed($alsoAnalyzed)]));
+        $whole = self::analyzesTheWholeTree($changes);
+        $analyzed = $whole ? [] : array_values(array_unique([...$this->analyzed($php), ...$this->analyzed($alsoAnalyzed)]));
         $views = array_values(array_filter($php, static fn(string $path): bool => str_starts_with($path, self::VIEWS)));
         $scripts = array_values(preg_grep('~\.(?:[mc]?[jt]s)$~', $there) ?: []);
         $lintsAll = preg_grep('~^eslint\.config|^tools/(?:lint|eslint-rules)/~', $there) !== [];
@@ -271,6 +272,7 @@ final class GateTools
         $reaches = preg_grep('~\.(?:[mc]?[jt]s|css|json)$~', array_map(strval(...), array_keys($changes))) !== [];
 
         return array_values(array_filter([
+            ...($whole ? [$this->phpstan()] : []),
             ...$this->each(self::PHPSTAN, $analyzed, fn(array $paths): array => [
                 PHP_BINARY, 'vendor/bin/phpstan', 'analyse', '-c', $this->phpstanInOneProcess(), '--no-progress', '--memory-limit=' . self::memoryLimit(), '--error-format=json', ...$paths,
             ], $this->freshPhpstanEnvironment(...)),
@@ -281,6 +283,22 @@ final class GateTools
             ...($stylesAll ? [$this->stylelint()] : $this->each(self::STYLELINT, $styles, static fn(array $paths): array => ['node', 'node_modules/stylelint/bin/stylelint.mjs', '-f', 'json', ...$paths])),
             ...($reaches ? $this->vitest($changes, 2) : []),
         ]));
+    }
+
+    /**
+     * Whether a change reaches what PHPStan types every file against, its dependencies or its own
+     * configuration, so that a file the change does not touch can fail, and a check runs PHPStan
+     * on the whole tree, as a landing does. Moving nikic/php-parser to 5.9 changed no file under
+     * src/, and the landing found two rules whose argument lists the new parser widened.
+     *
+     * @param array<string,string> $changes
+     */
+    public static function analyzesTheWholeTree(array $changes): bool
+    {
+        return array_any(
+            array_map(strval(...), array_keys($changes)),
+            static fn(string $path): bool => in_array($path, ['composer.lock', 'composer.json'], true) || preg_match('~^phpstan[\w.-]*\.neon(?:\.dist)?$~', $path) === 1,
+        );
     }
 
     /**
