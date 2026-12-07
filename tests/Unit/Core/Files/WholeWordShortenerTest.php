@@ -562,7 +562,7 @@ final class WholeWordShortenerTest extends TestCase
 
     /**
      * The show's title the rules carry for every episode of the folder replaces a longer one, and
-     * the episode title then keeps every word the path has room for, as the owner's first episode
+     * the episode title then keeps every word the path has room for, as the reported first episode
      * of Alya Sometimes Hides Her Feelings in Russian does when the folder's episodes all get the
      * show's title its second episode needs.
      */

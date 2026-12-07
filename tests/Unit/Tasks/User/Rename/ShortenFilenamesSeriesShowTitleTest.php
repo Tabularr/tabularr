@@ -31,8 +31,8 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * show's title cut, each gets the same cut. When only some do, those fail rather than take a show's
  * title the others do not have, and an episode whose show's title an earlier run cut shorter fails
  * and is named in the closing sentence. A file that fits is never renamed only to match. The names
- * are the owner's, from Alya Sometimes Hides Her Feelings in Russian and Arifureta - From
- * Commonplace to World's Strongest, in a folder whose path is as long as the owner's client path.
+ * come from a real library, from Alya Sometimes Hides Her Feelings in Russian and Arifureta - From
+ * Commonplace to World's Strongest, in a folder whose path is as long as that library's client path.
  */
 final class ShortenFilenamesSeriesShowTitleTest extends TestCase
 {
@@ -42,7 +42,7 @@ final class ShortenFilenamesSeriesShowTitleTest extends TestCase
 
     use CreatesTemporaryDirectories;
 
-    private const string ROOT = '/media/tv/ANIME-DUAL';
+    private const string ROOT = '/media/tv/Anime-Dual';
 
     private const string ALYA = self::ROOT . '/Alya Sometimes Hides Her Feelings in Russian (2024) {tvdb-432531}/Season 01';
 
@@ -52,7 +52,7 @@ final class ShortenFilenamesSeriesShowTitleTest extends TestCase
     private ?ShortenFilenames $task = null;
 
     /**
-     * The four names the owner's run started from, which an earlier version had already cut, by
+     * The four names the reported run started from, which an earlier version had already cut, by
      * episode number with each episode title.
      *
      * @return array<string, string>
@@ -68,8 +68,8 @@ final class ShortenFilenamesSeriesShowTitleTest extends TestCase
     }
 
     /**
-     * The owner's name of an episode, with the show's title cut as `$show` says: "in..." as the
-     * owner's season had it, "..." after "Feelings", or "Her..." after "Her".
+     * The name of an episode, with the show's title cut as `$show` says: "in..." as the reported
+     * season had it, "..." after "Feelings", or "Her..." after "Her".
      */
     private static function alya(string $show, string $episode, string $audio, string $title): string
     {
@@ -88,7 +88,7 @@ final class ShortenFilenamesSeriesShowTitleTest extends TestCase
     }
 
     /**
-     * The owner's run: only the second episode needs its show's title cut, because its episode
+     * The reported run: only the second episode needs its show's title cut, because its episode
      * title "So Much for Childhood..." is too short to cut, so it fails rather than take a show's
      * title the season's other episodes do not have, and the others lose words of their episode
      * titles only.
@@ -139,7 +139,7 @@ final class ShortenFilenamesSeriesShowTitleTest extends TestCase
     }
 
     /**
-     * A run over the season as the owner's run left it: the second episode's show's title was cut
+     * A run over the season as the reported run left it: the second episode's show's title was cut
      * shorter than the others', and it cannot be put back within the limit, so it fails and the
      * closing sentence names it. The others fit and keep their names.
      */
@@ -167,7 +167,7 @@ final class ShortenFilenamesSeriesShowTitleTest extends TestCase
     }
 
     /**
-     * The owner's second series: an earlier run cut the show's title of the third, seventh, and
+     * The second reported series: an earlier run cut the show's title of the third, seventh, and
      * thirteenth episodes shorter than the other ten's, so those three fail and are named, and the
      * other ten, which fit, keep their names.
      */
@@ -202,7 +202,7 @@ final class ShortenFilenamesSeriesShowTitleTest extends TestCase
      */
     public function testWhenEveryEpisodeNeedsTheCutAnEarlierCutLongerThanTheSharedOneIsCutFurther(): void
     {
-        $root = '/media/media/media/Series/ANIME-DUAL';
+        $root = '/media/media/media/Series/Anime-Dual';
         $folder = $root . '/A Returner\'s Magic Should Be Special (2023) {tvdb-432815}/Season 01';
         $titles = [1 => 'Destruction', 'The Test', 'Comrades', 'Forming a Party', 'Rapier', 'Final Round', 'Magical Beasts', 'Crash', 'Showdown', 'Respite', 'A Raid', 'Anti-Mage'];
         $show = static fn(int $episode): string => match (true) {
