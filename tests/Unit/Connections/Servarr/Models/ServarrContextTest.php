@@ -134,18 +134,28 @@ final class ServarrContextTest extends TestCase
      */
     public function testUsesWindowsPathsFollowsTheRemoteSideOfThePathMappings(): void
     {
-        $with = static fn(array $mappings): ServarrContext => new ServarrContext(
-            /* @phpstan-ignore argument.type */
-            meta        : ServarrTypeMeta::forType('sonarr'),
+        $this->assertTrue(self::withMappings([['remote' => 'D:\\TV', 'local' => '/tv']])->usesWindowsPaths());
+        $this->assertTrue(self::withMappings([['remote' => '\\\\nas\\tv', 'local' => '/tv']])->usesWindowsPaths());
+        $this->assertFalse(self::withMappings([['remote' => '/data/tv', 'local' => 'T:/tv']])->usesWindowsPaths());
+        $this->assertSame(PHP_OS_FAMILY === 'Windows', self::withMappings([])->usesWindowsPaths());
+    }
+
+    /**
+     * A Sonarr context with the given path mappings.
+     *
+     * @param list<array{remote: string, local: string}> $mappings
+     */
+    private static function withMappings(array $mappings): ServarrContext
+    {
+        $meta = ServarrTypeMeta::forType('sonarr');
+        self::assertNotNull($meta);
+
+        return new ServarrContext(
+            meta        : $meta,
             titlePath   : '/Shows/MyShow',
             baseUrl     : 'http://localhost:8989',
             apiKey      : 'abc123',
             pathMappings: $mappings,
         );
-
-        $this->assertTrue($with([['remote' => 'D:\\TV', 'local' => '/tv']])->usesWindowsPaths());
-        $this->assertTrue($with([['remote' => '\\\\nas\\tv', 'local' => '/tv']])->usesWindowsPaths());
-        $this->assertFalse($with([['remote' => '/data/tv', 'local' => 'T:/tv']])->usesWindowsPaths());
-        $this->assertSame(PHP_OS_FAMILY === 'Windows', $with([])->usesWindowsPaths());
     }
 }

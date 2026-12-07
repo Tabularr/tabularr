@@ -55,7 +55,7 @@ $picks = $seasonPicks && $seasonTitleId > 0 && !$seasonInfo;
 $columns = $picks || $seasonInfo;
 $plexColumn = $columns && array_any($seasonTable['rows'], static fn(array $line): bool => ($line['inPlex'] ?? '') !== '');
 // Used By is as wide as its widest row, the row with the most apps, so no row's icons reach the next column.
-$usersIcons = max(array_map(static fn(array $line): int => count($line['usedBy'] ?? []), $seasonTable['rows']));
+$usersIcons = max([0, ...array_map(static fn(array $line): int => count($line['usedBy'] ?? []), $seasonTable['rows'])]);
 $usersColumn = $columns && $usersIcons > 0;
 $elsewhere = $columns ? $seasonTable['elsewhere'] ?? [] : [];
 $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dateFormatter : new DateFormatter();

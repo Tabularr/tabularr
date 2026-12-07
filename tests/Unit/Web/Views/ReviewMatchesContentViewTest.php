@@ -320,7 +320,7 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         self::assertStringContainsString('<table class="pm-seasons pm-seasons--orders" style="--pm-users-icons: 5">', $html);
         self::assertSame(1, preg_match('~<tr data-season-row="best"[^>]*>.*?<td class="pm-seasons__users">(.*?)</td>~s', $html, $cell));
-        self::assertSame(['Tabularr', 'Sonarr', 'Plex', 'Jellyfin', 'Emby'], preg_match_all('~data-tooltip="(\w+) uses TMDB Seasons\."~', $cell[1], $names) > 0 ? $names[1] : []);
+        self::assertSame(['Tabularr', 'Sonarr', 'Plex', 'Jellyfin', 'Emby'], preg_match_all('~data-tooltip="(\w+) uses TMDB Seasons\."~', $cell[1] ?? '', $names) > 0 ? $names[1] : []);
         self::assertMatchesRegularExpression('~<tr data-season-row="tmdb"[^>]*>.*?<td class="pm-seasons__users"><span class="pm-users"></span></td>~s', $html, 'A row no app uses keeps no place for the apps.');
     }
 
