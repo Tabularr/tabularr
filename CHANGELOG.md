@@ -31,7 +31,9 @@ All notable changes to this project are documented here. The format follows
   does not count toward the most tasks that run at once.
 - **UI — New Subtitles has an Alerts filter.** A menu after Language narrows the list to one kind
   of alert, such as Reads as Another Language, Ads Found, Timing, or No Alerts, each with how many
-  subtitles show it, so you can deal with all the subtitles of one kind at once. Select All Shown
+  subtitles show it, so you can deal with all the subtitles of one kind at once. The menu always
+  lists every kind, and a kind no subtitle shows has 0 in a muted color, so a check such as Reads
+  as Another Language never looks gone while no subtitle reads as another language. Select All Shown
   then takes every subtitle of that kind on every page, so Move to Trash deletes them all. A
   subtitle Tabularr has not read yet is under Not Read. The address holds your choice, but the page
   does not remember it for your next visit.
@@ -288,6 +290,18 @@ All notable changes to this project are documented here. The format follows
   least 85%, a lead of at least 10 points, and a name that scores at least 90%.
 
 ### Changed
+
+- **UI — New Subtitles tells a subtitle with no language apart from one with the wrong language.**
+  A subtitle whose name gives no language, and whose text reads as French, now shows French, no tag
+  beside the green check, where it showed Reads as French, the alert of a subtitle whose name gives
+  another language than its text. So a row under No Language Tag no longer looks like one under
+  Reads as Another Language.
+- **UI — The preset builders say which fields of the preset need a source you have not set up.** The
+  Style, Column, and Filter Preset Builders now say that the preset uses fields from that source,
+  such as NFO Files or Sonarr, then what stays inactive, stays empty, or matches nothing, and then
+  how to set up each source, such as turning on Read NFO Files for a library path or adding a
+  Sonarr connection on the Connections settings page. A preset you did not make, such as Tabularr
+  Default, can hold fields of a source you never set up, and the note read as if you had turned it on.
 
 - **Performance — A library scan no longer waits on the track extractions Read New Subtitles started.**
   While a library scan runs, the extractions of embedded subtitle tracks that Read New Subtitles asked

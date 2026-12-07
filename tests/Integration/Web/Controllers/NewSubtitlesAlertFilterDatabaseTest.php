@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\Web\Controllers;
 
 use App\Core\Utils\Cast;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertKind;
 use App\MediaProcessing\Subtitles\Checks\SubtitleContentHash;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonService;
@@ -19,8 +20,9 @@ use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Web\ControllerDatabaseTest;
 
 /**
- * The Alerts filter of New Subtitles over a migrated library: the menu offers the kinds of alert
- * the rows of the status hold, each with its count, a row Read New Subtitles has not read yet is
+ * The Alerts filter of New Subtitles over a migrated library: the menu offers every kind of alert
+ * with the count of the rows of the status that hold it, a kind no row holds muted with its 0, so
+ * no kind seems to vanish, a row Read New Subtitles has not read yet is
  * under Not Read, the list, its address, the status counts, and Select All Shown with Move to
  * Trash follow the chosen kind, and the filter runs in the database.
  *
@@ -54,19 +56,19 @@ final class NewSubtitlesAlertFilterDatabaseTest extends ControllerDatabaseTest
         $this->replaceService(SubtitleComparisonService::class, new FixedSubtitleComparisons(SubtitleComparison::noReference(time())));
     }
 
-    /** Before Read New Subtitles has run, every row is under Not Read, which is the one kind the menu offers. */
+    /** Before Read New Subtitles has run, every row is under Not Read, and every other kind is muted with its 0. */
     public function testARowNotReadYetIsUnderNotRead(): void
     {
         $page = $this->content(['alert' => 'not_read']);
 
         self::assertStringContainsString('id="new-subtitle-' . self::ENGLISH . '"', $page);
         self::assertStringContainsString('id="new-subtitle-' . self::MISLABELED . '"', $page);
-        self::assertSame([['', 'All', '2'], ['not_read', 'Not Read', '2']], $this->menu($this->alerts(['alert' => 'not_read'])));
+        self::assertSame($this->everyKind(2, ['not_read' => 2]), $this->menu($this->alerts(['alert' => 'not_read'])));
         self::assertStringNotContainsString('id="new-subtitle-', $this->content(['alert' => 'reads_as']));
     }
 
     /**
-     * Once the rows are read, the menu offers each kind they hold with its count, and choosing
+     * Once the rows are read, the menu offers every kind with its count, and choosing
      * Reads as Another Language lists only the Spanish subtitle, puts the choice in the address,
      * and names the chosen kind on the button.
      */
@@ -80,7 +82,7 @@ final class NewSubtitlesAlertFilterDatabaseTest extends ControllerDatabaseTest
         self::assertStringContainsString('id="new-subtitle-' . self::MISLABELED . '"', $page);
         self::assertStringNotContainsString('id="new-subtitle-' . self::ENGLISH . '"', $page);
         self::assertSame('/new-subtitles?alert=reads_as', $response->getHeaders()['HX-Push-Url'] ?? null);
-        self::assertSame([['', 'All', '2'], ['reads_as', 'Reads as Another Language', '1'], ['no_alerts', 'No Alerts', '1']], $this->menu($this->alerts(['alert' => 'reads_as'])));
+        self::assertSame($this->everyKind(2, ['reads_as' => 1, 'no_alerts' => 1]), $this->menu($this->alerts(['alert' => 'reads_as'])));
         self::assertSame('reads_as', $this->comboValue($page));
         self::assertSame('reads_as', $this->comboValue($this->alerts(['alert' => 'reads_as'])));
     }
@@ -108,7 +110,7 @@ final class NewSubtitlesAlertFilterDatabaseTest extends ControllerDatabaseTest
         $this->readEveryRow();
         $this->db->exec("UPDATE media_new_subtitles SET listed_at = '2026-12-07 11:00:00', reason_kind = 'video_changed' WHERE id = " . self::MISLABELED);
 
-        self::assertSame([['', 'All', '2'], ['video_changed', 'Video Changed', '1'], ['not_read', 'Not Read', '1'], ['no_alerts', 'No Alerts', '1']], $this->menu($this->alerts([])));
+        self::assertSame($this->everyKind(2, ['video_changed' => 1, 'not_read' => 1, 'no_alerts' => 1]), $this->menu($this->alerts([])));
     }
 
     /**
@@ -123,14 +125,54 @@ final class NewSubtitlesAlertFilterDatabaseTest extends ControllerDatabaseTest
 
         $page = $this->content(['alert' => 'reads_as', 'q' => 'Example & "Friends"']);
 
-        self::assertSame([['', 'All', ''], ['reads_as', 'Reads as Another Language', '']], $this->menu($page));
+        self::assertSame([['', 'All', '', false], ['reads_as', 'Reads as Another Language', '', false]], $this->menu($page));
         self::assertSame('reads_as', $this->comboValue($page));
         self::assertSame(1, preg_match('/<div id="ns-alerts" data-combo="[^"]*" hx-get="([^"]*)" hx-trigger="load" hx-target="this" hx-swap="outerHTML"><\/div>/', $page, $lazy), 'The menu asks for its counts once it is drawn and replaces only itself, not the list that the form of the toolbar targets.');
         self::assertSame('/partials/new-subtitles/alerts?alert=reads_as&amp;q=Example%20%26%20%22Friends%22', $lazy[1] ?? null);
         $counted = $this->alerts(['alert' => 'reads_as']);
         self::assertStringNotContainsString('hx-get', $counted, 'The menu with its counts asks for nothing more.');
         self::assertStringNotContainsString('HX-Push-Url', implode(' ', array_keys($this->controller()->alerts(new Request('GET', '/partials/new-subtitles/alerts', ['alert' => 'reads_as']))->getHeaders())));
-        self::assertSame([['', 'All', '2'], ['reads_as', 'Reads as Another Language', '1'], ['no_alerts', 'No Alerts', '1']], $this->menu($counted));
+        self::assertSame($this->everyKind(2, ['reads_as' => 1, 'no_alerts' => 1]), $this->menu($counted));
+    }
+
+    /**
+     * A subtitle tagged English whose text is Romanian is read as another language than its tag:
+     * the menu counts it under Reads as Another Language, the row says "Reads as Romanian", and
+     * the subtitle whose text is English, as its tag says, is not under that kind.
+     */
+    public function testAnEnglishTaggedSubtitleWithRomanianTextReadsAsRomanian(): void
+    {
+        $romanian = DialogueInLanguages::srt(DialogueInLanguages::ROMANIAN);
+        file_put_contents($this->libraryPath . '/Example/episode.forced.en.srt', $romanian);
+        $this->db->exec("UPDATE media_new_subtitles SET subtitle_hash = '" . SubtitleContentHash::ofBytes($romanian) . "' WHERE id = " . self::MISLABELED);
+
+        $this->readEveryRow();
+
+        self::assertSame($this->everyKind(2, ['reads_as' => 1, 'no_alerts' => 1]), $this->menu($this->alerts([])));
+        $page = $this->content(['alert' => 'reads_as']);
+        self::assertStringContainsString('id="new-subtitle-' . self::MISLABELED . '"', $page);
+        self::assertStringNotContainsString('id="new-subtitle-' . self::ENGLISH . '"', $page);
+        self::assertStringContainsString('Reads as Romanian', $page);
+        self::assertStringContainsString('This subtitle is tagged English, but its text reads as Romanian.', $page);
+    }
+
+    /**
+     * Every item of the Alerts menu as the menu draws it with its counts: All with the count of
+     * every row, then every kind of alert in the order of the menu with its count, a kind no row
+     * holds muted.
+     *
+     * @param array<string, int> $counts the count of each kind some row holds
+     * @return list<array{string, string, string, bool}>
+     */
+    private function everyKind(int $all, array $counts): array
+    {
+        $items = [['', 'All', (string) $all, false]];
+        foreach (NewSubtitleAlertKind::cases() as $kind) {
+            $count = $counts[$kind->value] ?? 0;
+            $items[] = [$kind->value, $kind->label(), (string) $count, $count === 0];
+        }
+
+        return $items;
     }
 
     private function readEveryRow(): void
@@ -158,14 +200,14 @@ final class NewSubtitlesAlertFilterDatabaseTest extends ControllerDatabaseTest
     }
 
     /**
-     * The Alerts menu's items as value, label, and count.
+     * The Alerts menu's items as value, label, count, and whether the item is muted.
      *
-     * @return list<array{string, string, string}>
+     * @return list<array{string, string, string, bool}>
      */
     private function menu(string $page): array
     {
         return array_map(
-            static fn(array $option): array => [Cast::toString($option['value'] ?? ''), Cast::toString($option['label'] ?? ''), Cast::toString($option['badge'] ?? '')],
+            static fn(array $option): array => [Cast::toString($option['value'] ?? ''), Cast::toString($option['label'] ?? ''), Cast::toString($option['badge'] ?? ''), ($option['optClass'] ?? '') === 'combobox-option--muted'],
             $this->combo($page)['options'],
         );
     }

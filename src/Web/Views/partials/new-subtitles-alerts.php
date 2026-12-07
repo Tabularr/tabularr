@@ -8,8 +8,9 @@ use App\Web\Presenters\ViewEscape;
 
 /**
  * The Alerts menu of New Subtitles, which names the kind chosen on its button and offers All and
- * each kind of alert the rows of the status hold, each with its count. Its choice travels in the
- * toolbar's form as `alert`.
+ * every kind of alert, each with the count of the rows of the status that hold it. A kind whose
+ * count is 0 is drawn with `combobox-option--muted` and stays a choice, as a muted chip does, so
+ * a kind never seems to vanish. Its choice travels in the toolbar's form as `alert`.
  *
  * The list draws it without counts, with `$lazy` set, and it then asks
  * `GET /partials/new-subtitles/alerts` for itself with its counts and takes their place, because
@@ -32,6 +33,7 @@ $alertCombo = ViewEscape::jsonAttribute([
         'value' => $item['value'],
         'label' => $item['label'],
         'badge' => $item['count'] === null ? '' : CountFormatter::format($item['count']),
+        'optClass' => $item['count'] === 0 && $item['value'] !== '' ? 'combobox-option--muted' : '',
         'title' => $item['title'],
     ], $alerts),
     'value' => $query->alert,

@@ -123,7 +123,7 @@ Pressing an alert opens *Edit Subtitles* on the subtitle, already on the step th
 |---|---|
 | *Ads found* | *Clean* |
 | *Long lines*, *Text errors* | *Fix* |
-| Reads as French, or *No language tag* | *Label* |
+| Reads as French, French, no tag, or *No language tag* | *Label* |
 | Stops at 79%, *Starts after video*, Ends 4 min 4 s late, Runs 1.4 s late, Speed 25 to 23.976, *Video changed*, *Video cut*, *Timing changed* | *Basic Sync*, with the offset or the speed filled in when the alert names one |
 
 An alert that no step fixes, such as *Not read yet*, *No cues*, or *File replaced*, is a plain label, and *Review* opens *Edit Subtitles* on the subtitle as usual.
@@ -135,7 +135,8 @@ An alert that no step fixes, such as *Not read yet*, *No cues*, or *File replace
 | Runs 1.4 s late | Another subtitle of the same video starts its lines 1.4 seconds before this one does, and the tooltip names that subtitle, as [Comparing the timing with another subtitle](#comparing-the-timing-with-another-subtitle) describes. Pressing it opens *Edit Subtitles* on *Basic Sync* with that offset filled in |
 | Speed 25 to 23.976 | The lines drift steadily, as a subtitle made for a video of another frame rate does. Tabularr reads that from the video's length, or from another subtitle of the same video, which the tooltip then names. Pressing it opens *Edit Subtitles* on *Basic Sync* with that speed, and any offset, filled in |
 | Ends 4 min 4 s late | The last line ends that long after the video does |
-| Reads as French | The subtitle's name says it is English, but its text reads as French. Tabularr reads the text with the same language detection, and the same certainty, as {task:1a61c5be}, so the page and the task always agree. When the subtitle has no language at all, the same label is a note in a plain color beside the green check, which says what language to give it and asks for no look. A language whose name is too long for a label shows *Wrong language*, or *No language tag* for the note, and the tooltip names the language. A subtitle too short to tell and an image subtitle never show it |
+| French, no tag | The subtitle's name gives no language, and its text reads as French. It is a note in a plain color beside the green check, which says what language to give the subtitle and asks for no look, because a missing language is not a wrong one. A language whose name is too long for a label shows *No language tag*, and the tooltip names the language. A subtitle too short to tell and an image subtitle never show it |
+| Reads as French | The subtitle's name says it is English, but its text reads as French. Tabularr reads the text with the same language detection, and the same certainty, as {task:1a61c5be}, so the page and the task always agree. A language whose name is too long for a label shows *Wrong language*, and the tooltip names the language. A subtitle too short to tell and an image subtitle never show it |
 | Ads found | The subtitle holds advertisements, such as a subtitle site's address or a request to rate the subtitle, which *Clean* in *Edit Subtitles* removes and *Fix* removes too. The tooltip says how many, with one of them as an example. A credit for the people or the company that made the subtitle, such as a captioning company's line, is not an advertisement, so it raises no alert. The green check's tooltip, or this alert's, counts the credits apart, because *Clean* removes them and *Fix* keeps them unless *Remove Subtitle Credits* is on |
 | Long lines | The subtitle holds cues with a line longer than the wrap length, which *Fix* in *Edit Subtitles* wraps when *Wrap Long Lines* is on. *Fix* leaves brackets, quotation marks, and music notes out of a line's length, so a line of 82 characters with two brackets is not long. The tooltip says how many, with one of them as an example. Tabularr checks this once when a subtitle file arrives, for SRT files |
 | Text errors | The subtitle holds cues with a mistake that no correct subtitle holds, such as a character that a wrong encoding broke, an escape code such as `&amp;`, an italic tag that is never closed, or the number and timing line of another cue left inside a cue's text, such as `299 00:15: 00:15:14,145`. *Fix* in *Edit Subtitles* repairs them when *Repair Text Errors* and *Subtitle Cleaning* are on, and it removes such a timing line before it measures the line, so the cue is never wrapped or counted as a long line. The tooltip says how many, with one of them as an example. A subtitle from a disc or a streaming service raises it only when it holds such a mistake. A letter that a scan of English text misread, such as a lone lowercase i that stands for I, counts only in a subtitle whose text reads as English or is too short to tell. Tabularr checks this once when a subtitle file arrives, for SRT files |
@@ -168,12 +169,12 @@ The *Alerts* filter groups the subtitles by the kind of alert they show, so you 
 | *Text Errors* | *Text errors* |
 | *Long Lines* | *Long lines* |
 | *Timing* | Stops at 79%, *Starts after video*, Ends 4 min 4 s late, Runs 1.4 s late, or Speed 25 to 23.976 |
-| *No Language Tag* | The note that gives a language to a subtitle whose name has none |
+| *No Language Tag* | French, no tag, or another language, the note that gives a language to a subtitle whose name has none |
 | *Video Changed* | *Video changed*, *Video cut*, *File replaced*, or *Timing changed* |
 | *Not Read* | *Not read yet*, *No cues*, *Cues unreadable*, or *Video not measured*, and every subtitle Tabularr has not read yet |
 | *No Alerts* | The green check |
 
-A subtitle with several alerts is under each of their kinds. The counts beside *Status*, the pages under the list, and *Select All Shown* follow the kind you chose, as they follow *Language*, and so does the list when a subtitle arrives or the background task reads one.
+The menu always lists every kind with the number of subtitles under it, and a kind with no subtitle shows 0 in a muted color, so a check such as *Reads as Another Language* is still there while no subtitle reads as another language. A subtitle with several alerts is under each of their kinds. The counts beside *Status*, the pages under the list, and *Select All Shown* follow the kind you chose, as they follow *Language*, and so does the list when a subtitle arrives or the background task reads one.
 
 ## Comparing the timing with another subtitle
 
