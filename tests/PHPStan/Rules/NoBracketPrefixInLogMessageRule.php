@@ -110,7 +110,7 @@ final class NoBracketPrefixInLogMessageRule implements Rule
     }
 
     /**
-     * @param array<Arg|Node\VariadicPlaceholder> $args
+     * @param array<Arg|Node\ArgPlaceholder|Node\VariadicPlaceholder> $args
      */
     private function messageArg(array $args, int $positionalIndex): ?Arg
     {
