@@ -203,7 +203,7 @@ final class TaskCatalogExportTest extends TestCase
 
         self::assertContains('7c4ee5d0 moved_title_pair_id', $filled, 'Title Pair to Join of Keep as One Title is filled in by the Metadata Matches page.');
         self::assertStringContainsString(
-            '| *Title Pair to Join* | Filled in by the page | This pair, from the Moved Titles view of the Metadata Matches page, becomes one title. At least 1. |',
+            '| *Title Pair to Join* | Filled in by the page | This pair, from the Title: Moved view of Metadata Matches, becomes one title. At least 1. |',
             $blocks->expand('<!-- task:options 7c4ee5d0 -->')['markdown'],
         );
     }
