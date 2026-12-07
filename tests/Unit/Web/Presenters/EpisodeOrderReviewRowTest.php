@@ -80,6 +80,21 @@ final class EpisodeOrderReviewRowTest extends TestCase
     }
 
     /**
+     * OWNER-SAME-NUMBER-AS-ON-DISK: On Disk's cell under Same Number as on Disk says how many files
+     * on disk each order's count is out of, as "1 file" for one, and nothing while no order is counted.
+     */
+    public function testOnDiskSaysHowManyFilesEachOrdersCountIsOutOf(): void
+    {
+        $lines = [
+            self::line('Aired', 'aired:', [1 => 60], new EpisodeOrderScore(48, 12, 0, 0, null), best: true),
+            self::line('Absolute', 'absolute:', [1 => 60], new EpisodeOrderScore(60, 0, 0, 0, null)),
+        ];
+        self::assertSame(['60 files', '48 of 60', '60 of 60'], array_column(self::row(EpisodeOrderGroup::Switch, [1 => 60], $lines)->seasonTable()['rows'], 'fit'));
+        self::assertSame('1 file', self::row(EpisodeOrderGroup::Switch, [1 => 1], [self::line('Aired', 'aired:', [1 => 1], new EpisodeOrderScore(1, 0, 0, 0, null), best: true)])->seasonTable()['rows'][0]['fit']);
+        self::assertSame('', self::row(EpisodeOrderGroup::Needs, [1 => 1], [new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 1], null, false, '', true)])->seasonTable()['rows'][0]['fit']);
+    }
+
+    /**
      * 48 Hours fits no order and Sonarr manages it: the .plexmatch hints fit it best, TMDB's
      * episode groups are open, and the rename is not offered.
      */
@@ -184,7 +199,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
         ];
         $rows = self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines)->seasonTable()['rows'];
 
-        self::assertSame(['', '3 of 3', '1 of 3', '0 of 3', ''], array_column($rows, 'fit'));
+        self::assertSame(['3 files', '3 of 3', '1 of 3', '0 of 3', ''], array_column($rows, 'fit'));
         self::assertSame([false, true, false, false, false], array_column($rows, 'fits'));
         self::assertSame(['', 'Offered', 'After a refresh', 'Not offered', ''], array_column($rows, 'inPlex'));
         self::assertSame([false, false, false, false, true], array_column($rows, 'tvdb'));
@@ -284,7 +299,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
         self::assertSame(EpisodeOrderWayState::Best, $ways[1]->state);
         self::assertSame('Tabularr is sure of the episode in each of the 10 files. The hints tell Plex the right episode, whatever order Plex uses. They are the way out while Plex does not offer TMDB DVD. Jellyfin does not read these hints. The Remove button beside the .plexmatch line on the series\' Order tab takes them out again.', $ways[1]->why());
         // OWNER-ORDER-NAMES-WEIGHT: Write .plexmatch Files names the order as an element of its own.
-        self::assertStringContainsString('They are the way out while Plex does not offer <span class="order-name">TMDB DVD</span>.', $ways[1]->whyText()->html());
+        self::assertStringContainsString('They are the way out while Plex does not offer <span class="order-name">TMDB DVD</span>.', $ways[1]->whyText()->namedHtml());
         self::assertSame('Plex lists TMDB\'s orders for a series only after it refreshes the series, so refresh it in Plex and sync to see whether Plex offers this one.', (string) self::fitting(EpisodeOrderLine::OFFERED_UNKNOWN)->ways()[0]->sentences[1]);
     }
 

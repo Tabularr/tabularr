@@ -60,7 +60,7 @@ final class DirectOrderSetTest extends TestCase
     {
         $decided = DirectOrderSet::of(self::preview([self::planned('1', 'A', 'A', 'A'), self::planned('2', 'B', 'B', null)]), 'TMDB <Aired>');
 
-        self::assertSame('Plex would not show 1 file as the right episode in <span class="order-name">TMDB &lt;Aired&gt;</span>, so Set Episode Order in Plex lists the files that change before you set it.', $decided->text->html());
+        self::assertSame('Plex would not show 1 file as the right episode in <span class="order-name">TMDB &lt;Aired&gt;</span>, so Set Episode Order in Plex lists the files that change before you set it.', $decided->text->namedHtml());
     }
 
     public function testNothingIsSetWhenPlexShowsTheOrderAlreadyOrCannotBeRead(): void

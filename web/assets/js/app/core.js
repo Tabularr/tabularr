@@ -245,7 +245,7 @@ export function optionNameHtml(name) {
 
 /**
  * The name of an episode order inside a sentence, at a medium weight so it does not blend into the
- * words around it, as `App\Web\Presenters\OrderNamedText::html()` writes it in PHP.
+ * words around it, as `App\Web\Presenters\OrderNamedText::namedHtml()` writes it in PHP.
  *
  * @param {string} name
  * @returns {string} markup

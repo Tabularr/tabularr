@@ -9,7 +9,7 @@ namespace App\Web\Presenters;
  * kept as its parts so the view draws each order's name in its own element, at a medium weight,
  * because a name such as "Absolute from Aired" otherwise blends into the words around it.
  *
- * The text and the names stay plain until {@see html()} escapes each part, so no markup is ever
+ * The text and the names stay plain until {@see namedHtml()} escapes each part, so no markup is ever
  * written into a sentence. Casting it to a string gives the words as a person reads them, for a
  * tooltip or a reader that shows plain text.
  */
@@ -83,7 +83,7 @@ final readonly class OrderNamedText implements \Stringable
     }
 
     /** The text escaped, with each order's name inside the `order-name` span. */
-    public function html(): string
+    public function namedHtml(): string
     {
         return implode('', array_map(
             static fn(array $part): string => $part[1] ? '<span class="order-name">' . ViewEscape::escape($part[0]) . '</span>' : ViewEscape::escape($part[0]),

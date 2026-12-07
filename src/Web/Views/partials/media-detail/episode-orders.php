@@ -43,7 +43,8 @@ $next = $row?->nextEpisodeWarning($dates) ?? '';
         <div class="eo-head">
             <p class="eo-standing<?= $row->group->offersWays() ? ' eo-standing--needs' : '' ?>"><?= ViewEscape::escape($row->standing()) ?></p>
             <?php if ($row->detail() !== ''): ?>
-                <p class="eo-detail"><?= $row->detailText()->html() ?></p>
+                <?php $detail = $row->detailText(); ?>
+                <p class="eo-detail"><?= $detail->namedHtml() ?></p>
             <?php endif; ?>
             <?php if ($place !== null): ?>
                 <a class="btn btn--sm" href="<?= ViewEscape::escape($place['url']) ?>" data-tooltip="<?= ViewEscape::escape($place['tooltip']) ?>"><?= ViewEscape::escape($place['label']) ?></a>
@@ -70,7 +71,7 @@ $next = $row?->nextEpisodeWarning($dates) ?? '';
             <?= InlineStatus::html($row->orderDoubt(), StatusTone::Neutral, small: true) ?>
         <?php endif; ?>
         <?php foreach ($row->orderFailures as $failure): ?>
-            <?= InlineStatus::markupHtml(OrderNamedText::of($failure)->html(), StatusTone::Warning, small: true) ?>
+            <?= InlineStatus::markupHtml(OrderNamedText::of($failure)->namedHtml(), StatusTone::Warning, small: true) ?>
         <?php endforeach; ?>
     <?php endif; ?>
 </div>

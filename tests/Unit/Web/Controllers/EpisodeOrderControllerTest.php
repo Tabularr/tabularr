@@ -59,6 +59,10 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertMatchesRegularExpression('~<span class="pm-seasons__label"><bdi>TMDB Seasons &lt;i&gt;</bdi></span>\s*<small[^>]*>Closest</small>~', $body, 'Anyone on TMDB names a group, so its name is escaped and isolated.');
         self::assertStringContainsString('<small class="pm-seasons__used">Used in Tabularr (<bdi>from Sonarr</bdi>)</small>', $body);
         self::assertStringContainsString('<td class="pm-seasons__fit is-all">2 of 2</td>', $body);
+        // OWNER-SAME-NUMBER-AS-ON-DISK: the column says it counts against the files on disk, and On Disk's cell says how many there are.
+        self::assertStringContainsString('<th scope="col" class="pm-seasons__fit">Same Number as on Disk</th>', $body);
+        self::assertMatchesRegularExpression('~<bdi>On Disk</bdi></span>.*?</th>\s*<td class="pm-seasons__fit">2 files</td>~s', $body);
+        self::assertStringNotContainsString('At the Same Episode Number', $body);
         self::assertStringContainsString('Offered (Current)', $body);
         self::assertStringContainsString('Plex shows the wrong episode for 2 files.', $body);
         foreach (['<button', 'hx-post', 'hx-get', 'data-action=', 'role="menu"', 'combobox', 'Compare', 'In Use', 'Set in Tabularr', 'Set in Plex', 'Fetch Other TMDB Orders', 'Automatic'] as $control) {

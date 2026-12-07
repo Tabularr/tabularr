@@ -37,7 +37,7 @@ $sentence = $footerNotice !== '' ? OrderNamedText::of($footerNotice) : OrderName
 $orderVals = ['service' => $compared['service'], 'order' => $compared['value'], 'from' => 'compare'];
 ?>
 <div class="modal-footer" id="episode-compare-footer"<?= $footerOob ? ' hx-swap-oob="true"' : '' ?>>
-    <?= InlineStatus::markupHtml($sentence->html(), $footerNotice === '' ? StatusTone::Neutral : ($footerFailed ? StatusTone::Error : StatusTone::Success), attributes: ['id' => 'episode-compare-footer-status', 'role' => 'status', 'data-compare-footer-status' => true]) ?>
+    <?= InlineStatus::markupHtml($sentence->namedHtml(), $footerNotice === '' ? StatusTone::Neutral : ($footerFailed ? StatusTone::Error : StatusTone::Success), attributes: ['id' => 'episode-compare-footer-status', 'role' => 'status', 'data-compare-footer-status' => true]) ?>
     <button type="button" class="btn btn--ghost" data-action="modal.remove">Close</button>
     <?php if ($footer !== null): ?>
         <?php if ($footerUndo !== null): ?>

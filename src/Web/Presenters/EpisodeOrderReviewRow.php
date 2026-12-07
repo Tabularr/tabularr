@@ -280,8 +280,9 @@ final readonly class EpisodeOrderReviewRow
      * Episode Order in Plex opens with, so a click on its name chooses it there, and every other
      * row carries ''.
      *
-     * Each order row also says how many files it holds at their own numbers as `fit`, `3 of 3`,
-     * whether that is every file as `fits`, and whether Plex offers it as `inPlex`: Offered, Not
+     * On Disk's `fit` says how many files on disk the orders' counts are out of, `3 files`, or ''
+     * while no TMDB order is counted. Each order row also says how many files it holds at their own
+     * numbers as `fit`, `3 of 3`, whether that is every file as `fits`, and whether Plex offers it as `inPlex`: Offered, Not
      * offered, After a refresh, or '' where no Plex offers orders for the series and for
      * TheTVDB's orders, whose last day the view says. The order Plex shows the series in now adds
      * "(Current)" when the series is set to it, or "(Library Default)" when the series follows its
@@ -332,6 +333,11 @@ final readonly class EpisodeOrderReviewRow
                 'value'   => $line->value,
             ];
         }
+        // On Disk's cell under Same Number as on Disk says how many files the counts below it are
+        // out of, which every TMDB order counts against the same files on disk.
+        $counted = array_find($this->lines, fn(EpisodeOrderLine $line): bool => $line->best && $line !== $this->tvdbLine() && $line->score !== null)
+            ?? array_find($this->lines, fn(EpisodeOrderLine $line): bool => $line !== $this->tvdbLine() && $line->score !== null);
+        $rows[0]['fit'] = $counted === null ? '' : CountFormatter::withNoun($counted->total(), 'file', 'files');
 
         return ['seasons' => $seasons, 'rows' => $rows];
     }

@@ -17,14 +17,14 @@ final class OrderNamedTextTest extends TestCase
     {
         $text = OrderNamedText::of('Plex does not offer ', OrderNamedText::name('TMDB <Absolute> & Aired'), ' for "this" series.');
 
-        self::assertSame('Plex does not offer <span class="order-name">TMDB &lt;Absolute&gt; &amp; Aired</span> for &quot;this&quot; series.', $text->html());
+        self::assertSame('Plex does not offer <span class="order-name">TMDB &lt;Absolute&gt; &amp; Aired</span> for &quot;this&quot; series.', $text->namedHtml());
         self::assertSame('Plex does not offer TMDB <Absolute> & Aired for "this" series.', (string) $text);
     }
 
     public function testNamesAreListedAsWordsAreAndSentencesJoinWithASpace(): void
     {
-        self::assertSame('<span class="order-name">A</span>', OrderNamedText::names(['A'])->html());
-        self::assertSame('<span class="order-name">A</span> and <span class="order-name">B</span>', OrderNamedText::names(['A', 'B'])->html());
+        self::assertSame('<span class="order-name">A</span>', OrderNamedText::names(['A'])->namedHtml());
+        self::assertSame('<span class="order-name">A</span> and <span class="order-name">B</span>', OrderNamedText::names(['A', 'B'])->namedHtml());
         self::assertSame('A, B, and C', (string) OrderNamedText::names(['A', 'B', 'C']));
         self::assertSame('One. Two.', (string) OrderNamedText::joined('One.', '', OrderNamedText::of('Two.')));
     }

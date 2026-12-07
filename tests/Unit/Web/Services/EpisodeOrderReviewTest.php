@@ -923,7 +923,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertTrue($this->review()->fetchOrders(1)->isSuccess());
         self::assertSame(['aired:'], array_map(static fn(EpisodeOrderLine $line): string => $line->value, $this->review()->linesFor(1)->getValue()));
         self::assertSame(['TMDB Seasons could not be fetched: The fake provider answered BadAnswer. A scan asks again after a wait.'], array_map(strval(...), $this->card(1)->orderFailures));
-        self::assertStringStartsWith('<span class="order-name">TMDB Seasons</span> could not be fetched:', $this->card(1)->noteText()->html(), 'The order it names is its own element.');
+        self::assertStringStartsWith('<span class="order-name">TMDB Seasons</span> could not be fetched:', $this->card(1)->noteText()->namedHtml(), 'The order it names is its own element.');
         self::assertTrue($this->card(1)->canFetchOrders, 'A person can ask again.');
         self::assertStringContainsString('TMDB Seasons could not be fetched', $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0]->note());
 

@@ -97,7 +97,7 @@ $keptWay = !$placed && $doneAt !== 'menu' && $undoVals !== '' && $ways === [] &&
             <p class="pm-row-folder"><span data-tooltip="The title's folder"><?= ViewEscape::name($row->folder) ?></span></p>
             <p class="pm-row-facts">
                 <?php foreach ($row->factTexts() as $fact): ?>
-                    <span><?= $fact->html() ?></span>
+                    <span><?= $fact->namedHtml() ?></span>
                 <?php endforeach; ?>
                 <?php if ($row->tmdbId !== ''): ?><span><?= SiteIdLink::withCopy('TMDB', $row->tmdbId, $row->tmdbUrl) ?></span><?php endif; ?>
                 <?php if ($row->tvdbId !== ''): ?><span><?= SiteIdLink::withCopy('TVDB', $row->tvdbId, $row->tvdbUrl) ?></span><?php endif; ?>
@@ -144,7 +144,7 @@ $keptWay = !$placed && $doneAt !== 'menu' && $undoVals !== '' && $ways === [] &&
         <?= InlineStatus::html($row->orderDoubt(), StatusTone::Neutral, small: true) ?>
     <?php endif; ?>
     <?php if ($row->note() !== ''): ?>
-        <?= InlineStatus::markupHtml($row->noteText()->html(), StatusTone::Neutral, small: true) ?>
+        <?= InlineStatus::markupHtml($row->noteText()->namedHtml(), StatusTone::Neutral, small: true) ?>
     <?php endif; ?>
     <?php if ($nextEpisode !== ''): ?>
         <div class="pm-next-episode">
@@ -178,7 +178,7 @@ $keptWay = !$placed && $doneAt !== 'menu' && $undoVals !== '' && $ways === [] &&
                         <span class="pm-way__mark"><?= $wayIconHtml ?></span>
                         <div>
                             <p class="pm-way__name"><span class="parts"><?= LineParts::htmlOf([ViewEscape::name($way->name) . ($way->order === '' ? '' : ': <span class="pm-way__order">' . ViewEscape::name($way->order) . '</span>'), $way->state === EpisodeOrderWayState::Best ? Badge::html('Closest', BadgeTone::Accent, small: true, attributes: ['data-tooltip' => 'The TMDB order with the most files at the same episode number']) : ($way->mark !== '' ? Badge::html($way->mark, small: true) : '')]) ?></span></p>
-                            <p class="pm-way__why"><?= $way->whyText()->html() ?></p>
+                            <?php $why = $way->whyText(); ?><p class="pm-way__why"><?= $why->namedHtml() ?></p>
                         </div>
                         <?php $undoHere = $wayUndo && $way === $useWay; ?>
                         <?php if ($way->actions !== [] || $undoHere): ?>

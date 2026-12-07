@@ -361,10 +361,10 @@ final class SetEpisodeOrderController
         $name = $request->getStringInput('name');
         $decided = DirectOrderSet::of($read->getValue(), $name !== '' ? $name : 'the order');
         if ($decided->kind === DirectOrderSet::NOTHING) {
-            return ApiResponder::ok(['nothing' => $decided->sentence, 'nothing_html' => $decided->text->html(), 'connection' => $connection->id]);
+            return ApiResponder::ok(['nothing' => $decided->sentence, 'nothing_html' => $decided->text->namedHtml(), 'connection' => $connection->id]);
         }
         if ($decided->kind === DirectOrderSet::REVIEW) {
-            return ApiResponder::ok(['review' => $decided->sentence, 'review_html' => $decided->text->html(), 'connection' => $connection->id]);
+            return ApiResponder::ok(['review' => $decided->sentence, 'review_html' => $decided->text->namedHtml(), 'connection' => $connection->id]);
         }
         $launched = $this->launch($connection, [$titleId . '=' . $wish->toString()], false, false, [], false);
         if ($launched->isFailure()) {

@@ -198,6 +198,8 @@ final class ViewEchoScanner
         'purposeHtml'             => \App\Web\Presenters\MatchesArea::class,
         'areaPurposeHtml'         => \App\Web\Presenters\ReviewMatchesQuery::class,
         'matchesNoteHtml'         => \App\Web\Presenters\MatchesNote::class,
+        // A sentence that names episode orders escapes each part, and wraps each name in a fixed span.
+        'namedHtml'               => \App\Web\Presenters\OrderNamedText::class,
         'renumberedNoteHtml'      => \App\Web\Presenters\RenumberedNote::class,
         'shortcutDescriptionHtml' => \App\Web\Config\KeyboardShortcut::class,
         'emptyLineHtml'           => \App\Web\Setup\FirstScanEstimate::class,
