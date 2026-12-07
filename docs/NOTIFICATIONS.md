@@ -200,7 +200,7 @@ belongs to one title, the summary names that title and carries its poster. The f
 the titles through `NotificationPayloads::titlesOf()` a batch of
 `NOTIFICATION_SUMMARY_TITLE_BATCH` files at a time, when the batch fills and when the run ends,
 and keeps only the distinct titles it found, so a run of any size holds at most one batch of
-file ids. Once the files belong to two titles, or one belongs to none, it holds no more ids. A
+file IDs. Once the files belong to two titles, or one belongs to none, it holds no more IDs. A
 run that changed one file sends that file's own
 event, rendered when it was held, so it names what was true at the change. A webhook or script
 target still receives every `file.changed`. A process that dies mid-run loses the summary, as
