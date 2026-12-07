@@ -1622,6 +1622,9 @@ function handleRunForRealResponse(event) {
     if (!event?.detail?.successful || body.ok !== true || newJobId < 1) {
         const message = extractErrorMessage(body, "");
         toast.error(message || "The task did not start.");
+        // Another tab may have run the dry run for real, so the footer is drawn again, which
+        // then offers Open Task for that run. The refusal moves into the new footer with it.
+        document.getElementById("task-monitor-footer")?.dispatchEvent(new CustomEvent("task-monitor-footer-refresh", {bubbles: true}));
         return;
     }
     queueAffectedRowsForTask(String(body.data?.task_key || ""), [], body.data?.target_paths || [], String(newJobId));
