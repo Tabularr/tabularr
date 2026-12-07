@@ -57,6 +57,12 @@ What the run purges. A path purges the files under it, which is how a work folde
 
 The library, the path, or the work folder that the run removes from the settings once its purge succeeded, which *Delete Library*, *Delete Path*, and *Remove* ask for.
 
+## What it skips
+
+<!-- task:skips b4631100 -->
+
+It deletes only what its library, path, or work folder holds, and leaves the rest of the database alone. A title that also holds files in another library keeps those files and stays. *Purge Orphaned Files* keeps the titles, episodes, and tracks of the files it deletes, because a file outside every library says nothing about whether its title is gone.
+
 ## What overrides it
 
 <!-- task:overrides b4631100 -->
