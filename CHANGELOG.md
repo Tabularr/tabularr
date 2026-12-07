@@ -1528,6 +1528,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — The labels on the Run Task tiles explain themselves in Tabularr's own tooltip.** Pointing
+  at a label such as Adds files or Lossy showed the browser's plain tooltip, which in development
+  mode also logged an error to the browser console for every label, and now shows the tooltip
+  every other help text uses.
 - **Library — A Linux folder name with a backslash stays one name when Sonarr or Radarr renames it.**
   Rename Title Folders to Match Media Manager and Rename Files in Media Manager read a
   backslash in a suggested name as a folder separator on every system, so a series folder such as
