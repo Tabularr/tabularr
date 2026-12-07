@@ -14,7 +14,9 @@ use App\Web\Presenters\ViewEscape;
  * The list draws it without counts, with `$lazy` set, and it then asks
  * `GET /partials/new-subtitles/alerts` for itself with its counts and takes their place, because
  * counting the kinds of alert of a large list takes a few tenths of a second nobody should wait
- * for. An item whose count is null shows none.
+ * for. It names itself as the target, because it stands inside the toolbar's form, whose target
+ * is the whole list, and htmx gives an element the target of the nearest one above it that names
+ * one. An item whose count is null shows none.
  *
  * @param list<array{value: string, label: string, count: int|null, title: string}> $alerts
  * @param NewSubtitlesQuery $query The filters shown, whose menu this is.
@@ -40,4 +42,4 @@ $alertCombo = ViewEscape::jsonAttribute([
     'registryId' => 'ns-alerts',
 ]);
 ?>
-<div id="ns-alerts" data-combo="<?= $alertCombo ?>"<?php if ($lazy) : ?> hx-get="<?= ViewEscape::escape($query->alertsUrl()) ?>" hx-trigger="load" hx-swap="outerHTML"<?php endif; ?>></div>
+<div id="ns-alerts" data-combo="<?= $alertCombo ?>"<?php if ($lazy) : ?> hx-get="<?= ViewEscape::escape($query->alertsUrl()) ?>" hx-trigger="load" hx-target="this" hx-swap="outerHTML"<?php endif; ?>></div>

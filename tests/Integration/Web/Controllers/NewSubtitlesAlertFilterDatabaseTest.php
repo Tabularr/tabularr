@@ -125,7 +125,7 @@ final class NewSubtitlesAlertFilterDatabaseTest extends ControllerDatabaseTest
 
         self::assertSame([['', 'All', ''], ['reads_as', 'Reads as Another Language', '']], $this->menu($page));
         self::assertSame('reads_as', $this->comboValue($page));
-        self::assertSame(1, preg_match('/<div id="ns-alerts" data-combo="[^"]*" hx-get="([^"]*)" hx-trigger="load" hx-swap="outerHTML"><\/div>/', $page, $lazy), 'The menu asks for its counts once it is drawn.');
+        self::assertSame(1, preg_match('/<div id="ns-alerts" data-combo="[^"]*" hx-get="([^"]*)" hx-trigger="load" hx-target="this" hx-swap="outerHTML"><\/div>/', $page, $lazy), 'The menu asks for its counts once it is drawn and replaces only itself, not the list that the form of the toolbar targets.');
         self::assertSame('/partials/new-subtitles/alerts?alert=reads_as&amp;q=Example%20%26%20%22Friends%22', $lazy[1] ?? null);
         $counted = $this->alerts(['alert' => 'reads_as']);
         self::assertStringNotContainsString('hx-get', $counted, 'The menu with its counts asks for nothing more.');
