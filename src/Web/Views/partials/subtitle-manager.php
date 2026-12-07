@@ -10,7 +10,6 @@ use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
-use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\HelpTipCallout;
 use App\Web\Presenters\LibraryAccessLink;
 use App\Web\Presenters\ModalChrome;
