@@ -81,6 +81,12 @@ beforeEach(async () => {
             <button id="purge-orphaned-btn" class="database-action-btn" type="button"
                     data-database-action="purge" data-task-key="system-purge-orphaned-files"
                     data-status-target="maintenance-actions-status">Purge Orphaned Files</button>
+            <button id="purge-emptied-titles-btn" class="database-action-btn" type="button"
+                    data-database-action="remove-empty-titles" data-task-key="b4631100"
+                    data-status-target="maintenance-actions-status">Remove Empty Titles</button>
+            <button id="purge-albums-without-media-btn" class="database-action-btn" type="button"
+                    data-database-action="remove-albums" data-task-key="b4631100"
+                    data-status-target="maintenance-actions-status">Remove Albums Without Audio or Video</button>
             <div id="maintenance-actions-status"></div>
         </form>
         <div id="backup-actions-status"></div>
@@ -368,6 +374,89 @@ describe('Purge Orphaned Files button', () => {
         document.querySelectorAll('button.database-action-btn').forEach((actionButton) => {
             expect(actionButton.disabled).toBe(false);
         });
+    });
+});
+
+/**
+ * Remove Empty Titles and Remove Albums Without Audio or Video queue Purge Scanned Data with the
+ * titles the person checked, and their dialogs follow the job as Purge Orphaned Files does,
+ * because no purge runs inside a web request.
+ */
+describe('Remove Empty Titles and Remove Albums follow the purge job', () => {
+    const emptyPreview = {titles: 2, files: 3, held: [{id: 7, title: 'Kept', title_path: '/m/Kept', holds: ['tags']}, {id: 9, title: 'Other', title_path: '/m/Other', holds: ['tags']}], live_total: 100, percent: 2, threshold_percent: 50, mass: false, refusal: ''};
+    const albums = [{id: 3, title: 'A', artist: 'B', title_path: '/m/B/A', files: ['cover.jpg']}, {id: 4, title: 'C', artist: 'B', title_path: '/m/B/C', files: ['folder.jpg']}];
+
+    /** Answers the previews, and the purge requests with the job they queued. */
+    function answerWithJob() {
+        globalThis.fetch = vi.fn((url) => {
+            const data = String(url) === '/ui/libraries/purge-emptied-titles/preview' ? emptyPreview
+                : String(url) === '/ui/libraries/purge-albums-without-media/preview' ? {albums}
+                    : {job_id: 61};
+            return Promise.resolve({status: 200, ok: true, json: () => Promise.resolve({ok: true, data})});
+        });
+    }
+
+    /** @param {string} id */
+    async function clickButton(id) {
+        document.getElementById(id).click();
+        for (let hop = 0; hop < 5; hop++) {
+            await Promise.resolve();
+        }
+    }
+
+    it('Remove Empty Titles queues the purge with the checked titles and follows its job', async () => {
+        answerWithJob();
+        mod.initDatabasePage();
+        await clickButton('purge-emptied-titles-btn');
+
+        const askArgs = confirmMock.confirmAsk.mock.calls[0][0];
+        expect(askArgs.task.followJob).toBe(true);
+        expect(askArgs.task.waitForExternal).toBeUndefined();
+        const result = await askArgs.task.submit('req-1', {toggles: {'title-7': true, 'title-9': false}});
+
+        const postCall = globalThis.fetch.mock.calls.find((call) => String(call[0]) === '/ui/libraries/purge-emptied-titles');
+        expect(postCall[1].method).toBe('POST');
+        expect(postCall[1].body.get('include_title_ids')).toBe('7');
+        expect(result).toEqual({ok: true, jobId: '61'});
+    });
+
+    it('Remove Albums queues the purge with the checked albums and follows its job', async () => {
+        answerWithJob();
+        mod.initDatabasePage();
+        await clickButton('purge-albums-without-media-btn');
+
+        const askArgs = confirmMock.confirmAsk.mock.calls[0][0];
+        expect(askArgs.task.followJob).toBe(true);
+        expect(askArgs.task.waitForExternal).toBeUndefined();
+        const result = await askArgs.task.submit('req-2', {toggles: {'3': true, '4': true}});
+
+        const postCall = globalThis.fetch.mock.calls.find((call) => String(call[0]) === '/ui/libraries/purge-albums-without-media');
+        expect(postCall[1].body.getAll('title_ids[]')).toEqual(['3', '4']);
+        expect(result).toEqual({ok: true, jobId: '61'});
+    });
+
+    it('hands a removal still running when its dialog closes to the page banner', async () => {
+        answerWithJob();
+        confirmMock.confirmAsk.mockResolvedValueOnce({confirmed: true, checkboxChecked: true, inputValue: '', jobId: '61', jobEnd: null});
+        mod.initDatabasePage();
+        await clickButton('purge-albums-without-media-btn');
+        for (let hop = 0; hop < 5; hop++) {
+            await Promise.resolve();
+        }
+
+        expect(document.getElementById('maintenance-actions-status').textContent).toContain('Removing the albums');
+    });
+
+    it('says how the removal ended once its dialog saw the job end', async () => {
+        answerWithJob();
+        confirmMock.confirmAsk.mockResolvedValueOnce({confirmed: true, checkboxChecked: true, inputValue: '', jobId: '61', jobEnd: {status: 'completed', message: 'Removed 2 empty titles.'}});
+        mod.initDatabasePage();
+        await clickButton('purge-emptied-titles-btn');
+        for (let hop = 0; hop < 5; hop++) {
+            await Promise.resolve();
+        }
+
+        expect(document.getElementById('maintenance-actions-status').textContent.replace(/ /g, ' ')).toContain('Removed 2 empty titles.');
     });
 });
 

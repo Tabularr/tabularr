@@ -9,7 +9,6 @@ use App\Config\Model\Library;
 use App\Config\Model\LibraryPath;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
-use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
@@ -23,7 +22,6 @@ use App\Library\Services\FilmPartRenumberer;
 use App\Library\Services\UnparsedNameRereader;
 use App\Library\Statistics\LibraryStatisticsCache;
 use App\MediaServer\Notify\RescanConnections;
-use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\System\RereadMediaInfoSystemTask;
@@ -59,8 +57,6 @@ final class LibraryMaintenanceControllerTest extends TestCase
     private ResultHandler $resultHandler;
     /** @var MockObject&LibraryDataPurger */
     private LibraryDataPurger $dataPurger;
-    /** @var MockObject&MercurePublisher */
-    private MercurePublisher $mercurePublisher;
 
     private UnparsedNameRereader&MockObject $nameRereader;
 
@@ -75,8 +71,6 @@ final class LibraryMaintenanceControllerTest extends TestCase
         $this->taskHandler = $this->createMock(TaskHandler::class);
         $this->resultHandler = self::createStub(ResultHandler::class);
         $this->dataPurger = $this->createMock(LibraryDataPurger::class);
-        $this->mercurePublisher = $this->createMock(MercurePublisher::class);
-        $this->mercurePublisher->method('publishEvent')->willReturn(Result::success('published.', LogLevel::Debug)->withCategory('test'));
 
         $this->nameRereader = $this->createMock(UnparsedNameRereader::class);
         $this->extraMover = self::createStub(FilmExtraItemMover::class);
@@ -120,7 +114,6 @@ final class LibraryMaintenanceControllerTest extends TestCase
             $mover,
             $renumberer ?? $this->partRenumberer,
             self::createStub(LibraryStatisticsCache::class),
-            $this->mercurePublisher,
             $this->resultHandler,
             $this->logger,
             $this->owedRefreshSettler,
@@ -247,7 +240,6 @@ final class LibraryMaintenanceControllerTest extends TestCase
             'forceJellyfin' => $this->controller->forceMediaServer(self::naming($request, 'jellyfin')),
             'forceEmby' => $this->controller->forceMediaServer(self::naming($request, 'emby')),
             'rereadNames' => $this->controller->rereadNames($request),
-            'purgeTitlesEmptiedByMoves' => $this->controller->purgeTitlesEmptiedByMoves($request),
             'purgeTitlesEmptiedByMovesPreview' => $this->controller->purgeTitlesEmptiedByMovesPreview(),
             default => self::fail('Unknown controller action: ' . $action),
         };
@@ -477,8 +469,7 @@ final class LibraryMaintenanceControllerTest extends TestCase
     /** @return \Generator<string, array{string, string, string, string}> */
     public static function purgeOutcomes(): \Generator
     {
-        foreach (['purgeTitlesEmptiedByMoves' => 'purgeTitlesEmptiedByMoves',
-            'purgeTitlesEmptiedByMovesPreview' => 'previewTitlesEmptiedByMoves'] as $action => $service) {
+        foreach (['purgeTitlesEmptiedByMovesPreview' => 'previewTitlesEmptiedByMoves'] as $action => $service) {
             yield $action . ' failure' => [$action, $service, 'failure', ''];
             yield $action . ' success' => [$action, $service, 'success', 'The empty titles were removed.'];
             if (!str_ends_with($action, 'Preview')) {
@@ -997,7 +988,6 @@ final class LibraryMaintenanceControllerTest extends TestCase
     {
         $this->libraryRepo->method('loadNameMap')->willReturn([1 => 'Movies']);
         $this->dataPurger->expects($this->never())->method('purgeByLibrary');
-        $this->mercurePublisher->expects($this->never())->method('publishEvent');
         $this->taskHandler->expects($this->once())->method('launch')
             ->with($this->callback(static fn(array $launch): bool => $launch['options'] === ['purge_library_id' => 1]
                 && $launch['target_summary'] === 'Movies'))
@@ -1029,6 +1019,47 @@ final class LibraryMaintenanceControllerTest extends TestCase
         $response = $this->controller->purgeOrphaned($this->request());
 
         $this->assertResponse($response, 200, ['ok' => true, 'message' => 'Purge Scanned Data queued.', 'data' => ['job_id' => 57]]);
+    }
+
+    /**
+     * Remove Empty Titles queues Purge Scanned Data with the titles the person checked among
+     * those that hold their tags or choices, and removes nothing in the request.
+     */
+    public function testRemoveEmptyTitlesQueuesThePurgeWithTheCheckedTitles(): void
+    {
+        $this->dataPurger->expects($this->never())->method('purgeTitlesEmptiedByMoves');
+        $this->taskHandler->expects($this->once())->method('launch')
+            ->with($this->callback(static fn(array $launch): bool => $launch['task_key'] === (new TaskRegistry())->keyFor(\App\Tasks\System\PurgeScannedDataSystemTask::class)
+                && $launch['options'] === ['purge_titles' => \App\Tasks\System\PurgeScannedDataSystemTask::PURGE_EMPTY_TITLES, 'purge_title_ids' => '7,9']
+                && $launch['target_summary'] === 'Empty titles'))
+            ->willReturn(Result::successWithArray(['job_id' => 58]));
+
+        $response = $this->controller->purgeTitlesEmptiedByMoves($this->request(['request_id' => 'r1', 'include_title_ids' => '7, 9,x,0']));
+
+        $this->assertResponse($response, 200, ['ok' => true, 'message' => 'Purge Scanned Data queued.', 'data' => ['job_id' => 58]]);
+    }
+
+    /** Remove Albums queues Purge Scanned Data with the albums the person checked, and removes nothing in the request. */
+    public function testRemoveAlbumsQueuesThePurgeWithTheChosenAlbums(): void
+    {
+        $this->dataPurger->expects($this->never())->method('purgeTitles');
+        $this->taskHandler->expects($this->once())->method('launch')
+            ->with($this->callback(static fn(array $launch): bool => $launch['options'] === ['purge_titles' => \App\Tasks\System\PurgeScannedDataSystemTask::PURGE_ALBUMS_WITHOUT_MEDIA, 'purge_title_ids' => '3,4']
+                && $launch['target_summary'] === 'Albums without audio or video'))
+            ->willReturn(Result::successWithArray(['job_id' => 59]));
+
+        $response = $this->controller->purgeAlbumsWithoutMedia($this->request(['request_id' => 'r2', 'title_ids' => ['3', '4', '3']]));
+
+        $this->assertResponse($response, 200, ['ok' => true, 'message' => 'Purge Scanned Data queued.', 'data' => ['job_id' => 59]]);
+    }
+
+    public function testRemoveAlbumsWithNoAlbumCheckedQueuesNothing(): void
+    {
+        $this->taskHandler->expects($this->never())->method('launch');
+
+        $response = $this->controller->purgeAlbumsWithoutMedia($this->request(['request_id' => 'r3']));
+
+        $this->assertResponse($response, 409, ['ok' => false, 'error' => 'Choose an album to remove.']);
     }
 
     public function testThePreviewHandsTheDialogTheNumbersItStates(): void

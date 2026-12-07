@@ -116,6 +116,61 @@ final class LibraryPathAffinitySql
     }
 
     /**
+     * A `SELECT` of the ids of the rows of `$table` whose `$pathColumn` resolves to the library
+     * bound as `:library_id`, exactly the rows for which {@see resolvedLibraryIdSubquery()} answers
+     * that library, read from `$pathIndex`, a byte-wise index of the column, rather than by
+     * resolving every row of the table.
+     *
+     * The rows of a library lie under its paths, so the read takes the byte ranges that
+     * {@see unclaimedFilesCte()} gives each path, `[path/, path0)`, of every active path one of
+     * the library's paths lies in, its own and any parent folder another library holds, and the
+     * gaps between all active paths. A row under a path of the library whose range holds no other
+     * active path, and whose spelling no other active path shares in another case, belongs to the
+     * library with no further test, because no longer path can claim it. Every other row the read
+     * takes is decided by the subquery, which stays the check that no row outside the library is
+     * taken. A row the library claims only through a spelling in another case lies in one of those
+     * ranges or in a gap, so none is missed.
+     *
+     * On a copy of a library of a million files, the Music library's 317,117 files took 23 s to
+     * find by resolving every row of the table, and a fraction of a second this way.
+     *
+     * `$table`, `$pathColumn`, and `$pathIndex` are names the caller writes as literals.
+     */
+    public static function libraryRowIdsSql(string $table, string $pathColumn, string $pathIndex): string
+    {
+        $resolvedLibraryId = self::resolvedLibraryIdSubquery('r.' . $pathColumn);
+        $ownPathLiesInScopePath = self::pathLiesIn('own.path', 'scope.path');
+        $otherPathLiesInScopePath = self::pathLiesIn('other.path', 'scope.path');
+
+        return self::unclaimedFilesCte() . ", library_scope_ranges(lo, hi, own) AS (
+            SELECT DISTINCT rtrim(scope.path, '/') || '/', rtrim(scope.path, '/') || '0',
+                   scope.library_id = :library_id AND NOT EXISTS (
+                       SELECT 1 FROM library_paths other
+                       INNER JOIN libraries other_library ON other_library.id = other.library_id
+                       WHERE other.deleted_at IS NULL AND other_library.deleted_at IS NULL
+                         AND other.id <> scope.id
+                         AND {$otherPathLiesInScopePath}
+                   )
+            FROM library_paths scope
+            INNER JOIN libraries scope_library ON scope_library.id = scope.library_id
+            WHERE scope.deleted_at IS NULL AND scope_library.deleted_at IS NULL
+              AND EXISTS (
+                  SELECT 1 FROM library_paths own
+                  INNER JOIN libraries own_library ON own_library.id = own.library_id
+                  WHERE own.library_id = :library_id AND own.deleted_at IS NULL AND own_library.deleted_at IS NULL
+                    AND {$ownPathLiesInScopePath}
+              )
+        )
+        SELECT r.id FROM library_scope_ranges s
+            INNER JOIN {$table} r INDEXED BY {$pathIndex} ON r.{$pathColumn} >= s.lo AND r.{$pathColumn} < s.hi
+            WHERE CASE WHEN s.own THEN 1 ELSE {$resolvedLibraryId} = :library_id END
+        UNION
+        SELECT r.id FROM library_path_gaps g
+            INNER JOIN {$table} r INDEXED BY {$pathIndex} ON r.{$pathColumn} >= g.lo AND r.{$pathColumn} < g.hi
+            WHERE {$resolvedLibraryId} = :library_id";
+    }
+
+    /**
      * Counts the library paths {@see resolvedLibraryIdSubquery()} can resolve against.
      *
      * With none configured that subquery answers NULL for every row in the table, which is the

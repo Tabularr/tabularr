@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Utils\DateFormatter;
 use App\Core\Utils\Json;
 use App\Web\Presenters\EpisodeCompareFooter;
 use App\Web\Presenters\EpisodeOrderLine;
@@ -17,10 +18,13 @@ use App\Web\Presenters\ViewEscape;
  * change does through `app/episode-compare`, sets the order at once when Plex shows nothing Compare
  * Episodes cannot, and otherwise opens Set Episode Order in Plex on that order. Where Plex cannot be
  * set to the order the button is disabled, and the sentence beside it says why and names another way.
+ * The sentence also says when Tabularr last read the series' order from Plex, and an order Plex
+ * showed the series in then leaves the button pressable, because Set in Plex reads Plex again.
  * Beside a body drawn again for another order the footer replaces the one drawn before, out of band.
  *
  * @var int $titleId
- * @var array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, setInPlex: bool, wish: string} $compared
+ * @var array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, setInPlex: bool, wish: string, plexReadAt?: string|null} $compared
+ * @var DateFormatter|null $dateFormatter
  * @var bool $footerOob Whether the footer replaces the one drawn before.
  * @var string $footerNotice What Set in Tabularr or its Undo did, or ''.
  * @var bool $footerFailed Whether that failed.
@@ -31,8 +35,9 @@ $footerNotice = (string) ($footerNotice ?? '');
 $footerFailed = (bool) ($footerFailed ?? false);
 $footerUndo = $footerUndo ?? null;
 $compareLine = array_find($compared['lines'], static fn(EpisodeOrderLine $line): bool => $line->service === $compared['service'] && $line->value === $compared['value']);
-$footer = $compareLine === null ? null : EpisodeCompareFooter::of($compareLine, $compared['setInPlex'], $compared['wish']);
-$sentence = $footerNotice !== '' ? $footerNotice : trim(($footer?->usedInTabularr === true ? $footer->tabularrTooltip() . ' ' : '') . ($footer?->whyNotInPlex() ?? ''));
+$plexReadAt = ($dateFormatter ?? null) instanceof DateFormatter ? $dateFormatter->dateAndTime($compared['plexReadAt'] ?? null) : null;
+$footer = $compareLine === null ? null : EpisodeCompareFooter::of($compareLine, $compared['setInPlex'], $compared['wish'], $plexReadAt === null ? '' : 'on ' . $plexReadAt['date'] . ' at ' . $plexReadAt['time']);
+$sentence = $footerNotice !== '' ? $footerNotice : trim(($footer?->usedInTabularr === true ? $footer->tabularrTooltip() . ' ' : '') . ($footer?->plexSentence() ?? ''));
 $orderVals = ['service' => $compared['service'], 'order' => $compared['value'], 'from' => 'compare'];
 ?>
 <div class="modal-footer" id="episode-compare-footer"<?= $footerOob ? ' hx-swap-oob="true"' : '' ?>>

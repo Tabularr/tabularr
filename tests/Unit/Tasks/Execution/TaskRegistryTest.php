@@ -159,7 +159,7 @@ final class TaskRegistryTest extends TestCase
             TaskKeys::of(FinishRestoresSystemTask::class) => ['restored_media_file_id' => 'number'],
             TaskKeys::of(FileRestoreSystemTask::class) => ['restore_media_file_id' => 'number'],
             TaskKeys::of(KeepAsOneTitleSystemTask::class) => ['moved_title_pair_id' => 'number'],
-            TaskKeys::of(\App\Tasks\System\PurgeScannedDataSystemTask::class) => ['purge_library_id' => 'number', 'purge_path' => 'text', 'purge_orphaned_files' => 'checkbox', 'then_remove' => 'text', 'remove_key' => 'text'],
+            TaskKeys::of(\App\Tasks\System\PurgeScannedDataSystemTask::class) => ['purge_library_id' => 'number', 'purge_path' => 'text', 'purge_orphaned_files' => 'checkbox', 'purge_titles' => 'text', 'purge_title_ids' => 'text', 'then_remove' => 'text', 'remove_key' => 'text'],
             TaskKeys::of(\App\Tasks\System\MarkNewSubtitlesCheckedSystemTask::class) => ['filter' => 'text'],
             TaskKeys::of(\App\Tasks\System\AskSubtitleManagerSystemTask::class) => ['requests' => 'text'],
             TaskKeys::of(\App\Tasks\System\BackupCopyRestoreSystemTask::class) => ['restore_copy_id' => 'number'],

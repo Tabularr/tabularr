@@ -332,9 +332,11 @@ final class SetEpisodeOrderController
 
     /**
      * POST /ui/title/{id}/set-episode-order/direct, Set in Plex in Compare Episodes. Plex reads the
-     * series in the order asked for, and when it shows nothing Compare Episodes cannot, Set Order
-     * starts at once and the answer names its job. Otherwise the answer says why, and `review`
-     * asks the dialog to open Set Episode Order in Plex on that order.
+     * series in the order asked for now, never from a kept read, and Tabularr keeps the order Plex
+     * shows it in, so a change made in Plex itself counts. When Plex shows nothing Compare
+     * Episodes cannot, Set Order starts at once and the answer names its job. Otherwise the
+     * answer says why, and `review` asks the dialog to open Set Episode Order in Plex on that
+     * order.
      */
     public function direct(Request $request): Response
     {
@@ -354,7 +356,7 @@ final class SetEpisodeOrderController
         if (!$connection->allows(ConnectionChange::EpisodeOrders)) {
             return ApiResponder::ok(['review' => ConnectionChange::EpisodeOrders->isOffIn($connection), 'connection' => $connection->id]);
         }
-        $read = $this->preview->read($connection, $titleId, $wish)->log($this->resultHandler, __METHOD__);
+        $read = $this->preview->readNow($connection, $titleId, $wish)->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
             return ApiResponder::error(ReaderMessage::of($read), 502, 'dependency');
         }

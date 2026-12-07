@@ -13863,7 +13863,7 @@
         },
         "b4631100": {
             "label": "Purge Scanned Data",
-            "description": "The scanned data of one library, one library path, a work folder, or the files no library claims is deleted for good, a batch at a time. The libraries, their settings, the files on disk, and the copies in the trash stay. It starts once you confirm a purge on the Settings → Libraries page or the Settings → Database page.",
+            "description": "The scanned data of one library, one library path, a work folder, the files no library claims, the empty titles, or the albums without audio or video is deleted for good, a library a batch at a time. The libraries, their settings, the files on disk, and the copies in the trash stay. It starts once you confirm a purge on the Settings → Libraries page or the Settings → Database page.",
             "notice": "",
             "category": "system",
             "labels": [],
@@ -13912,6 +13912,22 @@
                     "type": "checkbox",
                     "description": "The scanned data of the files no library claims, and the titles that name no folder, is purged.",
                     "default": false,
+                    "in_picker": false
+                },
+                {
+                    "key": "purge_titles",
+                    "label": "Titles to Purge",
+                    "type": "text",
+                    "description": "empty-titles purges the titles that hold no file, and albums-without-media purges the albums whose files hold no audio or video. Empty purges a library, a path, or the orphaned files.",
+                    "default": "",
+                    "in_picker": false
+                },
+                {
+                    "key": "purge_title_ids",
+                    "label": "Titles Checked",
+                    "type": "text",
+                    "description": "The IDs of the titles you checked in the dialog, separated by commas. An empty title that holds your tags or choices is purged only when it is checked here.",
+                    "default": "",
                     "in_picker": false
                 },
                 {
