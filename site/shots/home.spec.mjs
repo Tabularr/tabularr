@@ -386,12 +386,13 @@ function around(boxes) {
     return {x: left, y: top, width: right - left, height: bottom - top};
 }
 
-// The Filter Preset Builder on Video Files, a filter preset every install starts with, with its preset menu
-// open on Export, Import, and Share, and the pointer on Share, which shows it hovered as a person pointing at
-// it sees it. The menu opens above the dialog, so the shot holds both.
+// The Filter Preset Builder on Japanese + English, the showcase's filter preset of three conditions, with its preset
+// menu open on Export, Import, and Share, and the pointer on Share, which shows it hovered as a person pointing at
+// it sees it. The menu opens above the dialog, so the shot holds both, and the three condition rows make the dialog
+// reach below the menu, so the dialog covers the page behind it and its shadow stays out of the picture.
 shot("share-preset-menu", {}, async (page) => {
     await openMediaTable(page);
-    const preset = await presetNamed(page, "filter", "Video Files");
+    const preset = await presetNamed(page, "filter", "Japanese + English");
     await page.evaluate((id) => window.mediaUi.openFilterBuilder(String(id)), preset);
     await settle(page);
     const modal = page.locator("#filter-builder-modal .modal-content");

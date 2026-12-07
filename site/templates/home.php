@@ -139,7 +139,7 @@ $releases = $view->releases;
         </div>
         <div class="row-pair">
             <div class="feat"><?= $shots->frameHtml('episode-orders', 'The Episode Orders card of Slam Dunk, an anime whose sources number its episodes differently, with how many of its files each TMDB order holds at their own numbers and whether Plex offers it') ?><h3>Episode orders side by side</h3><p>Episode Orders lists each series whose sources number its episodes differently, and how many of its episodes have another number.</p></div>
-            <div class="feat"><?= $shots->frameHtml('compare-episodes', 'Compare Episodes for an anime whose files no TMDB order fits, with each file beside its episode in TMDB Aired and the state of each match') ?><h3>Compare two orders</h3><p>Compare Episodes puts each episode in both orders on one row, so you see which ones move before you convert. <a href="/guides/connections/plex-after-thetvdb">Plex after TVDB</a></p></div>
+            <div class="feat"><?= $shots->frameHtml('compare-episodes', 'Compare Episodes for Batman: The Brave and the Bold, with each file beside its episode in TMDB Aired, and the three files that TMDB Aired has at a different episode number marked among the rest') ?><h3>Compare two orders</h3><p>Compare Episodes puts each episode in both orders on one row, so you see which ones move before you convert. <a href="/guides/connections/plex-after-thetvdb">Plex after TVDB</a></p></div>
         </div>
         <div class="row-split flip wide-copy">
             <div class="copy">

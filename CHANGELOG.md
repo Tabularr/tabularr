@@ -1357,6 +1357,10 @@ All notable changes to this project are documented here. The format follows
   Style Preset Builder shows the whole right side of the builder, with the preview of how each cell
   looks and the buttons at its foot, at the same size as the Column Preset Builder and Filter Preset
   Builder pictures beside it, and the three start at one height.
+- **Docs — The home page's pictures of Episode Matching show it as it is now.** The Episode Orders
+  picture shows the card's current words, Compare Episodes shows Batman: The Brave and the Bold with
+  its three files at another number among the rest, and the preset menu picture shows the Filter
+  Preset Builder with nothing behind it.
 - **Metadata — Every TMDB episode order of a series has a name of its own.** Tabularr's own order,
   which numbers TMDB's aired seasons in one run, is named *Absolute from Aired*, so it is no longer
   listed beside an episode group named Absolute as if they were one order, and when two of a
