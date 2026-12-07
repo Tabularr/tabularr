@@ -7,8 +7,13 @@ namespace Tests\Integration\Web\Controllers;
 use App\Core\Models\Result;
 use App\MediaProcessing\Subtitles\Analysis\Embedded\EmbeddedSubtitleAnalysis;
 use App\MediaProcessing\Subtitles\Analysis\Embedded\EmbeddedSubtitleAnalysisService;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleReads;
+use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaProcessing\Subtitles\Checks\SubtitleContentHash;
+use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextCache;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextExtractionLauncher;
+use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextKey;
+use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextState;
 use App\MediaProcessing\Subtitles\Timing\DialogueCues;
 use App\Web\Controllers\NewSubtitlesController;
 use App\Web\Http\Request;
@@ -32,6 +37,9 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
 
     private int $launches = 0;
 
+    /** @var list<bool> whether each launch was one that waits while a library scan runs */
+    private array $background = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -42,8 +50,9 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
         $analysisService->method('analyze')->willReturnCallback(fn($manifest, array $existing): array => $existing);
         $this->replaceService(EmbeddedSubtitleAnalysisService::class, $analysisService);
         $launcher = $this->createStub(EmbeddedTextExtractionLauncher::class);
-        $launcher->method('launch')->willReturnCallback(function (): Result {
+        $launcher->method('launch')->willReturnCallback(function (EmbeddedTextKey $key, bool $background = false): Result {
             $this->launches++;
+            $this->background[] = $background;
 
             return Result::success();
         });
@@ -147,6 +156,33 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
         self::assertStringContainsString('data-facts-video="1"', $row, 'The row waits for the video, not for the subtitle file.');
         self::assertSame(1, preg_match('/data-facts-wait="([^"]+)"/', $row, $wait));
         self::assertStringContainsString(rawurlencode('/subtitles/embedded/1'), html_entity_decode($wait[1] ?? ''));
+    }
+
+    /**
+     * The extraction the page's own read starts is one a person waits on, so it runs during a
+     * library scan, while the one Read New Subtitles starts waits for the scan to end.
+     */
+    public function testThePagesReadStartsAnExtractionAPersonWaitsOn(): void
+    {
+        $this->listFile('episode.en.srt', self::lines('English', 1_400));
+
+        $this->readRow();
+
+        self::assertSame([false], $this->background);
+    }
+
+    public function testReadNewSubtitlesStartsAnExtractionThatWaitsForAScan(): void
+    {
+        $this->listFile('episode.en.srt', self::lines('English', 1_400));
+        $listings = $this->service(SubtitleChecks::class)->listingsByIds([self::ROW]);
+        self::assertTrue($listings->isSuccess());
+
+        $waiting = $this->service(NewSubtitleReads::class)->readRows($listings->getValue());
+
+        self::assertSame([[self::ROW], [true]], [$waiting, $this->background]);
+        $this->background = [];
+        self::assertSame(EmbeddedTextState::Pending, $this->service(EmbeddedTextCache::class)->lookup(1, $this->libraryPath . '/Example/episode.mkv')->state);
+        self::assertSame([], $this->background, 'The page joins the queued request rather than start another.');
     }
 
     public function testAReferenceWhoseLinesDoNotAgreeGivesNoAnswer(): void

@@ -156,6 +156,7 @@ App\Library\Access\TaskTargetRefusalList
 App\Library\Cleanup\RegenerableFileDataCleaner
 App\Library\Cleanup\TaskFileHistoryPurge
 App\Library\Cleanup\TrashLocations
+App\Library\Contracts\LibraryScanActivity
 App\Library\Extensions\ExtensionGroups
 App\Library\FileUse\FileUseInspector
 App\Library\FileUse\MediaCompletenessInspector

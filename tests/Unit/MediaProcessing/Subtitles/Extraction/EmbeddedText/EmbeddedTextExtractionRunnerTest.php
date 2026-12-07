@@ -7,6 +7,7 @@ namespace Tests\Unit\MediaProcessing\Subtitles\Extraction\EmbeddedText;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\Library\Contracts\LibraryScanActivity;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextCachePruner;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextExtractionQueue;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextExtractionQueueRunner;
@@ -137,7 +138,7 @@ final class EmbeddedTextExtractionRunnerTest extends TestCase
         unlink($this->video);
         clearstatcache();
 
-        $exit = (new EmbeddedTextExtractionQueueRunner($queue, $this->runner()))->run(0);
+        $exit = (new EmbeddedTextExtractionQueueRunner($queue, $this->runner(), self::scans(false), new ResultHandler(self::createStub(LoggerInterface::class))))->run(0);
 
         self::assertSame(
             [0, 'The video cannot be read.', ['failed', 'ready'], 1, 't2.srt'],
@@ -145,6 +146,36 @@ final class EmbeddedTextExtractionRunnerTest extends TestCase
                 array_column(array_column($this->published, 'payload'), 'state'), $this->extractions,
                 $this->store->readManifest($other, $jsonProblem)?->tracks[0]->fileName],
         );
+    }
+
+    /**
+     * During a library scan the worker reads the video a person waits on and leaves the one Read
+     * New Subtitles asked for queued, and a worker after the scan reads it.
+     */
+    public function testAWorkerLeavesTheBackgroundRequestQueuedWhileAScanRuns(): void
+    {
+        $queue = new EmbeddedTextExtractionQueue($this->store);
+        $queue->enqueue($this->key, true)->getValue();
+        $personPath = $this->createTemporaryFile('etperson', 'Person.mkv');
+        file_put_contents($personPath, 'the video a person opened');
+        $person = EmbeddedTextKey::forFile(9, $personPath);
+        if ($person === null) {
+            self::fail('The fixture video a person opened cannot be read.');
+        }
+        self::assertSucceeded($this->store->writeRequest($person, $personPath));
+        $queue->enqueue($person)->getValue();
+
+        $during = (new EmbeddedTextExtractionQueueRunner($queue, $this->runner(), self::scans(true), new ResultHandler(self::createStub(LoggerInterface::class))))->run(0);
+
+        self::assertSame(
+            [0, 1, true, false],
+            [$during, $this->extractions, $this->store->readManifest($person, $jsonProblem) !== null, $this->store->readManifest($this->key, $jsonProblem) !== null],
+            'Only the video a person waits on is read during the scan.',
+        );
+
+        $after = (new EmbeddedTextExtractionQueueRunner($queue, $this->runner(), self::scans(false), new ResultHandler(self::createStub(LoggerInterface::class))))->run(0);
+
+        self::assertSame([0, 2, true], [$after, $this->extractions, $this->store->readManifest($this->key, $jsonProblem) !== null]);
     }
 
     public function testAVideoChangedDuringTheRunLeavesNoManifestAndNoTrackFiles(): void
@@ -192,6 +223,19 @@ final class EmbeddedTextExtractionRunnerTest extends TestCase
         $this->runner()->run($this->key->directoryName());
 
         self::assertNull($this->store->readManifest($older, $jsonProblem));
+    }
+
+    private static function scans(bool $running): LibraryScanActivity
+    {
+        return new readonly class ($running) implements LibraryScanActivity {
+            public function __construct(private bool $running) {}
+
+            #[\Override]
+            public function any(): Result
+            {
+                return Result::successWithBool($this->running);
+            }
+        };
     }
 
     private function runner(): EmbeddedTextExtractionRunner

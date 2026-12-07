@@ -116,6 +116,89 @@ final class EmbeddedTextExtractionQueueTest extends TestCase
         }
     }
 
+    /**
+     * An extraction Read New Subtitles asked for waits while a library scan runs, and one a person
+     * waits on is drained first and also during a scan. A person's request for a video the run
+     * queued makes it a person's, and the run's request never makes a person's wait.
+     */
+    public function testABackgroundRequestWaitsWhileForegroundRequestsGoFirst(): void
+    {
+        $directory = $this->createTemporaryDirectory('extraction-background');
+        $queue = new EmbeddedTextExtractionQueue(new EmbeddedTextStore($directory));
+        $runs = new EmbeddedTextKey(1, 100, 1);
+        $person = new EmbeddedTextKey(2, 100, 1);
+        $promoted = new EmbeddedTextKey(3, 100, 1);
+        $kept = new EmbeddedTextKey(4, 100, 1);
+        $queue->enqueue($runs, true)->getValue();
+        $queue->enqueue($promoted, true)->getValue();
+        $queue->enqueue($promoted)->getValue();
+        $queue->enqueue($kept)->getValue();
+        $queue->enqueue($kept, true)->getValue();
+        $queue->enqueue($person)->getValue();
+        self::assertTrue($queue->isQueued($runs), 'A reserved worker will drain the background request.');
+        $handle = $queue->claim(0);
+        if ($handle === null) {
+            self::fail('The fixture worker cannot claim its slot.');
+        }
+        try {
+            $duringTheScan = [];
+            while (($entry = $queue->next(0, $handle, false)) !== null) {
+                $duringTheScan[] = $entry;
+            }
+            sort($duringTheScan);
+            self::assertSame([$person->directoryName(), $promoted->directoryName(), $kept->directoryName()], $duringTheScan, 'Only the requests a person waits on are drained during a scan, each once.');
+            self::assertFalse(is_resource($handle), 'The worker ends when only background requests are left during a scan.');
+            self::assertFileExists($directory . '/.background-' . $runs->directoryName(), 'The background request stays for after the scan.');
+        } finally {
+            if (is_resource($handle)) {
+                $queue->release(0, $handle);
+            }
+        }
+
+        $after = $queue->claim(0);
+        if ($after === null) {
+            self::fail('The fixture worker cannot claim its slot after the scan.');
+        }
+        try {
+            self::assertSame([$runs->directoryName(), null], [$queue->next(0, $after, true), $queue->next(0, $after, true)]);
+        } finally {
+            if (is_resource($after)) {
+                $queue->release(0, $after);
+            }
+        }
+    }
+
+    /** A person's request is drained before the run's requests queued earlier. */
+    public function testAForegroundRequestIsDrainedBeforeOlderBackgroundOnes(): void
+    {
+        $directory = $this->createTemporaryDirectory('extraction-priority');
+        $queue = new EmbeddedTextExtractionQueue(new EmbeddedTextStore($directory));
+        foreach ([1, 2, 3] as $id) {
+            $queue->enqueue(new EmbeddedTextKey($id, 100, 1), true)->getValue();
+            foreach (glob($directory . '/.*-' . $id . '-100-1') ?: [] as $request) {
+                touch($request, 100 + $id);
+            }
+        }
+        $queue->enqueue(new EmbeddedTextKey(9, 100, 1))->getValue();
+        touch($directory . '/.queued-9-100-1', 500);
+        clearstatcache();
+        $handle = $queue->claim(0);
+        if ($handle === null) {
+            self::fail('The fixture worker cannot claim its slot.');
+        }
+        try {
+            $drained = [];
+            while (($entry = $queue->next(0, $handle, true)) !== null) {
+                $drained[] = $entry;
+            }
+            self::assertSame(['9-100-1', '1-100-1', '2-100-1', '3-100-1'], $drained);
+        } finally {
+            if (is_resource($handle)) {
+                $queue->release(0, $handle);
+            }
+        }
+    }
+
     public function testAnExpiredReservationStillHasALiveWorkerUntilRelease(): void
     {
         $directory = $this->createTemporaryDirectory('extraction-live');

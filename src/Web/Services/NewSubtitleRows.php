@@ -21,6 +21,7 @@ use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerOffer;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequest;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestAccess;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestRepository;
+use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextCache;
 use App\MediaProcessing\Subtitles\Facts\EmbeddedTrackCueFacts;
 use App\MediaProcessing\Subtitles\Facts\EmbeddedTrackCueRead;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
@@ -98,6 +99,7 @@ readonly class NewSubtitleRows implements NewSubtitleReads
         private WritePolicy $writePolicy,
         private LanguageTagChecker $languageTags,
         private NewSubtitleAlertRepository $alertKinds,
+        private EmbeddedTextCache $extractions,
     ) {}
 
     /**
@@ -270,7 +272,9 @@ readonly class NewSubtitleRows implements NewSubtitleReads
 
     /**
      * Reads these rows as {@see self::readMissing()} does, for Read New Subtitles, and answers
-     * the ids of the rows that wait for the tracks of a video to be extracted.
+     * the ids of the rows that wait for the tracks of a video to be extracted. Nobody waits on
+     * these reads, so the extractions they start wait while a library scan runs, which
+     * {@see EmbeddedTextCache::inBackground()} says.
      *
      * @param list<NewSubtitleListing> $listings
      * @return list<int>
@@ -278,7 +282,7 @@ readonly class NewSubtitleRows implements NewSubtitleReads
     public function readRows(array $listings): array
     {
         $waiting = [];
-        foreach ($this->readMissing($listings) as $row) {
+        foreach ($this->extractions->inBackground(fn(): array => $this->readMissing($listings)) as $row) {
             if ($row->factsWaitVideo !== null) {
                 $waiting[] = $row->listing->id;
             }

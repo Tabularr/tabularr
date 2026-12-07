@@ -48,15 +48,21 @@ class EmbeddedTextExtractionLauncher
         return [(string) $slot];
     }
 
-    /** @return Result<null> */
-    public function launch(EmbeddedTextKey $key): Result
+    /**
+     * Queues the video's extraction and starts a worker when the pool has room. A background
+     * request, one Read New Subtitles made, waits while a library scan runs, which
+     * {@see EmbeddedTextExtractionQueue} explains.
+     *
+     * @return Result<null>
+     */
+    public function launch(EmbeddedTextKey $key, bool $background = false): Result
     {
         $scriptPath = $this->scriptPath();
         if (!is_file($scriptPath)) {
             return Result::fileNotFoundFailure('Extraction script not found: ' . LogText::path($scriptPath))->withCategory(LogCategory::forClass(self::class));
         }
 
-        $queued = $this->queue->enqueue($key);
+        $queued = $this->queue->enqueue($key, $background);
         if ($queued->isFailure()) {
             return $queued;
         }
