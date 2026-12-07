@@ -128,6 +128,9 @@ $footerNext = match (true) {
         <?php if (!$footerActive && $footerRetriedIn > 0 && ($footerFailed > 0 || ($job->resultDeferred ?? 0) > 0)): ?>
             <button class="btn btn--ghost" type="button" data-action="task-monitor.open-task" data-job-id="<?= $footerRetriedIn ?>">Open Task #<?= $footerRetriedIn ?></button>
         <?php endif; ?>
+        <?php if ($footerRealRunIn > 0): ?>
+            <button class="btn btn--ghost" type="button" data-action="task-monitor.open-task" data-job-id="<?= $footerRealRunIn ?>">Open Task #<?= $footerRealRunIn ?></button>
+        <?php endif; ?>
         <?php if (!$footerActive && $footerRetriedIn < 1 && $footerFailed > 0): ?>
             <button class="btn btn--ghost" type="button"
                     <?= $footerRetryRefused ? 'disabled data-tooltip="Library Access is read only"' : '' ?>
@@ -165,9 +168,6 @@ $footerNext = match (true) {
         <?php endif; ?>
         <?php if ($footerCompleted && $footerStaged > 0): ?>
             <a class="btn <?= $footerNext === 'staged' ? 'btn--primary' : 'btn--secondary' ?>" href="<?= ViewEscape::escape(AppLink::url(AppDestination::Staged, query: ['job' => $jobId])) ?>">View Staged Files</a>
-        <?php endif; ?>
-        <?php if ($footerRealRunIn > 0): ?>
-            <button class="btn btn--ghost" type="button" data-action="task-monitor.open-task" data-job-id="<?= $footerRealRunIn ?>">Open Task #<?= $footerRealRunIn ?></button>
         <?php endif; ?>
         <?php if ($dryRun && ($footerCompleted || $footerRealWhileWorking)): ?>
             <button class="btn <?= $footerNext === 'real' ? 'btn--primary' : 'btn--secondary' ?>" type="button"
