@@ -42,7 +42,7 @@ use App\Web\Presenters\ViewEscape;
  * Matches is where a person chooses an order. No comparison is marked in it, because the tab has
  * no comparison picker.
  *
- * @var array{seasons: list<int>, rows: list<array{label: string, keys: list<string>, best: bool, cells: list<int>, wish?: string, fit?: string, fits?: bool, inPlex?: string, plexNow?: string, tvdb?: bool, inUse?: bool, used?: bool, service?: string, value?: string}>} $seasonTable
+ * @var array{seasons: list<int>, rows: list<array{label: string, provider?: string, own?: string, keys: list<string>, best: bool, cells: list<int>, wish?: string, fit?: string, fits?: bool, inPlex?: string, plexNow?: string, tvdb?: bool, inUse?: bool, used?: bool, service?: string, value?: string}>} $seasonTable
  * @var string $seasonUsedSource Where the order Tabularr uses came from, such as "from Sonarr" or "your choice", or '' when it is not known.
  * @var int $seasonTitleId The series the orders belong to, which a row that names an order opens the dialog for.
  * @var bool $seasonOrderMenus Whether each order's name opens its menu and the two order columns show.
@@ -77,7 +77,8 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
             <tr>
                 <th scope="col" class="pm-seasons__name">Episodes in Each Season</th>
                 <?php if ($columns): ?>
-                    <th scope="col" class="pm-seasons__fit">At the Same Episode Number</th>
+                    <?php // "as on Disk" stays together, so the heading breaks after "Same Number" in its narrow column.?>
+                    <th scope="col" class="pm-seasons__fit">Same Number as&nbsp;on&nbsp;Disk</th>
                     <?php if ($plexColumn): ?><th scope="col" class="pm-seasons__plex">In Plex</th><?php endif; ?>
                 <?php endif; ?>
                 <?php foreach ($seasonTable['seasons'] as $season): ?>
@@ -95,7 +96,7 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                 <tr<?= $columns && ($line['used'] ?? false) ? ' class="is-used"' : '' ?> data-season-row="<?= ViewEscape::escape(implode(' ', $line['keys'])) ?>" data-season-name="<?= ViewEscape::escape($line['label']) ?>">
                     <th scope="row" class="pm-seasons__name">
                         <?php if ($menuId !== ''): ?>
-                            <button type="button" class="pm-seasons__label pm-seasons__pick pm-seasons__pick--menu" aria-haspopup="menu" aria-expanded="false" aria-controls="<?= ViewEscape::escape($menuId) ?>" data-action="review-matches.order-menu"<?= $rowIndex === $seasonDoneIndex ? $seasonDoneAttrs : '' ?>><span class="pm-seasons__pick-name"><?= ViewEscape::name($line['label']) ?></span><?= Icon::OpensMenu->html('pm-seasons__caret') ?></button>
+                            <button type="button" class="pm-seasons__label pm-seasons__pick pm-seasons__pick--menu" aria-haspopup="menu" aria-expanded="false" aria-controls="<?= ViewEscape::escape($menuId) ?>" data-action="review-matches.order-menu"<?= $rowIndex === $seasonDoneIndex ? $seasonDoneAttrs : '' ?>><span class="pm-seasons__pick-name"><?php if (($line['provider'] ?? '') !== ''): ?><?= ViewEscape::escape($line['provider'] ?? '') ?> <?php endif; ?><?= ViewEscape::name($line['own'] ?? $line['label']) ?></span><?= Icon::OpensMenu->html('pm-seasons__caret') ?></button>
                         <?php elseif ($wish !== '' && $seasonTitleId > 0 && !$seasonInfo): ?>
                             <button type="button" class="pm-seasons__label pm-seasons__pick" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="<?= (int) $seasonTitleId ?>" data-set-order-wish="<?= ViewEscape::escape($wish) ?>" data-tooltip="<?= ViewEscape::escape('Opens Set Episode Order in Plex with ' . $line['label'] . ' chosen') ?>"><?= ViewEscape::name($line['label']) ?></button>
                         <?php else: ?>

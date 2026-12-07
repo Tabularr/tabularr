@@ -96,8 +96,8 @@ $keptWay = !$placed && $doneAt !== 'menu' && $undoVals !== '' && $ways === [] &&
             <h2 class="pm-row-title"><?= ViewEscape::escape(TitleYear::name($row->title, $row->year)) ?></h2>
             <p class="pm-row-folder"><span data-tooltip="The title's folder"><?= ViewEscape::name($row->folder) ?></span></p>
             <p class="pm-row-facts">
-                <?php foreach ($row->facts() as $fact): ?>
-                    <span><?= ViewEscape::escape($fact) ?></span>
+                <?php foreach ($row->factTexts() as $fact): ?>
+                    <span><?= $fact->namedHtml() ?></span>
                 <?php endforeach; ?>
                 <?php if ($row->tmdbId !== ''): ?><span><?= SiteIdLink::withCopy('TMDB', $row->tmdbId, $row->tmdbUrl) ?></span><?php endif; ?>
                 <?php if ($row->tvdbId !== ''): ?><span><?= SiteIdLink::withCopy('TVDB', $row->tvdbId, $row->tvdbUrl) ?></span><?php endif; ?>
@@ -144,7 +144,7 @@ $keptWay = !$placed && $doneAt !== 'menu' && $undoVals !== '' && $ways === [] &&
         <?= InlineStatus::html($row->orderDoubt(), StatusTone::Neutral, small: true) ?>
     <?php endif; ?>
     <?php if ($row->note() !== ''): ?>
-        <?= InlineStatus::html($row->note(), StatusTone::Neutral, small: true) ?>
+        <?= InlineStatus::markupHtml($row->noteText()->namedHtml(), StatusTone::Neutral, small: true) ?>
     <?php endif; ?>
     <?php if ($nextEpisode !== ''): ?>
         <div class="pm-next-episode">
@@ -152,6 +152,21 @@ $keptWay = !$placed && $doneAt !== 'menu' && $undoVals !== '' && $ways === [] &&
             <button type="button" class="btn btn--sm btn--holds-press" data-row-action="hide-next-episode" hx-post="/ui/title/<?= (int) $row->titleId ?>/next-episode/hide"
                     hx-target="closest [data-match-target]" hx-swap="outerHTML"<?= $busy ?>><?= $spinner ?> Hide for This Series</button>
         </div>
+    <?php endif; ?>
+    <?php if ($row->withoutEpisodeNumber !== []): ?>
+        <?php // A file a scan could place on no episode, because its name holds no episode number, waits for a person to rename it.?>
+        <h3 class="pm-ways-head">Files Without an Episode Number</h3>
+        <ul class="pm-ways" data-files-without-episode-number>
+            <?php foreach ($row->filesWithoutEpisodeNumber() as $unnumbered): ?>
+                <li class="pm-way is-best">
+                    <span class="pm-way__mark"><?= Icon::EpisodeWayRename->html() ?></span>
+                    <div>
+                        <p class="pm-way__name"><span data-tooltip="<?= ViewEscape::escape($unnumbered['path']) ?>"><?= ViewEscape::name($unnumbered['shown']) ?></span></p>
+                        <p class="pm-way__why"><?= ViewEscape::escape(EpisodeOrderReviewRow::withoutEpisodeNumberSentence()) ?></p>
+                    </div>
+                </li>
+            <?php endforeach; ?>
+        </ul>
     <?php endif; ?>
     <?php foreach ($ways === [] ? [] : [['Ways Out, in the Order to Try Them', array_slice($ways, 0, 1)], ['If That Is Not Enough', array_slice($ways, 1)]] as [$waysHead, $waysPart]): ?>
         <?php if ($waysPart !== []): ?>
@@ -163,7 +178,7 @@ $keptWay = !$placed && $doneAt !== 'menu' && $undoVals !== '' && $ways === [] &&
                         <span class="pm-way__mark"><?= $wayIconHtml ?></span>
                         <div>
                             <p class="pm-way__name"><span class="parts"><?= LineParts::htmlOf([ViewEscape::name($way->name) . ($way->order === '' ? '' : ': <span class="pm-way__order">' . ViewEscape::name($way->order) . '</span>'), $way->state === EpisodeOrderWayState::Best ? Badge::html('Closest', BadgeTone::Accent, small: true, attributes: ['data-tooltip' => 'The TMDB order with the most files at the same episode number']) : ($way->mark !== '' ? Badge::html($way->mark, small: true) : '')]) ?></span></p>
-                            <p class="pm-way__why"><?= ViewEscape::escape($way->why()) ?></p>
+                            <?php $why = $way->whyText(); ?><p class="pm-way__why"><?= $why->namedHtml() ?></p>
                         </div>
                         <?php $undoHere = $wayUndo && $way === $useWay; ?>
                         <?php if ($way->actions !== [] || $undoHere): ?>

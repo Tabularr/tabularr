@@ -129,6 +129,7 @@ Each view is named by a short term for the state of what it lists, and the term 
 |---|---|
 | *Order Found* | A TMDB order matches every file of the series at its episode number, and it is not set yet. |
 | *No Match* | No TMDB order matches every file of the series at its episode number. |
+| *No Episode Number* | A file of the series has no episode number in its name, so no episode is matched to it. |
 | *Kept on TVDB* | The series has ended, and Plex shows its files as the right episodes in TVDB's order. |
 | *Missing TMDB* | The series has no TMDB match yet. |
 | *Not Fetched* | The series' episodes have not been fetched from TMDB yet. |
@@ -333,7 +334,7 @@ Each of those signals gets a percentage of its own, which the *Details* table sh
 | Audio language | 10% | 100% when an audio track of your files speaks the candidate's original language, and 0% when none does |
 | The provider's order | 5% | 100% for the provider's first answer, 50% for its second, 33% for its third, and so on |
 
-A signal that has no value on either side is left out with its weight, so it neither helps nor hurts. A movie whose files name no audio language is scored on the other five signals, and a candidate's seasons and runtime count only when Tabularr read its details, which it does for the three candidates that score highest on the rest. For example, a candidate whose name scores 92%, whose year is one year off, and which the provider answered first, with nothing else known, scores 45 × 92% + 20 × 60% + 5 × 100% out of 70, which is 83%.
+A signal that has no value on either side is left out with its weight, so it neither helps nor hurts. A movie has no seasons, so its candidates never list a Seasons signal. A movie whose files name no audio language is scored on the other five signals, and a candidate's seasons and runtime count only when Tabularr read its details, which it does for the three candidates that score highest on the rest. For example, a candidate whose name scores 92%, whose year is one year off, and which the provider answered first, with nothing else known, scores 45 × 92% + 20 × 60% + 5 × 100% out of 70, which is 83%.
 
 <!-- fold What is a weighted mean? -->
 A plain mean adds the percentages and divides by how many there are, so every signal counts the same. A weighted mean first multiplies each percentage by how much its signal counts, adds those, and divides by the sum of the weights that were used. The name counts 45 and the provider's order counts 5, so a name that fits moves the score nine times as far as a first place in the provider's answer.

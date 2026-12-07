@@ -839,6 +839,90 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
         self::assertSame('<span class="ns-video"><span class="ns-video-name"><bdi>Theatrical</bdi></span><span class="ns-video-detail"><bdi>WEBDL-1080p</bdi></span></span>', $video(), 'A video that is gone is no other video of the movie.');
     }
 
+    /**
+     * A movie's Video cell names its video by the first thing that holds a label: the quality
+     * Radarr holds, a source in the name, a resolution in the name, the resolution MediaInfo
+     * measured, and, when nothing holds any, the video's file name, its end cut by the column and
+     * the whole name in the tooltip, as long as MediaInfo has not read the video. Only that row
+     * waits for MediaInfo's read, so the page draws it again when the read is stored.
+     */
+    public function testAMoviesVideoCellNamesItsVideoByItsFileNameWhenNothingGivesALabel(): void
+    {
+        $this->db->exec("UPDATE media_titles SET kind = 'movie'");
+        $response = fn(): string => $this->rowOf(self::ENGLISH, $this->controller()->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting']))->getBody());
+        $video = fn(): string => $this->videoCell($response());
+        $now = '2026-11-28 10:00:00';
+
+        $this->db->exec('DELETE FROM mediainfo_video_tracks WHERE media_file_id = 1');
+        self::assertSame('<span class="ns-video"><span class="ns-video-name" data-tooltip="episode.mkv"><bdi>episode.mkv</bdi></span></span>', $video(), 'With nothing at all, the file name names the video.');
+        self::assertMatchesRegularExpression('~data-label-video="1" data-label-wait="[^"]*%2Fmediainfo%2Fread~', $response(), 'The row waits for the video\'s MediaInfo.');
+
+        $this->insert('mediainfo_video_tracks', ['media_file_id' => 1, 'stream_order' => 0, 'unique_id' => 'video-uid', 'format' => 'AVC', 'width' => 1280, 'height' => 720]);
+        self::assertSame('<span class="ns-video"><span class="ns-video-name"><bdi>720p</bdi></span></span>', $video(), 'MediaInfo alone gives the resolution.');
+        self::assertStringNotContainsString('data-label-wait', $response(), 'A row with a label waits for nothing.');
+
+        $this->insert('media_file_releases', ['media_file_id' => 1, 'resolution' => 2160, 'parsed_from' => 'episode.2160p.mkv', 'parser_version' => 6, 'created_at' => $now, 'updated_at' => $now]);
+        self::assertSame('<span class="ns-video"><span class="ns-video-name"><bdi>2160p</bdi></span></span>', $video(), 'A resolution in the name comes before MediaInfo\'s.');
+
+        $this->db->exec("UPDATE media_file_releases SET quality_name = 'WEBDL-2160p' WHERE media_file_id = 1");
+        self::assertSame('<span class="ns-video"><span class="ns-video-name"><bdi>WEBDL-2160p</bdi></span></span>', $video(), 'A source in the name gives the quality.');
+
+        $this->insert('connections', ['id' => 2, 'config_key' => 'radarr', 'name' => 'Radarr', 'type' => 'radarr']);
+        $this->insert('mediamanager_files', ['media_file_id' => 1, 'connection_id' => 2, 'service' => 'radarr', 'remote_file_id' => '1', 'quality_name' => 'Bluray-1080p', 'created_at' => $now, 'updated_at' => $now]);
+        self::assertSame('<span class="ns-video"><span class="ns-video-name"><bdi>Bluray-1080p</bdi></span></span>', $video(), 'The quality Radarr holds comes first.');
+    }
+
+    /**
+     * Two videos of one movie that nothing gives a label are named by their file names, and when
+     * the names are the same, as in two folders, the release group follows each, as it follows
+     * any label two videos share.
+     */
+    public function testTwoVideosNamedByTheSameFileNameAddTheirReleaseGroups(): void
+    {
+        $this->db->exec("UPDATE media_titles SET kind = 'movie'");
+        $video = fn(): string => $this->videoCell($this->rowOf(self::ENGLISH, $this->controller()->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting']))->getBody()));
+        $now = '2026-11-28 10:00:00';
+        $this->db->exec('DELETE FROM mediainfo_video_tracks WHERE media_file_id = 1');
+        self::assertSame('<span class="ns-video"><span class="ns-video-name" data-tooltip="episode.mkv"><bdi>episode.mkv</bdi></span></span>', $video(), 'Names that differ name no group.');
+
+        $this->db->exec("UPDATE media_files SET filename = 'episode.mkv', file_path = '" . $this->libraryPath . "/Example/Copy/episode.mkv' WHERE id = 3");
+        $this->insert('media_file_releases', ['media_file_id' => 1, 'release_group' => 'NCmt', 'parsed_from' => 'episode.mkv', 'parser_version' => 6, 'created_at' => $now, 'updated_at' => $now]);
+        $this->insert('media_file_releases', ['media_file_id' => 3, 'release_group' => 'FLUX', 'parsed_from' => 'episode.mkv', 'parser_version' => 6, 'created_at' => $now, 'updated_at' => $now]);
+        self::assertSame('<span class="ns-video"><span class="ns-video-name" data-tooltip="episode.mkv"><bdi>episode.mkv NCmt</bdi></span></span>', $video(), 'The same name adds the group.');
+
+        foreach ([[1, 'Bluray-1080p'], [3, 'Bluray-1080p']] as [$file, $quality]) {
+            $this->db->exec("UPDATE media_file_releases SET quality_name = '{$quality}' WHERE media_file_id = {$file}");
+        }
+        self::assertSame('<span class="ns-video"><span class="ns-video-name"><bdi>Bluray-1080p NCmt</bdi></span></span>', $video(), 'Two videos with a quality are named by it, with the group.');
+        $this->db->exec("UPDATE media_file_releases SET quality_name = NULL, resolution = 720 WHERE media_file_id = 3");
+        self::assertSame('<span class="ns-video"><span class="ns-video-name"><bdi>Bluray-1080p</bdi></span></span>', $video(), 'A quality and another video\'s resolution differ, so no group.');
+    }
+
+    /**
+     * When two videos of a movie still read alike with their release group, as two Bluray-1080p
+     * NCmt videos do, the release names the video codec after the group, as a release name spells
+     * it, so x264 and x265 tell them apart. Nothing more is added when the codec is the same too.
+     */
+    public function testAMoviesVideoCellNamesTheVideoCodecWhenTheGroupIsTheSameToo(): void
+    {
+        $this->db->exec("UPDATE media_titles SET kind = 'movie'");
+        $video = fn(): string => $this->videoCell($this->rowOf(self::ENGLISH, $this->controller()->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting']))->getBody()));
+        $now = '2026-11-28 10:00:00';
+        foreach ([1 => 'My.Darling.Clementine.1946.mkv', 3 => 'unscanned.mkv'] as $file => $name) {
+            $this->insert('media_file_releases', ['media_file_id' => $file, 'quality_name' => 'Bluray-1080p', 'edition' => 'Theatrical', 'release_group' => 'NCmt', 'parsed_from' => $name, 'parser_version' => 6, 'created_at' => $now, 'updated_at' => $now]);
+        }
+        $this->db->exec("UPDATE mediainfo_video_tracks SET format = 'HEVC', encoded_library_name = 'x265' WHERE media_file_id = 1");
+        $this->insert('mediainfo_video_tracks', ['media_file_id' => 3, 'stream_order' => 0, 'unique_id' => 'other-uid', 'format' => 'AVC', 'encoded_library_name' => 'x264', 'width' => 1920, 'height' => 1080]);
+        self::assertSame('<span class="ns-video"><span class="ns-video-name"><bdi>Theatrical</bdi></span><span class="ns-video-detail"><bdi>Bluray-1080p NCmt x265</bdi></span></span>', $video(), 'The same group names the video codec.');
+
+        $this->db->exec("UPDATE media_file_releases SET release_group = 'FLUX' WHERE media_file_id = 3");
+        self::assertSame('<span class="ns-video"><span class="ns-video-name"><bdi>Theatrical</bdi></span><span class="ns-video-detail"><bdi>Bluray-1080p NCmt</bdi></span></span>', $video(), 'Groups that differ name no codec.');
+
+        $this->db->exec("UPDATE media_file_releases SET release_group = 'NCmt' WHERE media_file_id = 3");
+        $this->db->exec("UPDATE mediainfo_video_tracks SET format = 'HEVC', encoded_library_name = 'x265' WHERE media_file_id = 3");
+        self::assertSame('<span class="ns-video"><span class="ns-video-name"><bdi>Theatrical</bdi></span><span class="ns-video-detail"><bdi>Bluray-1080p NCmt x265</bdi></span></span>', $video(), 'The same codec adds nothing past it.');
+    }
+
     /** Writes `$text` as the row's subtitle file and keeps the hash of its bytes on the row, as a scan would. */
     /**
      * A group's heading says Movie only for a title that is a movie. A subtitle of a series whose

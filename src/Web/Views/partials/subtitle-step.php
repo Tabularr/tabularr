@@ -49,7 +49,7 @@ $uploadPlan = $step['action'] === 'upload' ? ViewEscape::jsonAttribute($step['up
     <div class="sm-stepper">
         <button type="button" class="sm-stepper-past" data-action="subtitles.back">Edit Subtitles</button>
         <?= Icon::SubmenuArrow->html('sm-stepper-sep') ?>
-        <span class="sm-stepper-now"><?= $actionIconHtml ?> <?= ViewEscape::escape($actionLabel) ?></span>
+        <span class="sm-stepper-now<?= $stepAction?->isDestructive() === true ? ' sm-stepper-now--danger' : '' ?>"><?= $actionIconHtml ?> <?= ViewEscape::escape($actionLabel) ?></span>
     </div>
     <div class="sm-status" aria-live="polite"><?= ViewEscape::escape($step['status']) ?></div>
 </div>

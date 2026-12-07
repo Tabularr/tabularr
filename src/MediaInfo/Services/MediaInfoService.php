@@ -41,6 +41,7 @@ use App\MediaInfo\Worker\MediaInfoReadPace;
 use App\MediaInfo\Worker\MediaInfoReadPool;
 use App\MediaInfo\Worker\StoppableWorkHold;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\Realtime\Mercure\MercurePublisher;
 
 #[ScriptTaskApi('A file\'s stored MediaInfo.')]
 class MediaInfoService
@@ -153,6 +154,7 @@ class MediaInfoService
         private readonly ScanExclusionPolicyFactory $exclusionPolicyFactory,
         private readonly PathAnswerWait $folderWait,
         private readonly HeldFileProbe $heldFiles,
+        private readonly MercurePublisher $publisher,
     ) {}
 
     /**
@@ -2256,7 +2258,12 @@ class MediaInfoService
     private function storeRecord(MediaInfoRecord $record): Result
     {
         if ($this->writeBatch === null) {
-            return $this->mediainfoRepository->replaceRecord($record);
+            $stored = $this->mediainfoRepository->replaceRecord($record);
+            if ($stored->isSuccess()) {
+                $this->announceRead([$record->general->mediaFileId ?? 0]);
+            }
+
+            return $stored;
         }
         $this->writeBatch->hold($record, $this->monotonicClock->now());
 
@@ -2317,6 +2324,19 @@ class MediaInfoService
     }
 
     /**
+     * Tells an open New Subtitles page that the MediaInfo of these files was stored, so a row that
+     * names its video by the file's name shows the resolution MediaInfo measured. Nothing is sent
+     * while no such page listens, and a publish that fails only leaves the row as it is until the
+     * page is drawn again.
+     *
+     * @param list<int> $mediaFileIds
+     */
+    private function announceRead(array $mediaFileIds): void
+    {
+        $this->publisher->publishMediaInfoRead(array_values(array_filter($mediaFileIds, static fn(int $id): bool => $id > 0)))->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
      * Writes `$records` in one transaction and returns the media file IDs of those not stored, or
      * null when `$mayKeep` lets it leave them unwritten because another connection is writing.
      * Each file of a transaction that failed as a whole keeps the MediaInfo it had.
@@ -2340,7 +2360,13 @@ class MediaInfoService
             ($this->monotonicClock->now() - $startedAt) * 1000,
         ), LogCategory::forClass(self::class));
         if ($written->isSuccess()) {
-            return array_fill_keys($written->getValue(), true);
+            $unstored = array_fill_keys($written->getValue(), true);
+            $this->announceRead(array_values(array_filter(
+                array_map(static fn(MediaInfoRecord $record): int => $record->general->mediaFileId ?? 0, $records),
+                static fn(int $id): bool => !isset($unstored[$id]),
+            )));
+
+            return $unstored;
         }
         $this->logger->warning(sprintf(
             'The MediaInfo of %s could not be stored, so the next scan reads them again.',
@@ -2974,6 +3000,7 @@ class MediaInfoService
             return Result::successWithBool(false);
         }
         $this->logger->verbose('Read the Detailed MediaInfo of ' . LogText::path($filePath), LogCategory::forClass(self::class));
+        $this->announceRead([$record->general->mediaFileId ?? 0]);
 
         return Result::successWithBool(true);
     }

@@ -61,7 +61,7 @@ final class EpisodeOrderWays
         // Set in Plex is there where a media server offers TMDB's orders for the series, which
         // the row's server order names.
         $plex = $row->serverOrder !== '';
-        $sentences = [$best->name() . ' has ' . ($review === 0 ? self::all($total) : CountFormatter::format($score->fitting()) . ' of the ' . CountFormatter::withNoun($total, 'file', 'files')) . ' at the same episode number.'];
+        $sentences = [OrderNamedText::of(OrderNamedText::name($best->name()), ' has ' . ($review === 0 ? self::all($total) : CountFormatter::format($score->fitting()) . ' of the ' . CountFormatter::withNoun($total, 'file', 'files')) . ' at the same episode number.')];
         if ($plex) {
             $sentences = [...$sentences, ...self::asWellNotOffered($row, $best)];
         }
@@ -99,7 +99,7 @@ final class EpisodeOrderWays
         if ($use->state === EpisodeOrderWayState::Best) {
             // The hints still help while Plex stays on another order, so the button stays.
             return new EpisodeOrderWay(Icon::EpisodeWayPlexmatch, $name, [
-                'Plex shows the right episodes once it uses ' . $best->name() . ', so the hints would change nothing.',
+                OrderNamedText::of('Plex shows the right episodes once it uses ', OrderNamedText::name($best->name()), ', so the hints would change nothing.'),
                 'They still help while Plex stays on another order.',
             ], EpisodeOrderWayState::Out, [EpisodeOrderWayAction::WritePlexmatch], self::NOT_NEEDED);
         }
@@ -113,7 +113,7 @@ final class EpisodeOrderWays
             : 'Tabularr is sure of the episode in ' . CountFormatter::format($sure) . ' of the ' . CountFormatter::format($total) . ' files, and the hints cover only those.'];
         $sentences[] = 'The hints tell Plex the right episode, whatever order Plex uses.';
         if (self::fits($best)) {
-            $sentences[] = 'They are the way out while Plex does not offer ' . $best->name() . '.';
+            $sentences[] = OrderNamedText::of('They are the way out while Plex does not offer ', OrderNamedText::name($best->name()), '.');
         }
         $others = array_values(array_unique(array_map(
             static fn(EpisodeServerShows $server): string => $server->name,
@@ -144,17 +144,17 @@ final class EpisodeOrderWays
         if ($differ === []) {
             $score = $best->score;
             $sentences = $score !== null && $score->other > 0
-                ? ['Correct the numbers of the ' . CountFormatter::withNoun($score->other, 'episode', 'episodes') . ' on TMDB that Compare Episodes lists.', $best->name() . ' then has every file at the same episode number.']
-                : ['Add the episodes that ' . $best->name() . ' does not list on TMDB.', $best->name() . ' then has every file at the same episode number.'];
+                ? ['Correct the numbers of the ' . CountFormatter::withNoun($score->other, 'episode', 'episodes') . ' on TMDB that Compare Episodes lists.', OrderNamedText::of(OrderNamedText::name($best->name()), ' then has every file at the same episode number.')]
+                : [OrderNamedText::of('Add the episodes that ', OrderNamedText::name($best->name()), ' does not list on TMDB.'), OrderNamedText::of(OrderNamedText::name($best->name()), ' then has every file at the same episode number.')];
 
             return new EpisodeOrderWay(Icon::EpisodeWayAddOrder, $name, $sentences, EpisodeOrderWayState::Open, $actions);
         }
         $count = count($differ);
-        $sentences = [$best->name() . ' counts ' . match (true) {
+        $sentences = [OrderNamedText::of(OrderNamedText::name($best->name()), ' counts ' . match (true) {
             $count === 1 => 'season ' . $differ[0],
             $count <= self::NAMED_SEASONS => 'seasons ' . ListWords::joined(array_map(strval(...), $differ)),
             default => CountFormatter::format($count) . ' seasons',
-        } . ' differently from TVDB.'];
+        } . ' differently from TVDB.')];
         $files = array_sum(array_map(static fn(int $season): int => $row->onDisk[$season] ?? 0, $differ));
         if ($files > 0) {
             $sentences[] = match ($count) {
@@ -188,10 +188,10 @@ final class EpisodeOrderWays
         $sentences = [$offered];
         $other = $inUse->score->other ?? 0;
         $sentences[] = $other > 0
-            ? 'It gives ' . CountFormatter::withNoun($other, 'file', 'files') . ' the numbers of ' . $inUse->name() . ', the order Tabularr uses for this series.'
-            : 'It gives the files the numbers of ' . $inUse->name() . ', the order Tabularr uses for this series.';
+            ? OrderNamedText::of('It gives ' . CountFormatter::withNoun($other, 'file', 'files') . ' the numbers of ', OrderNamedText::name($inUse->name()), ', the order Tabularr uses for this series.')
+            : OrderNamedText::of('It gives the files the numbers of ', OrderNamedText::name($inUse->name()), ', the order Tabularr uses for this series.');
         if ($inUse !== $best) {
-            $sentences[] = 'Set ' . $best->name() . ' in Tabularr first to rename to the closest order instead.';
+            $sentences[] = OrderNamedText::of('Set ', OrderNamedText::name($best->name()), ' in Tabularr first to rename to the closest order instead.');
         }
         $sentences[] = 'Every media server then shows the files as the right episodes.';
 
@@ -203,7 +203,7 @@ final class EpisodeOrderWays
      * not offer, which Tabularr ranks after it, or none. A person may still want one of them in
      * Tabularr, so it says where to pick one.
      *
-     * @return list<string>
+     * @return list<OrderNamedText>
      */
     private static function asWellNotOffered(EpisodeOrderReviewRow $row, EpisodeOrderLine $best): array
     {
@@ -217,24 +217,24 @@ final class EpisodeOrderWays
 
         return match (count($names)) {
             0 => [],
-            1 => [$names[0] . ' has every file at the same episode number as well, but Plex does not offer it. Click its name in the table to set it in Tabularr instead.'],
-            default => [ListWords::joined($names) . ' have every file at the same episode number as well, but Plex does not offer them. Click a name in the table to set one of them in Tabularr instead.'],
+            1 => [OrderNamedText::of(OrderNamedText::names($names), ' has every file at the same episode number as well, but Plex does not offer it. Click its name in the table to set it in Tabularr instead.')],
+            default => [OrderNamedText::of(OrderNamedText::names($names), ' have every file at the same episode number as well, but Plex does not offer them. Click a name in the table to set one of them in Tabularr instead.')],
         };
     }
 
     /** The sentence that says how close the best order comes, when none fits. */
-    private static function closest(EpisodeOrderReviewRow $row, EpisodeOrderLine $best): string
+    private static function closest(EpisodeOrderReviewRow $row, EpisodeOrderLine $best): OrderNamedText
     {
         $tvdb = $row->tvdbLine();
         $other = $best->score->other ?? 0;
         if ($tvdb !== null && $other > 0 && self::differingSeasons($best, $tvdb) === []) {
-            return $best->name() . ' has the same seasons as TVDB, but numbers ' . CountFormatter::withNoun($other, 'episode', 'episodes') . ' inside them differently, and Compare Episodes lists them.';
+            return OrderNamedText::of(OrderNamedText::name($best->name()), ' has the same seasons as TVDB, but numbers ' . CountFormatter::withNoun($other, 'episode', 'episodes') . ' inside them differently, and Compare Episodes lists them.');
         }
         $fitting = CountFormatter::format($best->score?->fitting() ?? 0) . ' of the ' . CountFormatter::withNoun($best->total(), 'file', 'files');
 
         return count($row->tmdbLines()) === 1
-            ? $best->name() . ', the only TMDB order, has ' . $fitting . ' at the same episode number.'
-            : 'The closest one, ' . $best->name() . ', has ' . $fitting . ' at the same episode number.';
+            ? OrderNamedText::of(OrderNamedText::name($best->name()), ', the only TMDB order, has ' . $fitting . ' at the same episode number.')
+            : OrderNamedText::of('The closest one, ', OrderNamedText::name($best->name()), ', has ' . $fitting . ' at the same episode number.');
     }
 
     /**

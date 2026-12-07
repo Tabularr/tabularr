@@ -59,6 +59,7 @@ Each series with files is in one group, and each group shows how many series it 
 |---|---|
 | *Episode: Order Found* | A TMDB order has every file at the same episode number, and Plex isn't using it yet. *Set in Plex…* sets the series to that order where Plex offers it |
 | *Episode: No Match* | Every TMDB order numbers some of the files differently, so a media server that numbers the series by TMDB shows some of its files as the wrong episode. Each row lists the ways out in the order to try them |
+| *Episode: No Episode Number* | A file of the series has no episode number in its name, such as `Season 01/The Lonely Pride.mkv`, so Tabularr matches it to no episode. The series' card lists each such file with its path. Rename the file with its season and episode, such as S01E03, and Tabularr places it at the next scan. Tabularr never guesses the episode from the episode's title in the name |
 | *Episode: Kept on TVDB* | The series has ended, TVDB's order has its files at the same episode number, Plex shows it correctly today and isn't using a TMDB order for it, and every TMDB order numbers some of its files differently. Nothing new will air, so nothing has to change. *Pin to TVDB…* sets TVDB's order on the series itself, so changing the library's default doesn't affect it |
 | *Episode: Missing TMDB* | No TMDB series is matched to it yet. Match it under *Title: Missing TMDB* in the *Title Matching* area of [Metadata Matches](metadata-matches.md), or add the series on TMDB if it is not there |
 | *Episode: Not Fetched* | It is matched, but a scan hasn't fetched its TMDB episodes yet. If the last fetch failed, the row says why. If the matched ID is wrong, choose another under *Title: Missing TMDB* |
@@ -70,7 +71,7 @@ Each series with files is in one group, and each group shows how many series it 
 
 ![The *Episode: Order Found* group of Episode Matching, with Slam Dunk, an anime that one TMDB order has at the same episode numbers](shot:episode-orders "*Episode: Order Found*. For each order the series shows how many of its files are at the same episode number, whether Plex offers it, how many episodes it holds in each season, and the ways out in the order to try them.")
 
-*Episode: Missing TMDB*, *Episode: Not Fetched*, *Episode: Hidden*, *Episode: Set by You*, and *Episode: Set in Plex* only show when they have a series in them. A series under *Episode: Set by You* or *Episode: Set in Plex* is in its own group too.
+*Episode: No Episode Number*, *Episode: Missing TMDB*, *Episode: Not Fetched*, *Episode: Hidden*, *Episode: Set by You*, and *Episode: Set in Plex* only show when they have a series in them. A series under *Episode: No Episode Number*, *Episode: Set by You*, or *Episode: Set in Plex* is in its own group too, and its card names that group.
 
 The search field above the list keeps the series of the group you are on whose name, year, or folder name holds the text you type, as the [search in Metadata Matches](metadata-matches.md#the-title-matching-views) does. *Export Table as CSV* saves the series of the group that the search keeps, so the file holds what the page shows.
 
@@ -86,7 +87,7 @@ Each row has a table of the episodes in each season, with a column for each seas
 
 The marks above each table count the seasons that differ, such as “2 of 40 seasons differ,” and say *The specials differ* when the specials do. A mark beside them says which seasons hold your files. When one of the two choices is *On Disk*, a season is marked only where it holds more files than the order lists, because a file you don't have is no difference in the order, and the marks say which seasons hold more files than the order lists. Specials are left out of how many episodes are at the same episode number.
 
-The row of the order Tabularr numbers the series by is in bold and tagged *Used in Tabularr*, with where that order came from in parentheses, such as "Used in Tabularr (from Sonarr)". It says "(your choice)" when you chose it with *Set in Tabularr*, and otherwise names where it came from, such as the media manager that names the files, the media server, or the library path. Beside the seasons, *At the Same Episode Number* says how many of your files each order has at the same episode number, such as "89 of 89", in teal when it holds all of them, and *In Plex* says whether Plex offers the order for the series:
+The row of the order Tabularr numbers the series by is in bold and tagged *Used in Tabularr*, with where that order came from in parentheses, such as "Used in Tabularr (from Sonarr)". It says "(your choice)" when you chose it with *Set in Tabularr*, and otherwise names where it came from, such as the media manager that names the files, the media server, or the library path. Beside the seasons, *Same Number as on Disk* says how many of your files each order has at the same episode number as the file on disk, such as "89 of 89", in teal when it holds all of them. Every order is counted against the same files, so the *On Disk* row's cell in that column says how many files there are, such as "89 files". *In Plex* says whether Plex offers the order for the series:
 
 | *In Plex* says | Which means |
 |---|---|
@@ -124,6 +125,10 @@ Under *Episode: Order Found*, when every Plex server still shows every file as t
 | *Rename Files to Episode Order…* | Starts {task:3b3ffe32} on the series once you confirm. It can't help while Sonarr or another media manager manages the series, because the manager would rename the files back |
 
 A line under the button says whether the task was started.
+
+### Files without an episode number
+
+A series with a file whose name has no episode number shows the file under *Files Without an Episode Number* on its card, in whichever group the series is in. Each file shows its path inside the series' folder, with the whole path in its tooltip, and the sentence "Its name has no episode number, so rename it with its season and episode, such as S01E03, and Tabularr places it at the next scan." A name with a number that names no episode, such as S08E00, is not listed, because it has a number.
 
 ### What each media server shows
 

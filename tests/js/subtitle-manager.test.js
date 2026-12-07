@@ -556,6 +556,28 @@ describe('the Edit Subtitles modal', () => {
         expect(modal.querySelector('[data-subtitle-note]').hidden).toBe(true);
     });
 
+    it('puts the preview column back to its hint when a refreshed list holds no subtitle, as after Move to Trash', async () => {
+        const modal = mountModal();
+        await Promise.resolve();
+        /** @type {HTMLElement} */ (modal.querySelector('.sm-row-track[data-source="1-a"]')).click();
+        const body = /** @type {HTMLElement} */ (document.getElementById('subtitle-preview'));
+        body.innerHTML = '<p>The cues of the trashed subtitle</p>';
+        window.htmx.ajax.mockClear();
+        // The list comes back with no subtitle at all, as Move to Trash on every one leaves it.
+        window.htmx.ajax.mockImplementation((method, url) => {
+            if (String(url).startsWith('/partials/subtitles/tree')) {
+                modal.querySelectorAll('.sm-row-track').forEach((row) => row.remove());
+            }
+            return Promise.resolve();
+        });
+
+        /** @type {HTMLElement} */ (modal.querySelector('[data-action="subtitles.refresh"]')).click();
+
+        await vi.waitFor(() => expect(body.textContent).toContain('Click a subtitle to see its cues.'));
+        expect(body.textContent).not.toContain('The cues of the trashed subtitle');
+        expect(window.htmx.ajax).not.toHaveBeenCalledWith('GET', expect.stringContaining('/partials/subtitles/preview'), expect.anything());
+    });
+
     it('asks for no strip when the dialog was not opened from New Subtitles', async () => {
         const modal = mountModal();
         await Promise.resolve();

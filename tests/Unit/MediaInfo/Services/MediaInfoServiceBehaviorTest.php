@@ -1589,6 +1589,7 @@ final class MediaInfoServiceBehaviorTest extends TestCase
             self::createStub(ScanExclusionPolicyFactory::class),
             new PathAnswerWait($this->probe, $logger),
             $this->heldFiles,
+            new \Tests\Support\Realtime\RecordingMercurePublisher(),
         );
     }
 

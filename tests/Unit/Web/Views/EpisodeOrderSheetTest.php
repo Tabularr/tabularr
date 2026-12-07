@@ -48,7 +48,7 @@ final class EpisodeOrderSheetTest extends TestCase
 
         self::assertStringContainsString('<p class="eo-standing eo-standing--needs">Episode: Order Found</p>', $offered);
         self::assertStringNotContainsString('eo-detail', $offered);
-        self::assertMatchesRegularExpression('~<p class="eo-standing eo-standing--needs">Episode: Order Found</p>\s*<p class="eo-detail">Plex does not offer TMDB Seasons</p>\s*<a class="btn btn--sm"[^>]*>Open Episode: Order Found</a>~', $notOffered);
+        self::assertMatchesRegularExpression('~<p class="eo-standing eo-standing--needs">Episode: Order Found</p>\s*<p class="eo-detail">Plex does not offer <span class="order-name">TMDB Seasons</span></p>\s*<a class="btn btn--sm"[^>]*>Open Episode: Order Found</a>~', $notOffered);
     }
 
     /** A TMDB episode group's name may run right to left, and it keeps its own direction in the table. */

@@ -180,7 +180,7 @@ readonly class NewSubtitleRows implements NewSubtitleReads
 
     private static function owingDownload(NewSubtitlePageRow $row, ?string $againAt): NewSubtitlePageRow
     {
-        return new NewSubtitlePageRow($row->listing, $row->status, $row->episodeTitle, $row->languageCode, $row->languageName, $row->forced, $row->default, $row->hearingImpaired, $row->trackTitle, $row->trackKey, $row->alerts, $row->ignoredAt, $row->justMarked, $row->videoId, $row->commentary, $row->factsWaitUrl, $row->factsWaitVideo, $row->download, true, $row->request, $row->asksManager, $row->refusal, $againAt, $row->videoFileName, $row->videoEdition, $row->videoRelease);
+        return new NewSubtitlePageRow($row->listing, $row->status, $row->episodeTitle, $row->languageCode, $row->languageName, $row->forced, $row->default, $row->hearingImpaired, $row->trackTitle, $row->trackKey, $row->alerts, $row->ignoredAt, $row->justMarked, $row->videoId, $row->commentary, $row->factsWaitUrl, $row->factsWaitVideo, $row->download, true, $row->request, $row->asksManager, $row->refusal, $againAt, $row->videoFileName, $row->videoEdition, $row->videoRelease, $row->videoNamedByFile, $row->labelWaitUrl);
     }
 
     /**
@@ -474,6 +474,10 @@ readonly class NewSubtitleRows implements NewSubtitleReads
             $waitsFor = $this->mercure->subscribeUrl([MercureTopics::embeddedText($comparedVideo)]);
             $waitsForVideo = $comparedVideo;
         }
+        // A movie's video that nothing gives a quality or a resolution is named by its file name, and
+        // its row is drawn again when MediaInfo's read of the video is stored.
+        $namedByFile = $video !== null && NewSubtitleRowText::episode($listing) === ''
+            && NewSubtitleRowText::release($video['quality'], $video['resolution']) === '' && $video['fileName'] !== '';
         $facts = SubtitleRowFacts::describe($content, $video['lengthMs'] ?? null, $video['fps'] ?? null, SubtitleLineCoverage::runsTheWholeVideo($forced, $trackTitle), $comparison, $this->textLanguage($content, $languageCode));
 
         return new NewSubtitlePageRow(
@@ -499,7 +503,9 @@ readonly class NewSubtitleRows implements NewSubtitleReads
             refusal: $refusal,
             videoFileName: $video['fileName'] ?? '',
             videoEdition: trim((string) ($video['edition'] ?? '')),
-            videoRelease: NewSubtitleRowText::release($video['quality'] ?? null, $video['resolution'] ?? null, $video['group'] ?? null),
+            videoRelease: NewSubtitleRowText::release($video['quality'] ?? null, $video['resolution'] ?? null, $video['group'] ?? null, $video['codec'] ?? null, $namedByFile ? $video['fileName'] : ''),
+            videoNamedByFile: $namedByFile,
+            labelWaitUrl: $namedByFile ? $this->mercure->subscribeUrl([MercureTopics::mediaInfoRead()]) : '',
         );
     }
 

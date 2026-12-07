@@ -34,7 +34,7 @@ final class EpisodeCompareFooterViewTest extends TestCase
         $html = self::footer(self::line(offered: EpisodeOrderLine::NOT_OFFERED, label: 'Absolute', value: 'absolute'), '');
 
         self::assertStringContainsString('<button type="button" class="btn btn--primary" disabled aria-describedby="episode-compare-footer-status">Set in Plex</button>', $html);
-        self::assertStringContainsString('Plex does not offer TMDB Absolute for this series. Write .plexmatch Files has Plex show each file as the right episode in the order Plex uses.', $html);
+        self::assertStringContainsString('Plex does not offer <span class="order-name">TMDB Absolute</span> for this series. Write .plexmatch Files has Plex show each file as the right episode in the order Plex uses.', $html);
         self::assertStringNotContainsString('episode-compare.set-in-plex', $html);
     }
 
@@ -43,7 +43,7 @@ final class EpisodeCompareFooterViewTest extends TestCase
         $html = self::footer(self::line(offered: EpisodeOrderLine::OFFERED, inUse: true, inPlexNow: EpisodeOrderLine::PLEX_CURRENT), 'order:tmdbAiring');
 
         self::assertStringContainsString('<button type="button" class="btn btn--ghost" disabled aria-pressed="true" data-tooltip="Tabularr numbers this series by TMDB Aired already.">Set in Tabularr</button>', $html);
-        self::assertStringContainsString('Tabularr numbers this series by TMDB Aired already. Plex showed this series in TMDB Aired when Tabularr last read its order from Plex.', $html);
+        self::assertStringContainsString('Tabularr numbers this series by <span class="order-name">TMDB Aired</span> already. Plex showed this series in <span class="order-name">TMDB Aired</span> when Tabularr last read its order from Plex.', $html);
     }
 
     /**
@@ -57,7 +57,7 @@ final class EpisodeCompareFooterViewTest extends TestCase
 
         self::assertMatchesRegularExpression('~data-action="episode-compare.set-in-plex" data-compare-title="7" data-compare-wish="order:tmdbAiring"~', $html);
         self::assertStringNotContainsString(' disabled', $html);
-        self::assertStringContainsString('Plex showed this series in TMDB Aired when Tabularr last read its order from Plex on 2026-12-07 at 08:15.', $html);
+        self::assertStringContainsString('Plex showed this series in <span class="order-name">TMDB Aired</span> when Tabularr last read its order from Plex on 2026-12-07 at 08:15.', $html);
     }
 
     /** Beside any other order the footer says when Tabularr last read the series' order from Plex. */

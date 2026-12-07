@@ -483,6 +483,7 @@ let factsOnTheirWay = false;
 export function resetFactsForTests() {
     askedFacts.clear();
     factsOnTheirWay = false;
+    stopWaitingForVideoLabels();
 }
 
 /**
@@ -597,6 +598,65 @@ export function waitForTrackReads() {
         });
         extractionWaits.set(video, off);
     });
+}
+
+/** What stops the wait for the MediaInfo of the videos named by their file names, or null while none waits. */
+let labelWait = null;
+
+/**
+ * Waits for the MediaInfo of each video that a row names by its file name, because nothing gave
+ * the video a quality or a resolution yet, which the server marks with `data-label-wait`, and
+ * draws that row again when the read of its video is stored, so the cell shows the resolution
+ * MediaInfo measured without a reload. The page listens only while such a row is on it. Nothing
+ * polls, and a page without a hub keeps the rows as they are until it is drawn again.
+ */
+export function waitForVideoLabels() {
+    const waiting = page()?.querySelector("[data-new-subtitle-row][data-label-wait]");
+    if (!(waiting instanceof HTMLElement)) {
+        stopWaitingForVideoLabels();
+        return;
+    }
+    if (labelWait !== null) {
+        return;
+    }
+    const key = "new-subtitles-video-labels";
+    const eventName = window.mediaUiBootstrap?.mercure?.events?.MEDIAINFO_READ || "mediainfo.read";
+    addMercureTopicsFromUrl(key, String(waiting.dataset.labelWait));
+    const off = onMercureEvent(eventName, (frame) => {
+        let payload = frame.data;
+        if (typeof payload === "string") {
+            try {
+                payload = JSON.parse(payload);
+            } catch {
+                return;
+            }
+        }
+        const read = new Set((Array.isArray(payload?.media_file_ids) ? payload.media_file_ids : []).map(String));
+        let named = false;
+        page()?.querySelectorAll("[data-new-subtitle-row][data-label-wait]").forEach((element) => {
+            const row = /** @type {HTMLElement} */ (element);
+            if (read.has(String(row.dataset.labelVideo || ""))) {
+                row.setAttribute("data-unread", "");
+                askedFacts.delete(String(row.dataset.id));
+                named = true;
+            }
+        });
+        if (named) {
+            readUnreadRows();
+        }
+    });
+    labelWait = () => {
+        off();
+        removeMercureTopics(key);
+    };
+}
+
+/** Stops the wait {@see waitForVideoLabels} started, once no row names its video by its file name. */
+function stopWaitingForVideoLabels() {
+    if (labelWait !== null) {
+        labelWait();
+        labelWait = null;
+    }
 }
 
 /* ------------------------------------------------------------------------------------------
@@ -1260,6 +1320,7 @@ document.addEventListener("htmx:afterSettle", (event) => {
         readUnreadRows();
     }
     waitForTrackReads();
+    waitForVideoLabels();
     followMarkRun();
     if (reopenOn !== "") {
         const code = reopenOn;
@@ -1422,6 +1483,7 @@ openReviewOnArrival();
 // start these.
 readUnreadRows();
 waitForTrackReads();
+waitForVideoLabels();
 
 document.addEventListener("click", (event) => {
     const button = event.target instanceof Element ? event.target.closest("[data-bulk-post]") : null;

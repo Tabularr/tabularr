@@ -8,6 +8,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Realtime\Mercure\Events\FileStatusEvent;
+use App\Realtime\Mercure\Events\MediaInfoReadEvent;
 use App\Realtime\Mercure\Events\NotificationDeliveredEvent;
 use App\Realtime\Mercure\Events\TaskFilesDiscoveredEvent;
 use App\Realtime\Mercure\Events\TaskFileUpdatedEvent;
@@ -309,6 +310,27 @@ class MercurePublisher
     {
         return $this->gatedPublish($event->toArray(), [
             [MercureTopics::mediaRows(), PresenceTopicClass::Browser, PresencePolicy::FailClosed],
+        ]);
+    }
+
+    /**
+     * Publish the IDs of the files whose MediaInfo was just stored to the MediaInfo topic.
+     *
+     * Only a New Subtitles row that waits for its video's resolution listens, so it fails closed
+     * and goes out only while such a page is known to be listening, because a scan stores the
+     * MediaInfo of every new file, about fifty files a write.
+     *
+     * @param list<int> $mediaFileIds
+     * @return Result<null>
+     */
+    public function publishMediaInfoRead(array $mediaFileIds): Result
+    {
+        if ($mediaFileIds === []) {
+            return Result::noOp('No MediaInfo was stored.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return $this->gatedPublish($this->labeled(new MediaInfoReadEvent($mediaFileIds))->toArray(), [
+            [MercureTopics::mediaInfoRead(), PresenceTopicClass::Browser, PresencePolicy::FailClosed],
         ]);
     }
 

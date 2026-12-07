@@ -60,6 +60,10 @@ $justIgnored = $ignored && $pageRow->justMarked;
 $name = NewSubtitleRowText::file($row);
 $episode = NewSubtitleRowText::episode($row);
 [$videoName, $videoDetail] = $pageRow->videoLines();
+// A video named by its file name shows the whole name in a tooltip, on the line that holds it, because the column cuts its end.
+$fileTip = $pageRow->videoNamedByFile ? ' data-tooltip="' . ViewEscape::escape($pageRow->videoFileName) . '"' : '';
+$nameTip = $pageRow->videoEdition === '' ? $fileTip : '';
+$detailTip = $pageRow->videoEdition === '' ? '' : $fileTip;
 $stillInSync = $waiting && NewSubtitleRowText::offersStillInSync($row);
 $reviewUrl = $pageRow->reviewUrl();
 $trashUrl = $pageRow->trashUrl();
@@ -92,7 +96,7 @@ $whenHtml = match (true) {
 };
 ?>
 <div class="ns-row<?= $checked || $justIgnored ? ' is-checked' : '' ?>" id="new-subtitle-<?= ViewEscape::escape($row->id) ?>" data-new-subtitle-row data-id="<?= ViewEscape::escape($row->id) ?>"<?= $pageRow->justMarked ? ' data-just-marked' : '' ?>
-     data-track="<?= $row->isTrack() ? '1' : '0' ?>" data-group="<?= ViewEscape::escape($row->groupKey()) ?>" data-review-url="<?= ViewEscape::escape($reviewUrl) ?>"<?= $pageRow->readsAfterDrawing() ? ' data-unread' : '' ?><?= $pageRow->factsWaitUrl === '' ? '' : ' data-facts-wait="' . ViewEscape::escape($pageRow->factsWaitUrl) . '" data-facts-video="' . ViewEscape::escape($pageRow->factsWaitVideo ?? $row->mediaFileId) . '"' ?>
+     data-track="<?= $row->isTrack() ? '1' : '0' ?>" data-group="<?= ViewEscape::escape($row->groupKey()) ?>" data-review-url="<?= ViewEscape::escape($reviewUrl) ?>"<?= $pageRow->readsAfterDrawing() ? ' data-unread' : '' ?><?= $pageRow->factsWaitUrl === '' ? '' : ' data-facts-wait="' . ViewEscape::escape($pageRow->factsWaitUrl) . '" data-facts-video="' . ViewEscape::escape($pageRow->factsWaitVideo ?? $row->mediaFileId) . '"' ?><?= $pageRow->labelWaitUrl === '' || $pageRow->videoId === null ? '' : ' data-label-video="' . ViewEscape::escape($pageRow->videoId) . '" data-label-wait="' . ViewEscape::escape($pageRow->labelWaitUrl) . '"' ?>
      <?= ($oob ?? false) ? 'hx-swap-oob="outerHTML"' : '' ?><?= RowMenu::row('new-subtitle', $name) ?><?= $row->isTrack() ? '' : RowMenu::paths([['path' => $row->filePath, 'folder' => false]]) ?>>
     <span class="ns-cell-check">
         <?php if (!$ignored): ?>
@@ -100,7 +104,7 @@ $whenHtml = match (true) {
                    aria-label="Select <?= ViewEscape::escape(($videoName !== '' ? $videoName . ', ' : '') . $name) ?>"<?= $waiting ? '' : ' disabled' ?>><span class="checkbox-hit-area__ring"></span></label>
         <?php endif; ?>
     </span>
-    <span class="ns-video"><?php if ($videoName !== ''): ?><span class="ns-video-name<?= $episode !== '' ? ' ns-video-name--episode' : '' ?>"><?= ViewEscape::name($videoName) ?></span><?php if ($videoDetail !== ''): ?><span class="ns-video-detail"><?= ViewEscape::name($videoDetail) ?></span><?php endif; ?><?php endif; ?></span>
+    <span class="ns-video"><?php if ($videoName !== ''): ?><span class="ns-video-name<?= $episode !== '' ? ' ns-video-name--episode' : '' ?>"<?= $nameTip ?>><?= ViewEscape::name($videoName) ?></span><?php if ($videoDetail !== ''): ?><span class="ns-video-detail"<?= $detailTip ?>><?= ViewEscape::name($videoDetail) ?></span><?php endif; ?><?php endif; ?></span>
     <span class="ns-facts">
         <span class="ns-subtitle">
             <span class="ns-lang">

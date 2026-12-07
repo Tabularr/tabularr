@@ -120,4 +120,16 @@ final class MercureTopics
     {
         return '/subtitles/embedded/' . $mediaFileId;
     }
+
+    /**
+     * The files whose MediaInfo was just stored, by their IDs.
+     *
+     * New Subtitles subscribes while a row names its video by the file's name, because nothing
+     * gave the video a quality or a resolution yet, and draws that row again when its video is
+     * named, so the cell shows the resolution MediaInfo measured without a reload.
+     */
+    public static function mediaInfoRead(): string
+    {
+        return '/mediainfo/read';
+    }
 }
