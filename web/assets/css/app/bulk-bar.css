@@ -55,8 +55,3 @@
     border-color: var(--bulk-bar-danger-border);
     color: var(--bulk-bar-danger-text);
 }
-
-.bulk-bar .btn.bulk-bar-warning {
-    border-color: var(--bulk-bar-warning-border);
-    color: var(--bulk-bar-warning-text);
-}

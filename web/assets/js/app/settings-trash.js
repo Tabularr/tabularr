@@ -597,8 +597,8 @@ export function initTrashPage() {
             title: payload.offline > 0 ? "Trash Folder Not Reachable" : "Trash Files Not Found",
             message: forgetMessage(payload),
             detail: "If the drive is gone for good, forget these files instead. They count as gone from the trash, so this page can no longer restore or delete them. Nothing on any disk is deleted, and a copy still on that drive stays there.",
-            variant: "warning",
-            okVariant: "warning",
+            variant: "danger",
+            okVariant: "danger",
             okLabel: "Forget Files",
             cancelLabel: "Keep Files",
         });
@@ -672,7 +672,7 @@ function initFindUnrecorded(table, recount) {
             if (choice === "list" && listingFoundFiles(end, text, allRecorded)) {
                 setCallout(status, `<div class="callout-body">${escapeHtml(text)}</div>`
                     + '<button type="button" class="btn btn--sm" data-find-unrecorded="record">Record in Trash</button>'
-                    + '<button type="button" class="btn btn--sm btn--primary-warning" data-find-unrecorded="delete">Delete</button>',
+                    + '<button type="button" class="btn btn--sm btn--danger" data-find-unrecorded="delete">Delete</button>',
                 {tone: "info", icon: "status-info", markup: true, bodyTag: ""});
                 return;
             }

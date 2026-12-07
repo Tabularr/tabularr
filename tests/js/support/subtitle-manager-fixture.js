@@ -95,7 +95,7 @@ export function modalHtml(options = {}) {
                             <button class="menu-item" role="menuitem" disabled data-subtitle-action="convert" data-label="Convert" data-verb="converted" data-step-ready="1" data-action="subtitles.run-action">Convert <span data-subtitle-part hidden></span></button>
                             <button class="menu-item" role="menuitem" disabled data-subtitle-action="extract" data-label="Extract" data-verb="extracted" data-step-ready="1" data-action="subtitles.run-action">Extract <span data-subtitle-part hidden></span></button>
                             <button class="menu-item" role="menuitem" disabled data-subtitle-action="embed" data-label="Embed into the video" data-verb="embedded" data-step-ready="1" data-action="subtitles.run-action">Embed <span data-subtitle-part hidden></span></button>
-                            <button class="menu-item menu-item--warning" role="menuitem" disabled data-subtitle-action="trash" data-label="Move to Trash" data-verb="moved to the trash" data-step-ready="1" data-action="subtitles.run-action">Move to Trash <span data-subtitle-part hidden></span></button>
+                            <button class="menu-item menu-item--danger" role="menuitem" disabled data-subtitle-action="trash" data-label="Move to Trash" data-verb="moved to the trash" data-step-ready="1" data-action="subtitles.run-action">Move to Trash <span data-subtitle-part hidden></span></button>
                         </span></span>
                 </div>
             </div>

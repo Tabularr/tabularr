@@ -103,23 +103,16 @@ describe("a row's right-click menu", () => {
         expect(el("#run").classList.contains("is-menu-row")).toBe(true);
     });
 
-    it("draws a destroying item amber when the row's own control is amber, because its action comes back", () => {
-        const stagedRow = (tone) => `
+    it("draws a destroying item red, whether or not what it removes comes back", () => {
+        document.body.innerHTML = `
             <div data-row-menu="staged-file" data-row-name="Movie.mkv">
                 <span class="name">Movie.mkv</span>
-                <button type="button" class="btn ${tone} sf-reject" data-row-action="reject" aria-label="Reject Movie.mkv"></button>
+                <button type="button" class="btn btn--danger sf-reject" data-row-action="reject" aria-label="Reject Movie.mkv"></button>
             </div>`;
-        document.body.innerHTML = stagedRow("btn--warning");
-        rightClick(el(".name"));
-        const amber = /** @type {HTMLElement} */ (menu()?.querySelector(".menu-item"));
-        expect([amber.textContent?.trim(), amber.classList.contains("menu-item--warning"), amber.classList.contains("menu-item--danger")])
-            .toEqual(["Reject", true, false]);
-        press("Escape", {}, document.body);
-
-        document.body.innerHTML = stagedRow("btn--danger");
         rightClick(el(".name"));
         const red = /** @type {HTMLElement} */ (menu()?.querySelector(".menu-item"));
-        expect([red.classList.contains("menu-item--warning"), red.classList.contains("menu-item--danger")]).toEqual([false, true]);
+        expect([red.textContent?.trim(), red.classList.contains("menu-item--warning"), red.classList.contains("menu-item--danger")])
+            .toEqual(["Reject", false, true]);
     });
 
     it("offers no item for a control the row does not show", () => {
@@ -436,7 +429,7 @@ describe("a row whose actions are a three-dot menu", () => {
                 {value: "edit", label: "Edit", icon: "fa-solid fa-pen"},
                 {value: "run", label: "Run Now", disabled: true, title: "Library Access is read only"},
                 {value: "delete", label: "Delete", optClass: "menu-item--danger"},
-                {value: "trash", label: "Move to Trash", optClass: "menu-item--warning"},
+                {value: "trash", label: "Move to Trash", optClass: "menu-item--danger"},
             ],
             selectedValue: "",
             closeOnSelect: true,
@@ -463,7 +456,7 @@ describe("a row whose actions are a three-dot menu", () => {
         expect(off.dataset.tooltip).toBe("Library Access is read only");
         const tones = [...(menu()?.querySelectorAll(".menu-item") ?? [])].slice(2)
             .map((item) => ["menu-item--danger", "menu-item--warning"].filter((name) => item.classList.contains(name)));
-        expect(tones).toEqual([["menu-item--danger"], ["menu-item--warning"]]);
+        expect(tones).toEqual([["menu-item--danger"], ["menu-item--danger"]]);
     });
 
     it("runs an option as picking it in the three-dot menu does, twice in a row", () => {

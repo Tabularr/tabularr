@@ -9,7 +9,9 @@ use App\Core\Utils\ListWords;
 
 /**
  * The closing sentence of a run of Shorten Long Paths for Windows: which title folders Shorten
- * the Title Folder renamed or kept, and which folders to shorten for the files that still did
+ * the Title Folder renamed or kept, how many files failed because their show's title would no
+ * longer match the other episodes in their folder, which files an earlier run cut differently from
+ * the other episodes in their folder, and which folders to shorten for the files that still did
  * not fit.
  *
  * Each list names at most {@see ListWords::LISTED} folders, the ones that need the most, and says
@@ -25,18 +27,60 @@ final class ShortenClosingNote
      *        most characters any of its files needs it to lose, and whether a shorter name can
      *        make room at all.
      * @param list<TitleFolderPlan> $plans What Shorten the Title Folder decided for each title.
+     * @param int $unmatched How many files of the run fit only with a show's title the other
+     *        episodes in their folder do not have.
+     * @param list<string> $cutEarlier The names of the files whose show's title an earlier run cut
+     *        shorter than the other episodes' in their folder.
      */
-    public static function of(bool $dryRun, int $tooLong, array $foldersToShorten, array $plans): string
+    public static function of(bool $dryRun, int $tooLong, array $foldersToShorten, array $plans, int $unmatched = 0, array $cutEarlier = []): string
     {
         $sentences = [
             ...self::renamed(array_values(array_filter($plans, static fn(TitleFolderPlan $plan): bool => $plan->changes())), $dryRun),
             ...self::kept(array_values(array_filter($plans, static fn(TitleFolderPlan $plan): bool => !$plan->changes()))),
         ];
         if ($tooLong > 0) {
-            $sentences = [...$sentences, ...self::toShorten($dryRun, $tooLong, $foldersToShorten)];
+            $files = CountFormatter::withNoun($tooLong, 'file', 'files');
+            $sentences[] = $dryRun
+                ? sprintf('%s would fail, because %s cannot be shortened enough.', $files, $tooLong === 1 ? 'its name' : 'their names')
+                : sprintf('%s failed, because %s could not be shortened enough.', $files, $tooLong === 1 ? 'its name' : 'their names');
+        }
+        if ($unmatched > 0) {
+            $files = CountFormatter::withNoun($unmatched, 'file', 'files');
+            $sentences[] = $dryRun
+                ? sprintf('%s would fail, because %s would no longer match the other episodes in %s.', $files, $unmatched === 1 ? 'its show\'s title' : 'their show\'s titles', $unmatched === 1 ? 'its folder' : 'their folders')
+                : sprintf('%s failed, because %s would no longer match the other episodes in %s.', $files, $unmatched === 1 ? 'its show\'s title' : 'their show\'s titles', $unmatched === 1 ? 'its folder' : 'their folders');
+        }
+        if ($cutEarlier !== []) {
+            $sentences[] = self::cutEarlier($dryRun, $cutEarlier);
+        }
+        if ($tooLong > 0 || $unmatched > 0) {
+            $sentences = [...$sentences, ...self::toShorten($foldersToShorten)];
         }
 
         return implode(' ', $sentences);
+    }
+
+    /**
+     * The files whose show's title an earlier run cut differently, by name, or three of them and how
+     * many there are in all.
+     *
+     * @param list<string> $names
+     */
+    private static function cutEarlier(bool $dryRun, array $names): string
+    {
+        $verb = $dryRun ? 'would fail' : 'failed';
+        $count = count($names);
+
+        return match (true) {
+            $count === 1                => sprintf('The file %s %s, because an earlier run cut its show\'s title differently from the other episodes in its folder.', self::quoted($names), $verb),
+            $count <= ListWords::LISTED => sprintf('The files %s %s, because an earlier run cut their show\'s titles differently from the other episodes in their folders.', self::quoted($names), $verb),
+            default                     => sprintf(
+                '%s files %s, such as %s, because an earlier run cut their show\'s titles differently from the other episodes in their folders; Run Info lists each one.',
+                CountFormatter::format($count),
+                $verb,
+                self::quoted(array_slice($names, 0, ListWords::LISTED)),
+            ),
+        };
     }
 
     /**
@@ -109,17 +153,14 @@ final class ShortenClosingNote
     }
 
     /**
-     * How many files failed, and the folders to shorten for them, the ones that need the most first.
+     * The folders to shorten for the files that failed, the ones that need the most first.
      *
      * @param array<string, array{loss: int, enough: bool}> $folders
      * @return list<string>
      */
-    private static function toShorten(bool $dryRun, int $tooLong, array $folders): array
+    private static function toShorten(array $folders): array
     {
-        $files = CountFormatter::withNoun($tooLong, 'file', 'files');
-        $sentences = [$dryRun
-            ? sprintf('%s would fail, because %s cannot be shortened enough.', $files, $tooLong === 1 ? 'its name' : 'their names')
-            : sprintf('%s failed, because %s could not be shortened enough.', $files, $tooLong === 1 ? 'its name' : 'their names')];
+        $sentences = [];
         $enough = [];
         $notEnough = [];
         foreach ($folders as $folder => $need) {

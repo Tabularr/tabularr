@@ -123,7 +123,7 @@ $collapsed = $viewState['preview_collapsed'];
                                     }
                                     $actionIconHtml = $action->iconHtml();
                                     ?>
-                                    <button type="button" class="menu-item<?= $action === SubtitleAction::Trash ? ' menu-item--warning' : '' ?>" role="menuitem" disabled
+                                    <button type="button" class="menu-item<?= $action === SubtitleAction::Trash ? ' menu-item--danger' : '' ?>" role="menuitem" disabled
                                             data-subtitle-action="<?= ViewEscape::escape($action->value) ?>"
                                             data-label="<?= ViewEscape::escape($action->label()) ?>"
                                             data-verb="<?= ViewEscape::escape($action->pastParticiple()) ?>"

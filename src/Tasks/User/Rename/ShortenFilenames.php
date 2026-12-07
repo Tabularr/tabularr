@@ -10,6 +10,7 @@ use App\Core\Files\FileTransfer;
 use App\Core\Files\FittedFileName;
 use App\Core\Files\LongNameMode;
 use App\Core\Files\TitleCutRules;
+use App\Core\Files\WholeWordCut;
 use App\Core\Files\WholeWordFit;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -31,6 +32,7 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Contracts\ClosingNoteInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
+use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -90,7 +92,7 @@ use App\Tasks\User\Manage\MovedAlong;
             'key'         => 'shorten_show_title',
             'type'        => 'checkbox',
             'label'       => 'Shorten the Show\'s Title',
-            'description' => 'The show\'s title in an episode\'s name also loses words from its end, at whole words, once the episode title is down to its fewest characters. When this is off, the show\'s title is never cut, and only the episode title is.',
+            'description' => 'The show\'s title in an episode\'s name also loses words from its end, at whole words, once the episode title is down to its fewest characters. It is cut the same in every episode of a season folder in the run: when every episode needs it cut, each loses as many words as the one that needs the most, and when only some do, those fail rather than get a show\'s title the other episodes do not have. An episode an earlier run cut counts as needing the cut it has. When its show\'s title is shorter than the one the other episodes of its folder end up with, it fails, because the task cannot put the cut words back, and the run\'s closing note names it. When this is off, the show\'s title is never cut, and only the episode title is.',
         ],
         [
             'key'         => self::OPTION_FEWEST_SHOW_TITLE_CHARACTERS,
@@ -124,7 +126,7 @@ use App\Tasks\User\Manage\MovedAlong;
     hiddenSharedOptions: ['update_version_tag'],
     leavesDiscTreesWhole: true,
 )]
-class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecarsInterface, ClosingNoteInterface, RelocatesSourcesInterface
+class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecarsInterface, ClosingNoteInterface, RelocatesSourcesInterface, RunStartProcessorInterface
 {
     #[SkipReason(when: 'The full path, counted as the media server sees it, is no longer than *Maximum Path Length*.')]
     private const string WITHIN_TARGET = 'The path is {length}, within the limit of {target}';
@@ -149,6 +151,18 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
 
     /** The same in a dry run. */
     public const string WOULD_BE_SAME_SHORTER_NAME = 'Would fail, because another file would get the same shorter name';
+
+    /** What a file says under its name when it fits only with a show's title the other episodes in its folder do not have. */
+    public const string SHOW_TITLE_UNMATCHED = 'The show\'s title would no longer match the other episodes in the folder, so the file keeps its name';
+
+    /** The same in a dry run. */
+    public const string WOULD_BE_SHOW_TITLE_UNMATCHED = 'Would fail, because the show\'s title would no longer match the other episodes in the folder';
+
+    /** What a file says under its name when an earlier run cut its show's title shorter than the other episodes' in its folder. */
+    public const string SHOW_TITLE_CUT_EARLIER = 'An earlier run cut the show\'s title differently from the other episodes in the folder';
+
+    /** The same in a dry run. */
+    public const string WOULD_BE_SHOW_TITLE_CUT_EARLIER = 'Would fail, because an earlier run cut the show\'s title differently from the other episodes in the folder';
 
     /** Windows MAX_PATH less its terminating NUL, the target unless a run asks for another. */
     public const int DEFAULT_TARGET_PATH_LENGTH = WindowsLongPath::MAX_USABLE_LENGTH;
@@ -201,6 +215,53 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
     /** How many files of this run could not be shortened enough. */
     private int $tooLongCount = 0;
 
+    /**
+     * The show's title each file of this run gets because every episode in its folder needs the
+     * show's title cut, the shortest any of them needs, by the {@see PathNormalizer::onDiskKey()}
+     * of the file's path as the run found it.
+     *
+     * @var array<string, string>
+     */
+    private array $seriesShowTitles = [];
+
+    /**
+     * The files of this run whose show's title the shared one cuts further than the file needs on its
+     * own, by the on-disk key of the path, whose result says so, with the whole show's title the
+     * shared one is a cut of, which an earlier run may have cut in the file's name already.
+     *
+     * @var array<string, string>
+     */
+    private array $cutFurtherToMatch = [];
+
+    /**
+     * The files of this run that fit only with a show's title the other episodes in their folder
+     * do not need cut, by the on-disk key of the path, which fail unless a shorter title folder
+     * makes room for the show's title whole.
+     *
+     * @var array<string, true>
+     */
+    private array $unmatchedShowTitles = [];
+
+    /**
+     * The files of this run whose show's title an earlier run cut shorter than the one the folder's
+     * other episodes end up with, by the on-disk key of the path, with the longest show's title of
+     * the folder it is a cut of.
+     *
+     * @var array<string, string>
+     */
+    private array $earlierShowTitles = [];
+
+    /**
+     * The names of the files that failed, or in a dry run would fail, because an earlier run cut
+     * their show's title differently, which the closing note names.
+     *
+     * @var list<string>
+     */
+    private array $earlierCutNames = [];
+
+    /** How many files of this run failed, or would fail, because their show's title would no longer match. */
+    private int $unmatchedCount = 0;
+
     public function __construct(
         Config               $config,
         LoggerInterface      $logger,
@@ -225,9 +286,144 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
         $this->shortenedTo = [];
         $this->foldersToShorten = [];
         $this->tooLongCount = 0;
+        $this->seriesShowTitles = [];
+        $this->cutFurtherToMatch = [];
+        $this->unmatchedShowTitles = [];
+        $this->earlierShowTitles = [];
+        $this->earlierCutNames = [];
+        $this->unmatchedCount = 0;
         $this->titleFolders->reset();
 
         return parent::prepareDiscovery();
+    }
+
+    /**
+     * Decides the show's title of each season folder in the run before the first file is renamed,
+     * because the show's title is one decision for every episode in a folder, so their names line
+     * up and sort in their order. With Shorten the Show's Title on, each file is fitted as it would
+     * be on its own. When every episode of a folder in the run needs its show's title cut, each gets
+     * the same cut, the shortest any of them needs. When only some do, those that would fit with
+     * the cut fail instead, because their show's title would no longer match the folder's other
+     * episodes, and a file that fits is never renamed only to match. An episode whose show's title
+     * an earlier run cut counts as needing that cut, and it fails when the show's title the folder's
+     * other episodes end up with is longer than its own, because the task cannot put the words back.
+     */
+    #[\Override]
+    public function beforeRun(array $files): void
+    {
+        $this->seriesShowTitles = [];
+        $this->cutFurtherToMatch = [];
+        $this->unmatchedShowTitles = [];
+        $this->earlierShowTitles = [];
+        $rules = $this->rules();
+        if (!$rules->shortenShowTitle) {
+            return;
+        }
+        $targetLength = $this->targetLength();
+        $listing = new SidecarFolderListing();
+        /** @var array<string, array<string, WholeWordFit>> $byFolder */
+        $byFolder = [];
+        /** @var array<string, string> $paths */
+        $paths = [];
+        foreach (SidecarFiles::withoutSidecars($files) as $path) {
+            $fit = $this->renamedNameFitter->shorten($path, $targetLength, $rules, $listing);
+            if (!$fit->neverCut && $fit->currentShowTitle !== '') {
+                $key = PathNormalizer::onDiskKey($path);
+                $byFolder[PathNormalizer::onDiskKey(dirname($path))][$key] = $fit;
+                $paths[$key] = $path;
+            }
+        }
+        foreach ($byFolder as $fits) {
+            $this->decideFolder($fits, $paths, $targetLength, $rules, $listing);
+        }
+    }
+
+    /**
+     * The show's title decision of one folder's episodes, by the on-disk key of each file.
+     *
+     * An episode whose show's title an earlier run cut is judged by the longest show's title it is a
+     * cut of, because the cut it had to have is what the folder needs, so a folder whose every
+     * episode needed the cut gets the shortest any of them needs, and an earlier cut longer than that
+     * is cut further to match. An earlier cut fails only when the folder's show's title would be
+     * longer than its own, because the task cannot put the words back.
+     *
+     * @param array<string, WholeWordFit> $fits
+     * @param array<string, string> $paths the path of each file, by the same key
+     */
+    private function decideFolder(array $fits, array $paths, int $targetLength, TitleCutRules $rules, SidecarFolderListing $listing): void
+    {
+        // An episode whose show's title is a shorter cut of another episode's was cut by an earlier run.
+        $earlier = [];
+        foreach ($fits as $key => $fit) {
+            foreach ($fits as $other) {
+                if (WholeWordCut::shorterCut($other->currentShowTitle, $fit->currentShowTitle) !== null
+                    && strlen($other->currentShowTitle) > strlen($earlier[$key] ?? '')) {
+                    $earlier[$key] = $other->currentShowTitle;
+                }
+            }
+        }
+        $judged = $fits;
+        foreach ($earlier as $key => $longer) {
+            $judged[$key] = $this->wholeShowTitleFit($paths[$key], $fits[$key], $longer, $targetLength, $rules, $listing) ?? $fits[$key];
+        }
+        $needs = array_filter($judged, static fn(WholeWordFit $fit): bool => $fit->showTitle !== $fit->currentShowTitle);
+        $cuts = array_map(
+            static fn(WholeWordFit $fit): string => $fit->showTitle,
+            array_filter($needs, static fn(WholeWordFit $fit): bool => $fit->fits()),
+        );
+        usort($cuts, static fn(string $a, string $b): int => strlen($a) <=> strlen($b));
+        $shared = $needs !== [] && count($needs) === count($judged) ? ($cuts[0] ?? null) : null;
+        foreach (array_diff_key($needs, $earlier) as $key => $fit) {
+            if ($shared !== null) {
+                $this->matchShowTitle($key, $fit, $shared);
+            } elseif ($fit->fits()) {
+                $this->unmatchedShowTitles[$key] = true;
+            }
+        }
+        foreach ($earlier as $key => $longer) {
+            $fit = $fits[$key];
+            if ($shared !== null && ($fit->currentShowTitle === $shared || $this->matchShowTitle($key, $fit, $shared, $longer))) {
+                continue;
+            }
+            $this->earlierShowTitles[$key] = $longer;
+        }
+    }
+
+    /**
+     * The fit of an episode an earlier run cut, as it would be with the longer show's title `$longer`
+     * in place of its own, or null when its name does not hold its own show's title where the fit
+     * found it.
+     */
+    private function wholeShowTitleFit(string $path, WholeWordFit $fit, string $longer, int $targetLength, TitleCutRules $rules, SidecarFolderListing $listing): ?WholeWordFit
+    {
+        $name = basename($path);
+        $at = strpos($name, $fit->currentShowTitle);
+        if ($at === false) {
+            return null;
+        }
+        $whole = $this->renamedNameFitter->shorten(dirname($path) . '/' . substr_replace($name, $longer, $at, strlen($fit->currentShowTitle)), $targetLength, $rules, $listing);
+
+        return $whole->currentShowTitle === $longer ? $whole : null;
+    }
+
+    /**
+     * Gives the file the folder's shared show's title when it is a cut of the file's own, so its
+     * episode title is then cut only as far as its path still needs, and says whether the file can
+     * have it. A file whose own fit cuts its show's title less is noted, so its result says why,
+     * with `$whole`, the show's title the shared one is a cut of, which is the file's own unless an
+     * earlier run cut it.
+     */
+    private function matchShowTitle(string $key, WholeWordFit $fit, string $shared, ?string $whole = null): bool
+    {
+        if (WholeWordCut::shorterCut($fit->currentShowTitle, $shared) === null) {
+            return false;
+        }
+        $this->seriesShowTitles[$key] = $shared;
+        if ($fit->showTitle !== $shared) {
+            $this->cutFurtherToMatch[$key] = $whole ?? $fit->currentShowTitle;
+        }
+
+        return true;
     }
 
     /** Where a file is now whose title folder an earlier file of this run had Sonarr or Radarr move. */
@@ -255,12 +451,13 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
         $listedPath = $taskRunFile->getRealPath();
         $realPath = $this->relocatedSource($listedPath) ?? $listedPath;
 
-        $targetLength = Cast::toInt(
-            $this->taskRunOptions->get('target_path_length', self::DEFAULT_TARGET_PATH_LENGTH),
-            self::DEFAULT_TARGET_PATH_LENGTH,
-        );
-        $rules = $this->rules();
+        $targetLength = $this->targetLength();
+        $rules = $this->rulesFor($listedPath);
         $fit = $this->renamedNameFitter->shorten($realPath, $targetLength, $rules);
+        $key = PathNormalizer::onDiskKey($listedPath);
+        if (isset($this->earlierShowTitles[$key])) {
+            return $this->cutEarlierOutcome($realPath, $fit, $this->earlierShowTitles[$key]);
+        }
         // A file an earlier file of its title had moved with the folder fits through that folder.
         $plan = $realPath === $listedPath ? null : $this->titleFolders->planOf($listedPath);
         // Where the file is on the disk. A dry run measures the file in the shorter title folder
@@ -278,7 +475,9 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
             }
         }
         if ($fit->fittedName === null) {
-            return $this->tooLongOutcome($realPath, $fit, $rules, $targetLength, $plan);
+            return isset($this->unmatchedShowTitles[$key])
+                ? $this->unmatchedOutcome($realPath, $fit, $targetLength, $plan)
+                : $this->tooLongOutcome($realPath, $fit, $rules, $targetLength, $plan);
         }
         $helped = $plan !== null && $plan->changes() && isset($plan->helped[PathNormalizer::onDiskKey($listedPath)]);
         if ($helped) {
@@ -321,7 +520,7 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
             return Result::successWithObject(
                 (new ProcessOutcomeBuilder())
                     ->markWouldChange()
-                    ->report(self::withFolder(RenameReport::withSidecars($this->shortenedReport($fit, true), $sidecarMoves), $helped ? $this->folderSentence($plan) : ''))
+                    ->report(self::withFolder(RenameReport::withSidecars($this->shortenedReport($fit, true, $this->cutFurtherToMatch[$key] ?? null), $sidecarMoves), $helped ? $this->folderSentence($plan) : ''))
                     ->build(),
                 'Dry run: the filename would be shortened.',
                 LogLevel::Verbose,
@@ -367,7 +566,7 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
                         new OutputFile($newFile, OutputKind::Move),
                         ...OutputFile::movedSidecars($moved),
                     ])
-                    ->report(self::withFolder(RenameReport::withSidecars($this->shortenedReport($fit, false), $moved), $helped ? $this->folderSentence($plan) : ''))
+                    ->report(self::withFolder(RenameReport::withSidecars($this->shortenedReport($fit, false, $this->cutFurtherToMatch[$key] ?? null), $moved), $helped ? $this->folderSentence($plan) : ''))
                     ->build(),
             );
         } finally {
@@ -377,14 +576,16 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
     }
 
     /**
-     * The run's closing sentence: which title folders Shorten the Title Folder renamed or kept, and
-     * which folders to shorten for the files that still did not fit, or '' when every file fit
-     * and no title folder was planned. {@see ShortenClosingNote} keeps each list to three names.
+     * The run's closing sentence: which title folders Shorten the Title Folder renamed or kept, how
+     * many files failed because their show's title would no longer match, which files an earlier
+     * run cut differently, and which folders to shorten for the files that still did not fit, or ''
+     * when every file fit and no title folder was planned. {@see ShortenClosingNote} keeps each
+     * list to three names.
      */
     #[\Override]
     public function closingNote(): string
     {
-        return ShortenClosingNote::of($this->runOptions->isDryRun(), $this->tooLongCount, $this->foldersToShorten, $this->titleFolders->plans());
+        return ShortenClosingNote::of($this->runOptions->isDryRun(), $this->tooLongCount, $this->foldersToShorten, $this->titleFolders->plans(), $this->unmatchedCount, $this->earlierCutNames);
     }
 
     /** Whether this run shortens a title folder for a file that cannot fit otherwise. */
@@ -446,6 +647,98 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
     }
 
     /**
+     * The failed outcome of a file that fits only with its show's title cut, which the other
+     * episodes in its folder do not need, so its name would no longer line up with theirs. The
+     * report says which cut it would need and how to make room for the show's title whole, and
+     * notes the folder to shorten for the closing sentence. `$fit` keeps the show's title whole.
+     *
+     * @return Result<ProcessOutcome>
+     */
+    private function unmatchedOutcome(string $realPath, WholeWordFit $fit, int $targetLength, ?TitleFolderPlan $plan): Result
+    {
+        $this->unmatchedCount++;
+        $withShowCut = $this->renamedNameFitter->shorten($realPath, $targetLength, $this->rules());
+        $lines = [
+            self::pathLine($fit),
+            sprintf(
+                'It fits only with its show\'s title cut to "%s", which the other episodes in the folder do not need, so their names would no longer line up.',
+                $withShowCut->showTitle,
+            ),
+            match (true) {
+                $plan !== null && !$plan->changes() => sprintf('Shorten the Title Folder leaves the folder "%s" as it is, because %s.', $plan->oldName(), $plan->reason),
+                $this->shortensTitleFolder()       => 'To keep the show\'s title whole, give the series a shorter folder name in Sonarr.',
+                default                             => 'To keep the show\'s title whole, turn on Shorten the Title Folder, or give the series a shorter folder name in Sonarr.',
+            },
+            ...$this->folderAdvice($realPath, $fit),
+        ];
+
+        return self::failed($this->runOptions->isDryRun() ? self::WOULD_BE_SHOW_TITLE_UNMATCHED : self::SHOW_TITLE_UNMATCHED, $lines);
+    }
+
+    /**
+     * The failed outcome of a file whose show's title an earlier run cut shorter than `$longer`, the
+     * show's title another episode in its folder has. The task only shortens names, so it cannot
+     * give the longer one back, and the report says whether that one would fit at all and how to
+     * make the names match. The closing sentence names the file.
+     *
+     * @return Result<ProcessOutcome>
+     */
+    private function cutEarlierOutcome(string $realPath, WholeWordFit $fit, string $longer): Result
+    {
+        $this->earlierCutNames[] = basename($realPath);
+        $backUnits = $fit->pathUnits - MountMapResolver::utf16Length($fit->currentShowTitle) + MountMapResolver::utf16Length($longer);
+        $fitsBack = $backUnits <= $fit->allowedPathUnits();
+        $lines = [
+            sprintf('Its show\'s title is "%s", and the other episodes in the folder have "%s".', $fit->currentShowTitle, $longer),
+            $fitsBack
+                ? 'This task only shortens names, so it does not give the file the longer show\'s title back.'
+                : sprintf(
+                    'With their show\'s title the path would be %s, more than the %d it can have, so the longer show\'s title cannot be put back.',
+                    CountFormatter::withNoun($backUnits, 'character', 'characters'),
+                    $fit->allowedPathUnits(),
+                ),
+            $fitsBack
+                ? 'To make the names match, rename the file in Sonarr, which gives it its whole name, and run this task again.'
+                : 'To make the names match, make room with Shorten the Title Folder or a shorter folder name for the series in Sonarr, then rename the file in Sonarr, which gives it its whole name, and run this task again.',
+        ];
+
+        return self::failed($this->runOptions->isDryRun() ? self::WOULD_BE_SHOW_TITLE_CUT_EARLIER : self::SHOW_TITLE_CUT_EARLIER, $lines);
+    }
+
+    /**
+     * A failed outcome whose report has `$summary` under the file's whole current name and each of
+     * `$lines` below it.
+     *
+     * @param list<string> $lines
+     * @return Result<ProcessOutcome>
+     */
+    private static function failed(string $summary, array $lines): Result
+    {
+        $report = FileReport::summary($summary)->withCode(FileReport::CODE_WHOLE_NAME);
+        foreach ($lines as $line) {
+            $report = $report->withDetail(FileReportDetail::text($line));
+        }
+
+        return Result::successWithObject(
+            ProcessOutcome::failed()->withReport($report),
+            $report->toLogLine(),
+            LogLevel::Info,
+        );
+    }
+
+    /** The sentence that says how long the path is, how long it may be, and how much the folders take. */
+    private static function pathLine(WholeWordFit $fit): string
+    {
+        return sprintf(
+            'The path is %s, and it has to be %d or fewer%s. The folders take %d of its characters.',
+            CountFormatter::withNoun($fit->pathUnits, 'character', 'characters'),
+            $fit->allowedPathUnits(),
+            $fit->reserveUnits > 0 ? sprintf(', so that a file ending in %s beside it also fits within %d', $fit->reserveSuffix, $fit->pathLimit) : '',
+            $fit->folderUnits,
+        );
+    }
+
+    /**
      * The outcome of a file that fits with its whole name only because Shorten the Title Folder
      * shortened its title folder, or in a dry run would. Its path changes with the folder, so it
      * counts as a file that would change, or as renamed with its new path as the run's output,
@@ -484,6 +777,28 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
     private static function withFolder(FileReport $report, string $sentence): FileReport
     {
         return $sentence === '' ? $report : $report->withDetail(FileReportDetail::text($sentence));
+    }
+
+    /** The path length this run fits each file to, from its options. */
+    private function targetLength(): int
+    {
+        return Cast::toInt(
+            $this->taskRunOptions->get('target_path_length', self::DEFAULT_TARGET_PATH_LENGTH),
+            self::DEFAULT_TARGET_PATH_LENGTH,
+        );
+    }
+
+    /**
+     * The cut rules of the file at `$path`, as the run found it: with the show's title every episode
+     * in its folder gets, or with the show's title kept whole when a cut one would no longer match.
+     */
+    private function rulesFor(string $path): TitleCutRules
+    {
+        $key = PathNormalizer::onDiskKey($path);
+
+        return isset($this->unmatchedShowTitles[$key])
+            ? $this->rules()->withoutShowTitleCut()
+            : $this->rules()->forSeries($this->seriesShowTitles[$key] ?? null);
     }
 
     /** The cut rules of this run, from its options. */
@@ -556,7 +871,8 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
         $names = [];
         $paths = array_map(static fn(string $name): string => PathNormalizer::join($measuredFolder, $name), $listed->getValue());
         foreach (SidecarFiles::withoutSidecars($paths) as $path) {
-            $fit = $this->renamedNameFitter->shorten($path, $targetLength, $rules, $listing);
+            $fileRules = $rules->forSeries($this->seriesShowTitles[PathNormalizer::onDiskKey(PathNormalizer::join($folder, basename($path)))] ?? null);
+            $fit = $this->renamedNameFitter->shorten($path, $targetLength, $fileRules, $listing);
             if ($fit->fittedName !== null && $fit->shortened()) {
                 $names[PathNormalizer::onDiskKey(PathNormalizer::join($measuredFolder, $fit->fittedName))][] = basename($path);
             }
@@ -603,7 +919,7 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
      * What the shortened name kept and the path it now fits, for the task monitor, which
      * shows the whole new name with the cut words marked.
      */
-    private function shortenedReport(WholeWordFit $fit, bool $dryRun): FileReport
+    private function shortenedReport(WholeWordFit $fit, bool $dryRun, ?string $matchedFrom): FileReport
     {
         $keep = $dryRun ? 'would keep' : 'keeps';
         $parts = [];
@@ -611,7 +927,10 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
             $parts[] = self::keptCharacters($fit->titleKind->phrase(), $keep, $fit->titleCharactersKept, $fit->titleCharacters);
         }
         if ($fit->showTitleCut()) {
-            $parts[] = self::keptCharacters(FileNameTitleKind::Show->phrase(), $keep, $fit->showCharactersKept, $fit->showCharacters);
+            // A show's title cut to match counts the characters of the whole one, which an earlier run may have cut.
+            $toMatch = $matchedFrom !== null && $fit->showTitleMatchesSeries;
+            $parts[] = self::keptCharacters(FileNameTitleKind::Show->phrase(), $keep, $fit->showCharactersKept, $toMatch ? WholeWordCut::characters($matchedFrom) : $fit->showCharacters)
+                . ($toMatch ? ' to match the other episodes in its folder' : '');
         }
         $parts[] = sprintf('the path %s %s, within the limit of %d', $dryRun ? 'would be' : 'is', CountFormatter::withNoun($fit->fittedPathUnits, 'character', 'characters'), $fit->pathLimit);
         $last = array_pop($parts);
@@ -645,13 +964,7 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
     {
         $this->tooLongCount++;
 
-        $lines = [sprintf(
-            'The path is %s, and it has to be %d or fewer%s. The folders take %d of its characters.',
-            CountFormatter::withNoun($fit->pathUnits, 'character', 'characters'),
-            $fit->allowedPathUnits(),
-            $fit->reserveUnits > 0 ? sprintf(', so that a file ending in %s beside it also fits within %d', $fit->reserveSuffix, $fit->pathLimit) : '',
-            $fit->folderUnits,
-        )];
+        $lines = [self::pathLine($fit)];
         $title = $fit->titleKind->phrase();
         if ($fit->notUtf8) {
             $lines[] = 'The name is not UTF-8 text, so it is never shortened.';
@@ -709,16 +1022,7 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
             $lines[] = sprintf('Shorten the Title Folder leaves the folder "%s" as it is, because %s.', $plan->oldName(), $plan->reason);
         }
 
-        $report = FileReport::summary($this->runOptions->isDryRun() ? self::WOULD_BE_TOO_LONG : self::TOO_LONG)->withCode(FileReport::CODE_WHOLE_NAME);
-        foreach ($lines as $line) {
-            $report = $report->withDetail(FileReportDetail::text($line));
-        }
-
-        return Result::successWithObject(
-            ProcessOutcome::failed()->withReport($report),
-            $report->toLogLine(),
-            LogLevel::Info,
-        );
+        return self::failed($this->runOptions->isDryRun() ? self::WOULD_BE_TOO_LONG : self::TOO_LONG, $lines);
     }
 
     /**

@@ -108,18 +108,12 @@ function syncSelection() {
         if (size) {
             size.textContent = sizeChange(original, output);
         }
-        const rejectButton = bulk.querySelector("[data-action='staged.reject-selected']");
-        if (rejectButton) {
-            const trashed = rejectGoesToTrash(selectedIds());
-            rejectButton.classList.toggle("bulk-bar-warning", trashed);
-            rejectButton.classList.toggle("bulk-bar-danger", !trashed);
-        }
     }
 }
 
 /**
- * Whether Reject moves every one of these rows' outputs to the trash, which comes back, so it
- * warns rather than destroys. A row whose trash is not set has its outputs deleted.
+ * Whether Reject moves every one of these rows' outputs to the trash rather than deleting any.
+ * A row whose trash is not set has its outputs deleted.
  *
  * @param {string[]} ids
  * @returns {boolean}
@@ -303,7 +297,8 @@ async function reject(ids) {
     }
     const tasks = new Set(ids.map((id) => page()?.querySelector(`[data-staged-row][data-id="${CSS.escape(id)}"] .sf-task-name`)?.textContent?.trim() || ""));
     const taskName = tasks.size === 1 ? [...tasks][0] : "Their tasks";
-    const tone = rejectGoesToTrash(ids) ? "warning" : "danger";
+    // Red marks every destructive action, so a Reject to the trash is red too.
+    const tone = "danger";
     const answer = await confirmAsk({
         title: "Reject " + countText(ids.length, "staged file", "staged files"),
         message: rejectMessage(ids),
@@ -318,7 +313,7 @@ async function reject(ids) {
         return;
     }
     const reply = await readReply(
-        await requestJson("/ui/staged/reject", {form: {ids: ids.join(","), skip: answer.checkboxChecked ? "1" : "0", trash_only: tone === "warning" ? "1" : "0"}}),
+        await requestJson("/ui/staged/reject", {form: {ids: ids.join(","), skip: answer.checkboxChecked ? "1" : "0", trash_only: rejectGoesToTrash(ids) ? "1" : "0"}}),
         "The files were not rejected.",
     );
     if (!reply.ok) {

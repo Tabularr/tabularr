@@ -185,18 +185,18 @@ describe('system-menu registration', () => {
 });
 
 /**
- * Red is only for what does not come back. Shut Down stops Tabularr until it is started again
- * and loses nothing, so its row is orange, as its confirmation is.
+ * Red marks every destructive action, whether or not it comes back. Shut Down stops Tabularr
+ * until it is started again, so its row is red, as its confirmation is.
  */
 describe('Shut Down tone', () => {
-    it('is an orange row with an orange confirmation', () => {
+    it('is a red row with a red confirmation', () => {
         const layout = fs.readFileSync(path.join(repoRoot, 'src/Web/Views/layout.php'), 'utf8');
         const button = layout.match(/<button\b[^>]*data-power-action="shutdown"[\s\S]*?<\/button>/);
 
         expect(button, 'the Shut Down button was not found in layout.php').not.toBeNull();
-        expect(button[0]).toContain('menu-item--warning');
-        expect(button[0]).not.toContain('menu-item--danger');
-        expect(button[0]).toContain('data-confirm-variant="warning"');
+        expect(button[0]).toContain('menu-item--danger');
+        expect(button[0]).not.toContain('menu-item--warning');
+        expect(button[0]).toContain('data-confirm-variant="danger"');
     });
 });
 

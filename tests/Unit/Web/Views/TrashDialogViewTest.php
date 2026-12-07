@@ -77,7 +77,7 @@ final class TrashDialogViewTest extends TestCase
         self::assertMatchesRegularExpression('/<fieldset[^>]*data-trash-mode="files">/', $html);
         self::assertStringContainsString('1 of 2 files covered by this selection are hidden by the current filters.', $html);
         self::assertMatchesRegularExpression('/<button type="submit" class="btn btn--secondary" name="scope" value="shown" data-trash-mode-for="files">Trash Selected</', $html);
-        self::assertMatchesRegularExpression('/<button type="submit" class="btn btn--primary-warning" name="scope" value="all" data-trash-mode-for="files">Trash All</', $html);
+        self::assertMatchesRegularExpression('/<button type="submit" class="btn btn--danger" name="scope" value="all" data-trash-mode-for="files">Trash All</', $html);
         self::assertMatchesRegularExpression('/data-trash-titles-submit[^>]*disabled\s*hidden>/', $html);
         self::assertStringContainsString('name="files_hash_shown" value="' . str_repeat('b', 64) . '"', $html);
     }

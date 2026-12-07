@@ -560,6 +560,76 @@ final class WholeWordShortenerTest extends TestCase
         self::assertSame($once, self::fit($once, $limit)->fittedName);
     }
 
+    /**
+     * The show's title the rules carry for every episode of the folder replaces a longer one, and
+     * the episode title then keeps every word the path has room for, as the reported first episode
+     * of Alya Sometimes Hides Her Feelings in Russian does when the folder's episodes all get the
+     * show's title its second episode needs.
+     */
+    public function testTheSeriesShowTitleReplacesALongerOneAndTheEpisodeTitleKeepsWhatFits(): void
+    {
+        $name = 'Alya Sometimes Hides Her Feelings in... (2024) - S01E01 - 001 - [CMv2][WEBDL-1080p][8bit][x265][AAC 2.0][EN+JA] - Alya Hides Her Feelin... -LostYears.mkv';
+        $series = 'Alya Sometimes Hides Her Feelings...';
+        $expected = 'Alya Sometimes Hides Her Feelings... (2024) - S01E01 - 001 - [CMv2][WEBDL-1080p][8bit][x265][AAC 2.0][EN+JA] - Alya Hides Her Feelin... -LostYears.mkv';
+
+        $fit = self::fit($name, self::limitFor($name) - 1, new TitleCutRules(12, true, 20, $series));
+
+        self::assertSame($expected, $fit->fittedName);
+        self::assertTrue($fit->showTitleMatchesSeries);
+        self::assertSame([24, 24], [$fit->titleCharactersKept, $fit->titleCharacters], 'the episode title keeps every word');
+        self::assertSame([33, 39], [$fit->showCharactersKept, $fit->showCharacters]);
+        self::assertSame($series, $fit->showTitle);
+    }
+
+    /**
+     * The folder's shared show's title replaces only a longer form of the same words: a show's
+     * title that is already shorter, the same, another show's, or one the shared title would end in
+     * the middle of a word keeps its own.
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function showTitlesTheSeriesTitleLeaves(): iterable
+    {
+        yield 'already shorter' => ['Arifureta - From...'];
+        yield 'the same' => ['Arifureta - From Commonplace to...'];
+        yield 'another show' => ['Another Show Entirely Here'];
+        yield 'a word the cut would split' => ['Arifureta - From Commonplace toward Light'];
+    }
+
+    #[DataProvider('showTitlesTheSeriesTitleLeaves')]
+    public function testTheSeriesShowTitleLeavesAShowTitleThatIsNotALongerFormOfIt(string $show): void
+    {
+        $name = $show . ' (2019) - S01E01 - Ep One [WEBDL-1080p]-GRP.mkv';
+
+        $fit = self::fit($name, 300, new TitleCutRules(12, true, 3, 'Arifureta - From Commonplace to...'));
+
+        self::assertSame($name, $fit->fittedName);
+        self::assertFalse($fit->showTitleMatchesSeries);
+    }
+
+    /** With Shorten the Show's Title off, the shared show's title is never used. */
+    public function testTheSeriesShowTitleIsNeverUsedWhenTheShowTitleIsNotCut(): void
+    {
+        $name = 'Arifureta - From Commonplace to World\'s Strongest (2019) - S01E01 - Ep One [WEBDL-1080p]-GRP.mkv';
+
+        $fit = self::fit($name, 300, new TitleCutRules(12, false, 20, 'Arifureta - From Commonplace to...'));
+
+        self::assertSame($name, $fit->fittedName);
+        self::assertFalse($fit->showTitleMatchesSeries);
+    }
+
+    /** A fit names the show's title the fitted name has, which the run compares across a series. */
+    public function testAFitNamesTheShowTitleOfTheFittedName(): void
+    {
+        $name = 'Alya Sometimes Hides Her Feelings in... (2024) - S01E02 - 002 - [CMv2][WEBDL-1080p][8bit][x265][AAC 2.0][EN+JA] - So Much for Childhood... -LostYears.mkv';
+
+        $fit = self::fit($name, self::limitFor($name) - 1, new TitleCutRules(12, true, 20));
+
+        self::assertSame('Alya Sometimes Hides Her Feelings...', $fit->showTitle);
+        self::assertSame('Alya Sometimes Hides Her Feelings in...', $fit->currentShowTitle);
+        self::assertFalse($fit->showTitleMatchesSeries);
+    }
+
     public function testAFolderMeasuredOnTheClientCountsInTheLimit(): void
     {
         $name = 'Show - S01E01 - One Two Three Four Five Six [x264].mkv';

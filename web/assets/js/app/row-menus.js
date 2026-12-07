@@ -47,8 +47,8 @@ import {valueTitleHtml} from "app/value-title";
  * @property {string} action the `data-row-action` of the row's control it runs
  * @property {string} [label] the item's name, or the control's own name when absent
  * @property {string} [icon] an `app/icons` key, or the control's own icon when absent
- * @property {boolean} [danger] whether the item removes something. It is red, and amber when the row's own
- *     control is `btn--warning`, because then what it removes comes back, as from the trash.
+ * @property {boolean} [danger] whether the item removes something, which makes it red, whether or not
+ *     what it removes comes back.
  */
 
 /**
@@ -278,12 +278,12 @@ function itemIcon(item, control) {
  * @param {string} action
  * @param {string} icon
  * @param {string} label
- * @param {{tone?: "danger" | "warning" | "", refusal?: string | null}} [state]
+ * @param {{tone?: "danger" | "", refusal?: string | null}} [state]
  * @returns {string}
  */
 function itemHtml(action, icon, label, state = {}) {
     const off = state.refusal !== null && state.refusal !== undefined;
-    const tone = {danger: " menu-item--danger", warning: " menu-item--warning"}[state.tone || ""] || "";
+    const tone = state.tone === "danger" ? " menu-item--danger" : "";
     const classes = tone + (off ? " is-disabled" : "");
     const title = off && state.refusal !== "" ? ` data-tooltip="${escapeHtml(String(state.refusal))}"` : "";
     const glyph = icon !== "" ? `<i class="${escapeHtml(icon)}" aria-hidden="true"></i> ` : "";
@@ -291,32 +291,23 @@ function itemHtml(action, icon, label, state = {}) {
 }
 
 /**
- * The tone of a declared item: none, red for one that removes something, or amber when the
- * row's own control is amber, which marks that what it removes comes back.
+ * The tone of a declared item: none, or red for one that removes something.
  *
  * @param {RowMenuItem} item
- * @param {HTMLElement} control
- * @returns {"danger" | "warning" | ""}
+ * @returns {"danger" | ""}
  */
-function itemTone(item, control) {
-    if (!item.danger) {
-        return "";
-    }
-    return control.classList.contains("btn--warning") ? "warning" : "danger";
+function itemTone(item) {
+    return item.danger ? "danger" : "";
 }
 
 /**
  * The tone a three-dot option's classes give its menu row.
  *
  * @param {string} optClass
- * @returns {"danger" | "warning" | ""}
+ * @returns {"danger" | ""}
  */
 function optionTone(optClass) {
-    const classes = optClass.split(/\s+/);
-    if (classes.includes("menu-item--danger")) {
-        return "danger";
-    }
-    return classes.includes("menu-item--warning") ? "warning" : "";
+    return optClass.split(/\s+/).includes("menu-item--danger") ? "danger" : "";
 }
 
 /**
@@ -418,7 +409,7 @@ export function buildRowMenu(row, declaration) {
                     return now === null || controlRefusal(now) !== null ? null : {control: now, act: () => now.click()};
                 });
                 return itemHtml(`row-item-${runs.length - 1}`, itemIcon(item, control), itemLabel(item, control), {
-                    tone: itemTone(item, control),
+                    tone: itemTone(item),
                     refusal: controlRefusal(control),
                 });
             }).join(""));
