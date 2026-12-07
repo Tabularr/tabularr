@@ -14,8 +14,8 @@ use App\Tasks\Execution\TaskRegistry;
 
 /**
  * Queues Purge Scanned Data once a person confirms a purge on Settings → Libraries or Settings →
- * Database, and answers the job's ID, which the page follows to show the purge's progress where
- * the person started it.
+ * Database, Remove Empty Titles and Remove Albums Without Audio or Video included, and answers
+ * the job's ID, which the page follows to show the purge's progress where the person started it.
  *
  * The purge waits for a scan or a connection's read that is running, and none starts while it
  * runs, because the task conflicts with them. See {@see PurgeScannedDataSystemTask}.
@@ -77,6 +77,46 @@ final class PurgeScannedDataLauncher
     public function orphanedFiles(): Result
     {
         return $this->launch(['purge_orphaned_files' => true], 'Orphaned files');
+    }
+
+    /**
+     * Purges the titles that hold no file, with the titles among them that hold a person's tags
+     * or choices only when the person checked them, as `$checkedTitleIds`.
+     *
+     * @param list<int> $checkedTitleIds
+     * @return Result<int> the job's ID
+     */
+    public function emptyTitles(array $checkedTitleIds): Result
+    {
+        return $this->launch(
+            ['purge_titles' => PurgeScannedDataSystemTask::PURGE_EMPTY_TITLES, 'purge_title_ids' => self::idList($checkedTitleIds)],
+            'Empty titles',
+        );
+    }
+
+    /**
+     * Purges the albums whose files hold no audio or video that the person chose, as
+     * `$albumTitleIds`.
+     *
+     * @param list<int> $albumTitleIds
+     * @return Result<int> the job's ID
+     */
+    public function albumsWithoutMedia(array $albumTitleIds): Result
+    {
+        return $this->launch(
+            ['purge_titles' => PurgeScannedDataSystemTask::PURGE_ALBUMS_WITHOUT_MEDIA, 'purge_title_ids' => self::idList($albumTitleIds)],
+            'Albums without audio or video',
+        );
+    }
+
+    /**
+     * The distinct positive IDs, separated by commas, as the task's option holds them.
+     *
+     * @param list<int> $ids
+     */
+    private static function idList(array $ids): string
+    {
+        return implode(',', array_values(array_unique(array_filter($ids, static fn(int $id): bool => $id > 0))));
     }
 
     /**

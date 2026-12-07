@@ -2490,6 +2490,10 @@ final class SettingsRegistry
     public const string SYSTEM_PURGE_SCANNED_DATA_THEN_REMOVE = '';
     /** Empty names nothing to remove after the purge. */
     public const string SYSTEM_PURGE_SCANNED_DATA_REMOVE_KEY = '';
+    /** Empty purges a library, a path, or the orphaned files rather than the empty titles or the albums without audio or video. */
+    public const string SYSTEM_PURGE_SCANNED_DATA_TITLES = '';
+    /** Empty names no checked title, so Remove Empty Titles keeps every title that holds a person's tags or choices. */
+    public const string SYSTEM_PURGE_SCANNED_DATA_TITLE_IDS = '';
 
     /**
      * How many files one transaction of a purge deletes, with every row that hangs off them.

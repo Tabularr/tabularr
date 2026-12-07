@@ -1395,6 +1395,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Performance — Remove Empty Titles and Remove Albums Without Audio or Video run in the
+  background too.** On the *Settings → Database* page, both removed their titles inside the
+  page's request while every other purge ran as a task. Each now runs as the *Purge Scanned Data*
+  task with the titles you checked in its dialog, and shows its progress in the dialog and on the
+  *Tasks* page as the other purges do. A dialog closed while the removal runs leaves the page's
+  banner following it.
 - **Performance — The message at the end of a run takes the same memory for any number of
   files.** A Discord, ntfy, or Apprise target receives one message for the files a run changed,
   and to name the title they all belong to, Tabularr kept the ID of every changed file until the
