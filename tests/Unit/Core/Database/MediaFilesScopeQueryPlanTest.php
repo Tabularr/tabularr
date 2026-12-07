@@ -305,7 +305,17 @@ final class MediaFilesScopeQueryPlanTest extends TestCase
         yield 'MediaFileRemovalRepository collectFileIdsUnderPath' => [
             $root . 'Library/Files/MediaFileRemovalRepository.php',
             'SELECT /* bulk-read-allow */ id FROM media_files WHERE (' . $one->sql . ')',
-            'SELECT /* bulk-read-allow */ id FROM media_files WHERE (\' . $scope->sql . \')',
+            'SELECT /* bulk-read-allow */ id FROM media_files WHERE (\' . $condition->sql . \')',
+            $files,
+            $filesIndex,
+        ];
+
+        // The purge stages the same set into a TEMP table, so the read under its INSERT is the
+        // statement above without the note.
+        yield 'MediaFileRemovalRepository stageFilesUnderPath' => [
+            $root . 'Library/Files/MediaFileRemovalRepository.php',
+            'SELECT id FROM media_files WHERE (' . $one->sql . ')',
+            ' (id) SELECT id FROM media_files WHERE (\' . $condition->sql . \')',
             $files,
             $filesIndex,
         ];
