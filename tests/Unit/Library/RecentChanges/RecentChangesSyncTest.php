@@ -1086,7 +1086,7 @@ final class RecentChangesSyncTest extends TestCase
     }
 
     /**
-     * A run walks a library at most once. On the owner's server on 2026-12-07 Plex saved the
+     * A run walks a library at most once. On a production server on 2026-12-07 Plex saved the
      * 21,560 movies of one library again after the library was switched to another metadata
      * agent, and every run read the changes in parts of 1,000 titles and walked the whole library
      * for each part, about 65 seconds, 9 times in one run and 8 in the next, until its 10 minutes

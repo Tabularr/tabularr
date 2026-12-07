@@ -1339,7 +1339,7 @@ folder watcher scans the episodes of a season a minute or two apart as they arri
 records its own due time.
 
 The reads stop at three because more of them brought a task of their own every few minutes for
-each scan. On the owner's server on 2026-12-07, Library Scans #898 and #925 of one series, as its
+each scan. On a production server on 2026-12-07, Library Scans #898 and #925 of one series, as its
 episodes arrived, brought four Finish Media Server Reads within seven minutes, when each file had
 six reads at 1, 2, 5, 15, 30, and 60 minutes. Plex had listed those files by the first read, and
 Jellyfin and Emby had not by the second. From 15 minutes on, Get Recent Changes from Managers and
@@ -2192,7 +2192,7 @@ A media server's part names up to about 1,500 titles, and the scope dispatch wal
 when its cost model prices the walk lower than reading the part's titles by ID, as for 1,000
 changed titles of a library of 21,560 movies. A flood of changes larger than one part, as after
 a person switches a Plex library to another metadata agent and Plex saves every movie again,
-would otherwise walk the same library once for each part. On the owner's server on 2026-12-07
+would otherwise walk the same library once for each part. On a production server on 2026-12-07
 each run walked "Movies on Plex" for about 65 seconds 8 or 9 times, until its 10 minutes ran out,
 while the cursor stayed where the flood began, so every run started there again.
 
@@ -2222,12 +2222,12 @@ as Plex's check of each show or the Jellyfin family's filtered walk, notes nothi
 it reads only the items it proved changed. The run's closing sentence counts the titles each walk
 answered and those left to the next run.
 
-On a fake Plex that listed the owner's 21,560 changed movies at once, at 65 seconds a walk,
+On a fake Plex that listed 21,560 changed movies at once, at 65 seconds a walk,
 0.175 seconds a title read by ID, and 1.5 seconds a page of 500 changes, the run before this rule
 walked the library 9 times in 612 seconds and kept the cursor at the flood's start for two runs,
 and the run after it walked once in 132 seconds and moved the cursor past the flood. While Plex
 went on saving 1.5 movies a second, runs walked 2 to 6 times in 138 to 410 seconds before, and
-once in 74 to 84 seconds after. The figures are in the private `verify/recent-changes-walk-once-2026-12-07/`.
+once in 74 to 84 seconds after.
 
 ### A server that saved most of what it holds is read by library
 

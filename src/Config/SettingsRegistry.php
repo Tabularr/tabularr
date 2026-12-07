@@ -4453,7 +4453,7 @@ final class SettingsRegistry
      * scan. After the last the file waits on its library's scans, and Get Recent Changes from
      * Managers and Servers, which reads each server's change feed every 15 minutes, names it once
      * the server holds it. Plex listed a renamed file in 25 s in the lab, and Jellyfin in 94 s, and
-     * on the owner's server on 2026-12-07 Plex listed new episodes by the first read while
+     * on a production server on 2026-12-07 Plex listed new episodes by the first read while
      * Jellyfin and Emby had not by the second of the six reads there were then.
      *
      * @var list<int>
