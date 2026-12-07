@@ -1357,6 +1357,9 @@ All notable changes to this project are documented here. The format follows
   which numbers TMDB's aired seasons in one run, is named *Absolute from Aired*, so it is no longer
   listed beside an episode group named Absolute as if they were one order, and when two of a
   series' episode groups have the same name, the second has a number after its name.
+- **UI — A card of Episode Matching leaves every open tab once its series is set in Plex.** After
+  *Set Episode Order in Plex* sets a series, its card leaves *Ready to Switch* in each tab that
+  shows it, not only in the tab that set it.
 - **Diagnostics — `/api/health` reads the disk each time it is asked.** A data folder whose disk
   filled after Tabularr started answers that storage is full, with status 503, rather than the
   free space it had at the start.
