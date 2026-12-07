@@ -77,7 +77,8 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
             <tr>
                 <th scope="col" class="pm-seasons__name">Episodes in Each Season</th>
                 <?php if ($columns): ?>
-                    <th scope="col" class="pm-seasons__fit">Same Number as on Disk</th>
+                    <?php // "as on Disk" stays together, so the heading breaks after "Same Number" in its narrow column.?>
+                    <th scope="col" class="pm-seasons__fit"><?= "Same Number as\u{00A0}on\u{00A0}Disk" ?></th>
                     <?php if ($plexColumn): ?><th scope="col" class="pm-seasons__plex">In Plex</th><?php endif; ?>
                 <?php endif; ?>
                 <?php foreach ($seasonTable['seasons'] as $season): ?>
