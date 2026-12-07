@@ -730,6 +730,12 @@ const MORPH_OPTIONS = {opaque: "[data-combo], [data-combo-ref], [data-retried]"}
  * error's text and an opened fold survive the pull. HTMX then swaps nothing, and its
  * afterSwap still runs on the list for the scroll and paging bookkeeping.
  *
+ * Each out-of-band part is announced first as HTMX announces one, with `htmx:oobBeforeSwap`, and
+ * a part a listener refuses is left as it is. A confirmed request shields the region its button
+ * is in that way until its answer arrives, as app/htmx-confirm says, and the pull that the stop
+ * of a dry run starts would otherwise turn Run for Real into Open Task before Run for Real hears
+ * its answer, so the monitor would stay on the stopped dry run.
+ *
  * @param {{serverResponse?: string, swapOverride?: string}} detail The beforeSwap detail.
  */
 function patchFilesPull(detail) {
@@ -744,7 +750,7 @@ function patchFilesPull(detail) {
         part.remove();
         part.removeAttribute("hx-swap-oob");
         const live = part.id !== "" ? document.getElementById(part.id) : null;
-        if (live && live.tagName === part.tagName) {
+        if (live && live.tagName === part.tagName && mayPatch(live, part)) {
             morphElement(live, part, MORPH_OPTIONS);
             window.htmx?.process(live.isConnected ? live : part);
         }
@@ -753,6 +759,21 @@ function patchFilesPull(detail) {
     window.htmx?.process(inner);
     detail.serverResponse = "";
     detail.swapOverride = "none";
+}
+
+/**
+ * Whether no listener refuses the out-of-band part `part` for the element `live`, which
+ * `htmx:oobBeforeSwap` asks with the detail HTMX gives it.
+ *
+ * @param {Element} live
+ * @param {Element} part
+ * @returns {boolean}
+ */
+function mayPatch(live, part) {
+    const detail = {target: live, fragment: part, shouldSwap: true};
+    live.dispatchEvent(new CustomEvent("htmx:oobBeforeSwap", {bubbles: true, detail}));
+
+    return detail.shouldSwap !== false;
 }
 
 /**

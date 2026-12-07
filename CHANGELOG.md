@@ -1543,7 +1543,8 @@ All notable changes to this project are documented here. The format follows
   Radarr, or Tabularr runs on Windows.
 - **UI — Run for Real moves the Task Monitor to the real run every time.** Now and then the monitor
   stayed on the stopped dry run with no message, because the footer that held the button was drawn
-  again while the request ran and the answer was handed to no part of the page.
+  again while the request ran, by a live update or by the file list's refresh, and the answer was
+  handed to no part of the page.
 - **UI — A canceled run's Task Monitor counts only the files it reached.** A run stopped partway
   said "20,000 of 20,000 files" at 32%, and now counts the files it never reached apart.
 - **Tasks — A canceled purge's kept line counts its last batch.**

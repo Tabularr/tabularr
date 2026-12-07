@@ -250,6 +250,26 @@ describe('the other events', () => {
         expect(handler.mock.calls[0][1].detail.successful).toBe(true);
     });
 
+    /**
+     * A handler that takes its own element out of the page, as Run for Real does when it opens
+     * the real run's monitor in place of the dry run's, leads htmx to fire the event again on
+     * the first ancestor still in the page, and the action has run for that request already.
+     */
+    it('runs an htmx action once when its own handler took the element out of the page', () => {
+        const name = uniqueAction();
+        document.body.innerHTML = `<div id="anchor"><div id="modal"><button data-hx-after-request="${name}"></button></div></div>`;
+        const anchor = document.getElementById('anchor');
+        const button = anchor.querySelector('button');
+        const handler = vi.fn(() => document.getElementById('modal').remove());
+        registerActions({[name]: handler});
+        const detail = {successful: true, requestConfig: {elt: button}};
+
+        button.dispatchEvent(new CustomEvent('htmx:afterRequest', {bubbles: true, detail}));
+        anchor.dispatchEvent(new CustomEvent('htmx:afterRequest', {bubbles: true, detail}));
+
+        expect(handler).toHaveBeenCalledTimes(1);
+    });
+
     /** An element still in the page answers once, though htmx names it in the config too. */
     it('runs an htmx action once for an element still in the page', () => {
         const name = uniqueAction();
