@@ -33,9 +33,6 @@ readonly class SubtitleTrashWaits
     /** The most files the sentence names, so a large run says how many and names the first ones. */
     private const int NAMED = 5;
 
-    /** The most deferred files of one run it reads, more than a person selects in Edit Subtitles. */
-    private const int READ_LIMIT = 500;
-
     public function __construct(
         private JobFileQuery $jobFiles,
         private DateFormatter $dates,
@@ -53,7 +50,7 @@ readonly class SubtitleTrashWaits
         if (!$order instanceof KeysetOrder) {
             return Result::logicFailure('The files of the run cannot be ordered.');
         }
-        $page = $this->jobFiles->page($jobId, JobFileState::Skipped, $order, self::READ_LIMIT);
+        $page = $this->jobFiles->page($jobId, JobFileState::Skipped, $order, SettingsRegistry::SUBTITLE_TRASH_WAITS_READ_FILES);
         if ($page->isFailure()) {
             return $page;
         }
