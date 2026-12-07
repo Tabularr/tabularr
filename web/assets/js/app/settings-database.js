@@ -1005,9 +1005,9 @@ async function purgeAlbumsWithoutMedia() {
                 if (chosen.length === 0) {
                     return {ok: false, error: "Check an album to remove."};
                 }
-                const form = new URLSearchParams();
-                chosen.forEach((id) => form.append("title_ids[]", id));
-                const response = await requestJson("/ui/libraries/purge-albums-without-media", {form});
+                // One JSON body, because PHP reads only the first 1,000 fields of a form and a
+                // library can hold thousands of these albums.
+                const response = await requestJson("/ui/libraries/purge-albums-without-media", {json: {title_ids: chosen.map(Number)}});
                 return queuedJobAnswer(response.data, PURGE_QUEUE_LOST);
             },
         },

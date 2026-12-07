@@ -115,6 +115,27 @@ final class RequestBodyTest extends TestCase
     }
 
     /**
+     * PHP keeps the first `max_input_vars` values of a form and drops the rest with only a
+     * warning, so a form that holds that many values may have lost some. It is refused for every
+     * caller rather than acted on in part, and a form of one value fewer is read.
+     */
+    public function testAFormPhpMayHaveCutShortIsRefused(): void
+    {
+        $full = ['_csrf' => 't', 'title_ids' => array_map(strval(...), range(1, 9))];
+        $cut = Request::fromInputs(['CONTENT_LENGTH' => '200'], [], $full, [], static fn(int $maxBytes): string => '', phpFieldLimit: 10);
+        $cut->acceptBody();
+
+        self::assertSame(RequestBodyRefusal::TooManyFields, $cut->bodyRefusal());
+        self::assertSame([], $cut->getBodyParams());
+
+        $whole = Request::fromInputs(['CONTENT_LENGTH' => '200'], [], $full, [], static fn(int $maxBytes): string => '', phpFieldLimit: 11);
+        $whole->acceptBody();
+
+        self::assertNull($whole->bodyRefusal());
+        self::assertSame($full, $whole->getBodyParams());
+    }
+
+    /**
      * PHP finds a member of an object by its key, and keys that share a slot are looked through one
      * by one, so an object of very many members can take minutes to decode. One past the limit is
      * refused before it is decoded, wherever in the body it is.
