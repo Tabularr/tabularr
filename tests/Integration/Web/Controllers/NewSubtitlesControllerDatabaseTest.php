@@ -811,6 +811,34 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
         self::assertSame('<span class="ns-video"><span class="ns-video-name"><bdi>Director&#039;s Cut</bdi></span><span class="ns-video-detail"><bdi>WEBDL-720p</bdi></span></span>', $video(), 'A Radarr turned off gives the video nothing.');
     }
 
+    /**
+     * When another video of the same movie draws the same edition and release, the release names
+     * its release group after it, as Radarr holds it, else as Tabularr read it from the file's
+     * name, so the two rows tell their videos apart. Labels that differ name no group.
+     */
+    public function testAMoviesVideoCellNamesTheReleaseGroupWhenAnotherVideoDrawsTheSameLabel(): void
+    {
+        $this->db->exec("UPDATE media_titles SET kind = 'movie'");
+        $video = fn(): string => $this->videoCell($this->rowOf(self::ENGLISH, $this->controller()->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting']))->getBody()));
+        $now = '2026-11-28 10:00:00';
+        $this->insert('media_file_releases', ['media_file_id' => 1, 'quality_name' => 'WEBDL-1080p', 'release_group' => 'MADSKY', 'parsed_from' => 'episode.mkv', 'parser_version' => 6, 'created_at' => $now, 'updated_at' => $now]);
+        $this->insert('media_file_releases', ['media_file_id' => 3, 'quality_name' => 'WEBDL-720p', 'release_group' => 'TURG', 'parsed_from' => 'unscanned.mkv', 'parser_version' => 6, 'created_at' => $now, 'updated_at' => $now]);
+        self::assertSame('<span class="ns-video"><span class="ns-video-name"><bdi>WEBDL-1080p</bdi></span></span>', $video(), 'Labels that differ name no group.');
+
+        $this->db->exec("UPDATE media_file_releases SET quality_name = 'WEBDL-1080p' WHERE media_file_id = 3");
+        self::assertSame('<span class="ns-video"><span class="ns-video-name"><bdi>WEBDL-1080p MADSKY</bdi></span></span>', $video(), 'The same label names the group the name holds.');
+
+        $this->insert('connections', ['id' => 2, 'config_key' => 'radarr', 'name' => 'Radarr', 'type' => 'radarr']);
+        $this->insert('mediamanager_files', ['media_file_id' => 1, 'connection_id' => 2, 'service' => 'radarr', 'remote_file_id' => '1', 'quality_name' => 'WEBDL-1080p', 'release_group' => 'FLUX', 'created_at' => $now, 'updated_at' => $now]);
+        self::assertSame('<span class="ns-video"><span class="ns-video-name"><bdi>WEBDL-1080p FLUX</bdi></span></span>', $video(), 'What Radarr holds comes before what the name says.');
+
+        $this->db->exec("UPDATE media_file_releases SET edition = 'Theatrical'");
+        self::assertSame('<span class="ns-video"><span class="ns-video-name"><bdi>Theatrical</bdi></span><span class="ns-video-detail"><bdi>WEBDL-1080p FLUX</bdi></span></span>', $video(), 'An edition over the release counts as part of the label.');
+
+        $this->db->exec("UPDATE media_files SET deleted_at = '2026-11-28 11:00:00' WHERE id = 3");
+        self::assertSame('<span class="ns-video"><span class="ns-video-name"><bdi>Theatrical</bdi></span><span class="ns-video-detail"><bdi>WEBDL-1080p</bdi></span></span>', $video(), 'A video that is gone is no other video of the movie.');
+    }
+
     /** Writes `$text` as the row's subtitle file and keeps the hash of its bytes on the row, as a scan would. */
     /**
      * A group's heading says Movie only for a title that is a movie. A subtitle of a series whose

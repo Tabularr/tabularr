@@ -1741,6 +1741,37 @@ class TaskRegistry implements TaskLabels
             changesConnectedApps: true,
         );
 
+        // Look for New Orders, from the Set Episode Order in Plex dialog, which fetches the series' TMDB orders
+        // again and asks Plex to refresh each, so a dialog of many series holds no web worker.
+        $definitions[] = new TaskDefinition(
+            'bc2eaf70',
+            \App\Tasks\System\LookForNewOrdersSystemTask::class,
+            'Look for New Orders',
+            'The orders of series are fetched from TMDB again, and Plex is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Plex dialog starts this task and reads the series again when it ends.',
+            false,
+            false,
+            1,
+            TaskDefinition::SCOPE_SYSTEM,
+            [
+                ['key' => \App\Tasks\System\LookForNewOrdersSystemTask::OPTION_CONNECTION, 'type' => 'tag-input', 'suggest' => ValueCatalog::Connection, RowReference::KEY => RowReference::Connection, 'label' => 'Plex Connection', 'description' => 'The Plex connection that is asked to refresh the series.'],
+                ['key' => \App\Tasks\System\LookForNewOrdersSystemTask::OPTION_SERIES, 'type' => 'tag-input', RowReference::KEY => RowReference::Record, 'label' => 'Series', 'description' => 'Each series by its ID. The Set Episode Order dialog fills it in.'],
+                ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
+            ],
+            [
+                \App\Tasks\System\LookForNewOrdersSystemTask::OPTION_CONNECTION => [],
+                \App\Tasks\System\LookForNewOrdersSystemTask::OPTION_SERIES => [],
+                'run_time_limit_seconds' => SettingsRegistry::EPISODE_ORDER_RUN_TIME_LIMIT_SECONDS,
+            ],
+            'fa-list-ol',
+            'system',
+            showInTaskPicker: false,
+            writesFiles: false,
+            // Set Episode Order in Plex, which reads and sets the same series.
+            conflictsWith: [$definitions[array_key_last($definitions) - 1]->getKey()],
+            schedulable: Schedulable::NeedsItsDialog,
+            changesConnectedApps: true,
+        );
+
         // Record Trash Moves, which the background runner queues once a run that moved files to
         // the trash ended before it recorded them.
         $definitions[] = new TaskDefinition(

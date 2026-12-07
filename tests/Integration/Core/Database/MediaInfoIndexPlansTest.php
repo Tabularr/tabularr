@@ -69,7 +69,7 @@ final class MediaInfoIndexPlansTest extends TestCase
             'the values of the Video Format filter' => [static fn(self $test): string => $test->plansOfValues('video', 'format'), 'idx_mediainfo_video_tracks_format'],
             'the values of the Video Language filter' => [static fn(self $test): string => $test->plansOfValues('video', 'language_normalized'), 'idx_mediainfo_video_tracks_language_norm'],
             'the video tracks of one file' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => is_array($test->service(MediaInfoRepository::class)->findVideoTrackRowsByMediaFileId(self::FILE_ID))), 'idx_mediainfo_video_tracks_media_file_id'],
-            'the video tracks a new subtitle is shown against' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(NewSubtitleDetailsRepository::class)->videos([self::FILE_ID])->isSuccess()), 'idx_mediainfo_video_tracks_media_file_stream_order'],
+            'the video tracks a new subtitle is shown against' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(NewSubtitleDetailsRepository::class)->videos([self::FILE_ID], ['mkv'])->isSuccess()), 'idx_mediainfo_video_tracks_media_file_stream_order'],
         ];
     }
 

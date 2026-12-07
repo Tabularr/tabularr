@@ -28,6 +28,7 @@ use App\MediaServer\EpisodeOrders\OrderTargetRepository;
 use App\MediaServer\EpisodeOrders\OrderWish;
 use App\MediaServer\EpisodeOrders\OrderWishKind;
 use App\MediaServer\EpisodeOrders\ServerShow;
+use App\MediaServer\EpisodeOrders\ShowRefresh;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\OrderPreview;
 
@@ -55,6 +56,7 @@ class SetEpisodeOrderPreview
         private readonly ResultHandler $resultHandler,
         private readonly MonotonicClock $clock,
         private readonly LoggerInterface $logger,
+        private readonly ShowRefresh $refresher,
     ) {}
 
     /**
@@ -280,9 +282,7 @@ class SetEpisodeOrderPreview
      */
     public function forget(Connection $connection, array $titleIds): Result
     {
-        $rowId = $this->connections->getIdByConfigKey($connection->id);
-
-        return $rowId->isFailure() ? $rowId : $this->kept->forget($rowId->getValue(), $titleIds);
+        return $this->refresher->forget($connection, $titleIds);
     }
 
     /**
@@ -384,26 +384,7 @@ class SetEpisodeOrderPreview
      */
     public function refresh(Connection $connection, int $titleId): Result
     {
-        $server = $this->servers->create($connection);
-        $targets = $this->targets->targets($connection, [$titleId]);
-        if ($targets->isFailure()) {
-            return $targets;
-        }
-        $target = $targets->getValue()[0] ?? null;
-        if ($server === null || $target === null) {
-            return Result::invalidArgumentFailure(LogText::name($connection->name) . ' does not hold this series.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
-        }
-        $shows = $this->planner->shows($server, $target);
-        if ($shows->isFailure()) {
-            return $shows;
-        }
-        $asked = $server->orders->refresh($connection, $server->baseUrl, $shows->getValue()[0]);
-        if ($asked->isFailure()) {
-            return $asked;
-        }
-        $forgotten = $this->forget($connection, [$titleId]);
-
-        return $forgotten->isFailure() ? $forgotten : Result::success('', LogLevel::Debug);
+        return $this->refresher->refresh($connection, $titleId);
     }
 
     /**

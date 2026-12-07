@@ -82,7 +82,7 @@ $placed = $seasonDoneIndex !== null || ($doneAt !== 'menu' && ($wayUndo || $wayU
 $usedLine = $done === null ? null : array_find($row->lines, static fn(EpisodeOrderLine $line): bool => $line->service === ($done['usedService'] ?? '') && $line->value === ($done['used'] ?? ''));
 $keptWay = !$placed && $doneAt !== 'menu' && $undoVals !== '' && $ways === [] && $usedLine !== null;
 ?>
-<article class="card card--sm pm-row pm-row--episodes" data-match-target>
+<article class="card card--sm pm-row pm-row--episodes" data-match-target data-match-title="<?= (int) $row->titleId ?>">
     <header class="pm-row-head"<?= RowMenu::row('review-title', TitleYear::name($row->title, $row->year)) ?><?= RowMenu::paths([['path' => $row->folder, 'folder' => true]]) ?>>
         <span class="media-panel-poster pm-poster">
             <?php if ($row->poster !== ''): ?>

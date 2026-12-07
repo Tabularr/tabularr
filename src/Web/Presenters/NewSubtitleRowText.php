@@ -77,16 +77,17 @@ final class NewSubtitleRowText
     /**
      * What tells a video apart from another video of the same movie, such as Bluray-1080p: the
      * quality Radarr or Sonarr holds, or the one Tabularr read from the file's name, else the
-     * resolution, such as 1080p, or empty when nothing holds either.
+     * resolution, such as 1080p, or empty when nothing holds either. A release group, which the
+     * caller passes only when another video of the movie draws the same label, follows after a
+     * space, as in WEBDL-1080p TURG.
      */
-    public static function release(?string $quality, ?int $resolution): string
+    public static function release(?string $quality, ?int $resolution, ?string $group = null): string
     {
         $quality = trim((string) $quality);
-        if ($quality !== '') {
-            return $quality;
-        }
+        $release = $quality !== '' ? $quality : ($resolution === null || $resolution <= 0 ? '' : $resolution . 'p');
+        $group = trim((string) $group);
 
-        return $resolution === null || $resolution <= 0 ? '' : $resolution . 'p';
+        return $group === '' ? $release : trim($release . ' ' . $group);
     }
 
     /**

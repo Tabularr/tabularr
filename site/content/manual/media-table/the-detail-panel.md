@@ -141,6 +141,8 @@ A series' *Order* tab shows the season table of the series' card under *Episode 
 
 An episode order of your own for one metadata provider, which decides the order that provider's episode names and air dates follow, is chosen in [Metadata Choices](metadata-choices.md). [Get Latest from TVDB](../system-tasks/get-latest-from-tvdb.md#episode-orders) covers the orders, and [Plex after TVDB](../../guides/connections/plex-after-thetvdb.md) explains how to set a show's order in Plex, and which of your shows Plex numbers by TVDB.
 
+TVDB offers its own DVD and Absolute orders and any alternate order a series has, such as a streaming service's, under the name Sonarr uses for it. TMDB offers its own *Aired* order, *Absolute from Aired*, which numbers the episodes of TMDB's aired seasons in one run, and the episode groups its community has made. When two of a series' groups have the same name, the second has a number after its name, so you can tell them apart.
+
 ## A folder
 
 A folder row fills the band with the folder's title, and a season folder adds its code, such as `S01`. *Files* lists the folder's files with their size, tracks, subtitles, and artwork, and *Tracks* adds up the tracks of every file in it. A season folder's *Overview* adds a section for the season.

@@ -1192,21 +1192,21 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $orders = new EpisodeOrderRepository($this->main, $this->logger, $this->factory);
         $map = new EpisodeMapRepository($this->main, $this->logger, $this->factory);
         $upkeep = new EpisodeOrderUpkeep($orders, $map, new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory), $providers);
+        $lists = new EpisodeOrderLists($orders, $upkeep, $this->builder(), $providers, $handler);
+        $episodes = new MetadataProviderEpisodesRegistry([self::TMDB => $this->episodes]);
+        $availability = new ProviderAvailability(StubConnectionRegistry::of([StubConnectionRegistry::connection(self::TMDB)]));
+        $connections = new ConnectionRepository($this->main, $this->factory, $this->logger, self::createStub(ConnectionTypeChangePurge::class), self::createStub(ConnectionDataClearRepository::class));
+        $choices = new MetadataChoiceResolver(new TitleMetadataChoiceRepository($this->main, $this->logger, $this->factory), $config, new \App\Library\MetadataChoices\LibraryPathChoices(\Tests\Support\Config\FixedLibraryRegistry::of([])));
 
         return new EpisodeOrderReview(
             new EpisodeOrderReviewRepository($this->main, $this->logger, $this->factory, new EpisodeOrderGroupStore($this->main, $this->logger, $this->factory, $providers), $memo ?? $this->sharedCounts($this->main, $this->logger)),
             $orders,
-            new EpisodeOrderLists($orders, $upkeep, $this->builder(), $providers, $handler),
-            $upkeep,
             $map,
             new MetadataMergeService($this->main, $this->factory, new MetadataSourcePrecedence($settings, $handler), $handler, $this->logger, episodeMap: $this->builder()),
             $providers,
-            new MetadataProviderEpisodesRegistry([self::TMDB => $this->episodes]),
             new OrderChangeRepository($this->main, $this->logger, $this->factory),
-            new ProviderAvailability(StubConnectionRegistry::of([StubConnectionRegistry::connection(self::TMDB)])),
-            new ConnectionRepository($this->main, $this->factory, $this->logger, self::createStub(ConnectionTypeChangePurge::class), self::createStub(ConnectionDataClearRepository::class)),
+            $availability,
             new ArtworkProxyUrlBuilder(),
-            new MetadataChoiceResolver(new TitleMetadataChoiceRepository($this->main, $this->logger, $this->factory), $config, new \App\Library\MetadataChoices\LibraryPathChoices(\Tests\Support\Config\FixedLibraryRegistry::of([]))),
             $handler,
             new \App\Web\Services\WrongEpisodeReview(
                 new \App\Library\EpisodeGuard\ShownEpisodeRepository($this->main, $this->logger, $this->factory, $providers),
@@ -1218,6 +1218,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             new \App\MediaServer\Plexmatch\PlexmatchReaders([]),
             new \App\MetadataProvider\Repositories\MetadataProviderTitleChoiceRepository($this->main, $this->logger, $this->factory),
             self::noNextEpisode(),
+            new \App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch($orders, $lists, $upkeep, $providers, $episodes, $availability, $connections, $choices),
         );
     }
 

@@ -125,7 +125,7 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertMatchesRegularExpression('~<div class="pm-next-episode">.*?as S02E13 &lt;b&gt;\..*?<button[^>]*hx-post="/ui/title/1/next-episode/hide"[^>]*hx-target="closest \[data-match-target\]"[^>]*>.*?Hide for This Series</button>~s', $card);
 
         $hidden = $controller->hideNextEpisode($this->post([]))->getBody();
-        self::assertStringContainsString('<article class="card card--sm pm-row pm-row--episodes" data-match-target>', $hidden, 'The card draws itself again.');
+        self::assertStringContainsString('<article class="card card--sm pm-row pm-row--episodes" data-match-target data-match-title="1">', $hidden, 'The card draws itself again.');
         self::assertStringNotContainsString('pm-next-episode', $hidden);
         self::assertStringContainsString('data-done-notice="The warning of the next episode is hidden for this series."', $hidden);
     }
@@ -277,7 +277,7 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertMatchesRegularExpression('~<div class="pm-row-actions">.*?<button[^>]*hx-post="/ui/title/1/episode-orders/fetch"[^>]*>.*?Fetch Other TMDB Orders</button>~s', $this->render('partials/review-matches-order-card.php', ['row' => self::card(canFetchOrders: true)]));
         self::assertStringNotContainsString('/episode-orders/fetch', $this->render('partials/review-matches-order-card.php', ['row' => self::card()]));
         $fetched = $controller->fetchOrders($this->post([]))->getBody();
-        self::assertStringContainsString('<article class="card card--sm pm-row pm-row--episodes" data-match-target>', $fetched);
+        self::assertStringContainsString('<article class="card card--sm pm-row pm-row--episodes" data-match-target data-match-title="1">', $fetched);
         self::assertStringContainsString('data-done-notice="TMDB did not answer." data-done-tone="error"', $fetched);
     }
 
@@ -467,7 +467,7 @@ final class EpisodeOrderControllerTest extends TestCase
             ->willReturn(Result::successWithObject(new EpisodeOrderPanel(1, 'themoviedb', 'TMDB', [], 'auto', [], 'Saved. TMDB fetches this series\' episodes again in the background.', undo: 'thetvdb')));
         $body = $this->controller($orders, choices: $choices)->useOrder($this->post(['from' => 'review', 'at' => 'way', 'service' => 'themoviedb', 'order' => 'alternate:g1']))->getBody();
 
-        self::assertStringContainsString('<article class="card card--sm pm-row pm-row--episodes" data-match-target>', $body, 'The card stays.');
+        self::assertStringContainsString('<article class="card card--sm pm-row pm-row--episodes" data-match-target data-match-title="', $body, 'The card stays.');
         self::assertStringContainsString('hx-post="/ui/title/1/episode-orders/undo-use" hx-vals="{&quot;service&quot;:&quot;themoviedb&quot;,&quot;order&quot;:&quot;aired:&quot;,&quot;first_source&quot;:&quot;thetvdb&quot;,&quot;at&quot;:&quot;way&quot;,&quot;used_service&quot;:&quot;themoviedb&quot;,&quot;used&quot;:&quot;alternate:g1&quot;}"', $body);
         self::assertMatchesRegularExpression('~<div class="pm-way__act">\s*<button type="button" class="btn btn--sm btn--holds-press" data-row-action="undo-use"~', $body, 'The Undo stands where the Use button that was pressed stood, first among the way\'s buttons.');
         self::assertMatchesRegularExpression('~data-row-action="undo-use"[^>]*data-done-notice="Saved\. TMDB fetches this series&#039; episodes again in the background\." data-done-tone="success" data-on-mount="review-matches\.done-toast"~', $body, 'What Use did is a toast beside the Undo.');

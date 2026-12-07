@@ -6,13 +6,11 @@ namespace App\Web\Services;
 
 use App\Config\Model\MediaKind;
 use App\Config\Registry\ProviderAvailability;
-use App\Connections\Registry\ConnectionRepository;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Database\TitleSearch;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
-use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
 use App\Core\Utils\ListWords;
@@ -20,7 +18,6 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\EpisodeGuard\ShownEpisodeSeries;
 use App\Library\Merge\MetadataMergeService;
-use App\Library\MetadataChoices\MetadataChoiceResolver;
 use App\Library\Models\ArtworkKind;
 use App\MediaServer\EpisodeOrders\OrderChange;
 use App\MediaServer\EpisodeOrders\OrderChangeRepository;
@@ -32,24 +29,18 @@ use App\MetadataProvider\EpisodeMap\EpisodeMatch;
 use App\MetadataProvider\EpisodeMap\EpisodeMatchState;
 use App\MetadataProvider\EpisodeMap\EpisodeProof;
 use App\MetadataProvider\EpisodeMap\FileEpisode;
-use App\MetadataProvider\EpisodeOrders\EpisodeOrderAsk;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFit;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupSnapshot;
-use App\MetadataProvider\EpisodeOrders\EpisodeOrderLists;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderMembers;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderRepository;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
-use App\MetadataProvider\EpisodeOrders\EpisodeOrderUpkeep;
 use App\MetadataProvider\EpisodeOrders\StoredEpisodeOrder;
 use App\MetadataProvider\EpisodeRename\EpisodeRenameRepository;
-use App\MetadataProvider\MetadataProviderEpisodesRegistry;
-use App\MetadataProvider\MetadataProviderPass;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\EpisodeOrderSource;
 use App\MetadataProvider\Models\ExternalIdScheme;
-use App\MetadataProvider\Models\MetadataProviderLocale;
-use App\MetadataProvider\Models\MetadataProviderTitle;
 use App\MetadataProvider\Models\PersonOrderChoice;
 use App\MetadataProvider\NextEpisode\NextEpisode;
 use App\MetadataProvider\Repositories\MetadataProviderTitleChoiceRepository;
@@ -76,23 +67,19 @@ class EpisodeOrderReview
     public function __construct(
         private readonly EpisodeOrderReviewRepository $review,
         private readonly EpisodeOrderRepository $orders,
-        private readonly EpisodeOrderLists $lists,
-        private readonly EpisodeOrderUpkeep $upkeep,
         private readonly EpisodeMapRepository $map,
         private readonly MetadataMergeService $merge,
         private readonly MetadataProviderTitlesRegistry $titles,
-        private readonly MetadataProviderEpisodesRegistry $episodes,
         private readonly OrderChangeRepository $changes,
         private readonly ProviderAvailability $availability,
-        private readonly ConnectionRepository $connectionRepository,
         private readonly ArtworkProxyUrlBuilder $artworkUrls,
-        private readonly MetadataChoiceResolver $metadataChoices,
         private readonly ResultHandler $resultHandler,
         private readonly WrongEpisodeReview $wrong,
         private readonly EpisodeRenameRepository $renames,
         private readonly PlexmatchReaders $plexmatchReaders,
         private readonly MetadataProviderTitleChoiceRepository $titleChoices,
         private readonly NextEpisodeWarning $nextEpisodes,
+        private readonly EpisodeOrderFetch $fetch,
     ) {}
 
     /** Whether the view has a provider whose orders it can show. */
@@ -535,51 +522,7 @@ class EpisodeOrderReview
      */
     public function fetchOrders(int $titleId): Result
     {
-        $tmdb = $this->service(ExternalIdScheme::Tmdb);
-        $found = $this->review->find($tmdb, $this->service(ExternalIdScheme::Tvdb), $titleId);
-        if ($found->isFailure()) {
-            return $found;
-        }
-        $providerId = is_array($found->getValue()) ? RowCast::string($found->getValue()['tmdb_provider_id'] ?? null) : '';
-        $connection = $this->availability->usableConnections($tmdb)[0] ?? null;
-        $titles = $this->titles->forType($tmdb);
-        $episodes = $this->episodes->forType($tmdb);
-        if ($connection === null || $titles === null || $episodes === null || $providerId === '') {
-            return Result::invalidArgumentFailure('TMDB has no orders of this series to fetch.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
-        }
-        $connectionId = $this->connectionRepository->getIdByConfigKey($connection->id);
-        if ($connectionId->isFailure()) {
-            return Result::databaseFailure($connectionId->getMessage())->withCategory(LogCategory::forClass(self::class));
-        }
-        // The names the orders hold are in the language the title's own episodes are asked in.
-        $choices = $this->metadataChoices->forTitles([$titleId]);
-        if ($choices->isFailure()) {
-            return Result::databaseFailure($choices->getMessage())->withCategory(LogCategory::forClass(self::class));
-        }
-        $chosen = $choices->getValue()->for($titleId);
-        $pass = new MetadataProviderPass();
-        $locale = new MetadataProviderLocale($chosen->providerLanguage, $chosen->certificationCountry);
-        $answer = $titles->titles($connection, [['kind' => MediaKind::Series, 'id' => $providerId, 'locale' => $locale]], $pass)[0] ?? null;
-        if ($answer?->isFailure() === true) {
-            return Result::dependencyFailure(ReaderMessage::of($answer), LogLevel::Notice)->withCause($answer)->withCategory(LogCategory::forClass(self::class));
-        }
-        $title = $answer?->getValue();
-        if (!$title instanceof MetadataProviderTitle) {
-            return Result::dependencyFailure('TMDB did not answer.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
-        }
-        $fetched = $this->lists->fetch($connection, $connectionId->getValue(), $episodes, $locale, $pass, $titleId, $title, EpisodeOrderAsk::Every);
-        if ($fetched->isFailure()) {
-            return $fetched;
-        }
-        $scored = $this->upkeep->score([$titleId]);
-        if ($scored->isFailure()) {
-            return Result::databaseFailure($scored->getMessage())->withCategory(LogCategory::forClass(self::class));
-        }
-
-        // Each order that failed has a line of its own with the reason.
-        return $fetched->getValue()->complete
-            ? Result::successWithString('', 'Episode orders fetched.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
-            : Result::dependencyFailure('TMDB ended the fetch before every order was asked for. Those that answered are kept.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+        return $this->fetch->fetch($titleId);
     }
 
     /**

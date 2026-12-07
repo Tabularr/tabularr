@@ -171,6 +171,20 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
+     * An Episode Matching card names its series, so a run of Set Episode Order in Plex that set the
+     * series, and a Hide made in another tab, find the card in every open tab and draw the view again.
+     */
+    public function testAnEpisodeMatchingCardNamesItsSeriesForTheOtherTabs(): void
+    {
+        $line = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], null, true);
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', false, true, null, tmdbService: 'themoviedb', tmdbId: '7');
+
+        $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
+
+        self::assertStringContainsString('<article class="card card--sm pm-row pm-row--episodes" data-match-target data-match-title="5">', $html);
+    }
+
+    /**
      * The TMDB and TVDB links of an Episode Matching row name their IDs to a screen reader, and the
      * line shows each ID with its number and its copy button, as the other rows of the page do.
      */

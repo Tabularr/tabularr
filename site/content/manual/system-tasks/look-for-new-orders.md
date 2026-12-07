@@ -1,0 +1,82 @@
+---
+title: Look for New Orders
+description: Look for New Orders fetches the episode orders of series from TMDB again and asks Plex to refresh each one, which is when Plex adds an order that TMDB offers.
+order: 58
+covers:
+  - task:bc2eaf70
+  - src/Tasks/System/LookForNewOrdersSystemTask.php
+  - src/MetadataProvider/EpisodeOrders/EpisodeOrderFetch.php
+  - src/MediaServer/EpisodeOrders/ShowRefresh.php
+help:
+  - task:bc2eaf70
+---
+
+## When to use it
+
+It is the task behind the *Look for New Orders* button of the [Set Episode Order in Plex](set-episode-order-in-plex.md) dialog. Use the button when the order you want for a series isn't in the dialog's list yet, such as an episode group someone made on TMDB after Plex last read the series. The dialog starts the task, so you can keep using Tabularr while it works.
+
+## What it does
+
+For each series, Tabularr fetches the episode orders TMDB offers again, as *Fetch Other TMDB Orders* on a series' card under *Episode Matching* does, and asks Plex to refresh the series, which is when Plex adds an order that TMDB offers. It also forgets what the dialog read of the series, so the dialog reads it from Plex again when the task ends. No file on your disks changes, and the order a series follows in Plex stays as it is.
+
+## How it works
+
+<!-- task:summary bc2eaf70 -->
+
+1. It goes through the series one after another, and the line under the dialog's list says which one it is at, such as "Looking for new orders of 3 of 20 series…".
+2. For each series it asks TMDB for the series' orders, when a TMDB connection is turned on, and keeps every order TMDB answers with the count of your files at the same episode number there.
+3. It then asks Plex to refresh the series, when the Plex connection allows it, or only forgets what the dialog read of it, when it doesn't.
+4. When it ends, the dialog's line says how many series it fetched and refreshed, with each problem once, and the dialog reads those series from Plex again.
+
+<!-- fold Why doesn't the new order show at once? -->
+Plex answers the refresh request at once, but it takes a few seconds for each series to fetch the series' data and add the order. An order Plex adds after the dialog read the series again shows when you press *Read Again from Plex* or open the dialog again.
+<!-- /fold -->
+
+### Undo
+
+There is nothing to undo, because the task changes no order and no file. A refresh in Plex is what Plex does when you choose *Refresh Metadata* on a show.
+
+## What it needs
+
+<!-- task:needs bc2eaf70 -->
+
+Start it with *Look for New Orders* in the *Set Episode Order in Plex* dialog, on a series' page or with *Choose Several* on and series checked. *Run Task* does not offer it. Asking Plex for the refresh needs *Allow Setting Episode Orders* turned on under Plex Permissions on the Plex connection, in {page:Settings.Connections}.
+
+## Options
+
+<!-- task:options bc2eaf70 -->
+
+### Plex Connection
+
+The Plex connection that is asked to refresh the series, which the dialog fills in.
+
+### Series
+
+The series to look at, which the dialog fills in from the series you checked.
+
+## What it skips
+
+<!-- task:skips bc2eaf70 -->
+
+It skips the TMDB fetch when no TMDB connection is turned on, and the refresh when the Plex connection doesn't allow it. A series Plex no longer holds is named in the closing line, and the task goes on with the rest.
+
+## What overrides it
+
+<!-- task:overrides bc2eaf70 -->
+
+Nothing overrides it.
+
+## Pitfalls and quirks
+
+### It waits for Set Episode Order in Plex
+
+It never runs while {task:79e7bc1a} runs, because both read and change what Plex holds of the same series, so a press while a run sets orders starts once that run ends.
+
+## Examples
+
+| Moment | The dialog's line |
+|---|---|
+| You check 20 series and press *Look for New Orders* | "Looking for new orders of 20 series…" |
+| It runs | "Looking for new orders of 3 of 20 series…" |
+| It ends | "Tabularr fetched the orders of 20 series from TMDB again. Tabularr asked Plex to refresh 20 series. Plex takes a few seconds for each series, so an order it adds after that shows when you press Read Again from Plex or open the dialog again." |
+| The connection doesn't allow the refresh | "Tabularr did not ask Plex to refresh the series, because Allow Setting Episode Orders is off in its connection." |

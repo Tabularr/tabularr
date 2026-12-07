@@ -371,7 +371,7 @@ readonly class NewSubtitleRows
             $rows->isSuccess() ? $rows->getValue() : [],
         );
         $videoIds = array_values(array_filter(array_column($rowsById, 'videoId'), static fn(?int $id): bool => $id !== null));
-        $videos = $this->details->videos($videoIds)->log($this->resultHandler, __METHOD__);
+        $videos = $this->details->videos($videoIds, $this->videoExtensions())->log($this->resultHandler, __METHOD__);
         $episodes = $this->inventoryRepository->findEpisodes(array_map(static fn(NewSubtitleListing $listing): int => $listing->mediaFileId, $listings))->log($this->resultHandler, __METHOD__);
         $trackVideos = array_values(array_unique(array_map(
             static fn(NewSubtitleListing $listing): int => $listing->mediaFileId,
@@ -449,7 +449,7 @@ readonly class NewSubtitleRows
             refusal: $refusal,
             videoFileName: $video['fileName'] ?? '',
             videoEdition: trim((string) ($video['edition'] ?? '')),
-            videoRelease: NewSubtitleRowText::release($video['quality'] ?? null, $video['resolution'] ?? null),
+            videoRelease: NewSubtitleRowText::release($video['quality'] ?? null, $video['resolution'] ?? null, $video['group'] ?? null),
         );
     }
 

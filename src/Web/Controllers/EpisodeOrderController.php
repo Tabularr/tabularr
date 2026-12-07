@@ -161,7 +161,7 @@ final class EpisodeOrderController
      * POST /ui/title/{id}/episode-orders/undo-use, which takes back a Set in Tabularr on Metadata
      * Matches: it chooses again the order chosen before and saves again the first source Set in
      * Tabularr moved, and the card draws itself again with the Set in Tabularr button back where the
-     * Undo stood. Undo on a row of the Set in Tabularr view sends `refill`, and its page is drawn
+     * Undo stood. Undo on a row of the Episode: Set by You view sends `refill`, and its page is drawn
      * again in place instead.
      */
     public function undoUse(Request $request): Response
