@@ -36,13 +36,11 @@ use App\Web\Templating\ViewRenderer;
 /**
  * A series' episode orders on its Order tab, the side by side list, the actions of Metadata
  * Matches' Episode Matching and Media Server Episodes areas, and their CSV files. None of these
- * routes is public.
+ * routes is public. The Order tab only shows the orders, so every action answers the place on
+ * Metadata Matches or in Compare Episodes it was taken from.
  */
 final class EpisodeOrderController
 {
-    /** Tells the Order tab's choices that Use picked an order. */
-    public const string USED_EVENT = 'episodeOrderUsed';
-
     public function __construct(
         private readonly EpisodeOrderReview $orders,
         private readonly NextEpisodeWarning $nextEpisode,
@@ -56,7 +54,10 @@ final class EpisodeOrderController
         private readonly ProviderMatchesNotifier $matchesChanged,
     ) {}
 
-    /** GET /partials/title/{id}/episode-orders, every order with how the files fit, and the guard's notice. */
+    /**
+     * GET /partials/title/{id}/episode-orders, the Order tab: the series' season table as its card
+     * on Episode Matching draws it, with the warnings of what media servers show wrong.
+     */
     public function tab(Request $request): Response
     {
         $titleId = $request->getRouteId();
@@ -143,29 +144,17 @@ final class EpisodeOrderController
 
     /**
      * POST /ui/title/{id}/episode-orders/use, the app following an order. On Metadata Matches the
-     * card draws itself again with what Use did and its Undo, so Set in Plex stays in reach.
+     * card draws itself again with what Use did and its Undo, so Set in Plex stays in reach, and in
+     * Compare Episodes the footer does.
      */
     public function useOrder(Request $request): Response
     {
         $titleId = $request->getRouteId();
-        if ($titleId !== null && $request->getStringInput('from') === 'review') {
-            return $this->useOnCard($request, $titleId);
+        if ($titleId === null) {
+            return Response::html(self::errorLine('Invalid title ID.'), 400);
         }
-        if ($titleId !== null && $request->getStringInput('from') === 'compare') {
-            return $this->useInCompare($request, $titleId);
-        }
-        $undo = null;
-        $response = $this->act($request, function (int $titleId) use ($request, &$undo): Result {
-            $chosen = $this->choices->choose($titleId, $request->getStringInput('service'), $request->getStringInput('order'));
-            $undo = $chosen->isSuccess() ? $chosen->getValue()->undo : null;
 
-            return self::used($chosen);
-        }, $undo);
-
-        // The choices beside the orders show the order picked here.
-        $response = $response->withHeader('HX-Trigger', $response->getHeaders()['HX-Trigger'] ?? self::USED_EVENT);
-
-        return $undo === null ? $response : MetadataChoicesController::announceOrder($response, (int) $request->getRouteId(), $this->logger);
+        return $request->getStringInput('from') === 'compare' ? $this->useInCompare($request, $titleId) : $this->useOnCard($request, $titleId);
     }
 
     /**
@@ -283,7 +272,10 @@ final class EpisodeOrderController
         ])));
     }
 
-    /** POST /ui/title/{id}/episode-orders/fetch, TMDB's orders of a series no pass asked for. */
+    /**
+     * POST /ui/title/{id}/episode-orders/fetch, TMDB's orders of a series no pass asked for, from
+     * its card on Episode Matching, which draws itself again with the orders fetched.
+     */
     public function fetchOrders(Request $request): Response
     {
         $titleId = $request->getRouteId();
@@ -292,7 +284,7 @@ final class EpisodeOrderController
         }
         $done = $this->orders->fetchOrders($titleId)->log($this->resultHandler, __METHOD__);
 
-        return $this->tabResponse($request, $titleId, $done->isFailure() ? ReaderMessage::of($done) : '', $done->isFailure());
+        return $this->card($titleId, $done->isFailure() ? ReaderMessage::of($done) : 'TMDB\'s other orders of this series are fetched.', $done->isFailure(), null);
     }
 
     /** POST /ui/title/{id}/episode-orders/hide. */
@@ -336,11 +328,10 @@ final class EpisodeOrderController
     }
 
     /**
-     * POST /ui/title/{id}/wrong-episodes/hide, hiding every wrong file of a series. From the
-     * series' Order tab it hides every kind that is on and answers with the tab. From the table of
-     * Media Server Episodes, `from=review`, it hides the files of the kind the view lists, `group`,
-     * or of every kind that is on when that is '', and answers with nothing, after which the view
-     * draws its page again in place, so the later rows move up into the series' place.
+     * POST /ui/title/{id}/wrong-episodes/hide, hiding the wrong files of a series from the table of
+     * Media Server Episodes: the files of the kind the view lists, `group`, or of every kind that is
+     * on when that is ''. It answers with nothing, after which the view draws its page again in
+     * place, so the later rows move up into the series' place.
      */
     public function hideTitle(Request $request): Response
     {
@@ -348,19 +339,17 @@ final class EpisodeOrderController
         if ($titleId === null) {
             return Response::html(self::errorLine('Invalid title ID.'), 400);
         }
-        if ($request->getStringInput('from') === 'review') {
-            $done = $this->wrong->hide(null, $titleId, ShownEpisodeKind::tryFrom($request->getStringInput('group')))->log($this->resultHandler, __METHOD__);
+        $done = $this->wrong->hide(null, $titleId, ShownEpisodeKind::tryFrom($request->getStringInput('group')))->log($this->resultHandler, __METHOD__);
 
-            return $done->isFailure()
-                ? Response::html('<tr><td colspan="4">' . self::errorLine(ReaderMessage::of($done)) . '</td></tr>', 500)
-                : $this->matchesChanged->refill(Response::html(''));
-        }
-        $done = $this->wrong->hide(null, $titleId)->log($this->resultHandler, __METHOD__);
-
-        return $this->matchesChanged->answer($this->tabResponse($request, $titleId, $done->isFailure() ? ReaderMessage::of($done) : '', $done->isFailure()));
+        return $done->isFailure()
+            ? Response::html('<tr><td colspan="4">' . self::errorLine(ReaderMessage::of($done)) . '</td></tr>', 500)
+            : $this->matchesChanged->refill(Response::html(''));
     }
 
-    /** POST /ui/title/{id}/next-episode/hide, hiding the next episode's warning for a series. */
+    /**
+     * POST /ui/title/{id}/next-episode/hide, hiding the next episode's warning for a series from its
+     * card on Episode Matching, which draws itself again without the warning.
+     */
     public function hideNextEpisode(Request $request): Response
     {
         $titleId = $request->getRouteId();
@@ -369,7 +358,7 @@ final class EpisodeOrderController
         }
         $done = $this->nextEpisode->hide($titleId)->log($this->resultHandler, __METHOD__);
 
-        return $this->tabResponse($request, $titleId, $done->isFailure() ? ReaderMessage::of($done) : '', $done->isFailure());
+        return $this->card($titleId, $done->isFailure() ? ReaderMessage::of($done) : 'The warning of the next episode is hidden for this series.', $done->isFailure(), null);
     }
 
     /** GET /ui/metadata-matches/episode-orders.csv, one group as a CSV file, narrowed by the page's search. */
@@ -454,13 +443,12 @@ final class EpisodeOrderController
     }
 
     /**
-     * Runs one action on a series and answers with the part it was taken from: the Order tab
-     * draws its orders again, and a row of Metadata Matches becomes a line.
+     * Runs one action on a series from a row of Metadata Matches, which becomes a line saying what
+     * the action did.
      *
      * @param callable(int): Result<string> $action
-     * @param string|null $undo The first source the action moves, which the action fills.
      */
-    private function act(Request $request, callable $action, ?string &$undo = null): Response
+    private function act(Request $request, callable $action): Response
     {
         $titleId = $request->getRouteId();
         if ($titleId === null) {
@@ -470,41 +458,29 @@ final class EpisodeOrderController
         if ($done->isFailure()) {
             $this->logger->notice('An episode order action failed title=' . $titleId . ' error=' . $done->getMessage(), LogCategory::forClass(self::class));
         }
-        $notice = $done->isSuccess() ? $done->getValue() : ReaderMessage::of($done);
-        if ($request->getStringInput('from') === 'tab') {
-            return $this->tabResponse($request, $titleId, $notice, $done->isFailure(), $undo);
-        }
 
         return $this->matchesChanged->answer(Response::html($this->viewRenderer->render('partials/review-matches-done.php', [
-            'notice' => $notice,
+            'notice' => $done->isSuccess() ? $done->getValue() : ReaderMessage::of($done),
             'failed' => $done->isFailure(),
             'titleId' => $titleId,
-            'undo' => $undo,
+            'undo' => null,
         ])));
     }
 
-    private function tabResponse(Request $request, int $titleId, string $notice = '', bool $failed = false, ?string $undo = null): Response
+    private function tabResponse(Request $request, int $titleId): Response
     {
-        $lines = $this->orders->linesFor($titleId)->log($this->resultHandler, __METHOD__);
-        $wrong = $this->wrong->noticeFor($titleId)->log($this->resultHandler, __METHOD__);
-        $dates = $this->dates->forBrowser((string) $request->getHeader('Accept-Language', ''));
-        $next = $this->nextEpisode->for($titleId, $dates)->log($this->resultHandler, __METHOD__);
-        if ($lines->isFailure()) {
+        $row = $this->orders->rowFor($titleId)->log($this->resultHandler, __METHOD__);
+        if ($row->isFailure()) {
             return Response::html(self::errorLine('The episode orders could not be read.'));
         }
+        // What the servers show wrong only adds a warning, so a failed read is logged and left out.
+        $wrong = $this->wrong->noticeFor($titleId)->log($this->resultHandler, __METHOD__);
 
         return Response::html($this->viewRenderer->render('partials/media-detail/episode-orders.php', [
             'titleId' => $titleId,
-            'lines'   => $lines->getValue(),
-            'specials' => $this->orders->specials($titleId),
-            'canFetch' => $this->orders->canFetch($titleId),
-            'failures' => $this->orders->failures($titleId),
+            'row'     => $row->getValue(),
             'wrong'   => $wrong->isSuccess() ? $wrong->getValue() : '',
-            'next'    => $next->isSuccess() ? $next->getValue() : '',
-            'notice'  => $notice,
-            'failed'  => $failed,
-            'undo'    => $undo,
-            'dates'   => $dates,
+            'dates'   => $this->dates->forBrowser((string) $request->getHeader('Accept-Language', '')),
         ]));
     }
 

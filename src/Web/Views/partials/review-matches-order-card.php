@@ -39,6 +39,11 @@ use App\Web\Presenters\ViewEscape;
  * Orange marks only a media server that shows files as the wrong episode, and teal everything
  * else that needs a look, as the badges, the marks of the season table, and the best way do.
  *
+ * Fetch Other TMDB Orders stands beside Compare Episodes while TMDB's other orders of the series
+ * were never fetched or one failed, and the warning of a next episode a media server will not
+ * match by its number stands under the season table with Hide for This Series. Each draws the card
+ * again with what it did, because the series' Order tab only shows its orders.
+ *
  * @var EpisodeOrderReviewRow $row
  * @var array{notice: string, failed: bool, undo: array<string, string>|null, at?: string, usedService?: string, used?: string}|null $done What Use or its Undo did, where the person pressed it, `way` or `menu`, and the order Use chose, or null.
  * @var EpisodeOrderWay $way One way out, as the loops below draw each.
@@ -55,7 +60,9 @@ $ways = $row->ways();
 $useVals = Json::encodeValue(['from' => 'review', 'at' => 'way', 'service' => $best->service ?? '', 'order' => $best->value ?? '']) ?? '{}';
 $seasonTable = $row->seasonTable();
 $serverNote = $row->serverNote();
-$switchReason = $row->switchReason(isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dateFormatter : new DateFormatter());
+$cardDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dateFormatter : new DateFormatter();
+$switchReason = $row->switchReason($cardDates);
+$nextEpisode = $row->nextEpisodeWarning($cardDates);
 // A button that changes the series: htmx disables it and marks the card busy until the answer arrives.
 $busy = ' hx-disabled-elt="this" hx-indicator="closest [data-match-target]"';
 $spinner = Icon::BusySpinner->html('fa-spin pm-busy');
@@ -99,6 +106,10 @@ $keptWay = !$placed && $doneAt !== 'menu' && $undoVals !== '' && $ways === [] &&
                 <button type="button" class="btn btn--sm" data-row-action="compare" hx-get="/partials/title/<?= (int) $row->titleId ?>/episode-compare?service=<?= ViewEscape::escape(rawurlencode($best->service ?? '')) ?>&amp;order=<?= ViewEscape::escape(rawurlencode($best->value ?? '')) ?>"
                         hx-target="#task-log-modal-anchor" hx-swap="innerHTML"><?= Icon::CompareVersions->html() ?> Compare Episodes</button>
             <?php endif; ?>
+            <?php if ($row->canFetchOrders): ?>
+                <button type="button" class="btn btn--sm btn--holds-press" data-row-action="fetch-orders" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-orders/fetch"
+                        hx-target="closest [data-match-target]" hx-swap="outerHTML"<?= $busy ?> data-tooltip="Asks TMDB for every other episode order of this series and counts your files in each"><?= $spinner ?> Fetch Other TMDB Orders</button>
+            <?php endif; ?>
             <?php if ($ways === [] && $row->serverOrder !== '' && $group !== EpisodeOrderGroup::Fits): ?>
                 <button type="button" class="btn btn--sm" data-row-action="set-in-plex" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="<?= (int) $row->titleId ?>" data-set-order-wish="<?= $group === EpisodeOrderGroup::Ended ? 'pin' : '' ?>">Set in Plex…</button>
             <?php endif; ?>
@@ -132,6 +143,13 @@ $keptWay = !$placed && $doneAt !== 'menu' && $undoVals !== '' && $ways === [] &&
     <?php endif; ?>
     <?php if ($row->note() !== ''): ?>
         <?= InlineStatus::html($row->note(), StatusTone::Neutral, small: true) ?>
+    <?php endif; ?>
+    <?php if ($nextEpisode !== ''): ?>
+        <div class="pm-next-episode">
+            <?= InlineStatus::html($nextEpisode, StatusTone::Warning, small: true) ?>
+            <button type="button" class="btn btn--sm btn--holds-press" data-row-action="hide-next-episode" hx-post="/ui/title/<?= (int) $row->titleId ?>/next-episode/hide"
+                    hx-target="closest [data-match-target]" hx-swap="outerHTML"<?= $busy ?>><?= $spinner ?> Hide for This Series</button>
+        </div>
     <?php endif; ?>
     <?php foreach ($ways === [] ? [] : [['Ways Out, in the Order to Try Them', array_slice($ways, 0, 1)], ['If That Is Not Enough', array_slice($ways, 1)]] as [$waysHead, $waysPart]): ?>
         <?php if ($waysPart !== []): ?>

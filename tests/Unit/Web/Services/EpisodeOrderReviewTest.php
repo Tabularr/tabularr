@@ -922,17 +922,17 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
         self::assertTrue($this->review()->fetchOrders(1)->isSuccess());
         self::assertSame(['aired:'], array_map(static fn(EpisodeOrderLine $line): string => $line->value, $this->review()->linesFor(1)->getValue()));
-        self::assertSame(['TMDB Seasons could not be fetched: The fake provider answered BadAnswer. A scan asks again after a wait.'], $this->review()->failures(1));
-        self::assertTrue($this->review()->canFetch(1), 'A person can ask again.');
+        self::assertSame(['TMDB Seasons could not be fetched: The fake provider answered BadAnswer. A scan asks again after a wait.'], $this->card(1)->orderFailures);
+        self::assertTrue($this->card(1)->canFetchOrders, 'A person can ask again.');
         self::assertStringContainsString('TMDB Seasons could not be fetched', $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0]->note());
 
         $this->exec("UPDATE metadataprovider_episode_orders SET failures = 4, next_try_at = '2199-01-01 00:00:00' WHERE failure IS NOT NULL");
-        self::assertSame(['TMDB Seasons could not be fetched: The fake provider answered BadAnswer. It failed 4 times, so a scan no longer asks for it. Scan & Update and Fetch Other TMDB Orders do.'], $this->review()->failures(1));
+        self::assertSame(['TMDB Seasons could not be fetched: The fake provider answered BadAnswer. It failed 4 times, so a scan no longer asks for it. Scan & Update and Fetch Other TMDB Orders do.'], $this->card(1)->orderFailures);
         unset($this->episodes->failures['10|alternate|g1']);
         $this->episodes->episodes['10|alternate|g1'] = [FakeMetadataProviderEpisodes::episode(1, 1, 'The Amber Gate')];
         self::assertTrue($this->review()->fetchOrders(1)->isSuccess());
-        self::assertSame([], $this->review()->failures(1));
-        self::assertFalse($this->review()->canFetch(1));
+        self::assertSame([], $this->card(1)->orderFailures);
+        self::assertFalse($this->card(1)->canFetchOrders);
 
         $this->episodes->failures['10|aired|'] = MetadataProviderFailure::KeyRefused;
         self::assertTrue($this->review()->fetchOrders(1)->isFailure(), 'A refused key ends the fetch.');
@@ -1217,7 +1217,26 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             new \App\MetadataProvider\EpisodeRename\EpisodeRenameRepository($this->main, $this->factory, $this->logger),
             new \App\MediaServer\Plexmatch\PlexmatchReaders([]),
             new \App\MetadataProvider\Repositories\MetadataProviderTitleChoiceRepository($this->main, $this->logger, $this->factory),
+            self::noNextEpisode(),
         );
+    }
+
+    /** The series as its card shows it now. */
+    private function card(int $titleId): EpisodeOrderReviewRow
+    {
+        $row = $this->review()->rowFor($titleId)->getValue();
+        self::assertInstanceOf(EpisodeOrderReviewRow::class, $row);
+
+        return $row;
+    }
+
+    /** A warning of the next episode that warns of nothing, for the tests that read none. */
+    private static function noNextEpisode(): \App\Web\Services\NextEpisodeWarning
+    {
+        $next = self::createStub(\App\Web\Services\NextEpisodeWarning::class);
+        $next->method('episodesOf')->willReturn(Result::successWithArray([]));
+
+        return $next;
     }
 
     public function testChangedInPlexListsWhatTheAppSetAndLeavesWhatPlexWasGivenSince(): void

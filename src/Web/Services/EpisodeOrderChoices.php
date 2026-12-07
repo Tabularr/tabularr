@@ -21,9 +21,9 @@ use App\MetadataProvider\Repositories\MetadataProviderTitleChoiceRepository;
 use App\Web\Presenters\EpisodeOrderPanel;
 
 /**
- * The detail panel's episode order choice for a series: one {@see EpisodeOrderPanel} per usable
- * metadata provider that serves episodes, and the save that records a person's choice and
- * fetches the series again in it.
+ * A person's episode order choice for a series on one metadata provider that serves episodes, from
+ * Set in Tabularr on Metadata Matches and in Compare Episodes: the save that records the choice as
+ * an {@see EpisodeOrderPanel} and fetches the series again in it, and its Undo.
  *
  * The fetch runs as a Get Latest from that provider scoped to the title's folder, so it inherits
  * the scan's merge rules and its queue, and the panel never waits on the provider. The title is owed
@@ -48,27 +48,6 @@ class EpisodeOrderChoices
         private readonly OwedProviderFetches $owed,
         private readonly ResultHandler $resultHandler,
     ) {}
-
-    /**
-     * The panels of a title, none when it is no series or no provider serves its episodes.
-     *
-     * @return Result<list<EpisodeOrderPanel>>
-     */
-    public function panels(int $titleId): Result
-    {
-        $panels = [];
-        foreach ($this->services() as $service) {
-            $panel = $this->panel($titleId, $service);
-            if ($panel->isFailure()) {
-                return $panel;
-            }
-            if ($panel->getValue() instanceof EpisodeOrderPanel) {
-                $panels[] = $panel->getValue();
-            }
-        }
-
-        return Result::successWithArray($panels, 'Episode order panels read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-    }
 
     /**
      * The order a person chose for a series on a provider, as {@see choose()} takes it, or

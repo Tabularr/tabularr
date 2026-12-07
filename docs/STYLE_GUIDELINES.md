@@ -3526,10 +3526,10 @@ title readable.
 - A pane whose body is costly to build holds a `data-pane-src` element, which the sheet fetches
   on the pane's first open: Cast, Tags, Order, and the comparison panes. Cast lists the whole
   cast and scrolls.
-- Order is a series' tab alone: `media-detail__order`, how its files fit each episode order in
-  `eo-block`s, and beside them `media-detail__order-choices`, a form per metadata provider for
-  the order it follows. Below 1200px the forms move under the orders, and `media-detail__order-now`
-  over the orders says which are chosen and leads to the forms.
+- Order is a series' tab alone: `media-detail__order`, which shows and changes nothing. Its
+  `eo-block`s hold what the app's `.plexmatch` tells Plex and where the series stands in its
+  episode orders, the season table of its card on Episode Matching drawn by the same partial
+  with `$seasonInfo`, with no menu or button but the one that opens Metadata Matches.
 - Overview, `media-detail__pane--pages`, is two `media-detail__page`s the pane snaps between:
   the episode or volume, the overview, and the ratings, then the title's details. Each is as tall
   as the pane, and the first leaves room at its foot for the details' heading,

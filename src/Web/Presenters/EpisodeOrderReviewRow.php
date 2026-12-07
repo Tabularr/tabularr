@@ -7,6 +7,7 @@ namespace App\Web\Presenters;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
 use App\MetadataProvider\Models\ExternalIdScheme;
+use App\MetadataProvider\NextEpisode\NextEpisode;
 
 /** One series on Metadata Matches' Episode Matching area. */
 final readonly class EpisodeOrderReviewRow
@@ -37,6 +38,10 @@ final readonly class EpisodeOrderReviewRow
      * @param string $orderSource Where the TMDB order Tabularr numbers the series by came from, in
      *                            the words the Used in Tabularr tag puts in parentheses after it,
      *                            such as "from Sonarr" or "your choice", or '' when not known.
+     * @param bool $canFetchOrders Whether TMDB holds the series' episodes and its other orders were
+     *                             never fetched or one failed, which Fetch Other TMDB Orders asks for.
+     * @param NextEpisode|null $nextEpisode The next episode a media server will not match by its number, or null.
+     * @param list<string> $nextEpisodeServers The names of the media server types that show the series, which the warning names.
      */
     public function __construct(
         public int $titleId,
@@ -65,7 +70,19 @@ final readonly class EpisodeOrderReviewRow
         public string $tvdbUrl = '',
         public string $tvdbId = '',
         public string $orderSource = '',
+        public bool $canFetchOrders = false,
+        public ?NextEpisode $nextEpisode = null,
+        public array $nextEpisodeServers = [],
     ) {}
+
+    /**
+     * The sentence that warns of the next episode, where a media server will not match it by the
+     * number it airs as, or ''.
+     */
+    public function nextEpisodeWarning(DateFormatter $dates): string
+    {
+        return $this->nextEpisode === null ? '' : NextEpisodeText::sentence($this->nextEpisode, $dates, $this->nextEpisodeServers);
+    }
 
     /** The line that says why TheTVDB's episodes wait for a person, or ''. */
     public function orderDoubt(): string
@@ -100,6 +117,58 @@ final readonly class EpisodeOrderReviewRow
             EpisodeOrderWays::fits($best) => 'Every file at the same episode number in ' . $best->name() . ' once ' . ($best->score->toReview() === 1 ? 'one file is checked' : CountFormatter::format($best->score->toReview()) . ' files are checked'),
             default => 'Every TMDB order numbers some files differently',
         };
+    }
+
+    /**
+     * The line over the Order tab's season table, which says where the series stands: the line
+     * over its card, or that a person hid it from its group.
+     */
+    public function standing(): string
+    {
+        return $this->group === EpisodeOrderGroup::Hidden ? 'Hidden from its group on Episode Matching' : $this->label();
+    }
+
+    /**
+     * The page of Metadata Matches the Order tab's one button opens, with the series found by its
+     * TMDB ID, else its TheTVDB ID: Ready to Switch or Needs You while the series waits there, else
+     * the view of Media Server Episodes that lists its files while a media server shows one of them
+     * as the wrong episode, which is Waiting for Episode Matching while the series waits in another
+     * group of Episode Matching and Wrong Episodes otherwise. A series with neither ID is named by
+     * its title id, which the views of Media Server Episodes read. Null where the series needs
+     * nothing there.
+     *
+     * @param bool $showsWrong Whether a media server shows one of the series' files as the wrong episode.
+     * @return array{label: string, url: string, tooltip: string}|null
+     */
+    public function matchesPlace(bool $showsWrong): ?array
+    {
+        $search = match (true) {
+            $this->tmdbId !== '' => 'tmdb-' . $this->tmdbId,
+            $this->tvdbId !== '' => 'tvdb-' . $this->tvdbId,
+            default => '',
+        };
+        $found = $this->tmdbId !== '' ? 'its TMDB ID' : 'its TVDB ID';
+        if ($this->group->offersWays() && $search !== '') {
+            $name = $this->group->label();
+
+            return [
+                'label'   => 'Show in ' . $name,
+                'url'     => (new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: $this->group->value, search: $search))->url(),
+                'tooltip' => 'Opens ' . $name . ' under Episode Matching on the Metadata Matches page, with this series found by ' . $found . ', where you choose its episode order',
+            ];
+        }
+        if (!$showsWrong) {
+            return null;
+        }
+        $waiting = in_array($this->group, EpisodeOrderGroup::waiting(), true);
+        $view = $waiting ? ReviewMatchesQuery::WRONG_WAITING : ReviewMatchesQuery::WRONG;
+        $name = $waiting ? 'Waiting for Episode Matching' : 'Wrong Episodes';
+
+        return [
+            'label'   => 'Show in ' . $name,
+            'url'     => ($search === '' ? new ReviewMatchesQuery($view, titleId: $this->titleId) : new ReviewMatchesQuery($view, search: $search))->url(),
+            'tooltip' => 'Opens ' . $name . ' on the Metadata Matches page, with the files of this series a media server shows as the wrong episode' . ($search === '' ? '' : ', found by ' . $found),
+        ];
     }
 
     /**
