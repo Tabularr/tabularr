@@ -48,7 +48,7 @@ The task measures each path as the Windows computer sees it, and cuts words from
    A quality written without brackets, such as `WEBDL-1080p Proper` at the end of a Sonarr name, stays too, and so does what a scene name puts after its title, as [A scene name is cut between the dots of its title](#a-scene-name-is-cut-between-the-dots-of-its-title) shows.
 4. It takes words off the end of the title, one at a time, until the path fits with room for the longest sidecar suffix, and puts `...` after the last word it keeps. A word ends at a space, at the wide space of Japanese text, at a dot, or at an underscore, so a dash on its own is not a word. The title keeps at least [Fewest Characters Kept in the Title](#fewest-characters-kept-in-the-title).
 5. A title with none of these between its words, as a Japanese or Thai title often has, is taken one character at a time instead, where a character is what you see as one, so a Thai vowel mark stays on its letter, and the task monitor says how many characters the title kept.
-6. When the episode title is down to its fewest characters and the path still does not fit, and *Shorten the Show's Title* is on, it takes words off the end of the show's title in the name the same way, down to *Fewest Characters Kept in the Show's Title*. With the option off, the show's title is never cut.
+6. When the episode title is down to its fewest characters and the path still does not fit, and *Shorten the Show's Title* is on, it takes words off the end of the show's title in the name the same way, down to *Fewest Characters Kept in the Show's Title*. With the option off, the show's title is never cut. The show's title is one decision for every episode of a season folder in the run, so the episode numbers line up down the folder, as [The show's title is cut the same in every episode of a folder](#the-shows-title-is-cut-the-same-in-every-episode-of-a-folder) describes.
 7. When the name is cut as far as it goes and the path still does not fit, and *Shorten the Title Folder* is on, it cuts the title part of the title folder's name, such as `The Marvelous Mrs. Maisel` in `The Marvelous Mrs. Maisel (2017) {tvdb-349109}`, after a whole word with `...`, down to *Fewest Characters Kept in the Folder's Title*. The folder is cut once for the title, by the most that any of its files needs, and [Shorten the Title Folder](#shorten-the-title-folder) says what stays and how Sonarr or Radarr moves it.
 8. A path that still cannot fit fails. Its row in the task monitor shows:
    - the whole name
@@ -90,7 +90,7 @@ This works as *Fewest Characters Kept in the Title* does, for the show's title i
 
 ### Shorten the Show's Title
 
-The show's title in an episode's name is the same in every episode, so cutting it loses less than cutting the episode title, but the name then no longer matches what Sonarr would write. Leave it off when you can rename the show's folder instead, and turn it on when the folder must keep its name.
+The show's title in an episode's name is the same in every episode, so cutting it loses less than cutting the episode title, but the name then no longer matches what Sonarr would write. Leave it off when you can rename the show's folder instead, and turn it on when the folder must keep its name. The show's title is cut the same in every episode of a season folder in the run, and an episode whose show's title would then differ from the others fails instead, as [The show's title is cut the same in every episode of a folder](#the-shows-title-is-cut-the-same-in-every-episode-of-a-folder) describes.
 
 ### Shorten the Title Folder
 
@@ -129,6 +129,16 @@ A path that already fits is listed as unchanged, not skipped, because the task m
 ### A long show folder leaves no room
 
 In a show whose own title is long, the folder and the file name both carry that title, so the name can be past the limit before its episode title is counted. Every episode then fails with the same recommendation. Turn on *Shorten the Title Folder*, or rename the show's folder in Sonarr, which moves its files, to a shorter name such as `The Laid-Off Mage (2026)`, and run the task again, or turn on *Shorten the Show's Title*.
+
+### The show's title is cut the same in every episode of a folder
+
+The episodes of a season folder sort by name, in a file browser and in the *Folder View* of the *Media* table, so a show's title that is cut in one episode and whole in the next moves the episode number to another place in each name, and an episode whose show's title is shorter sorts before or after the others rather than in its place. With *Shorten the Show's Title* on, the task therefore decides the show's title once for each season folder in the run, before it renames any file:
+
+- When every episode of the folder in the run needs its show's title cut, each gets the same cut, as short as the episode that needs the most, and each episode title is then cut only as far as its own path still needs.
+- When only some episodes need it, those fail and keep their names, because their show's title would no longer match the other episodes. The result says which cut the file would need and how to make room for the whole show's title: turn on *Shorten the Title Folder*, or give the series a shorter folder name in Sonarr. An episode that fits is never renamed only to match the others.
+- An episode whose show's title an earlier run cut counts as an episode that needs the cut. When every episode needs it, one an earlier run cut less than the others is cut further to match. When the other episodes end up with a longer show's title than its own, it fails, because this task only shortens names and cannot give it the longer show's title back. The run's closing note names each such file. Rename it in Sonarr, which gives it its whole name, and run the task again, after making room first when the result says the longer show's title does not fit.
+
+In a season of `Alya Sometimes Hides Her Feelings in Russian (2024)`, the second episode's title `So Much for Childhood...` cannot be cut, because a cut after a whole word would keep only the 11 characters of `So Much for`, fewer than the 12 of *Fewest Characters Kept in the Title*. Only that episode would need its show's title cut, so it fails, and the other episodes lose words of their episode titles only. Only the files the run holds are compared, so an episode outside the run neither changes nor decides the show's title.
 
 ### A scene name is cut between the dots of its title
 

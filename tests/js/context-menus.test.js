@@ -625,9 +625,9 @@ function assertTrashLast(action) {
     expect(items.at(-1)?.getAttribute('data-action')).toBe(action);
     const trash = document.querySelector(`[data-action="${action}"]`);
     expect(trash?.previousElementSibling?.classList.contains('menu-sep')).toBe(true);
-    // A move to the trash comes back, so the row is orange and never red.
-    expect(trash?.classList.contains('menu-item--warning')).toBe(true);
-    expect(trash?.classList.contains('menu-item--danger')).toBe(false);
+    // Red marks every destructive action, so a move to the trash is red though it comes back.
+    expect(trash?.classList.contains('menu-item--danger')).toBe(true);
+    expect(trash?.classList.contains('menu-item--warning')).toBe(false);
 }
 
 /** A stand-in for `window.__TAURI__` so `isDesktopShell()` is true. */

@@ -168,22 +168,22 @@ describe('the Staged files page', () => {
         expect(document.querySelector('[data-staged-bulk] [data-bulk-count]').textContent).toBe('1 selected');
     });
 
-    it('warns rather than destroys when every selected output goes to the trash', async () => {
+    it('is red when every selected output goes to the trash, because red marks every destructive action', async () => {
         buildPage([row(1, 1024 ** 3, 1024 ** 3), row(2, 1024 ** 3, 1024 ** 3)]);
         installStagedFiles();
         selectAll();
 
         const button = document.querySelector('[data-action="staged.reject-selected"]');
-        expect([...button.classList]).toEqual(['btn', 'bulk-bar-warning']);
+        expect([...button.classList]).toEqual(['btn', 'bulk-bar-danger']);
 
         button.click();
         await vi.waitFor(() => expect(confirmAsk).toHaveBeenCalledTimes(1));
-        expect(confirmAsk.mock.calls[0][0]).toMatchObject({variant: 'warning', okVariant: 'warning'});
+        expect(confirmAsk.mock.calls[0][0]).toMatchObject({variant: 'danger', okVariant: 'danger'});
     });
 
     it.each([
-        ['an orange Reject asks for the trash only', true, '1'],
-        ['a red Reject lets the outputs be deleted', false, '0'],
+        ['a Reject to the trash asks for the trash only', true, '1'],
+        ['a Reject that deletes lets the outputs be deleted', false, '0'],
     ])('%s', async (_name, trashed, expected) => {
         buildPage([row(1, 1024 ** 3, 1024 ** 3, false, trashed)]);
         installStagedFiles();

@@ -356,12 +356,12 @@ $checkedFor = static fn(string $name, bool $default): bool => $firstRender ? $de
                     $off = $mode === $activeMode ? '' : ' hidden disabled';
                     ?>
                     <?php if ($hidden === 0): ?>
-                        <button type="submit" class="btn btn--primary-warning" name="scope" value="all" data-trash-mode-for="<?= ViewEscape::escape($mode) ?>"<?= $off ?>>Move to Trash</button>
+                        <button type="submit" class="btn btn--danger" name="scope" value="all" data-trash-mode-for="<?= ViewEscape::escape($mode) ?>"<?= $off ?>>Move to Trash</button>
                     <?php else: ?>
                         <?php if ($shown > 0): ?>
                             <button type="submit" class="btn btn--secondary" name="scope" value="shown" data-trash-mode-for="<?= ViewEscape::escape($mode) ?>"<?= $off ?>>Trash Selected</button>
                         <?php endif; ?>
-                        <button type="submit" class="btn btn--primary-warning" name="scope" value="all" data-trash-mode-for="<?= ViewEscape::escape($mode) ?>"<?= $off ?>>Trash All</button>
+                        <button type="submit" class="btn btn--danger" name="scope" value="all" data-trash-mode-for="<?= ViewEscape::escape($mode) ?>"<?= $off ?>>Trash All</button>
                     <?php endif; ?>
                 <?php endforeach; ?>
                 <?php if ($titleCount > 0): ?>
@@ -370,7 +370,7 @@ $checkedFor = static fn(string $name, bool $default): bool => $firstRender ? $de
                 $removalButtonLabel = 'Delete and ' . $removalLabel;
                 ?>
                 <button type="submit"
-                        class="btn <?= $removing ? 'btn--danger' : 'btn--primary-warning' ?>"
+                        class="btn btn--danger"
                         name="scope"
                         value="all"
                         data-trash-mode-for="titles"

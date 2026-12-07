@@ -34,7 +34,7 @@ $emptyTrashHtml = '<button data-setting-key="trash.find_unrecorded" data-setting
     . ' data-all-recorded="' . ViewEscape::escape(FindUnrecordedTrashSystemTask::ALL_RECORDED) . '"'
     . ' data-tooltip="Lists the files in the trash that no record names">Find Unrecorded Files</button>'
     . '<span id="trash-empty-total" class="trash-empty-total" aria-live="polite">Counting…</span>'
-    . '<button type="button" id="trash-empty" class="btn btn--sm btn--primary-warning"'
+    . '<button type="button" id="trash-empty" class="btn btn--sm btn--danger"'
     . ' data-setting-key="trash.empty" data-setting-section="trashed-files" disabled data-tooltip="Counting matching files">Empty Trash</button>';
 ?>
 <section class="settings-section" id="trashed-files">

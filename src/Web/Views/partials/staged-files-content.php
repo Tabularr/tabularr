@@ -74,7 +74,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
 <header class="sf-head" data-page-head>
     <div>
         <h1 class="sf-title">Staged Files</h1>
-        <p class="sf-sub"><?= OptionName::html('Accept') ?> installs an output over its original. <?= OptionName::html('Reject') ?> keeps the original and moves the output to the trash, but a red <?= OptionName::html('Reject') ?> deletes the output, because no trash folder is set or the trash folder cannot be used.</p>
+        <p class="sf-sub"><?= OptionName::html('Accept') ?> installs an output over its original. <?= OptionName::html('Reject') ?> keeps the original and moves the output to the trash, or deletes the output when no trash folder is set or the trash folder cannot be used, and its question says which before anything happens.</p>
     </div>
     <?php if ($totals['count'] > 0): ?>
         <dl class="sf-totals">
@@ -210,7 +210,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                         <i class="<?= Icon::StagedChanges->classes() ?>" aria-hidden="true"></i><span class="sf-btn-label">Changes</span><i class="fa-solid fa-chevron-down sf-chevron" aria-hidden="true"></i>
                     </button>
                     <?php // The commit is last, as in a dialog's action row, so Reject comes before Accept.?>
-                    <button type="button" class="btn btn--sm btn--icon <?= $row['trashed'] ? 'btn--warning' : 'btn--danger' ?> sf-reject" data-action="staged.reject" data-row-action="reject" data-tooltip="Keep the original and remove the output" aria-label="Reject <?= ViewEscape::escape($row['fileName']) ?>"<?= $accepting ?>>
+                    <button type="button" class="btn btn--sm btn--icon btn--danger sf-reject" data-action="staged.reject" data-row-action="reject" data-tooltip="Keep the original and remove the output" aria-label="Reject <?= ViewEscape::escape($row['fileName']) ?>"<?= $accepting ?>>
                         <i class="<?= Icon::StagedReject->classes() ?>" aria-hidden="true"></i>
                     </button>
                     <button type="button" class="btn btn--sm btn--primary sf-accept" data-action="staged.accept" data-row-action="accept" aria-label="Accept"

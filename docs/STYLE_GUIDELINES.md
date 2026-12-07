@@ -702,9 +702,8 @@ role offers gets a component token in `tokens.css`, never a mix in its own style
   a word, a badge, or a tint that carries the same meaning.
 - `--bulk-bar-danger-text` and `--bulk-bar-danger-border` draw the danger button on the
   bulk-action bar. The bar inverts the page, with a `--text-emphasis` fill and `--bg-elevated`
-  ink, so they mix the danger tone into that ink in oklab. `--bulk-bar-warning-text` and
-  `--bulk-bar-warning-border` mix the warning tone alike, for a decision that can be taken back,
-  such as Staged Files' Reject when the outputs go to the trash. `--bulk-bar-text-muted` is the
+  ink, so they mix the danger tone into that ink in oklab, for every destructive decision,
+  such as Staged Files' Reject, whether its outputs go to the trash or are deleted. `--bulk-bar-text-muted` is the
   bar's supporting figure and `--bulk-bar-border` the edge of its outline buttons, each the
   ink faded toward the fill.
 - `--overlay-loading` dims a pane while its content reloads, such as the media table and
@@ -1212,8 +1211,7 @@ gradient on a button.
 | `.btn .btn--primary-warning` | A commit that warns, such as Dry Run & Monitor. A solid `--warning` fill that takes the primary button's place and never sits beside it.     |
 | `.btn .btn--primary-danger` | The commit of a danger confirm, a solid `--danger` fill. Only the confirm dialog draws it. |
 | `.btn .btn--ghost`        | Secondary / low-emphasis. Transparent idle, `--text`, border `--ctl-ghost-border`. Every dismiss, Back, and other action in a dialog's action row. |
-| `.btn .btn--danger`       | Destructive. Outline danger idle; **danger-tinted** hover (never accent/green). Every destructive button except a danger confirm's commit. |
-| `.btn .btn--warning`      | The danger outline in the warning tone, for an action that can be taken back, such as Staged Files' Reject when the outputs go to the trash. Without a trash the same button is `.btn--danger`. |
+| `.btn .btn--danger`       | Destructive. Outline danger idle; **danger-tinted** hover (never accent/green). Every destructive button except a danger confirm's commit, whether or not what it removes comes back, such as Move to Trash and Staged Files' Reject. |
 | `.btn .btn--secondary`    | A secondary action or an alternative commit beside the primary one, such as Run Task beside Scan Libraries or Save beside Save & Close. The theme sets its look through `--ctl-secondary-*`: white with a `--frame` edge in the Light theme and a raised neutral fill with a light edge in the Dark theme. A lone action on a page is the primary button, not this one. |
 | `.btn .btn--active`       | A toggle that is on: the `--bg-selected` wash of a selected row, deepening to `--bg-selected-hover` under the pointer, with the pressed accent edge and text. |
 | `.btn .btn--holds-press`  | A button that reads as pressed in while the request it sent runs, such as Search Match. While HTMX gives it `htmx-request` and disables it through `hx-disabled-elt`, it takes the `--bg-selected` wash, the pressed edge and text, an inset shadow, and a one pixel drop in place of the flat disabled wash, so it reads as already pressed rather than unavailable. |
@@ -1242,7 +1240,7 @@ Rules:
 - Modified: `.btn.is-modified` marks a button that holds an unsaved edit, such as an [Edit Tracks](../site/content/manual/edit-tasks/edit-tracks.md) row's title format, with the 1px `--modified` border `.control.is-modified` draws, without its tint.
 - The settings search highlights the button it lands on with `is-search-target`.
 - Focus: `.btn:focus-visible` applies the standard accent ring. A toned button,
-  `btn--primary-warning`, `btn--primary-danger`, `btn--danger`, or `btn--warning`, takes a 2px outline in its
+  `btn--primary-warning`, `btn--primary-danger`, or `btn--danger`, takes a 2px outline in its
   tone 2px clear of it, because a border in the tone is lost on the fill and is the hover of
   the danger outline.
 - Destructive buttons use danger role tokens for border/text/hover, never green/accent.
@@ -1613,11 +1611,12 @@ All modals share this anatomy. Reuse `.modal-backdrop`, `.modal-content`, `.moda
   `confirm-dialog--plain`, led by a 4px rule in the variant's color and a Warning, Danger, or
   Info label for those variants. `confirm-dialog--md` widens a long question to 520px, and
   `confirm-dialog--wide` a list of items past 60 characters, such as file names, to 640px.
-- A confirm's variant says what the action does. `danger`, red, is for an action that
-  destroys something stored that cannot come back: files deleted for good, records, presets,
-  rules, schedules, and settings a person made. `warning`, orange, is for every other action
-  with a cost a person should weigh, such as a change the next scan makes that removing the
-  rule undoes, a restart, or a setting that opens the app wider. Discarding unsaved edits in an
+- A confirm's variant says what the action does. `danger`, red, is for every destructive
+  action, whether or not it comes back: files deleted for good or moved to the trash, records,
+  presets, rules, schedules, settings a person made, and shutting Tabularr down. `warning`,
+  orange, is for every other action with a cost a person should weigh, such as a change the
+  next scan makes that removing the rule undoes, a restart, or a setting that opens the app
+  wider. Discarding unsaved edits in an
   open dialog is a warning. `primary` asks a plain question, and `info` reports.
   The commit of a warning or danger confirm is solid in the dialog's tone, `btn--primary-warning`
   or `btn--primary-danger`, and never the teal `btn--primary`, even when it is the safe choice.
@@ -1669,8 +1668,8 @@ Each button in a row has one role, and the role decides its class and its place.
 | Role | Class | Place | Examples |
 |---|---|---|---|
 | Commit | `btn--primary` | Last in the end group | Save, Move, Save & Close, Run & Monitor |
-| Commit that warns | `btn--primary-warning` | Last in the end group | Dry run & Monitor, Move to Trash, Trash All |
-| Destructive commit | `btn--danger`, or `btn--primary-danger` in a confirm | Last in the end group | Delete, Merge and delete, Delete and Remove from Sonarr |
+| Commit that warns | `btn--primary-warning` | Last in the end group | Dry run & Monitor |
+| Destructive commit | `btn--danger`, or `btn--primary-danger` in a confirm | Last in the end group | Delete, Move to Trash, Trash All, Merge and delete, Delete and Remove from Sonarr |
 | Alternative commit | `btn--secondary` | Before the commit | Save and Apply beside Save & Close, Run beside Run & Monitor |
 | Other action | `btn--ghost` | Before the alternative commits | Copy to Clipboard, Test Connection, Preview |
 | Dismiss | `btn--ghost` | First in the end group | Cancel, Close |
@@ -1687,9 +1686,10 @@ The looks:
 - A destructive commit takes the solid button's place with the `btn--danger` outline, and in a
   confirm it is the solid `btn--primary-danger`. A row may hold two destructive commits, and
   only a confirm's last one is solid.
-- A move to the trash comes back, so it warns rather than destroys. Move to Trash and Trash All
-  are `btn--primary-warning`, and Trash Selected before Trash All is the `btn--secondary`
-  alternative commit.
+- Red marks every destructive action, whether or not it comes back, so a move to the trash is
+  red too. Move to Trash and Trash All are `btn--danger`, and Trash Selected before Trash All is
+  the `btn--secondary` alternative commit. Orange stays for a commit that destroys nothing but
+  has a cost to weigh, such as a dry run.
 - A bare `.btn` with no variant does not appear in an action row. It stays for controls
   inside a dialog's body.
 - Two buttons that replace each other, such as a wizard's Next and Done, count as one.
@@ -1950,10 +1950,9 @@ is not a menu.
   and `is-highlighted` take `--bg-hover`, and `is-selected` takes `--bg-selected` and colors
   it accent. A disabled row, `:disabled`, `is-disabled`, or
   `aria-disabled="true"`, takes the control's disabled opacity and no tint.
-  `menu-item--danger` is red and tints red, for an action that does not come back, such as
-  Delete Preset. `menu-item--warning` is amber and tints amber, for one that does, such as
-  Move to Trash, Delete Title…, and Shut Down, as the Dialog actions table colors their
-  commits. A row never turns its text accent on hover.
+  `menu-item--danger` is red and tints red, for every destructive action, whether or not it
+  comes back, such as Delete Preset, Move to Trash, Delete Title…, and Shut Down, as the Dialog
+  actions table colors their commits. A row never turns its text accent on hover.
 - A row leads with an icon, which a bare `<i>` or a `.menu-item-icon` gets a column for, or
   with `.menu-item-check`, the check mark of a checked or selected row. `.menu-item-label` takes the
   rest and ends in an ellipsis, `.menu-item-meta` puts a count or a token at the end edge,
@@ -2586,6 +2585,14 @@ line with an empty message, in the element its row needs, as
   `StatusInfo`. An info line reports news, a person's own choice, or a limit, such as New
   Subtitles' line that says List New Subtitles is off. A neutral
   line draws no icon unless the caller passes one, such as the spinner while an action runs.
+- A line on a ground that is not the page's takes that ground's colors through
+  `--inline-status-text` and the `--inline-status-<tone>-text` and `--inline-status-<tone>-icon`
+  properties, and its spinner takes the text's color. The media panel's band, `.media-detail__band`,
+  sets them for the Media Table's actions line on the selection band, which is dark artwork in
+  every theme: the neutral and busy line take `--header-text`, and each tone takes its
+  `--header-<tone>-text`, the tone's hue light enough to read at 4.5 to 1 on the band's slate over
+  a white picture too, where the light theme's own tone text is too dark to read.
+  `tests/js/header-status-contrast.test.js` measures every tone there in every theme.
 - `inline-status--sm` is the caption size, for the tag sync footer, the memory panel, and a
   field's own error. `inline-status--fade` fades a confirmation after 3.5 s, as the settings
   pages' Saved line does.

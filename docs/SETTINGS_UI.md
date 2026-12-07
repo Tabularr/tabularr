@@ -640,7 +640,7 @@ Every dialog reuses `.modal-backdrop`, `.modal-content`, `.modal-header`, `.moda
 `--modal-sm` 480px, `--modal-md` 640px, `--modal-lg` 900px, and `--modal-standard` 1200px.
 
 A confirm is 420px, its message at `--text-sm`, its Cancel a `.btn--ghost`, and its
-OK a `.btn--primary-danger` when it destroys something that cannot come back or a
+OK a `.btn--primary-danger` when it destroys something, whether or not it comes back, or a
 `.btn--primary-warning` when it warns. Its text is one left-aligned column, as STYLE_GUIDELINES
 "Modals" sets out. `app/confirm` builds every confirmation, so no page draws one of its own, except a dialog that asks
 before a switch turns on and holds more than a confirm can, which is a template the section's view

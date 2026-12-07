@@ -679,11 +679,11 @@ $__pageLayout = match (true) {
                     <?php
                     // Both variants post to /shutdown rather than /quit. The quit
                     // endpoint's running-task guard exists for the window-close reflex in
-                    // TabularrShell.exe, and this is a warning menu item behind a confirm
+                    // TabularrShell.exe, and this is a danger menu item behind a confirm
                     // dialog, pressed by someone who came looking for it, so a second
                     // refusal in front of a deliberate press would be noise.
                     ?>
-                    <button type="button" class="menu-item menu-item--warning system-menu-item" role="menuitem"
+                    <button type="button" class="menu-item menu-item--danger system-menu-item" role="menuitem"
                             data-power-action="shutdown"
                             hx-post="/ui/system/power/shutdown"
                             hx-swap="none"
@@ -693,11 +693,10 @@ $__pageLayout = match (true) {
                                     : 'Tabularr stops until it is started again on the computer it runs on.' ?>"
                             data-confirm-title="<?= $__desktopShape ? 'Quit' : 'Shut Down' ?>"
                             <?php
-                            // Warning, not danger, in the row and in the dialog. Stopping
-                            // Tabularr is undone by starting it again, and red is kept for
-                            // what destroys something.
+                            // Danger in the row and in the dialog, because red marks every
+                            // destructive action, though starting Tabularr again undoes this one.
                             ?>
-                            data-confirm-variant="warning"
+                            data-confirm-variant="danger"
                             data-confirm-ok="<?= $__desktopShape ? 'Quit' : 'Shut Down' ?>"
                             data-confirm-detail="<?= $__desktopShape
                                     ? ViewEscape::escape(QuitDetail::text(HostPlatform::current()))

@@ -170,10 +170,11 @@ $uploadPlan = $step['action'] === 'upload' ? ViewEscape::jsonAttribute($step['up
         // The panel's own options are the action's, and these are the run's.
         $afterOptionsLabel = 'Run Options';
         include __DIR__ . '/ctx-dialog-after-options.php';
-        // Trash is orange, because what it removes stays in the trash. An external file
-        // moves there, and removing an embedded track rewrites the video and moves the
-        // original there. Either run refuses when the trash cannot take the file.
+        // Trash is red, because red marks every destructive action, though what it removes
+        // stays in the trash. An external file moves there, and removing an embedded track
+        // rewrites the video and moves the original there. Either run refuses when the trash
+        // cannot take the file.
         ?>
-        <button type="button" class="btn <?= $step['action'] === 'trash' ? 'btn--primary-warning' : 'btn--primary' ?>" data-action="subtitles.apply" data-apply-count="<?= (int) $step['applyCount'] ?>"<?= $step['applyCount'] === 0 ? ' disabled' : '' ?>><?= $step['action'] === 'trash' ? Icon::DeleteItem->html() : Icon::ActionApply->html() ?> <?= ViewEscape::escape($step['applyLabel']) ?></button>
+        <button type="button" class="btn <?= $step['action'] === 'trash' ? 'btn--danger' : 'btn--primary' ?>" data-action="subtitles.apply" data-apply-count="<?= (int) $step['applyCount'] ?>"<?= $step['applyCount'] === 0 ? ' disabled' : '' ?>><?= $step['action'] === 'trash' ? Icon::DeleteItem->html() : Icon::ActionApply->html() ?> <?= ViewEscape::escape($step['applyLabel']) ?></button>
     </div>
 </div>

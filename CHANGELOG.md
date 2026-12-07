@@ -283,6 +283,12 @@ All notable changes to this project are documented here. The format follows
   boxes' buttons read *Open Title: Potential Match* and the like. A series' card and its Order tab
   name its view by the same term, and a note beside it says what the term leaves out, such as that
   Plex does not offer the order that matches. The addresses of the views are unchanged.
+- **UI — Move to Trash, Delete Title, and Shut Down are red again.** Every menu row and button that
+  removes something is red, whether or not what it removes comes back: *Move to Trash* in the Media
+  table's menus, the subtitle manager, and the Delete dialog, *Trash All*, *Delete Title…*, *Shut
+  Down* and its question, *Empty Trash* and *Forget Files* on the Trash settings page, and *Reject*
+  on the Staged Files page. Orange stays for an action that removes nothing but has a cost to weigh,
+  such as a dry run or a restart.
 - **UI — Look for New Orders runs as a task, and the dialog shows each series it is at.** *Look for
   New Orders* in *Set Episode Order in Plex* starts the task of that name, which fetches each
   series' orders from TMDB again and asks Plex to refresh it, and the line under the list says
@@ -1389,6 +1395,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — The status beside Choose Task reads on the selection band in every theme.** The line on
+  the Media table's selection band that says how a task launch went, such as "Renaming 12 files...",
+  took the page's dark text and tone colors in the light theme, which could not be read on the
+  band's dark artwork. It now takes the band's light text, and a light shade of each tone, with its
+  spinner and icons, in every theme.
+- **Library — Shorten Long Paths for Windows cuts the show's title the same in every episode of a
+  season folder.** With *Shorten the Show's Title* on, the episodes of a season folder in the run all
+  get the same show's title when each of them needs it cut, as short as the one that needs the most,
+  so the episode numbers line up and the episodes sort in their order. When only some episodes need
+  it cut, those fail and keep their names, and the result says how to make room for the whole show's
+  title, rather than giving one episode a show's title the others do not have. An episode whose
+  show's title an earlier run cut shorter than the others end up with fails too, and the run's
+  closing note names it, while one an earlier run cut less than the others is cut further to match.
 - **Docs — The home page's three preset builder pictures line up at one size.** The picture of the
   Style Preset Builder shows the whole right side of the builder, with the preview of how each cell
   looks and the buttons at its foot, at the same size as the Column Preset Builder and Filter Preset

@@ -1343,7 +1343,7 @@ function showContextMenu(x, y, targetIds, label, cellInfo) {
     html += ctxItem(
         "trash",
         `<i class="${iconClasses("delete-item")}"></i> Move to Trash`,
-        ` menu-item--warning${d(true, noWrite)}`,
+        ` menu-item--danger${d(true, noWrite)}`,
         dt(true, noWrite),
     );
 
@@ -2610,7 +2610,7 @@ function showFolderContextMenu(x, y, folderPath, folderName, scanPaths) {
     html += ctxItem(
         "folder-trash",
         `<i class="${iconClasses("delete-item")}"></i> Move to Trash`,
-        ` menu-item--warning${fd(true, noWrite)}`,
+        ` menu-item--danger${fd(true, noWrite)}`,
         fdt(true, noWrite),
     );
 
@@ -2950,7 +2950,7 @@ function showMixedContextMenu(x, y, unified, fileItems, foldrItems) {
     html += ctxItem(
         "trash-mixed",
         `<i class="${iconClasses("delete-item")}"></i> Move to Trash`,
-        ` menu-item--warning${md(true, noWrite)}`,
+        ` menu-item--danger${md(true, noWrite)}`,
         mdt(true, noWrite),
     );
 

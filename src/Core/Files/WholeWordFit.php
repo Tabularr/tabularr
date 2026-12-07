@@ -32,6 +32,11 @@ final readonly class WholeWordFit
      * @param bool $fewestWouldNotBeShorter the title is longer than its floor, but a cut to the
      *        fewest would not make the name shorter, so it keeps every word
      * @param NameLengthUnit $unit the unit the folder the name is written to counts a name in
+     * @param string $currentShowTitle the show's title in the current name, or '' when it has none
+     * @param string $showTitle the show's title in the fitted name, or at its fewest when nothing
+     *        fits, or '' when the name has none
+     * @param bool $showTitleMatchesSeries the fitted name has the show's title every episode of
+     *        its folder gets, which the rules carried, in place of its own longer one
      */
     public function __construct(
         public string $currentName,
@@ -55,6 +60,9 @@ final readonly class WholeWordFit
         public bool $showInCharacters = false,
         public bool $fewestWouldNotBeShorter = false,
         public NameLengthUnit $unit = NameLengthUnit::Bytes,
+        public string $currentShowTitle = '',
+        public string $showTitle = '',
+        public bool $showTitleMatchesSeries = false,
     ) {}
 
     public function fits(): bool

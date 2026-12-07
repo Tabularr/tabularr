@@ -95,7 +95,7 @@ Otherwise the new file takes the original's place and the original goes to [the 
 
 ## Reject
 
-*Reject* asks once for all the files you chose. The new file moves to [the trash](trash.md), into the folder of the task that made it, and the original stays as it is. When the trash can't take the new file, because no trash folder is set, or the trash folder is missing, not answering, or can't be written to, the new file is deleted instead. The button and its question are orange when the new files go to the trash, which you can undo, and red when one of them would be deleted. A red question says why, and when you chose files of both kinds, it says how many are deleted and how many go to the trash. If the trash folder goes away after the page is drawn, an orange *Reject* keeps the new file, says why, and the page turns red.
+*Reject* asks once for all the files you chose. The new file moves to [the trash](trash.md), into the folder of the task that made it, and the original stays as it is. When the trash can't take the new file, because no trash folder is set, or the trash folder is missing, not answering, or can't be written to, the new file is deleted instead. The button and its question are red either way, because red marks every action that removes something, and the question says first whether the new files go to the trash or are deleted. When one would be deleted, the question says why, and when you chose files of both kinds, it says how many are deleted and how many go to the trash. If the trash folder goes away after the page is drawn, a *Reject* that would have moved the new file to the trash keeps it instead and says why.
 
 With *Skip on Later Runs* checked, the task passes over that file on every later run. To let it process the file again:
 

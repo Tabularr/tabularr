@@ -100,9 +100,9 @@ final class SubtitleManagerControllerTest extends TestCase
         self::assertStringContainsString('data-subtitle-action="embed"', $html);
         self::assertStringContainsString('data-subtitle-action="trash"', $html);
         self::assertStringContainsString('<span class="menu-item-label">Move to Trash</span>', $html);
-        // The trash gives the files back, so the More menu warns in orange rather than red.
-        self::assertMatchesRegularExpression('/class="menu-item menu-item--warning"[^>]*data-subtitle-action="trash"/', $html);
-        self::assertStringNotContainsString('menu-item--danger', $html);
+        // Red marks every destructive action, so the More menu's Move to Trash is red though the trash gives the files back.
+        self::assertMatchesRegularExpression('/class="menu-item menu-item--danger"[^>]*data-subtitle-action="trash"/', $html);
+        self::assertStringNotContainsString('menu-item--warning', $html);
         self::assertStringContainsString('id="subtitle-preview"', $html);
         self::assertStringNotContainsString('<script', $html);
     }
@@ -532,12 +532,12 @@ final class SubtitleManagerControllerTest extends TestCase
         self::assertStringNotContainsString('subtitles.video-size', $html);
     }
 
-    public function testTheTrashStepAppliesInOrangeBecauseTheTrashGivesTheFilesBack(): void
+    public function testTheTrashStepAppliesInRedBecauseRedMarksEveryDestructiveAction(): void
     {
         $html = $this->step('trash', ['sources' => [['key' => $this->externalKey()]]])->getBody();
 
-        self::assertMatchesRegularExpression('/<button type="button" class="btn btn--primary-warning" data-action="subtitles\.apply"/', $html);
-        self::assertStringNotContainsString('btn--danger', $html);
+        self::assertMatchesRegularExpression('/<button type="button" class="btn btn--danger" data-action="subtitles\.apply"/', $html);
+        self::assertStringNotContainsString('btn--primary-warning', $html);
     }
 
     public function testBasicSyncPreviewsEveryCueBeforeAndAfterAndNamesBothTasks(): void
