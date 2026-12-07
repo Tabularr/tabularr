@@ -33,6 +33,13 @@ final class RecentChangesOutcome
     public array $partial = [];
     /** @var array<string, string> the media servers that saved most of what they hold again and whose libraries were read once, by name, each with the sentence that says so */
     public array $librariesRead = [];
+    /**
+     * @var array<string, array{0: int, 1: int, 2: array<string, true>}> the media servers whose
+     *      later parts named titles in a library this run walked already, by name, each with the
+     *      titles that walk answered, the titles changed after the walk began, which the next run
+     *      reads, and the folders of those walked libraries
+     */
+    public array $answeredByWalks = [];
     /** Whether the run stopped before it finished, at its time limit or at a Stop. */
     public bool $stopped = false;
 
@@ -52,6 +59,22 @@ final class RecentChangesOutcome
     public function readLibraries(string $connection, string $sentence): void
     {
         $this->librariesRead[$connection] = $sentence;
+    }
+
+    /**
+     * Adds to a media server's count of the titles a walk earlier in the run answered, `$answered`,
+     * and of those changed after the walk began, `$left`, which the next run reads, in the walked
+     * libraries whose folders are `$folders`.
+     *
+     * @param list<string> $folders
+     */
+    public function answeredByWalk(string $connection, int $answered, int $left, array $folders): void
+    {
+        if ($answered === 0 && $left === 0) {
+            return;
+        }
+        [$before, $leftBefore, $foldersBefore] = $this->answeredByWalks[$connection] ?? [0, 0, []];
+        $this->answeredByWalks[$connection] = [$before + $answered, $leftBefore + $left, $foldersBefore + array_fill_keys($folders, true)];
     }
 
     /** Whether the run read, queued or owed anything. */
@@ -86,6 +109,28 @@ final class RecentChangesOutcome
                 CountFormatter::withNoun($this->serverWaitsRead, 'title', 'titles'),
                 $this->serverWaitsRead === 1 ? 'its' : 'their',
             );
+        }
+        foreach ($this->answeredByWalks as $connection => [$answered, $left, $folders]) {
+            $where = count($folders) === 1 ? 'a library' : 'libraries';
+            $parts[] = $left === 0
+                ? sprintf(
+                    '%s named %s in %s that Tabularr had already walked in this run, so that walk answered %s and Tabularr did not walk %s again.',
+                    $connection,
+                    CountFormatter::withNoun($answered, 'more title', 'more titles'),
+                    $where,
+                    $answered === 1 ? 'it' : 'them',
+                    count($folders) === 1 ? 'the library' : 'those libraries',
+                )
+                : sprintf(
+                    '%s named %s in %s that Tabularr had already walked in this run, so Tabularr did not walk %s again: the walk answered %s, and the next run reads the %s that %s changed after the walk began.',
+                    $connection,
+                    CountFormatter::withNoun($answered + $left, 'more title', 'more titles'),
+                    $where,
+                    count($folders) === 1 ? 'the library' : 'those libraries',
+                    CountFormatter::format($answered),
+                    CountFormatter::format($left),
+                    $connection,
+                );
         }
         array_push($parts, ...array_values($this->librariesRead), ...array_values($this->failed), ...array_values($this->partial));
         if ($this->paused !== []) {

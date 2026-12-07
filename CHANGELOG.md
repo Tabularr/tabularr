@@ -291,6 +291,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — Finish Media Server Reads reads a file again at most three times.** A file a media
+  server has not listed yet after a scan is now read again 1, 5, and 15 minutes after the scan,
+  where it was read up to six times over almost two hours, so the scans the folder monitor starts
+  as the episodes of a season arrive no longer bring a task every few minutes. Reads that fall due
+  within 2 minutes of each other run as one task, where the window was 30 seconds. After the third
+  read the file waits for the server's next scan of its library, and Get Recent Changes from
+  Managers and Servers reads it once the server lists it. A file that an earlier version left
+  waiting for a fourth or later read gets none and waits for the library scan instead.
 - **UI — New Subtitles tells a subtitle with no language apart from one with the wrong language.**
   A subtitle whose name gives no language, and whose text reads as French, now shows French, no tag
   beside the green check, where it showed Reads as French, the alert of a subtitle whose name gives
@@ -1472,6 +1480,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Get Recent Changes from Managers and Servers reads a library whole at most once a
+  run.** When Plex, Jellyfin, or Emby changed thousands of titles in one library, as Plex does
+  after a library is switched to another metadata agent, each part of 1,000 changed titles read
+  the whole library again, so one run read a library of 21,560 movies 8 or 9 times, used its
+  whole 10 minutes, and left the next run to start from the same place. The first read of the
+  library now answers every change the server made there before it began, the later parts read
+  only the titles they name in other libraries, and the next run asks only for what the server
+  changed after that read began.
 - **Docs — The website calls each view of Metadata Matches by the name the app gives it.** The
   manual still said Not Found where the app says Title: No Match, the home page named the Media
   Server Episodes step, which is Media Server Matching, Compare Providers named an Open Missing

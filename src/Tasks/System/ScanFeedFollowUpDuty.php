@@ -33,7 +33,7 @@ use Override;
  * next scheduled run. They are runs of the task itself, through its own code and cursor, so they
  * read the feeds and the titles the feeds name and no whole library. Only a file that waits on the
  * server's next library scan counts, because a file that waits on the clock is read again by its
- * own owed reads a minute, two minutes, and five minutes after the scan, see
+ * own owed reads a minute, five minutes, and fifteen minutes after the scan, see
  * {@see SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS}.
  *
  * The duty keeps nothing between ticks. It reads the scan that finished last and decides from the

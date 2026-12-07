@@ -22,11 +22,11 @@ A new or renamed file matches nothing on a server that has not rescanned yet, an
 
 <!-- task:summary aaae34bd -->
 
-1. The background service starts it when a title's next read is due, up to six reads over about two hours.
+1. The background service starts it when a title's next read is due, up to three reads, 1, 5, and 15 minutes after the scan that found the file. Reads that fall due within 2 minutes of each other run as one task, so the scans the folder monitor starts as the episodes of a season arrive share their reads. The task's row says which read it is, such as "Read 1 of 3".
 2. It reads those titles from each connection they are due on, without going through the folders on disk.
 3. When that read goes through a whole Jellyfin or Emby library, as it does for a music title, it first counts the library's items. When the count no longer matches the count Tabularr stored, because the server removed items or saved old ones again, it reads the whole library once. When that read saw every item the server counts, it removes what Tabularr kept about the items the server no longer lists in that library and stores the new count, as {task:bb3ab062} does.
 4. A server that holds a title and lists none of its waiting files is asked once to scan the title folder. A server that does not hold the title at all is asked once from the second read on, when the connection's *Scan Requests* would have let a scan ask about that change, because a scan that was stopped before it ended never asked the server about the folders it found. When more than 25 titles wait on one server that way, none of them is asked about, as a scan leaves that many to the server's own scanner.
-5. A file the last read did not list waits on the server's next scans of its library, which {task:bb3ab062} reads.
+5. A file the third read did not list waits on the server's next scans of its library. {task:8f33f57a}, which runs every 15 minutes, reads the file once the server lists it, and so does {task:bb3ab062}.
 
 ### Undo
 

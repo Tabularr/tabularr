@@ -4449,12 +4449,16 @@ final class SettingsRegistry
     /**
      * The waits, in seconds, before each read of a title whose changed file a media server
      * had not listed yet. The first follows the scan that found the file, and each later one
-     * follows a read that still did not list it. After the last the file waits on its
-     * library's scans. Plex listed a renamed file in 25 s in the lab, and Jellyfin in 94 s.
+     * follows a read that still did not list it, so the reads come 1, 5, and 15 minutes after the
+     * scan. After the last the file waits on its library's scans, and Get Recent Changes from
+     * Managers and Servers, which reads each server's change feed every 15 minutes, names it once
+     * the server holds it. Plex listed a renamed file in 25 s in the lab, and Jellyfin in 94 s, and
+     * on a production server on 2026-12-07 Plex listed new episodes by the first read while
+     * Jellyfin and Emby had not by the second of the six reads there were then.
      *
      * @var list<int>
      */
-    public const array MEDIASERVER_OWED_READ_DELAYS_SECONDS = [60, 120, 300, 900, 1800, 3600];
+    public const array MEDIASERVER_OWED_READ_DELAYS_SECONDS = [60, 300, 900];
 
     /**
      * How many scans of its library a media server may finish without listing a waiting file
@@ -4490,10 +4494,11 @@ final class SettingsRegistry
 
     /**
      * How long after the first title falls due a follow-up read also waits for, in seconds, so
-     * titles that fall due together are read by one task. Watch scans a few seconds apart each
-     * record their own due time, and without the window each would queue its own follow-up.
+     * titles that fall due together are read by one task. Watch scans each record their own due
+     * time, and the folder watcher scans the episodes of a season a minute or two apart as they
+     * arrive, so without the window each would queue its own follow-up.
      */
-    public const int MEDIASERVER_OWED_READ_COALESCE_SECONDS = 30;
+    public const int MEDIASERVER_OWED_READ_COALESCE_SECONDS = 120;
 
     /**
      * Titles a scan asks a media manager to rescan, because a changed file was not listed, in

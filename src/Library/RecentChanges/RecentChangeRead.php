@@ -18,6 +18,10 @@ final readonly class RecentChangeRead
      * @param list<string> $libraryFolders those libraries' folders as this machine reaches them
      * @param array<string, list<string>> $titleItemIds every id of the server's that the changes gave each title, by title folder, where a change gave one
      * @param bool $asked whether the service was asked for its changes, which a first read and a read of another server are not
+     * @param int|null $newestStamp the newest stamp of any change the read has taken so far, in this part or an earlier one, or null when no change gave one
+     * @param int $answeredTitles the titles the changes named in a library that an earlier part of the same run walked, which that walk answered
+     * @param int $leftTitles the titles the changes named in such a library that it changed again after the walk began, which the next read reads
+     * @param list<string> $walkedFoldersNamed the folders of the walked libraries those titles lie in
      */
     public function __construct(
         public Connection $connection,
@@ -30,5 +34,9 @@ final readonly class RecentChangeRead
         public array $libraryFolders = [],
         public array $titleItemIds = [],
         public bool $asked = true,
+        public ?int $newestStamp = null,
+        public int $answeredTitles = 0,
+        public int $leftTitles = 0,
+        public array $walkedFoldersNamed = [],
     ) {}
 }

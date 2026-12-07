@@ -288,6 +288,26 @@ class MediaServerOwedReads
     }
 
     /**
+     * Ties each clock row that has had every timed read to its library's scans, as a row is tied
+     * after its last read, with no read of its own. Only a row an older build recorded, when the
+     * rows were read six times, has had its third read and still waits for another, and no
+     * follow-up reads it. It costs one indexed probe when none is left.
+     */
+    private function tieRowsPastTheirReads(): void
+    {
+        $rows = $this->repository->clockRowsPastTheirReads()->log($this->resultHandler, __METHOD__);
+        if ($rows->isFailure() || $rows->getValue() === []) {
+            return;
+        }
+        $tied = $this->tieSpentReadsToLibraryScans($rows->getValue(), $this->readableServicesById());
+        $this->logger->verbose(sprintf(
+            '%s had had every timed read Tabularr now gives a file a media server has not listed, so %s on a library scan.',
+            CountFormatter::withNoun(count($rows->getValue()), 'waiting file', 'waiting files'),
+            $tied === count($rows->getValue()) ? 'each waits' : CountFormatter::format($tied) . ' wait',
+        ), LogCategory::forClass(self::class));
+    }
+
+    /**
      * The config keys of the connections whose pass read every page, from the stats a scoped
      * pass returns. A connection missing from the stats was not read.
      *
@@ -325,6 +345,7 @@ class MediaServerOwedReads
      */
     public function settle(MediaServerOwedReadBatch $batch, array $readKeys): void
     {
+        $this->tieRowsPastTheirReads();
         if ($batch->rows === [] && $batch->libraryRows === [] && $batch->unreadLibraryRows === []) {
             return;
         }

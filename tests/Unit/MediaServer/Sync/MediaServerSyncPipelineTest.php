@@ -1234,6 +1234,21 @@ final class MediaServerSyncPipelineTest extends TestCase
         self::assertSame(['/media/Scrubs2'], $located->readFolders(), 'the series read by the ID its search found');
     }
 
+    /**
+     * A pass notes the folders of each library it walked to its last page with no failed page,
+     * which Get Recent Changes from Managers and Servers keeps for the rest of its run so it walks
+     * a library at most once, and none for a walk that failed a page or read only part of a
+     * library.
+     */
+    public function testAPassNotesTheFoldersOfOnlyTheLibrariesItWalkedWhole(): void
+    {
+        $library = fn(): array => [$this->library('4', MediaKind::Movie, '/media/Movies')];
+        self::assertSame(['/media/Movies'], $this->sync(new FakeMediaServerSyncAdapter($library()))->walkedFolders());
+
+        self::assertSame([], $this->sync(new FakeMediaServerSyncAdapter($library(), failAPage: true))->walkedFolders(), 'a walk that failed a page');
+        self::assertSame([], $this->sync(new FakeMediaServerSyncAdapter($library(), narrowedIds: ['4']))->walkedFolders(), 'a walk that read part of the library');
+    }
+
     /** A connection the path does not name walks nothing, though its library overlaps the path. */
     public function testAConnectionThePathDoesNotNameWalksNothing(): void
     {

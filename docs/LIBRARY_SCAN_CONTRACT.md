@@ -1334,7 +1334,20 @@ on a timer. It runs a plain scoped media-server pass for each connection with
 due rows, over that connection's titles, respecting watermarks with no stale sweep. It does no disk walk, mediainfo, or Servarr
 work. It settles the rows, and the duty launches the next read when it falls due. Every row
 it reads is due by then. The rows one scan records cost at most one follow-up task per delay
-step, six with the shipped waits.
+step, three with the shipped waits of 1, 5, and 15 minutes. The window is 2 minutes, because the
+folder watcher scans the episodes of a season a minute or two apart as they arrive, and each scan
+records its own due time.
+
+The reads stop at three because more of them brought a task of their own every few minutes for
+each scan. On a production server on 2026-12-07, Library Scans #898 and #925 of one series, as its
+episodes arrived, brought four Finish Media Server Reads within seven minutes, when each file had
+six reads at 1, 2, 5, 15, 30, and 60 minutes. Plex had listed those files by the first read, and
+Jellyfin and Emby had not by the second. From 15 minutes on, Get Recent Changes from Managers and
+Servers reads each server's change feed, which names the file once the server holds it, and the
+row then waits on its library's next scan, as below. A row an older build recorded that has had
+its third read gets no fourth: `MediaServerOwedReadRepository::due()` and the follow-up's plan leave
+it out, and the next settle of any read ties it to its library's scans through
+`MediaServerOwedReadRepository::clockRowsPastTheirReads()`.
 
 A connection the no-match check holds records no row and no due read joins its scope, because a server that
 matches none of the app's paths cannot list the file however long it waits. Recording the
@@ -1407,9 +1420,9 @@ stops reading, when its title lies under no path that names the connection, or w
 no longer holds the title. The follow-up task never reads these rows, because no clock says
 when they fall due.
 
-A file still unlisted after the sixth timed read waits the same way. Its row keeps its file and
+A file still unlisted after the third timed read waits the same way. Its row keeps its file and
 takes the library and its marks at that settle, so a server that watches its folders but missed
-a file reads it after its next library scan rather than giving it up 1 h 53 min after the scan.
+a file reads it after its next library scan rather than giving it up 21 minutes after the scan.
 A server that could not list its libraries at that settle ties the row to no library, for the
 next listing to place.
 
@@ -1792,7 +1805,7 @@ the library root, the nearest item it knew, which created the series with no epi
 left it so for 16 minutes. One `Modified` request naming the series folder made Jellyfin
 list all 38 episodes 60 seconds later, and the next follow-up read ended the owed reads.
 That request is the one the rule above sends. Without it, Jellyfin's owed reads wait out
-six timed reads and then its library's scans.
+three timed reads and then its library's scans.
 
 The same move replayed with the rule on 2026-10-16 ended at the second read. Jellyfin
 recreated the series with no episodes 63 seconds after the scan. The first follow-up read
@@ -2172,6 +2185,49 @@ as `order`, and a place kept without it, which the unsorted listing gave, starts
 item of the same moment, because its index means nothing in the new order. While it reads, the row says
 which connection it reads and how far it got, as "Reading the recent changes of Jellyfin,
 connection 2 of 7: 12,500 of 98,000 changed items read.".
+
+### A run walks a library at most once
+
+A media server's part names up to about 1,500 titles, and the scope dispatch walks a library
+when its cost model prices the walk lower than reading the part's titles by ID, as for 1,000
+changed titles of a library of 21,560 movies. A flood of changes larger than one part, as after
+a person switches a Plex library to another metadata agent and Plex saves every movie again,
+would otherwise walk the same library once for each part. On a production server on 2026-12-07
+each run walked "Movies on Plex" for about 65 seconds 8 or 9 times, until its 10 minutes ran out,
+while the cursor stayed where the flood began, so every run started there again.
+
+A walk that read every page of a library with no failed page saw each item the library held
+when its first page answered. The pipeline notes the library's folders on this machine through
+`MediaServerSyncStats::noteWalkedFolders()`, and `RecentChangesSync::readAndAct()` keeps them for
+the rest of the run, each with the newest change stamp the read had taken before the walk began.
+A later part of the same run then reads again only the titles it names outside those libraries:
+
+- A title in a walked library each of whose changes was stamped no later than that moment, or
+  carries no stamp, is answered by the walk and is not read again. It counts among the titles the
+  run read. A change with no stamp comes from Jellyfin or Emby, whose cursor moves no further than
+  the server's clock at the read's first page, which came before the walk, so a change saved
+  after it is listed again by the next read.
+- A title in a walked library with a change stamped after that moment, which the server saved
+  after the walk began, is left to the next read. Its later changes are not taken in, and the
+  cursor's `since` moves no further than the walk's moment, which a part that is not finished keeps
+  in the cursor's state under `ConnectionChangeCursor::WALKED_THROUGH`, so a run that stops before
+  the read finishes keeps it too. The next read lists those changes again, and its own run walks
+  the library once more if its cost model says so.
+- A folder of a library the run does not hold queues its scan as any other part's does.
+
+So the cursor moves past every change the walk answered, and the next run asks only for what the
+server saved after the walk began. A walk that the run's limit or Stop ended, or that failed a
+page, notes nothing and keeps the cursor, as any part's read of titles does. A narrowed walk, such
+as Plex's check of each show or the Jellyfin family's filtered walk, notes nothing either, because
+it reads only the items it proved changed. The run's closing sentence counts the titles each walk
+answered and those left to the next run.
+
+On a fake Plex that listed 21,560 changed movies at once, at 65 seconds a walk,
+0.175 seconds a title read by ID, and 1.5 seconds a page of 500 changes, the run before this rule
+walked the library 9 times in 612 seconds and kept the cursor at the flood's start for two runs,
+and the run after it walked once in 132 seconds and moved the cursor past the flood. While Plex
+went on saving 1.5 movies a second, runs walked 2 to 6 times in 138 to 410 seconds before, and
+once in 74 to 84 seconds after.
 
 ### A server that saved most of what it holds is read by library
 
@@ -4241,6 +4297,9 @@ unplaceable on the previous run, and on the run before that.
 | `MediaServerOwedReadsTest::testOneSettleMovesEveryWaitingRowToOneDueTime` | one settle gives its rows one due time |
 | `MediaServerOwedReadsTest::testTheFollowUpReadsOnlyTheTitlesDueAndStartsWhenTheLastOfThemFallsDue` | a follow-up reads only the titles due |
 | `MediaServerOwedReadsTest::testTheRowsOfOneScanCostOneFollowUpPerDelayStep` | at most one follow-up task per delay step |
+| `MediaServerOwedReadsTest::testAFileIsReadAgainAtOneFiveAndFifteenMinutesAndThenWaitsOnItsLibrary` | a file is read again three times, at 1, 5, and 15 minutes, and then waits on its library's scans |
+| `MediaServerOwedReadsTest::testARowPastItsThirdReadGetsNoFourthAndWaitsOnItsLibraryFromTheNextSettle` | a row an older build left past its third read gets no follow-up and is tied to its library at the next settle |
+| `MediaServerOwedReadsTest::testTheReadsOfTwoScansAMinuteAndAHalfApartRunAsOneTask` | the reads two scans owe 90 seconds apart run as one task |
 | `MediaServerOwedReadsTest::testAConnectionTheNoMatchCheckHoldsRecordsNothingAndItsRowsEnd` | a held connection records and reads nothing |
 | `MediaServerOwedReadsTest::testARowWhosePathNoLongerNamesItsConnectionIsEnded` | a row whose path stopped naming its connection ends without a notice |
 | `MediaServerOwedReadsTest::testALocatedSeriesListingNoChangedFileIsAskedToScanItsFolderOnce` | a title the read found with none of its files is asked once |
@@ -4282,6 +4341,10 @@ unplaceable on the previous run, and on the run before that.
 | `ScanEnrichmentRunnerTest::testTheProgressLineSaysTheFeedIsReadWhenTheLanesRan` | a scan in lanes says in the progress line that it reads a server's change feed while the read waits |
 | `RecentChangesSyncTest::testAScanLeavesAServerThatSavedMostOfWhatItHoldsToTheTask` | a server that saved most of its items again gives the scan nothing and keeps its cursor |
 | `RecentChangesSyncTest::testAScanReadStopsAtItsLimit` | the scan's read asks for no page past about 30 seconds and is then not the present |
+| `RecentChangesSyncTest::testAFloodOfChangesInOneLibraryIsWalkedOnceAndTheCursorMovesPastIt` | nine parts of 1,000 changed titles in one library walk it once, the later parts read only a title in another library, and the cursor moves past the flood |
+| `RecentChangesSyncTest::testAChangeAfterTheWalkBeganIsLeftToTheNextRunWithTheCursorAtTheWalk` | a title changed after the walk began is not read, the cursor stops at the walk's moment, and the next run reads it |
+| `RecentChangesSyncTest::testTheWalksMomentOutlivesARunThatStopsBeforeTheReadFinishes` | a run that stops after the walk keeps its moment, so the run that finishes the read stops the cursor there |
+| `MediaServerSyncPipelineTest::testAPassNotesTheFoldersOfOnlyTheLibrariesItWalkedWhole` | a pass notes a library as walked only after a whole walk with no failed page |
 | `ScanEnrichmentRunnerTest::testAPlainScanReadsTheFeedAndItsTitlesJoinTheServersPass` | the titles the feed names join their own connection's pass, even when the scan changed nothing |
 | `ScanEnrichmentRunnerTest::testAServerPassThatFailedAPageKeepsTheFeedsCursor` | a pass that failed a page keeps the feed's cursor |
 | `ScanEnrichmentRunnerTest::testDeepScanAndUpdateAndADryRunReadNoFeed` | Deep Scan & Update and a dry run read no feed |
