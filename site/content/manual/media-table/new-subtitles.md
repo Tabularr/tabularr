@@ -24,6 +24,8 @@ covers:
   - src/Web/Services/NewSubtitleTrashWarning.php
   - src/MediaProcessing/Subtitles/Timing/SubtitleTimingComparison.php
   - src/Web/Presenters/NewSubtitlesQuery.php
+  - src/MediaProcessing/Subtitles/Checks/NewSubtitleAlertKind.php
+  - src/MediaProcessing/Subtitles/Checks/NewSubtitleFilter.php
   - web/assets/js/app/new-subtitles.js
   - web/assets/js/app/subtitle-arrival-toast.js
   - src/MediaProcessing/Subtitles/Checks/SubtitleChecks.php
@@ -77,10 +79,11 @@ The page groups its subtitles by title, and a show's subtitles by season, in the
 | *Show* | All subtitles, only the subtitles of movies, or only the subtitles of shows |
 | *Origin* | All subtitles, only the subtitle files, or only the subtitle tracks inside the videos. It appears while {setting:new_subtitles.list_embedded} is on |
 | *Language* | The subtitles of the languages you choose. It appears while the page can list more than one language, which it does when {setting:new_subtitles.languages} holds more than one language, or one language with {setting:new_subtitles.list_no_language} on. While that setting is on, *No language* is the first button, so the subtitles whose names give no language are always in the same place. The *More Languages in This List* menu holds the languages that don't fit beside the buttons |
+| *Alerts* | The subtitles that show one kind of alert, which you choose from its menu. The menu lists *All* first, with the number of subtitles the other filters show, and then each kind of alert that those subtitles show, with how many show it, so a kind no subtitle shows is not in the menu. While you have chosen a kind, the button shows its name. [Grouping subtitles by their alerts](#grouping-subtitles-by-their-alerts) lists the kinds |
 | The search box | The subtitles whose title or file path holds what you type |
 | *Status* | *Waiting*, the subtitles nobody has checked, then *Checked* and *Ignored*, each with its count |
 
-The filters and the search box stay pinned under the top bar while you scroll down the list, so you can change them from anywhere on the page. The list shows 25 subtitles a page, and the menu of subtitles per page, beside the page numbers under the list, shows 50 or 100 instead, which keeps your filters and goes back to the first page. The page remembers your choices of *Show*, *Origin*, and *Language* the next time you open it, and the address in the browser holds every choice and the page size, so a bookmark opens the same list.
+The filters and the search box stay pinned under the top bar while you scroll down the list, so you can change them from anywhere on the page. The list shows 25 subtitles a page, and the menu of subtitles per page, beside the page numbers under the list, shows 50 or 100 instead, which keeps your filters and goes back to the first page. The page remembers your choices of *Show*, *Origin*, and *Language* the next time you open it, but not your choice of *Alerts*, which is for the work at hand. The address in the browser holds every choice and the page size, so a bookmark opens the same list.
 
 The list follows what changes while it is open, whatever *Status* shows. When you check or ignore a subtitle in *Edit Subtitles* or in another window, its row on the page changes at once, in its place, even while you have checked boxes: a checked row is crossed out with the *Checked* label, and an ignored row is crossed out with the *Ignored* label and says "Ignored just now". Such a row leaves the list the next time the list is drawn again, as it would after a reload.
 
@@ -137,7 +140,7 @@ An alert that no step fixes, such as *Not read yet*, *No cues*, or *File replace
 | Long lines | The subtitle holds cues with a line longer than the wrap length, which *Fix* in *Edit Subtitles* wraps when *Wrap Long Lines* is on. *Fix* leaves brackets, quotation marks, and music notes out of a line's length, so a line of 82 characters with two brackets is not long. The tooltip says how many, with one of them as an example. Tabularr checks this once when a subtitle file arrives, for SRT files |
 | Text errors | The subtitle holds cues with a mistake that no correct subtitle holds, such as a character that a wrong encoding broke, an escape code such as `&amp;`, an italic tag that is never closed, or the number and timing line of another cue left inside a cue's text, such as `299 00:15: 00:15:14,145`. *Fix* in *Edit Subtitles* repairs them when *Repair Text Errors* and *Subtitle Cleaning* are on, and it removes such a timing line before it measures the line, so the cue is never wrapped or counted as a long line. The tooltip says how many, with one of them as an example. A subtitle from a disc or a streaming service raises it only when it holds such a mistake. A letter that a scan of English text misread, such as a lone lowercase i that stands for I, counts only in a subtitle whose text reads as English or is too short to tell. Tabularr checks this once when a subtitle file arrives, for SRT files |
 | No cues | The subtitle holds no lines at all |
-| Not read yet | Tabularr has not read the subtitle's lines yet |
+| Not read yet | Tabularr has not read the subtitle's lines yet, which it does in the background as [When the alerts are worked out](#when-the-alerts-are-worked-out) describes |
 | Cues unreadable | Tabularr could not read the subtitle's lines, and the tooltip says why |
 | Video not measured | Tabularr does not know the video's length yet |
 | "Video changed", "Video cut", "File replaced", or "Timing changed" | A subtitle you checked waits again, and the tooltip says what happened, as [When a checked subtitle waits again](#when-a-checked-subtitle-waits-again) describes |
@@ -147,6 +150,30 @@ For a subtitle track inside a video, MediaInfo reports how long the track runs f
 
 A track says *Stops at* only when its lines really stop early and it should run the whole video. A forced track, or one whose title names signs, songs, or forced lines, shows only some lines, so its early end raises no alert, and the green check's tooltip says where it ends.
 <!-- /fold -->
+
+## When the alerts are worked out
+
+Tabularr works out a subtitle's alerts in the background as soon as the subtitle is listed, whatever listed it, with the system task [Read New Subtitles](/manual/system-tasks/read-new-subtitles). So when you open the page, its rows already show their alerts, and the *Alerts* filter finds every subtitle by them. The task reads ten subtitles at a time, the newest first, and an open page draws each row again with its alerts as soon as the task has read it. It never runs while a library scan runs, so it never slows one.
+
+A row the task has not reached yet, such as one of the thousands that *List Existing Subtitles* lists at once, says *Not read yet* for a moment when you show it, because the page then reads it itself, as it reads five rows at a time. Such a row is under *Not Read* in the *Alerts* filter until it is read.
+
+## Grouping subtitles by their alerts
+
+The *Alerts* filter groups the subtitles by the kind of alert they show, so you can deal with all the subtitles of one kind at once. To delete every subtitle whose text reads as another language than its name says, choose *Reads as Another Language*, check *Select All Shown*, and press *Move to Trash*, which takes every subtitle of that kind on every page of the list.
+
+| Kind | The subtitles that show |
+|---|---|
+| *Reads as Another Language* | Reads as French, or any other language than the one their name gives |
+| *Ads Found* | *Ads found* |
+| *Text Errors* | *Text errors* |
+| *Long Lines* | *Long lines* |
+| *Timing* | Stops at 79%, *Starts after video*, Ends 4 min 4 s late, Runs 1.4 s late, or Speed 25 to 23.976 |
+| *No Language Tag* | The note that gives a language to a subtitle whose name has none |
+| *Video Changed* | *Video changed*, *Video cut*, *File replaced*, or *Timing changed* |
+| *Not Read* | *Not read yet*, *No cues*, *Cues unreadable*, or *Video not measured*, and every subtitle Tabularr has not read yet |
+| *No Alerts* | The green check |
+
+A subtitle with several alerts is under each of their kinds. The counts beside *Status*, the pages under the list, and *Select All Shown* follow the kind you chose, as they follow *Language*, and so does the list when a subtitle arrives or the background task reads one.
 
 ## Comparing the timing with another subtitle
 

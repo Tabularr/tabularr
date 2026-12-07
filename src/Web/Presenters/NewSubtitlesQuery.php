@@ -5,15 +5,16 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 use App\Config\SettingsRegistry;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertKind;
 use App\Web\Config\AppDestination;
 use App\Web\Http\Request;
 
 /**
- * What a request shows of New Subtitles: the status, the toolbar's Show, Origin, and Language
- * filters, the search, and one page of the rows that match, as large as the page's menu says.
+ * What a request shows of New Subtitles: the status, the toolbar's Show, Origin, Language, and
+ * Alerts filters, the search, and one page of the rows that match, as large as the page's menu says.
  *
  * The keys are the ones `NewSubtitleFilter::fromInput()` reads, so the page hands the same
- * request to the store. The status opens at Waiting on every visit. Show, Origin, and Language are remembered in the
+ * request to the store. The status and the kind of alert open at Waiting and All on every visit. Show, Origin, and Language are remembered in the
  * browser by `app/new-subtitles`, which sends them with the first request of a plain visit, and
  * an unknown value reads as All.
  */
@@ -34,6 +35,7 @@ final readonly class NewSubtitlesQuery
      * @param string $show `movies`, `shows`, or empty for both.
      * @param string $origin `external`, `embedded`, or empty for both.
      * @param list<string> $languages Two-letter codes, with `none` for a subtitle that names no language, or empty for every language.
+     * @param string $alert A kind of alert as `NewSubtitleAlertKind` names it, or empty for every row.
      */
     private function __construct(
         public NewSubtitlesView $status,
@@ -43,6 +45,7 @@ final readonly class NewSubtitlesQuery
         public string $search,
         public int $page,
         public int $perPage,
+        public string $alert = '',
     ) {}
 
     public static function fromRequest(Request $request): self
@@ -58,6 +61,7 @@ final readonly class NewSubtitlesQuery
             $input('q'),
             $request->getIntInput('page', 1),
             $request->getIntInput('per_page', SettingsRegistry::NEW_SUBTITLES_PAGE_SIZE),
+            $input('alert'),
         );
     }
 
@@ -67,7 +71,7 @@ final readonly class NewSubtitlesQuery
      *
      * @param list<string> $languages
      */
-    public static function of(NewSubtitlesView $status = NewSubtitlesView::Waiting, string $show = '', string $origin = '', array $languages = [], string $search = '', int $page = 1, int $perPage = SettingsRegistry::NEW_SUBTITLES_PAGE_SIZE): self
+    public static function of(NewSubtitlesView $status = NewSubtitlesView::Waiting, string $show = '', string $origin = '', array $languages = [], string $search = '', int $page = 1, int $perPage = SettingsRegistry::NEW_SUBTITLES_PAGE_SIZE, string $alert = ''): self
     {
         $codes = [];
         foreach ($languages as $code) {
@@ -85,17 +89,18 @@ final readonly class NewSubtitlesQuery
             mb_substr($search, 0, 200),
             max(1, $page),
             in_array($perPage, SettingsRegistry::NEW_SUBTITLES_PAGE_SIZES, true) ? $perPage : SettingsRegistry::NEW_SUBTITLES_PAGE_SIZE,
+            NewSubtitleAlertKind::tryFrom(strtolower(trim($alert)))->value ?? '',
         );
     }
 
     public function withPage(int $page): self
     {
-        return new self($this->status, $this->show, $this->origin, $this->languages, $this->search, max(1, $page), $this->perPage);
+        return new self($this->status, $this->show, $this->origin, $this->languages, $this->search, max(1, $page), $this->perPage, $this->alert);
     }
 
     public function withStatus(NewSubtitlesView $status): self
     {
-        return new self($status, $this->show, $this->origin, $this->languages, $this->search, 1, $this->perPage);
+        return new self($status, $this->show, $this->origin, $this->languages, $this->search, 1, $this->perPage, $this->alert);
     }
 
     /** Whether the rows shown can be selected, which they cannot on Ignored and Checked alone. */
@@ -107,7 +112,7 @@ final readonly class NewSubtitlesQuery
     /** Whether any filter or the search narrows the rows of the status. */
     public function isFiltered(): bool
     {
-        return $this->show !== '' || $this->origin !== '' || $this->languages !== [] || $this->search !== '';
+        return $this->show !== '' || $this->origin !== '' || $this->languages !== [] || $this->search !== '' || $this->alert !== '';
     }
 
     public function offset(): int
@@ -128,6 +133,7 @@ final readonly class NewSubtitlesQuery
             'show' => $this->show,
             'origin' => $this->origin,
             'languages' => $this->languages,
+            'alert' => $this->alert,
             'q' => $this->search,
         ], static fn(string|array $value): bool => $value !== '' && $value !== []);
     }

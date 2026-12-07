@@ -1663,6 +1663,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Re-read Release Facts](../site/content/manual/system-tasks/re-read-release-facts.md) | `re-read-release-facts` | `05b7ea32` | `RereadReleaseFactsSystemTask` |
 | [Read Detailed MediaInfo](../site/content/manual/system-tasks/read-detailed-mediainfo.md) | `read-detailed-mediainfo` | `344efb6d` | `ReadDetailedMediaInfoSystemTask` |
 | [Read Missing MediaInfo](../site/content/manual/system-tasks/read-missing-mediainfo.md) | `read-missing-mediainfo` | `a3596770` | `MediaInfoSyncSystemTask` |
+| [Read New Subtitles](../site/content/manual/system-tasks/read-new-subtitles.md) | `read-new-subtitles` | `ea79ef4f` | `ReadNewSubtitlesSystemTask` |
 | [Rebuild Music Credits](../site/content/manual/system-tasks/rebuild-music-credits.md) | `rebuild-music-credits` | `e6bac94b` | `RebuildMusicCreditsSystemTask` |
 | [Rebuild Title Metadata](../site/content/manual/system-tasks/rebuild-title-metadata.md) | `rebuild-title-metadata` | `ea85805a` | `RebuildTitleMetadataSystemTask` |
 | [Record Trash Drives](../site/content/manual/system-tasks/record-trash-drives.md) | `record-trash-drives` | `07c478db` | `FindTrashFoldersSystemTask` |

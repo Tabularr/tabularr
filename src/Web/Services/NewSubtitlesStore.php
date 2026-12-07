@@ -114,6 +114,17 @@ readonly class NewSubtitlesStore
     }
 
     /**
+     * How many rows of the query's status and filters show each kind of alert, by the kind's
+     * value, with `all` for every row, which the query's own kind does not narrow.
+     *
+     * @return Result<array<string, int>>
+     */
+    public function alertCounts(NewSubtitlesQuery $query): Result
+    {
+        return $this->checks->alertCounts(self::filter($query));
+    }
+
+    /**
      * How many subtitles a selection holds, and how many of them are files and tracks.
      *
      * @return Result<array{subtitles: int, files: int, tracks: int}>

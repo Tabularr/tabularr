@@ -388,6 +388,7 @@ final class CoreDefinitions
                         self::resolve($container, \App\Tasks\System\ConnectionDataClearDuty::class),
                         self::resolve($container, \App\Web\Setup\SetupTriggerUrlDuty::class),
                         self::resolve($container, \App\Tasks\SubtitleChecks\SubtitleDownloadDuty::class),
+                        self::resolve($container, \App\Tasks\SubtitleChecks\ReadNewSubtitlesDuty::class),
                         self::resolve($container, \App\Tasks\System\WatchPutBackDuty::class),
                         self::resolve($container, \App\Tasks\System\OwedTrashRecordDuty::class),
                         self::resolve($container, \App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupDuty::class),

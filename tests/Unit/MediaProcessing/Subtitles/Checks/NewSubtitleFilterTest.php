@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Checks;
 
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertKind;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleFilter;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleOrigin;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSelection;
@@ -26,6 +27,7 @@ final class NewSubtitleFilterTest extends TestCase
             'show' => ['movies'],
             'origin' => 'inside',
             'languages' => ['english', 'e', '', 'x1'],
+            'alert' => 'loud',
         ]));
     }
 
@@ -37,6 +39,7 @@ final class NewSubtitleFilterTest extends TestCase
             'origin' => 'embedded',
             'languages' => ['en', 'EN', ' pt ', 'None'],
             'q' => '  Copper Valley  ',
+            'alert' => ' Reads_As ',
         ]);
 
         self::assertNull($filter->status);
@@ -44,6 +47,8 @@ final class NewSubtitleFilterTest extends TestCase
         self::assertSame(NewSubtitleOrigin::Embedded, $filter->origin);
         self::assertSame(['EN', 'PT', NewSubtitleFilter::NO_LANGUAGE], $filter->languages);
         self::assertSame('Copper Valley', $filter->search);
+        self::assertSame(NewSubtitleAlertKind::ReadsAsAnotherLanguage, $filter->alert);
+        self::assertSame('reads_as', $filter->toQuery()['alert'] ?? null);
         self::assertEquals($filter, NewSubtitleFilter::fromInput($filter->toQuery()));
     }
 

@@ -421,6 +421,15 @@ function initMercureHook() {
         }
     });
 
+    // Read New Subtitles read rows of New Subtitles and kept their alerts. The page draws those of
+    // them it shows again on the DOM event.
+    listen(EV.NEW_SUBTITLES_READ, (event) => {
+        const data = parseSseData(event);
+        if (data) {
+            document.body.dispatchEvent(new CustomEvent("new-subtitles-read", {bubbles: true, detail: data}));
+        }
+    });
+
     // A feature switch changed which pages the top bar shows. The bar fetches its pages again on
     // the DOM event, which the tab that saved the switch also raises from the save's answer.
     listen(EV.TOPBAR_PAGES_CHANGED, (event) => {

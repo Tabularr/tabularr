@@ -541,6 +541,11 @@ final class RuntimeSchema
             $main->exec($sql);
         }
 
+        foreach (self::newSubtitleAlertStatements() as $sql) {
+            /* sql-identifier: newSubtitleAlertStatements() returns only literal DDL */
+            $main->exec($sql);
+        }
+
         // After every table it watches, because a trigger needs its table. See R85TableChangeCounts
         // and R86OwedReadCountsWithoutOldPlexRequests.
         foreach (TableChangeCounts::statements(TableChangeCounts::RUNTIME, 'runtime') as $sql) {
@@ -1707,6 +1712,31 @@ final class RuntimeSchema
                 PRIMARY KEY (order_id, position)
             ) WITHOUT ROWID',
             'CREATE INDEX IF NOT EXISTS "runtime"."cache_flat_order_files_file" ON "cache_flat_order_files" (order_id, file_id)',
+        ];
+    }
+
+    /**
+     * `runtime.cache_new_subtitle_alerts`, the kinds of alert each row of New Subtitles shows, as
+     * the bits {@see \App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertKind::maskOf()} gives,
+     * written when Read New Subtitles or the page's own read has read the row's subtitle. A row
+     * holds while the subtitle row keeps the `subtitle_hash` and the `listed_at` it was read with
+     * and the facts' rules key is `rules_key`, so a subtitle listed again, or an update that
+     * changes the rules, is read again. The Alerts filter of the page finds rows by `alert_kinds`,
+     * and a row with no kinds that hold is not read yet. Tabularr can lose every row, because
+     * Read New Subtitles reads the subtitles again.
+     *
+     * @return list<string>
+     */
+    public static function newSubtitleAlertStatements(): array
+    {
+        return [
+            'CREATE TABLE IF NOT EXISTS "runtime"."cache_new_subtitle_alerts" (
+                new_subtitle_id INTEGER NOT NULL PRIMARY KEY,
+                subtitle_hash   TEXT    NOT NULL,
+                listed_at       TEXT    NOT NULL,
+                rules_key       TEXT    NOT NULL,
+                alert_kinds     INTEGER NOT NULL
+            )',
         ];
     }
 

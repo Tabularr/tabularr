@@ -8,6 +8,7 @@ use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
 use App\MediaProcessing\Pipeline\Processors\MkvPropEditProcessor;
 use App\MediaProcessing\Subtitles\Analysis\AssSubtitleAnalyzer;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleLinks;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleReads;
 use App\MediaProcessing\Subtitles\Conversion\SubtitleConversionPipeline;
 use App\MediaProcessing\Subtitles\Conversion\SubtitleConverterFactory;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadHistories;
@@ -32,6 +33,7 @@ use App\MediaProcessing\Subtitles\Trimming\SubtitleTrimmer;
 use App\MediaProcessing\Subtitles\Trimming\SubtitleTrimmingFactory;
 use App\MediaProcessing\Subtitles\Trimming\SubtitleTrimmingPipeline;
 use App\Web\Presenters\NewSubtitlePageLinks;
+use App\Web\Services\NewSubtitleRows;
 
 use function DI\autowire;
 
@@ -46,8 +48,9 @@ use function DI\get;
  *
  * It is composition-root data, and only {@see \App\Kernel\Bootstrap} references it. Every
  * entry is a plain {@see autowire()} whose all-class constructor resolves by type, and each
- * is registered so the container smoke test covers it, but for the port
- * {@see NewSubtitleLinks}, which the web layer's {@see NewSubtitlePageLinks} answers. See
+ * is registered so the container smoke test covers it, but for the ports
+ * {@see NewSubtitleLinks}, which the web layer's {@see NewSubtitlePageLinks} answers, and
+ * {@see NewSubtitleReads}, which the web layer's {@see NewSubtitleRows} answers. See
  * docs/CODING_STANDARDS.md "Dependency Injection".
  */
 final class MediaProcessingDefinitions
@@ -99,6 +102,7 @@ final class MediaProcessingDefinitions
                 ),
             ),
             NewSubtitleLinks::class => get(NewSubtitlePageLinks::class),
+            NewSubtitleReads::class => get(NewSubtitleRows::class),
             BlankForcedSubtitleInserter::class => autowire(),
             SubtitleInsertionPlanFactory::class => autowire(),
             TaskRunFileFactory::class           => autowire(),

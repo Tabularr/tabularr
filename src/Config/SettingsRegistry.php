@@ -2326,6 +2326,26 @@ final class SettingsRegistry
     /** Empty leaves Mark New Subtitles as Checked without the filters of the page and fails validation. */
     public const string SYSTEM_MARK_NEW_SUBTITLES_CHECKED_FILTER = '';
 
+    /** Read New Subtitles has no limit, because a stop leaves the rest for its next run, which the background runner starts at once. */
+    public const int SYSTEM_READ_NEW_SUBTITLES_RUN_TIME_LIMIT_SECONDS = 0;
+
+    /**
+     * How many rows of New Subtitles Read New Subtitles reads before it tells the open pages and
+     * asks again whether a library scan has started. A subtitle file takes about 0.2 seconds to
+     * read, so a batch takes about 2 seconds, which a scan that starts waits at most.
+     */
+    public const int NEW_SUBTITLES_READ_BATCH = 10;
+
+    /**
+     * How long Read New Subtitles waits at its end for the videos whose tracks its reads started
+     * to extract, so it reads those tracks too. Extracting the text tracks of a video takes
+     * seconds to a minute, and a track still waiting after this stays Not Read until the page reads it.
+     */
+    public const int NEW_SUBTITLES_READ_EXTRACTION_WAIT_SECONDS = 300;
+
+    /** How often Read New Subtitles looks again at the extractions it waits for. */
+    public const int NEW_SUBTITLES_READ_EXTRACTION_LOOK_SECONDS = 5;
+
     /**
      * Ask the Subtitle Manager has no limit of its own, because each sync it waits for has its
      * own, {@see self::SUBTITLE_RESYNC_WAIT_SECONDS}, and a stop leaves the rest unsent.

@@ -328,15 +328,20 @@ class TaskRegistry implements TaskLabels
      * The keys of the tasks that run beside every other task, so they take no place under Max
      * Parallel Workers and never wait for one.
      *
-     * Read Detailed MediaInfo is the only one. It reads files for as long as they wait, which
-     * can be hours or days after a first scan, and a place it held would be one fewer for every
-     * task a person starts in that time.
+     * Read Detailed MediaInfo reads files for as long as they wait, which can be hours or days
+     * after a first scan, and a place it held would be one fewer for every task a person starts
+     * in that time. Read New Subtitles reads the subtitles the New Subtitles page lists, a few
+     * seconds after each arrives, and a run that waited behind a long task would leave the page
+     * without its alerts for as long as that task runs.
      *
      * @return list<string>
      */
     public function keysBesideEveryTask(): array
     {
-        return [$this->keyFor(\App\Tasks\System\ReadDetailedMediaInfoSystemTask::class)];
+        return [
+            $this->keyFor(\App\Tasks\System\ReadDetailedMediaInfoSystemTask::class),
+            $this->keyFor(\App\Tasks\System\ReadNewSubtitlesSystemTask::class),
+        ];
     }
 
     /**
@@ -1422,6 +1427,29 @@ class TaskRegistry implements TaskLabels
             showInTaskPicker: false,
             writesFiles: false,
             schedulable: Schedulable::NeedsItsDialog,
+        );
+
+        // The read of New Subtitles' rows that the page would otherwise make after it draws, which
+        // the background runner's ReadNewSubtitlesDuty starts once a subtitle is listed, so it
+        // never shows in Run Task.
+        $definitions[] = new TaskDefinition(
+            'ea79ef4f',
+            \App\Tasks\System\ReadNewSubtitlesSystemTask::class,
+            'Read New Subtitles',
+            'Each subtitle listed on the New Subtitles page is read once, newest first, so the page shows its alerts as soon as it is opened and its Alerts filter finds it. The run pauses while a library scan runs.',
+            false,
+            false,
+            1,
+            TaskDefinition::SCOPE_SYSTEM,
+            [
+                ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL, 'folded' => true],
+            ],
+            ['run_time_limit_seconds' => SettingsRegistry::SYSTEM_READ_NEW_SUBTITLES_RUN_TIME_LIMIT_SECONDS],
+            'fa-closed-captioning',
+            'system',
+            showInTaskPicker: false,
+            writesFiles: false,
+            schedulable: Schedulable::StartedByTabularr,
         );
 
         // Delete and Blacklist and Ask Bazarr to Sync of the New Subtitles page, sent to the

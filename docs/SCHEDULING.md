@@ -364,6 +364,7 @@ has work. An idle runner measured about 28 MB of private memory on Linux on 2026
 | `TaskStallDuty` | Marks a job waiting on a share that stopped answering |
 | `FinishMediaServerReadsDuty` | Launches [Finish Media Server Reads](../site/content/manual/system-tasks/finish-media-server-reads.md) when an owed read is due |
 | `OwedScanDuty` | Sends a media server what a stopped run of Move to Trash or Delete Title owed it, one request a pass, as [MEDIA_SERVERS.md](MEDIA_SERVERS.md) describes |
+| `ReadNewSubtitlesDuty` | Launches [Read New Subtitles](../site/content/manual/system-tasks/read-new-subtitles.md) once a row of New Subtitles has no alerts kept, never beside a run of it or a library scan, as [SUBTITLE_MANAGER.md](SUBTITLE_MANAGER.md#reading-the-rows-in-the-background) describes |
 | `ConnectionMonitoringDuty` | Probes one connection per tick and records availability changes |
 | `PlexProviderHostLookupDuty` | Looks up the host names of the Plex connections while the Tabularr Metadata Provider is on, so a request to the provider reads their addresses and never waits for the resolver, as [METADATA_PROVIDERS.md](METADATA_PROVIDERS.md#callers) describes |
 | `ThisMachineNamesDuty` | Asks the system's resolver for this computer's fully qualified name every five minutes and writes it to `runtime/this-machine-names.json`, so a request reads it there and never waits for the resolver, as [SECURITY.md](SECURITY.md#host-names) describes |

@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Subtitles\Checks;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\Events\NewSubtitlesChangedEvent;
+use App\Realtime\Mercure\Events\NewSubtitlesReadEvent;
 use App\Realtime\Mercure\Events\SubtitleArrivedEvent;
 use App\Realtime\Mercure\Events\SubtitleDownloadsReadEvent;
 use App\Realtime\Mercure\Events\SubtitleRequestFailedEvent;
@@ -70,6 +71,22 @@ class NewSubtitlesNotifier
             return;
         }
         $this->publisher->publishEvent(MercureTopics::tasks(), new SubtitleDownloadsReadEvent($newSubtitleIds))
+            ->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
+     * Tells every open New Subtitles page that Read New Subtitles read the subtitles of these rows
+     * and kept their alerts, so the page draws those it shows again with their alerts. The number
+     * that waits does not change, so the top bar link is left alone.
+     *
+     * @param list<int> $newSubtitleIds
+     */
+    public function subtitlesRead(array $newSubtitleIds): void
+    {
+        if ($newSubtitleIds === []) {
+            return;
+        }
+        $this->publisher->publishEvent(MercureTopics::tasks(), new NewSubtitlesReadEvent($newSubtitleIds))
             ->log($this->resultHandler, __METHOD__);
     }
 

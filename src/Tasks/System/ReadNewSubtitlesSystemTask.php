@@ -1,0 +1,201 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\System;
+
+use App\Config\Cli\RunOptions;
+use App\Config\SettingsRegistry;
+use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertRepository;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleReads;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitlesNotifier;
+use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
+use App\MediaProcessing\Subtitles\Facts\SubtitleContentFactsService;
+use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
+use App\Tasks\Execution\Models\TaskOutcome;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Jobs\ActiveLibraryScans;
+use Closure;
+use Override;
+
+/**
+ * Read New Subtitles: reads the subtitles of the New Subtitles page whose alerts are not known
+ * yet, so the page draws every row's alerts before a person opens it, and the Alerts filter
+ * finds every row by them.
+ *
+ * {@see ReadNewSubtitlesDuty} starts it once a subtitle is listed, whatever listed it. It takes the
+ * rows a batch of {@see SettingsRegistry::NEW_SUBTITLES_READ_BATCH} at a time, newest first, the
+ * rows that wait before the checked and the ignored ones, and hands each batch to
+ * {@see NewSubtitleReads}, which reads them as the page's own read does and keeps their kinds of
+ * alert. Each batch is read from the database when its turn comes, so a run holds one batch
+ * whatever the number of rows. After each batch the open pages draw the rows it read again.
+ *
+ * It reads no subtitle while a library scan runs or waits, as Read Detailed MediaInfo does not:
+ * a scan that starts ends the run between two batches, and the next run goes on after the scan.
+ * A track whose cues need its video's tracks extracted starts that extraction, as the page does,
+ * and the run waits for those extractions at its end for at most
+ * {@see SettingsRegistry::NEW_SUBTITLES_READ_EXTRACTION_WAIT_SECONDS}, so it reads those tracks
+ * too, and a track whose video is still being extracted then stays Not Read until the page reads it.
+ */
+final readonly class ReadNewSubtitlesSystemTask implements ExecutableTask
+{
+    /** The most rows a run waits on an extraction for, so a run holds a bounded list of them. */
+    private const int WAITING_ROWS = 1_000;
+
+    private Closure $pause;
+
+    /**
+     * @param (Closure(int): void)|null $pause How the run waits that many seconds for an extraction, which a test replaces.
+     */
+    public function __construct(
+        private NewSubtitleAlertRepository $alerts,
+        private SubtitleChecks $checks,
+        private NewSubtitleReads $reads,
+        private SubtitleContentFactsService $facts,
+        private NewSubtitlesNotifier $notifier,
+        private ActiveLibraryScans $scans,
+        private MonotonicClock $clock,
+        private RunOptions $runOptions,
+        private ResultHandler $resultHandler,
+        ?Closure $pause = null,
+        private int $batch = SettingsRegistry::NEW_SUBTITLES_READ_BATCH,
+    ) {
+        $this->pause = $pause ?? static function (int $seconds): void {
+            sleep($seconds);
+        };
+    }
+
+    /** @return Result<null> */
+    #[Override]
+    public function validate(TaskExecutionContext $context): Result
+    {
+        return Result::success('Input validated.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** @return Result<TaskOutcome|null> */
+    #[Override]
+    public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
+    {
+        if ($this->runOptions->isDryRun()) {
+            return Result::dryRunNoOp('Read New Subtitles reads nothing during a dry run.');
+        }
+        $rulesKey = $this->facts->rulesKey();
+        $this->alerts->forgetStale($rulesKey)->log($this->resultHandler, __METHOD__);
+        $settings = $this->checks->settings();
+        $owedCount = $this->alerts->owedCount($settings, $rulesKey)->log($this->resultHandler, __METHOD__);
+        $total = $owedCount->isSuccess() ? $owedCount->getValue() : 0;
+        $reporter->emit('running', 1, sprintf('Reading %s whose alerts are not known yet.', CountFormatter::withNoun($total, 'new subtitle', 'new subtitles')), null, 'info');
+
+        $read = 0;
+        $stopped = '';
+        /** @var list<int> $waiting */
+        $waiting = [];
+        foreach ([true, false] as $waitingRows) {
+            $before = PHP_INT_MAX;
+            while ($stopped === '') {
+                $stopped = $this->stopReason($reporter);
+                if ($stopped !== '') {
+                    break;
+                }
+                $owed = $this->alerts->owedIds($settings, $rulesKey, $waitingRows, $before, $this->batch)->log($this->resultHandler, __METHOD__);
+                if ($owed->isFailure()) {
+                    return Result::databaseFailure('The new subtitles whose alerts are not known could not be listed.')
+                        ->withCategory(LogCategory::forClass(self::class))->withCause($owed);
+                }
+                $ids = $owed->getValue();
+                if ($ids === []) {
+                    break;
+                }
+                $before = min($ids);
+                $pending = $this->readBatch($ids, false);
+                foreach ($pending as $id) {
+                    if (count($waiting) < self::WAITING_ROWS) {
+                        $waiting[] = $id;
+                    }
+                }
+                $read += count($ids);
+                $reporter->emit('running', min(89, max(1, intdiv($read * 90, max(1, $total)))), sprintf('Read %s of %s.', CountFormatter::format($read), CountFormatter::withNoun(max($read, $total), 'new subtitle', 'new subtitles')), null, 'info');
+            }
+        }
+        if ($stopped === '' && $waiting !== []) {
+            $stopped = $this->waitForExtractions($waiting, $reporter);
+        }
+
+        $counts = CountFormatter::withNoun($read, 'new subtitle', 'new subtitles');
+        if ($stopped === 'canceled') {
+            return Result::noOp('Read New Subtitles was canceled after ' . $counts . '. The next run reads the rest.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+        }
+        $message = $stopped === 'scan'
+            ? 'Paused for a library scan after ' . $counts . '. The next run goes on after the scan.'
+            : ($read === 0 ? 'Every new subtitle was read already.' : 'Read ' . $counts . ', whose alerts New Subtitles now shows.');
+
+        return Result::successWithObject(new SystemTaskOutcome($message), $message)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Reads the rows of these ids and tells the open pages which of them it read, and answers the
+     * ids of the rows that wait for an extraction.
+     *
+     * @param list<int> $ids
+     * @return list<int>
+     */
+    private function readBatch(array $ids, bool $keepWaiting): array
+    {
+        $listings = $this->checks->listingsByIds($ids)->log($this->resultHandler, __METHOD__);
+        if ($listings->isFailure()) {
+            return [];
+        }
+        $pending = $this->reads->readRows($listings->getValue(), $keepWaiting);
+        $this->notifier->subtitlesRead($keepWaiting ? $ids : array_values(array_diff($ids, $pending)));
+
+        return $pending;
+    }
+
+    /**
+     * Waits for the extractions the reads started and reads their rows as each ends, until none
+     * waits or the wait's time is up, when the rows still waiting are kept as Not Read. A scan or
+     * a cancel ends the wait, and the rows still waiting stay for the next run.
+     *
+     * @param list<int> $waiting
+     * @return string why the wait ended early, or empty
+     */
+    private function waitForExtractions(array $waiting, TaskProgressReporter $reporter): string
+    {
+        $reporter->emit('running', 90, sprintf('Waiting for the tracks of %s to be extracted.', CountFormatter::withNoun(count($waiting), 'subtitle', 'subtitles')), null, 'info');
+        $until = $this->clock->now() + SettingsRegistry::NEW_SUBTITLES_READ_EXTRACTION_WAIT_SECONDS;
+        while ($waiting !== []) {
+            ($this->pause)(SettingsRegistry::NEW_SUBTITLES_READ_EXTRACTION_LOOK_SECONDS);
+            $stopped = $this->stopReason($reporter);
+            if ($stopped !== '') {
+                return $stopped;
+            }
+            $last = $this->clock->now() >= $until;
+            $still = [];
+            foreach (array_chunk($waiting, max(1, $this->batch)) as $ids) {
+                $still = [...$still, ...$this->readBatch($ids, $last)];
+            }
+            $waiting = $last ? [] : $still;
+        }
+
+        return '';
+    }
+
+    /** Why the run stops now: `canceled`, `scan` while a library scan runs or waits, or empty. */
+    private function stopReason(TaskProgressReporter $reporter): string
+    {
+        if ($reporter->isCancelRequested()) {
+            return 'canceled';
+        }
+        $active = $this->scans->any()->log($this->resultHandler, __METHOD__);
+
+        return $active->isSuccess() && $active->getValue() === true ? 'scan' : '';
+    }
+}

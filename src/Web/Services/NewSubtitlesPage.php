@@ -9,6 +9,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertKind;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleFilter;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleListing;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitlesNotifier;
@@ -39,10 +40,11 @@ readonly class NewSubtitlesPage
 
     /**
      * One page of the rows the query matches, with the status menu's counts, the languages of
-     * the list, the settings that decide which filter groups the toolbar shows, and `drawnAt`,
-     * the time before the rows were read, from which {@see self::arrivedSince()} counts.
+     * the list, the items of the Alerts menu, the settings that decide which filter groups the
+     * toolbar shows, and `drawnAt`, the time before the rows were read, from which
+     * {@see self::arrivedSince()} counts.
      *
-     * @return array{rows: list<NewSubtitlePageRow>, counts: array{all: int, waiting: int, checked: int, ignored: int}, total: int, selectable: int, page: int, pages: int, listing: bool, showsOrigin: bool, showsLanguage: bool, languages: list<string>, moreLanguages: list<string>, languageNames: array<string, string>, error: string, drawnAt: string}
+     * @return array{rows: list<NewSubtitlePageRow>, counts: array{all: int, waiting: int, checked: int, ignored: int}, total: int, selectable: int, page: int, pages: int, listing: bool, showsOrigin: bool, showsLanguage: bool, languages: list<string>, moreLanguages: list<string>, languageNames: array<string, string>, alerts: list<array{value: string, label: string, count: int, title: string}>, error: string, drawnAt: string}
      */
     public function page(NewSubtitlesQuery $query): array
     {
@@ -73,9 +75,33 @@ readonly class NewSubtitlesPage
             'languages' => array_slice($codes, 0, self::LANGUAGE_BUTTONS),
             'moreLanguages' => array_slice($codes, self::LANGUAGE_BUTTONS),
             'languageNames' => $this->languageNames([...$codes, ...$query->languages]),
+            'alerts' => $this->alertMenu($query),
             'error' => $listings->isFailure() ? ReaderMessage::of($listings) : '',
             'drawnAt' => $drawnAt,
         ];
+    }
+
+    /**
+     * The items of the Alerts menu: All, with every row of the status and the other filters, and
+     * then each kind of alert those rows show, in the order of {@see NewSubtitleAlertKind}, with
+     * its count. A kind no row shows is left out, unless it is the kind chosen, so the menu still
+     * names the choice. A failed count is logged and offers All alone.
+     *
+     * @return list<array{value: string, label: string, count: int, title: string}>
+     */
+    public function alertMenu(NewSubtitlesQuery $query): array
+    {
+        $read = $this->store->alertCounts($query)->log($this->resultHandler, __METHOD__);
+        $counts = $read->isSuccess() ? $read->getValue() : [];
+        $items = [['value' => '', 'label' => 'All', 'count' => $counts['all'] ?? 0, 'title' => 'Every subtitle, whatever its alerts say.']];
+        foreach (NewSubtitleAlertKind::cases() as $kind) {
+            $count = $counts[$kind->value] ?? 0;
+            if ($count > 0 || $query->alert === $kind->value) {
+                $items[] = ['value' => $kind->value, 'label' => $kind->label(), 'count' => $count, 'title' => $kind->description()];
+            }
+        }
+
+        return $items;
     }
 
     /**

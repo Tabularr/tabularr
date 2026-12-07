@@ -8,7 +8,7 @@ use App\Core\Utils\Cast;
 
 /**
  * What the toolbar of the New Subtitles page chooses: the status, Show, Origin, the languages,
- * and the search. The page reads it from the request's query with {@see fromInput()}, and a
+ * the kind of alert, and the search. The page reads it from the request's query with {@see fromInput()}, and a
  * value the filter does not know falls back to that key's default, so a hand-made link never
  * fails.
  */
@@ -24,6 +24,7 @@ final readonly class NewSubtitleFilter
      * @param NewSubtitleStatus|null $status Null is All.
      * @param list<string> $languages Uppercase two-letter codes and {@see NO_LANGUAGE}, and
      *        an empty list keeps every language.
+     * @param NewSubtitleAlertKind|null $alert The kind of alert a row shows, or null for every row.
      */
     public function __construct(
         public ?NewSubtitleStatus $status = NewSubtitleStatus::Waiting,
@@ -31,6 +32,7 @@ final readonly class NewSubtitleFilter
         public NewSubtitleOrigin $origin = NewSubtitleOrigin::All,
         public array $languages = [],
         public string $search = '',
+        public ?NewSubtitleAlertKind $alert = null,
     ) {}
 
     /** The page's first view: Waiting, with every other choice at All. */
@@ -40,7 +42,7 @@ final readonly class NewSubtitleFilter
     }
 
     /**
-     * Reads `status`, `show`, `origin`, `languages[]`, and `q`.
+     * Reads `status`, `show`, `origin`, `languages[]`, `alert`, and `q`.
      *
      * @param array<array-key, mixed> $input
      */
@@ -61,18 +63,24 @@ final readonly class NewSubtitleFilter
             origin: NewSubtitleOrigin::tryFrom(strtolower(trim(Cast::toString($input['origin'] ?? '')))) ?? NewSubtitleOrigin::All,
             languages: $languages,
             search: mb_substr(trim(Cast::toString($input['q'] ?? '')), 0, self::SEARCH_MAX_LENGTH),
+            alert: NewSubtitleAlertKind::tryFrom(strtolower(trim(Cast::toString($input['alert'] ?? '')))),
         );
     }
 
     public function withStatus(?NewSubtitleStatus $status): self
     {
-        return new self($status, $this->show, $this->origin, $this->languages, $this->search);
+        return new self($status, $this->show, $this->origin, $this->languages, $this->search, $this->alert);
     }
 
     /** @param list<string> $languages */
     public function withLanguages(array $languages): self
     {
-        return new self($this->status, $this->show, $this->origin, $languages, $this->search);
+        return new self($this->status, $this->show, $this->origin, $languages, $this->search, $this->alert);
+    }
+
+    public function withAlert(?NewSubtitleAlertKind $alert): self
+    {
+        return new self($this->status, $this->show, $this->origin, $this->languages, $this->search, $alert);
     }
 
     /**
@@ -94,6 +102,9 @@ final readonly class NewSubtitleFilter
         }
         if ($this->languages !== []) {
             $query['languages'] = array_map(static fn(string $code): string => $code === self::NO_LANGUAGE ? $code : strtolower($code), $this->languages);
+        }
+        if ($this->alert !== null) {
+            $query['alert'] = $this->alert->value;
         }
         if ($this->search !== '') {
             $query['q'] = $this->search;
