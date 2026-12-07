@@ -384,6 +384,13 @@ V306 does the same for Audio Languages to Keep of Remove Audio in Other Language
 `en`, `und`, and `mul` too, because Remove Undetermined Audio decides a track tagged `und`, or with no
 tag, before the list is read.
 
+V308 indexes the IDs that `metadataprovider_titles` names, so Metadata Matches finds a title by a
+TMDB, TVDB, or IMDb ID through an index rather than by reading every provider record.
+
+V309 adds `episode_order_read_at` to `mediaserver_titles`, when Tabularr last read the order a show
+is in from its media server. A sync and Set in Plex write it apart from the row's values, so a read
+that finds the same order journals no change, and Compare Episodes names it.
+
 ### Change journal
 
 `Schema\MediaChangeJournal` keeps `media_changes` in the main database, where triggers write

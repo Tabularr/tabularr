@@ -15,7 +15,7 @@ help:
 
 ## When to use it
 
-It is the task behind *Purge Scanned Data* in the menu of a library or a path on {page:Settings.Libraries}, *Delete Library* and *Delete Path* when you check the box that also deletes the scanned data, such as *Also permanently delete all scanned data for this library*, *Remove* on a work folder, and *Purge Orphaned Files* on {page:Settings.Database}. It runs in the background, because the purge of a library with hundreds of thousands of files takes minutes, and a page should never wait that long.
+It is the task behind *Purge Scanned Data* in the menu of a library or a path on {page:Settings.Libraries}, *Delete Library* and *Delete Path* when you check the box that also deletes the scanned data, such as *Also permanently delete all scanned data for this library*, *Remove* on a work folder, and *Purge Orphaned Files*, *Remove Empty Titles*, and *Remove Albums Without Audio or Video* on {page:Settings.Database}, which purge only the titles you checked in their dialogs. It runs in the background, because the purge of a library with hundreds of thousands of files takes minutes, and a page should never wait that long.
 
 ## What it does
 
@@ -26,7 +26,7 @@ A purge is a restart from scratch for what it purges. Every file record goes, wi
 <!-- task:summary b4631100 -->
 
 1. It waits while a scan or a read of a connection runs, and none of them starts while it runs, so a scan never adds a file to a library while its purge removes them.
-2. It finds the files and the titles it purges, and keeps their numbers in a list of its own.
+2. It finds the files and the titles it purges, reading only those under the library's own folders, so it starts at once however many files the other libraries hold, and keeps their numbers in a list of its own.
 3. It deletes the files 10,000 at a time, each batch in one step, and then the titles 1,000 at a time, each title with its episodes or tracks in one step. The dialog that started it and {page:Tasks} show how many it has removed.
 4. It removes the people who are credited on no title anymore.
 5. When you asked to remove the library, the path, or the work folder with its data, it removes it from the settings once the whole purge succeeded.
