@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Views;
 
+use App\Core\Utils\DateFormatter;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
 use App\Web\Presenters\EpisodeOrderLine;
 use PHPUnit\Framework\TestCase;
@@ -42,7 +43,29 @@ final class EpisodeCompareFooterViewTest extends TestCase
         $html = self::footer(self::line(offered: EpisodeOrderLine::OFFERED, inUse: true, inPlexNow: EpisodeOrderLine::PLEX_CURRENT), 'order:tmdbAiring');
 
         self::assertStringContainsString('<button type="button" class="btn btn--ghost" disabled aria-pressed="true" data-tooltip="Tabularr numbers this series by TMDB Aired already.">Set in Tabularr</button>', $html);
-        self::assertStringContainsString('Tabularr numbers this series by TMDB Aired already. Plex shows this series in TMDB Aired already.', $html);
+        self::assertStringContainsString('Tabularr numbers this series by TMDB Aired already. Plex showed this series in TMDB Aired when Tabularr last read its order from Plex.', $html);
+    }
+
+    /**
+     * PURGE-AND-ORDER-LEFTOVERS item 5: what Plex showed when Tabularr last read the series' order
+     * may be stale, because a person can change the order in Plex itself, so Set in Plex stays
+     * pressable and reads Plex when it is pressed, and the footer says when Tabularr read the order.
+     */
+    public function testAnOrderPlexShowedAtTheLastReadCanStillBeSetInPlexAndSaysWhenItWasRead(): void
+    {
+        $html = self::footer(self::line(offered: EpisodeOrderLine::OFFERED, inPlexNow: EpisodeOrderLine::PLEX_CURRENT), 'order:tmdbAiring', plexReadAt: '2026-12-07 08:15:00');
+
+        self::assertMatchesRegularExpression('~data-action="episode-compare.set-in-plex" data-compare-title="7" data-compare-wish="order:tmdbAiring"~', $html);
+        self::assertStringNotContainsString(' disabled', $html);
+        self::assertStringContainsString('Plex showed this series in TMDB Aired when Tabularr last read its order from Plex on 2026-12-07 at 08:15.', $html);
+    }
+
+    /** Beside any other order the footer says when Tabularr last read the series' order from Plex. */
+    public function testTheFooterSaysWhenTabularrLastReadTheOrderFromPlex(): void
+    {
+        $html = self::footer(self::line(offered: EpisodeOrderLine::OFFERED), 'order:tmdbAiring', plexReadAt: '2026-12-07 08:15:00');
+
+        self::assertStringContainsString('Tabularr last read this series&#039; order from Plex on 2026-12-07 at 08:15.', $html);
     }
 
     public function testWithoutAMediaServerThatSetsOrdersThereIsNoSetInPlex(): void
@@ -72,16 +95,17 @@ final class EpisodeCompareFooterViewTest extends TestCase
     }
 
     /** @return array<string, mixed> */
-    private static function compared(EpisodeOrderLine $line, string $wish, bool $setInPlex): array
+    private static function compared(EpisodeOrderLine $line, string $wish, bool $setInPlex, ?string $plexReadAt = null): array
     {
-        return ['title' => 'Show', 'service' => 'tmdb', 'provider' => 'TMDB', 'value' => $line->value, 'lines' => [$line], 'rows' => [], 'free' => [], 'held' => [], 'answered' => false, 'setInPlex' => $setInPlex, 'wish' => $wish];
+        return ['title' => 'Show', 'service' => 'tmdb', 'provider' => 'TMDB', 'value' => $line->value, 'lines' => [$line], 'rows' => [], 'free' => [], 'held' => [], 'answered' => false, 'setInPlex' => $setInPlex, 'wish' => $wish, 'plexReadAt' => $plexReadAt];
     }
 
-    private static function footer(EpisodeOrderLine $line, string $wish, bool $setInPlex = true): string
+    private static function footer(EpisodeOrderLine $line, string $wish, bool $setInPlex = true, ?string $plexReadAt = null): string
     {
         return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/episode-compare-footer.php', [
-            'titleId'  => 7,
-            'compared' => self::compared($line, $wish, $setInPlex),
+            'titleId'       => 7,
+            'compared'      => self::compared($line, $wish, $setInPlex, $plexReadAt),
+            'dateFormatter' => new DateFormatter(DateFormatter::FORMAT_ISO),
         ]);
     }
 }

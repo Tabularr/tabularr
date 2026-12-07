@@ -1537,6 +1537,8 @@ final class CurrentSchema
             /* sql-identifier: PROVIDER_ID_SEARCH_INDEXES holds only literal DDL */
             $this->db->exec($sql);
         }
+        // When Tabularr last read the episode order each show is in. See V309EpisodeOrderReadAt.
+        $this->ddl->addColumnIfMissing('mediaserver_titles', 'episode_order_read_at', self::MEDIASERVER_TITLE_EPISODE_ORDER_READ_AT);
     }
 
     /**
@@ -3104,6 +3106,12 @@ SQL;
      * server does not say.
      */
     public const string MEDIASERVER_LIBRARY_EPISODE_ORDER = 'TEXT';
+
+    /**
+     * The type of `mediaserver_titles.episode_order_read_at`, when Tabularr last read the episode
+     * order the server shows the show in, as a UTC date and time, null where it has not read it.
+     */
+    public const string MEDIASERVER_TITLE_EPISODE_ORDER_READ_AT = 'TEXT';
 
     /**
      * The MediaInfo fields common enough to leave `misc_json` for a column of their own, by

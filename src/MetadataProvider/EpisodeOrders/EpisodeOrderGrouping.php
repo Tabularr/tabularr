@@ -47,7 +47,7 @@ final class EpisodeOrderGrouping
                        v.episode_order AS tvdb_order, v.episode_order_name AS tvdb_order_name, v.provider_id AS tvdb_provider_id, v.episodes_fit AS tvdb_fit,
                        v.episodes_at_number AS tvdb_at_number, v.episodes_at_another AS tvdb_at_another, v.episodes_without_match AS tvdb_without_match, v.episodes_to_review AS tvdb_to_review, v.order_randomized AS tvdb_randomized,
                        COALESCE(p.failure, p.episodes_failure) AS fetch_failure, c.not_on_provider_at,
-                       ms.remote_episode_order, ms.remote_episode_order_name, ms.remote_episode_orders_json, ms.service AS server_service,
+                       ms.remote_episode_order, ms.remote_episode_order_name, ms.remote_episode_orders_json, ms.episode_order_read_at, ms.service AS server_service,
                        (SELECT l.episode_order FROM mediaserver_libraries l WHERE l.connection_id = ms.connection_id AND l.remote_library_id = ms.remote_library_id) AS library_episode_order,
                        CASE
                            WHEN c.episode_orders_hidden_at IS NOT NULL THEN 'hidden'

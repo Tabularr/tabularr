@@ -1417,6 +1417,13 @@ All notable changes to this project are documented here. The format follows
   "Queued Rename Files for 2 files.", was hidden, and no toast said it either. It shows on the
   slim band as on the full one, in the band's own colors in every tone, and a message too long
   for the band ends in an ellipsis.
+- **Connections — Set in Plex reads the order Plex shows a series in when you press it.** In
+  *Compare Episodes*, Set in Plex stayed disabled while the last sync said Plex already showed
+  the series in that order, so an order changed in Plex itself since then kept it off. Opening
+  *Compare Episodes* asks Plex nothing, Set in Plex is pressable wherever Plex can be set to the
+  order, and pressing it reads the order from Plex first and acts on what Plex shows. The footer
+  says when Tabularr last read the series' order from Plex, and a sync or Set in Plex keeps that
+  time. Updating adds the column that holds it.
 - **UI — The detail band's Metadata line gives way at narrow widths, and Links keeps its columns
   apart.** The "Metadata from Sonarr, Plex, TheTVDB, and TMDB" line beside the tabs wrapped
   upward toward the IDs from 960 pixels to 1,450 pixels wide, and below 960 pixels it took a line

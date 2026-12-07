@@ -7,6 +7,7 @@ namespace Tests\Unit\Notifications;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\AppAddress;
+use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
@@ -27,7 +28,6 @@ use App\Notifications\NotificationSubscription;
 use App\Notifications\NotificationTarget;
 use App\Notifications\NotificationTargetRepository;
 use App\Notifications\NotificationTargetTypes;
-use App\Core\Logging\LoggerInterface;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Notifications\FixedPosters;
 
