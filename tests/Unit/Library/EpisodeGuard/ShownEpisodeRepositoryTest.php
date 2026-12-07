@@ -94,7 +94,7 @@ final class ShownEpisodeRepositoryTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * The heading of a series on Media Server Episodes counts every file of the series its view
+     * The heading of a series on Media Server Matching counts every file of the series its view
      * holds, of the kinds asked, hidden or not as asked, on a server that is judged now, which is
      * what the whole list holds of the series however it is paged.
      */
@@ -120,7 +120,7 @@ final class ShownEpisodeRepositoryTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * Each kind's count of Media Server Episodes is the number of its rows the whole list holds,
+     * Each kind's count of Media Server Matching is the number of its rows the whole list holds,
      * for every file, the hidden files, a set of series or every series but it, one series, and a
      * search, whichever table the count starts from.
      */

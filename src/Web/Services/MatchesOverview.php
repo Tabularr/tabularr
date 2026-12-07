@@ -30,7 +30,7 @@ use App\Web\Presenters\ReviewMatchesQuery;
  * which it hands them to through the layout. Any other page's top bar reads only
  * {@see self::waiting()}, which counts the areas in their order and stops at the first that has
  * something waiting, and reads only the counts that can wait: the few counts of Title Matching, the stored
- * groups of Episode Matching, and Media Server Episodes. Compare Providers waits for nothing, and the counts
+ * groups of Episode Matching, and Media Server Matching. Compare Providers waits for nothing, and the counts
  * of the titles that need nothing are drawn only on the overview, so the top bar reads neither.
  *
  * Every count it reads is stored once for every worker in
@@ -210,7 +210,7 @@ class MatchesOverview implements SharedCountSource
 
     /**
      * Whether Episodes is on, how many series each of its groups holds, and the counts of
-     * Media Server Episodes, all from one read of the stored groups. Without what was set, the
+     * Media Server Matching, all from one read of the stored groups. Without what was set, the
      * groups leave out Set in Tabularr and Set in Plex, which the top bar never counts.
      *
      * @return Result<array{on: bool, groups: array<string, int>, servers: array{shown: int, waiting: int, servers: list<array{name: string, shown: int, wrong: int}>}}>

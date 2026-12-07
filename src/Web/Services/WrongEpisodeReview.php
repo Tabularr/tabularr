@@ -125,7 +125,7 @@ class WrongEpisodeReview
 
     /**
      * How many files of these kinds each series of a page has in its view, for the series' heading
-     * on Media Server Episodes, hidden ones left out, or only the hidden ones for Hidden.
+     * on Media Server Matching, hidden ones left out, or only the hidden ones for Hidden.
      *
      * @param list<ShownEpisodeKind> $kinds
      * @param list<array{row: ShownEpisodeRow, link: string}> $page
@@ -182,7 +182,7 @@ class WrongEpisodeReview
     }
 
     /**
-     * Lists one hidden file under Wrong Episodes or Waiting for Episode Matching again.
+     * Lists one hidden file under Wrong Episodes or Order Pending again.
      *
      * @return Result<string> The notice the page shows.
      */
@@ -191,7 +191,7 @@ class WrongEpisodeReview
         $done = $this->shown->unhide($rowId);
 
         return $done->isFailure() ? $done : Result::successWithString(
-            $done->getValue() > 0 ? 'Unhidden. The file is listed under Media Server Episodes again.' : 'The file was not hidden.',
+            $done->getValue() > 0 ? 'Unhidden. The file is listed under Media Server Matching again.' : 'The file was not hidden.',
             'Wrong episode unhidden.',
             LogLevel::Info,
         )->withCategory(LogCategory::forClass(self::class));

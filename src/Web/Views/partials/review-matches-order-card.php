@@ -16,6 +16,7 @@ use App\Web\Presenters\EpisodeOrderWayAction;
 use App\Web\Presenters\EpisodeOrderWayState;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\LineParts;
+use App\Web\Presenters\MatchesViewName;
 use App\Web\Presenters\ReviewMatchesQuery;
 use App\Web\Presenters\RowMenu;
 use App\Web\Presenters\SiteIdLink;
@@ -52,8 +53,9 @@ use App\Web\Presenters\ViewEscape;
 
 $done ??= null;
 $group = $row->group;
-// The files a media server shows wrong are listed under Waiting for Episode Matching while their series waits under Episode Matching.
+// The files a media server shows wrong are listed under Order Pending while their series waits under Episode Matching.
 $wrongView = in_array($group, EpisodeOrderGroup::waiting(), true) ? ReviewMatchesQuery::WRONG_WAITING : ReviewMatchesQuery::WRONG;
+$wrongName = MatchesViewName::qualified($wrongView);
 $best = $row->best();
 /** @var list<EpisodeOrderWay> $ways */
 $ways = $row->ways();
@@ -227,7 +229,7 @@ $keptWay = !$placed && $doneAt !== 'menu' && $undoVals !== '' && $ways === [] &&
                     <?php if ($server->wrong() === 0): ?>
                         <span class="pm-shows__right"><?= Icon::StatusCompleted->html('pm-shows__check') ?> <?= ViewEscape::escape($server->sentence()) ?></span>
                     <?php else: ?>
-                        <a class="pm-shows__wrong" href="<?= ViewEscape::escape((new ReviewMatchesQuery($wrongView, titleId: $row->titleId))->url()) ?>" data-tooltip="<?= $wrongView === ReviewMatchesQuery::WRONG_WAITING ? 'List these files under Waiting for Episode Matching' : 'List these files under Wrong Episodes' ?>"><?= Icon::StatusWarning->html() ?> <?= ViewEscape::escape($server->sentence()) ?></a>
+                        <a class="pm-shows__wrong" href="<?= ViewEscape::escape((new ReviewMatchesQuery($wrongView, titleId: $row->titleId))->url()) ?>" data-tooltip="List these files under <?= ViewEscape::escape($wrongName) ?>"><?= Icon::StatusWarning->html() ?> <?= ViewEscape::escape($server->sentence()) ?></a>
                     <?php endif; ?>
                 </li>
             <?php endforeach; ?>

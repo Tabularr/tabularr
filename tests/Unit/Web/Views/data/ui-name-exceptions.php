@@ -21,8 +21,8 @@ declare(strict_types=1);
 return [
     [
         'name' => 'Decide',
-        'sentence' => 'To Decide',
-        'why' => 'To Decide is the view of Review Matches that the link opens, and its last word is not the Decide badge of a subtitle step.',
+        'sentence' => 'Potential Match',
+        'why' => 'Potential Match is the view of Review Matches that the link opens, and its last word is not the Decide badge of a subtitle step.',
     ],
     [
         'name' => 'Server',

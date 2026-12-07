@@ -98,7 +98,7 @@ class CompareProviders
     /**
      * One page of a view of Compare Providers: its rows, its total under the search, the count of
      * the whole view on the side shown, which the page writes beside the view's name, and for
-     * Missing Titles how many titles wait under To Decide instead and whether its titles carry the
+     * Only on TVDB or TMDB how many titles wait under Potential Match instead and whether its titles carry the
      * having site's count of votes, which orders them, and for Unlinked Records how many records
      * name another record and how many name none.
      *
@@ -182,8 +182,8 @@ class CompareProviders
     }
 
     /**
-     * The count of Missing Titles on one side, or with `$state` Review the count of the titles
-     * that wait under To Decide instead, stored until a table it read changes for the same reason and
+     * The count of Only on TVDB or TMDB on one side, or with `$state` Review the count of the titles
+     * that wait under Potential Match instead, stored until a table it read changes for the same reason and
      * under the same rule as {@see self::recordsCounted()}.
      *
      * @return Result<int>
@@ -297,7 +297,7 @@ class CompareProviders
      * more than one connection is on. A kind with one connection on names none, because the kind's
      * own name says which it is.
      *
-     * @param list<array<string, mixed>> $rows The rows of Missing Titles as the repository reads them.
+     * @param list<array<string, mixed>> $rows The rows of Only on TVDB or TMDB as the repository reads them.
      * @return array<int, string>
      */
     private function managerConnections(array $rows): array

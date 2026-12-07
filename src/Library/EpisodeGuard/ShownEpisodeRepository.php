@@ -216,7 +216,7 @@ class ShownEpisodeRepository
 
     /**
      * How many files of these kinds each of these series has, hidden ones left out, or only the
-     * hidden ones when `$hidden` is true. The heading of a series on Media Server Episodes counts
+     * hidden ones when `$hidden` is true. The heading of a series on Media Server Matching counts
      * every file of the series in its view, and a page shows only some of them when the series
      * goes on to the next page. A series with none is left out.
      *

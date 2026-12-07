@@ -20,12 +20,12 @@ use App\Web\Presenters\ServiceMark;
 use App\Web\Presenters\ViewEscape;
 
 /**
- * The views of Media Server Episodes in Metadata Matches: the files a media server shows as another episode or
+ * The views of Media Server Matching in Metadata Matches: the files a media server shows as another episode or
  * matched to none, and Hidden's list of the files a person hid there, which offers Unhide in place of Hide.
  * The kind toggle and Export Table as CSV are in the toolbar the content partial draws.
  *
  * The table reads as a list of episodes under their series. A heading row names each series once,
- * at the size of a title on To Decide, with how many files of it the view holds, which `seriesFiles`
+ * at the size of a title on Potential Match, with how many files of it the view holds, which `seriesFiles`
  * counts across every page, and Hide All at the right edge, in line with each row's Hide. A series
  * whose files the page's order parts has a heading over each run of them. Each file is one row:
  * its season and episode number in a code token, then the name of the episode the file holds, in
@@ -73,7 +73,7 @@ $hideAllVals = Json::encodeValue(['from' => 'review', 'group' => $query->group])
     $shownKind = ShownEpisodeKind::tryFrom($query->group);
     [$emptyTitle, $emptyHint] = match (true) {
         $hiddenFiles && $query->search !== '' => ['No hidden file of a series that matches “' . $query->search . '” is listed here.', 'The search looks in each series\' name, year, and folder name. Clear the search field to list every hidden file.'],
-        $hiddenFiles => ['No files are hidden.', 'Hide a file on Wrong Episodes or Waiting for Episode Matching to put it out of the way while the media server shows it wrong in the same way.'],
+        $hiddenFiles => ['No files are hidden.', 'Hide a file on Media Server: Wrong Episodes or Media Server: Order Pending to put it out of the way while the media server shows it wrong in the same way.'],
         $review['groups'] === [] => ['Shows Another Episode and Not Matched are turned off.', 'Turn one on in the Title Matching section of ' . SettingsPath::Metadata->value . ' to list its files here.'],
         $query->search !== '' => ['No file of a series that matches “' . $query->search . '” is listed here.', 'The search looks in each series\' name, year, and folder name. Clear the search field to list the files of every series.'],
         $review['series'] !== '' && array_sum($review['groups']) === 0 => ['No media server shows a wrong episode of ' . $review['series'] . '.', 'Remove the filter to list the files of every series.'],
@@ -144,7 +144,7 @@ $hideAllVals = Json::encodeValue(['from' => 'review', 'group' => $query->group])
                                 <?php endif; ?>
                                 <?php if ($hiddenFiles): ?>
                                     <button type="button" class="btn btn--sm btn--icon btn--ghost" data-row-action="hide" data-row-icon="preview" hx-post="/ui/wrong-episodes/<?= (int) $row->rowId ?>/unhide" hx-target="closest tr" hx-swap="outerHTML"
-                                            data-tooltip="List this file under Media Server Episodes again" aria-label="Unhide"><?= Icon::Preview->html() ?></button>
+                                            data-tooltip="List this file under Media Server Matching again" aria-label="Unhide"><?= Icon::Preview->html() ?></button>
                                 <?php else: ?>
                                     <button type="button" class="btn btn--sm btn--icon btn--ghost" data-row-action="hide" data-row-icon="hide-hidden" hx-post="/ui/wrong-episodes/<?= (int) $row->rowId ?>/hide" hx-target="closest tr" hx-swap="outerHTML"
                                             data-tooltip="Hide this file while the server shows it wrong in the same way" aria-label="Hide"><?= Icon::HideHidden->html() ?></button>

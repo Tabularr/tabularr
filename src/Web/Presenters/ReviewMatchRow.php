@@ -16,14 +16,14 @@ use App\Web\Config\DetailPanelLink;
  * One title on Metadata Matches for one provider: what the files say of it, the ids it holds,
  * what keeps it unmatched, and its candidates.
  *
- * `state` is a key of {@see self::STATES}. To Decide lists only `review`.
+ * `state` is a key of {@see self::STATES}. Potential Match lists only `review`.
  */
 final readonly class ReviewMatchRow
 {
     /** The states a row can be in, with the badge each shows on a Missing view. */
     public const array STATES = [
-        'review'          => 'To Decide',
-        'not_found'       => 'Not Found',
+        'review'          => 'Potential Match',
+        'not_found'       => 'No Match',
         'not_on_provider' => 'Not on Provider',
         'confirmed'       => 'Confirmed',
         'matched'         => 'Matched',

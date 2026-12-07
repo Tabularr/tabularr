@@ -9,8 +9,9 @@ use App\Web\Config\AppDestination;
 /**
  * The Matches list down the left side of every Metadata Matches page, in the sidebar the settings
  * pages use: Overview first, then each area's name over its views, each view with its count, and
- * Hidden as a link at the end. The Titles views end with each provider's Matched view and Your
- * Matches, whose counts stay quiet, because a matched or decided title waits for nothing. Below 960 pixels the same list is drawn as two rows of tabs above
+ * Hidden as a link at the end, each view named by the term {@see MatchesViewName} defines. The
+ * Titles views end with each provider's Matched view and Set by You, whose counts stay quiet, because
+ * a matched or decided title waits for nothing. Below 960 pixels the same list is drawn as two rows of tabs above
  * the page, the areas with what waits in each, then the current area's views.
  *
  * A view's count is colored by its tone while it holds something: the accent for what waits for
@@ -42,19 +43,19 @@ final readonly class MatchesMenu
     {
         $here = static fn(string $view, string $group = ''): bool => $query !== null && $query->view === $view && ($group === '' || $query->group === $group);
         $titles = [
-            self::view('To Decide', $figures->toDecide, MatchesTone::Wait, ReviewMatchesQuery::NEEDS_REVIEW, $here(ReviewMatchesQuery::NEEDS_REVIEW)),
-            self::view('Not Found', array_sum($figures->notFound), MatchesTone::Wait, ReviewMatchesQuery::NOT_FOUND, $here(ReviewMatchesQuery::NOT_FOUND)),
+            self::view(MatchesViewName::label(ReviewMatchesQuery::NEEDS_REVIEW), $figures->toDecide, MatchesTone::Wait, ReviewMatchesQuery::NEEDS_REVIEW, $here(ReviewMatchesQuery::NEEDS_REVIEW)),
+            self::view(MatchesViewName::label(ReviewMatchesQuery::NOT_FOUND), array_sum($figures->notFound), MatchesTone::Wait, ReviewMatchesQuery::NOT_FOUND, $here(ReviewMatchesQuery::NOT_FOUND)),
         ];
         foreach ($figures->missing as $missing) {
             $view = ReviewMatchesQuery::MISSING_PREFIX . $missing['service'];
-            $titles[] = self::view('Missing ' . $missing['label'], $missing['count'], !$figures->matchingOn && $missing['needed'] > 0 ? MatchesTone::Wait : MatchesTone::Quiet, $view, $here($view));
+            $titles[] = self::view(MatchesViewName::label($view, provider: $missing['label']), $missing['count'], !$figures->matchingOn && $missing['needed'] > 0 ? MatchesTone::Wait : MatchesTone::Quiet, $view, $here($view));
         }
-        $titles[] = self::view('Moved Titles', $figures->moved, MatchesTone::Wait, ReviewMatchesQuery::MOVED, $here(ReviewMatchesQuery::MOVED));
+        $titles[] = self::view(MatchesViewName::label(ReviewMatchesQuery::MOVED), $figures->moved, MatchesTone::Wait, ReviewMatchesQuery::MOVED, $here(ReviewMatchesQuery::MOVED));
         foreach ($figures->matched as $matched) {
             $view = ReviewMatchesQuery::MATCHED_PREFIX . $matched['service'];
-            $titles[] = self::view('Matched ' . $matched['label'], $matched['count'], MatchesTone::Quiet, $view, $here($view));
+            $titles[] = self::view(MatchesViewName::label($view, provider: $matched['label']), $matched['count'], MatchesTone::Quiet, $view, $here($view));
         }
-        $titles[] = self::view('Your Matches', $figures->yours, MatchesTone::Quiet, ReviewMatchesQuery::YOURS, $here(ReviewMatchesQuery::YOURS));
+        $titles[] = self::view(MatchesViewName::label(ReviewMatchesQuery::YOURS), $figures->yours, MatchesTone::Quiet, ReviewMatchesQuery::YOURS, $here(ReviewMatchesQuery::YOURS));
         $episodes = [];
         foreach (EpisodeOrderGroup::cases() as $group) {
             $count = $figures->group($group);
@@ -66,8 +67,8 @@ final readonly class MatchesMenu
             $episodes[] = self::view($group->label(), $count, $tone, ReviewMatchesQuery::ORDERS, $current, $group->value);
         }
         $servers = [
-            self::view('Wrong Episodes', $figures->wrongShown, MatchesTone::Worry, ReviewMatchesQuery::WRONG, $here(ReviewMatchesQuery::WRONG)),
-            self::view('Waiting for Episode Matching', $figures->wrongWaiting, MatchesTone::Quiet, ReviewMatchesQuery::WRONG_WAITING, $here(ReviewMatchesQuery::WRONG_WAITING)),
+            self::view(MatchesViewName::label(ReviewMatchesQuery::WRONG), $figures->wrongShown, MatchesTone::Worry, ReviewMatchesQuery::WRONG, $here(ReviewMatchesQuery::WRONG)),
+            self::view(MatchesViewName::label(ReviewMatchesQuery::WRONG_WAITING), $figures->wrongWaiting, MatchesTone::Quiet, ReviewMatchesQuery::WRONG_WAITING, $here(ReviewMatchesQuery::WRONG_WAITING)),
         ];
         $areas = [];
         foreach ([[MatchesArea::Titles, $titles], [MatchesArea::Episodes, $episodes], [MatchesArea::Servers, $servers]] as [$area, $views]) {
@@ -76,8 +77,8 @@ final readonly class MatchesMenu
         }
         $side = $query?->isCompare() === true ? $query->side : CompareSide::FIRST;
         $compare = [];
-        foreach ([ReviewMatchesQuery::COMPARE_TITLES => 'Missing Titles', ReviewMatchesQuery::COMPARE_RECORDS => 'Unlinked Records', ReviewMatchesQuery::COMPARE_SEASONS => 'Different Seasons'] as $view => $label) {
-            $compare[] = self::view($label, $figures->compare?->count($side, $view) ?? 0, MatchesTone::Quiet, $view, $here($view), '', $side);
+        foreach ([ReviewMatchesQuery::COMPARE_TITLES, ReviewMatchesQuery::COMPARE_RECORDS, ReviewMatchesQuery::COMPARE_SEASONS] as $view) {
+            $compare[] = self::view(MatchesViewName::label($view, side: $side), $figures->compare?->count($side, $view) ?? 0, MatchesTone::Quiet, $view, $here($view), '', $side);
         }
         $areas[] = ['area' => MatchesArea::Compare, 'url' => MatchesArea::Compare->path(), 'waiting' => 0, 'tone' => MatchesTone::Quiet, 'opens' => $figures->compare?->opens(CompareSide::FIRST) ?? [], 'views' => $compare];
 
@@ -86,7 +87,7 @@ final readonly class MatchesMenu
 
     /**
      * A Suggested sentence as HTML, followed by a button that opens the view it names, such as
-     * "Open To Decide", on the overview and in an area's heading alike, so a person need not work
+     * "Open Title: Potential Match", on the overview and in an area's heading alike, so a person need not work
      * out where the sentence means. The button names the view, because the line also shows on the
      * area's other views, and a count there would otherwise read as the count of the view on
      * screen. The sentence is escaped text, and a sentence that names no view the list holds has
@@ -100,9 +101,11 @@ final readonly class MatchesMenu
         foreach ($this->areas as $area) {
             foreach ($area['views'] as $view) {
                 if ($opens !== [] && [$view['view'], $view['group']] === $opens) {
+                    $name = $area['area']->shortName() . ': ' . $view['label'];
+
                     return $html . '<a class="btn btn--sm pm-suggestion__go" href="' . ViewEscape::escape($view['url']) . '"'
-                        . ' data-tooltip="' . ViewEscape::escape('Opens the ' . $view['label'] . ' view of ' . $area['area']->label()) . '">'
-                        . 'Open ' . ViewEscape::escape($view['label']) . '</a>';
+                        . ' data-tooltip="' . ViewEscape::escape('Opens the ' . $name . ' view of the Metadata Matches page') . '">'
+                        . 'Open ' . ViewEscape::escape($name) . '</a>';
                 }
             }
         }

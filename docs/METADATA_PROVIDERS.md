@@ -380,14 +380,14 @@ titles in the reference library on 2026-11-17.
 step, turns the search off, which `MetadataProviderMatching` reads. While it is off,
 `MetadataProviderTitleSync` sets no pass to search, so a title that nothing anchors stays on
 the owed list and the next pass after it is turned on searches it. `ProviderMatchReview` then
-gives To Decide and Not Found an empty scope, so nothing waits there, and the titles that lack a
+gives Title: Potential Match and Title: No Match an empty scope, so nothing waits there, and the titles that lack a
 match their kind needs wait under Title Matching in their place. The top bar shows Metadata
-Matches while any of its three areas, Title Matching, Episode Matching, and Media Server Episodes, holds something,
+Matches while any of its three areas, Title Matching, Episode Matching, and Media Server Matching, holds something,
 which `TopbarCounts::alerts()` reads. Its count is what waits in the area the overview suggests,
 the first of the three that has something waiting, and its tooltip names that area, as
 `MatchesOverview::waiting()` reads them, and the link opens the overview. Settings → Metadata says
-so in a sentence under Match Titles by Name, because that count can be thousands where To Decide
-held a few. The wrong episode guard's two switches decide what Media Server Episodes holds, so a
+so in a sentence under Match Titles by Name, because that count can be thousands where Title: Potential Match
+held a few. The wrong episode guard's two switches decide what Media Server Matching holds, so a
 change of either refreshes every open top bar as a change of Match Titles by Name does. An anchored title is fetched as
 before, a match an earlier search made is kept, and a person can still search a title by hand
 from its Match block.
@@ -525,12 +525,12 @@ in scope. A title stays without an ID only while a source that covers it has not
 
 Metadata Matches, at `/metadata-matches`, lists the titles waiting with their candidates, posters,
 and signals. The top bar links to it while titles wait, and Settings → Metadata and the
-Match block link to it always. Its Moved Titles view lists the pairs of titles a copy then a
+Match block link to it always. Its Title: Moved view lists the pairs of titles a copy then a
 delete left, which the top bar counts too, and MEDIA_IDENTITY.md
 [A title copied then deleted is offered as a pair](MEDIA_IDENTITY.md#a-title-copied-then-deleted-is-offered-as-a-pair)
 describes them. A title waits on a usable connection that holds no fetched row
 for it, so a connection turned off leaves the count, and a title an earlier search still
-anchors stays matched. To Decide, Not Found, and the top bar count ask only about the providers
+anchors stays matched. Title: Potential Match, Title: No Match, and the top bar count ask only about the providers
 `RequiredProviders` names for the title's kind, from `metadata.required_movie_providers` and
 `metadata.required_series_providers`, TMDB for a movie and TheTVDB for a series by default. Each
 setting names a provider by its ID scheme, `tmdb`, `tvdb`, or `both`, and nothing stored about a
@@ -539,7 +539,7 @@ connection of one provider holds a fetched row for, by title, with what keeps it
 decision, a failed fetch, the last attempt, or no search yet. Its Search Missing queues
 `ScanGates::searchMissingMetadataProvider()` over every library, the provider's `Missing` pass
 with no disk walk, under the provider's Get Latest task. Hide sets `hidden_at` on the
-title's choice for that provider type, which keeps the title out of To Decide, Not Found, that
+title's choice for that provider type, which keeps the title out of Title: Potential Match, Title: No Match, that
 provider's Missing view and the count. Hidden lists every hidden title still missing its
 provider, over every provider, and Unhide clears the column. It lives on the choice, not the
 attempt, so the 180-day expiry and a fresh search leave it, and Clear Decision keeps it. Hidden
@@ -549,7 +549,7 @@ over 47,000 movies and series. The counts of Missing, Matched, Fetch Failed, and
 a needed match read the titles a provider holds a fetched row for once, as a list from the index
 of fetched rows that V293 makes, and never look each title up in `metadataprovider_titles`, which
 read a row of the table for each title, 36 to 65 ms a count on a large library and 13 to 22 ms
-after. Not Found's count starts from the attempts that found nothing, which are few. A Matched view is the Missing view's complement: it lists every
+after. Title: No Match's count starts from the attempts that found nothing, which are few. A Matched view is the Missing view's complement: it lists every
 movie and series a usable connection of the provider holds a fetched row for and no decision or
 gone record keeps missing, through `matchedPage()` and `matchedCount()`, with the match tools and
 the candidates a search left. Nothing in it waits, so its count is `MatchesTone::Quiet`, only the
@@ -615,8 +615,8 @@ Compare Providers, the fourth area of Metadata Matches, lists where TMDB and The
 for users who add data to those sites. `CompareProviders` reads it through
 `CompareProvidersRepository`, one query for each view and side, over what the scans keep. Missing
 Titles reads the titles that one site fetched while the other found nothing for them or was marked
-as not having them. Unlinked Records compares the ID each fetched record names in its `tvdb_id` or
-`tmdb_id` column with the other site's match. Different Seasons compares the episode counts of each
+as not having them. Compare: Unlinked Records compares the ID each fetched record names in its `tvdb_id` or
+`tmdb_id` column with the other site's match. Compare: Different Seasons compares the episode counts of each
 season on both sites in `metadataprovider_volumes`, leaving out specials and seasons with no
 episodes, and the TMDB orders in `metadataprovider_episode_orders`. Its buttons open the
 descriptor's `searchPages`, `addPages`, `editPages`, and `seasonsPage` through
@@ -1106,7 +1106,7 @@ names, because the file then names Sonarr's episode in other words.
   series every sure match on TheTVDB's aired order becomes a review, through
   `EpisodeMapTitle::$orderDoubted`, because the numbers of that order prove nothing. The map then
   counts those files in `episodes_to_review` even where they stand at their own number, so the aired
-  order does not fit, the Episode Matching area never files the series under Ended, Shows Right, and no
+  order does not fit, the Episode Matching area never files the series under Episode: Kept on TVDB, and no
   `.plexmatch` file pins it to TheTVDB's order, while a review whose number agrees still gives its
   text. The mark never makes the chain pick another order, a DVD or an absolute
   order of the same series is matched as before, and a person's answer stands. The mark is part of
@@ -1227,7 +1227,7 @@ with no name or date of its own. Only the Aired row keeps names and dates.
   the failed orders alone. A refused key and a pass that ended count for no order.
   A wait farther ahead than the longest a failure sets is over, as [SCHEDULING.md "A clock that was set back"](SCHEDULING.md#a-clock-that-was-set-back) says.
 - A person who chooses Fetch Other TMDB Orders asks for every order at once, and reads on the Episodes
-  tab and in Needs You why an order failed. A series that fits has its other orders fetched only so.
+  tab and in Episode: No Match why an order failed. A series that fits has its other orders fetched only so.
 - `EpisodeOrderUpkeep` runs after each rebuild of the map. It counts the files again in the orders
   whose `score_key` is of another map, and owes a fetch to a series that does not fit the Aired
   order and whose `episode_lists_fetched_at` is empty. The next pass of any kind answers the debt,
@@ -1256,12 +1256,12 @@ The Episode Matching area of Metadata Matches puts each series with files in one
 |---|---|
 | Hidden | A person hid |
 | Not on TMDB | A person marked as not on TMDB, or whose TMDB page lists no episodes |
-| Waiting for Title Matching | With no TMDB match |
-| Not Fetched Yet | Matched, with no fetched episodes. The row shows why the last fetch failed |
-| Shows Right (`Fits`) | Whose files fit the Aired order, or the group it is set to in Plex |
-| Ready to Switch | Whose files fit another TMDB order |
-| Ended, Shows Right | That ended, that no Plex library plays under a TMDB order, that Plex shows with IDs and no file wrong, and whose files fit TheTVDB's order |
-| Needs You | Any other |
+| Episode: Missing TMDB | With no TMDB match |
+| Episode: Not Fetched | Matched, with no fetched episodes. The row shows why the last fetch failed |
+| Episode: Matched (`Fits`) | Whose files fit the Aired order, or the group it is set to in Plex |
+| Episode: Order Found | Whose files fit another TMDB order |
+| Episode: Kept on TVDB | That ended, that no Plex library plays under a TMDB order, that Plex shows with IDs and no file wrong, and whose files fit TheTVDB's order |
+| Episode: No Match | Any other |
 
 - Set in Plex lists `mediaserver_order_changes`, and a series in it is in its other group too. See
   [MEDIA_SERVERS.md "Episode orders"](MEDIA_SERVERS.md#episode-orders). Set in Tabularr (`Chosen`)
@@ -1270,15 +1270,15 @@ The Episode Matching area of Metadata Matches puts each series with files in one
   chooses Automatic again and draws the page again in place.
 - What a person reads never says an order fits. It says how many files the order has at the same
   episode number, the words of Same Episode Number, the order with the most is Closest, and the
-  group whose media server's order has every file there is Shows Right. The code keeps the names
+  group whose media server's order has every file there is Episode: Matched. The code keeps the names
   `Fits` and `EpisodeOrderFit`.
-- A series whose files are not counted yet is in none. The view's count leaves Not Fetched Yet, Shows
-  Right, and Hidden out. The overview counts Ready to Switch and Needs You as what waits in the
-  area, and the top bar counts them while the overview suggests Episode Matching. Waiting for Title Matching, Not Fetched Yet,
+- A series whose files are not counted yet is in none. The view's count leaves Episode: Not Fetched, Shows
+  Right, and Hidden out. The overview counts Episode: Order Found and Episode: No Match as what waits in the
+  area, and the top bar counts them while the overview suggests Episode Matching. Episode: Missing TMDB, Episode: Not Fetched,
   Hidden, Set in Tabularr, and Set in Plex show only while they hold a series.
 - `EpisodeOrderGroup` lists the groups in the order a person works through them, which is not the
-  order of the rules: Ready to Switch, Needs You, and Ended, Shows Right come first.
-- A row of Ready to Switch or Needs You lists its ways out, which `EpisodeOrderWays` builds from the
+  order of the rules: Episode: Order Found, Episode: No Match, and Episode: Kept on TVDB come first.
+- A row of Episode: Order Found or Episode: No Match lists its ways out, which `EpisodeOrderWays` builds from the
   row alone: set the order with every file at the same episode number in Tabularr and in Plex, whose
   name ends with the order in `.pm-way__order`, write `.plexmatch` files, add an episode
   group on TMDB, and rename the files. Each way is the best one, open, or out, with the reason, so
@@ -1295,7 +1295,7 @@ The Episode Matching area of Metadata Matches puts each series with files in one
   in its button's place, so an Undo never moves to the top of the card.
 - Each row says what each media server shows of the series, which
   `ShownEpisodeRepository::seriesOnServers()` counts per connection with the same judged servers
-  and kinds as Media Server Episodes, so the two never disagree.
+  and kinds as Media Server Matching, so the two never disagree.
 - The season table of each row has a row for On Disk, each counted TMDB order, and TheTVDB Aired, and
   each row names the keys of the comparison picker it answers to. Beside the seasons it says how many
   files each order has at the same episode number and whether Plex offers it. The name of each order opens
@@ -1323,7 +1323,7 @@ The Episode Matching area of Metadata Matches puts each series with files in one
   [Stored groups](#stored-groups) says. The counts of Title Matching, which the overview and the top bar read,
   are stored by `ProviderMatchReview::titleFigures()` once for every worker in `SharedCounts`, which
   FILTERS.md describes, until a table they read changes, keyed by the settings and the connections
-  they follow. The count of Moved Titles beside them is stored the same way, and reads the
+  they follow. The count of Title: Moved beside them is stored the same way, and reads the
   stored `open` state of each pair through an index, which the scan and each decision keep current.
 - The row read is the one the map reads, of the lowest connection that is on and holds episodes of the
   series, as [Which connection's row counts](#which-connections-row-counts) says.
@@ -1335,7 +1335,7 @@ The Episode Matching area of Metadata Matches puts each series with files in one
 ### Stored groups
 
 Sorting every series of a large library into its group reads most of the database, and the top
-bar shows the count of Ready to Switch and Needs You on every page while nothing waits under
+bar shows the count of Episode: Order Found and Episode: No Match on every page while nothing waits under
 Titles. SQLite drops a connection's page cache whenever another connection commits, so while a
 scan commits, each sort read the whole file again, and where the scan had pushed the database out
 of the system's memory, a page took several seconds. The groups are therefore stored, and a page
@@ -1369,7 +1369,7 @@ reads them through an index.
   page lists the series its count counts, each card drawn from what the series holds now, so a
   group never counts series its page leaves out.
 - The top bar reads only what can wait, which is the few counts of Title Matching, the stored groups, and
-  Media Server Episodes. A Metadata Matches page reads its figures once and gives them to its own top
+  Media Server Matching. A Metadata Matches page reads its figures once and gives them to its own top
   bar, so one request reads them once.
 - A change to the rules changes what every stored group should be, so it comes with a schema step
   that marks every series as owed.

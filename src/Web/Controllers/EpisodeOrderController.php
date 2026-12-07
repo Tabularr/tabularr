@@ -35,7 +35,7 @@ use App\Web\Templating\ViewRenderer;
 
 /**
  * A series' episode orders on its Order tab, the side by side list, the actions of Metadata
- * Matches' Episode Matching and Media Server Episodes areas, and their CSV files. None of these
+ * Matches' Episode Matching and Media Server Matching areas, and their CSV files. None of these
  * routes is public. The Order tab only shows the orders, so every action answers the place on
  * Metadata Matches or in Compare Episodes it was taken from.
  */
@@ -313,7 +313,7 @@ final class EpisodeOrderController
             : $this->matchesChanged->refill(Response::html(''));
     }
 
-    /** POST /ui/wrong-episodes/{id}/unhide, listing one hidden file under Media Server Episodes again. */
+    /** POST /ui/wrong-episodes/{id}/unhide, listing one hidden file under Media Server Matching again. */
     public function unhideFile(Request $request): Response
     {
         $rowId = $request->getRouteId();
@@ -329,7 +329,7 @@ final class EpisodeOrderController
 
     /**
      * POST /ui/title/{id}/wrong-episodes/hide, hiding the wrong files of a series from the table of
-     * Media Server Episodes: the files of the kind the view lists, `group`, or of every kind that is
+     * Media Server Matching: the files of the kind the view lists, `group`, or of every kind that is
      * on when that is ''. It answers with nothing, after which the view draws its page again in
      * place, so the later rows move up into the series' place.
      */
@@ -403,7 +403,7 @@ final class EpisodeOrderController
         return self::csv($rows, ContentDisposition::fileName($compared['title'] . ' - ' . $compared['provider'] . ($line === null ? '' : ' ' . $line->label), 'csv', 'episodes-' . $titleId));
     }
 
-    /** GET /ui/metadata-matches/wrong-episodes.csv, the files of a view of Media Server Episodes, narrowed by the page's search. */
+    /** GET /ui/metadata-matches/wrong-episodes.csv, the files of a view of Media Server Matching, narrowed by the page's search. */
     public function exportWrong(Request $request): Response
     {
         $kind = ShownEpisodeKind::tryFrom($request->getStringQuery('group'));

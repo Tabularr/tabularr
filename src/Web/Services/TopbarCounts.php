@@ -20,7 +20,7 @@ use App\Web\Presenters\MatchesFigures;
  *
  * An alert page whose feature is off is left out of the bar and of its Pages menu, so a person
  * who turned the feature off is not reminded of it, and its count is never read. Metadata Matches
- * is the one exception, because its areas of Episode Matching and Media Server Episodes need a person
+ * is the one exception, because its areas of Episode Matching and Media Server Matching need a person
  * whether Match Titles by Name is on or off, so while matching is off it stays whenever something
  * waits. Its count is what waits in the area the overview suggests, and its name says which area
  * that is, as {@see MatchesOverview::waiting()} reads them, and its link opens the overview.

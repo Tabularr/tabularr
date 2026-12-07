@@ -73,7 +73,7 @@ class EpisodeOrderReviewRepository
 
     /**
      * The group of every series that a media server shows a file of as the wrong episode, hidden
-     * files left out, keyed by the series' id. Metadata Matches splits Media Server Episodes by it.
+     * files left out, keyed by the series' id. Metadata Matches splits Media Server Matching by it.
      * It reads the stored group of each of those series, about 370 on the reference library, and
      * keeps which series those are until a table it read changes.
      *

@@ -33,7 +33,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
     public function testTheGroupsHaveTheirNamesInTheirOrder(): void
     {
         self::assertSame(
-            ['Ready to Switch', 'Needs You', 'Ended, Shows Right', 'Waiting for Title Matching', 'Not Fetched Yet', 'Not on TMDB', 'Shows Right', 'Hidden', 'Set in Tabularr', 'Set in Plex'],
+            ['Order Found', 'No Match', 'Kept on TVDB', 'Missing TMDB', 'Not Fetched', 'No Episodes', 'Matched', 'Hidden', 'Set by You', 'Set in Plex'],
             array_map(static fn(EpisodeOrderGroup $group): string => $group->label(), EpisodeOrderGroup::cases()),
         );
         self::assertSame([EpisodeOrderGroup::Switch, EpisodeOrderGroup::Needs], array_values(array_filter(EpisodeOrderGroup::cases(), static fn(EpisodeOrderGroup $group): bool => $group->offersWays())));
@@ -47,12 +47,17 @@ final class EpisodeOrderReviewRowTest extends TestCase
         );
     }
 
-    public function testTheLabelSaysWhetherAnOrderFits(): void
+    /**
+     * The line over a card is its group's term, the Order tab names the group with its area, and
+     * what the term leaves unsaid about the series leads its facts.
+     */
+    public function testTheLabelIsTheGroupsTermAndTheFactsSayWhatItLeavesOut(): void
     {
-        self::assertSame('Every TMDB order numbers some files differently', self::hours()->label());
-        self::assertSame('Every file at the same episode number in TMDB DVD, which Plex does not offer', self::fitting(EpisodeOrderLine::NOT_OFFERED)->label());
-        self::assertSame('Every file at the same episode number in TMDB DVD', self::fitting(EpisodeOrderLine::OFFERED)->label());
-        self::assertSame('Every file at the same episode number in TMDB Aired once one file is checked', self::row(EpisodeOrderGroup::Needs, [1 => 10], [self::line('Aired', 'aired:', [1 => 10], new EpisodeOrderScore(9, 0, 1, 0, null), best: true)])->label());
+        self::assertSame(['No Match', 'Episode: No Match', ''], [self::hours()->label(), self::hours()->standing(), self::hours()->detail()]);
+        self::assertSame(['Order Found', 'Episode: Order Found', 'Plex does not offer TMDB DVD'], [self::fitting(EpisodeOrderLine::NOT_OFFERED)->label(), self::fitting(EpisodeOrderLine::NOT_OFFERED)->standing(), self::fitting(EpisodeOrderLine::NOT_OFFERED)->detail()]);
+        self::assertSame('Plex does not offer TMDB DVD', self::fitting(EpisodeOrderLine::NOT_OFFERED)->facts()[0]);
+        self::assertSame('', self::fitting(EpisodeOrderLine::OFFERED)->detail());
+        self::assertSame('TMDB Aired matches every file once one file is checked', self::row(EpisodeOrderGroup::Needs, [1 => 10], [self::line('Aired', 'aired:', [1 => 10], new EpisodeOrderScore(9, 0, 1, 0, null), best: true)])->detail());
     }
 
     /**

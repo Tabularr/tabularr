@@ -4752,7 +4752,7 @@ alerts too, and they show only while their state holds. The page of a feature th
 such as New Subtitles while List New Subtitles is off, has no alert, because
 `TopbarCounts::alerts()` drops it from the list the bar reads. Metadata Matches stays while Match
 Titles by Name is off whenever any of its areas has something waiting, because its areas of Episode
-Matching and Media Server Episodes need a person whether matching is on or off. Its count is what
+Matching and Media Server Matching need a person whether matching is on or off. Its count is what
 waits in the area its overview suggests, and its link opens the overview. A save that turns a
 feature on or off, on its Settings page or on Setup's Features step, refreshes the bar at once in
 every open tab, through the `topbar.pages.changed` Mercure event and, in the tab that saved,

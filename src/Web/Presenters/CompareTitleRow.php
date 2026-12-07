@@ -8,7 +8,7 @@ use App\Config\Model\MediaKind;
 use App\Core\Utils\TitleYear;
 
 /**
- * One row of Missing Titles in Compare Providers: a title one site has and the other lacks, its
+ * One row of Only on TVDB or TMDB in Compare Providers: a title one site has and the other lacks, its
  * id on the site that has it, what Tabularr knows about why the other site lacks it, and the
  * buttons that search the lacking site for its name and open the lacking site's page for adding it.
  * The row of Title Matching for the lacking site, `$match`, gives the card its poster, its folder,

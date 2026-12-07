@@ -248,7 +248,7 @@ describe("set-episode-order", () => {
         expect(buttons()).toEqual([[true, "true", "true", true], [true, "true", "false", true]]);
 
         requestJson.mockImplementation((url) => Promise.resolve(url.startsWith("/ui/episode-orders/listed")
-            ? {ok: true, data: {data: {sentence: "It is listed under Shows Right and Set in Plex now."}}}
+            ? {ok: true, data: {data: {sentence: "It is listed under Matched and Set in Plex now."}}}
             : {ok: true, data: {data: {}}}));
         const redraws = vi.fn();
         document.body.addEventListener("review-matches-refill", redraws);
@@ -257,7 +257,7 @@ describe("set-episode-order", () => {
 
         expect(buttons()).toEqual([[false, null, null, false], [false, null, null, false]]);
         expect(requestJson).toHaveBeenCalledWith("/ui/episode-orders/listed?titles=1", {method: "GET"});
-        expect(toast.success).toHaveBeenCalledWith("The order of 1 series is set. It is listed under Shows Right and Set in Plex now.");
+        expect(toast.success).toHaveBeenCalledWith("The order of 1 series is set. It is listed under Matched and Set in Plex now.");
         expect(redraws).toHaveBeenCalledTimes(1);
     });
 

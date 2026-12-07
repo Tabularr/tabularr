@@ -54,6 +54,7 @@ use App\MetadataProvider\Support\MetadataProviderColumnGroups;
 use App\Web\Presenters\ConfirmedMatchDifferences;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderReviewRow;
+use App\Web\Presenters\MatchesViewName;
 use App\Web\Presenters\MovedTitleRow;
 use App\Web\Presenters\ReviewMatchDetails;
 use App\Web\Presenters\ReviewMatchesQuery;
@@ -105,14 +106,14 @@ class ProviderMatchReview
      * One page of a Metadata Matches view, each title with what the files say of it and its
      * candidates, and the view's total under the query's type and search.
      *
-     * To Decide lists the titles in review on a provider their kind needs, oldest attempt first.
-     * Not Found lists the titles whose search found nothing on a provider their kind needs. Your
-     * Matches lists the title matches a person decided on a usable provider, newest first. A
+     * Potential Match lists the titles in review on a provider their kind needs, oldest attempt first.
+     * No Match lists the titles whose search found nothing on a provider their kind needs. Set
+     * by You lists the title matches a person decided on a usable provider, newest first. A
      * Missing view lists every title of the type that no connection of the provider holds a
      * fetched row for, by title. Hidden lists the titles a person hid that are still missing the
-     * provider, and no other view lists them. Moved Titles lists the pairs of titles a copy then
+     * provider, and no other view lists them. Moved lists the pairs of titles a copy then
      * a delete left, through {@see MovedTitleReview}. Episode Orders lists a group of series
-     * through {@see EpisodeOrderReview}, and the two views of Media Server Episodes the files a
+     * through {@see EpisodeOrderReview}, and the two views of Media Server Matching the files a
      * media server shows wrong through {@see WrongEpisodeReview}, split by whether their series
      * waits under Episode Matching.
      *
@@ -122,12 +123,12 @@ class ProviderMatchReview
      *
      * A view of Title Matching also counts each kind of the whole view, with no search, for its heading
      * and its toggle, because the type shown may hold none of the view, as Missing TheTVDB on
-     * series often does while it lists only movies. A view of Media Server Episodes counts the
+     * series often does while it lists only movies. A view of Media Server Matching counts the
      * files of its kinds in `groups`, of the one series it may be narrowed to, and in `whole`
      * the files of the whole view, which the count beside its name shows as the Matches list does.
      *
      * `absent` is the sentence that says which view the address named and why it is not there,
-     * when To Decide is shown in its place, and '' otherwise.
+     * when Potential Match is shown in its place, and '' otherwise.
      *
      * @return Result<array{rows: list<ReviewMatchRow>, pairs: list<MovedTitleRow>, orders: list<EpisodeOrderReviewRow>, changes: list<OrderChange>, chosen: list<array{choice: PersonOrderChoice, provider: string, poster: string}>, wrong: list<array{row: ShownEpisodeRow, link: string}>, yours: list<YourMatchRow>, seriesFiles?: array<int, int>, groups: array<string, int>, whole: int, kinds: array<string, int>, series: string, total: int, page: int, pages: int, label: string, episodes: bool, absent: string}>
      */
@@ -293,8 +294,8 @@ class ProviderMatchReview
     }
 
     /**
-     * How many files a view of Media Server Episodes lists for every series, under each kind turned
-     * on: Waiting for Episode Matching when `$waiting`, and Wrong Episodes when not.
+     * How many files a view of Media Server Matching lists for every series, under each kind turned
+     * on: Order Pending when `$waiting`, and Wrong Episodes when not.
      *
      * @return Result<int>
      */
@@ -310,7 +311,7 @@ class ProviderMatchReview
     }
 
     /**
-     * The sentence that says which view an address named and why it is not there, while To Decide
+     * The sentence that says which view an address named and why it is not there, while Potential Match
      * is shown in its place: the Missing or the Matched view of a provider is not there while the
      * provider is turned off, and any other name is a view Metadata Matches does not have. '' for an
      * address that named no such view.
@@ -325,47 +326,35 @@ class ProviderMatchReview
             if ($type !== '' && $this->titlesRegistry->forType($type) !== null) {
                 $label = self::label($type);
 
-                return 'The address names the ' . $name . $label . ' view, which is not there while ' . $label . ' is turned off, so To Decide is shown in its place.';
+                return 'The address names the Title: ' . $name . $label . ' view, which is not there while ' . $label . ' is turned off, so ' . MatchesViewName::qualified(ReviewMatchesQuery::NEEDS_REVIEW) . ' is shown in its place.';
             }
         }
 
-        return 'The address names a view that Metadata Matches does not have, so To Decide is shown in its place.';
+        return 'The address names a view that Metadata Matches does not have, so ' . MatchesViewName::qualified(ReviewMatchesQuery::NEEDS_REVIEW) . ' is shown in its place.';
     }
 
     /** The name of the view the query shows, as the Matches list names it. */
     public function viewLabel(ReviewMatchesQuery $query): string
     {
-        $missing = $query->missingProvider();
-        $matched = $query->matchedProvider();
+        $provider = $query->missingProvider() ?? $query->matchedProvider();
 
-        return match (true) {
-            $missing !== null => 'Missing ' . self::label($missing),
-            $matched !== null => 'Matched ' . self::label($matched),
-            $query->isNotFound() => 'Not Found',
-            $query->isYours() => 'Your Matches',
-            $query->isMoved() => 'Moved Titles',
-            $query->isHidden() => 'Hidden',
-            $query->isOrders() => $query->orderGroup()->label(),
-            $query->view === ReviewMatchesQuery::WRONG_WAITING => 'Waiting for Episode Matching',
-            $query->isWrong() => 'Wrong Episodes',
-            default => 'To Decide',
-        };
+        return MatchesViewName::label($query->view, $query->isOrders() ? $query->orderGroup()->value : '', $provider === null ? '' : self::label($provider), $query->isCompare() ? $query->side : null);
     }
 
     /**
      * The counts of the Title Matching area that the Metadata Matches overview and the Matches list draw, of
-     * the whole library: To Decide, Not Found by provider, each provider's Missing split by
-     * whether the title's kind needs the provider, Moved Titles, Hidden, the movies and series of
+     * the whole library: Potential Match, No Match by provider, each provider's Missing split by
+     * whether the title's kind needs the provider, Moved, Hidden, the movies and series of
      * the library, those that lack a match their kind needs, and each provider's Matched view.
      *
-     * Without `$full`, it reads only what can wait, for the top bar: To Decide, Not Found, Moved
+     * Without `$full`, it reads only what can wait, for the top bar: Potential Match, No Match, Moved
      * Titles, and, while Match Titles by Name is off, each provider's titles of a kind that needs
      * it, and every other count reads 0. Matched waits for nothing, so it is read only in full.
      *
      * The counts take about 300 ms on a large library, and the overview, the Matches list and the
      * top bar read them on every page of Metadata Matches, so they are stored once for every
      * worker in {@see SharedCounts} and kept until a table they read changes. The settings and the
-     * connections they follow are part of the key. Moved Titles is read from
+     * connections they follow are part of the key. Moved is read from
      * {@see MovedTitleReview::waiting()}, which every worker reads from a stored value of its own.
      *
      * @return Result<array{toDecide: int, notFound: array<string, int>, moved: int, hidden: int, missing: list<array{service: string, label: string, count: int, needed: int, unneeded: array<string, int>, fetchFailed: int}>, titles: int, lacking: int, matched: list<array{service: string, label: string, count: int}>, yours: int}>
@@ -377,7 +366,7 @@ class ProviderMatchReview
         $needed = $this->neededKinds($services);
         $neededNames = array_map(static fn(array $kinds): array => array_map(static fn(MediaKind $kind): string => $kind->value, $kinds), $needed);
         // A stored value outlives an update, so the key names the shape of the figures, and a value
-        // of another shape, such as one without Your Matches, is counted again rather than read.
+        // of another shape, such as one without Set by You, is counted again rather than read.
         $key = 'title-figures:' . self::FIGURES_SHAPE . ':' . (Json::encodeValue([$full, $this->matching->isOn(), $services, $schemes, $neededNames]) ?? '');
         $counted = $this->kept->remember($key, fn(): Result => $this->countTitles($full, $services, $schemes, $needed));
         if ($counted->isFailure()) {
@@ -389,7 +378,7 @@ class ProviderMatchReview
     }
 
     /**
-     * The counts {@see titleFigures()} keeps, with Moved Titles at 0.
+     * The counts {@see titleFigures()} keeps, with Moved at 0.
      *
      * @param array<string, non-empty-list<int>> $services
      * @param array<string, string> $schemes
@@ -511,7 +500,7 @@ class ProviderMatchReview
     }
 
     /**
-     * The view of Media Server Episodes that lists the files of one series: Waiting for Episode Matching
+     * The view of Media Server Matching that lists the files of one series: Order Pending
      * while the series waits under Episode Matching, and Wrong Episodes when it does not, or when that
      * cannot be read. A view narrowed to one series is this view, so the page never lists a
      * waiting series' files under the name and the count of the other view.
@@ -559,7 +548,7 @@ class ProviderMatchReview
         return Result::successWithArray([ReviewMatchesQuery::HIDDEN_TITLES => $titles->getValue(), ReviewMatchesQuery::HIDDEN_FILES => $files->getValue()], 'Hidden counted.', LogLevel::Debug);
     }
 
-    /** Whether Match Titles by Name is on, which To Decide says when it lists nothing because it is off. */
+    /** Whether Match Titles by Name is on, which Potential Match says when it lists nothing because it is off. */
     public function matchingIsOn(): bool
     {
         return $this->matching->isOn();
@@ -818,7 +807,7 @@ class ProviderMatchReview
         return Result::successWithString(
             $hidden
                 ? 'Hidden. It stays under Hidden until you unhide it.'
-                : 'Unhidden. It is listed under To Decide, Not Found, or Missing ' . self::label($service) . ' again.',
+                : 'Unhidden. It is listed under Title: Potential Match, Title: No Match, or Title: Missing ' . self::label($service) . ' again.',
             $hidden ? 'Title hidden from Metadata Matches.' : 'Title unhidden in Metadata Matches.',
             LogLevel::Info,
         )->withCategory(LogCategory::forClass(self::class));
@@ -912,7 +901,7 @@ class ProviderMatchReview
      *
      * @param array<string, non-empty-list<int>> $services
      * @param array<string, string> $schemes Each provider type's own id scheme, as {@see self::ownSchemes()} gives it.
-     * @param array<string, int> $groups The groups of Episode Orders, or the kinds of the view of Media Server Episodes.
+     * @param array<string, int> $groups The groups of Episode Orders, or the kinds of the view of Media Server Matching.
      * @return Result<int>
      */
     private function viewTotal(array $services, array $schemes, ReviewMatchesQuery $query, array $groups, ?ShownEpisodeSeries $split, ?TitleSearch $search): Result
@@ -985,7 +974,7 @@ class ProviderMatchReview
     }
 
     /**
-     * The provider types Not Found asks about, each with its connections and the kinds given that
+     * The provider types No Match asks about, each with its connections and the kinds given that
      * need it, none while Match Titles by Name is off, because no search runs then.
      *
      * @param array<string, non-empty-list<int>> $services
@@ -1006,7 +995,7 @@ class ProviderMatchReview
     }
 
     /**
-     * The kinds each usable connection is asked about in To Decide: those its provider is needed
+     * The kinds each usable connection is asked about in Potential Match: those its provider is needed
      * for, within the kinds given.
      *
      * @param array<string, non-empty-list<int>> $services
@@ -1038,7 +1027,7 @@ class ProviderMatchReview
      * title, which its comparison lays beside what Tabularr knows.
      *
      * @param list<array{connectionId: int, mediaTitleId: int, kind: ?MediaKind, title: string, titlePath: string, year: ?int, ids: array<string, string>, attemptState?: ?MetadataProviderMatchState, fetchFailed?: bool, confirmedId?: string, notOnProviderFolder?: ?string}> $listed
-     * A row of Missing Titles on Compare Providers, `$compared`, has the state `none`, because the
+     * A row of Only on TVDB or TMDB on Compare Providers, `$compared`, has the state `none`, because the
      * title has no match on the provider, no candidates, and the providers' records for its comparison.
      *
      * @param array<string, non-empty-list<int>> $services

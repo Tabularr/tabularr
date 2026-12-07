@@ -374,9 +374,9 @@ final class ProviderMatchControllerTest extends TestCase
      */
     public function testTheViewNamesItselfWithItsCountAndOffersTheKindsBeforeDetails(): void
     {
-        $body = $this->controller(self::reviewWith(self::pageOf([self::row(4, 'themoviedb', [])], label: 'To Decide')))->content(new Request('GET', '/partials/metadata-matches', ['type' => 'series']))->getBody();
+        $body = $this->controller(self::reviewWith(self::pageOf([self::row(4, 'themoviedb', [])], label: 'Potential Match')))->content(new Request('GET', '/partials/metadata-matches', ['type' => 'series']))->getBody();
 
-        self::assertMatchesRegularExpression('~<h2 class="pm-view-name"><i class="[^"]*fa-user-check[^"]*pm-view-icon"[^>]*></i> To Decide <span class="pm-view-count" id="review-matches-total">1</span></h2>~', $body, 'To Decide names itself with a person with a check mark, because a person decides its titles.');
+        self::assertMatchesRegularExpression('~<h2 class="pm-view-name"><i class="[^"]*fa-user-check[^"]*pm-view-icon"[^>]*></i> Potential Match <span class="pm-view-count" id="review-matches-total">1</span></h2>~', $body, 'Potential Match names itself with a person with a check mark, because a person decides its titles.');
         self::assertStringNotContainsString('tabs__count', $body, 'The views are the Matches list\'s, never tabs over the rows.');
         self::assertMatchesRegularExpression('~aria-pressed="true"\s+hx-get="/partials/metadata-matches\?view=review&amp;type=series"[^>]*>Series</button>~', $body);
         self::assertStringContainsString('hx-get="/partials/metadata-matches?view=review"', $body, 'All is the default, so its address carries no type.');
@@ -433,9 +433,9 @@ final class ProviderMatchControllerTest extends TestCase
 
         $body = $this->controller(self::reviewWith(self::pageOf($rows)))->content(new Request('GET', '/partials/metadata-matches', ['view' => 'missing-thetvdb']))->getBody();
 
-        self::assertStringContainsString('>Not Found<', $body);
+        self::assertStringContainsString('>No Match<', $body);
         self::assertStringContainsString('>Not on TheTVDB<', $body);
-        self::assertStringContainsString('>To Decide<', $body);
+        self::assertStringContainsString('>Potential Match<', $body);
         self::assertStringNotContainsString('Needs Review', $body);
         self::assertStringContainsString('>Not Searched<', $body);
         self::assertStringContainsString('hx-post="/ui/title/5/provider-match/clear"', $body, 'A decided title offers Clear Decision.');
@@ -476,7 +476,7 @@ final class ProviderMatchControllerTest extends TestCase
         }
         self::assertStringContainsString('hx-post="/ui/title/4/provider-match/unhide"', $hidden);
         self::assertStringNotContainsString('/provider-match/hide"', $hidden);
-        self::assertStringContainsString('>Not Found<', $hidden, 'A hidden title says why it still has no match.');
+        self::assertStringContainsString('>No Match<', $hidden, 'A hidden title says why it still has no match.');
         self::assertStringContainsString('Each title listed here is one you hid', $hidden);
     }
 
@@ -489,7 +489,7 @@ final class ProviderMatchControllerTest extends TestCase
     }
 
     /**
-     * Clear Decision on Your Matches takes the title off the view, so its answer swaps nothing and
+     * Clear Decision on Set by You takes the title off the view, so its answer swaps nothing and
      * draws the page again in place, while Clear Decision on another view answers in its row.
      */
     public function testClearDecisionOnYourMatchesDrawsThePageAgainInPlace(): void
@@ -673,11 +673,11 @@ final class ProviderMatchControllerTest extends TestCase
         return new Request('POST', '/ui/title/1/provider-match', [], [], $body, ['id' => '1']);
     }
 
-    /** Moved Titles draws each pair with both folders, what the kept title holds, and its two actions. */
+    /** Moved draws each pair with both folders, what the kept title holds, and its two actions. */
     public function testMovedTitlesShowsEachPairWithItsTwoActions(): void
     {
         $pair = new MediaTitleMovePair(7, 2, 4, MediaKind::Series, 'Lab Show', 2020, '/media/Series/ANIME/Lab Show (2020)', '/media/Series/ANIME-DUB/Lab Show (2020)', 4, 4, ['Keep'], ['sonarr'], '2026-11-22 10:00:00');
-        $page = ['rows' => [], 'pairs' => [new MovedTitleRow($pair, '')], 'total' => 1, 'page' => 1, 'pages' => 1, 'label' => 'Moved Titles'];
+        $page = ['rows' => [], 'pairs' => [new MovedTitleRow($pair, '')], 'total' => 1, 'page' => 1, 'pages' => 1, 'label' => 'Moved'];
 
         $body = $this->controller(self::reviewWith($page))->content(new Request('GET', '/partials/metadata-matches', ['view' => 'moved']))->getBody();
 
@@ -776,14 +776,14 @@ final class ProviderMatchControllerTest extends TestCase
     }
 
     /**
-     * An address that names a view that is not there opens To Decide in Title Matching, whichever area or
+     * An address that names a view that is not there opens Potential Match in Title Matching, whichever area or
      * old address names it, and keeps the name in the address so the page says which view it was
      * and why it is not there.
      */
     public function testAnAddressOfAViewThatIsNotThereOpensToDecideAndSaysSo(): void
     {
-        $line = 'The address names a view that Metadata Matches does not have, so To Decide is shown in its place.';
-        $controller = $this->controller(self::reviewWith(self::pageOf([], 0, 'To Decide') + ['absent' => $line]));
+        $line = 'The address names a view that Metadata Matches does not have, so Potential Match is shown in its place.';
+        $controller = $this->controller(self::reviewWith(self::pageOf([], 0, 'Potential Match') + ['absent' => $line]));
 
         $old = $controller->page(new Request('GET', '/metadata-matches', ['view' => 'nothing']));
         $episodes = $controller->area(new Request('GET', '/metadata-matches/episodes', ['view' => 'missing-plex', 'q' => 'star'], routeParams: ['area' => 'episodes']));
@@ -809,14 +809,14 @@ final class ProviderMatchControllerTest extends TestCase
     }
 
     /**
-     * A view of Media Server Episodes that is narrowed to one series is the view that lists that
+     * A view of Media Server Matching that is narrowed to one series is the view that lists that
      * series' files, so an address that names the other view is sent on to it, and the page never
      * lists a waiting series' files under Wrong Episodes.
      */
     public function testAViewNarrowedToOneSeriesIsTheViewThatListsItsFiles(): void
     {
         $review = self::createStub(ProviderMatchReview::class);
-        $review->method('page')->willReturn(Result::successWithArray(['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => ['another' => 2], 'series' => 'Some Show (2024)', 'total' => 2, 'page' => 1, 'pages' => 1, 'label' => 'Waiting for Episode Matching']));
+        $review->method('page')->willReturn(Result::successWithArray(['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => ['another' => 2], 'series' => 'Some Show (2024)', 'total' => 2, 'page' => 1, 'pages' => 1, 'label' => 'Order Pending']));
         $review->method('missingProviders')->willReturn(['themoviedb', 'thetvdb']);
         $review->method('wrongViewOf')->willReturnCallback(static fn(int $titleId): string => $titleId === 7 ? ReviewMatchesQuery::WRONG_WAITING : ReviewMatchesQuery::WRONG);
         $controller = $this->controller($review);
@@ -874,7 +874,7 @@ final class ProviderMatchControllerTest extends TestCase
         $body = $this->controller(self::reviewWith(self::pageOf([])), overview: self::overviewOf(new MatchesFigures(toDecide: 3)))
             ->menu(new Request('GET', '/partials/metadata-matches/menu'))->getBody();
 
-        self::assertSame(4, preg_match_all('~<div class="pm-nav__group">\s*<div class="pm-nav__heading">[^<]+</div>~', $body), 'Titles, Episodes, Media Server Episodes, and Compare Providers.');
+        self::assertSame(4, preg_match_all('~<div class="pm-nav__group">\s*<div class="pm-nav__heading">[^<]+</div>~', $body), 'Titles, Episodes, Media Server Matching, and Compare Providers.');
         self::assertSame(0, preg_match('~<div class="pm-nav__group">\s*<a[^>]*><span class="pm-nav__label">Overview~', $body));
     }
 
@@ -935,13 +935,13 @@ final class ProviderMatchControllerTest extends TestCase
 
     /**
      * The Suggested line shows only where it points to another view, so the view it names, such
-     * as To Decide when titles wait there, shows no Suggested line of its own, on the page and
+     * as Potential Match when titles wait there, shows no Suggested line of its own, on the page and
      * after the Matches list's refresh, while every other view of the area keeps it. The same
      * holds for Compare Providers, whose line names the view its side opens on.
      */
     /**
-     * Media Server Episodes' Suggested line counts Wrong Episodes alone, so on Waiting for Episode
-     * Matching, which lists other files, it ends with a button that opens that view and names it,
+     * Media Server Matching's Suggested line counts Wrong Episodes alone, so on Order Pending, which
+     * lists other files, it ends with a button that opens that view and names it with its area,
      * and says the files are shown as the wrong episode or not matched, as the two tabs above the
      * list name them.
      */
@@ -952,7 +952,7 @@ final class ProviderMatchControllerTest extends TestCase
             ->menu(new Request('GET', '/partials/metadata-matches/menu', ['view' => 'wrong-waiting']))->getBody();
 
         self::assertMatchesRegularExpression(
-            '~<p[^>]*id="review-matches-suggestion"[^>]*>.*Look at the 3&nbsp;files in Wrong Episodes that a media server shows as the wrong episode or has not matched\.</span><a class="btn btn--sm pm-suggestion__go" href="/metadata-matches/servers\?view=wrong"[^>]*>Open Wrong Episodes</a>~s',
+            '~<p[^>]*id="review-matches-suggestion"[^>]*>.*Look at the 3&nbsp;files that a media server shows as the wrong episode or has not matched\.</span><a class="btn btn--sm pm-suggestion__go" href="/metadata-matches/servers\?view=wrong"[^>]*>Open Media Server: Wrong Episodes</a>~s',
             $waiting,
         );
 
@@ -971,13 +971,13 @@ final class ProviderMatchControllerTest extends TestCase
         $refreshed = $this->controller(self::reviewWith(self::pageOf([])), overview: self::overviewOf($figures))
             ->menu(new Request('GET', '/partials/metadata-matches/menu', ['view' => 'review']))->getBody();
 
-        self::assertMatchesRegularExpression('/<p id="review-matches-suggestion" hidden><\/p>/', $named, 'To Decide does not suggest itself.');
-        self::assertMatchesRegularExpression('/<p id="review-matches-suggestion" hidden><\/p>/', $refreshed, 'The refresh on To Decide brings the empty place.');
-        self::assertMatchesRegularExpression('/<p[^>]*id="review-matches-suggestion"[^>]*>.*Decide the 3&nbsp;titles that have more than one candidate\./s', $other, 'Not Found points to To Decide.');
+        self::assertMatchesRegularExpression('/<p id="review-matches-suggestion" hidden><\/p>/', $named, 'Potential Match does not suggest itself.');
+        self::assertMatchesRegularExpression('/<p id="review-matches-suggestion" hidden><\/p>/', $refreshed, 'The refresh on Potential Match brings the empty place.');
+        self::assertMatchesRegularExpression('/<p[^>]*id="review-matches-suggestion"[^>]*>.*Decide the 3&nbsp;titles that have more than one candidate\./s', $other, 'Not Found points to Potential Match.');
     }
 
     /**
-     * Hidden lists what a person hid in Title Matching and in Media Server Episodes, so it has a
+     * Hidden lists what a person hid in Title Matching and in Media Server Matching, so it has a
      * heading of its own rather than Title Matching's, says what it lists, and shows no area's
      * Suggested line, on the page and after the Matches list's refresh. Its view heading names the
      * group it lists.

@@ -45,7 +45,7 @@ enum Feature: string
         return match ($this) {
             self::NewSubtitles => 'New Subtitles',
             self::TitleMatching => 'Title Matching',
-            self::WrongEpisodes => 'Media Server Episodes',
+            self::WrongEpisodes => 'Media Server Matching',
             self::OnlinePresets => 'Online Presets',
         };
     }

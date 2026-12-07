@@ -13,8 +13,9 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 
 /**
- * The detail panel's Order sheet shows where a series stands and changes nothing: the warnings
- * stand first, then the line that says where the series stands with the one button that opens
+ * The media panel's Order sheet shows where a series stands and changes nothing: the warnings
+ * stand first, then the line that names the view the series waits in, with what that view's
+ * term leaves unsaid beside it and the one button that opens
  * Metadata Matches, then the season table of the series' card, whose order names keep their own
  * direction.
  */
@@ -35,6 +36,21 @@ final class EpisodeOrderSheetTest extends TestCase
         self::assertMatchesRegularExpression('~<div class="eo-head">\s*<p class="eo-standing eo-standing--needs">[^<]*</p>\s*<a class="btn btn--sm" href="/metadata-matches/episodes\?view=orders&amp;group=switch&amp;q=tmdb-7"~', $html, 'The one button stands beside the line.');
     }
 
+    /**
+     * The line names the view with its area, and when the term leaves something unsaid, such as
+     * that Plex does not offer the order that matches, a note between the line and the button
+     * says so.
+     */
+    public function testTheLineNamesTheViewAndTheNoteSaysWhatItsTermLeavesOut(): void
+    {
+        $offered = self::render(self::row('Seasons'));
+        $notOffered = self::render(self::row('Seasons', EpisodeOrderLine::NOT_OFFERED));
+
+        self::assertStringContainsString('<p class="eo-standing eo-standing--needs">Episode: Order Found</p>', $offered);
+        self::assertStringNotContainsString('eo-detail', $offered);
+        self::assertMatchesRegularExpression('~<p class="eo-standing eo-standing--needs">Episode: Order Found</p>\s*<p class="eo-detail">Plex does not offer TMDB Seasons</p>\s*<a class="btn btn--sm"[^>]*>Open Episode: Order Found</a>~', $notOffered);
+    }
+
     /** A TMDB episode group's name may run right to left, and it keeps its own direction in the table. */
     public function testARightToLeftOrderNameKeepsItsOwnDirection(): void
     {
@@ -43,10 +59,10 @@ final class EpisodeOrderSheetTest extends TestCase
         self::assertStringContainsString('<span class="pm-seasons__label"><bdi>TMDB סדר השידור המקורי של העונות הארוכות</bdi></span>', $html);
     }
 
-    private static function row(string $orderName): EpisodeOrderReviewRow
+    private static function row(string $orderName, string $offered = EpisodeOrderLine::OFFERED): EpisodeOrderReviewRow
     {
         return new EpisodeOrderReviewRow(7, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [
-            new EpisodeOrderLine('themoviedb', 'TMDB', $orderName, 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true),
+            new EpisodeOrderLine('themoviedb', 'TMDB', $orderName, 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, $offered, true),
             new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(1, 1, 0, 0, null), true, EpisodeOrderLine::OFFERED, false),
         ], 'Plex: the library\'s default order', '', '', false, true, tmdbService: 'themoviedb', tmdbId: '7');
     }

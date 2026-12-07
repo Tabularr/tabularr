@@ -73,13 +73,13 @@ final class EpisodeOrderControllerTest extends TestCase
     public function testListedSaysWhereTheSeriesAreListedNow(): void
     {
         $orders = $this->createMock(EpisodeOrderReview::class);
-        $orders->expects(self::once())->method('listedNow')->with([7, 12])->willReturn(Result::successWithString('They are listed under Shows Right and Set in Plex now.'));
+        $orders->expects(self::once())->method('listedNow')->with([7, 12])->willReturn(Result::successWithString('They are listed under Matched and Set in Plex now.'));
         $controller = $this->controller($orders);
 
         $answer = $controller->listed(new Request('GET', '/ui/episode-orders/listed', ['titles' => '7,12,7,x']));
 
         self::assertSame(200, $answer->getStatusCode());
-        self::assertSame(['sentence' => 'They are listed under Shows Right and Set in Plex now.'], \App\Core\Utils\Json::decodeArrayOrEmpty($answer->getBody())['data'] ?? null);
+        self::assertSame(['sentence' => 'They are listed under Matched and Set in Plex now.'], \App\Core\Utils\Json::decodeArrayOrEmpty($answer->getBody())['data'] ?? null);
         self::assertSame(400, $controller->listed(new Request('GET', '/ui/episode-orders/listed', ['titles' => '']))->getStatusCode());
     }
 
@@ -144,8 +144,8 @@ final class EpisodeOrderControllerTest extends TestCase
 
     /**
      * The tab's one button opens the place on Metadata Matches that lists the series, with the
-     * series found by its TMDB ID, else its TVDB ID: Ready to Switch or Needs You while it waits
-     * there, else the view of Media Server Episodes that lists its wrong files, and nothing while
+     * series found by its TMDB ID, else its TVDB ID: Order Found or No Match while it waits
+     * there, else the view of Media Server Matching that lists its wrong files, and nothing while
      * the series needs nothing there. Orders that could not be fetched say why.
      */
     public function testTheTabsOneButtonOpensThePlaceOnMetadataMatchesThatListsTheSeries(): void
@@ -159,11 +159,11 @@ final class EpisodeOrderControllerTest extends TestCase
             return $this->controller($orders, $wrong)->tab($this->get())->getBody();
         };
 
-        self::assertMatchesRegularExpression('~<a class="btn btn--sm" href="/metadata-matches/episodes\?view=orders&amp;group=switch&amp;q=tmdb-7"[^>]*>Show in Ready to Switch</a>~', $tab(self::card()));
-        self::assertMatchesRegularExpression('~href="/metadata-matches/episodes\?view=orders&amp;group=needs&amp;q=tvdb-81189"[^>]*>Show in Needs You</a>~', $tab(self::card(group: EpisodeOrderGroup::Needs, tmdbId: '', tvdbId: '81189')));
-        self::assertMatchesRegularExpression('~href="/metadata-matches/servers\?view=wrong&amp;q=tmdb-7"[^>]*>Show in Wrong Episodes</a>~', $tab(self::card(group: EpisodeOrderGroup::Fits), 'Plex shows the wrong episode for 2 files.'));
-        self::assertMatchesRegularExpression('~href="/metadata-matches/servers\?view=wrong-waiting&amp;q=tmdb-7"[^>]*>Show in Waiting for Episode Matching</a>~', $tab(self::card(group: EpisodeOrderGroup::Ended), 'Plex shows the wrong episode for 2 files.'));
-        self::assertMatchesRegularExpression('~href="/metadata-matches/servers\?view=wrong&amp;title=1"[^>]*>Show in Wrong Episodes</a>~', $tab(self::card(group: EpisodeOrderGroup::Fits, tmdbId: ''), 'Plex shows the wrong episode for 2 files.'), 'A series with no ID is named by its title id.');
+        self::assertMatchesRegularExpression('~<a class="btn btn--sm" href="/metadata-matches/episodes\?view=orders&amp;group=switch&amp;q=tmdb-7"[^>]*>Open Episode: Order Found</a>~', $tab(self::card()));
+        self::assertMatchesRegularExpression('~href="/metadata-matches/episodes\?view=orders&amp;group=needs&amp;q=tvdb-81189"[^>]*>Open Episode: No Match</a>~', $tab(self::card(group: EpisodeOrderGroup::Needs, tmdbId: '', tvdbId: '81189')));
+        self::assertMatchesRegularExpression('~href="/metadata-matches/servers\?view=wrong&amp;q=tmdb-7"[^>]*>Open Media Server: Wrong Episodes</a>~', $tab(self::card(group: EpisodeOrderGroup::Fits), 'Plex shows the wrong episode for 2 files.'));
+        self::assertMatchesRegularExpression('~href="/metadata-matches/servers\?view=wrong-waiting&amp;q=tmdb-7"[^>]*>Open Media Server: Order Pending</a>~', $tab(self::card(group: EpisodeOrderGroup::Ended), 'Plex shows the wrong episode for 2 files.'));
+        self::assertMatchesRegularExpression('~href="/metadata-matches/servers\?view=wrong&amp;title=1"[^>]*>Open Media Server: Wrong Episodes</a>~', $tab(self::card(group: EpisodeOrderGroup::Fits, tmdbId: ''), 'Plex shows the wrong episode for 2 files.'), 'A series with no ID is named by its title id.');
         self::assertStringNotContainsString('btn btn--sm', $tab(self::card(group: EpisodeOrderGroup::Fits)), 'A series that needs nothing there has no button.');
         self::assertStringContainsString('TMDB Seasons could not be fetched: TMDB answered 500.', $tab(self::card(failures: ['TMDB Seasons could not be fetched: TMDB answered 500.'])));
     }
@@ -292,7 +292,7 @@ final class EpisodeOrderControllerTest extends TestCase
     }
 
     /**
-     * Hide All on the table of Media Server Episodes hides the files of the series of the kind its
+     * Hide All on the table of Media Server Matching hides the files of the series of the kind its
      * view lists, or of every kind on All, and answers with nothing, after which the view draws its
      * page again in place without the series' rows, where the series' Order tab gets the tab drawn again.
      */
@@ -358,7 +358,7 @@ final class EpisodeOrderControllerTest extends TestCase
     }
 
     /**
-     * The CSV file of each view of Media Server Episodes holds the files that view lists: Waiting
+     * The CSV file of each view of Media Server Matching holds the files that view lists: Waiting
      * for Episodes the files of the series that wait under Episode Matching, and Wrong Episodes the rest.
      */
     public function testTheWrongEpisodesCsvKeepsToTheSeriesOfItsView(): void
@@ -408,7 +408,7 @@ final class EpisodeOrderControllerTest extends TestCase
 ", '', $whole))), 'A blank search narrows nothing, and this stand-in group is empty without one.');
     }
 
-    /** The CSV file of Media Server Episodes holds the files the page shows, so it reads them with the page's search. */
+    /** The CSV file of Media Server Matching holds the files the page shows, so it reads them with the page's search. */
     public function testTheWrongEpisodesCsvKeepsTheSearch(): void
     {
         $wrong = $this->createMock(WrongEpisodeReview::class);

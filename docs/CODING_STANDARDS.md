@@ -101,6 +101,7 @@ These rules hold for every change.
 - [Prose — comments, docblocks and docs](#prose--comments-docblocks-and-docs)
 - [Prose — text the user reads](#prose--text-the-user-reads)
   - [Names and paths a page shows](#names-and-paths-a-page-shows)
+  - [Names of the views of Metadata Matches](#names-of-the-views-of-metadata-matches)
   - [Alert labels](#alert-labels)
   - [A confirm that destroys data](#a-confirm-that-destroys-data)
 - [Docs that follow the code — `covers` and `tools/docs-affected.php`](#docs-that-follow-the-code--covers-and-toolsdocs-affectedphp)
@@ -1687,6 +1688,25 @@ name that an `emit()` line, a logger's line, or a `Result` joins without `LogTex
 that only looks like one, such as a season number, is allowed by an entry that says why. A plural
 such as `$files` is read as a count, unless it is the list an `implode()` joins. Text inside an option of a select holds
 no element, so a name there is written as it is.
+
+### Names of the views of Metadata Matches
+
+Each view of Metadata Matches is named by a short term for the state of what it lists, such as
+Potential Match, Order Found, or Order Pending, which the legend under each area's heading and the
+Metadata Matches page of the manual define once. `MatchesViewName` holds every name, its legend,
+and `qualified()`, and the groups of Episode Matching keep theirs in `EpisodeOrderGroup::label()`.
+The Matches list names a view by its term under its area. Every other place that names a view,
+which is a button, a sentence, a tooltip, a notice, a page of the manual, or a page of the website,
+writes the area's short name and a colon before it, such as "Title: Missing TVDB", "Episode: Order
+Found", "Media Server: Wrong Episodes", or "Compare: Only on TVDB", because a term such as No Match
+names a view in two areas and reads as nothing alone. A name never uses "fits", and the words are
+match, matches, and matched. A view's key, a group's value, and an address stay the same when a
+name changes, so no link breaks.
+
+Enforced: `MatchesViewNamesCarryTheirAreaTest` reads the strings of the views, presenters,
+services, controllers, and scripts and fails on a view's name of two or more words written without
+its area, outside the files that define the names and the few that name a state rather than a view,
+each listed with why.
 
 ### Alert labels
 

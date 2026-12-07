@@ -1028,7 +1028,7 @@ class MetadataProviderMatchRepository
     }
 
     /**
-     * The name, folder, year, kind, and IDs of each of these titles, for the rows of Missing Titles
+     * The name, folder, year, kind, and IDs of each of these titles, for the rows of Only on TVDB or TMDB
      * on Compare Providers, which draw each title as Title Matching does. A title that is gone is
      * left out.
      *

@@ -14,7 +14,7 @@ help:
 
 ## When to use it
 
-It is the task behind *Keep as One Title* on the *Moved Titles* view of [Metadata Matches](../media-table/metadata-matches.md#titles-found-at-a-new-folder). It runs in the background, so it can wait for a scan that is running.
+It is the task behind *Keep as One Title* on the *Title: Moved* view of [Metadata Matches](../media-table/metadata-matches.md#titles-found-at-a-new-folder). It runs in the background, so it can wait for a scan that is running.
 
 ## What it does
 
@@ -43,14 +43,14 @@ A show moved between two drives can end up as two titles: the first with your ta
 There is none. The second title is gone for good, though every file and its [File History](../tasks/file-history.md) stay with the first title. It changes no media file. If anything fails, both titles stay as they were.
 
 <!-- fold What does "waits while any scan runs" mean? -->
-The page answers straight away. When no scan is running, the task starts at once and the pair leaves the list. When a scan is running, the page says which scan it waits for, and the run shows as queued on the {page:Tasks} until that scan ends. The pair stays on *Moved Titles* until the run has finished, and choosing it again does not queue a second run.
+The page answers straight away. When no scan is running, the task starts at once and the pair leaves the list. When a scan is running, the page says which scan it waits for, and the run shows as queued on the {page:Tasks} until that scan ends. The pair stays on *Title: Moved* until the run has finished, and choosing it again does not queue a second run.
 <!-- /fold -->
 
 ## What it needs
 
 <!-- task:needs 7c4ee5d0 -->
 
-Start it with *Keep as One Title* on *Moved Titles*, which fills in the pair. *Run Task* does not offer it.
+Start it with *Keep as One Title* on *Title: Moved*, which fills in the pair. *Run Task* does not offer it.
 
 ## Options
 
@@ -82,7 +82,7 @@ A scan of every library can take hours, and the run waits for it, even when the 
 
 A show moved from `ANIME` to `ANIME-DUB` while a scan of `ANIME-DUB` ran.
 
-| Moment | Moved Titles | Tasks page |
+| Moment | Title: Moved | Tasks page |
 |---|---|---|
 | You choose *Keep as One Title* | "Keep as One Title waits for Scan & Update to finish, then runs." | The run is queued |
 | The scan ends | The pair is gone after a reload | The run closes with "Kept as one title at /media/Series/ANIME-DUB/Show (2020). Scan & Update reads it again next." |

@@ -70,7 +70,7 @@ final class ProviderMatchController
     /**
      * GET /metadata-matches, the overview, the first item of the Matches list. An address of the
      * page from before each area had its own, which names a view, is sent on to that view's area,
-     * and one that names a view that is not there to To Decide with the name it asked for.
+     * and one that names a view that is not there to Potential Match with the name it asked for.
      */
     public function page(Request $request): Response
     {
@@ -86,7 +86,7 @@ final class ProviderMatchController
     /**
      * GET /metadata-matches/{area}, one area of Metadata Matches. An address that names no view opens
      * the area's first view that has something waiting, or its first view when nothing waits. An
-     * address that names a view that is not there opens To Decide in Title Matching, and keeps the name
+     * address that names a view that is not there opens Potential Match in Title Matching, and keeps the name
      * it asked for, so the page says which view it was and why it is not there.
      */
     public function area(Request $request): Response
@@ -160,7 +160,7 @@ final class ProviderMatchController
             [$suggestion, $opens] = [$step->suggestion, $step->opens];
         }
 
-        // A group of Media Server Episodes is a tab of one view, so every tab of the view the line counts is that view.
+        // A group of Media Server Matching is a tab of one view, so every tab of the view the line counts is that view.
         $onIt = $opens === [$query->view, $query->group] || ($query->isWrong() && ($opens[0] ?? '') === $query->view);
         if ($onIt || $suggestion === '') {
             return '';
@@ -358,7 +358,7 @@ final class ProviderMatchController
     /** POST /ui/title/{id}/provider-match/clear, clearing a person's decision. */
     public function clear(Request $request): Response
     {
-        // On Your Matches a cleared title leaves the view, so the page is drawn again in place.
+        // On Set by You a cleared title leaves the view, so the page is drawn again in place.
         return $this->act($request, fn(int $titleId, string $service): Result => $this->review->clear($titleId, $service), refills: $request->getStringInput('refill') === '1', takesOff: false);
     }
 
@@ -374,13 +374,13 @@ final class ProviderMatchController
         return $this->act($request, fn(int $titleId, string $service): Result => $this->review->setHidden($titleId, $service, false), refills: true);
     }
 
-    /** POST /ui/moved-titles/{id}/keep-one, folding a pair on Moved Titles into its old title. */
+    /** POST /ui/moved-titles/{id}/keep-one, folding a pair on Moved into its old title. */
     public function keepOne(Request $request): Response
     {
         return $this->actOnPair($request, fn(int $pairId): Result => $this->moved->keepOne($pairId));
     }
 
-    /** POST /ui/moved-titles/{id}/keep-both, keeping both titles of a pair on Moved Titles. */
+    /** POST /ui/moved-titles/{id}/keep-both, keeping both titles of a pair on Moved. */
     public function keepBoth(Request $request): Response
     {
         return $this->actOnPair($request, fn(int $pairId): Result => $this->moved->keepBoth($pairId));
@@ -453,7 +453,7 @@ final class ProviderMatchController
     }
 
     /**
-     * Runs one action on a pair of Moved Titles and answers with the line that replaces its row.
+     * Runs one action on a pair of Moved and answers with the line that replaces its row.
      *
      * @param callable(int): Result<string> $action
      */
@@ -512,7 +512,7 @@ final class ProviderMatchController
 
     /**
      * The query a request asks for, with the view and group given here when the address names no
-     * view. A view of Media Server Episodes that is narrowed to one series becomes the view that
+     * view. A view of Media Server Matching that is narrowed to one series becomes the view that
      * lists that series' files, whichever of the two the address names, and Hidden opens on the
      * group that lists something when the address names none.
      *

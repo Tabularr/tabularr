@@ -16,7 +16,7 @@ use App\Web\Presenters\ViewEscape;
  * the In Plex column, the Closest mark, and the Used in Tabularr tag. The tab shows and changes
  * nothing, because choosing an order and setting it in Plex happen on Metadata Matches, so its one
  * button opens the page of Metadata Matches that lists the series, with the series found by its ID,
- * while the series waits there under Ready to Switch or Needs You, or a media server shows one of
+ * while the series waits there under Order Found or No Match, or a media server shows one of
  * its files as the wrong episode. What a media server shows wrong and what it will not match of the
  * next episode stand above it as warnings.
  *
@@ -41,6 +41,9 @@ $next = $row?->nextEpisodeWarning($dates) ?? '';
     <?php else: ?>
         <div class="eo-head">
             <p class="eo-standing<?= $row->group->offersWays() ? ' eo-standing--needs' : '' ?>"><?= ViewEscape::escape($row->standing()) ?></p>
+            <?php if ($row->detail() !== ''): ?>
+                <p class="eo-detail"><?= ViewEscape::escape($row->detail()) ?></p>
+            <?php endif; ?>
             <?php if ($place !== null): ?>
                 <a class="btn btn--sm" href="<?= ViewEscape::escape($place['url']) ?>" data-tooltip="<?= ViewEscape::escape($place['tooltip']) ?>"><?= ViewEscape::escape($place['label']) ?></a>
             <?php endif; ?>

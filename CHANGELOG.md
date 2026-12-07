@@ -29,9 +29,9 @@ All notable changes to this project are documented here. The format follows
   it, as well as by its name, year, and folder name. The field's placeholder says that IDs work, and
   a link whose address holds a search opens the view already searched.
 - **UI — The Order tab opens the place on Metadata Matches that lists the series.** When a series
-  waits under Ready to Switch or Needs You, or a media server shows some of its files as the wrong
-  episode, its Order tab has one button, such as *Show in Needs You*, that opens that view with the
-  series found by its TMDB ID.
+  waits under Episode: Order Found or Episode: No Match, or a media server shows some of its files
+  as the wrong episode, its Order tab has one button, such as *Open Episode: No Match*, that opens
+  that view with the series found by its TMDB ID.
 - **Docs — The manual says what the Order tab shows and how to search by an ID.** The episode
   orders page describes the Order tab that changes nothing, and the Metadata Matches page lists
   each kind of ID the search field takes.
@@ -260,7 +260,7 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - **UI — The Order tab shows the season table of the series' card and changes nothing.** A series'
-  Order tab in the detail panel draws the same season table as the series' card under Episode
+  Order tab in the media panel draws the same season table as the series' card under Episode
   Matching on Metadata Matches, with the On Disk row, how many files each order has at the same
   episode number, In Plex, Closest, and the Used in Tabularr tag, and says in a sentence when no
   order is compared yet or no Plex server shows the series. Its two Automatic choices, In Use, Set
@@ -270,6 +270,18 @@ All notable changes to this project are documented here. The format follows
   of a series under Episode Matching offers *Fetch Other TMDB Orders* until TMDB's other orders are
   fetched, and shows the warning that the next episode will have another number with *Hide for This
   Series* beside it. The Order tab still shows the warning.
+- **UI — Each view of Metadata Matches is named by a short term for its state.** Title Matching's
+  views are *Potential Match*, *No Match*, *Missing TMDB* and its siblings, *Moved*, *Matched TMDB*
+  and its siblings, *Set by You*, and *Hidden*. Episode Matching's are *Order Found*, *No Match*,
+  *Kept on TVDB*, *Missing TMDB*, *Not Fetched*, *No Episodes*, *Matched*, *Hidden*, *Set by You*,
+  and *Set in Plex*. The area Media Server Episodes is *Media Server Matching*, with *Wrong
+  Episodes* and *Order Pending*, and Compare Providers' Missing Titles is *Only on TVDB* or *Only on
+  TMDB*. Each area's page has *Show What Each View's Name Means*, which lists its terms with what
+  each one means, and the manual lists them all. Outside its own list a view is named with its
+  area's short name, such as *Title: Missing TVDB* or *Episode: Order Found*, so the Suggested
+  boxes' buttons read *Open Title: Potential Match* and the like. A series' card and its Order tab
+  name its view by the same term, and a note beside it says what the term leaves out, such as that
+  Plex does not offer the order that matches. The addresses of the views are unchanged.
 - **UI — Two filters and a column name the episode number they compare.** The filter *Newest
   Episode Fits* is *Newest Episode at Same Number*, and the column *Next Episode Fit* is *Next
   Episode at Same Number*. Saved presets and filters that use them keep working.

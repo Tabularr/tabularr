@@ -70,7 +70,7 @@ buttons:
 |---|---|---|
 | *Title Matching* | Which title on TMDB or TVDB is each folder? | The titles a provider's search could not decide, those it found nothing for, those a provider is missing, those a provider has matched, and the titles found at a new folder |
 | *Episode Matching* | Which episode is each file? | Every series by the TMDB episode order that has its files at the same episode number, described in [Episode orders](episode-orders.md) |
-| *Media Server Episodes* | Does Plex, Jellyfin, or Emby show the episode each file holds? | The files a media server shows as the wrong episode, or matches to no episode, described [there too](episode-orders.md#media-server-episodes) |
+| *Media Server Matching* | Does Plex, Jellyfin, or Emby show the episode each file holds? | The files a media server shows as the wrong episode, or matches to no episode, described [there too](episode-orders.md#media-server-matching) |
 
 A fourth area, *Compare Providers*, lists where TMDB and TVDB disagree about your titles, for users who add data to those sites. Nothing in it waits for you, so it is not a step, and [Compare providers](compare-providers.md) describes it.
 
@@ -82,7 +82,7 @@ A fourth area, *Compare Providers*, lists where TMDB and TVDB disagree about you
 
 A card with nothing waiting says *Nothing waiting*. Under its counts, a bar shows how much of the area is right, with a sentence such as “46,521 of 46,605 titles have every match they need.” The card's button opens the area. The card of *Compare Providers* comes after the three steps, with a dashed circle in place of a step number, and counts in gray what each of its views lists for each site.
 
-You can open the areas in any order, but work on an earlier one often clears work on a later one. A series that gets its TMDB match under *Title Matching* can be checked under *Episode Matching*, and a series that gets the episode order with its files at the same episode number under *Episode Matching* often stops showing the wrong episodes on your media servers. So the overview suggests the first area that has something waiting, in the order *Title Matching*, *Episode Matching*, and *Media Server Episodes*. The *Suggested* box at the top says what to do first there, such as “Decide the 11 titles that have more than one candidate,” and ends with a button that opens the view it names and is named after it, such as “Open To Decide” in that example. The area's card is marked *Suggested*. The same box, with its button, shows at the top of the other views of that area, but not on the view it names, where it would only repeat the view's own heading. While nothing waits anywhere, the overview says so and suggests nothing.
+You can open the areas in any order, but work on an earlier one often clears work on a later one. A series that gets its TMDB match under *Title Matching* can be checked under *Episode Matching*, and a series that gets the episode order with its files at the same episode number under *Episode Matching* often stops showing the wrong episodes on your media servers. So the overview suggests the first area that has something waiting, in the order *Title Matching*, *Episode Matching*, and *Media Server Matching*. The *Suggested* box at the top says what to do first there, such as “Decide the 11 titles that have more than one candidate,” and ends with a button that opens the view it names and is named after it, such as “Open Title: Potential Match” in that example. The area's card is marked *Suggested*. The same box, with its button, shows at the top of the other views of that area, but not on the view it names, where it would only repeat the view's own heading. While nothing waits anywhere, the overview says so and suggests nothing.
 
 Below the cards, a line asks whether you are moving your Plex libraries from TVDB to TMDB, and links to [the steps that do it](/guides/connections/plex-after-thetvdb#move-a-library-from-tvdb-to-tmdb) in the guide Plex after TVDB.
 
@@ -90,7 +90,7 @@ Below the cards, a line asks whether you are moving your Plex libraries from TVD
 A file plays as the right episode only when three things agree. Tabularr must know which title the folder is, so it can read that title's episodes from TMDB or TVDB. It must know which episode order has your files at the same episode number, because TMDB can number a series' episodes in more than one way. And your media server must show each file as the episode it holds. Each area checks one of these, in that order, so a fix in an earlier area often fixes what a later area lists.
 <!-- /fold -->
 
-A card also says why it counts less than it could. While TMDB is turned off on {page:Settings.Connections}, *Title Matching* lists only the matches on TVDB, and *Episode Matching* waits for TMDB. While no media server is connected, *Media Server Episodes* has nothing to check. A media server you just connected has nothing to check either until its first sync has read its series, and the card says so rather than that no media server is connected. While {setting:metadata.match_titles} on {page:Settings.Metadata} is off, a title gets its match only from Sonarr, Radarr, a media server, or its folder name, so the titles that lack a match their kind needs wait under *Title Matching* in place of the titles a search would list.
+A card also says why it counts less than it could. While TMDB is turned off on {page:Settings.Connections}, *Title Matching* lists only the matches on TVDB, and *Episode Matching* waits for TMDB. While no media server is connected, *Media Server Matching* has nothing to check. A media server you just connected has nothing to check either until its first sync has read its series, and the card says so rather than that no media server is connected. While {setting:metadata.match_titles} on {page:Settings.Metadata} is off, a title gets its match only from Sonarr, Radarr, a media server, or its folder name, so the titles that lack a match their kind needs wait under *Title Matching* in place of the titles a search would list.
 
 *Matches* in the top bar counts what waits in the area the overview suggests, and its tooltip says which area that is, such as “Metadata Matches, 28 titles wait under Title Matching.” While nothing waits, it shows only its icon, and its tooltip says “Metadata Matches, nothing waits.” In a window too narrow for the top bar, it folds into the button with three dots, whose menu lists it with the same count and name. While {setting:metadata.match_titles} is off, *Matches* shows only while something waits in an area. A *Metadata Matches* link under {setting:metadata.required_movie_providers} on {page:Settings.Metadata}, and one in the *Metadata Matches* dialog, open the page at any time.
 
@@ -105,22 +105,68 @@ The *Matches* list down the left side of the page holds, from the top:
 
 The counts take the same colors as on the overview's cards. In a window narrower than 960 pixels, the list becomes two rows of tabs above the page: the areas, each with what waits in it, and under them the views of the area you are in. A row whose tabs do not fit stays on one line, and you scroll it sideways to reach the rest.
 
-Each area has an address of its own, such as `/metadata-matches/titles`, and the address keeps the view you chose, so a reload or *Back* returns to it. An area's own address opens the view its *Suggested* box names, or its first view while nothing waits there. The box shows on the area's other views, where its button names and opens the view it counts, such as “Open Wrong Episodes” on *Waiting for Episode Matching*, so its count is not taken for the count of the view you are on. A kept address that names a view that isn't there, such as the *Missing* view of TVDB while TVDB is turned off, opens *To Decide* with a line above it that says which view the address named and why it isn't there. The list and its counts update at once after each decision, together with the *Suggested* box, the counts on *All*, *Movies*, and *Series*, and *Matches* in the top bar, and again when a scan ends. A decision updates them in every other tab that has Tabularr open too, and an open overview there follows it.
+Each area has an address of its own, such as `/metadata-matches/titles`, and the address keeps the view you chose, so a reload or *Back* returns to it. An area's own address opens the view its *Suggested* box names, or its first view while nothing waits there. The box shows on the area's other views, where its button names and opens the view it counts, such as “Open Media Server: Wrong Episodes” on *Media Server: Order Pending*, so its count is not taken for the count of the view you are on. A kept address that names a view that isn't there, such as the *Missing* view of TVDB while TVDB is turned off, opens *Title: Potential Match* with a line above it that says which view the address named and why it isn't there. The list and its counts update at once after each decision, together with the *Suggested* box, the counts on *All*, *Movies*, and *Series*, and *Matches* in the top bar, and again when a scan ends. A decision updates them in every other tab that has Tabularr open too, and an open overview there follows it.
+
+## The names of the views
+
+Each view is named by a short term for the state of what it lists, and the term means the same wherever it appears. Under each area's heading, *Show What Each View's Name Means* opens the same table for that area. Outside the *Matches* list, a view is always named with its area's short name and a colon, such as Title: Missing TVDB or Episode: Order Found, because a term such as *No Match* names a view in two areas. This manual names views the same way.
+
+### Title Matching, or Title
+
+| Name | Meaning |
+|---|---|
+| *Potential Match* | A provider found more than one candidate for the title, and you choose the right one. |
+| *No Match* | A provider found nothing for the title when it searched by the folder's name. |
+| *Missing* | The provider the name ends with has no match for the title yet, whatever the reason. |
+| *Moved* | The title was found again at a new folder after a move. |
+| *Matched* | The provider the name ends with has a match for the title. |
+| *Set by You* | You confirmed the title's match, or marked it as not on a provider. |
+| *Hidden* | You hid the title or the file, so it waits for nothing. |
+
+### Episode Matching, or Episode
+
+| Name | Meaning |
+|---|---|
+| *Order Found* | A TMDB order matches every file of the series at its episode number, and it is not set yet. |
+| *No Match* | No TMDB order matches every file of the series at its episode number. |
+| *Kept on TVDB* | The series has ended, and Plex shows its files as the right episodes in TVDB's order. |
+| *Missing TMDB* | The series has no TMDB match yet. |
+| *Not Fetched* | The series' episodes have not been fetched from TMDB yet. |
+| *No Episodes* | TMDB lists no episodes for the series, or you marked it as not on TMDB. |
+| *Matched* | Every file of the series shows as the right episode in the order its media server uses. |
+| *Hidden* | You hid the series from its group. |
+| *Set by You* | You set the episode order Tabularr numbers the series by. |
+| *Set in Plex* | Tabularr set the series' episode order in Plex. |
+
+### Media Server Matching, or Media Server
+
+| Name | Meaning |
+|---|---|
+| *Wrong Episodes* | A media server shows the file as another episode, or matches it to no episode. |
+| *Order Pending* | A media server shows the file wrong, and its series waits under Episode Matching, so the file often shows right once the series' order is set. |
+
+### Compare Providers, or Compare
+
+| Name | Meaning |
+|---|---|
+| *Only on* | The site the name ends with has the title, and the other site has no record of it. |
+| *Unlinked Records* | A record names no record of the other site, or names another one. |
+| *Different Seasons* | The two sites split the series into seasons in different ways. |
 
 ## The Title Matching views
 
 | View | Lists |
 |---|---|
-| *To Decide* | The titles that have more than one candidate on a provider they need, which Tabularr could not decide between, oldest first. Its heading carries a person with a check mark, because a person decides these titles. A series matched on TVDB is among them while TMDB is on and it has no TMDB match, because *Episode Matching* needs one |
-| *Not Found* | The titles a provider they need found nothing for when it was searched by the folder's name, which you have not decided about yet |
-| *Missing* with a provider's name, such as Missing TMDB | Every movie and series that provider has no match for, whatever the reason, and every match you confirmed whose record the provider no longer has |
-| *Moved Titles* | Titles found again at a new folder after a move that copied them, described [below](#titles-found-at-a-new-folder) |
-| *Matched* with a provider's name, such as Matched TMDB | Every movie and series that provider has a match for, described [below](#titles-a-provider-has-matched) |
-| *Hidden*, the link at the end of the list | The titles you hid, on every provider, each with why it still has no match, and under *Files* the files you hid on *Media Server Episodes*, each with *Unhide*. Its count holds both, and it opens on *Files* when you hid files and no titles. Its page has the heading *Hidden* and no *Suggested* box, and the list under it is headed *Hidden Titles* or *Hidden Files* with its own count |
+| *Title: Potential Match* | The titles that have more than one candidate on a provider they need, which Tabularr could not decide between, oldest first. Its heading carries a person with a check mark, because a person decides these titles. A series matched on TVDB is among them while TMDB is on and it has no TMDB match, because *Episode Matching* needs one |
+| *Title: No Match* | The titles a provider they need found nothing for when it was searched by the folder's name, which you have not decided about yet |
+| *Title: Missing* with a provider's name, such as *Title: Missing TMDB* | Every movie and series that provider has no match for, whatever the reason, and every match you confirmed whose record the provider no longer has |
+| *Title: Moved* | Titles found again at a new folder after a move that copied them, described [below](#titles-found-at-a-new-folder) |
+| *Title: Matched* with a provider's name, such as *Title: Matched TMDB* | Every movie and series that provider has a match for, described [below](#titles-a-provider-has-matched) |
+| *Title: Hidden*, the link at the end of the list | The titles you hid, on every provider, each with why it still has no match, and under *Files* the files you hid on *Media Server Matching*, each with *Unhide*. Its count holds both, and it opens on *Files* when you hid files and no titles. Its page has the heading *Hidden* and no *Suggested* box, and the list under it is headed *Hidden Titles* or *Hidden Files* with its own count |
 
-![The To Decide view with Tom and Jerry and its three candidates](shot:review-matches "A series with three candidates on TMDB, each with its score and a Confirm button, and the details of the first one, which show what its score is made of.")
+![The Title: Potential Match view with Tom and Jerry and its three candidates](shot:review-matches "A series with three candidates on TMDB, each with its score and a Confirm button, and the details of the first one, which show what its score is made of.")
 
-Each view names itself over its titles with how many it lists. The toolbar under that name stays pinned under the top bar while you scroll down the list. *All*, *Movies*, and *Series* on the left of the toolbar narrow the view to one kind, and each shows how many titles of that kind the view holds. A *Missing* view opens on the kind that needs its provider, so Missing TVDB opens on series and Missing TMDB on movies unless you change the settings below. When that kind has none, the view says which kind holds the titles, such as “2,738 movies have no TVDB match. Choose Movies to list them.” It also links to *Missing Titles* in *Compare Providers*, which lists the titles that one site has and the other lacks, for users who add them to that site.
+Each view names itself over its titles with how many it lists. The toolbar under that name stays pinned under the top bar while you scroll down the list. *All*, *Movies*, and *Series* on the left of the toolbar narrow the view to one kind, and each shows how many titles of that kind the view holds. A *Missing* view opens on the kind that needs its provider, so Title: Missing TVDB opens on series and Title: Missing TMDB on movies unless you change the settings below. When that kind has none, the view says which kind holds the titles, such as “2,738 movies have no TVDB match. Choose Movies to list them.” It also links to *Compare: Only on TVDB* or *Compare: Only on TMDB*, which lists the titles that one site has and the other lacks, for users who add them to that site.
 
 ### Search
 
@@ -139,21 +185,21 @@ A site's name may be followed by `id`, and by a dash, a colon, or an equals sign
 
 The line above the titles says how many it finds, and the pages below follow it, while the view's name keeps the count of the whole view and the *Matches* list and the top bar keep their own counts. The text stays in the address with the view, so a reload, *Back*, and the pages keep it, and *All*, *Movies*, and *Series* keep it too. A link whose address holds a search opens the view already searched, as the button on a series' [Order tab](episode-orders.md#on-the-order-tab) does. A view you open from the *Matches* list starts with no search.
 
-In the views of *Media Server Episodes* the search keeps the files of the series that hold the text, and in *Episode Matching* the series of the group you are on, and *Export Table as CSV* in those views saves the rows the search keeps, so the file holds what the page shows.
+In the views of *Media Server Matching* the search keeps the files of the series that hold the text, and in *Episode Matching* the series of the group you are on, and *Export Table as CSV* in those views saves the rows the search keeps, so the file holds what the page shows.
 
 Capital and small letters count as the same only for the letters A to Z, so `amelie` finds a title named “Amelie”, but `AMÉLIE` does not find “Amélie”. Clear the field to list the whole view again.
 
-{setting:metadata.required_movie_providers} and {setting:metadata.required_series_providers} on {page:Settings.Metadata} decide which providers each kind needs, and so which providers *To Decide* and *Not Found* ask about: TMDB for movies and TVDB for series unless you change them. Radarr identifies a movie by its TMDB ID and Sonarr a series by its TVDB ID, so a title missing only the other provider usually needs nothing from you, and the overview counts it in gray. A change to these settings shows on the page as soon as it is saved, without a scan. Choose *Both* to be asked about every provider, or open a *Missing* view to see what one provider lacks.
+{setting:metadata.required_movie_providers} and {setting:metadata.required_series_providers} on {page:Settings.Metadata} decide which providers each kind needs, and so which providers *Title: Potential Match* and *Not Found* ask about: TMDB for movies and TVDB for series unless you change them. Radarr identifies a movie by its TMDB ID and Sonarr a series by its TVDB ID, so a title missing only the other provider usually needs nothing from you, and the overview counts it in gray. A change to these settings shows on the page as soon as it is saved, without a scan. Choose *Both* to be asked about every provider, or open a *Missing* view to see what one provider lacks.
 
-While {setting:metadata.match_titles} is off, *To Decide* and *Not Found* hold nothing and say so, because no scan searches a provider by name then.
+While {setting:metadata.match_titles} is off, *Title: Potential Match* and *Title: No Match* hold nothing and say so, because no scan searches a provider by name then.
 
 A title leaves the page by itself once Sonarr, Radarr, a media server, or its folder name gives it the provider's ID, at the next scan that reads it. A provider whose connection is off has no titles here. A title that has waited six months is searched again by the next scan, because the provider's terms don't allow its candidates to be kept any longer.
 
-*Hide* puts a title out of the way without deciding anything about it. It leaves *To Decide*, *Not Found*, that provider's *Missing* view, and the count in the top bar, and is listed under *Hidden* instead. It stays hidden through every later search until you choose *Unhide*. A hidden title that gets a match leaves *Hidden* by itself, since it is no longer missing anything. Hiding a title on TMDB doesn't hide it from TVDB's lists.
+*Hide* puts a title out of the way without deciding anything about it. It leaves *Title: Potential Match*, *Title: No Match*, that provider's *Title: Missing* view, and the count in the top bar, and is listed under *Hidden* instead. It stays hidden through every later search until you choose *Unhide*. A hidden title that gets a match leaves *Hidden* by itself, since it is no longer missing anything. Hiding a title on TMDB doesn't hide it from TVDB's lists.
 
-*Hide*, and *Unhide* on *Hidden*, draw the page you are on again in place, so the rows after the one that left move up, the page stays scrolled where it was, and the view's count and the pages follow. When the row was the only one on the last page, the page before it opens. *Hide* and *Hide All* on *Media Server Episodes* do the same.
+*Hide*, and *Unhide* on *Hidden*, draw the page you are on again in place, so the rows after the one that left move up, the page stays scrolled where it was, and the view's count and the pages follow. When the row was the only one on the last page, the page before it opens. *Hide* and *Hide All* on *Media Server Matching* do the same.
 
-Each title's box opens with a bar across its top, which says *Needs a match* for a title you haven't decided on yet, with a person with a check mark for a title on *To Decide*, or what the title holds, such as *Matched* with a check, so you can see where one title's possible matches end and the next title begins as you scroll. Then come the title's own poster, its folder, and the provider it is waiting on. On a *Missing* or *Hidden* view, a mark above its name says why it has no match, and a line under it separates the title from its candidates. Under its name is what its files tell Tabularr: runtime, audio languages, and, for a series, seasons and episodes. Then come the IDs it already has, each after its site's name, which links to the title's page on that site. Pointing at an ID shows a button after it that copies the ID alone. An ID that its own site, TMDB or TVDB, answered it no longer holds is marked *No longer exists*, and pointing at the mark says that the site deleted the record or merged it into the record of another title. Then come the other names its sources give it, which are shown in quotation marks when there are several or when one holds a comma, so a name such as “Crouching Tiger, Hidden Dragon” reads as one name. Its candidates follow under *Possible Matches*. A candidate shows:
+Each title's box opens with a bar across its top, which says *Needs a match* for a title you haven't decided on yet, with a person with a check mark for a title on *Title: Potential Match*, or what the title holds, such as *Matched* with a check, so you can see where one title's possible matches end and the next title begins as you scroll. Then come the title's own poster, its folder, and the provider it is waiting on. On a *Missing* or *Hidden* view, a mark above its name says why it has no match, and a line under it separates the title from its candidates. Under its name is what its files tell Tabularr: runtime, audio languages, and, for a series, seasons and episodes. Then come the IDs it already has, each after its site's name, which links to the title's page on that site. Pointing at an ID shows a button after it that copies the ID alone. An ID that its own site, TMDB or TVDB, answered it no longer holds is marked *No longer exists*, and pointing at the mark says that the site deleted the record or merged it into the record of another title. Then come the other names its sources give it, which are shown in quotation marks when there are several or when one holds a comma, so a name such as “Crouching Tiger, Hidden Dragon” reads as one name. Its candidates follow under *Possible Matches*. A candidate shows:
 
 - its poster
 - its name and year, followed by the button *Edit on* the provider
@@ -190,8 +236,8 @@ A *Missing* view marks each title, above its name, with why it has no match.
 
 | Mark | Means |
 |---|---|
-| *To Decide* | The search found candidates too close to tell apart, listed under the title, and the title waits on *To Decide* too |
-| *Not Found* | The search found nothing for the folder's name |
+| *Potential Match* | The search found candidates too close to tell apart, listed under the title, and the title waits on *Title: Potential Match* too |
+| *No Match* | The search found nothing for the folder's name |
 | *Not on* the provider | You marked the title as not on it. *Clear Decision* forgets that |
 | *Confirmed* or *Fetch Pending* | A match is chosen, and the next update fetches it |
 | *Record Gone* | You confirmed a match, and the provider answered that it no longer has that record. A line under the title says so. Tabularr keeps your match, so use *Search Match* to choose another |
@@ -209,7 +255,7 @@ While a view lists TVDB's candidates, a line under the view's description says "
 | *Mark as Not on* the provider, such as Mark as Not on TMDB | Records that the provider doesn't have the title, after you confirm it. Its fields and credits from every connection of that provider are cleared, and it isn't searched or fetched again until its folder name changes or you choose *Clear Decision*, even when Sonarr, Radarr, or an NFO file gives it that provider's ID. The ID Sonarr or Radarr holds still shows at the top of the media panel, labeled as theirs, such as “Sonarr's TMDB” |
 | *Hide* | Moves the title to *Hidden*. *Unhide* there brings it back |
 
-A right click on a title's heading opens its buttons in a menu at the mouse, such as *Details*, *Mark as Not on* the provider, and *Hide*, and on *Moved Titles* and the views of *Episode Matching* and *Media Server Episodes* the buttons of those rows. The menu ends with *Copy Folder Path*, which copies the title's folder, and both folders of a moved title, one a line, as the server spells them. The menu offers no *Copy Full Path*, because every path this page lists is a folder, so it would copy the same text. When *Client Path Translation* names client mounts, *Copy Folder Path* follows again under a heading that names your computer, and copies the folders as your computer reaches them. The Menu key or Shift+F10 on a button of the row opens the menu under the row, the arrow keys move through it, and Escape closes it and returns to the button. A right click on a link, a field, or text you selected, or with Shift held, opens the browser's own menu.
+A right click on a title's heading opens its buttons in a menu at the mouse, such as *Details*, *Mark as Not on* the provider, and *Hide*, and on *Title: Moved* and the views of *Episode Matching* and *Media Server Matching* the buttons of those rows. The menu ends with *Copy Folder Path*, which copies the title's folder, and both folders of a moved title, one a line, as the server spells them. The menu offers no *Copy Full Path*, because every path this page lists is a folder, so it would copy the same text. When *Client Path Translation* names client mounts, *Copy Folder Path* follows again under a heading that names your computer, and copies the folders as your computer reaches them. The Menu key or Shift+F10 on a button of the row opens the menu under the row, the arrow keys move through it, and Escape closes it and returns to the button. A right click on a link, a field, or text you selected, or with Shift held, opens the browser's own menu.
 
 Just under the *Search Match* field, *Try searching for:* lists each other name Tabularr has for the title, such as the names Sonarr or Radarr gives it in other languages, with space between them and a faint background under the pointer. Choosing a name fills the field with it and searches at once.
 
@@ -225,7 +271,7 @@ Every action except *Hide* and *Unhide* runs {task:2522e26c} or {task:92a9f0b3} 
 
 ## Titles a provider has matched
 
-A *Matched* view, such as Matched TMDB, lists every movie and series that provider has a match for, so you can find a title the search matched to the wrong record and change it. A title you confirm on another view lands here. The view's heading carries a check, and each title says *Matched* with a check above its name, or *Confirmed* when you chose the match yourself, and shows the provider's ID it is matched to.
+A *Matched* view, such as Title: Matched TMDB, lists every movie and series that provider has a match for, so you can find a title the search matched to the wrong record and change it. A title you confirm on another view lands here. The view's heading carries a check, and each title says *Matched* with a check above its name, or *Confirmed* when you chose the match yourself, and shows the provider's ID it is matched to.
 
 *Details* on a title, or the *Details* switch for every title, opens a table whose first column holds what Tabularr knows of the title from its name, its year, and its files, and whose next columns hold what the TVDB record and the TMDB record say, one column each. Its rows are the title, the year, a series' seasons and episodes, the runtime, the original language, and *IDs on Other Sites*, with the site's name before each ID a link to that site. Its columns have the widths of a candidate's table, so they stand at the same place for every title. A value that differs from Tabularr's stands out a little brighter. When Tabularr holds a record of the title from only one of the two providers, the table shows that record alone, and a line under it says which provider Tabularr holds no record from, such as “Tabularr holds no TMDB record of this title.” The provider may still list the title under an ID that Tabularr has not matched. TMDB holds no runtime for many long series, so for such a series the runtime is the median runtime of the episodes Tabularr keeps of it, and the cell says so, such as “45m, the median of its episodes”.
 
@@ -245,7 +291,7 @@ A move between two drives copies every file to the new folder and then deletes t
 A root folder is the top folder Sonarr or Radarr keeps your shows or films in, such as `/media/TV`. Changing a show's root folder in Sonarr moves its folder there. When both folders are on one drive the move is a rename and takes a moment. When they are on different drives, the files are copied and then deleted, which can take minutes for a large show.
 <!-- /fold -->
 
-*Moved Titles* lists such a pair once:
+*Title: Moved* lists such a pair once:
 
 - none of the first title's files are left
 - the last of them went missing or moved, rather than being deleted by you
@@ -274,7 +320,7 @@ TMDB and TVDB fill in a title's fields once Tabularr knows the title's ID on the
 
 The search waits until every media manager and media server that covers the title has answered, because one of them may still supply the ID. A library only Plex covers waits for Plex, and the next scan searches the title once Plex has it. If a media server scans its library twice without listing the title, that counts as an answer that it doesn't have it, so the title is searched by name then. So is a title still waiting after 14 days.
 
-Each candidate the provider returns is scored against your files: the name, the year, the number of seasons and episodes, the runtime, and the audio languages, and also the place the provider gave the candidate in its own answer. A clear winner is matched at once. A title whose candidates are too close to call waits under *To Decide* in {page:ReviewMatches} with its best three. A title the search finds nothing for is recorded as not found, and waits under *Not Found* when its kind needs that provider.
+Each candidate the provider returns is scored against your files: the name, the year, the number of seasons and episodes, the runtime, and the audio languages, and also the place the provider gave the candidate in its own answer. A clear winner is matched at once. A title whose candidates are too close to call waits under *Title: Potential Match* in {page:ReviewMatches} with its best three. A title the search finds nothing for is recorded as not found, and waits under *Not Found* when its kind needs that provider.
 
 Each of those signals gets a percentage of its own, which the *Details* table shows beside the candidate's value, and the candidate's score is the weighted mean of them, so some signals count for more than others:
 
@@ -313,4 +359,4 @@ When the provider answers that it no longer has the record of a match you confir
 
 ## Find titles by their match
 
-*Match State* in the filter builder finds titles by their match, as [Find titles by their match](filters.md#find-titles-by-their-match) describes. A filter for *Review* lists every title waiting on that provider, in the table, and unlike *To Decide* it also includes the titles you hid and those of a kind the provider isn't required for.
+*Match State* in the filter builder finds titles by their match, as [Find titles by their match](filters.md#find-titles-by-their-match) describes. A filter for *Review* lists every title waiting on that provider, in the table, and unlike *Title: Potential Match* it also includes the titles you hid and those of a kind the provider isn't required for.

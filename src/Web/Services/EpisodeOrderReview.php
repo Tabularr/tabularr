@@ -158,7 +158,7 @@ class EpisodeOrderReview
     /**
      * The series that a media server shows a file of as the wrong episode and that wait under
      * Episodes, in one of {@see EpisodeOrderGroup::waiting()}, whose files show right once the
-     * series has its order. Media Server Episodes lists their files under Waiting for Episode Matching and
+     * series has its order. Media Server Matching lists their files under Order Pending and
      * the rest under Wrong Episodes. None while Episode Matching is off.
      *
      * @return Result<list<int>>
@@ -183,9 +183,9 @@ class EpisodeOrderReview
     }
 
     /**
-     * The series a view of Media Server Episodes keeps: Waiting for Episode Matching those that wait under
+     * The series a view of Media Server Matching keeps: Order Pending those that wait under
      * Episodes, and Wrong Episodes every other series. While Episode Matching is off no series waits there,
-     * so Wrong Episodes keeps every file and Waiting for Episode Matching none. A view narrowed to one series
+     * so Wrong Episodes keeps every file and Order Pending none. A view narrowed to one series
      * keeps every file of it, because Metadata Matches opens the one view that lists that series'
      * files, which {@see ProviderMatchReview::wrongViewOf()} names.
      *

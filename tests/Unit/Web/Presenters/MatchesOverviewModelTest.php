@@ -25,7 +25,7 @@ use PHPUnit\Framework\TestCase;
  * Titles by Name off, no media server, and TMDB off. Each state says which step is suggested,
  * what the top bar counts and says, and which lines and notes each card has.
  *
- * The Suggested rule: the first area in the order Titles, Episodes, and Media Server Episodes that
+ * The Suggested rule: the first area in the order Titles, Episodes, and Media Server Matching that
  * has something waiting is suggested, and nothing is while nothing waits.
  */
 final class MatchesOverviewModelTest extends TestCase
@@ -108,11 +108,11 @@ final class MatchesOverviewModelTest extends TestCase
         return [
             'o-all: work at every step suggests Titles' => [self::all(), MatchesArea::Titles, 28, 'Metadata Matches, 28 titles wait under Title Matching'],
             'o-link2: titles done suggests Episodes' => [self::with(...$titlesDone), MatchesArea::Episodes, 451, 'Metadata Matches, 451 series wait under Episode Matching'],
-            'episodes done too suggests Media Server Episodes' => [self::with(...$titlesDone + ['orderGroups' => ['fits' => 10389, 'ended' => 359]]), MatchesArea::Servers, 600, 'Metadata Matches, 600 files wait under Media Server Episodes'],
+            'episodes done too suggests Media Server Matching' => [self::with(...$titlesDone + ['orderGroups' => ['fits' => 10389, 'ended' => 359]]), MatchesArea::Servers, 600, 'Metadata Matches, 600 files wait under Media Server Matching'],
             'o-done: nothing waits, nothing is suggested' => [self::with(...$titlesDone + ['orderGroups' => ['fits' => 10389, 'ended' => 359], 'wrongShown' => 0, 'wrongWaiting' => 0]), null, 0, 'Metadata Matches, nothing waits'],
             'o-matching-off: Missing TMDB waits' => [self::with(...['matchingOn' => false, 'toDecide' => 0, 'notFound' => []]), MatchesArea::Titles, 84, 'Metadata Matches, 84 titles wait under Title Matching'],
             'o-no-server: Titles still first' => [self::with(...['serversOn' => false, 'servers' => [], 'wrongShown' => 0, 'wrongWaiting' => 0]), MatchesArea::Titles, 28, 'Metadata Matches, 28 titles wait under Title Matching'],
-            'o-tmdb-off: the wrong files are suggested' => [self::with(...['episodesOn' => false, 'toDecide' => 0, 'notFound' => [], 'orderGroups' => [], 'wrongShown' => 8231, 'wrongWaiting' => 0, 'lacking' => 0, 'missing' => [['service' => 'thetvdb', 'label' => 'TheTVDB', 'count' => 2738, 'needed' => 0, 'unneeded' => ['movie' => 2738], 'fetchFailed' => 0]]]), MatchesArea::Servers, 8231, 'Metadata Matches, 8,231 files wait under Media Server Episodes'],
+            'o-tmdb-off: the wrong files are suggested' => [self::with(...['episodesOn' => false, 'toDecide' => 0, 'notFound' => [], 'orderGroups' => [], 'wrongShown' => 8231, 'wrongWaiting' => 0, 'lacking' => 0, 'missing' => [['service' => 'thetvdb', 'label' => 'TheTVDB', 'count' => 2738, 'needed' => 0, 'unneeded' => ['movie' => 2738], 'fetchFailed' => 0]]]), MatchesArea::Servers, 8231, 'Metadata Matches, 8,231 files wait under Media Server Matching'],
             'one title reads in the singular' => [self::with(...['toDecide' => 1, 'notFound' => ['TMDB' => 0]]), MatchesArea::Titles, 1, 'Metadata Matches, 1 title waits under Title Matching'],
             'a moved title waits under Title Matching' => [self::with(...$titlesDone + ['moved' => 2]), MatchesArea::Titles, 2, 'Metadata Matches, 2 titles wait under Title Matching'],
         ];
@@ -181,7 +181,7 @@ final class MatchesOverviewModelTest extends TestCase
         self::assertSame(['84 titles have no TMDB match.', 'wait'], self::lines($titles)[0]);
         self::assertSame('Choose a match for the 84 titles that have no TMDB match.', $titles->suggestion);
         $menu = MatchesMenu::of(self::with(...['matchingOn' => false]), $model, null);
-        self::assertSame(['Missing TMDB' => MatchesTone::Wait, 'Missing TheTVDB' => MatchesTone::Quiet], self::tones($menu, ['Missing TMDB', 'Missing TheTVDB']), 'A Missing view waits while matching is off only when a kind needs its provider.');
+        self::assertSame(['Title: Missing TMDB' => MatchesTone::Wait, 'Title: Missing TheTVDB' => MatchesTone::Quiet], self::tones($menu, ['Title: Missing TMDB', 'Title: Missing TheTVDB']), 'A Missing view waits while matching is off only when a kind needs its provider.');
     }
 
     public function testWithoutAMediaServerTheThirdCardSaysWhereToConnectOne(): void
@@ -234,10 +234,10 @@ final class MatchesOverviewModelTest extends TestCase
         self::assertFalse($menu->overview);
         self::assertSame(MatchesArea::Episodes, $menu->currentArea());
         self::assertSame([
-            'To Decide' => MatchesTone::Wait, 'Not Found' => MatchesTone::Wait, 'Missing TMDB' => MatchesTone::Quiet, 'Moved Titles' => MatchesTone::Quiet,
-            'Ready to Switch' => MatchesTone::Wait, 'Needs You' => MatchesTone::Wait, 'Shows Right' => MatchesTone::Quiet,
-            'Wrong Episodes' => MatchesTone::Worry, 'Waiting for Episode Matching' => MatchesTone::Quiet,
-        ], self::tones($menu, ['To Decide', 'Not Found', 'Missing TMDB', 'Moved Titles', 'Ready to Switch', 'Needs You', 'Shows Right', 'Wrong Episodes', 'Waiting for Episode Matching']), 'A view that holds nothing is quiet whatever its kind.');
+            'Title: Potential Match' => MatchesTone::Wait, 'Title: No Match' => MatchesTone::Wait, 'Title: Missing TMDB' => MatchesTone::Quiet, 'Title: Moved' => MatchesTone::Quiet,
+            'Episode: Order Found' => MatchesTone::Wait, 'Episode: No Match' => MatchesTone::Wait, 'Episode: Matched' => MatchesTone::Quiet,
+            'Media Server: Wrong Episodes' => MatchesTone::Worry, 'Media Server: Order Pending' => MatchesTone::Quiet,
+        ], self::tones($menu, ['Title: Potential Match', 'Title: No Match', 'Title: Missing TMDB', 'Title: Moved', 'Episode: Order Found', 'Episode: No Match', 'Episode: Matched', 'Media Server: Wrong Episodes', 'Media Server: Order Pending']), 'A view that holds nothing is quiet whatever its kind.');
         self::assertSame([[EpisodeOrderGroup::Switch->label(), true]], array_values(array_map(static fn(array $view): array => [$view['label'], $view['current']], array_filter($menu->areas[1]['views'], static fn(array $view): bool => $view['current']))));
         self::assertNotContains(EpisodeOrderGroup::Changed->label(), array_column($menu->areas[1]['views'], 'label'), 'A group listed only while it holds a series is left out while it holds none.');
         self::assertSame([28, 451, 600, 0], array_column($menu->areas, 'waiting'));
@@ -245,7 +245,7 @@ final class MatchesOverviewModelTest extends TestCase
     }
 
     /**
-     * Your Matches follows the Matched views with its count in gray, because a title a person
+     * Set by You follows the Matched views with its count in gray, because a title a person
      * decided waits for nothing, and its address opens the view.
      */
     public function testYourMatchesFollowsTheMatchedViewsAndWaitsForNothing(): void
@@ -256,9 +256,9 @@ final class MatchesOverviewModelTest extends TestCase
         $menu = MatchesMenu::of($figures, MatchesOverviewModel::of($figures), new ReviewMatchesQuery(ReviewMatchesQuery::YOURS, providers: ['themoviedb', 'thetvdb']));
 
         $titles = $menu->areas[0]['views'];
-        self::assertSame(['Matched TMDB', 'Matched TVDB', 'Your Matches'], array_slice(array_column($titles, 'label'), -3));
+        self::assertSame(['Matched TMDB', 'Matched TVDB', 'Set by You'], array_slice(array_column($titles, 'label'), -3));
         self::assertSame(1284, $titles[count($titles) - 1]['count']);
-        self::assertSame(['Your Matches' => MatchesTone::Quiet], self::tones($menu, ['Your Matches']));
+        self::assertSame(['Title: Set by You' => MatchesTone::Quiet], self::tones($menu, ['Title: Set by You']));
         self::assertSame('/metadata-matches/titles?view=yours', $titles[count($titles) - 1]['url']);
         self::assertSame(MatchesArea::Titles, $menu->currentArea());
         self::assertSame($before->topbarCount(), MatchesOverviewModel::of(self::all($matched))->topbarCount());
@@ -278,9 +278,9 @@ final class MatchesOverviewModelTest extends TestCase
         $menu = MatchesMenu::of($figures, $model, new ReviewMatchesQuery('matched-thetvdb', providers: ['themoviedb', 'thetvdb']));
 
         $titles = $menu->areas[0]['views'];
-        self::assertSame(['Moved Titles', 'Matched TMDB', 'Matched TVDB'], array_slice(array_column($titles, 'label'), -4, 3));
+        self::assertSame(['Moved', 'Matched TMDB', 'Matched TVDB'], array_slice(array_column($titles, 'label'), -4, 3));
         self::assertSame([46521, 9800], array_slice(array_column($titles, 'count'), -3, 2));
-        self::assertSame(['Matched TMDB' => MatchesTone::Quiet, 'Matched TVDB' => MatchesTone::Quiet], self::tones($menu, ['Matched TMDB', 'Matched TVDB']));
+        self::assertSame(['Title: Matched TMDB' => MatchesTone::Quiet, 'Title: Matched TVDB' => MatchesTone::Quiet], self::tones($menu, ['Title: Matched TMDB', 'Title: Matched TVDB']));
         self::assertSame('/metadata-matches/titles?view=matched-themoviedb', $titles[count($titles) - 3]['url']);
         self::assertSame(MatchesArea::Titles, $menu->currentArea());
         self::assertSame($before->step(MatchesArea::Titles)->waiting(), $model->step(MatchesArea::Titles)->waiting());
@@ -296,7 +296,7 @@ final class MatchesOverviewModelTest extends TestCase
 
         self::assertTrue($menu->overview);
         self::assertSame([ReviewMatchesQuery::NOT_FOUND, ''], $menu->firstWaiting(MatchesArea::Titles));
-        self::assertSame([ReviewMatchesQuery::ORDERS, EpisodeOrderGroup::Switch->value], $menu->firstWaiting(MatchesArea::Episodes), 'An area opens on the view its Suggested box names, though Needs You comes first in the list.');
+        self::assertSame([ReviewMatchesQuery::ORDERS, EpisodeOrderGroup::Switch->value], $menu->firstWaiting(MatchesArea::Episodes), 'An area opens on the view its Suggested box names, though No Match comes first in the list.');
         self::assertSame([ReviewMatchesQuery::WRONG, ''], $menu->firstWaiting(MatchesArea::Servers), 'With nothing waiting, an area opens its first view.');
     }
 
@@ -315,7 +315,7 @@ final class MatchesOverviewModelTest extends TestCase
 
         $first = MatchesMenu::of($figures, $model, null);
         self::assertSame(MatchesArea::Compare, $first->areas[3]['area']);
-        self::assertSame([['Missing Titles', 15], ['Unlinked Records', 240], ['Different Seasons', 911]], array_map(static fn(array $view): array => [$view['label'], $view['count']], $first->areas[3]['views']));
+        self::assertSame([['Only on TVDB', 15], ['Unlinked Records', 240], ['Different Seasons', 911]], array_map(static fn(array $view): array => [$view['label'], $view['count']], $first->areas[3]['views']));
         self::assertSame([MatchesTone::Quiet, MatchesTone::Quiet, MatchesTone::Quiet], array_column($first->areas[3]['views'], 'tone'), 'Nothing in Compare Providers waits.');
         self::assertSame(0, $first->areas[3]['waiting']);
         self::assertSame('/metadata-matches/compare?view=compare-records', $first->areas[3]['views'][1]['url']);
@@ -344,8 +344,9 @@ final class MatchesOverviewModelTest extends TestCase
         $tones = [];
         foreach ($menu->areas as $area) {
             foreach ($area['views'] as $view) {
-                if (in_array($view['label'], $labels, true)) {
-                    $tones[$view['label']] = $view['tone'];
+                $name = $area['area']->shortName() . ': ' . $view['label'];
+                if (in_array($name, $labels, true)) {
+                    $tones[$name] = $view['tone'];
                 }
             }
         }

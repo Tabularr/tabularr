@@ -60,6 +60,14 @@
     color: var(--accent-text);
 }
 
+/* What the series' state leaves unsaid, such as that Plex does not offer the order that matches,
+   beside the line that names the state, in the muted color of the card's facts. */
+.eo-detail {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+
 /* The season table takes the tab's width and scrolls sideways inside its own box. */
 .eo-table {
     justify-self: stretch;

@@ -25,6 +25,7 @@ use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\MatchesArea;
 use App\Web\Presenters\MatchesMenu;
+use App\Web\Presenters\MatchesViewName;
 use App\Web\Presenters\MovedTitleRow;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ReviewMatchesQuery;
@@ -43,16 +44,16 @@ use App\Web\Services\TopbarPagesNotifier;
  * search, each title with what its files say and the ids it holds, its candidates, Search Match
  * and its action, and the pager.
  *
- * To Decide lists the titles a provider's search could not decide on a provider their kind
- * needs, and Not Found those it found nothing for. Moved Titles lists the pairs of titles a copy
+ * Potential Match lists the titles a provider's search could not decide on a provider their kind
+ * needs, and No Match those it found nothing for. Moved lists the pairs of titles a copy
  * then a delete left, each with Keep as One Title and Keep Both. A Missing view lists every title
  * one provider lacks, each with a badge saying why, and a Matched view every title one provider
  * holds, with the same candidates, Search Match, and decisions, and no Hide, because hiding is
- * about what is missing. Your Matches lists each title match a person decided, with Clear Decision,
+ * about what is missing. Set by You lists each title match a person decided, with Clear Decision,
  * through a partial of its own. Hidden lists the titles a person put out of the
  * way, which no other view lists until they are unhidden, and under its Files switch the files a
- * person hid on Media Server Episodes, which the files' table draws with Unhide. Episode Orders and the two views of
- * Media Server Episodes have partials of their own, and so do the views of Compare Providers.
+ * person hid on Media Server Matching, which the files' table draws with Unhide. Episode Orders and the two views of
+ * Media Server Matching have partials of their own, and so do the views of Compare Providers.
  *
  * A decision or a scan raises the events the top bar count follows, and the view's heading fetches
  * the page again on them for its count, the line above the rows, and the pager, while the rows a
@@ -84,14 +85,14 @@ use App\Web\Services\TopbarPagesNotifier;
  * @param array{rows: list<ReviewMatchRow>, pairs: list<MovedTitleRow>, orders: list<EpisodeOrderReviewRow>, changes: list<OrderChange>, wrong: list<array{row: ShownEpisodeRow, link: string}>, yours?: list<\App\Web\Presenters\YourMatchRow>, seriesFiles?: array<int, int>, groups: array<string, int>, kinds?: array<string, int>, whole?: int, series: string, total: int, page: int, pages: int, label?: string, episodes?: bool, absent?: string, error: string} $review
  * @param ReviewMatchesQuery $query The view, type, page and page size shown.
  *
- * While Match Titles by Name is off, `matching` is false and To Decide says why it lists
+ * While Match Titles by Name is off, `matching` is false and Potential Match says why it lists
  * nothing, with a link to the setting, because no search fills it then.
  *
  * When the address names a view that is not there, `absent` says which view it named and why,
- * in one line above To Decide's heading, so a kept link to a view that is gone does not look as
+ * in one line above Potential Match's heading, so a kept link to a view that is gone does not look as
  * if it worked. The heading's refresh leaves the line where it is.
  *
- * A view of Media Server Episodes narrowed to one series counts the whole view beside its name,
+ * A view of Media Server Matching narrowed to one series counts the whole view beside its name,
  * from `whole`, as the Matches list does, and the series alone on its kind buttons.
  */
 
@@ -122,16 +123,16 @@ $found = match (true) {
     default => CountFormatter::withNoun($total, 'title matches', 'titles match'),
 };
 // Hidden's own heading is above, so its view heading names the group it lists, with that group's count.
-$viewLabel = $hidden ? ($hiddenFiles ? 'Hidden Files' : 'Hidden Titles') : $review['label'] ?? 'To Decide';
+$viewLabel = $hidden ? ($hiddenFiles ? 'Hidden Files' : 'Hidden Titles') : $review['label'] ?? MatchesViewName::label(ReviewMatchesQuery::NEEDS_REVIEW);
 $types = [ReviewMatchesQuery::ALL => 'All', 'movie' => 'Movies', 'series' => 'Series'];
 $kindCounts = $review['kinds'] ?? [];
 $kindCounts = $kindCounts === [] ? [] : [ReviewMatchesQuery::ALL => array_sum($kindCounts)] + $kindCounts;
-// The count beside the name is the whole view's: every kind of Title Matching, and every kind of wrong episode of every series of Media Server Episodes. Hidden's is the count of the group it lists.
+// The count beside the name is the whole view's: every kind of Title Matching, and every kind of wrong episode of every series of Media Server Matching. Hidden's is the count of the group it lists.
 $viewCount = $hidden ? $review['groups'][$hiddenFiles ? ReviewMatchesQuery::HIDDEN_FILES : ReviewMatchesQuery::HIDDEN_TITLES] ?? $total : $kindCounts[ReviewMatchesQuery::ALL] ?? ($wrong ? $review['whole'] ?? array_sum($review['groups']) : $total);
 $absent = $review['absent'] ?? '';
 $viewText = match (true) {
-    $hiddenFiles => 'Each file listed here is one you hid on Wrong Episodes or Waiting for Episode Matching, and it stays hidden while the media server shows it wrong in the same way. Unhide a file to list it there again.',
-    $hidden => 'Each title listed here is one you hid, with why it still has no match. Unhide a title to list it on To Decide, Not Found, or a Missing view again.',
+    $hiddenFiles => 'Each file listed here is one you hid on Media Server: Wrong Episodes or Media Server: Order Pending, and it stays hidden while the media server shows it wrong in the same way. Unhide a file to list it there again.',
+    $hidden => 'Each title listed here is one you hid, with why it still has no match. Unhide a title to list it on Title: Potential Match, Title: No Match, or one of the Title: Missing views again.',
     $orders => 'Each season table marks where the second order chosen above differs from the first. Specials are not counted in how many episodes are at the same episode number.',
     $moved => 'Each pair listed here is a title whose files are all gone and a title with the same folder name and ID at another folder, as a move that copies and then deletes leaves them. Keep as One Title moves the title to the new folder with its tags, matches, and file history.',
     $query->view === ReviewMatchesQuery::WRONG_WAITING => 'Each file listed here is one a media server shows as the wrong episode, or matches to no episode, in a series that waits under Episode Matching. Such a file often shows right once its series has the order that fits it, so start with the series under Episode Matching.',
@@ -145,7 +146,7 @@ $viewText = match (true) {
     default => 'Each title listed here has no ' . substr($viewLabel, strlen('Missing ')) . ' match, and the mark above its name says why.',
 };
 $titlesView = !$orders && !$wrong && !$moved && !$hiddenFiles;
-// To Decide leads with the settings that choose what it lists, and the other views of Title Matching end with them.
+// Potential Match leads with the settings that choose what it lists, and the other views of Title Matching end with them.
 $toDecide = $titlesView && $missing === null && $matchedView === null && !$hidden && !$notFound && !$yoursView;
 // A Matched view starts with Details on, because a matched title's row has room for the comparison.
 $detailsDefault = $matchedView !== null;
@@ -327,7 +328,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
     <?php $filesHidden = $review['groups'][ReviewMatchesQuery::HIDDEN_FILES] ?? 0; ?>
     <?= EmptyState::html('No titles are hidden.', $filesHidden > 0
         ? CountFormatter::withNoun($filesHidden, 'file is', 'files are') . ' hidden. Choose Files above to list ' . ($filesHidden === 1 ? 'it.' : 'them.')
-        : 'Hide a title on To Decide, Not Found, or a Missing view to put it out of the way without deciding anything.', icon: Icon::ReviewMatches) ?>
+        : 'Hide a title on Title: Potential Match, Title: No Match, or one of the Title: Missing views to put it out of the way without deciding anything.', icon: Icon::ReviewMatches) ?>
 <?php elseif ($review['rows'] === [] && $matchedView !== null): ?>
     <?php $provider = substr($viewLabel, strlen('Matched ')); ?>
     <?= EmptyState::html('No title of this type has a ' . $provider . ' match yet.', 'A title is listed here once ' . $provider . ' holds its record, from a source\'s ID, a search, or a match you confirmed.', icon: Icon::ReviewMatches) ?>
@@ -350,7 +351,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
         icon: Icon::ReviewMatches,
     ) ?>
     <?php if ($compareSide !== null): ?>
-        <p class="pm-aside"><?= Icon::StatusInfo->html() ?> <a href="<?= ViewEscape::escape(MatchesMenu::viewUrl(ReviewMatchesQuery::COMPARE_TITLES, has: $compareSide === CompareSide::FIRST ? '' : $compareSide->value)) ?>">Compare Providers</a> lists the titles that <?= ViewEscape::escape($compareSide->hasLabel()) ?> has and <?= ViewEscape::escape($provider) ?> lacks, for users who add them to <?= ViewEscape::escape($provider) ?>.</p>
+        <p class="pm-aside"><?= Icon::StatusInfo->html() ?> <a href="<?= ViewEscape::escape(MatchesMenu::viewUrl(ReviewMatchesQuery::COMPARE_TITLES, has: $compareSide === CompareSide::FIRST ? '' : $compareSide->value)) ?>"><?= ViewEscape::escape(MatchesViewName::qualified(ReviewMatchesQuery::COMPARE_TITLES, side: $compareSide)) ?></a> lists the titles that <?= ViewEscape::escape($compareSide->hasLabel()) ?> has and <?= ViewEscape::escape($provider) ?> lacks, for users who add them to <?= ViewEscape::escape($provider) ?>.</p>
     <?php endif; ?>
 <?php elseif ($review['rows'] === []): ?>
     <?= EmptyState::html('No title is missing from this provider.', 'Every title of this type has a match on it or is hidden.', icon: Icon::ReviewMatches) ?>
@@ -423,7 +424,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
                             <?php require __DIR__ . '/review-matches-not-on.php'; ?>
                         <?php endif; ?>
                         <?php if ($matchedView === null): ?>
-                            <?php $hideTip = $hidden ? 'Lists this title on To Decide, Not Found, and Missing ' . $row->label . ' again' : 'Keeps this title off To Decide, Not Found, and Missing ' . $row->label; ?>
+                            <?php $hideTip = $hidden ? 'Lists this title on Title: Potential Match, Title: No Match, and Title: Missing ' . $row->label . ' again' : 'Keeps this title off Title: Potential Match, Title: No Match, and Title: Missing ' . $row->label; ?>
                             <button type="button" class="btn btn--sm" data-row-action="hide" data-row-icon="<?= $hidden ? 'preview' : 'hide-hidden' ?>" hx-post="/ui/title/<?= (int) $row->titleId ?>/provider-match/<?= $hidden ? 'unhide' : 'hide' ?>" hx-vals="<?= ViewEscape::escape($vals) ?>"
                                     hx-target="closest [data-match-target]" hx-swap="outerHTML"
                                     data-tooltip="<?= ViewEscape::escape($hideTip) ?>"><?= $hidden ? 'Unhide' : 'Hide' ?></button>
