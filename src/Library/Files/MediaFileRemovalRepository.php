@@ -7,6 +7,7 @@ namespace App\Library\Files;
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\PathScopeCondition;
+use App\Core\Database\SqlBoundValues;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRetryPolicy;
@@ -304,7 +305,7 @@ class MediaFileRemovalRepository
             )->withCategory(LogCategory::forClass(self::class));
         }
 
-        $normalized = str_replace('\\', '/', $path);
+        $normalized = PathNormalizer::toUnix($path);
         $allocator = new SqlPlaceholderAllocator();
         $removed = PathScopeCondition::directoryFragment($normalized, $allocator);
         if ($removed === null) {
@@ -328,7 +329,7 @@ class MediaFileRemovalRepository
         // The candidate ids are selected before the UPDATE. The hint is safe and needed,
         // because the guard above makes $scope non-null, so this statement always carries a path
         // range for the forced index to seek. See PathScopeCondition::LIVE_SCOPE_INDEX_HINT.
-        $selectSql = 'SELECT id FROM media_files' . PathScopeCondition::LIVE_SCOPE_INDEX_HINT
+        $selectSql = 'SELECT /* bulk-read-allow: one id per file under the path a library removal takes away, which the removal marks */ id FROM media_files' . PathScopeCondition::LIVE_SCOPE_INDEX_HINT
             . ' WHERE deleted_at IS NULL AND (' . $scope->sql . ')';
 
         /* sql-identifier: the index hint is a class constant and the scope is a PathScopeCondition fragment */
@@ -510,7 +511,7 @@ class MediaFileRemovalRepository
         }
 
         $allocator = new SqlPlaceholderAllocator();
-        $scope = PathScopeCondition::directoryFragment(str_replace('\\', '/', $path), $allocator);
+        $scope = PathScopeCondition::directoryFragment(PathNormalizer::toUnix($path), $allocator);
         if ($scope === null) {
             return $refusal;
         }
@@ -622,7 +623,7 @@ class MediaFileRemovalRepository
 
         $fileIds = [];
         foreach (array_chunk($titleIds, 500) as $chunk) {
-            $in = SqlFragment::placeholders(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            $in = SqlBoundValues::of(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 
             $fetchResult = $this->sqliteStatementRunner->fetchColumnList(
                 'SELECT mf.id FROM media_files mf
@@ -976,7 +977,7 @@ class MediaFileRemovalRepository
 
         $ids = [];
         foreach (array_chunk($mediaFileIds, 500) as $chunk) {
-            $in = SqlFragment::placeholders(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            $in = SqlBoundValues::of(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 
             $fetchResult = $this->sqliteStatementRunner->fetchColumnList(
                 'SELECT DISTINCT media_item_id FROM media_files

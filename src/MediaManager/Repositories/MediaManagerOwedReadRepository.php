@@ -6,6 +6,8 @@ namespace App\MediaManager\Repositories;
 
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlBoundList;
+use App\Core\Database\SqlBoundValues;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -161,7 +163,7 @@ class MediaManagerOwedReadRepository
         $dropped = [];
         foreach (array_chunk(array_values(array_unique(array_filter($titleIds, static fn(int $id): bool => $id > 0))), 400) as $chunk) {
             $allocator = new SqlPlaceholderAllocator();
-            $in = SqlFragment::inList('mt.id', $chunk, $allocator);
+            $in = SqlBoundList::in('mt.id', $chunk, $allocator);
             $types = SqlFragment::placeholders($extensions === [] ? [''] : $extensions, $allocator, SQLITE3_TEXT);
             $reason = MediaManagerUnlistedFileReason::sql();
 
@@ -342,11 +344,11 @@ class MediaManagerOwedReadRepository
         }
 
         $allocator = new SqlPlaceholderAllocator();
-        $types = SqlFragment::placeholders($services, $allocator, SQLITE3_TEXT);
+        $types = SqlBoundValues::of($services, $allocator, SQLITE3_TEXT);
         $media = SqlFragment::placeholders($extensions, $allocator, SQLITE3_TEXT);
         $reason = MediaManagerUnlistedFileReason::sql();
         $fetch = $this->runner->fetchAll(
-            'SELECT DISTINCT o.title_path AS title_path, c.config_key AS config_key, c.id AS connection_id
+            'SELECT /* bulk-read-allow: one row per owed title folder and media manager, which a read clears */ DISTINCT o.title_path AS title_path, c.config_key AS config_key, c.id AS connection_id
                FROM "runtime"."mediamanager_owed_reads" o
                JOIN media_titles t ON t.title_path = o.title_path
                JOIN mediamanager_titles s ON s.media_title_id = t.id

@@ -412,6 +412,6 @@ class UpdateMediaManagerFileLanguages extends AbstractBatchProcessor
 
     private function normalizePath(string $path): string
     {
-        return trim(str_replace('\\', '/', $path), '/');
+        return trim(PathNormalizer::toUnix($path), '/');
     }
 }

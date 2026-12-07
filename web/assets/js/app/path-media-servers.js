@@ -9,6 +9,7 @@
  */
 
 import {availableProviderServices, mediaServerTypes} from "app/service-icons";
+import {toForwardSlashes} from "app/client-paths";
 
 /**
  * Each library path's sources, or none when the page carries no path bar.
@@ -31,14 +32,14 @@ function pathSources() {
  * @returns {Set<string>}
  */
 function namedSources(path) {
-    const p = String(path || "").replace(/\\/g, "/").replace(/\/+$/, "");
+    const p = toForwardSlashes(String(path || "")).replace(/\/+$/, "");
     /** @type {Set<string>} */
     const sources = new Set();
     if (p === "") {
         return sources;
     }
     for (const [lib, libSources] of Object.entries(pathSources())) {
-        const l = lib.replace(/\\/g, "/").replace(/\/+$/, "");
+        const l = toForwardSlashes(lib).replace(/\/+$/, "");
         if (l !== "" && (p === l || p.startsWith(l + "/")) && Array.isArray(libSources)) {
             libSources.forEach((source) => sources.add(String(source).toLowerCase()));
         }

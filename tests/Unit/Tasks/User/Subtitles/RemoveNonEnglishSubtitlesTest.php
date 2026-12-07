@@ -214,7 +214,6 @@ final class RemoveNonEnglishSubtitlesTest extends TestCase
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
-        self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertNotNull($outcome->report);
         self::assertSame('Removed 2 subtitle tracks', $outcome->report->summary);
         self::assertCount(1, $outcome->report->details);
@@ -356,7 +355,6 @@ final class RemoveNonEnglishSubtitlesTest extends TestCase
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
-        self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->changed);
         self::assertTrue($outcome->needsUpdate);
     }
@@ -404,7 +402,6 @@ final class RemoveNonEnglishSubtitlesTest extends TestCase
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
-        self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->changed);
     }
 
@@ -445,7 +442,6 @@ final class RemoveNonEnglishSubtitlesTest extends TestCase
 
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
-        self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->isSkipped());
         self::assertStringContainsString('Convert this video to MKV first', $result->getMessage());

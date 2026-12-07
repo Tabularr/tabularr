@@ -40,7 +40,6 @@ final class CleanSubtitleFilesTest extends TestCase
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
-        self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->isEvaluated());
         self::assertTrue($outcome->changed);
         self::assertTrue($outcome->needsUpdate, 'A changed sidecar asks for the update ticks of the run.');
@@ -89,7 +88,6 @@ final class CleanSubtitleFilesTest extends TestCase
 
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
-        self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->wouldChange);
         self::assertFalse($outcome->changed);

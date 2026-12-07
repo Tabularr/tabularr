@@ -216,7 +216,7 @@ class TaskQueueRepository
         // Each active run is one seek on idx_job_listed_files_state, and few files are in work.
         /* sql-identifier: lifecycle values come from JobLifecycle enum cases */
         $rows = $this->sqliteStatementRunner->fetchAll(
-            'SELECT COALESCE(mf.file_path, jf.file_path) AS path, j.worker_pid AS worker_pid, j.worker_start_mark AS worker_start_mark
+            'SELECT /* bulk-read-allow: the files other live runs have in work, which are few */ COALESCE(mf.file_path, jf.file_path) AS path, j.worker_pid AS worker_pid, j.worker_start_mark AS worker_start_mark
              FROM "jobs" j
              JOIN "runtime"."job_listed_files" l INDEXED BY idx_job_listed_files_state ON l.job_id = j.id AND l.state = 1
              LEFT JOIN media_files mf ON mf.id = l.media_file_id

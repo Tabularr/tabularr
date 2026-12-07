@@ -189,7 +189,7 @@ class MediaServerSweepRepository implements ConnectionTypeChangePurge
 
         /* sql-identifier: $stale() qualifies literal columns with a literal alias, over a bound placeholder run */
         $fetch = $this->sqliteStatementRunner->fetchAll(
-            'SELECT pt.media_title_id AS title_id
+            'SELECT /* bulk-read-allow: one id per title with stale rows, read by the media server worker as it sweeps */ pt.media_title_id AS title_id
                FROM mediaserver_titles pt
               WHERE ' . $stale('mediaserver_titles', 'pt') . ' AND pt.media_title_id IS NOT NULL
              UNION

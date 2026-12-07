@@ -948,6 +948,7 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
         self::assertSame('The .plexmatch of Show (2019) was not written by Tabularr and stays as it is.', $this->closingNote);
 
         $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+        // @phpstan-ignore staticMethod.alreadyNarrowedType (the task's result callback writes closingNote, which PHPStan does not follow)
         self::assertSame('The .plexmatch of Show (2019) was not written by Tabularr and stays as it is.', $this->closingNote);
         self::assertSame('Its .plexmatch was not written by Tabularr and stays as it is, so Plex goes by what it says.', $this->groups['series:' . $this->show]['detail']);
     }

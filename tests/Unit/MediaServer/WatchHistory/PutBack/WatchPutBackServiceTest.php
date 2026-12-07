@@ -572,6 +572,7 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
     /**
      * @param (\Closure(): void)|null $pause
      * @param (\Closure(): bool)|null $stop
+     * @phpstan-impure
      */
     private function putBack(?\Closure $pause = null, ?\Closure $stop = null, bool $moved = false): WatchPutBackOutcome
     {

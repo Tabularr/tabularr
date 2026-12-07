@@ -64,6 +64,13 @@ final class SqliteConnectionState
      */
     public ?array $recorded = null;
 
+    /**
+     * How many statements that may write ran on the connection, and how many times it was opened
+     * again, which {@see SqliteConnection::writesRun()} gives, so a caller that keeps what it read
+     * learns without running a statement that the connection may have written since.
+     */
+    public int $writes = 0;
+
     /** @param string $filename The file the connection opened, which {@see DatabaseDamageWatch} matches with the attached ones. */
     public function __construct(public string $filename = '')
     {

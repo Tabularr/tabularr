@@ -74,6 +74,8 @@ class ScanTitlePathCache
      * The title path of `$filePath`. A side file of a loose film takes the film's title path. When
      * the database does not answer which film it joins, it keeps the path its folders give, and
      * {@see unansweredReason()} says so to the caller that must not act on that path.
+     *
+     * @phpstan-impure
      */
     public function resolve(string $filePath): string
     {

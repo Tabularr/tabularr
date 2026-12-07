@@ -210,8 +210,9 @@ final readonly class SubtitleComparison
         $moved = abs($match->offsetMs) < self::NOTICEABLE_OFFSET_MS ? '' : self::seconds($match->offsetMs) . ($match->offsetMs < 0 ? ' earlier' : ' later');
         $watch = 'so you can watch it on the video before you apply it.';
 
-        if ($match->speed !== SubtitleSpeed::None) {
-            [$from, $to] = explode('_', $match->speed->value);
+        $rates = $match->speed->rates();
+        if ($rates !== null) {
+            [$from, $to] = $rates;
 
             return 'This subtitle runs at another speed than ' . $reference . '. With the speed changed from ' . $from . ' to ' . $to . ' frames per second'
                 . ($moved === '' ? '' : ' and the lines moved ' . $moved) . ', ' . $agreeing . '.'

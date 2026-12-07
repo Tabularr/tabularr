@@ -114,6 +114,17 @@ class ConnectionChangeProbe
      */
     private ?array $lastCounts = null;
 
+    /** Whether {@see holdingMarks()} runs, so {@see changeCounts()} reads the marks once for its work. */
+    private bool $holding = false;
+
+    /**
+     * The marks read first while {@see holdingMarks()} runs, with this connection's count of the
+     * statements that may write as it stood after them, see {@see SqliteConnection::writesRun()}.
+     *
+     * @var array{marks: string, writes: int}|null
+     */
+    private ?array $heldMarks = null;
+
     public function __construct(
         MainDatabase $mainDatabase,
         SqliteRunnerFactory $sqliteRunnerFactory,
@@ -216,7 +227,7 @@ class ConnectionChangeProbe
      */
     public function changeCounts(): ?array
     {
-        $marks = $this->inTransaction() ? null : $this->countMarks();
+        $marks = $this->inTransaction() ? null : $this->marksNow();
         if ($marks !== null && $this->lastCounts !== null && $this->lastCounts['marks'] === $marks) {
             return $this->lastCounts['counts'];
         }
@@ -234,6 +245,54 @@ class ConnectionChangeProbe
     public function forgetCounts(): void
     {
         $this->lastCounts = null;
+    }
+
+    /**
+     * Runs `$work` with the marks of {@see countMarks()} read once and given again to every
+     * {@see changeCounts()} it makes, until this connection runs a statement that may write, which
+     * has the next one read them again. The web kernel runs a GET or a HEAD request through it,
+     * because without it a page that keeps several counts reads the marks again for each, three
+     * statements every time. A commit of another connection during the work is read by the next request,
+     * as one that landed just after the marks were read would be, and a value counted meanwhile
+     * is stored at the counts read before it, so it is stale and never wrong. The marks are
+     * dropped when the work ends, because this object lives across the requests of a FrankenPHP
+     * worker.
+     *
+     * @template T
+     * @param callable(): T $work
+     * @return T
+     */
+    public function holdingMarks(callable $work): mixed
+    {
+        if ($this->holding) {
+            return $work();
+        }
+        $this->holding = true;
+        try {
+            return $work();
+        } finally {
+            $this->holding = false;
+            $this->heldMarks = null;
+        }
+    }
+
+    /**
+     * The marks of {@see countMarks()}, or while {@see holdingMarks()} runs the ones it read first,
+     * as long as this connection ran no statement that may write since.
+     */
+    private function marksNow(): ?string
+    {
+        if (!$this->holding) {
+            return $this->countMarks();
+        }
+        if ($this->heldMarks !== null && $this->heldMarks['writes'] === $this->db->writesRun()) {
+            return $this->heldMarks['marks'];
+        }
+        $marks = $this->countMarks();
+        // The count is read after the marks, because reading them may create the TEMP marker table.
+        $this->heldMarks = $marks === null ? null : ['marks' => $marks, 'writes' => $this->db->writesRun()];
+
+        return $marks;
     }
 
     /**

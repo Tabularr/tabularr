@@ -1527,13 +1527,15 @@ class WebKernel
      * Dispatches the request, and for one that may write, which is any request but a GET or a
      * HEAD, counts again the counts every page shows that read a table this request's own writes
      * changed, before the response goes, so a decision a person made shows in the top bar of the
-     * next page. See {@see \App\Core\Database\Changes\OwnWrites}.
+     * next page. See {@see \App\Core\Database\Changes\OwnWrites}. A GET or a HEAD reads the
+     * change marks once and gives them to every kept count it reads until it writes, see
+     * {@see \App\Core\Database\Changes\ConnectionChangeProbe::holdingMarks()}.
      */
     private function dispatchSettlingOwnWrites(\DI\Container $container, Router $router, Request $request): ?Response
     {
         $method = strtoupper($request->getMethod());
         if ($method === 'GET' || $method === 'HEAD') {
-            return $router->dispatch($request);
+            return $this->resolve($container, \App\Core\Database\Changes\ConnectionChangeProbe::class)->holdingMarks(static fn(): ?Response => $router->dispatch($request));
         }
 
         return $this->resolve($container, \App\Core\Database\Changes\OwnWrites::class)->settling(static fn(): ?Response => $router->dispatch($request));

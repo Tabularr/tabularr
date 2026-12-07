@@ -50,7 +50,6 @@ final class ResultTest extends TestCase
         $r = Result::success();
         $this->assertTrue($r->isSuccess());
         $this->assertFalse($r->isFailure());
-        /** @phpstan-ignore method.impossibleType */
         $this->assertFalse($r->isNoOp());
     }
 
@@ -59,7 +58,6 @@ final class ResultTest extends TestCase
         $r = Result::noOp();
         $this->assertTrue($r->isNoOp());
         $this->assertFalse($r->isSuccess());
-        /** @phpstan-ignore method.alreadyNarrowedType, method.impossibleType */
         $this->assertFalse($r->isFailure());
     }
 
@@ -68,7 +66,6 @@ final class ResultTest extends TestCase
         $r = Result::runtimeFailure('runtime failed');
         $this->assertTrue($r->isFailure());
         $this->assertFalse($r->isSuccess());
-        /** @phpstan-ignore method.alreadyNarrowedType, method.impossibleType */
         $this->assertFalse($r->isNoOp());
     }
 

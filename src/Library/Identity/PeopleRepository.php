@@ -7,6 +7,7 @@ namespace App\Library\Identity;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlBoundList;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteBinder;
 use App\Core\Database\SqliteConnection;
@@ -627,7 +628,7 @@ class PeopleRepository
     {
         $out = [];
         foreach (array_chunk(array_values(array_unique($titleIds)), 500) as $chunk) {
-            $in = SqlFragment::inList('mt.id', $chunk, new SqlPlaceholderAllocator());
+            $in = SqlBoundList::in('mt.id', $chunk, new SqlPlaceholderAllocator());
             /* sql-identifier: the IN list is a SqlFragment run of bound placeholders, and ConnectionInUseSql gives static SQL over a literal alias */
             $ids = $this->runner->fetchColumnList(
                 'SELECT mt.id FROM media_titles mt WHERE ' . $in->sql . ' AND EXISTS (

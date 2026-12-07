@@ -978,7 +978,6 @@ class TaskHandler
                         'active_count' => 'another run of this task is active',
                         'parallel_limit' => 'this task has reached its parallel limit',
                         'global_worker_cap' => 'all worker slots are occupied',
-                        'not_before' => 'its scheduled start time has not arrived',
                         default => 'worker capacity is full',
                     },
                     array_values(array_unique($queueReasons)),

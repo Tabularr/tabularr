@@ -21,6 +21,7 @@ use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeServerShows;
+use App\Web\Presenters\MatchesNote;
 use App\Web\Presenters\ReviewMatchDetails;
 use App\Web\Presenters\ReviewMatchesQuery;
 use App\Web\Presenters\ReviewMatchRow;
@@ -95,6 +96,34 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertLessThan($toolbar, (int) strpos($html, 'data-set-order-group="switch"'), 'The button that acts on the group is beside its name.');
         self::assertGreaterThan((int) strpos($html, 'id="review-matches-search"'), (int) strpos($html, 'episode-orders.csv'), 'Export Table as CSV is on the right.');
         self::assertStringContainsString('href="/ui/metadata-matches/episode-orders.csv?group=switch&amp;q=star%20%26%20co" download', $html, 'The CSV keeps the search.');
+    }
+
+    /**
+     * While no TMDB connection is usable, every group of Episode Matching lists no series, as the
+     * Matches list counts none in it, and says that Episode Matching needs TMDB with the link to the
+     * Connections page of Settings, the way Compare Providers says what it needs. With TMDB usable
+     * the group lists its series as before.
+     */
+    public function testWhileTmdbIsNotUsableAnEpisodeMatchingGroupSaysWhyAndListsNoSeries(): void
+    {
+        $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $row = new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', false, true, null);
+        $note = '<span class="option-name">Episode Matching</span> needs TMDB, which is turned off. <a href="' . MatchesNote::EpisodesNeedTmdb->linkUrl() . '">';
+        foreach (EpisodeOrderGroup::cases() as $group) {
+            $off = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: $group->value, providers: self::PROVIDERS), [], [], episodes: false);
+
+            self::assertStringContainsString($note, $off, $group->value . ' says that Episode Matching needs TMDB and links to the Connections page.');
+            self::assertStringContainsString('on on the Connections page of Settings</a>.</span></div>', $off, $group->value . ' names the page its link opens.');
+            self::assertStringNotContainsString('class="pm-list"', $off, $group->value . ' lists no series.');
+            self::assertStringNotContainsString('class="empty-state', $off, $group->value . ' does not say the group is empty, because the note says why.');
+            self::assertStringNotContainsString('id="review-matches-search"', $off, $group->value . ' has no search, because it lists nothing to search.');
+        }
+
+        $on = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
+
+        self::assertStringNotContainsString('needs TMDB', $on);
+        self::assertStringContainsString('class="pm-list"', $on);
+        self::assertStringContainsString('Star Harbor', $on);
     }
 
     /**
@@ -797,10 +826,10 @@ final class ReviewMatchesContentViewTest extends TestCase
      * @param list<EpisodeOrderReviewRow> $orders
      * @param array<string, int> $groups
      */
-    private function renderOrders(ReviewMatchesQuery $query, array $orders, array $groups): string
+    private function renderOrders(ReviewMatchesQuery $query, array $orders, array $groups, bool $episodes = true): string
     {
         return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
-            'review' => ['rows' => [], 'pairs' => [], 'orders' => $orders, 'changes' => [], 'wrong' => [], 'groups' => $groups, 'series' => '', 'total' => count($orders), 'page' => 1, 'pages' => 1, 'error' => ''],
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => $orders, 'changes' => [], 'chosen' => [], 'wrong' => [], 'groups' => $groups, 'series' => '', 'total' => count($orders), 'page' => 1, 'pages' => 1, 'episodes' => $episodes, 'error' => ''],
             'query' => $query,
         ]);
     }

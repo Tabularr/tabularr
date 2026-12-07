@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\PathNormalizer;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
@@ -71,7 +72,7 @@ $hasNoImpactTasks = (bool) ($has_no_impact_tasks ?? $hasNoImpactTasks ?? false);
 $dateFormatter = $dateFormatter ?? null;
 $eventTime = static fn(string $value): string => $dateFormatter !== null ? $dateFormatter->event($value) : ($value !== '' ? $value : '—');
 
-$normalizedPath = str_replace('\\', '/', $scopePath);
+$normalizedPath = PathNormalizer::toUnix($scopePath);
 $slash = strrpos($normalizedPath, '/');
 $dir = $slash !== false ? rtrim(substr($normalizedPath, 0, $slash), '/') : '';
 $segments = array_values(array_filter(explode('/', $dir), static fn(string $s): bool => $s !== ''));

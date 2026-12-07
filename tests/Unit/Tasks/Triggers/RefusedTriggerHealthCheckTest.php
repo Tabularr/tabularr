@@ -88,6 +88,7 @@ final class RefusedTriggerHealthCheckTest extends TestCase
         }
     }
 
+    /** @phpstan-impure */
     private function issue(): HealthIssue
     {
         $issues = $this->check->issues();

@@ -642,7 +642,7 @@ class SubtitleCheckRepository
         $where = self::where($settings, $filter, true, false);
         $bindings = $where->bindings;
         $rows = $this->runner->fetchAll(
-            'SELECT n.language, COUNT(*) AS rows_count ' . self::PAGE_ROWS . ' WHERE ' . $where->sql . '
+            'SELECT /* bulk-read-allow: one row per language */ n.language, COUNT(*) AS rows_count ' . self::PAGE_ROWS . ' WHERE ' . $where->sql . '
               GROUP BY n.language ORDER BY rows_count DESC, n.language IS NULL, n.language',
             $bindings,
             'Count the languages of the new subtitles',
@@ -704,7 +704,7 @@ class SubtitleCheckRepository
         $where = self::selectionWhere($settings, $selection);
         $bindings = $where->bindings;
         $rows = $this->runner->fetchAll(
-            'SELECT n.id ' . self::PAGE_ROWS . ' WHERE ' . $where->sql . ' ORDER BY n.id',
+            'SELECT /* bulk-read-allow: one id per row of the selection */ n.id ' . self::PAGE_ROWS . ' WHERE ' . $where->sql . ' ORDER BY n.id',
             $bindings,
             'Read the new subtitles a selection holds',
             self::category(),
@@ -754,7 +754,7 @@ class SubtitleCheckRepository
         $where = self::selectionWhere($settings, $selection);
         $bindings = $where->bindings;
         $rows = $this->runner->fetchAll(
-            'SELECT DISTINCT n.media_file_id ' . self::PAGE_ROWS . ' WHERE n.track_number IS NULL AND ' . $where->sql . ' ORDER BY n.media_file_id',
+            'SELECT /* bulk-read-allow: one id per subtitle file of the selection */ DISTINCT n.media_file_id ' . self::PAGE_ROWS . ' WHERE n.track_number IS NULL AND ' . $where->sql . ' ORDER BY n.media_file_id',
             $bindings,
             'Read the subtitle files a selection holds',
             self::category(),

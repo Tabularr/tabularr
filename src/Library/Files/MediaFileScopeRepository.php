@@ -140,7 +140,7 @@ class MediaFileScopeRepository
                 continue;
             }
 
-            $scope = PathScopeCondition::directoryFragment(str_replace('\\', '/', $path), new SqlPlaceholderAllocator());
+            $scope = PathScopeCondition::directoryFragment(PathNormalizer::toUnix($path), new SqlPlaceholderAllocator());
             if ($scope === null) {
                 continue;
             }
@@ -182,7 +182,7 @@ class MediaFileScopeRepository
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
-        $scope = PathScopeCondition::directoryFragment(str_replace('\\', '/', $path), new SqlPlaceholderAllocator());
+        $scope = PathScopeCondition::directoryFragment(PathNormalizer::toUnix($path), new SqlPlaceholderAllocator());
         if ($scope === null) {
             return Result::successWithBool(false, 'Unscopeable path holds nothing.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
@@ -219,7 +219,7 @@ class MediaFileScopeRepository
     public function spreadLiveFilePathsUnderPath(string $path, int $limit): Result
     {
         $allocator = new SqlPlaceholderAllocator();
-        $scope = PathScopeCondition::directoryFragment(str_replace('\\', '/', $path), $allocator);
+        $scope = PathScopeCondition::directoryFragment(PathNormalizer::toUnix($path), $allocator);
         if ($scope === null || $limit < 1) {
             return Result::successWithArray([], 'Nothing to sample.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
@@ -348,7 +348,7 @@ class MediaFileScopeRepository
         $byId = [];
         foreach ($scopeChunks as $scope) {
             $fetchResult = $this->sqliteStatementRunner->fetchAll(
-                'SELECT media_files.id AS id,
+                'SELECT /* bulk-read-allow: the files under the paths Re-read Names was given, read by its task worker */ media_files.id AS id,
                         media_files.file_path AS file_path,
                         media_files.file_extension AS file_extension,
                         media_files.deleted_at IS NULL AS live,
@@ -427,7 +427,7 @@ class MediaFileScopeRepository
         $byId = [];
         foreach ($scopeChunks as $scope) {
             $fetchResult = $this->sqliteStatementRunner->fetchAll(
-                'SELECT media_files.id AS id,
+                'SELECT /* bulk-read-allow: the unparsed files under the paths, about 28 on a 139,000-file library */ media_files.id AS id,
                         media_files.file_path AS file_path,
                         media_files.file_extension AS file_extension,
                         media_files.media_item_id AS media_item_id,

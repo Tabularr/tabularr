@@ -44,6 +44,8 @@ use App\MetadataProvider\RequiredProviders;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\System\KeepAsOneTitleLauncher;
+use App\Web\Presenters\EpisodeOrderGroup;
+use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\ReviewMatchesQuery;
 use App\Web\Presenters\ReviewMatchRow;
 use App\Web\Services\ArtworkProxyUrlBuilder;
@@ -659,7 +661,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
                      VALUES ($titleId, $connectionId, 'x', '1', 'source_id', 'now', 'now', 'now')");
     }
 
-    private function review(?LibraryScanService $scans = null, ?\App\Core\Database\Changes\SharedCounts $counts = null): ProviderMatchReview
+    private function review(?LibraryScanService $scans = null, ?\App\Core\Database\Changes\SharedCounts $counts = null, ?EpisodeOrderReview $orders = null): ProviderMatchReview
     {
         $config = self::createStub(Config::class);
         $config->method('settingString')->willReturnCallback(fn(string $key): string => $this->required[$key] ?? '');
@@ -706,7 +708,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
                 new ResultHandler($this->logger),
                 $this->sharedCounts($this->main, $this->logger),
             ),
-            $this->orders(),
+            $orders ?? $this->orders(),
             $wrong,
             new MetadataProviderMatching($config),
             new MetadataProviderGoneMatches(
@@ -728,6 +730,43 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         $orders->method('waitingSeries')->willReturnCallback(fn(): Result => Result::successWithArray($this->waitingSeries));
 
         return $orders;
+    }
+
+    /**
+     * While no TMDB connection is usable, every group of Episode Matching lists and counts no
+     * series, as the Matches list and the overview count none, and reads none of the series stored
+     * in it, which stay in the database for when TMDB is usable again. With TMDB usable a group
+     * lists the series stored in it as before.
+     */
+    public function testWhileTmdbIsNotUsableEveryEpisodeMatchingGroupListsNoSeries(): void
+    {
+        $row = new EpisodeOrderReviewRow(5, 'Title 5', 2024, '/media/Title 5', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [], '', '', '', false, true, null);
+        $on = self::createConfiguredStub(EpisodeOrderReview::class, [
+            'available' => true,
+            'counts' => Result::successWithArray(['switch' => 1]),
+            'page' => Result::successWithArray([$row]),
+        ]);
+
+        $listed = $this->review(orders: $on)->page(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value))->getValue();
+
+        self::assertSame([[$row], ['switch' => 1], 1, true], [$listed['orders'], $listed['groups'], $listed['total'], $listed['episodes']]);
+
+        $off = $this->createMock(EpisodeOrderReview::class);
+        $off->method('available')->willReturn(false);
+        foreach (['counts', 'searchedCount', 'page', 'changes', 'chosen'] as $read) {
+            $off->expects(self::never())->method($read);
+        }
+        foreach (EpisodeOrderGroup::cases() as $group) {
+            foreach (['', 'title 5'] as $search) {
+                $page = $this->review(orders: $off)->page(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: $group->value, search: $search))->getValue();
+
+                self::assertSame(
+                    [[], [], [], [], 0, 1, false],
+                    [$page['orders'], $page['changes'], $page['chosen'], $page['groups'], $page['total'], $page['pages'], $page['episodes']],
+                    $group->value . ($search === '' ? '' : ' searched') . ' lists and counts no series while TMDB is not usable.',
+                );
+            }
+        }
     }
 
     /**

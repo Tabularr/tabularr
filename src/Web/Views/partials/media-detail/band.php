@@ -8,6 +8,7 @@ use App\Core\Utils\CountFormatter;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
+use App\Web\Presenters\IdNumber;
 use App\Web\Presenters\LineParts;
 use App\Web\Presenters\MetadataSourcesLine;
 use App\Web\Presenters\ValueTitle;
@@ -243,7 +244,7 @@ use App\Web\Presenters\ViewEscape;
                             <a href="<?= ViewEscape::escape($site['url']) ?>" target="_blank" rel="noreferrer noopener"
                                data-tooltip="Open on <?= ViewEscape::escape($site['label'] . $declinedNote) ?>" class="media-detail__id-site"><?= ViewEscape::escape(($site['named_by'] !== '' ? $site['named_by'] . "'s " : '') . $site['label']) ?></a>
                             <?php if ($site['id'] !== ''): ?>
-                                <span class="media-detail__id-number" data-band-part="id-numbers"><?= ViewEscape::escape($site['id']) ?></span>
+                                <?= IdNumber::html($site['id'], 'id-numbers') ?>
                             <?php endif; ?>
                         </span>
                     <?php endif; ?>

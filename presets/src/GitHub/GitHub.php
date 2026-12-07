@@ -56,7 +56,11 @@ final readonly class GitHub
         ], '', '&', PHP_QUERY_RFC3986);
     }
 
-    /** The person a code stands for, or why there is none. */
+    /**
+     * The person a code stands for, or why there is none.
+     *
+     * @phpstan-impure
+     */
     public function identify(#[SensitiveParameter] string $code, #[SensitiveParameter] string $verifier): GitHubUser|SignInTrouble
     {
         $token = $this->token($code, $verifier);

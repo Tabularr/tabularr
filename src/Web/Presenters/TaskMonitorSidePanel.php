@@ -10,6 +10,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\PathNormalizer;
 use App\Library\References\ReferenceIndex;
 use App\Tasks\Execution\Models\MasterOptions;
 use App\Tasks\Execution\Models\RunSettingSource;
@@ -401,10 +402,7 @@ final readonly class TaskMonitorSidePanel
      */
     private static function scopeLabel(string $path): string
     {
-        $segments = array_values(array_filter(
-            preg_split('~[\\\\/]+~', $path) ?: [],
-            static fn(string $segment): bool => $segment !== '',
-        ));
+        $segments = PathNormalizer::segments($path);
         if ($segments === []) {
             return $path;
         }

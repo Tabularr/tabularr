@@ -40,6 +40,7 @@ class LidarrTrackFileClient extends AbstractServarrClient
      * Returns all track files for the given Lidarr artist id, keyed by track-file id.
      *
      * @return array<int, array<string, mixed>>
+     * @phpstan-impure
      */
     public function getTrackFiles(ServarrContext $context, int $artistId): array
     {

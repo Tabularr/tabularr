@@ -131,6 +131,7 @@ final class TrashFileMoverCoverageTest extends TestCase
         $hint = new \App\Library\Files\TrashRecordHint(mediaFileId: 9, heldTitlePath: $this->root . '/library/Title');
         self::assertTrue($this->subject(FileTransferFactory::sameDevice())->moveToTrash($source, $target, null, $hint)->isSuccess());
         self::assertSame([$target], array_keys($this->moves->owed));
+        // @phpstan-ignore offsetAccess.nonOffsetAccessible, offsetAccess.notFound (the mover records the move through the fake ledger, which PHPStan does not follow)
         self::assertSame($hint, $this->moves->owed[$target]['hint']);
     }
 

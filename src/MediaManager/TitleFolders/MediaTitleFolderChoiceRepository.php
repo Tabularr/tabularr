@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\MediaManager\TitleFolders;
 
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlBoundValues;
+use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
@@ -163,18 +165,15 @@ class MediaTitleFolderChoiceRepository
     {
         $titles = [];
         foreach (array_chunk(array_values(array_unique($mediaFileIds)), 500) as $chunk) {
-            $bindings = [];
-            foreach ($chunk as $index => $id) {
-                $bindings[':f' . $index] = [$id, SQLITE3_INTEGER];
-            }
+            $ids = SqlBoundValues::of($chunk, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
             /* sql-identifier: a run of named placeholders, one per bound id */
             $rows = $this->runner->fetchAll(
                 'SELECT mf.id AS media_file_id, mi.media_title_id
                    FROM media_files mf
                    JOIN media_items mi ON mi.id = mf.media_item_id
-                  WHERE mf.id IN (' . implode(', ', array_keys($bindings)) . ')
+                  WHERE mf.id IN (' . $ids->sql . ')
                     AND mi.media_title_id IS NOT NULL',
-                $bindings,
+                $ids->bindings,
                 'titleIdsForFiles',
                 LogCategory::forClass(self::class),
             );

@@ -560,8 +560,9 @@
     user-select: all;
 }
 
-/* An ID the Links pane cuts to its first 10 characters is not selected whole by a click, since
-   the selection would hold the cut text. Its copy button copies the whole ID. */
+/* An ID cut to its first 10 characters, in the Links pane or on a band chip, is not selected
+   whole by a click, since the selection would hold the cut text. The Links pane's copy button
+   copies the whole ID, and its tooltip shows it whole in both places. */
 .media-detail__id-number--cut {
     -webkit-user-select: text;
     user-select: text;

@@ -221,6 +221,7 @@ final class AuthenticationDisabledHealthCheckTest extends TestCase
         self::assertNotSame('someone-elses-cursor', $this->check('none')->issues()[0]->fingerprint);
     }
 
+    /** @phpstan-impure */
     private function check(string $method, string $allowedNetworks = '', string $listen = ''): AuthenticationDisabledHealthCheck
     {
         $config = self::createStub(Config::class);

@@ -19,7 +19,7 @@ import {openMetadataMatches} from "app/metadata-matches";
 import {initReleaseInfoForm} from "app/release-info";
 import {registerActions} from "app/actions";
 import {initBulkRenameDialog} from "app/bulk-rename";
-import {browserSystemName, clientMounts, clientPathHeading, displayPath, hasClientMounts, toClientPath} from "app/client-paths";
+import {browserSystemName, clientMounts, clientPathHeading, displayPath, hasClientMounts, pathBaseName, pathSegments, toClientPath, toForwardSlashes} from "app/client-paths";
 import {readCellText} from "app/cell-text";
 import {copyText} from "app/clipboard";
 import {closeColumnBuilder} from "app/column-builder";
@@ -869,7 +869,7 @@ function getDirectoryFromPath(filePath) {
     if (path === "") {
         return "";
     }
-    const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+    const cut = toForwardSlashes(path).lastIndexOf("/");
     if (cut < 0) {
         return "";
     }
@@ -1160,11 +1160,11 @@ async function copyContextValues(targetIds, mode) {
                 return asClient ? toClientPath(p) : p;
             }
             if (mode === "basepath" || mode === "basepathclient") {
-                const lastSep = Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\"));
+                const lastSep = toForwardSlashes(p).lastIndexOf("/");
                 const base = lastSep > 0 ? p.slice(0, lastSep) : p;
                 return asClient ? toClientPath(base) : base;
             }
-            const fname = getFilenameFromRow(getMediaRowById(id), p.split(/[\\/]/).filter(Boolean).pop() || "");
+            const fname = getFilenameFromRow(getMediaRowById(id), pathBaseName(p) || "");
             if (mode === "filenamenoext") {
                 const lastDot = fname.lastIndexOf(".");
                 return lastDot > 0 ? fname.slice(0, lastDot) : fname;
@@ -2495,7 +2495,7 @@ function setFilePickerContext(targetIds) {
         const fileId = Number(id);
         const row = getMediaRowById(fileId);
         const path = pathOfFile(fileId);
-        const name = getFilenameFromRow(row, path.split(/[\\/]/).filter(Boolean).pop() || "File");
+        const name = getFilenameFromRow(row, pathBaseName(path) || "File");
         return {type: "file", id: fileId, path, name};
     });
 }
@@ -2508,7 +2508,7 @@ function setFolderPickerContext(scanPaths) {
     appState.pickerContextOverride = scanPaths.map((path) => ({
         type: "folder",
         path,
-        name: path.split(/[\\/]/).filter(Boolean).pop() || "Folder",
+        name: pathBaseName(path) || "Folder",
     }));
 }
 
@@ -3564,7 +3564,7 @@ async function openFolderBulkRenameDialog(folderPath, folderName) {
  */
 function buildMoveResultPath(destination, source) {
     const cleanDestination = String(destination || "").trim().replace(/[\\/]+$/, "");
-    const sourceParts = String(source || "").trim().split(/[\\/]/).filter(Boolean);
+    const sourceParts = pathSegments(String(source || "").trim());
     const sourceName = sourceParts.at(-1) || "";
     if (cleanDestination === "" || sourceName === "") {
         return "";

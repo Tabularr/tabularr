@@ -353,6 +353,7 @@ final class DeferredResolutionBufferTest extends TestCase
         self::assertSame([[1, 2, 3]], $batches);
         $this->now = 200.0;
         $buffer->add(new DeferredResolution(4, 'skipped', false, ''));
+        // @phpstan-ignore staticMethod.alreadyNarrowedType (the buffer runs the flush callback that appends to $batches by reference, which PHPStan does not follow)
         self::assertSame([[1, 2, 3]], $batches);
         $buffer->flush();
         self::assertSame([[1, 2, 3], [4]], $batches);

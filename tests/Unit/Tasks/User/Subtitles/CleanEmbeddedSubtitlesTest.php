@@ -503,7 +503,6 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
-        self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->isSkipped());
         self::assertSame('Changed after its preview', $outcome->report?->summary);
     }
@@ -523,7 +522,6 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
-        self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->isSkipped());
         self::assertSame('A planned track is no longer where its preview found it', $outcome->report?->summary);

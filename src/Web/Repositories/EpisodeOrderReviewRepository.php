@@ -7,6 +7,7 @@ namespace App\Web\Repositories;
 use App\Config\Model\MediaKind;
 use App\Core\Database\Changes\SharedCounts;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlBoundList;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -267,7 +268,7 @@ class EpisodeOrderReviewRepository
      */
     public function seasons(array $titleIds): Result
     {
-        $in = SqlFragment::inList('me.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        $in = SqlBoundList::in('me.media_title_id', $titleIds, new SqlPlaceholderAllocator());
         $files = $this->runner->fetchAll(
             "SELECT me.media_title_id, mv.number AS season, COUNT(*) AS episodes, '' AS service
                FROM media_entries me

@@ -6,6 +6,7 @@ namespace App\MetadataProvider\Repositories;
 
 use App\Config\Model\MediaKind;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlBoundList;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -127,7 +128,7 @@ class MatchEvidenceRepository
      */
     private function seasons(array $titleIds): Result
     {
-        $in = SqlFragment::inList('me.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        $in = SqlBoundList::in('me.media_title_id', $titleIds, new SqlPlaceholderAllocator());
         $rows = $this->runner->fetchAll(
             'SELECT me.media_title_id AS title_id, mv.number AS season, COUNT(*) AS episodes
                FROM media_entries me
@@ -161,7 +162,7 @@ class MatchEvidenceRepository
     private function runtimes(array $titleIds): Result
     {
         $allocator = new SqlPlaceholderAllocator();
-        $in = SqlFragment::inList('mi.media_title_id', $titleIds, $allocator);
+        $in = SqlBoundList::in('mi.media_title_id', $titleIds, $allocator);
         $kinds = SqlFragment::inList('mi.kind', ['title', 'entry'], $allocator);
         $rows = $this->runner->fetchAll(
             'SELECT mi.media_title_id AS title_id, g.duration
@@ -192,7 +193,7 @@ class MatchEvidenceRepository
      */
     private function audioLanguages(array $titleIds): Result
     {
-        $in = SqlFragment::inList('mi.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        $in = SqlBoundList::in('mi.media_title_id', $titleIds, new SqlPlaceholderAllocator());
         $rows = $this->runner->fetchAll(
             'SELECT mi.media_title_id AS title_id, lower(a.language_normalized) AS language, COUNT(*) AS tracks
                FROM media_items mi

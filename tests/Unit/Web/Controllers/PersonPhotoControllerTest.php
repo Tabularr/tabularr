@@ -77,6 +77,7 @@ final class PersonPhotoControllerTest extends TestCase
         $this->db->close();
     }
 
+    /** @phpstan-impure */
     private function controller(): PersonPhotoController
     {
         $controller = $this->container->make(PersonPhotoController::class);

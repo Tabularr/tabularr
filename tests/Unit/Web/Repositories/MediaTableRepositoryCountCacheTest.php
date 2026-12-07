@@ -252,6 +252,7 @@ final class MediaTableRepositoryCountCacheTest extends LibraryMutationDatabaseTe
         return MediaQueryState::forFilterRules([]);
     }
 
+    /** @phpstan-impure */
     private function totalOf(MediaQueryState $state, ?MediaTableRepository $repository = null): int
     {
         $result = ($repository ?? $this->repository)->countRows($state);

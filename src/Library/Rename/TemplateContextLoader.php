@@ -8,6 +8,7 @@ use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlBoundValues;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -152,7 +153,7 @@ final class TemplateContextLoader implements TemplateContextSource
      */
     private function loadChunk(array $ids, array $formatIndex): Result
     {
-        $in = SqlFragment::placeholders($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $in = SqlBoundValues::of($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 
         $identity = $this->runner->fetchAll(
             $this->identitySql($in)->sql,
@@ -237,7 +238,7 @@ final class TemplateContextLoader implements TemplateContextSource
     }
 
     /** One row for each entry of each file in `$in`, in the item's order. */
-    private function entriesSql(SqlFragment $in): SqlFragment
+    private function entriesSql(SqlBoundValues $in): SqlFragment
     {
         return new SqlFragment('SELECT mf.id AS media_file_id, mei.media_entry_id AS entry_id, me.number AS entry_number,
                 COALESCE(me.absolute_number, mme.absolute_number) AS entry_absolute_number,
@@ -251,7 +252,7 @@ final class TemplateContextLoader implements TemplateContextSource
     }
 
     /** The identity row of each file in `$in`. */
-    private function identitySql(SqlFragment $in): SqlFragment
+    private function identitySql(SqlBoundValues $in): SqlFragment
     {
         return new SqlFragment('SELECT
                 mf.id AS media_file_id, mmf.id AS mediamanager_file_id,
@@ -311,7 +312,7 @@ final class TemplateContextLoader implements TemplateContextSource
         if ($path === null) {
             return 1;
         }
-        $name = basename(str_replace('\\', '/', $path));
+        $name = PathNormalizer::baseName($path);
         if (!$this->partParser->mayStack($name, $kind)) {
             return 1;
         }
@@ -403,7 +404,7 @@ final class TemplateContextLoader implements TemplateContextSource
         $values['file.created_at'] = RowCast::nullableString($row['created_at'] ?? null);
         $values['file.library_id'] = RowCast::nullableInt($row['library_id'] ?? null);
         $path = RowCast::nullableString($row['file_path'] ?? null);
-        $values['file.folder_name'] = $path === null ? null : basename(dirname(str_replace('\\', '/', $path)));
+        $values['file.folder_name'] = $path === null ? null : basename(dirname(PathNormalizer::toUnix($path)));
         $role = $this->filmRole($scope, $path, RowCast::string($row['title_title_path'] ?? null), RowCast::string($row['item_kind'] ?? null));
         if ($role !== FilmFileRole::Feature) {
             $values[FilenameTemplateEngine::FILM_ROLE_KEY] = $role->value;

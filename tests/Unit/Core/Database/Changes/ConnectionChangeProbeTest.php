@@ -203,6 +203,90 @@ final class ConnectionChangeProbeTest extends TestCase
         self::assertSame($before, $this->probe->changeCounts());
     }
 
+    /**
+     * While {@see ConnectionChangeProbe::holdingMarks()} runs, the marks are read once and given
+     * again to every count after the first, so a page that keeps several counts reads them once,
+     * and they are read afresh once the work ends.
+     */
+    public function testHeldMarksAreReadOnceForEveryCountOfTheWork(): void
+    {
+        $this->countTables();
+        self::assertNotNull($this->probe->changeCounts());
+
+        $reads = $this->probe->holdingMarks(function (): array {
+            [, $runs] = $this->db->countingStatements(function (): void {
+                for ($count = 0; $count < 3; $count++) {
+                    self::assertNotNull($this->probe->changeCounts());
+                }
+            });
+
+            return $runs;
+        });
+
+        self::assertSame(1, self::marksReads($reads), 'Three counts in one held work read the marks once.');
+        self::assertSame(1, $reads['PRAGMA "runtime".data_version'] ?? 0);
+        self::assertSame(1, $reads['PRAGMA "runtime".schema_version'] ?? 0);
+
+        [, $after] = $this->db->countingStatements(function (): void {
+            self::assertNotNull($this->probe->changeCounts());
+            self::assertNotNull($this->probe->changeCounts());
+        });
+        self::assertSame(2, self::marksReads($after), 'Outside held work each count reads the marks.');
+    }
+
+    /**
+     * A write of this connection inside held work, by a prepared statement, by `exec()`, or by
+     * `query()`, has the next count read the marks and the counts again, so a page that writes and
+     * then reads a count sees its own write.
+     */
+    public function testAWriteInsideHeldWorkHasTheNextCountReadAfresh(): void
+    {
+        $this->countTables();
+        $start = $this->probe->changeCounts();
+        self::assertNotNull($start);
+
+        $seen = $this->probe->holdingMarks(function (): array {
+            $seen = [];
+            $insert = $this->db->prepare('INSERT INTO a (n) VALUES (1)');
+            self::assertNotFalse($insert);
+            self::assertNotNull($this->probe->changeCounts());
+            self::assertNotFalse($insert->execute());
+            $seen[] = $this->probe->changeCounts();
+            self::assertTrue($this->db->exec("INSERT INTO b (k, n) VALUES ('x', 1)"));
+            $seen[] = $this->probe->changeCounts();
+            self::assertNotFalse($this->db->query("INSERT INTO runtime.r (k, n) VALUES ('y', 1)"));
+            $seen[] = $this->probe->changeCounts();
+
+            return $seen;
+        });
+
+        self::assertSame($start['main.a']['count'] + 1, $seen[0]['main.a']['count'] ?? null, 'A prepared write is seen by the next count.');
+        self::assertSame($start['main.b']['count'] + 1, $seen[1]['main.b']['count'] ?? null, 'A write by exec() is seen by the next count.');
+        self::assertSame($start['runtime.r']['count'] + 1, $seen[2]['runtime.r']['count'] ?? null, 'A write by query() is seen by the next count.');
+    }
+
+    /** A read of this connection inside held work, a transaction included, leaves the held marks in use. */
+    public function testAReadInsideHeldWorkKeepsTheMarksHeld(): void
+    {
+        $this->countTables();
+        $reads = $this->probe->holdingMarks(function (): array {
+            [, $runs] = $this->db->countingStatements(function (): void {
+                self::assertNotNull($this->probe->changeCounts());
+                self::assertTrue($this->db->exec('BEGIN'));
+                self::assertNotFalse($this->db->query('SELECT n FROM a'));
+                self::assertTrue($this->db->exec('ROLLBACK'));
+                $select = $this->db->prepare('SELECT COUNT(*) FROM b');
+                self::assertNotFalse($select);
+                self::assertNotFalse($select->execute());
+                self::assertNotNull($this->probe->changeCounts());
+            });
+
+            return $runs;
+        });
+
+        self::assertSame(1, self::marksReads($reads));
+    }
+
     /** A commit of another connection, to the main database or to runtime.db, is read. */
     public function testACommitOfAnotherConnectionToEitherDatabaseIsRead(): void
     {
@@ -289,6 +373,23 @@ final class ConnectionChangeProbeTest extends TestCase
         [, $texts] = $this->db->recordingStatements(fn(): ?array => $this->probe->changeCounts());
 
         return array_filter($texts, static fn(string $text): bool => str_contains($text, 'app_table_changes c')) !== [];
+    }
+
+    /**
+     * How many times the statement that reads the marks of the main database ran.
+     *
+     * @param array<string, int> $runs
+     */
+    private static function marksReads(array $runs): int
+    {
+        $reads = 0;
+        foreach ($runs as $text => $count) {
+            if (str_contains($text, 'pragma_schema_version()')) {
+                $reads += $count;
+            }
+        }
+
+        return $reads;
     }
 
     private function countTables(): void

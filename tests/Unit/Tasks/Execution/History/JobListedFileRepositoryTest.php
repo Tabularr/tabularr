@@ -17,6 +17,7 @@ use App\Tasks\Batch\Results\JobFileEffect;
 use App\Tasks\Execution\History\JobFileResult;
 use App\Tasks\Execution\History\JobFileState;
 use App\Tasks\Execution\History\JobListedFileRepository;
+use App\Tasks\Execution\History\TaskFileHistoryRepository;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -31,6 +32,7 @@ final class JobListedFileRepositoryTest extends TestCase
     use CreatesTemporaryDirectories;
 
     private SqliteConnection $db;
+    private MainDatabase $main;
     private JobListedFileRepository $list;
 
     protected function setUp(): void
@@ -39,6 +41,7 @@ final class JobListedFileRepositoryTest extends TestCase
         $config = self::createStub(Config::class);
         $config->method('getDbDir')->willReturn($dir);
         $main = new MainDatabase(new SystemMonotonicClock(), $config, self::createStub(LoggerInterface::class));
+        $this->main = $main;
         $this->db = $main->getDb();
         self::assertSucceeded((new RuntimeDatabase(self::createStub(LoggerInterface::class), $dir))->ensureAttached($this->db));
         self::assertTrue($this->db->exec('CREATE TABLE media_files (id INTEGER PRIMARY KEY, file_path TEXT NOT NULL)'));
@@ -187,6 +190,22 @@ final class JobListedFileRepositoryTest extends TestCase
         self::assertSame([[1, 2, null], [2, 4, 1], [3, 4, 1]], $this->rows('SELECT seq, state, reason_id FROM runtime.job_listed_files WHERE job_id = 7 ORDER BY seq'));
         self::assertSame('skipped', $this->db->querySingle("SELECT status FROM runtime.job_files WHERE file_path = '/tv/x.mkv'"));
         self::assertSame(0, self::assertSucceeded($this->list->resolveUnreached(7, null)));
+    }
+
+    /**
+     * The Task Monitor's header counts the files a canceled run never reached apart from the files
+     * it skipped, so a run canceled at a third does not read as done.
+     */
+    public function testTheFilesACanceledRunNeverReachedAreCountedApart(): void
+    {
+        self::assertSucceeded($this->list->seed(7, [['mediaFileId' => 10, 'path' => ''], ['mediaFileId' => 11, 'path' => ''], ['mediaFileId' => 12, 'path' => ''], ['mediaFileId' => 13, 'path' => '']]));
+        self::assertSucceeded($this->list->resolve(7, new JobFileResult(10, 'evaluated', JobFileEffect::Changed)));
+        self::assertSucceeded($this->list->resolve(7, new JobFileResult(11, 'skipped', reportJson: FileReport::summary(FileReport::REASON_PROCESSED)->toJson())));
+        self::assertSucceeded($this->list->resolveUnreached(7, JobListedFileRepository::CANCELED_REASON));
+        $history = new TaskFileHistoryRepository($this->main, new SqliteRunnerFactory(), self::createStub(LoggerInterface::class));
+
+        self::assertSame(2, self::assertSucceeded($history->notReachedCountForJob(7)));
+        self::assertSame(0, self::assertSucceeded($history->notReachedCountForJob(8)));
     }
 
     public function testAPathTakesItsRegisteredIdUnlessTheRunListsThatIdAlready(): void

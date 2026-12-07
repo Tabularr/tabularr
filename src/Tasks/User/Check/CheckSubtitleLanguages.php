@@ -18,6 +18,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\ValueCatalog;
 use App\Library\Cleanup\TrashFolder;
@@ -420,7 +421,7 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
      */
     private function checkExternal(string $path, ?string $videoStem, TaskRunFile $item): Result
     {
-        $key = str_replace('\\', '/', $path);
+        $key = PathNormalizer::toUnix($path);
         if (isset($this->checkedSubtitles[$key])) {
             $this->logger->debug('Already checked in this run: ' . LogText::path($path), LogCategory::forClass(self::class));
             $seen = $this->checkedSubtitles[$key];

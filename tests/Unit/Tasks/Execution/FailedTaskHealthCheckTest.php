@@ -342,6 +342,7 @@ final class FailedTaskHealthCheckTest extends TestCase
         };
     }
 
+    /** @phpstan-impure */
     private function check(): FailedTaskHealthCheck
     {
         return new FailedTaskHealthCheck(

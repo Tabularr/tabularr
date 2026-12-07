@@ -68,7 +68,9 @@ final class StagedOutputInstallerSplitSubtitlesTest extends TestCase
             array_values(array_map(static fn(OutputFile $output): OutputKind => $output->kind, $outcome->outputs)),
             'neither the original nor its subtitle is declared as gone',
         );
-        self::assertStringContainsString(self::ORIGINAL . ', ' . self::SUBTITLE, $outcome->report?->details[0]->text ?? '');
+        $report = $outcome->report;
+        self::assertNotNull($report);
+        self::assertStringContainsString(self::ORIGINAL . ', ' . self::SUBTITLE, $report->details[0]->text);
     }
 
     /** The subtitle files go to the trash with the original when the trash takes it. */

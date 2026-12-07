@@ -961,6 +961,28 @@ class TaskJobLifecycleRepository implements JobCancelRequests
     }
 
     /**
+     * Writes a line and its percent to a run that has not finished, inside whatever transaction
+     * the caller holds on the main database, for {@see \App\Tasks\Execution\Support\TaskProgressReporter::writeCommittedLine()}.
+     * A finished run keeps the line it ended with.
+     *
+     * @return Result<int>
+     */
+    public function writeCommittedLine(int $jobId, int $percent, string $latestLogLine): Result
+    {
+        return $this->sqliteStatementRunner->execute(
+            'UPDATE "jobs" SET latest_log_line = :latest_log_line, percent = :percent, updated_at = CURRENT_TIMESTAMP
+             WHERE id = :id AND finished_at IS NULL',
+            [
+                ':latest_log_line' => [DisplayUtils::stripColor($latestLogLine), SQLITE3_TEXT],
+                ':percent'         => [max(0, min(100, $percent)), SQLITE3_INTEGER],
+                ':id'              => [$jobId, SQLITE3_INTEGER],
+            ],
+            'writeCommittedLine',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
      * The percent stored for the job, which a closing event for a failed or canceled run
      * carries so it says what the row says, or null when the row cannot be read. The
      * statement runner logs a failed read.

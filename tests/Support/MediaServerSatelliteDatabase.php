@@ -111,6 +111,7 @@ trait MediaServerSatelliteDatabase
         return new MediaServerLibraryRepository($this->mainDatabase(), new SqliteRunnerFactory(), self::createStub(LoggerInterface::class));
     }
 
+    /** @phpstan-impure */
     private function sweeps(): MediaServerSweepRepository
     {
         return new MediaServerSweepRepository($this->mainDatabase(), new SqliteRunnerFactory(), self::createStub(LoggerInterface::class));

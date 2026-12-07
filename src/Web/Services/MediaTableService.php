@@ -175,7 +175,7 @@ class MediaTableService
 
         $titles = null;
         if ($state->showsTitles) {
-            $titlesResult = $timer->measure('titles_fetch', fn(): Result => $this->titleCards->page($state));
+            $titlesResult = $timer->measure('titles_fetch', fn() => $this->titleCards->page($state));
             if ($titlesResult->isFailure()) {
                 return Result::runtimeFailure(ReaderMessage::of($titlesResult))->withCause($titlesResult);
             }

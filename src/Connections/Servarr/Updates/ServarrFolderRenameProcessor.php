@@ -226,7 +226,7 @@ class ServarrFolderRenameProcessor
         $lookup = $this->servarrLookupClient->getLookupItem($context, $externalId);
         $lookupFolder = $lookup === null ? '' : trim(Cast::toString($lookup['folder'] ?? ''));
         if ($lookup !== null && $lookupFolder === '' && isset($lookup['path'])) {
-            $lookupFolder = basename(str_replace('\\', '/', rtrim(Cast::toString($lookup['path']), '/')));
+            $lookupFolder = PathNormalizer::baseName(rtrim(Cast::toString($lookup['path']), '/'));
         }
         if ($lookupFolder === '' && !$goneAtSource) {
             return Result::dependencyFailure(self::NO_SUGGESTION);

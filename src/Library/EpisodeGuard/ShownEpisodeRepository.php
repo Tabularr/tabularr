@@ -6,6 +6,7 @@ namespace App\Library\EpisodeGuard;
 
 use App\Config\Model\MediaKind;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlBoundList;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -62,8 +63,8 @@ class ShownEpisodeRepository
     public function suspects(array $titleIds): Result
     {
         $allocator = new SqlPlaceholderAllocator();
-        $in = SqlFragment::inList('me.media_title_id', $titleIds, $allocator);
-        $of = SqlFragment::inList('ox.media_title_id', $titleIds, $allocator);
+        $in = SqlBoundList::in('me.media_title_id', $titleIds, $allocator);
+        $of = SqlBoundList::in('ox.media_title_id', $titleIds, $allocator);
         $tmdb = SqlFragment::inList('m.service', $this->servicesOf(ExternalIdScheme::Tmdb), $allocator);
         $tvdb = SqlFragment::inList('m.service', $this->servicesOf(ExternalIdScheme::Tvdb), $allocator);
         $differs = static fn(string $column): string => 's.' . $column . ' IS NOT NULL AND m.provider_id <> CAST(s.' . $column . ' AS TEXT)'
@@ -231,7 +232,7 @@ class ShownEpisodeRepository
         }
         $allocator = new SqlPlaceholderAllocator();
         $in = SqlFragment::inList('s.shown_episode', self::values($kinds), $allocator);
-        $of = SqlFragment::inList('me.media_title_id', array_values(array_unique($titleIds)), $allocator);
+        $of = SqlBoundList::in('me.media_title_id', array_values(array_unique($titleIds)), $allocator);
         $rows = $this->runner->fetchAll(
             /* sql-identifier: JUDGED is a literal constant of this class, and the fragments are bound lists */
             'SELECT me.media_title_id AS title_id, COUNT(*) AS files FROM media_entries me
@@ -432,7 +433,7 @@ class ShownEpisodeRepository
     {
         $in = SqlFragment::inList('s.shown_episode', self::values($kinds), new SqlPlaceholderAllocator());
         $rows = $this->runner->fetchAll(
-            "SELECT s.shown_episode_event_id AS event_id, c.name, SUM(s.shown_episode = 'another') AS another, SUM(s.shown_episode = 'unmatched') AS unmatched, COUNT(DISTINCT me.media_title_id) AS titles
+            "SELECT /* bulk-read-allow: one row per wrong-episode event not announced yet, which each pass announces */ s.shown_episode_event_id AS event_id, c.name, SUM(s.shown_episode = 'another') AS another, SUM(s.shown_episode = 'unmatched') AS unmatched, COUNT(DISTINCT me.media_title_id) AS titles
                FROM mediaserver_entries s
               CROSS JOIN media_entries me ON me.id = s.media_entry_id
                JOIN connections c ON c.id = s.connection_id AND " . self::JUDGED . "
@@ -602,7 +603,7 @@ class ShownEpisodeRepository
         if ($titleIds === []) {
             return Result::successWithArray([], 'No series asked about.', LogLevel::Debug);
         }
-        $in = SqlFragment::inList('me.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        $in = SqlBoundList::in('me.media_title_id', $titleIds, new SqlPlaceholderAllocator());
         $counted = array_map(static fn(ShownEpisodeKind $kind): string => $kind->value, $kinds);
         $rows = $this->runner->fetchAll(
             /* sql-identifier: JUDGED is a literal constant of this class, and the series are a bound list */
@@ -687,7 +688,7 @@ class ShownEpisodeRepository
     {
         $known = [];
         foreach (array_chunk($entryIds, 500) as $chunk) {
-            $in = SqlFragment::inList('m.media_entry_id', $chunk, new SqlPlaceholderAllocator());
+            $in = SqlBoundList::in('m.media_entry_id', $chunk, new SqlPlaceholderAllocator());
             $rows = $this->runner->fetchAll(
                 "SELECT m.media_entry_id, e.name, e.air_date
                    FROM metadataprovider_entry_matches m

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\Json;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\TitleYear;
 use App\MetadataProvider\Models\PersonOrderChoice;
 use App\Web\Config\Icon;
@@ -40,7 +41,7 @@ $dates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dat
                 </span>
                 <div class="pm-row-id">
                     <h2 class="pm-row-title"><?= ViewEscape::name($name) ?></h2>
-                    <p class="pm-row-folder"><span data-tooltip="The title's folder"><?= ViewEscape::name(basename(str_replace('\\', '/', $choice->titlePath))) ?></span></p>
+                    <p class="pm-row-folder"><span data-tooltip="The title's folder"><?= ViewEscape::name(PathNormalizer::baseName($choice->titlePath)) ?></span></p>
                     <p class="pm-row-facts pm-decision">
                         <span>You set <span class="pm-way__order"><?= ViewEscape::name($line['provider'] . ' ' . $choice->label()) ?></span></span>
                         <span>Set <?= $dates->eventHtml($choice->chosenAt) ?></span>

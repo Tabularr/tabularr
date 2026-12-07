@@ -1198,6 +1198,12 @@ services:
         tags:
             - phpstan.rules.rule
     -
+        # Records the SQL a variable holds at each method call that reads it, so
+        # BulkReadMustBeBoundedRule can read SQL built in steps.
+        class: Tests\PHPStan\NodeVisitors\SqlVariableAssignmentsVisitor
+        tags:
+            - phpstan.parser.richParserNodeVisitor
+    -
         # A URL in this app routinely carries a credential (Servarr `?apikey=`, Plex
         # `?X-Plex-Token=`, the external API `?token=`), so logging one raw writes a live
         # key into logs/ — which is the artifact operators paste into bug reports. The

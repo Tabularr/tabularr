@@ -7,6 +7,7 @@ namespace App\MediaInfo\Database;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\PathScopeCondition;
 use App\Core\Database\SharedStrings;
+use App\Core\Database\SqlBoundValues;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRetryPolicy;
@@ -152,7 +153,7 @@ class MediaInfoRepository
 
         $rows = [];
         foreach (array_chunk($ids, 900) as $chunk) {
-            $in = SqlFragment::placeholders(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            $in = SqlBoundValues::of(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 
             $fetchResult = $this->runner->fetchAll(
                 'SELECT id, file_path, file_size, file_mtime
@@ -199,7 +200,7 @@ class MediaInfoRepository
         $matched = [];
         foreach (array_chunk($mediaFileIds, 900) as $chunk) {
             $allocator = new SqlPlaceholderAllocator();
-            $ids = SqlFragment::placeholders($chunk, $allocator, SQLITE3_INTEGER);
+            $ids = SqlBoundValues::of($chunk, $allocator, SQLITE3_INTEGER);
             $named = SqlFragment::inList("lower(COALESCE(file_extension, ''))", $extensions, $allocator);
             $result = $this->runner->fetchColumnList(
                 'SELECT id FROM media_files WHERE id IN (' . $ids->sql . ') AND ' . $named->sql,
@@ -318,7 +319,7 @@ class MediaInfoRepository
                 $indexHint = PathScopeCondition::LIVE_SCOPE_INDEX_HINT;
             }
 
-            $sql = 'SELECT mf.id
+            $sql = 'SELECT /* bulk-read-allow: one id per file without usable MediaInfo, read by the scan worker */ mf.id
                 FROM media_files mf' . $indexHint . '
                 LEFT JOIN mediainfo_general_tracks mg ON mg.media_file_id = mf.id
                 WHERE ' . implode(' AND ', $whereClauses);
@@ -384,7 +385,7 @@ class MediaInfoRepository
                 $indexHint = PathScopeCondition::LIVE_SCOPE_INDEX_HINT;
             }
 
-            $sql = 'SELECT mf.id
+            $sql = 'SELECT /* bulk-read-allow: one id per file whose MediaInfo read timed out, read by Scan & Update */ mf.id
                 FROM media_files mf' . $indexHint . '
                 JOIN mediainfo_general_tracks mg ON mg.media_file_id = mf.id
                 WHERE ' . implode(' AND ', $whereClauses);

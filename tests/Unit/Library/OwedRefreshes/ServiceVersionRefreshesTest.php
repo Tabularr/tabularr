@@ -202,6 +202,7 @@ final class ServiceVersionRefreshesTest extends TestCase
         $statement->close();
     }
 
+    /** @phpstan-impure */
     private function owedPayload(): ?string
     {
         $payload = $this->db->querySingle("SELECT payload_json FROM notices WHERE notice_key = 'refresh.sonarr_5_series_details'");

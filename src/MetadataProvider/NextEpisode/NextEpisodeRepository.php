@@ -6,6 +6,7 @@ namespace App\MetadataProvider\NextEpisode;
 
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlBoundList;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -60,7 +61,7 @@ class NextEpisodeRepository
      */
     public function managed(array $titleIds, string $today): Result
     {
-        $in = SqlFragment::inList('me.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        $in = SqlBoundList::in('me.media_title_id', $titleIds, new SqlPlaceholderAllocator());
         /* sql-identifier: the winning subquery is a static entry correlation */
         $rows = $this->runner->fetchAll(
             'SELECT me.media_title_id, me.id, mv.number AS season_number, me.number, me.absolute_number, substr(mme.release_date, 1, 10) AS air_date

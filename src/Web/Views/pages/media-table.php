@@ -400,11 +400,11 @@ $filterLookupData = $filterLookupData ?? [];
                id="filter-library-ids">
         <?php /* The run's name rides on the control, as path-nav.js writes it when the menu opens a run. */ ?>
         <input type="hidden" name="task_result_job_id"
-               value="<?= (int) ($state['task_result_job_id'] ?? 0) > 0 ? (int) $state['task_result_job_id'] : ''; ?>"
+               value="<?= max(0, (int) ($state['task_result_job_id'] ?? 0)) ?: ''; ?>"
                data-task-label="<?= ViewEscape::escape(is_array($task_result_context ?? null) ? Cast::toString($task_result_context['task_label'] ?? '') : ''); ?>"
                id="task-result-job-id">
         <input type="hidden" name="work_folder_id"
-               value="<?= (int) ($state['work_folder_id'] ?? 0) > 0 ? (int) $state['work_folder_id'] : ''; ?>"
+               value="<?= max(0, (int) ($state['work_folder_id'] ?? 0)) ?: ''; ?>"
                id="filter-work-folder-id">
         <input type="hidden" name="temp_filters"
                value="<?= ViewEscape::escape((string) ($state['temp_filters'] ?? '')); ?>"

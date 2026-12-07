@@ -7,6 +7,7 @@ namespace App\Library\Files;
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\PathScopeCondition;
+use App\Core\Database\SqlBoundValues;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRetryPolicy;
@@ -166,7 +167,7 @@ class MediaFileRepository
 
         $recorded = [];
         foreach (array_chunk(array_keys($byNormalized), SettingsRegistry::PATH_SCOPE_CHUNK_MAX_ENTRIES) as $chunk) {
-            $in = SqlFragment::placeholders(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_TEXT);
+            $in = SqlBoundValues::of(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_TEXT);
             $result = $this->sqliteStatementRunner->fetchAll(
                 'SELECT DISTINCT file_path FROM media_files WHERE file_path IN (' . $in->sql . ')',
                 $in->bindings,
@@ -791,7 +792,7 @@ class MediaFileRepository
         if ($ids === []) {
             return Result::successWithArray([]);
         }
-        $in = SqlFragment::placeholders(array_values(array_unique($ids)), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $in = SqlBoundValues::of(array_values(array_unique($ids)), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
         $fetchResult = $this->sqliteStatementRunner->fetchAll(
             'SELECT id, file_path, file_size, file_mtime FROM media_files WHERE id IN (' . $in->sql . ') AND deleted_at IS NULL',
             $in->bindings,
@@ -863,7 +864,7 @@ class MediaFileRepository
     {
         $numbers = [];
         foreach (array_chunk(array_values(array_unique($ids)), 500) as $chunk) {
-            $in = SqlFragment::placeholders($chunk, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            $in = SqlBoundValues::of($chunk, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 
             $fetchResult = $this->sqliteStatementRunner->fetchAll(
                 'SELECT mf.id AS media_file_id, mv.id AS volume_id, mv.number AS season_number, me.number AS episode_number
@@ -901,7 +902,7 @@ class MediaFileRepository
             return Result::successWithArray([]);
         }
 
-        $in = SqlFragment::placeholders(array_values(array_unique(array_map('intval', $ids))), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $in = SqlBoundValues::of(array_values(array_unique(array_map('intval', $ids))), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 
         $fetchResult = $this->sqliteStatementRunner->fetchAll(
             'SELECT id, file_path FROM media_files WHERE id IN (' . $in->sql . ')'
@@ -947,7 +948,7 @@ class MediaFileRepository
 
         $titleIds = [];
         foreach (array_chunk($fileIds, 500) as $chunk) {
-            $in = SqlFragment::placeholders(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            $in = SqlBoundValues::of(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 
             $fetchResult = $this->sqliteStatementRunner->fetchColumnList(
                 'SELECT DISTINCT mi.media_title_id FROM media_files mf

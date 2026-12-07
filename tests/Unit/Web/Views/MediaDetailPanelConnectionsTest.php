@@ -504,6 +504,20 @@ final class MediaDetailPanelConnectionsTest extends TestCase
     }
 
     /**
+     * A band chip cuts an ID longer than 10 characters with an ellipsis and holds the whole ID in
+     * its tooltip, as Links does, so a 60-character ID leaves room for the title. A short ID shows whole.
+     */
+    public function testABandChipCutsALongIdAndShowsItWholeOnHover(): void
+    {
+        $long = str_repeat('tt0123456789', 5);
+        $ids = $this->between($this->renderDetail(self::seriesWithLinks($long)), 'data-band-part="ids"', 'media-detail__tabs');
+
+        self::assertStringContainsString('<span class="media-detail__id-number media-detail__id-number--cut" data-band-part="id-numbers" data-tooltip="' . $long . '">tt01234567…</span>', $ids);
+        self::assertStringNotContainsString('>' . $long . '<', $ids);
+        self::assertStringContainsString('<span class="media-detail__id-number" data-band-part="id-numbers">301824</span>', $ids);
+    }
+
+    /**
      * TVDB, TMDB and IMDb are named in text on the band, since a logo at a chip's size does not
      * read, and every site is a row in Links with its logo: a site with an ID of its own under
      * Sites, and one found by another site's ID under Lookups.
@@ -1438,8 +1452,12 @@ final class MediaDetailPanelConnectionsTest extends TestCase
         self::assertStringContainsString('<span class="inline-status__text">TMDB no longer has this record. <span class="inline-status__advice">Use Search Match to choose another.</span></span>', $html, 'The warning color covers only what happened, and the advice follows inline in the text color.');
     }
 
-    /** @return array<string, mixed> */
-    private static function seriesWithLinks(): array
+    /**
+     * A series with five sites, whose IMDb ID a test may replace.
+     *
+     * @return array<string, mixed>
+     */
+    private static function seriesWithLinks(string $imdbId = 'tt2879552'): array
     {
         return [
             'id' => 11,
@@ -1448,7 +1466,7 @@ final class MediaDetailPanelConnectionsTest extends TestCase
             'kind' => 'series',
             'external_links' => [
                 ['key' => 'tvdb', 'label' => 'TVDB', 'id' => '301824', 'url' => 'https://thetvdb.com/dereferrer/series/301824', 'in_links_chip' => false, 'logo' => 'tvdb', 'found_by' => ''],
-                ['key' => 'imdb', 'label' => 'IMDb', 'id' => 'tt2879552', 'url' => 'https://www.imdb.com/title/tt2879552/', 'in_links_chip' => false, 'logo' => 'imdb', 'found_by' => ''],
+                ['key' => 'imdb', 'label' => 'IMDb', 'id' => $imdbId, 'url' => 'https://www.imdb.com/title/tt2879552/', 'in_links_chip' => false, 'logo' => 'imdb', 'found_by' => ''],
                 ['key' => 'tvmaze', 'label' => 'TVmaze', 'id' => '5529', 'url' => 'https://www.tvmaze.com/shows/5529', 'in_links_chip' => true, 'logo' => 'tvmaze', 'found_by' => ''],
                 ['key' => 'trakt', 'label' => 'Trakt', 'id' => '', 'url' => 'https://trakt.tv/search/tvdb/301824?id_type=show', 'in_links_chip' => true, 'logo' => 'trakt', 'found_by' => 'TVDB'],
                 ['key' => 'mdblist', 'label' => 'MDBList', 'id' => '', 'url' => 'https://mdblist.com/show/tt2879552', 'in_links_chip' => true, 'logo' => 'mdblist', 'found_by' => 'IMDb'],

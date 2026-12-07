@@ -927,6 +927,13 @@ each because `pragma_data_version()` reads only the main database, this connecti
 `total_changes()`, and a TEMP marker table that a reopened connection has lost. Counts read inside
 a transaction are never given again, because it may roll back, and the web kernel forgets the
 counts at the start of every request, before it reopens a database that was replaced.
+A GET or a HEAD request reads the marks themselves once, through
+`ConnectionChangeProbe::holdingMarks()`, and gives them to every value it keeps or checks until
+this connection runs a statement that may write, which `SqliteConnection::writesRun()` counts
+without running a statement, so the top bar's alerts, which check seven kept counts, read the
+marks once rather than seven times. A commit of another process during such a request is read by
+the next request, and a value counted meanwhile is stored at the counts read before it, so it is
+stale and never wrong.
 
 On a large library measured 2026-10-20, a second flat page in Files for the Same
 Title under the broadest filter took 134 ms with a fresh match set and 14 ms with a kept one.

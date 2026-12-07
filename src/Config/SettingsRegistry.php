@@ -1827,12 +1827,17 @@ final class SettingsRegistry
      * | `media_entry_id`     | 126,000         |        78     |
      * | `file_path`          | 138,000         |         4     |
      * | `media_title_id`     | 13,800          |     1,400     |
+     * | `title_path`         | one per title   |         1     |
      * | `directory`          | 15,400          |     1,000     |
      * | `library_id`         | 13              |    63,400     |
      * | `connection_id`      | 4               |    105,000    |
      *
      * `directory` holds one folder's files, so an `=` test on it is small. A path range over
      * a whole subtree is not.
+     *
+     * `title_path` names one title, as `media_title_id` does: it is unique in `media_titles`, whose
+     * 69,545 rows on a 1,077,000-file library are each their own group, and a read that joins
+     * from it reaches the files of that one title.
      *
      * `library_id` and `connection_id` are left out on purpose, although they end in `_id`.
      * Each selects a whole library's worth of rows.
@@ -1850,6 +1855,7 @@ final class SettingsRegistry
         'media_item_id',
         'media_entry_id',
         'media_title_id',
+        'title_path',
         'media_group_id',
         'preset_id',
         'schedule_id',

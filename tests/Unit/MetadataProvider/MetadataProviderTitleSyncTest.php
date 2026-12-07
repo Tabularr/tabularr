@@ -3982,6 +3982,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
     /**
      * @param list<int> $titleIds
      * @param list<int> $found
+     * @phpstan-impure
      */
     private function sync(array $titleIds, bool $forceFetch = false, bool $search = false, array $found = [], bool $recheck = false): MetadataProviderSyncStats
     {

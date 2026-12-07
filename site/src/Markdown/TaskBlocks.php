@@ -471,12 +471,17 @@ final readonly class TaskBlocks
     }
 
     /**
-     * An option's default as the panel would show it, with its unit.
+     * An option's default as the panel would show it, with its unit, or that the page filling the
+     * option in sets it, for an option whose own default the option refuses.
      *
      * @param array<string, mixed> $option
      */
     private static function defaultOf(array $option): string
     {
+        if (($option['filled_by_page'] ?? false) === true) {
+            return 'Filled in by the page';
+        }
+
         return self::valueOf($option, $option['default'] ?? null);
     }
 

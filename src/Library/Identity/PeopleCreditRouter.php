@@ -216,7 +216,7 @@ class PeopleCreditRouter
             }
             /* sql-identifier: the title IN list contains bound allocator placeholders */
             $files = $this->runner->fetchAll(
-                "SELECT mf.id AS file_id, mi.media_title_id AS title_id, mei.media_entry_id AS entry_id,
+                "SELECT /* bulk-read-allow: the tagged files of one batch of titles */ mf.id AS file_id, mi.media_title_id AS title_id, mei.media_entry_id AS entry_id,
                         mm.album_performer, mm.musicbrainz_album_artist_id, mm.performer, mm.composer,
                         mm.conductor, mm.lyricist, mm.arranger, mm.producer, mm.mixer, mm.remixer
                  FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id
@@ -276,7 +276,7 @@ class PeopleCreditRouter
         $roles = $this->entryRoleSql();
         /* sql-identifier: the title IN list is bound and the role list comes from the literal role map */
         return $this->runner->fetchAll(
-            "SELECT 'title' AS grain, c.media_title_id AS target, c.person_id, c.role_kind, c.sort_order,
+            "SELECT /* bulk-read-allow: the credits of one batch of titles */ 'title' AS grain, c.media_title_id AS target, c.person_id, c.role_kind, c.sort_order,
                     c.character_name, c.credit_detail, p.musicbrainz_artist_id
              FROM media_title_people c LEFT JOIN people p ON p.id = c.person_id
              WHERE c.media_title_id IN ({$in}) AND c.role_kind = 'performer'

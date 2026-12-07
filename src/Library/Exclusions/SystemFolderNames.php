@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Library\Exclusions;
 
+use App\Core\Utils\PathNormalizer;
+
 /**
  * The folders a NAS, a filesystem or an operating system keeps beside the media. No library
  * scan walks one, and no watch event inside one schedules a scan.
@@ -69,7 +71,7 @@ final class SystemFolderNames
             return false;
         }
 
-        foreach (explode('/', str_replace('\\', '/', $path)) as $segment) {
+        foreach (explode('/', PathNormalizer::toUnix($path)) as $segment) {
             if ($segment !== '' && self::isSystemFolder($segment)) {
                 return true;
             }

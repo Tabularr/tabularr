@@ -46,7 +46,6 @@ final class RereadMediaInfoSystemTaskTest extends TestCase
         $summary = $result->getValue();
         $this->assertInstanceOf(TaskRunSummary::class, $summary);
         $this->assertSame(10, $summary->total);
-        $this->assertSame(10, $summary->total);
         $this->assertSame(6, $summary->changed);
         $this->assertSame(1, $summary->failed);
         $this->assertSame(0, $summary->skipped);

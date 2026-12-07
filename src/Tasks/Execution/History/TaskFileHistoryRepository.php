@@ -6,6 +6,7 @@ namespace App\Tasks\Execution\History;
 
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlBoundValues;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -17,6 +18,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\StoredJsonProblem;
 use App\Library\Files\WrittenSidecar;
@@ -397,6 +399,29 @@ class TaskFileHistoryRepository
     }
 
     /**
+     * How many files a canceled run never reached, which its Skipped tab lists with the reason
+     * {@see JobListedFileRepository::CANCELED_REASON}, so the Task Monitor's header counts only
+     * the files the run reached as done. A run that was not canceled gave no file that reason.
+     *
+     * @return Result<int>
+     */
+    public function notReachedCountForJob(int $jobId): Result
+    {
+        return $this->sqliteStatementRunner->fetchScalarInt(
+            'SELECT COUNT(1) FROM "runtime"."job_listed_files" l
+             JOIN "runtime"."job_file_reasons" r ON r.job_id = l.job_id AND r.reason_id = l.reason_id
+             WHERE l.job_id = :job_id AND l.state = :skipped AND r.summary = :reason',
+            [
+                ':job_id'  => [$jobId, SQLITE3_INTEGER],
+                ':skipped' => [JobFileState::Skipped->value, SQLITE3_INTEGER],
+                ':reason'  => [JobListedFileRepository::CANCELED_REASON, SQLITE3_TEXT],
+            ],
+            'notReachedCountForJob',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
      * How many files each of these runs of one task could not do its work on. A run with none is
      * left out. The no-op prune clears these files, so an older run counts none.
      *
@@ -537,7 +562,7 @@ class TaskFileHistoryRepository
                     $this->logger->warning(StoredJsonProblem::row('runtime.job_files', 'report_json', RowCast::int($row['id'] ?? null), $problem, 'no report'), LogCategory::forClass(self::class));
                 }
                 $jobId = RowCast::int($row['job_id'] ?? 0);
-                $folder = dirname(str_replace('\\', '/', $filePath));
+                $folder = dirname(PathNormalizer::toUnix($filePath));
                 $groups[$jobId][$reason] ??= ['count' => 0, 'folders' => []];
                 $groups[$jobId][$reason]['count']++;
                 $groups[$jobId][$reason]['folders'][$folder] = true;
@@ -610,8 +635,8 @@ class TaskFileHistoryRepository
                 continue;
             }
             $needles[$path] = true;
-            $needles[str_replace('\\', '/', $path)] = true;
-            $needles[basename(str_replace('\\', '/', $path))] = true;
+            $needles[PathNormalizer::toUnix($path)] = true;
+            $needles[PathNormalizer::baseName($path)] = true;
         }
         $needles = array_filter(array_map('strval', array_keys($needles)), static fn(string $needle): bool => $needle !== '');
         usort($needles, static fn(string $a, string $b): int => strlen($b) <=> strlen($a));
@@ -645,14 +670,14 @@ class TaskFileHistoryRepository
         $params = [':job_id' => [$jobId, SQLITE3_INTEGER]] + $wait->bindings;
         $idFilter = '';
         if ($mediaFileIds !== []) {
-            $in = SqlFragment::placeholders(array_values($mediaFileIds), $allocator, SQLITE3_INTEGER);
+            $in = SqlBoundValues::of(array_values($mediaFileIds), $allocator, SQLITE3_INTEGER);
             $params += $in->bindings;
             $idFilter = ' AND l.media_file_id IN (' . $in->sql . ')';
         }
 
         /* sql-identifier: a literal predicate and runs of bound placeholders */
         $fetched = $this->sqliteStatementRunner->fetchAll(
-            'SELECT DISTINCT COALESCE(mf.file_path, tfh.file_path) AS file_path
+            'SELECT /* bulk-read-allow: the paths of the files of one run that wait for their Detailed MediaInfo */ DISTINCT COALESCE(mf.file_path, tfh.file_path) AS file_path
              FROM "runtime"."job_listed_files" l
              JOIN "runtime"."job_files" tfh ON tfh.id = l.job_file_id
              LEFT JOIN "runtime"."job_file_reasons" r ON r.job_id = l.job_id AND r.reason_id = l.reason_id
@@ -757,14 +782,14 @@ class TaskFileHistoryRepository
         $params = [':job_id' => [$jobId, SQLITE3_INTEGER]];
         $idFilter = '';
         if ($mediaFileIds !== []) {
-            $in = SqlFragment::placeholders(array_values($mediaFileIds), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            $in = SqlBoundValues::of(array_values($mediaFileIds), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
             $params += $in->bindings;
             $idFilter = ' AND l.media_file_id IN (' . $in->sql . ')';
         }
 
         /* sql-identifier: a literal predicate from TaskMonitorTab and a run of bound placeholders */
         $fetchResult = $this->sqliteStatementRunner->fetchAll(
-            'SELECT DISTINCT COALESCE(mf.file_path, tfh.file_path) AS file_path
+            'SELECT /* bulk-read-allow: the paths of the failed or deferred files of one run */ DISTINCT COALESCE(mf.file_path, tfh.file_path) AS file_path
              FROM "runtime"."job_listed_files" l
              LEFT JOIN "runtime"."job_files" tfh ON tfh.id = l.job_file_id
              LEFT JOIN media_files mf ON mf.id = l.media_file_id
@@ -861,7 +886,7 @@ class TaskFileHistoryRepository
         $report = $path === '' ? null : FileReport::fromJson(is_array($row) && is_string($row['report_json'] ?? null) ? $row['report_json'] : null, $reportProblem);
         $written = $path === ''
             ? null
-            : new WrittenSidecar(basename(str_replace('\\', '/', $path)), $path, Cast::toString($row['written_at'] ?? ''), $report?->written);
+            : new WrittenSidecar(PathNormalizer::baseName($path), $path, Cast::toString($row['written_at'] ?? ''), $report?->written);
 
         return Result::successWithNullableObject($written, WrittenSidecar::class, '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }

@@ -7,6 +7,8 @@ namespace App\MediaServer\Repositories;
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\RuntimeDatabase;
+use App\Core\Database\SqlBoundValues;
+use App\Core\Database\SqlBoundList;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -115,12 +117,8 @@ class MediaServerOwedReadRepository
 
         $out = [];
         foreach (array_chunk($ids, 500) as $chunk) {
-            $params = [':cid' => [$connectionId, SQLITE3_INTEGER]];
-            $idPlaceholders = [];
-            foreach ($chunk as $index => $id) {
-                $idPlaceholders[] = ':id' . $index;
-                $params[':id' . $index] = [$id, SQLITE3_INTEGER];
-            }
+            $ids = SqlBoundValues::of($chunk, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            $params = [':cid' => [$connectionId, SQLITE3_INTEGER]] + $ids->bindings;
             $extensionPlaceholders = [];
             foreach (FileTypeService::primaryMediaExtensions() as $index => $extension) {
                 $extensionPlaceholders[] = ':ext' . $index;
@@ -132,7 +130,7 @@ class MediaServerOwedReadRepository
                    FROM media_files mf
                    JOIN media_items mi ON mi.id = mf.media_item_id
                    JOIN media_titles mt ON mt.id = mi.media_title_id
-                  WHERE mf.id IN (' . implode(', ', $idPlaceholders) . ')
+                  WHERE mf.id IN (' . $ids->sql . ')
                     AND mf.deleted_at IS NULL
                     AND lower(mf.file_extension) IN (' . implode(', ', $extensionPlaceholders) . ')
                     AND NOT EXISTS (SELECT 1 FROM mediaserver_files f
@@ -174,7 +172,7 @@ class MediaServerOwedReadRepository
     {
         $out = [];
         foreach (array_chunk(array_values(array_unique($titlePaths)), 500) as $chunk) {
-            $in = SqlFragment::inList('mt.title_path', $chunk, new SqlPlaceholderAllocator());
+            $in = SqlBoundList::in('mt.title_path', $chunk, new SqlPlaceholderAllocator());
             /* sql-identifier: the IN list is a SqlFragment run of bound placeholders */
             $fetch = $this->sqliteStatementRunner->fetchAll(
                 'SELECT mt.title_path FROM media_titles mt
@@ -624,7 +622,7 @@ class MediaServerOwedReadRepository
         if ($ready->isFailure()) {
             return $ready;
         }
-        $titles = SqlFragment::inList('p.title_path', $titlePaths, new SqlPlaceholderAllocator());
+        $titles = SqlBoundList::in('p.title_path', $titlePaths, new SqlPlaceholderAllocator());
         /* sql-identifier: seenSince() names a literal table and alias over the bound :read_at */
         $fetch = $this->sqliteStatementRunner->fetchAll(
             'WITH read_now AS MATERIALIZED (
@@ -681,7 +679,7 @@ class MediaServerOwedReadRepository
         if ($ready->isFailure()) {
             return $ready;
         }
-        $titles = SqlFragment::inList('p.title_path', $titlePaths, new SqlPlaceholderAllocator());
+        $titles = SqlBoundList::in('p.title_path', $titlePaths, new SqlPlaceholderAllocator());
         /* sql-identifier: seenSince() names a literal table and alias over the bound :read_at */
         $fetch = $this->sqliteStatementRunner->fetchAll(
             'WITH read_now AS MATERIALIZED (
@@ -846,9 +844,9 @@ class MediaServerOwedReadRepository
         if ($connectionIds === []) {
             return Result::successWithArray([]);
         }
-        $in = SqlFragment::placeholders($connectionIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $in = SqlBoundValues::of($connectionIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
         $fetch = $this->sqliteStatementRunner->fetchAll(
-            'SELECT p.connection_id, COUNT(1) AS waiting FROM "runtime"."mediaserver_owed_reads" p
+            'SELECT /* bulk-read-allow: one row per connection */ p.connection_id, COUNT(1) AS waiting FROM "runtime"."mediaserver_owed_reads" p
                JOIN media_files mf ON mf.id = p.media_file_id AND mf.deleted_at IS NULL
               WHERE p.remote_library_id IS NOT NULL
                 AND p.connection_id IN (' . $in->sql . ')

@@ -117,6 +117,11 @@ class ProviderMatchReview
      * media server shows wrong through {@see WrongEpisodeReview}, split by whether their series
      * waits under Episode Matching.
      *
+     * While no TMDB connection is usable, every group of Episode Matching lists and counts no series,
+     * as {@see MatchesOverview} counts none in it, and `episodes` is false, so the page says that
+     * Episode Matching needs TMDB. Nothing stored in a group is read or removed then, so each group
+     * lists its series again once TMDB is usable.
+     *
      * The query's search narrows the rows of the view shown, and its total and pages with them,
      * while each group's count stays the whole group's. The counts of every view are the Matches
      * list's, which {@see MatchesOverview} reads.
@@ -134,6 +139,13 @@ class ProviderMatchReview
      */
     public function page(ReviewMatchesQuery $query): Result
     {
+        $episodes = $this->orders->available();
+        if ($query->isOrders() && !$episodes) {
+            return Result::successWithArray([
+                'rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'chosen' => [], 'wrong' => [], 'yours' => [], 'groups' => [], 'whole' => 0, 'kinds' => [], 'series' => '',
+                'total' => 0, 'page' => 1, 'pages' => 1, 'label' => $this->viewLabel($query), 'episodes' => false, 'absent' => $this->absentView($query->asked),
+            ], 'Episode Matching needs TMDB, so it lists no series.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
         $services = $this->services();
         $groups = [];
         $whole = 0;
@@ -201,7 +213,7 @@ class ProviderMatchReview
         $offset = ($page - 1) * $query->pageSize;
         $model = [
             'rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'chosen' => [], 'wrong' => [], 'yours' => [], 'groups' => $groups, 'whole' => $whole, 'kinds' => $kinds, 'series' => $series,
-            'total' => $total, 'page' => $page, 'pages' => $pages, 'label' => $this->viewLabel($query), 'episodes' => $this->orders->available(),
+            'total' => $total, 'page' => $page, 'pages' => $pages, 'label' => $this->viewLabel($query), 'episodes' => $episodes,
             'absent' => $this->absentView($query->asked),
         ];
         if ($query->isOrders() && $query->orderGroup() === EpisodeOrderGroup::Chosen) {

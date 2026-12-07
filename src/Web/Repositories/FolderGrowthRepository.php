@@ -7,6 +7,7 @@ namespace App\Web\Repositories;
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\PathScopeCondition;
+use App\Core\Database\SqlBoundValues;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -403,7 +404,7 @@ class FolderGrowthRepository
         $closestGap = [];
         $successorArrival = [];
         foreach (array_chunk(array_keys($replacedByKey), SettingsRegistry::FOLDER_HISTORY_ITEM_ID_CHUNK) as $itemIds) {
-            $in = SqlFragment::placeholders($itemIds, new SqlPlaceholderAllocator('item'), SQLITE3_INTEGER);
+            $in = SqlBoundValues::of($itemIds, new SqlPlaceholderAllocator('item'), SQLITE3_INTEGER);
             $versionsResult = $this->sqliteStatementRunner->fetchAll(
                 'SELECT media_item_id, file_extension, created_at, file_mtime FROM media_files
                   WHERE media_item_id IN (' . $in->sql . ') AND (' . $scope->sql . ')',

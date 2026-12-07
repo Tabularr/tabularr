@@ -907,7 +907,7 @@ final class PathActionPlanBuilder
                 continue;
             }
             $normOld = PathNormalizer::normalize($folderPath);
-            $normPath = str_replace('\\', '/', $file['path']);
+            $normPath = PathNormalizer::toUnix($file['path']);
             if (str_starts_with($normPath, $normOld . '/')) {
                 $relative = substr($normPath, strlen($normOld) + 1);
                 $newPath = PathNormalizer::join($newFolderPath, $relative);

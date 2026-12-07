@@ -132,7 +132,11 @@ final class PresetHost
         return $this->post('/submit/send', $fields + ['draft' => $mark[1] ?? '', 'form' => $this->formToken(), 'name' => 'Quiet Quality', 'category' => 'Video', 'description' => 'Outlines each source.', 'words' => '', 'license' => 'CC0-1.0', 'own' => '1']);
     }
 
-    /** Opens a page. */
+    /**
+     * Opens a page.
+     *
+     * @phpstan-impure
+     */
     public function get(string $path): Response
     {
         parse_str((string) parse_url($path, PHP_URL_QUERY), $values);

@@ -107,6 +107,7 @@ final class PlexmatchLeftoversTest extends PlexmatchDatabaseTest
      * @param list<string>|null $folders
      * @param list<string> $titlePaths
      * @return list<string>
+     * @phpstan-impure
      */
     private function left(?array $folders, array $titlePaths = []): array
     {

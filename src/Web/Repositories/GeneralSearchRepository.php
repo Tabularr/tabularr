@@ -7,6 +7,7 @@ namespace App\Web\Repositories;
 use App\Config\Registry\LibraryRegistry;
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlBoundValues;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -400,7 +401,7 @@ class GeneralSearchRepository
      */
     private function fetchEntryFiles(array $entryIds): ?array
     {
-        $in = SqlFragment::placeholders($entryIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $in = SqlBoundValues::of($entryIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 
         $fetch = $this->statementRunner->fetchAll(
             'SELECT mei.media_entry_id AS media_entry_id,
@@ -442,7 +443,7 @@ class GeneralSearchRepository
      */
     private function fetchTitlesWithFiles(array $titleIds): ?array
     {
-        $in = SqlFragment::placeholders($titleIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $in = SqlBoundValues::of($titleIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 
         // CROSS JOIN pins the drive from media_items. With no statistics a plain JOIN drives
         // from media_files through an index that holds every live row, which on a 706k-file

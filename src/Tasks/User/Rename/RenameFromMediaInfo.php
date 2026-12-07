@@ -14,6 +14,7 @@ use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\SidecarFiles;
@@ -253,7 +254,7 @@ class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidec
         $changes = [];
 
         // Decide whether to handle audio languages, which by default no folder asks for.
-        $normalized_path = str_replace('\\', '/', $taskRunFile->getRealPath());
+        $normalized_path = PathNormalizer::toUnix($taskRunFile->getRealPath());
         // Folder names match in any letter case, so ANIME matches a folder named Anime.
         $path_parts = array_map(mb_strtolower(...), explode('/', $normalized_path));
         $should_handle_languages

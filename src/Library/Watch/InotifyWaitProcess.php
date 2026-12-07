@@ -165,6 +165,7 @@ final class InotifyWaitProcess implements WatchBackend
      * last call. A partial trailing line stays buffered for the next call.
      *
      * @return array{events: list<string>, errors: list<string>}
+     * @phpstan-impure
      */
     public function readLines(float $timeoutSeconds): array
     {

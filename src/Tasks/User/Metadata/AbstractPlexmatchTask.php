@@ -67,10 +67,10 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
     private const string READS_NFO = 'Its Plex library reads NFO files, which a .plexmatch turns off';
 
     #[SkipReason(when: 'Every file stands at its own number in the order Plex shows the series in, so no file needs a line.')]
-    private const string ORDER_FITS = 'No .plexmatch file was written. Every file fits {order}, the order Plex uses';
+    private const string EVERY_FILE_AT_ITS_NUMBER = 'No .plexmatch file was written. Every file is at its own episode number in {order}, the order Plex uses';
 
-    #[SkipReason(when: 'Plex lists another order that fits every file. Setting it in Plex writes nothing beside the media. TVDB\'s order counts only for a series that ended.')]
-    private const string ANOTHER_ORDER_FITS = 'Plex lists {order}, which fits every file';
+    #[SkipReason(when: 'Plex lists another order that has every file at its own episode number. Setting it in Plex writes nothing beside the media. TVDB\'s order counts only for a series that ended.')]
+    private const string ANOTHER_ORDER_HAS_EVERY_FILE_AT_ITS_NUMBER = 'Plex lists {order}, which has every file at its own episode number';
 
     #[SkipReason(when: 'Plex shows the series in an order that is not TMDB\'s, and a line holds TMDB\'s numbers. Set The Movie Database, or one of its groups, on the series in Plex first.', blocked: true)]
     private const string NOT_TMDB_ORDER = 'Plex shows the series in {order}, which is not an order of TMDB\'s';
@@ -237,8 +237,8 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
             PlexmatchRefusal::NotSeries, null        => TaskSkip::of(self::NOT_SERIES),
             PlexmatchRefusal::NotInPlex              => TaskSkip::of(self::NOT_IN_PLEX),
             PlexmatchRefusal::ReadsNfo               => TaskSkip::of(self::READS_NFO),
-            PlexmatchRefusal::OrderFits              => TaskSkip::of(self::ORDER_FITS, order: $result->orderName),
-            PlexmatchRefusal::AnotherOrderFits       => TaskSkip::of(self::ANOTHER_ORDER_FITS, order: $result->orderName)->withDetail(FileReportDetail::text('Set that order on the series in Plex instead.')),
+            PlexmatchRefusal::OrderFits              => TaskSkip::of(self::EVERY_FILE_AT_ITS_NUMBER, order: $result->orderName),
+            PlexmatchRefusal::AnotherOrderFits       => TaskSkip::of(self::ANOTHER_ORDER_HAS_EVERY_FILE_AT_ITS_NUMBER, order: $result->orderName)->withDetail(FileReportDetail::text('Set that order on the series in Plex instead.')),
             PlexmatchRefusal::NotTmdbOrder           => TaskSkip::of(self::NOT_TMDB_ORDER, order: $result->orderName !== '' ? $result->orderName : 'no order'),
             PlexmatchRefusal::OrdersDiffer           => TaskSkip::of(self::ORDERS_DIFFER),
             PlexmatchRefusal::OrdersUnread           => TaskSkip::of(self::ORDERS_UNREAD)->withDetail(FileReportDetail::text('Run Get Latest from TMDB, or choose Fetch Other TMDB Orders on the Order tab.')),

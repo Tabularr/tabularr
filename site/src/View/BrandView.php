@@ -100,7 +100,7 @@ final readonly class BrandView
             $version = $m['version'] ?? '';
             $avatar  = $part === 'avatar' && isset($avatars[$version]);
             $icon    = $part === 'icon' && isset($icons[$version]);
-            $placed  = $avatar || $icon || ($m['format'] !== 'ico' && isset($parts[$part][$version]));
+            $placed  = $avatar || $icon || (($m['format'] ?? null) !== 'ico' && isset($parts[$part][$version]));
             if (!$match || !$placed || ($m['format'] === 'ico' && !$icon) || ($m['format'] === 'png') !== ($m['width'] !== null)) {
                 $unplaced[] = $path;
 

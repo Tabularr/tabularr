@@ -488,6 +488,7 @@ final class TitleTagPushDrainerTest extends TestCase
         self::assertTrue($this->enqueuer->enqueueForTitles([10])->isSuccess());
         self::assertTrue($this->drainer->drainAll()->isSuccess());
 
+        // @phpstan-ignore offsetAccess.nonOffsetAccessible, offsetAccess.notFound (the drainer writes applied through the fake gateway, which PHPStan does not follow)
         self::assertSame('remove', $this->gateway->applied[0]['operation']);
         self::assertSame('[33]', $this->satelliteTags(10));
     }

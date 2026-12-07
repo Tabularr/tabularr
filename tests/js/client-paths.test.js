@@ -12,6 +12,8 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import {
     normalizeServerPath,
+    pathBaseName,
+    pathSegments,
     clientFilesystem,
     clientMounts,
     displayPath,
@@ -236,5 +238,25 @@ describe('clientPathHeading()', () => {
 
     it('reads Client alone for a browser whose system the platform does not name', () => {
         expect(clientPathHeading({platform: 'Linux armv8l', userAgentData: {platform: 'Android'}})).toBe('Client');
+    });
+});
+
+/**
+ * A backslash is a character a Linux or macOS name may hold, so a path the server stores with
+ * forward slashes keeps it, while a path in the Windows form turns it into a slash, as
+ * PathNormalizer::toUnix() does.
+ */
+describe('a backslash in a name', () => {
+    it('stays in a POSIX path and turns in a Windows-form path', () => {
+        expect(normalizeServerPath('/srv/tv/Back\\Slash Show/')).toBe('/srv/tv/Back\\Slash Show');
+        expect(normalizeServerPath('C:\\Media\\TV\\')).toBe('C:/Media/TV');
+        expect(normalizeServerPath('\\\\nas\\media')).toBe('//nas/media');
+    });
+
+    it('splits a path at its separators only', () => {
+        expect(pathSegments('/srv/tv/Back\\Slash Show/Part\\One.mkv')).toEqual(['srv', 'tv', 'Back\\Slash Show', 'Part\\One.mkv']);
+        expect(pathBaseName('/srv/tv/Back\\Slash Show/Part\\One.mkv')).toBe('Part\\One.mkv');
+        expect(pathBaseName('C:\\TV\\Show\\')).toBe('Show');
+        expect(pathBaseName('/')).toBe('');
     });
 });

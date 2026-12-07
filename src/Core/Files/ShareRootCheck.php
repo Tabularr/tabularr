@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Files;
 
+use App\Core\Utils\PathNormalizer;
+
 /**
  * Whether the share a disk question went to is answering, so `bin/disk-answer.php` never passes
  * on a failure that only says its share went silent.
@@ -127,7 +129,7 @@ final class ShareRootCheck
     /** The server of a `//server/share` root, or an empty string for a drive letter. */
     public static function host(string $root): string
     {
-        $unix = str_replace('\\', '/', $root);
+        $unix = PathNormalizer::toUnix($root);
         if (!str_starts_with($unix, '//')) {
             return '';
         }

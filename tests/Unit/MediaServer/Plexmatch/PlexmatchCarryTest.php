@@ -267,6 +267,7 @@ final class PlexmatchCarryTest extends PlexmatchDatabaseTest
      * @param list<string> $files
      * @param list<string> $links
      * @return array<string, PlexmatchFolderMove>
+     * @phpstan-impure
      */
     private function planned(array $files = self::FILES, ?string $to = null, array $links = []): array
     {

@@ -78,6 +78,7 @@ final class PlexProviderHostAddresses
      * or none when the runner has not looked it up yet.
      *
      * @return list<string>
+     * @phpstan-impure
      */
     public function addresses(string $host): array
     {

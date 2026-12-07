@@ -112,6 +112,7 @@ final class RequestPacer
      *
      * @param callable(): void $operation
      * @return int Microseconds waited before the operation ran, or 0 when it did not wait.
+     * @phpstan-impure
      */
     public function pace(string $key, int $gapMs, callable $operation): int
     {

@@ -186,7 +186,11 @@ abstract class NfoWriterDatabaseTest extends LibraryMutationDatabaseTest
         return $this->show . '/Season 01/Firefly (2002) - S01E0' . $number . ' - ' . [1 => 'Serenity', 2 => 'The Train Job'][$number] . '.nfo';
     }
 
-    /** Plans the series' own file. */
+    /**
+     * Plans the series' own file.
+     *
+     * @phpstan-impure
+     */
     protected function planSeries(NfoWriteOptions $options = new NfoWriteOptions(), ?NfoWriter $writer = null): NfoPlan
     {
         $target = self::value($this->targets()->series($this->show));

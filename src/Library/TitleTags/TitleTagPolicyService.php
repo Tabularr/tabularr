@@ -668,7 +668,7 @@ final class TitleTagPolicyService
     /** A path as the launch check compares it: ASCII case folded, `/` separators, none at the end. */
     private static function foldedPath(string $path): string
     {
-        return strtolower(str_replace('\\', '/', rtrim($path, '/\\')));
+        return strtolower(PathNormalizer::toUnix(rtrim($path, '/\\')));
     }
 
     /**

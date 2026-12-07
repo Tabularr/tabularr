@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Repositories;
 
 use App\Config\Model\MediaKind;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\TitleYear;
 
@@ -30,7 +31,7 @@ final readonly class MetadataChoiceTitle
         return new self(
             RowCast::int($row['id'] ?? null),
             MediaKind::fromTitleKind(RowCast::string($row['kind'] ?? null)),
-            $name !== '' ? $name : basename(str_replace('\\', '/', rtrim($path, '/\\'))),
+            $name !== '' ? $name : PathNormalizer::baseName(rtrim($path, '/\\')),
             RowCast::int($row['release_year'] ?? null),
             $path,
             trim(RowCast::string($row['artist'] ?? null)),

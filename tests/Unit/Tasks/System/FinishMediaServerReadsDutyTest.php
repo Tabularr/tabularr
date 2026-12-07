@@ -16,12 +16,15 @@ use App\Tasks\System\FinishMediaServerReadsDuty;
 use App\Tasks\System\FinishMediaServerReadsSystemTask;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\AssertsResults;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Tasks\TaskKeys;
 
 /** The follow-up task is launched when its reads fall due and never queued ahead of them. */
 final class FinishMediaServerReadsDutyTest extends TestCase
 {
+    use AssertsResults;
+
     private MediaServerOwedReads&MockObject $pending;
     private TaskHandler&MockObject $handler;
     private TaskJobRepository&MockObject $jobs;
@@ -92,13 +95,13 @@ final class FinishMediaServerReadsDutyTest extends TestCase
         $duty = $this->duty();
 
         self::assertSame(0, $duty->secondsUntilNextTick());
-        self::assertTrue($duty->tick()->isNoOp());
+        self::assertNoOp($duty->tick());
         $this->clock->advance(10);
         self::assertSame(5, $duty->secondsUntilNextTick());
-        self::assertTrue($duty->tick()->isNoOp());
+        self::assertNoOp($duty->tick());
         $this->clock->advance(5);
         self::assertSame(0, $duty->secondsUntilNextTick());
-        self::assertTrue($duty->tick()->isNoOp());
+        self::assertNoOp($duty->tick());
     }
 
     private function duty(): FinishMediaServerReadsDuty

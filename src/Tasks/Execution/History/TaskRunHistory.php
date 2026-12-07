@@ -902,6 +902,8 @@ class TaskRunHistory implements DatabaseInterface, TaskFileHistoryPurge
      * The task worker and `bin/run.php` set TASK_ID to the key around each run, and a lane
      * child inherits it, so the live environment variable is the accurate per-job source.
      * The boot-time script name cannot be, because one worker runs a chain of tasks.
+     *
+     * @phpstan-impure
      */
     public function currentTaskKey(): string
     {

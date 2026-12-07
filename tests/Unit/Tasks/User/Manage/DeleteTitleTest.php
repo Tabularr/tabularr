@@ -224,7 +224,7 @@ final class DeleteTitleTest extends TestCase
             self::assertNotNull($outcome);
             self::assertTrue($outcome->isFailed(), 'The run must report failure, not look clean.');
             self::assertSame('The title was not removed, so its files were put back', $outcome->report?->summary);
-            self::assertStringContainsString('Sonarr said no', $outcome->report?->details[0]->text ?? '', 'Each file row keeps the rejection in Details.');
+            self::assertStringContainsString('Sonarr said no', $outcome->report->details[0]->text, 'Each file row keeps the rejection in Details.');
         }
     }
 
@@ -263,7 +263,9 @@ final class DeleteTitleTest extends TestCase
         self::assertSame('video', file_get_contents($paths[0]), 'The file that went is back.');
         self::assertSame([], $this->filesUnder($this->trashDir));
         self::assertSame([], $this->foldersUnder($this->trashDir), 'The trash folders the run made are gone too.');
-        self::assertStringContainsString('1 of the 2 files', $batch->getOutcome($files[0])?->report?->details[0]->text ?? '');
+        $report = $batch->getOutcome($files[0])?->report;
+        self::assertNotNull($report);
+        self::assertStringContainsString('1 of the 2 files', $report->details[0]->text);
         self::assertTrue($batch->getOutcome($files[0])?->isFailed());
         self::assertTrue($batch->getOutcome($files[1])?->isFailed());
     }
@@ -732,7 +734,7 @@ final class DeleteTitleTest extends TestCase
             }
             if ($case === 'rejected') {
                 self::assertStringNotContainsString('/private', $outcome->report->summary);
-                self::assertStringContainsString('remote rejection', $outcome->report?->details[0]->text ?? '');
+                self::assertStringContainsString('remote rejection', $outcome->report->details[0]->text);
             }
         }
     }

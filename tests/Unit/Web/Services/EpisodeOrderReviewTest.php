@@ -1226,6 +1226,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         return new MetadataProviderTitlesRegistry([self::TMDB => $this->tmdb, 'thetvdb' => $tvdb]);
     }
 
+    /** @phpstan-impure */
     private function review(?SharedCounts $memo = null): EpisodeOrderReview
     {
         $handler = new ResultHandler($this->logger);

@@ -216,7 +216,11 @@ final class LibraryStatisticsCalculator
         return $fetchResult->isFailure() ? [] : $fetchResult->getValue();
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     *
+     * @phpstan-impure
+     */
     public function computeStats(?int $libraryId): array
     {
         [$libCond, $params] = self::libraryScope($libraryId);
@@ -348,7 +352,7 @@ final class LibraryStatisticsCalculator
         $enrichable = EnrichmentScopePredicate::covers($policy, $allocator);
         $missingScope = EnrichmentScopePredicate::covers($policy, $allocator);
 
-        $sql = "SELECT LOWER(mf.file_extension) AS ext,
+        $sql = "SELECT /* bulk-read-allow: a few dozen rows, one per extension and size bucket */ LOWER(mf.file_extension) AS ext,
                        CASE " . implode(' ', $cases) . " END AS bucket_key,
                        COUNT(*) AS file_count,
                        COALESCE(SUM(mf.file_size), 0) AS total_size_bytes,
@@ -475,7 +479,7 @@ final class LibraryStatisticsCalculator
                     INNER JOIN media_files mf ON mf.media_item_id = mi.id
                     WHERE {$libCond}mf.deleted_at IS NULL AND mi.media_title_id IS NOT NULL
                 )
-                SELECT MIN(mt.id) AS media_title_id, mt.id IS NOT NULL AS has_title,
+                SELECT /* bulk-read-allow: one row per distinct combination of the grouped title columns */ MIN(mt.id) AS media_title_id, mt.id IS NOT NULL AS has_title,
                        mt.kind, mtd.status, mtd.certification, mtd.original_language,
                        mt.release_year, mtd.studio, mtd.genres_json,
                        EXISTS (
@@ -1349,7 +1353,7 @@ final class LibraryStatisticsCalculator
         // which images a title may have, and the web tier routes each one by canonical
         // title id, so the proxy can fall back to a media server for an album whose Lidarr
         // art is incomplete.
-        $sql = "SELECT mt.id, mt.title, mt.title_path, mt.kind, picked.added_at, mmt.remote_id,
+        $sql = "SELECT /* bulk-read-allow: the titles the inner query picked, at most :lim */ mt.id, mt.title, mt.title_path, mt.kind, picked.added_at, mmt.remote_id,
                        mmt.artwork_flags AS servarr_artwork_flags{$serverColumns}
                 FROM (
                     SELECT mt.id AS title_id, " . LibraryAddedDates::TITLE_SQL . " AS added_at
@@ -1535,7 +1539,7 @@ final class LibraryStatisticsCalculator
             $columns,
         ));
 
-        $sql = "SELECT {$selected}, COUNT(*) AS cnt
+        $sql = "SELECT /* bulk-read-allow: one row per distinct track tuple, about 10,000 across eleven libraries */ {$selected}, COUNT(*) AS cnt
                 FROM {$table} {$alias}
                 INNER JOIN media_files mf ON mf.id = {$alias}.media_file_id
                 WHERE {$libCond}mf.deleted_at IS NULL
@@ -1809,7 +1813,7 @@ final class LibraryStatisticsCalculator
     {
         $alias = $this->tableAlias($table);
 
-        $sql = "SELECT {$valueExpr} AS val, COUNT(*) AS cnt
+        $sql = "SELECT /* bulk-read-allow: one row per distinct value, 2,543 at most on a 138,400-file library */ {$valueExpr} AS val, COUNT(*) AS cnt
                 FROM {$table} {$alias}
                 INNER JOIN media_files mf ON mf.id = {$alias}.media_file_id
                 WHERE {$libCond}mf.deleted_at IS NULL
@@ -1892,7 +1896,7 @@ final class LibraryStatisticsCalculator
      */
     private function queryResolutionBreakdown(string $libCond, array $params, int $limit): array
     {
-        $sql = "SELECT mv.width, mv.height, COUNT(*) AS cnt
+        $sql = "SELECT /* bulk-read-allow: one row per distinct resolution */ mv.width, mv.height, COUNT(*) AS cnt
                 FROM mediainfo_video_tracks mv
                 INNER JOIN media_files mf ON mf.id = mv.media_file_id
                 WHERE {$libCond}mf.deleted_at IS NULL AND mv.width IS NOT NULL AND mv.height IS NOT NULL
@@ -1943,7 +1947,7 @@ final class LibraryStatisticsCalculator
         $alias = $this->tableAlias($table);
 
         // Get all distinct service_kind values.
-        $sql = "SELECT {$alias}.service_kind, COUNT(*) AS cnt
+        $sql = "SELECT /* bulk-read-allow: one row per distinct service kind */ {$alias}.service_kind, COUNT(*) AS cnt
                 FROM {$table} {$alias}
                 INNER JOIN media_files mf ON mf.id = {$alias}.media_file_id
                 WHERE {$libCond}mf.deleted_at IS NULL AND {$alias}.service_kind IS NOT NULL AND {$alias}.service_kind != ''

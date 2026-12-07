@@ -226,4 +226,40 @@ describe('the other events', () => {
         expect(handler).toHaveBeenCalledTimes(1);
         expect(handler.mock.calls[0][1].detail.successful).toBe(true);
     });
+
+    /**
+     * A swap during the request can take the element out of the page, and htmx then fires the
+     * event on the first ancestor still in it, with the element in the request's config. Run for
+     * Real's footer is swapped by the dry run's last progress push this way.
+     */
+    it('runs an htmx action when its element left the page before the request finished', () => {
+        const name = uniqueAction();
+        const handler = vi.fn();
+        registerActions({[name]: handler});
+
+        document.body.innerHTML = `<div id="footer"><button data-hx-after-request="${name}"></button></div>`;
+        const footer = document.getElementById('footer');
+        const button = footer.querySelector('button');
+        footer.innerHTML = '<span>Swapped in while the request ran.</span>';
+        const detail = {successful: true, requestConfig: {elt: button}};
+        button.dispatchEvent(new CustomEvent('htmx:afterRequest', {bubbles: true, detail}));
+        footer.dispatchEvent(new CustomEvent('htmx:afterRequest', {bubbles: true, detail}));
+
+        expect(handler).toHaveBeenCalledTimes(1);
+        expect(handler.mock.calls[0][0]).toBe(button);
+        expect(handler.mock.calls[0][1].detail.successful).toBe(true);
+    });
+
+    /** An element still in the page answers once, though htmx names it in the config too. */
+    it('runs an htmx action once for an element still in the page', () => {
+        const name = uniqueAction();
+        const handler = vi.fn();
+        registerActions({[name]: handler});
+
+        document.body.innerHTML = `<button data-hx-after-request="${name}"></button>`;
+        const button = document.querySelector('button');
+        button.dispatchEvent(new CustomEvent('htmx:afterRequest', {bubbles: true, detail: {requestConfig: {elt: button}}}));
+
+        expect(handler).toHaveBeenCalledTimes(1);
+    });
 });

@@ -13,6 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\MountMapResolver;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\SettingsPath;
 
 /**
@@ -165,7 +166,7 @@ final class LongNamePolicy
      */
     public static function exactNameRefusal(string $path, ?HostPlatform $host = null): string
     {
-        $name = basename(str_replace('\\', '/', $path));
+        $name = PathNormalizer::baseName($path);
         $unit = new NetworkShareLookup(platform: $host ?? HostPlatform::current())->nameLengthUnit(substr($path, 0, strlen($path) - strlen($name)));
 
         return FittedFileName::fits($name, $unit)

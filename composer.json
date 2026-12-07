@@ -65,7 +65,7 @@
   "require-dev": {
     "roave/security-advisories": "dev-latest",
     "phpunit/phpunit": "^13.0",
-    "phpstan/phpstan": "^2.2.11",
+    "phpstan/phpstan": "~2.3.7",
     "infection/infection": "^0.35.3",
     "cweagans/composer-patches": "^2.0",
     "brianium/paratest": "^7.24",

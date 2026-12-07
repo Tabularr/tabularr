@@ -26,12 +26,13 @@ use PHPStan\Type\ObjectType;
  * collects its holes. A hole is any part PHPStan cannot fold to a constant string, so a
  * statement written out in full is never examined, and neither is one assembled from class
  * constants: both are the source itself, which no request can reach. It is the mirror of
- * {@see BulkReadMustBeBoundedRule}, which examines the constant SQL and leaves the
- * assembled kind alone.
+ * {@see BulkReadMustBeBoundedRule}, which reads the constant SQL around the holes and asks
+ * whether the read is bounded rather than whether a hole is safe.
  *
  * A hole is accepted when it is an integer or a float, a {@see \App\Core\Database\SqlIdentifier},
- * the `sql` of a {@see \App\Core\Database\SqlFragment} or a
- * {@see \App\Core\Database\BuiltQuery}, the `sqlLiteral()` of an enum or of a literal class,
+ * the `sql` of a {@see \App\Core\Database\SqlFragment}, a
+ * {@see \App\Core\Database\BuiltQuery}, a {@see \App\Core\Database\SqlBoundList} or a
+ * {@see \App\Core\Database\SqlBoundValues}, the `sqlLiteral()` of an enum or of a literal class,
  * or a placeholder run built by `implode` over `array_fill`. Anything else is reported at the call, because the rule
  * cannot see where the value came from.
  *
@@ -81,6 +82,8 @@ final class SqlInterpolationMustBeIdentifierOrFragmentRule implements Rule
         private readonly array  $fragmentClasses = [
             'App\\Core\\Database\\SqlFragment',
             'App\\Core\\Database\\BuiltQuery',
+            'App\\Core\\Database\\SqlBoundList',
+            'App\\Core\\Database\\SqlBoundValues',
         ],
         private readonly array  $literalClasses = [
             'App\\MediaServer\\MediaServerService',

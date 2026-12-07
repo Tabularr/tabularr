@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags;
 
+use App\Core\Utils\PathNormalizer;
+
 /** A launch target a safety policy protects, with the policy. */
 final readonly class TitleTagLaunchRefusal
 {
@@ -15,7 +17,7 @@ final readonly class TitleTagLaunchRefusal
     /** The name of the file or folder the launch named. */
     public function targetName(): string
     {
-        return basename(str_replace('\\', '/', $this->target));
+        return PathNormalizer::baseName($this->target);
     }
 
     /** Why the task cannot run, for a launch that has no job yet. */

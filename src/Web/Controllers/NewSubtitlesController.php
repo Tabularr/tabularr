@@ -71,11 +71,13 @@ final class NewSubtitlesController
      */
     public function page(Request $request): Response
     {
-        // A plain visit draws a shell whose first request carries the filters this browser
-        // remembers, so the list is drawn once. An address that names a filter is drawn at once.
-        $named = array_filter(['show', 'origin', 'languages', 'q', 'status', 'page'], static fn(string $key): bool => $request->getQueryParam($key) !== null) !== [];
+        // An address that leaves out Show, Origin, or Language draws a shell whose first request
+        // carries what the address names, such as a kind of alert or a status, with the filters
+        // this browser remembers for what it leaves out, so the list is drawn once and the address
+        // keeps what it names. An address that names all three is drawn at once.
+        $leftOut = array_filter(['show', 'origin', 'languages'], static fn(string $key): bool => $request->getQueryParam($key) === null);
         $query = NewSubtitlesQuery::fromRequest($request);
-        $model = $named ? $this->page->page($query) : null;
+        $model = $leftOut === [] ? $this->page->page($query) : null;
         $reviewId = Cast::toInt($request->getQueryParam(self::REVIEW_QUERY), 0);
         $review = $reviewId > 0 ? ($this->page->rowsByIds([$reviewId])[0] ?? null) : null;
         $body = $this->viewRenderer->render('pages/new-subtitles/index.php', [

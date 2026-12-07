@@ -40,6 +40,7 @@ final class SharedToolIdentityCheck implements ToolIdentityCheck
         private readonly ResultHandler $resultHandler,
     ) {}
 
+    /** @phpstan-impure */
     public function mismatch(ExternalTool $tool, string $path): ?string
     {
         $key = self::key($tool, $path);

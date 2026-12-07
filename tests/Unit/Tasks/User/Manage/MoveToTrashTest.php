@@ -254,7 +254,7 @@ final class MoveToTrashTest extends TestCase
         }
         if ($case === 'unmonitor failure') {
             self::assertStringNotContainsString('/private', $outcome->report->summary);
-            self::assertStringContainsString('remote tool', $outcome->report?->details[0]->text ?? '');
+            self::assertStringContainsString('remote tool', $outcome->report->details[0]->text);
         }
     }
 

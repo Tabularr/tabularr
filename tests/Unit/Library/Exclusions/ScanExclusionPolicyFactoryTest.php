@@ -218,10 +218,10 @@ final class ScanExclusionPolicyFactoryTest extends TestCase
         $this->settings('nfo', '', '', '');
         $this->groups->method('getMergedGroups')->willReturn([]);
 
-        $asked = new \ArrayObject();
+        $asked = [];
         $cache = self::createStub(VersionedCache::class);
-        $cache->method('get')->willReturnCallback(static function (string $ns, string $key, callable $loader) use ($asked): mixed {
-            $asked->offsetSet($key, $ns);
+        $cache->method('get')->willReturnCallback(static function (string $ns, string $key, callable $loader) use (&$asked): mixed {
+            $asked[$key] = $ns;
 
             return $loader();
         });
@@ -229,7 +229,7 @@ final class ScanExclusionPolicyFactoryTest extends TestCase
         $factory = new ScanExclusionPolicyFactory($this->config, $this->groups, $cache, $this->logger, $this->places);
 
         self::assertTrue($factory->current()->isIgnored('/media/heat.nfo'));
-        self::assertSame(['scan_exclusion_policy' => CacheNamespace::APP_SETTINGS], $asked->getArrayCopy());
+        self::assertSame(['scan_exclusion_policy' => CacheNamespace::APP_SETTINGS], $asked);
     }
 
     /** It holds on an install with no exclusion rules, which is most of them. */
@@ -287,14 +287,14 @@ final class ScanExclusionPolicyFactoryTest extends TestCase
     private function factory(): ScanExclusionPolicyFactory
     {
         $cache = self::createStub(VersionedCache::class);
-        $entries = new \ArrayObject();
+        $entries = [];
         $cache->method('get')->willReturnCallback(
-            static function (string $namespace, string $key, callable $loader) use ($entries): mixed {
+            static function (string $namespace, string $key, callable $loader) use (&$entries): mixed {
                 $full = $namespace . '::' . $key;
-                if (!$entries->offsetExists($full)) {
-                    $entries->offsetSet($full, $loader());
+                if (!array_key_exists($full, $entries)) {
+                    $entries[$full] = $loader();
                 }
-                return $entries->offsetGet($full);
+                return $entries[$full];
             },
         );
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\SubtitleChecks;
 
+use Tests\Support\AssertsResults;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -26,6 +27,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class SubtitleDownloadDutyTest extends TestCase
 {
+    use AssertsResults;
+
     private float $now = 1000.0;
 
     /** @var list<int> */
@@ -84,12 +87,12 @@ final class SubtitleDownloadDutyTest extends TestCase
     {
         $this->unread = range(1, 40);
         $duty = $this->duty();
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
         self::assertSame(2, $duty->secondsUntilNextTick(), 'More rows wait, so the next pass comes after a short rest for the other duties.');
 
         $this->now += 2;
         $this->unread = [];
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
         self::assertSame(5, $duty->secondsUntilNextTick());
         self::assertCount(1, $this->passes, 'Nothing was owed, so nothing was read.');
     }
@@ -98,9 +101,9 @@ final class SubtitleDownloadDutyTest extends TestCase
     {
         $this->unread = [1];
         $duty = $this->duty();
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
         $this->now += 1;
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
 
         self::assertCount(1, $this->passes);
     }
@@ -117,17 +120,17 @@ final class SubtitleDownloadDutyTest extends TestCase
         $this->owed = [3];
         $this->answers = false;
         $duty = $this->duty();
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
         self::assertSame([[3, 1, 2]], $this->passes);
         self::assertSame([], $this->told, 'Nothing was stored, so no page is told.');
 
         $this->now += 5;
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
         self::assertCount(1, $this->passes, 'The rows that only lack a read are left alone.');
 
         $this->now += 5;
         $this->asked = [9];
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
         self::assertSame([[3, 1, 2], [9]], $this->passes, 'A row a page asks for is still read, alone.');
         self::assertSame([], $this->ended, 'Its ask is not ended.');
         self::assertSame([[[9], 300]], $this->postponed, 'Its ask waits until Tabularr asks again, so it is asked about once meanwhile.');
@@ -136,7 +139,7 @@ final class SubtitleDownloadDutyTest extends TestCase
         $this->now += 301;
         $this->asked = [];
         $this->answers = true;
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
         self::assertSame([[3, 1, 2], [9], [3, 1, 2]], $this->passes, 'After five minutes the rows are read again.');
         self::assertSame([[9], [3, 1, 2]], $this->told);
     }
@@ -196,7 +199,7 @@ final class SubtitleDownloadDutyTest extends TestCase
     {
         $this->unread = [1, 2];
         $duty = $this->duty();
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
 
         self::assertCount(1, $this->deadlines);
         $deadline = $this->deadlines[0];
@@ -221,29 +224,29 @@ final class SubtitleDownloadDutyTest extends TestCase
     public function testALookThatFoundNoUnreadRowIsNotRepeatedAtEveryTick(): void
     {
         $duty = $this->duty();
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
         self::assertSame(1, $this->unreadLooks);
 
         $this->unread = [7];
         $this->now += 5;
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
         self::assertSame(1, $this->unreadLooks, 'The rows that only lack a read are not looked for again at once.');
         self::assertSame([], $this->passes);
 
         $this->owed = [8];
         $this->now += 5;
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
         self::assertSame([[8]], $this->passes, 'A row a trigger reported is read meanwhile.');
 
         $this->owed = [];
         $this->now += SettingsRegistry::SUBTITLE_DOWNLOAD_UNREAD_IDLE_SECONDS;
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
         self::assertSame(2, $this->unreadLooks);
         self::assertSame([[8], [7]], $this->passes, 'After that time the rows that only lack a read are looked for again.');
 
         $this->unread = [9];
         $this->now += 5;
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
         self::assertSame(3, $this->unreadLooks, 'A look that found rows is followed by the next look.');
     }
 
@@ -252,7 +255,7 @@ final class SubtitleDownloadDutyTest extends TestCase
         $this->unread = [1];
         $duty = $this->duty(hasReader: false);
 
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
         self::assertSame([], $this->passes);
     }
 

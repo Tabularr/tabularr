@@ -6,6 +6,7 @@ namespace App\MediaServer\WatchHistory;
 
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlBoundList;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -71,7 +72,7 @@ class WatchFileRepository
                   CROSS JOIN mediaserver_entries s ON s.media_entry_id = mf.media_entry_id
                   WHERE s.connection_id IN (SELECT id FROM connections WHERE config_key = :connection_key AND deleted_at IS NULL) AND ',
             ] as $sql) {
-                $in = SqlFragment::inList('mf.media_item_id', $chunk, new SqlPlaceholderAllocator());
+                $in = SqlBoundList::in('mf.media_item_id', $chunk, new SqlPlaceholderAllocator());
                 /* sql-identifier: two literal statements */
                 $rows = $this->runner->fetchAll($sql . $in->sql, $in->bindings + [':connection_key' => [$connectionKey, SQLITE3_TEXT]], 'watch history remote ids', LogCategory::forClass(self::class));
                 if ($rows->isFailure()) {
@@ -115,6 +116,9 @@ class WatchFileRepository
     }
 
     /**
+     * The live files whose `$column` holds one of `$values`, read in chunks of bound values.
+     *
+     * @param 'mf.file_path'|'mi.media_title_id' $column
      * @param list<int|string> $values
      * @return Result<array<string, WatchFile>>
      */
@@ -122,8 +126,8 @@ class WatchFileRepository
     {
         $rows = [];
         foreach (array_chunk($values, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
-            $in = SqlFragment::inList($column, $chunk, new SqlPlaceholderAllocator());
-            /* sql-identifier: $column is one of the two literals above. bulk-read-allow: one chunk of 500 paths or the files of at most 500 titles */
+            $in = SqlBoundList::in($column, $chunk, new SqlPlaceholderAllocator());
+            /* sql-identifier: $column is one of the two literals above */
             $found = $this->runner->fetchAll(
                 'SELECT mf.file_path, mf.media_item_id, mi.media_title_id
                    FROM media_files mf
@@ -164,7 +168,7 @@ class WatchFileRepository
         $byItem = [];
         foreach (array_chunk($itemIds, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
             $allocator = new SqlPlaceholderAllocator();
-            $in = SqlFragment::inList('mei.media_item_id', $chunk, $allocator);
+            $in = SqlBoundList::in('mei.media_item_id', $chunk, $allocator);
             $states = SqlFragment::inList('m.state', [EpisodeMatchState::Sure->value, EpisodeMatchState::Person->value], $allocator);
             $rows = $this->runner->fetchAll(
                 'SELECT mei.media_item_id, mei.media_entry_id, m.service, m.provider_id, m.provider_ids_json

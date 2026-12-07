@@ -54,6 +54,25 @@ enum SubtitleSpeed: string
     }
 
     /**
+     * The frame rates a fixed pair converts from and to, as its text spells them, such as
+     * `['23.976', '25']`, or null for No Change and Custom, which name no pair.
+     *
+     * @return array{string, string}|null
+     */
+    public function rates(): ?array
+    {
+        return match ($this) {
+            self::None, self::Custom => null,
+            self::FilmToPal => ['23.976', '25'],
+            self::PalToFilm => ['25', '23.976'],
+            self::FilmToCinema => ['23.976', '24'],
+            self::CinemaToFilm => ['24', '23.976'],
+            self::CinemaToPal => ['24', '25'],
+            self::PalToCinema => ['25', '24'],
+        };
+    }
+
+    /**
      * The speeds as a select field lists them.
      *
      * @return list<array{value: string, label: string}>

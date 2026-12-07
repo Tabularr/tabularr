@@ -9,6 +9,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\PathScopeColumn;
 use App\Core\Database\PathScopeCondition;
+use App\Core\Database\SqlBoundValues;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlIdentifier;
 use App\Core\Database\SqliteBinder;
@@ -194,7 +195,7 @@ class MediaIdentityRepository
             return [];
         }
 
-        $in = SqlFragment::placeholders($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $in = SqlBoundValues::of($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 
         $fetchResult = $this->sqliteStatementRunner->fetchAll(
             'SELECT me.id, me.number AS episode, mv.number AS season
@@ -935,7 +936,7 @@ class MediaIdentityRepository
         /** @var array<int, string> $titles id => title_path */
         $titles = [];
         foreach (array_chunk($ids, SettingsRegistry::PATH_SCOPE_CHUNK_MAX_ENTRIES) as $chunk) {
-            $in = SqlFragment::placeholders(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            $in = SqlBoundValues::of(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 
             // media_items.media_title_id is denormalized so a file-centric query stays a flat
             // two-join reach to titles.

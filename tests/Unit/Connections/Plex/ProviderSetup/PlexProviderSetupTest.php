@@ -686,7 +686,11 @@ final class PlexProviderSetupTest extends TestCase
         return array_map(fn(array $item): string => $this->server->providers[$item['provider']]['identifier'], $items);
     }
 
-    /** @param list<string> $libraries */
+    /**
+     * @param list<string> $libraries
+     *
+     * @phpstan-impure
+     */
     private function added(array $libraries): ProviderSetupReport
     {
         return $this->value($this->add($libraries));

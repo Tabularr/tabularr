@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Database;
 
 use PDO;
+use Pdo\Sqlite;
 use PDOStatement;
 use WeakMap;
 
@@ -45,6 +46,9 @@ class SqliteStatement
 
     /** Counts `execute()` calls, so that only the latest result set may reset the cursor. */
     private int $runs = 0;
+
+    /** Whether SQLite says the statement may write, which `execute()` asks once. */
+    private ?bool $mayWrite = null;
 
     /**
      * The result sets of this statement still alive, which `close()` releases.
@@ -137,6 +141,10 @@ class SqliteStatement
     {
         $statement = $this->statement ?? throw self::closed();
         $state = $this->state ?? throw self::closed();
+        // A run that fails is counted too, so a caller reads afresh what a partial write may have moved.
+        if ($this->mayWrite ??= $statement->getAttribute(Sqlite::ATTR_READONLY_STATEMENT) !== true) {
+            $state->writes++;
+        }
         if (!$statement->execute()) {
             $errorInfo = $statement->errorInfo();
             // PDO leaves a statement that failed with SQLITE_BUSY unreset, and its next

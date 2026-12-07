@@ -56,10 +56,9 @@ class TrashLedgerCopies
             $bindings[':selected_keys'] = [$json, SQLITE3_TEXT];
         }
 
-        /* bulk-read-allow: one row per copy still in the trash, which Delete must read whole and which retention and Delete keep small. */
         /* sql-identifier: the predicate is built from literals and bound values */
         return $this->runner->fetchAll(
-            TrashLedgerQuery::LEDGER . ' SELECT l.kind, l.row_id, l.media_file_id, l.trash_path, l.trash_volume, l.file_size FROM ledger l WHERE ' . $where,
+            TrashLedgerQuery::LEDGER . ' SELECT /* bulk-read-allow: one row per copy still in the trash, which Delete must read whole and which retention and Delete keep small */ l.kind, l.row_id, l.media_file_id, l.trash_path, l.trash_volume, l.file_size FROM ledger l WHERE ' . $where,
             $bindings,
             'active trash copies',
             LogCategory::forClass(self::class),

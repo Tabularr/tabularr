@@ -2202,12 +2202,12 @@
                     "when": "A Plex library that holds the series uses an agent that reads NFO files. Plex does not read the NFO file of a video a line names."
                 },
                 {
-                    "reason": "No .plexmatch file was written. Every file fits {order}, the order Plex uses",
+                    "reason": "No .plexmatch file was written. Every file is at its own episode number in {order}, the order Plex uses",
                     "when": "Every file stands at its own number in the order Plex shows the series in, so no file needs a line."
                 },
                 {
-                    "reason": "Plex lists {order}, which fits every file",
-                    "when": "Plex lists another order that fits every file. Setting it in Plex writes nothing beside the media. TVDB's order counts only for a series that ended."
+                    "reason": "Plex lists {order}, which has every file at its own episode number",
+                    "when": "Plex lists another order that has every file at its own episode number. Setting it in Plex writes nothing beside the media. TVDB's order counts only for a series that ended."
                 },
                 {
                     "reason": "Plex shows the series in {order}, which is not an order of TMDB's",
@@ -5234,7 +5234,8 @@
                     "description": "This version returns to its path.",
                     "default": 0,
                     "in_picker": false,
-                    "min": 1
+                    "min": 1,
+                    "filled_by_page": true
                 },
                 {
                     "key": "run_time_limit_seconds",
@@ -10737,12 +10738,12 @@
                     "when": "A Plex library that holds the series uses an agent that reads NFO files. Plex does not read the NFO file of a video a line names."
                 },
                 {
-                    "reason": "No .plexmatch file was written. Every file fits {order}, the order Plex uses",
+                    "reason": "No .plexmatch file was written. Every file is at its own episode number in {order}, the order Plex uses",
                     "when": "Every file stands at its own number in the order Plex shows the series in, so no file needs a line."
                 },
                 {
-                    "reason": "Plex lists {order}, which fits every file",
-                    "when": "Plex lists another order that fits every file. Setting it in Plex writes nothing beside the media. TVDB's order counts only for a series that ended."
+                    "reason": "Plex lists {order}, which has every file at its own episode number",
+                    "when": "Plex lists another order that has every file at its own episode number. Setting it in Plex writes nothing beside the media. TVDB's order counts only for a series that ended."
                 },
                 {
                     "reason": "Plex shows the series in {order}, which is not an order of TMDB's",
@@ -11398,7 +11399,8 @@
                     "description": "This copy leaves the trash.",
                     "default": 0,
                     "in_picker": false,
-                    "min": 1
+                    "min": 1,
+                    "filled_by_page": true
                 },
                 {
                     "key": "run_time_limit_seconds",
@@ -11528,7 +11530,8 @@
                     "description": "This pair, from the Moved Titles view of the Metadata Matches page, becomes one title.",
                     "default": 0,
                     "in_picker": false,
-                    "min": 1
+                    "min": 1,
+                    "filled_by_page": true
                 },
                 {
                     "key": "run_time_limit_seconds",
@@ -12073,7 +12076,8 @@
                     "description": "This file receives the restore updates.",
                     "default": 0,
                     "in_picker": false,
-                    "min": 1
+                    "min": 1,
+                    "filled_by_page": true
                 },
                 {
                     "key": "run_time_limit_seconds",

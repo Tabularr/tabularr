@@ -1322,11 +1322,13 @@ final class TaskPartialsControllerTest extends TestCase
         $this->taskLogRepository->method('jobIdsWithLogs')->willReturn(Result::successWithArray([]));
         $this->taskJobRepository->method('progressStages')->willReturn(Result::successWithObject(StageSnapshot::empty()));
         $this->taskFileHistoryRepository->method('getFileHistoryPageForJob')->willReturn(Result::successWithArray(['rows' => []]));
+        $this->taskFileHistoryRepository->expects(self::atLeastOnce())->method('notReachedCountForJob')->with(5)->willReturn(Result::successWithInt(4));
 
         $shell = $this->renderOf(fn() => $this->controller->taskMonitorPartial(
             new Request('GET', '/partials/task-monitor/5', routeParams: ['id' => '5']),
         ));
         self::assertSame([61], $shell['realRunIds'] ?? null);
+        self::assertSame(4, $shell['notReached'] ?? null, 'A canceled run says how many files it never reached.');
 
         $files = $this->renderOf(fn() => $this->controller->taskMonitorFilesPartial(
             new Request('GET', '/partials/task-monitor/5/files', routeParams: ['id' => '5']),

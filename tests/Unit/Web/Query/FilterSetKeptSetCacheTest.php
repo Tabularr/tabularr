@@ -478,6 +478,7 @@ final class FilterSetKeptSetCacheTest extends TestCase
 
     /**
      * @return array{rows: list<MediaTableRow>, total_rows: int, total_files: int, total_matches: int|null, folder_plan?: list<array<string, mixed>>}
+     * @phpstan-impure
      */
     private function fetch(MediaQueryState $state): array
     {

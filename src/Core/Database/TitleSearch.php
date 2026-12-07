@@ -64,8 +64,11 @@ final readonly class TitleSearch
      *
      * The folder name is what follows the path's last slash. SQLite has no function for it, so
      * `rtrim()` strips every character but the slash from the path's end, which leaves the
-     * parent's path, and `substr()` takes the rest. A Windows path's backslashes read as slashes
-     * first, and a trailing slash is dropped. The whole path is tested first, because the folder
+     * parent's path, and `substr()` takes the rest, after a trailing slash is dropped. The
+     * backslashes of a Windows-form path, rooted at a drive letter or a `\\` share, read as
+     * slashes first, as {@see \App\Core\Utils\PathNormalizer::toUnix()} reads them, and any
+     * other path keeps its backslashes, because a Linux or macOS folder may hold one in its
+     * name. The whole path is tested first, because the folder
      * name is part of it and building the name costs far more than the test, so the name is built
      * only for the few paths that hold the word. Over the 69,556 titles of a large library, that
      * brought a search of a Missing view from 150 to 195 ms down to 21 to 35 ms, which is no
@@ -91,7 +94,7 @@ final readonly class TitleSearch
      */
     public function wordConditions(string $alias, string $placeholder): array
     {
-        $path = "replace(rtrim({$alias}.title_path, '/\\'), '\\', '/')";
+        $path = "CASE WHEN substr({$alias}.title_path, 2, 1) = ':' OR substr({$alias}.title_path, 1, 2) = '\\\\' THEN replace(rtrim({$alias}.title_path, '/\\'), '\\', '/') ELSE rtrim({$alias}.title_path, '/') END";
         $folder = "substr({$path}, length(rtrim({$path}, replace({$path}, '/', ''))) + 1)";
         $conditions = [];
         foreach ($this->words as $index => $word) {

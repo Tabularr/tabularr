@@ -8,6 +8,7 @@ use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\PathScopeCondition;
+use App\Core\Database\SqlBoundList;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -21,6 +22,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\StoredJsonProblem;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
@@ -390,7 +392,7 @@ class MediaServerTargetRepository
         $rows = [];
         foreach ($scopeChunks as $scope) {
             $fetch = $this->sqliteStatementRunner->fetchAll(
-                'SELECT DISTINCT mi.media_title_id AS media_title_id,
+                'SELECT /* bulk-read-allow: one row per title and remote item under the scope paths, read by the media server worker */ DISTINCT mi.media_title_id AS media_title_id,
                         pt.remote_id   AS remote_id,
                         pt.library_type AS library_type,
                         pt.remote_library_id  AS remote_library_id,
@@ -913,7 +915,7 @@ class MediaServerTargetRepository
         $out = [];
         foreach ($scopeChunks as $scope) {
             $fetch = $this->sqliteStatementRunner->fetchAll(
-                'SELECT DISTINCT mt.id AS media_title_id, mt.title_path AS title_path
+                'SELECT /* bulk-read-allow: one row per album under the scope paths */ DISTINCT mt.id AS media_title_id, mt.title_path AS title_path
                    FROM media_files mf' . PathScopeCondition::LIVE_SCOPE_INDEX_HINT . '
                    JOIN media_items mi ON mi.id = mf.media_item_id
                    JOIN media_titles mt ON mt.id = mi.media_title_id
@@ -990,7 +992,7 @@ class MediaServerTargetRepository
     {
         $out = [];
         foreach (array_chunk(array_values(array_unique($titleIds)), 500) as $chunk) {
-            $titles = SqlFragment::inList('mi.media_title_id', $chunk, new SqlPlaceholderAllocator());
+            $titles = SqlBoundList::in('mi.media_title_id', $chunk, new SqlPlaceholderAllocator());
             $fetch = $this->sqliteStatementRunner->fetchAll(
                 'SELECT mi.media_title_id AS media_title_id, MIN(mf.file_mtime) AS oldest
                    FROM media_items mi
@@ -1034,7 +1036,7 @@ class MediaServerTargetRepository
         $newestListed = [];
         foreach (array_chunk(array_values(array_unique($titleIds)), 400) as $chunk) {
             $allocator = new SqlPlaceholderAllocator();
-            $titles = SqlFragment::inList('mi.media_title_id', $chunk, $allocator);
+            $titles = SqlBoundList::in('mi.media_title_id', $chunk, $allocator);
             $extensions = SqlFragment::inList('lower(mf.file_extension)', FileTypeService::primaryMediaExtensions(), $allocator);
             $fetch = $this->sqliteStatementRunner->fetchAll(
                 'SELECT mi.media_title_id AS media_title_id, mf.file_path AS file_path, mf.file_mtime AS file_mtime,
@@ -1054,7 +1056,7 @@ class MediaServerTargetRepository
             }
             foreach ($fetch->getValue() as $row) {
                 $titleId = RowCast::int($row['media_title_id'] ?? null);
-                $folder = dirname(str_replace('\\', '/', RowCast::string($row['file_path'] ?? null)));
+                $folder = dirname(PathNormalizer::toUnix(RowCast::string($row['file_path'] ?? null)));
                 $mtime = RowCast::int($row['file_mtime'] ?? null);
                 $remoteId = RowCast::nullableString($row['remote_id'] ?? null);
                 $slot = $folders[$titleId][$folder] ?? ['missing' => null, 'listed' => null];

@@ -8,6 +8,8 @@ use App\Config\Model\MediaKind;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\PathScopeColumn;
 use App\Core\Database\PathScopeCondition;
+use App\Core\Database\SqlBoundList;
+use App\Core\Database\SqlBoundValues;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRetryPolicy;
@@ -138,7 +140,7 @@ class MediaIdentityPurgeRepository
             return $refusal;
         }
 
-        $chunks = PathScopeCondition::chunks([str_replace('\\', '/', $path)], [], PathScopeColumn::TitlePath);
+        $chunks = PathScopeCondition::chunks([PathNormalizer::toUnix($path)], [], PathScopeColumn::TitlePath);
         if ($chunks === []) {
             return $refusal;
         }
@@ -377,7 +379,7 @@ class MediaIdentityPurgeRepository
     {
         $titleIds = [];
         foreach (array_chunk(array_values(array_unique($itemIds)), 500) as $chunk) {
-            $in = SqlFragment::placeholders($chunk, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            $in = SqlBoundValues::of($chunk, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
             /* sql-identifier: a run of named placeholders */
             $fetchResult = $this->sqliteStatementRunner->fetchColumnList(
                 "SELECT DISTINCT mt.id FROM media_items it
@@ -429,14 +431,14 @@ class MediaIdentityPurgeRepository
         $bindings = [$kind => [MediaKind::Music->titleKind(), SQLITE3_TEXT], ...$extensions->bindings];
         $narrow = '';
         if ($titleIds !== []) {
-            $ids = SqlFragment::placeholders(array_values(array_unique($titleIds)), $allocator, SQLITE3_INTEGER);
+            $ids = SqlBoundValues::of(array_values(array_unique($titleIds)), $allocator, SQLITE3_INTEGER);
             $bindings += $ids->bindings;
             $narrow = ' AND mt.id IN (' . $ids->sql . ')';
         }
 
         /* sql-identifier: named placeholders and constant SQL */
         $titles = $this->sqliteStatementRunner->fetchAll(
-            'SELECT mt.id, COALESCE(mt.title, \'\') AS title, COALESCE(mt.artist, \'\') AS artist, mt.title_path
+            'SELECT /* bulk-read-allow: one row per album that never held audio or video */ mt.id, COALESCE(mt.title, \'\') AS title, COALESCE(mt.artist, \'\') AS artist, mt.title_path
              FROM media_titles mt
              WHERE mt.kind = ' . $kind . $narrow . '
                AND EXISTS (SELECT 1 FROM media_items mi
@@ -459,7 +461,7 @@ class MediaIdentityPurgeRepository
             return Result::successWithArray([], 'No album without audio or video.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $held = SqlFragment::placeholders(array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $rows), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $held = SqlBoundValues::of(array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $rows), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
         /* sql-identifier: a run of named placeholders */
         $files = $this->sqliteStatementRunner->fetchAll(
             'SELECT mi.media_title_id AS title_id, mf.filename FROM media_files mf
@@ -523,7 +525,7 @@ class MediaIdentityPurgeRepository
     {
         $held = [];
         foreach (array_chunk(array_values(array_unique($titleIds)), 500) as $chunk) {
-            $in = SqlFragment::inList('mt.id', $chunk, new SqlPlaceholderAllocator());
+            $in = SqlBoundList::in('mt.id', $chunk, new SqlPlaceholderAllocator());
             $columns = [];
             foreach (self::PERSONS_WORK as $key => $test) {
                 $columns[] = $test . ' AS ' . $key;
@@ -657,7 +659,7 @@ class MediaIdentityPurgeRepository
 
         $itemIds = [];
         foreach (array_chunk($titleIds, 500) as $chunk) {
-            $in = SqlFragment::placeholders(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            $in = SqlBoundValues::of(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 
             $fetchResult = $this->sqliteStatementRunner->fetchAll(
                 'SELECT id FROM media_items WHERE media_title_id IN (' . $in->sql . ')',
@@ -717,7 +719,7 @@ class MediaIdentityPurgeRepository
         $entryIds = [];
         $volumeIds = [];
         foreach (array_chunk($titleIds, 500) as $chunk) {
-            $in = SqlFragment::placeholders(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            $in = SqlBoundValues::of(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
             $bindings = $in->bindings;
             $itemlessTitles = 'SELECT mt.id FROM media_titles mt
                                 WHERE mt.id IN (' . $in->sql . ')
@@ -725,7 +727,7 @@ class MediaIdentityPurgeRepository
 
             /* sql-identifier: $itemlessTitles is the subquery built above, whose ids are bound */
             $entryResult = $this->sqliteStatementRunner->fetchAll(
-                'SELECT id, media_volume_id FROM media_entries WHERE media_title_id IN (' . $itemlessTitles . ')',
+                'SELECT /* bulk-read-allow: the entries of at most 500 titles that hold no item */ id, media_volume_id FROM media_entries WHERE media_title_id IN (' . $itemlessTitles . ')',
                 $bindings,
                 'getEntryAndVolumeIdsForItemlessTitles entries',
                 LogCategory::forClass(self::class),
@@ -790,7 +792,7 @@ class MediaIdentityPurgeRepository
         $entryIds = [];
         $titleIds = [];
         foreach (array_chunk($mediaItemIds, 500) as $chunk) {
-            $in = SqlFragment::placeholders(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            $in = SqlBoundValues::of(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 
             $fetchResult = $this->sqliteStatementRunner->fetchAll(
                 'SELECT DISTINCT mei.media_entry_id, mi.media_title_id FROM media_items mi LEFT JOIN media_entry_items mei ON mei.media_item_id = mi.id WHERE mi.id IN (' . $in->sql . ')',
@@ -833,7 +835,7 @@ class MediaIdentityPurgeRepository
 
         $volumeIds = [];
         foreach (array_chunk($entryIds, 500) as $chunk) {
-            $in = SqlFragment::placeholders(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            $in = SqlBoundValues::of(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 
             $fetchResult = $this->sqliteStatementRunner->fetchAll(
                 'SELECT DISTINCT media_volume_id FROM media_entries WHERE id IN (' . $in->sql . ')',

@@ -611,7 +611,11 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         self::assertSame('', $this->plan('tvdbDvd')->of()[0]->held->name ?? 'none');
     }
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     *
+     * @phpstan-impure
+     */
     private function owedLedgers(): array
     {
         return glob(AppDataRoot::runtimeDir() . '/watch-history-owed/*.ledger') ?: [];

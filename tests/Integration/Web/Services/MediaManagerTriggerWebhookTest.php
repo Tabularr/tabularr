@@ -536,6 +536,7 @@ final class MediaManagerTriggerWebhookTest extends SettingsControllerFixture
     /**
      * @param list<string> $connections
      * @return list<array{id: string, name: string, added: bool, line: string}>
+     * @phpstan-impure
      */
     private function add(int $id, array $connections): array
     {

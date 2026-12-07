@@ -88,6 +88,7 @@ class FolderInterleavedPaginator
      *
      * @param string[] $visibleColumnKeys
      * @return Result<array{rows: list<MediaTableRow>, total_rows: int, total_files: int, folder_plan: list<array{kind: string, group_label?: string, file_count?: int, count?: int}>, counted: bool}>
+     * @phpstan-impure
      */
     public function fetch(MediaQueryState $state, array $visibleColumnKeys): Result
     {

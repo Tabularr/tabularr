@@ -6,6 +6,7 @@ namespace App\Web\Repositories;
 
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlBoundValues;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -94,7 +95,7 @@ final class MediaTitleCommandsRepository
         $entries = [];
         $trackIds = [];
         foreach (array_chunk($fileIds, SettingsRegistry::MEDIA_COPY_VALUES_ID_CHUNK) as $chunk) {
-            $in = SqlFragment::placeholders($chunk, new SqlPlaceholderAllocator('file'), SQLITE3_INTEGER);
+            $in = SqlBoundValues::of($chunk, new SqlPlaceholderAllocator('file'), SQLITE3_INTEGER);
             $rows = $this->runner->fetchAll(
                 'SELECT mf.id, mi.media_title_id
                    FROM media_files mf
