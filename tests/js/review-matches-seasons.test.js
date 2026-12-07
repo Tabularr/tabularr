@@ -7,7 +7,7 @@
 
 import {beforeEach, describe, expect, it} from "vitest";
 
-const {BLANK_PAIR, choosePair, closeOrderMenu, currentPair, forgetPair, marksText, markSeasons, seasonDiffers, showDone} = await import("app/review-matches-seasons");
+const {BLANK_PAIR, choosePair, currentPair, forgetPair, marksText, markSeasons, seasonDiffers, showDone, washCardOrder} = await import("app/review-matches-seasons");
 const {registeredActionNames, installActionDelegation} = await import("app/actions");
 
 installActionDelegation();
@@ -258,61 +258,39 @@ describe("A season table that scrolls sideways", () => {
     });
 });
 
-describe("The menu of an order's name in an Episode Matching card", () => {
+describe("A click on an order's name in an Episode Matching card", () => {
     beforeEach(() => {
-        closeOrderMenu();
         document.body.innerHTML = `
-            <table><tbody><tr><th><button type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="pm-order-menu-5-1" data-action="review-matches.order-menu">TMDB Seasons</button></th></tr></tbody></table>
-            <div class="menu menu--fixed pm-order-menu" id="pm-order-menu-5-1" role="menu" hidden>
-                <div class="menu-item" role="menuitem" aria-disabled="true">Set in Tabularr</div>
-                <button type="button" class="menu-item" role="menuitem">Compare Episodes</button>
-            </div>`;
+            <table><tbody>
+                <tr data-season-row="disk"><th>On Disk</th></tr>
+                <tr data-season-row="best"><th><button type="button" id="seasons" data-action="review-matches.card-order">TMDB Seasons</button></th></tr>
+                <tr data-season-row="tmdb"><th><button type="button" id="aired" data-action="review-matches.card-order">TMDB Aired</button></th></tr>
+            </tbody></table>`;
     });
 
-    /** @returns {{button: HTMLElement, menu: HTMLElement}} */
-    const parts = () => ({
-        button: /** @type {HTMLElement} */ (document.querySelector("[aria-controls]")),
-        menu: /** @type {HTMLElement} */ (document.getElementById("pm-order-menu-5-1")),
-    });
+    /** @returns {string[]} */
+    const washed = () => Array.from(document.querySelectorAll("tr.is-card-order")).map((row) => /** @type {HTMLElement} */ (row).dataset.seasonRow ?? "");
 
     it("is registered as an action", () => {
-        expect(registeredActionNames()).toContain("review-matches.order-menu");
+        expect(registeredActionNames()).toContain("review-matches.card-order");
     });
 
-    it("opens the menu the name controls under it, and a second click closes it", () => {
-        const {button, menu} = parts();
-        button.click();
-        expect(menu.hidden).toBe(false);
-        expect(button.getAttribute("aria-expanded")).toBe("true");
-        expect(menu.style.position).toBe("fixed");
-
-        button.click();
-        expect(menu.hidden).toBe(true);
-        expect(button.getAttribute("aria-expanded")).toBe("false");
-    });
-
-    it("closes once a row is chosen, but not on a row that says why it cannot be chosen", () => {
-        const {button, menu} = parts();
-        button.click();
-        /** @type {HTMLElement} */ (menu.querySelector("[aria-disabled]")).click();
-        expect(menu.hidden).toBe(false);
-
-        /** @type {HTMLElement} */ (menu.querySelector("button")).click();
-        expect(menu.hidden).toBe(true);
-    });
-
-    it("closes on a click outside it", () => {
-        const {button, menu} = parts();
-        button.click();
-        document.body.dispatchEvent(new MouseEvent("click", {bubbles: true}));
-        expect(menu.hidden).toBe(true);
+    it("washes the clicked order's row at once, moves the wash to another order, and takes it away on a second click", () => {
+        const seasons = /** @type {HTMLElement} */ (document.getElementById("seasons"));
+        const aired = /** @type {HTMLElement} */ (document.getElementById("aired"));
+        washCardOrder(seasons);
+        expect(washed()).toEqual(["best"]);
+        washCardOrder(aired);
+        expect(washed()).toEqual(["tmdb"], "One row is washed.");
+        washCardOrder(aired);
+        expect(washed()).toEqual([], "A second click closes the card.");
     });
 });
 
 describe("What Set in Tabularr or its Undo did on an Episode Matching card", () => {
     beforeEach(() => {
         document.body.innerHTML = `
-            <div class="pm-way__act"><button type="button" data-row-action="undo-use" data-done-notice="Saved. TMDB fetches this series' episodes again in the background." data-done-tone="success" data-on-mount="review-matches.done-toast">Undo</button></div>
+            <div class="pm-reach__state"><button type="button" data-row-action="undo-use" data-done-notice="Saved. TMDB fetches this series' episodes again in the background." data-done-tone="success" data-on-mount="review-matches.done-toast">Undo</button></div>
             <div class="pm-done"><span hidden data-done-notice="The order could not be saved." data-done-tone="error"></span></div>`;
     });
 
@@ -334,34 +312,6 @@ describe("What Set in Tabularr or its Undo did on an Episode Matching card", () 
         expect(document.querySelectorAll(".toast").length).toBe(before, "A later mount of the same card shows nothing again.");
     });
 
-    it("sits below an order's name, from its left edge, after a Use or an Undo from the order's menu", () => {
-        document.body.insertAdjacentHTML("beforeend", '<button type="button" class="pm-seasons__pick pm-seasons__pick--menu" data-done-notice="Saved." data-done-tone="success">TMDB Aired</button>');
-        const name = /** @type {HTMLElement} */ (document.querySelector(".pm-seasons__pick--menu"));
-        name.getBoundingClientRect = () => /** @type {DOMRect} */ ({top: 300, bottom: 330, left: 200, right: 300, width: 100, height: 30, x: 200, y: 300, toJSON: () => ({})});
-        showDone(name);
-        const shown = /** @type {HTMLElement} */ (Array.from(document.querySelectorAll(".toast")).at(-1));
-        expect(shown.classList.contains("toast--anchored")).toBe(true);
-        expect(shown.style.left).toBe("200px", "The toast starts where the name starts, so it covers neither the card's note nor the side bar.");
-    });
-
-    it("sits below the season table and the notes under it, from the name's left edge, on a card with notes", () => {
-        document.body.insertAdjacentHTML("beforeend", `
-            <article data-match-target>
-                <div class="pm-season-block"><button type="button" class="pm-seasons__pick pm-seasons__pick--menu" data-done-notice="Saved." data-done-tone="success">TMDB Aired</button></div>
-                <div class="inline-status" id="newest-note">The newest episode of this series does not fit the episode order Tabularr uses.</div>
-                <h3 class="pm-ways-head">Ways Out, in the Order to Try Them</h3>
-            </article>`);
-        const name = /** @type {HTMLElement} */ (document.querySelector("article .pm-seasons__pick--menu"));
-        name.getBoundingClientRect = () => /** @type {DOMRect} */ ({top: 300, bottom: 330, left: 200, right: 300, width: 100, height: 30, x: 200, y: 300, toJSON: () => ({})});
-        const note = /** @type {HTMLElement} */ (document.getElementById("newest-note"));
-        note.getBoundingClientRect = () => /** @type {DOMRect} */ ({top: 420, bottom: 440, left: 200, right: 700, width: 500, height: 20, x: 200, y: 420, toJSON: () => ({})});
-        showDone(name);
-        const shown = /** @type {HTMLElement} */ (Array.from(document.querySelectorAll(".toast")).at(-1));
-        expect(shown.style.top).toBe("448px", "The toast starts under the note, which it would cover under a lower order's name.");
-        expect(shown.style.left).toBe("200px");
-        expect(document.activeElement).toBe(name);
-    });
-
     it("takes away the toast of the Use it undoes, whose card was drawn again, so the two never show together", () => {
         const button = /** @type {HTMLElement} */ (document.querySelector("button"));
         button.dataset.doneNotice = "Saved, but the refetch could not be queued. TMDB is now the series' first source.";
@@ -369,7 +319,7 @@ describe("What Set in Tabularr or its Undo did on an Episode Matching card", () 
         const used = /** @type {HTMLElement} */ (Array.from(document.querySelectorAll(".toast")).at(-1));
         // The Undo draws the card again, so the button the Use's toast was shown beside leaves the page.
         button.replaceWith(Object.assign(document.createElement("button"), {textContent: "Set in Tabularr"}));
-        const again = /** @type {HTMLElement} */ (document.querySelector(".pm-way__act button"));
+        const again = /** @type {HTMLElement} */ (document.querySelector(".pm-reach__state button"));
         again.dataset.doneNotice = "Undone. Tabularr numbers this series as it did before.";
         again.dataset.doneTone = "success";
         showDone(again);
@@ -380,7 +330,7 @@ describe("What Set in Tabularr or its Undo did on an Episode Matching card", () 
     });
 
     it("leaves the toast of another card that was not drawn again", () => {
-        document.body.insertAdjacentHTML("beforeend", '<div class="pm-way__act" id="other"><button type="button" data-done-notice="Saved." data-done-tone="success">Undo</button></div>');
+        document.body.insertAdjacentHTML("beforeend", '<div class="pm-reach__state" id="other"><button type="button" data-done-notice="Saved." data-done-tone="success">Undo</button></div>');
         const other = /** @type {HTMLElement} */ (document.querySelector("#other button"));
         showDone(other);
         const kept = /** @type {HTMLElement} */ (Array.from(document.querySelectorAll(".toast")).at(-1));

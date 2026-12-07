@@ -1192,16 +1192,16 @@ enum Icon: string
     /** The episode order a series follows in a media server. */
     case EpisodeOrder = 'episode-order';
 
-    /** The way out of an Episode Matching series that uses the TMDB order that fits, in Tabularr and in Plex. */
+    /** Setting an episode order, which no panel of an Episode Matching card draws now and the icon catalog keeps. */
     case EpisodeWayUseOrder = 'episode-way-use-order';
 
-    /** The way out of an Episode Matching series that writes .plexmatch files beside its episodes. */
+    /** The .plexmatch Files panel of an Episode Matching card, which writes .plexmatch files beside a series' episodes. */
     case EpisodeWayPlexmatch = 'episode-way-plexmatch';
 
-    /** The way out of an Episode Matching series that adds an episode group on TMDB. */
+    /** Adding an episode group on TMDB, which no panel of an Episode Matching card draws now and the icon catalog keeps. */
     case EpisodeWayAddOrder = 'episode-way-add-order';
 
-    /** The way out of an Episode Matching series that renames its files to the order's numbers. */
+    /** The Files on Disk panel of an Episode Matching card, and a file with no episode number on it, which a rename gives the order's numbers. */
     case EpisodeWayRename = 'episode-way-rename';
 
     /** Confirm a candidate as the title's match on a metadata provider. */

@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaServer\Plexmatch;
+
+/**
+ * What {@see PlexmatchRule} decides a series' `.plexmatch` by: the Plex libraries that hold the
+ * series, the order they show it in, and which of the orders Plex lists fit its files. The decider
+ * gathers it from what each Plex server says of the series now, and an Episode Matching card from
+ * what Tabularr stored of the same servers, so the card offers Write .plexmatch Files only where
+ * the decider would write the file.
+ */
+final readonly class PlexmatchFacts
+{
+    /**
+     * @param int $places The Plex libraries that hold the series.
+     * @param bool $readsNfo Whether one of those libraries reads NFO files.
+     * @param bool $ordersDiffer Whether two of them show the series in different orders.
+     * @param bool|null $currentFits Whether every file is at its own number in the order Plex shows the series in, or null when that is not counted.
+     * @param string $currentName What Plex calls the order it shows the series in.
+     * @param string $fittingListed What Plex calls another order it lists that has every file at its own number, or '' for none.
+     * @param bool $currentIsTmdb Whether the order Plex shows the series in is one of TMDB's, whose numbers a line holds.
+     * @param bool $unread Whether an order Plex lists, or the stored members of the order it shows the series in, are not counted.
+     */
+    public function __construct(
+        public int $places,
+        public bool $readsNfo,
+        public bool $ordersDiffer,
+        public ?bool $currentFits,
+        public string $currentName,
+        public string $fittingListed,
+        public bool $currentIsTmdb,
+        public bool $unread,
+    ) {}
+}

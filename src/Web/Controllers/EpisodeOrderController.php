@@ -184,7 +184,7 @@ final class EpisodeOrderController
         if ($request->getStringInput('refill') === '1' && $done->isSuccess()) {
             return MetadataChoicesController::announceOrder($this->matchesChanged->refill(Response::html(''), [$titleId]), $titleId, $this->logger);
         }
-        $response = $this->card($titleId, $done->isSuccess() ? $done->getValue() : ReaderMessage::of($done), $done->isFailure(), null, self::pressedAt($request), $request->getStringInput('used_service'), $request->getStringInput('used'));
+        $response = $this->card($titleId, $request->getStringInput('card_order'), $done->isSuccess() ? $done->getValue() : ReaderMessage::of($done), $done->isFailure(), null, self::pressedAt($request), $request->getStringInput('used_service'), $request->getStringInput('used'));
 
         return $done->isFailure() ? $response : MetadataChoicesController::announceOrder($response, $titleId, $this->logger);
     }
@@ -228,33 +228,56 @@ final class EpisodeOrderController
         $undo = $chosen->isSuccess() && $before->isSuccess()
             ? array_filter(['service' => $service, 'order' => $before->getValue(), 'first_source' => $moved, 'at' => $at, 'used_service' => $service, 'used' => $order], static fn(?string $value): bool => $value !== null)
             : null;
-        $response = $this->card($titleId, $used->isSuccess() ? $used->getValue() : ReaderMessage::of($used), $used->isFailure(), $undo, $at, $service, $order);
+        $response = $this->card($titleId, $request->getStringInput('card_order'), $used->isSuccess() ? $used->getValue() : ReaderMessage::of($used), $used->isFailure(), $undo, $at, $service, $order);
 
         return $moved === null ? $response : MetadataChoicesController::announceOrder($response, $titleId, $this->logger);
     }
 
     /**
-     * Where on a card of Metadata Matches a person pressed Use: `way` for the button of the ways
-     * out, `menu` for the menu of an order's name, or '' for neither.
+     * Where on a card of Metadata Matches a person pressed Set in Tabularr: `way` for the button in
+     * the Tabularr panel, or '' for anywhere else, such as Compare Episodes.
      */
     private static function pressedAt(Request $request): string
     {
-        $at = $request->getStringInput('at');
-
-        return in_array($at, ['way', 'menu'], true) ? $at : '';
+        return $request->getStringInput('at') === 'way' ? 'way' : '';
     }
 
     /**
-     * A card of Metadata Matches' Episode Matching area drawn again, with what an action did in a
-     * toast beside the button that now stands where the pressed one did, or the line alone where
-     * the series no longer has a card.
+     * GET /partials/title/{id}/episode-order-card, one card of Metadata Matches' Episode Matching
+     * area drawn in its own place: open on the order `card_order` names, as `service|value`, which a
+     * click on an order's name sends, or closed when it names none. A card that waits for a fetch or
+     * a change in Plex is drawn again this way when a task ends, so it stays where it is whatever
+     * view the series now belongs to. It tells no other page anything, because it changes nothing.
+     */
+    public function cardView(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+        if ($titleId === null) {
+            return Response::html(self::errorLine('Invalid title ID.'), 400);
+        }
+        $row = $this->orders->rowFor($titleId)->log($this->resultHandler, __METHOD__);
+        if ($row->isFailure() || $row->getValue() === null) {
+            return Response::html(self::errorLine('The episode orders of this series could not be read.'), $row->isFailure() ? 500 : 404);
+        }
+
+        return Response::html($this->viewRenderer->render('partials/review-matches-order-card.php', [
+            'row' => $row->getValue(),
+            'cardOrder' => $request->getStringQuery('card_order'),
+        ]));
+    }
+
+    /**
+     * A card of Metadata Matches' Episode Matching area drawn again in its own place, open on the
+     * order it was open on, with what an action did in a toast beside the button that now stands
+     * where the pressed one did, or the line alone where the series no longer has a card.
      *
+     * @param string $cardOrder The order the card is open on, as `service|value`, or '' for a closed card.
      * @param array<string, string>|null $undo What the Undo posts, or null for no Undo.
      * @param string $at Where the person pressed the button, as {@see pressedAt()} reads it.
-     * @param string $usedService The provider type of the order Use chose.
-     * @param string $usedOrder The order Use chose, whose name in the season table the toast stands beside when Use was pressed in its menu.
+     * @param string $usedService The provider type of the order Set in Tabularr chose.
+     * @param string $usedOrder The order Set in Tabularr chose.
      */
-    private function card(int $titleId, string $notice, bool $failed, ?array $undo, string $at = '', string $usedService = '', string $usedOrder = ''): Response
+    private function card(int $titleId, string $cardOrder, string $notice, bool $failed, ?array $undo, string $at = '', string $usedService = '', string $usedOrder = ''): Response
     {
         $row = $this->orders->rowFor($titleId)->log($this->resultHandler, __METHOD__);
         if ($row->isFailure() || $row->getValue() === null) {
@@ -268,6 +291,7 @@ final class EpisodeOrderController
 
         return $this->matchesChanged->answer(Response::html($this->viewRenderer->render('partials/review-matches-order-card.php', [
             'row' => $row->getValue(),
+            'cardOrder' => $cardOrder,
             'done' => ['notice' => $notice, 'failed' => $failed, 'undo' => $undo, 'at' => $at, 'usedService' => $usedService, 'used' => $usedOrder],
         ])));
     }
@@ -284,7 +308,7 @@ final class EpisodeOrderController
         }
         $done = $this->orders->fetchOrders($titleId)->log($this->resultHandler, __METHOD__);
 
-        return $this->card($titleId, $done->isFailure() ? ReaderMessage::of($done) : 'TMDB\'s other orders of this series are fetched.', $done->isFailure(), null);
+        return $this->card($titleId, $request->getStringInput('card_order'), $done->isFailure() ? ReaderMessage::of($done) : 'TMDB\'s other orders of this series are fetched.', $done->isFailure(), null);
     }
 
     /** POST /ui/title/{id}/episode-orders/hide. */
@@ -358,7 +382,7 @@ final class EpisodeOrderController
         }
         $done = $this->nextEpisode->hide($titleId)->log($this->resultHandler, __METHOD__);
 
-        return $this->card($titleId, $done->isFailure() ? ReaderMessage::of($done) : 'The warning of the next episode is hidden for this series.', $done->isFailure(), null);
+        return $this->card($titleId, $request->getStringInput('card_order'), $done->isFailure() ? ReaderMessage::of($done) : 'The warning of the next episode is hidden for this series.', $done->isFailure(), null);
     }
 
     /** GET /ui/metadata-matches/episode-orders.csv, one group as a CSV file, narrowed by the page's search. */

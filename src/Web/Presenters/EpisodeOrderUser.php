@@ -28,6 +28,12 @@ final readonly class EpisodeOrderUser
     /** The state of an app whose move to the order failed, which the tooltip says why. */
     public const string FAILED = 'failed';
 
+    /** The kind of a media server whose show orders Tabularr reads and sets, which Plex is. */
+    public const string SHOW_ORDER = 'show-order';
+
+    /** The kind of a media server that shows a series in its display order, which Jellyfin and Emby are. */
+    public const string DISPLAY_ORDER = 'display-order';
+
     /**
      * @param string $logo The key of the app's logo, {@see Logo::keys()} or {@see TABULARR}.
      * @param string $name The app's or the server's name, which the icon's accessible name gives.
@@ -36,6 +42,15 @@ final readonly class EpisodeOrderUser
      *                       table has no row for it, which a line under the table then says.
      * @param string $state '' for an app that uses the order, {@see WAITING} for one that is being
      *                      moved to it, or {@see FAILED} for one whose move failed.
+     * @param string $kind {@see SHOW_ORDER} or {@see DISPLAY_ORDER} for a media server, '' for
+     *                     Tabularr and the media manager.
+     * @param int $connectionId The media server's connection, 0 for any other app.
+     * @param string $typeLabel The name of the media server's type, such as Jellyfin.
+     * @param list<int|null> $lists The rows of the orders a Plex server lists for the series, null
+     *                              for one the season table has no row for.
+     * @param bool $listsRead Whether the Plex server has listed its orders for the series, which it
+     *                        does only after it refreshes the series.
+     * @param bool $readsNfo Whether the library that holds the series reads NFO files.
      */
     public function __construct(
         public string $logo,
@@ -43,7 +58,23 @@ final readonly class EpisodeOrderUser
         public string $why,
         public ?int $line,
         public string $state = '',
+        public string $kind = '',
+        public int $connectionId = 0,
+        public string $typeLabel = '',
+        public array $lists = [],
+        public bool $listsRead = false,
+        public bool $readsNfo = false,
     ) {}
+
+    /**
+     * The same app as a media server, with what the panels of an Episode Matching card read of it.
+     *
+     * @param list<int|null> $lists
+     */
+    public function asServer(string $kind, int $connectionId, string $typeLabel, array $lists = [], bool $listsRead = false, bool $readsNfo = false): self
+    {
+        return clone($this, ['kind' => $kind, 'connectionId' => $connectionId, 'typeLabel' => $typeLabel, 'lists' => $lists, 'listsRead' => $listsRead, 'readsNfo' => $readsNfo]);
+    }
 
     /**
      * The app's icon in the Used By column, named by its tooltip for a screen reader. Tabularr's

@@ -32,8 +32,8 @@ use App\Web\Services\TaskLiveNotices;
 use App\Web\Templating\ViewRenderer;
 
 /**
- * What the Order tab says of a series' `.plexmatch`, its two commands, the ways out of Metadata
- * Matches' Episode Matching area that queue a task for one series, and the live notices of a task's
+ * What the Order tab says of a series' `.plexmatch`, its two commands, the buttons of an Episode
+ * Matching card's panels that queue a task for one series, and the live notices of a task's
  * options.
  */
 final class PlexmatchController
@@ -71,9 +71,10 @@ final class PlexmatchController
     }
 
     /**
-     * POST /ui/title/{id}/episode-ways/{way}, a way out on Metadata Matches' Episode Matching area that
+     * POST /ui/title/{id}/episode-ways/{way}, the button of an Episode Matching card's panel that
      * queues a task for the series alone, Write .plexmatch Files or Rename Files to Episode Order. It
-     * answers with the line the way shows beside its buttons.
+     * answers with the line the panel shows beside the button, marked to wait for the task, so the
+     * card is drawn again in its own place with what the task did once a task ends.
      */
     public function queueWay(Request $request): Response
     {
@@ -84,7 +85,7 @@ final class PlexmatchController
             default => ['', ''],
         };
         if ($titleId === null || $taskClass === '') {
-            return Response::html(InlineStatus::error('Tabularr does not know this way out.', small: true), 400);
+            return Response::html(InlineStatus::error('Tabularr does not know this button.', small: true), 400);
         }
         $series = $this->decider->series($titleId)->log($this->resultHandler, __METHOD__);
         $found = $series->isSuccess() ? $series->getValue() : null;
@@ -97,12 +98,12 @@ final class PlexmatchController
             'trigger_source' => 'manual',
         ])->log($this->resultHandler, __METHOD__);
         if ($launched->isFailure()) {
-            $this->logger->notice('A way out was not queued title=' . $titleId . ' error=' . $launched->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->notice('A task of an Episode Matching card was not queued title=' . $titleId . ' error=' . $launched->getMessage(), LogCategory::forClass(self::class));
 
             return Response::html(InlineStatus::error(ReaderMessage::of($launched), small: true));
         }
 
-        return Response::html(InlineStatus::html($queued, StatusTone::Success, small: true, attributes: ['role' => 'status']));
+        return Response::html(InlineStatus::html($queued, StatusTone::Success, small: true, attributes: ['role' => 'status', 'data-order-waiting' => '']));
     }
 
     /** GET /partials/tasks/live-notices?task_key=, what a connected app does to the task's work now. */

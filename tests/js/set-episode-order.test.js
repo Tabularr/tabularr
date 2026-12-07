@@ -227,7 +227,7 @@ describe("set-episode-order", () => {
         expect(toast.info).toHaveBeenCalledWith("Set Episode Order in Plex is queued.");
     });
 
-    it("keeps the card's Set in Plex pressed and busy while its run goes on, through a redraw of the card, and says where the series is listed once it ends", async () => {
+    it("keeps the card's Set in Plex pressed and busy while its run goes on, through a redraw of the card, says where the series is listed once it ends, and draws its card again in place", async () => {
         const card = () => `<div id="review-matches"><div id="review-matches-params" hidden data-refill-url="/partials/metadata-matches/refresh?view=orders&amp;group=switch"></div><article data-match-title="1">`
             + `<button type="button" class="btn btn--sm" data-action="set-episode-order.open-dialog" data-set-order-titles="1" data-set-order-wish="">Set in Plex…</button>`
             + `<button type="button" class="btn btn--sm" data-action="set-episode-order.open-dialog" data-set-order-titles="1" data-set-order-wish="best">Set in Plex…</button></article></div>`;
@@ -251,7 +251,7 @@ describe("set-episode-order", () => {
             ? {ok: true, data: {data: {sentence: "It is listed under Matched and Set in Plex now."}}}
             : {ok: true, data: {data: {}}}));
         const redraws = vi.fn();
-        document.body.addEventListener("review-matches-refill", redraws);
+        document.body.addEventListener("episode-order-cards-redraw", redraws);
         followJob.mock.calls[0][1]({status: "completed", message: "The order of 1 series is set."});
         await settle();
 
@@ -259,6 +259,7 @@ describe("set-episode-order", () => {
         expect(requestJson).toHaveBeenCalledWith("/ui/episode-orders/listed?titles=1", {method: "GET"});
         expect(toast.success).toHaveBeenCalledWith("The order of 1 series is set. It is listed under Matched and Set in Plex now.");
         expect(redraws).toHaveBeenCalledTimes(1);
+        expect(redraws.mock.calls[0][0].detail).toEqual({titleIds: ["1"]}, "The cards of the series the run set are drawn again in their places.");
     });
 
     it("makes the card's Set in Plex ready again when its run fails or is canceled", async () => {

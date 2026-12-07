@@ -131,6 +131,15 @@ final readonly class EpisodeOrderLine
         return $this->provider . ' ' . $this->label;
     }
 
+    /**
+     * Whether every file is at its own episode number in the order, the files still to check at
+     * theirs included, which is false while the order is not counted or holds no file.
+     */
+    public function fitsEvery(): bool
+    {
+        return $this->score !== null && $this->total() > 0 && $this->score->other === 0 && $this->score->missing === 0;
+    }
+
     public function total(): int
     {
         return $this->score === null ? 0 : $this->score->same + $this->score->other + $this->score->review + $this->score->missing;

@@ -296,20 +296,21 @@
     color: var(--info-text);
 }
 
-/* Every cell of the row of the TMDB order Tabularr numbers the series by is in bold, its name and
-   its values alike, so a person sees at once which order is in use, while its tags keep the normal
-   weight of a tag. The values keep the colors that mark them, such as the accent of an order that
-   holds every file. Tabularr's icon in the Used By column stands on the same row. */
-.pm-seasons tr.is-used > .pm-seasons__name {
-    color: var(--text-emphasis);
+/* The row of the order an Episode Matching card is open on is washed in the accent highlight
+   across every cell, its name, its counts, and its Used By icons alike, so a person sees at once
+   which order the panels under the table are about. No row is bold. The sticky name cell lays the
+   wash over the card's own background, which it keeps so the seasons that pass under it stay
+   hidden. */
+.pm-seasons tr.is-card-order > :is(th, td) {
+    background: var(--pm-card-order-wash);
 }
 
-.pm-seasons tr.is-used > :is(th, td) {
-    font-weight: 600;
+.pm-seasons tr.is-card-order > .pm-seasons__name {
+    background: linear-gradient(var(--pm-card-order-wash), var(--pm-card-order-wash)), var(--bg-elevated);
 }
 
-.pm-seasons tr.is-used > .pm-seasons__name small {
-    font-weight: 400;
+.pm-seasons {
+    --pm-card-order-wash: var(--accent-highlight-bg-emphasis);
 }
 
 /* The name of an order Plex can set, which opens Set Episode Order in Plex with it chosen. It reads
@@ -334,24 +335,25 @@
     color: var(--accent-text);
 }
 
-/* In an Episode Matching card each order's name opens a menu of what can be done with the order.
-   It is the accent color with a chevron after it, as a button that opens a menu is, and lights
-   like a quiet button under the pointer and while its menu is open. The name ends in an ellipsis
-   before the chevron, so the chevron always shows. */
-.pm-seasons__pick--menu {
+/* In an Episode Matching card each order's name opens the card on that order. It is the accent
+   color, as a link is, and lights like a quiet button under the pointer. On the washed row it
+   takes the emphasis color, which keeps its contrast on the wash. */
+.pm-seasons__pick--card {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-2);
     margin-inline-start: calc(var(--space-2) * -1);
     padding: 0 var(--space-2);
     border-radius: var(--radius-sm);
     color: var(--accent-text);
 }
 
-.pm-seasons__pick--menu:hover,
-.pm-seasons__pick--menu:focus-visible,
-.pm-seasons__pick--menu.is-open {
+.pm-seasons__pick--card:hover,
+.pm-seasons__pick--card:focus-visible {
     background: var(--bg-hover);
+}
+
+.pm-seasons tr.is-card-order .pm-seasons__pick--card {
+    color: var(--text-emphasis);
 }
 
 /* The provider's name and the order's own name stand apart, a space's width between them, and only
@@ -370,16 +372,7 @@
     text-overflow: ellipsis;
 }
 
-.pm-seasons__caret {
-    flex: none;
-    font-size: var(--text-micro);
-}
-
-.pm-order-menu {
-    width: 300px;
-}
-
-/* A card's table names orders with a chevron and their tags, so its name column is wider than the
+/* A card's table names orders as buttons with their tags, so its name column is wider than the
    comparison's. The name stays on its line, and tags that do not fit beside it, such as Closest
    and the picker's tag together, wrap under it rather than end in an ellipsis that hides the
    picker's tag. */
@@ -529,7 +522,7 @@
     display: inline-block;
 }
 
-.pm-row.htmx-request :is(.pm-row-actions, .pm-done, .pm-way__act, .pm-seasons__pick--menu) {
+.pm-row.htmx-request :is(.pm-row-actions, .pm-done, .pm-reach__state, .pm-seasons__pick--card) {
     opacity: var(--ctl-disabled-opacity);
     pointer-events: none;
 }
@@ -655,10 +648,6 @@
     color: var(--accent-text);
 }
 
-.pm-way.is-out .pm-way__mark {
-    border-style: dashed;
-}
-
 /* The way's name and its chip, which stand inside it as a line of parts. Each part is a flex item,
    which never shrinks below its longest word unless that word may break, so an order name with no
    spaces breaks where it meets the card's edge instead of running under the way's buttons. */
@@ -669,7 +658,7 @@
     overflow-wrap: anywhere;
 }
 
-/* The order a way sets, or Set in Tabularr names, in the accent's text color after what it does. */
+/* The order a person set, on a row of Set by You, in the accent's text color. */
 .pm-way__order {
     color: var(--accent-text);
 }
@@ -679,16 +668,114 @@
     font-size: var(--text-sm);
 }
 
-.pm-way__act {
+/* A closed card's finding, where the panels of an order would stand: one sentence that names the
+   closest order and its count, and under it the line that says to click an order's name. */
+.pm-finding {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.pm-finding__line {
+    margin: 0;
+    color: var(--text-emphasis);
+}
+
+.pm-finding__hint {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+/* The panels of the order a card is open on, one for each place the order has to reach, side by
+   side and wrapping to the card's width. Each names its place with its icon, then says Done, its
+   button, Not needed, or Not possible, and its reason under that. Done is the color of a good
+   result, a place that needs nothing is muted, and Not possible keeps the text's color, because
+   its reason says what to do instead. */
+.pm-reach {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.pm-reach__panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-5);
+    border: 1px solid var(--border-muted);
+    border-radius: var(--radius-lg);
+}
+
+.pm-reach__panel.is-action {
+    border-color: var(--accent-border);
+    background: var(--accent-bg-muted);
+}
+
+.pm-reach__place {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin: 0;
+    color: var(--text-emphasis);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.pm-reach__icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    color: var(--text-muted);
+}
+
+.pm-reach__icon :is(img, svg) {
+    max-width: 20px;
+    max-height: 20px;
+}
+
+.pm-reach__state {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: flex-end;
     gap: var(--space-3);
+    font-size: var(--text-sm);
 }
 
-.pm-way__status:empty {
+.pm-reach__done {
+    color: var(--success-text);
+    font-weight: 600;
+}
+
+.pm-reach__working {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--text-muted);
+}
+
+.pm-reach__words {
+    font-weight: 600;
+}
+
+.pm-reach__panel.is-not-needed .pm-reach__words {
+    color: var(--text-muted);
+}
+
+.pm-reach__status:empty {
     display: none;
+}
+
+.pm-reach__why {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
 }
 
 /* What each media server shows of a series. Orange marks the one thing to worry about, a server

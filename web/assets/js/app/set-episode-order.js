@@ -31,7 +31,7 @@
  */
 
 import {registerActions} from "app/actions";
-import {REFILL_EVENT} from "app/review-matches-refill";
+import {CARDS_EVENT} from "app/review-matches-refill";
 import {countText, formatCount} from "app/count-formatter";
 import {setInlineStatus} from "app/inline-status";
 import {requestJson} from "app/json-request";
@@ -1247,7 +1247,8 @@ async function start(dryRun, button) {
 
 /**
  * Makes the buttons of a run that ended ready again, says how it ended and where its series are
- * listed now, and has the counts and a view of Metadata Matches follow.
+ * listed now, and has the counts follow and the Episode Matching cards of its series drawn again
+ * in their places, or a view of Metadata Matches without such cards drawn again in place.
  *
  * @param {string} jobId @param {Set<string>} titles @param {string} status @param {string} message @param {string} name
  */
@@ -1263,7 +1264,7 @@ async function ended(jobId, titles, status, message, name) {
         toast.error(message || name + " failed.");
     }
     document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true}));
-    document.body.dispatchEvent(new CustomEvent(REFILL_EVENT, {bubbles: true}));
+    document.body.dispatchEvent(new CustomEvent(CARDS_EVENT, {bubbles: true, detail: {titleIds: [...titles]}}));
 }
 
 /** Closes the dialog and ends its reading. */

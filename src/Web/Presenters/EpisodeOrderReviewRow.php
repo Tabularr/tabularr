@@ -158,7 +158,7 @@ final readonly class EpisodeOrderReviewRow
             $this->group === EpisodeOrderGroup::Switch => $best->offered === EpisodeOrderLine::NOT_OFFERED ? OrderNamedText::of('Plex does not offer ', OrderNamedText::name($best->name())) : '',
             $this->group !== EpisodeOrderGroup::Needs => '',
             !$this->ordersFetched => 'The next scan fetches the other TMDB orders',
-            EpisodeOrderWays::fits($best) => OrderNamedText::of(OrderNamedText::name($best->name()), ' matches every file once ' . ($best->score->toReview() === 1 ? 'one file is checked' : CountFormatter::format($best->score->toReview()) . ' files are checked')),
+            $best->fitsEvery() => OrderNamedText::of(OrderNamedText::name($best->name()), ' matches every file once ' . ($best->score->toReview() === 1 ? 'one file is checked' : CountFormatter::format($best->score->toReview()) . ' files are checked')),
             default => '',
         });
     }
@@ -247,7 +247,7 @@ final readonly class EpisodeOrderReviewRow
     /**
      * The line that says why the fetch failed, or why some of TMDB's orders could not be fetched,
      * and that a continuing series' newest episode does not fit the order in use, or ''. What Plex
-     * cannot do with the best order is said by the ways out.
+     * cannot do with an order is said by the panels of a card open on it.
      */
     public function note(): string
     {
@@ -302,15 +302,12 @@ final readonly class EpisodeOrderReviewRow
      * `usedBy` holds one slot for each app that uses an order of the series, in the order of
      * {@see $usedBy}, with the app's icon where it uses the row's order and null where it does not,
      * so the icons line up across the rows, and `elsewhere` lists the apps whose order has no row.
-     * `service` and `value` name the order for Use and Compare Episodes, `inUse` says Tabularr
-     * follows it, `used` says the row is the TMDB order Tabularr numbers the series by, or is to
-     * number it by once its fetch has finished, which the table sets in bold under Tabularr's icon
-     * or its spinner, and `tvdb` marks
-     * TheTVDB's own row. `label` is the order's whole name, such as "TMDB Aired", and `provider` and
+     * `service` and `value` name the order for a click on its name and Compare Episodes, `inUse`
+     * says Tabularr follows it, and `tvdb` marks TheTVDB's own row. `label` is the order's whole name, such as "TMDB Aired", and `provider` and
      * `own` are its two parts, "TMDB" and "Aired", which a card's table shows apart so a long name
      * in a right-to-left script is cut at its own end.
      *
-     * @return array{seasons: list<int>, rows: list<array{label: string, provider: string, own: string, keys: list<string>, best: bool, cells: list<int>, wish: string, fit: string, fits: bool, inPlex: string, plexNow: string, usedBy: list<EpisodeOrderUser|null>, tvdb: bool, inUse: bool, used: bool, service: string, value: string}>, elsewhere: list<EpisodeOrderUser>}
+     * @return array{seasons: list<int>, rows: list<array{label: string, provider: string, own: string, keys: list<string>, best: bool, cells: list<int>, wish: string, fit: string, fits: bool, inPlex: string, plexNow: string, usedBy: list<EpisodeOrderUser|null>, tvdb: bool, inUse: bool, service: string, value: string}>, elsewhere: list<EpisodeOrderUser>}
      */
     public function seasonTable(): array
     {
@@ -323,10 +320,7 @@ final readonly class EpisodeOrderReviewRow
         // An app whose order has no row keeps no slot, because no row could show its icon.
         $slots = array_values(array_filter($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->line !== null));
         $usedBy = static fn(?int $index): array => array_map(static fn(EpisodeOrderUser $user): ?EpisodeOrderUser => $index !== null && $user->line === $index ? $user : null, $slots);
-        // The bold row follows Tabularr's icon, so a Set in Tabularr moves it the moment it is
-        // saved, and a fetch that failed leaves no row bold.
-        $tabularr = array_find($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->logo === EpisodeOrderUser::TABULARR);
-        $rows = [['label' => 'On Disk', 'provider' => '', 'own' => 'On Disk', 'keys' => ['disk'], 'best' => false, 'cells' => self::cells($this->onDisk, $seasons), 'wish' => '', 'fit' => '', 'fits' => false, 'inPlex' => '', 'plexNow' => '', 'usedBy' => $usedBy(null), 'tvdb' => false, 'inUse' => false, 'used' => false, 'service' => '', 'value' => '']];
+        $rows = [['label' => 'On Disk', 'provider' => '', 'own' => 'On Disk', 'keys' => ['disk'], 'best' => false, 'cells' => self::cells($this->onDisk, $seasons), 'wish' => '', 'fit' => '', 'fits' => false, 'inPlex' => '', 'plexNow' => '', 'usedBy' => $usedBy(null), 'tvdb' => false, 'inUse' => false, 'service' => '', 'value' => '']];
         foreach ($this->lines as $index => $line) {
             $keys = [];
             if ($line === $this->tvdbLine()) {
@@ -356,7 +350,6 @@ final readonly class EpisodeOrderReviewRow
                 'usedBy'  => $usedBy($index),
                 'tvdb'    => $tvdb,
                 'inUse'   => $line->inUse,
-                'used'    => $tabularr === null ? $line->inUse && !$tvdb : $tabularr->line === $index && $tabularr->state !== EpisodeOrderUser::FAILED,
                 'service' => $line->service,
                 'value'   => $line->value,
             ];
@@ -460,13 +453,73 @@ final readonly class EpisodeOrderReviewRow
     }
 
     /**
-     * The ways out of the series, in the order to try them.
-     *
-     * @return list<EpisodeOrderWay>
+     * The line of the order a card was opened on, named as `service|value` the way a click on the
+     * order's name sends it, or null for a card opened on none or an order the series no longer has.
      */
-    public function ways(): array
+    public function lineOf(string $cardOrder): ?int
     {
-        return EpisodeOrderWays::of($this);
+        if ($cardOrder === '') {
+            return null;
+        }
+        [$service, $value] = [...explode('|', $cardOrder, 2), ''];
+
+        return array_find_key($this->lines, static fn(EpisodeOrderLine $line): bool => $line->service === $service && $line->value === $value);
+    }
+
+    /** The `service|value` a click on the name of the order on line `$index` sends. */
+    public function cardOrderOf(int $index): string
+    {
+        $line = $this->lines[$index] ?? null;
+
+        return $line === null ? '' : $line->service . '|' . $line->value;
+    }
+
+    /**
+     * The panels of the order on line `$card`, one for each place it has to reach.
+     *
+     * @return list<EpisodeOrderReach>
+     */
+    public function reaches(int $card, DateFormatter $dates, ?string $today = null): array
+    {
+        return EpisodeOrderReaches::of($this, $card, $dates, $today);
+    }
+
+    /**
+     * What a closed card says where the panels of an order would stand: the order that has every
+     * file at the same episode number, the closest TMDB order first, and whether the series then
+     * shows right in Tabularr and on every media server, or that no order does and how close the
+     * closest comes. '' while no order is counted.
+     */
+    public function finding(): OrderNamedText
+    {
+        $best = $this->best();
+        if ($best?->score === null || $best->total() === 0) {
+            return OrderNamedText::of('');
+        }
+        $fitting = $best->fitsEvery() ? $best : array_find($this->lines, static fn(EpisodeOrderLine $line): bool => $line->fitsEvery());
+        if ($fitting === null) {
+            return OrderNamedText::of('No order has every file at the same episode number, and the closest, ', OrderNamedText::name($best->name()), ', has ' . CountFormatter::format($best->score->fitting()) . ' of the ' . CountFormatter::format($best->total()) . '.');
+        }
+        $total = $fitting->total();
+        $all = $total === 1 ? ' has the file at the same episode number' : ' has all ' . CountFormatter::format($total) . ' files at the same episode number';
+
+        return OrderNamedText::of(OrderNamedText::name($fitting->name()), $all . match (true) {
+            !$this->showsRight() => '.',
+            $this->servers === [] => ', and the series shows right in Tabularr.',
+            default => ', and the series shows right in Tabularr and on every media server.',
+        });
+    }
+
+    /**
+     * Whether Tabularr numbers the series by an order that has every file at its own number and no
+     * media server shows a file as the wrong episode.
+     */
+    private function showsRight(): bool
+    {
+        $tabularr = array_find($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->logo === EpisodeOrderUser::TABULARR);
+        $line = $tabularr === null || $tabularr->state !== '' || $tabularr->line === null ? null : $this->lines[$tabularr->line] ?? null;
+
+        return $line !== null && $line->fitsEvery() && array_all($this->servers, static fn(EpisodeServerShows $server): bool => $server->wrong() === 0);
     }
 
     /**

@@ -17,15 +17,18 @@
  * card, which names no title, so that line stays. The live update can reach that tab before the
  * answer does, so the card a decision is sent from stays until its answer replaces it.
  *
- * A run of Set Episode Order in Plex names the series it set with `redraw`, because a series it set
- * may still belong to the view it is on, so a view that shows one of them is drawn again in place
- * and the server says which cards stay.
- *
- * A card whose episode order is still being fetched or set in Plex marks the spinner that stands in
- * an app's icon with `data-order-waiting`, and while one does, the page is drawn again in place when
- * a task ends, the body event `task-run-ended` that app/mercure raises, so the card shows the
- * order the app uses once the work has finished, or the failure's mark, and nothing polls.
+ * An Episode Matching card never leaves the page because of what was done on it: a run of Set
+ * Episode Order in Plex names the series it set with `redraw`, and a card whose episode order is
+ * still being fetched or set in Plex marks its spinner with `data-order-waiting`, and each such
+ * card is drawn again in its own place when the run ends or a task ends, the body event
+ * `task-run-ended` that app/mercure raises, open on the order it was open on, which its `hx-vals`
+ * holds as `card_order`. The page keeps its scroll position and every other card stays where it
+ * is, and a card moves to the view it now belongs to only when the list is loaded again. A view
+ * with no Episode Matching card, such as Wrong Episodes, is drawn again in place instead.
  */
+
+/** The body event that draws the Episode Matching cards of the titles it names again in place, which Set Episode Order in Plex raises when its run ends. */
+export const CARDS_EVENT = "episode-order-cards-redraw";
 
 /** The body event a Hide, a Hide All, or an Unhide that took rows off the page raises. */
 export const REFILL_EVENT = "review-matches-refill";
@@ -84,6 +87,74 @@ export function refillPage(htmx) {
 }
 
 /**
+ * The order an Episode Matching card is open on, which its `hx-vals` holds as `card_order`, or ''.
+ *
+ * @param {HTMLElement} card
+ * @returns {string}
+ */
+function cardOrderOf(card) {
+    try {
+        const vals = JSON.parse(card.getAttribute("hx-vals") || "{}");
+        return typeof vals.card_order === "string" ? vals.card_order : "";
+    } catch {
+        return "";
+    }
+}
+
+/**
+ * Draws an Episode Matching card again in its own place, open on the order it was open on,
+ * holding the box that scrolls the page where it was.
+ *
+ * @param {HtmxAjax} htmx
+ * @param {HTMLElement} card
+ * @returns {Promise<void>}
+ */
+export function redrawCard(htmx, card) {
+    const id = Number(card.dataset.matchTitle);
+    const scroller = scrollerOf(card);
+    const top = scroller.scrollTop;
+    const url = `/partials/title/${id}/episode-order-card?card_order=${encodeURIComponent(cardOrderOf(card))}`;
+    return Promise.resolve(htmx.ajax("GET", url, {target: card, swap: "outerHTML show:none", source: card})).then(() => {
+        if (scroller.scrollTop !== top) {
+            scroller.scrollTop = top;
+        }
+    });
+}
+
+/**
+ * The Episode Matching cards on the page, of the titles given or of every title.
+ *
+ * @param {Array<number|string>|null} titleIds
+ * @returns {HTMLElement[]}
+ */
+function episodeCards(titleIds = null) {
+    const box = document.getElementById("review-matches");
+    if (!(box instanceof HTMLElement)) {
+        return [];
+    }
+    const wanted = titleIds === null ? null : new Set(titleIds.map((id) => String(Number(id))));
+    return [...box.querySelectorAll("[data-episode-card][data-match-title]")].filter((card) => card instanceof HTMLElement && (wanted === null || wanted.has(card.dataset.matchTitle ?? "")));
+}
+
+/**
+ * Draws the Episode Matching cards of these titles again in place, or the whole page in place on
+ * a view that shows no such card.
+ *
+ * @param {HtmxAjax} htmx
+ * @param {Array<number|string>} titleIds
+ */
+export function redrawTitles(htmx, titleIds) {
+    const cards = episodeCards(titleIds);
+    if (cards.length > 0) {
+        for (const card of cards) {
+            void redrawCard(htmx, card);
+        }
+    } else if (episodeCards().length === 0) {
+        void refillPage(htmx);
+    }
+}
+
+/**
  * The data attribute a card carries while a decision sent from it waits for its answer, as
  * `data-deciding`.
  */
@@ -117,7 +188,7 @@ export function dropDecidedCards(event) {
     if (detail.redraw === true) {
         const htmx = /** @type {{htmx?: HtmxAjax}} */ (/** @type {unknown} */ (window)).htmx;
         if (htmx && titleIds.some((id) => box.querySelector(`[data-match-title="${Number(id)}"]`) !== null)) {
-            void refillPage(htmx);
+            redrawTitles(htmx, titleIds);
         }
         return;
     }
@@ -145,11 +216,27 @@ document.addEventListener("htmx:afterRequest", (event) => {
     }
 });
 
-// A card that waits for an order to be fetched or set is drawn again once a task ends.
+// A card that waits for an order to be fetched or set is drawn again in its place once a task
+// ends, and a row of Set by You that waits draws its page again.
 document.addEventListener("task-run-ended", () => {
     const htmx = /** @type {{htmx?: HtmxAjax}} */ (/** @type {unknown} */ (window)).htmx;
-    if (htmx && document.querySelector("#review-matches [data-order-waiting]") !== null) {
+    if (!htmx) {
+        return;
+    }
+    const waiting = episodeCards().filter((card) => card.querySelector("[data-order-waiting]") !== null);
+    for (const card of waiting) {
+        void redrawCard(htmx, card);
+    }
+    if (waiting.length === 0 && document.querySelector("#review-matches [data-order-waiting]") !== null) {
         void refillPage(htmx);
+    }
+});
+
+document.addEventListener(CARDS_EVENT, (event) => {
+    const htmx = /** @type {{htmx?: HtmxAjax}} */ (/** @type {unknown} */ (window)).htmx;
+    const titleIds = event instanceof CustomEvent && Array.isArray(event.detail?.titleIds) ? event.detail.titleIds : [];
+    if (htmx) {
+        redrawTitles(htmx, titleIds);
     }
 });
 

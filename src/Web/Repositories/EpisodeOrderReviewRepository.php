@@ -322,8 +322,8 @@ class EpisodeOrderReviewRepository
      * The orders the apps that hold these series number or show them in, which the Used By column
      * of a season table marks: the episode order and its name that the winning media manager row
      * stores, and for each media server in use that holds a series, the order its show sets, its
-     * name and kind, the order of its library, the orders the server lists for the show, and the
-     * newest Set Episode Order run that sets it there. A server that holds a series in two libraries
+     * name and kind, the order of its library, the orders the server lists for the show, whether its
+     * library reads NFO files, and the newest Set Episode Order run that sets it there. A server that holds a series in two libraries
      * answers once, for its first row. `tabularr` holds when a person last set the series' TMDB order
      * and when its TMDB rows last changed, which tells a fetch that failed from one that waits. A
      * series no app holds is left out.
@@ -331,7 +331,7 @@ class EpisodeOrderReviewRepository
      * @param non-empty-list<int> $titleIds
      * @param string $tmdb The provider type of TMDB.
      * @param string $setOrderTask The task key of Set Episode Order in Plex.
-     * @return Result<array<int, array{manager?: array{service: string, order: string, name: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, run?: array{status: string, wish: string, error: string}}>, tabularr?: array{chosenAt: string, changedAt: string}}>>
+     * @return Result<array<int, array{manager?: array{service: string, order: string, name: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo: bool, run?: array{status: string, wish: string, error: string}}>, tabularr?: array{chosenAt: string, changedAt: string}}>>
      */
     public function appOrders(array $titleIds, string $tmdb, string $setOrderTask): Result
     {
@@ -353,7 +353,8 @@ class EpisodeOrderReviewRepository
         /* sql-identifier: the in-use predicate is literal SQL over a literal alias */
         $servers = $this->runner->fetchAll(
             'SELECT s.media_title_id, s.connection_id, c.name, s.service, s.episode_order, s.remote_episode_order, s.remote_episode_order_name, s.remote_episode_orders_json,
-                    (SELECT l.episode_order FROM mediaserver_libraries l WHERE l.connection_id = s.connection_id AND l.remote_library_id = s.remote_library_id) AS library_order
+                    (SELECT l.episode_order FROM mediaserver_libraries l WHERE l.connection_id = s.connection_id AND l.remote_library_id = s.remote_library_id) AS library_order,
+                    (SELECT l.reads_nfo FROM mediaserver_libraries l WHERE l.connection_id = s.connection_id AND l.remote_library_id = s.remote_library_id) AS reads_nfo
                FROM mediaserver_titles s
                JOIN connections c ON c.id = s.connection_id
               WHERE ' . $of->sql . ' AND s.matched_another_work = 0' . MediaServerWinningRow::inUsePredicate('s') . '
@@ -414,6 +415,7 @@ class EpisodeOrderReviewRepository
                 'kind'         => RowCast::string($row['episode_order'] ?? null),
                 'library'      => RowCast::string($row['library_order'] ?? null),
                 'list'         => RowCast::string($row['remote_episode_orders_json'] ?? null),
+                'readsNfo'     => RowCast::int($row['reads_nfo'] ?? null) === 1,
             ] + (isset($runs->getValue()[$titleId][$connectionId]) ? ['run' => $runs->getValue()[$titleId][$connectionId]] : []);
         }
 

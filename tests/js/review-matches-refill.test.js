@@ -7,7 +7,7 @@
 
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 
-const {REFILL_EVENT, refillPage, scrollerOf} = await import("app/review-matches-refill");
+const {CARDS_EVENT, REFILL_EVENT, refillPage, scrollerOf} = await import("app/review-matches-refill");
 const {RUN_ENDED_EVENT} = await import("app/mercure");
 
 /**
@@ -157,6 +157,49 @@ describe("review-matches-refill", () => {
         document.getElementById("review-matches").insertAdjacentHTML("beforeend", `<article data-match-title="7"><span data-order-waiting></span></article>`);
         document.body.dispatchEvent(new CustomEvent(RUN_ENDED_EVENT, {bubbles: true}));
         expect(htmx.calls.map((call) => call.url)).toEqual(["/partials/metadata-matches/refresh?view=orders&group=needs"]);
+    });
+
+    /**
+     * OWNER-ORDER-CARD-STAYS-AFTER-ACTION: an Episode Matching card is drawn again in its own place,
+     * open on the order it was open on, when a run that set its series ends, when Set Episode Order
+     * in Plex's dialog says its run ended, and when a task ends while it waits, and the page is not
+     * drawn again, so every other card stays where it is.
+     */
+    it("draws an Episode Matching card again in its own place, open on its order, and never the page", () => {
+        page("/partials/metadata-matches/refresh?view=orders&group=switch", "/metadata-matches/episodes?view=orders&group=switch");
+        document.getElementById("review-matches").innerHTML = `
+            <article data-match-target data-match-title="7" data-episode-card hx-vals='{"card_order":"themoviedb|aired:"}'><span data-order-waiting></span></article>
+            <article data-match-target data-match-title="8" data-episode-card hx-vals='{"card_order":""}'>Eight</article>`;
+        /** @type {Array<{url: string, target: HTMLElement, swap: string}>} */
+        const calls = [];
+        /** @type {{htmx?: unknown}} */ (/** @type {unknown} */ (window)).htmx = {
+            ajax(verb, url, options) {
+                calls.push({url, target: options.target, swap: options.swap});
+                return Promise.resolve();
+            },
+        };
+        const seven = document.querySelector("[data-match-title='7']");
+
+        document.body.dispatchEvent(new CustomEvent(RUN_ENDED_EVENT, {bubbles: true}));
+        expect(calls.map((call) => [call.url, call.target === seven, call.swap])).toEqual([["/partials/title/7/episode-order-card?card_order=themoviedb%7Caired%3A", true, "outerHTML show:none"]], "Only the card that waits is drawn again.");
+
+        calls.length = 0;
+        document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true, detail: {titleIds: [8], redraw: true}}));
+        expect(calls.map((call) => call.url)).toEqual(["/partials/title/8/episode-order-card?card_order="]);
+
+        calls.length = 0;
+        document.body.dispatchEvent(new CustomEvent(CARDS_EVENT, {bubbles: true, detail: {titleIds: ["7", "12"]}}));
+        expect(calls.map((call) => call.url)).toEqual(["/partials/title/7/episode-order-card?card_order=themoviedb%7Caired%3A"], "A series the page does not show draws nothing.");
+        expect(document.querySelectorAll("#review-matches article")).toHaveLength(2);
+    });
+
+    it("draws a view without Episode Matching cards again in place when Set Episode Order in Plex ends", () => {
+        page("/partials/metadata-matches/refresh?view=wrong", "/metadata-matches/media-server-episodes?view=wrong");
+        const htmx = fakeHtmx(`<article>Two</article>`);
+        /** @type {{htmx?: unknown}} */ (/** @type {unknown} */ (window)).htmx = htmx;
+
+        document.body.dispatchEvent(new CustomEvent(CARDS_EVENT, {bubbles: true, detail: {titleIds: [7]}}));
+        expect(htmx.calls.map((call) => call.url)).toEqual(["/partials/metadata-matches/refresh?view=wrong"]);
     });
 
     it("leaves the card a decision is sent from to its answer, which the decision's own live update can reach first", () => {

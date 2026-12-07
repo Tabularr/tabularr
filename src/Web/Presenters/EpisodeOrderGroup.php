@@ -56,7 +56,7 @@ enum EpisodeOrderGroup: string
         return $this === self::NotOnTmdb || $this === self::NotMatched || $this === self::NotFetched;
     }
 
-    /** Whether each series of the group lists its ways out, because a person has something to do for it. */
+    /** Whether each series of the group needs a person, which the line over its card marks. */
     public function offersWays(): bool
     {
         return $this === self::Switch || $this === self::Needs;
@@ -94,8 +94,8 @@ enum EpisodeOrderGroup: string
     public function description(): string
     {
         return match ($this) {
-            self::Switch     => 'Each series listed here has a TMDB order with every file at the same episode number. Set in Plex… sets that order in Plex where Plex offers it.',
-            self::Needs      => 'Each series listed here has some files at another episode number in every TMDB order. A media server that numbers it by TMDB shows some of its files as the wrong episode. Each row lists the ways out in the order to try them.',
+            self::Switch     => 'Each series listed here has a TMDB order with every file at the same episode number. Click that order's name on a card, and Set in Plex… in its Plex panel sets the order in Plex where Plex offers it.',
+            self::Needs      => 'Each series listed here has some files at another episode number in every TMDB order. A media server that numbers it by TMDB shows some of its files as the wrong episode. Click an order's name on a card to see what the order would do in Tabularr, on each media server, in your files, and on TMDB.',
             self::NoEpisodeNumber => 'Each series listed here has a file whose name has no episode number, so Tabularr matches the file to no episode. Its card lists each such file with its path. Rename the file with its season and episode, such as S01E03, and Tabularr places it at the next scan.',
             self::Ended      => 'Each series listed here has ended, and Plex shows its files as the right episodes under TVDB\'s order. Every TMDB order numbers some of its files differently, and nothing new will air, so it can stay on TVDB\'s order. Pin to TVDB… sets that order on each series, so a change to the library\'s default order does not reach it.',
             self::NotMatched => 'Each series listed here waits for its TMDB match under Title Matching. Choose its match on Title: Missing TMDB, or add the series on TMDB if it is not there.',

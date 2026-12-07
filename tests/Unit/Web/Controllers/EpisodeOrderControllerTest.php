@@ -60,7 +60,7 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertMatchesRegularExpression('~<span class="pm-seasons__label"><bdi>TMDB Seasons &lt;i&gt;</bdi></span>\s*<small[^>]*>Closest</small>~', $body, 'Anyone on TMDB names a group, so its name is escaped and isolated.');
         // OWNER-ORDER-USED-BY-ICONS: each app's icon stands on the order it uses, in one slot per app, with its reason as its tooltip.
         self::assertStringContainsString('<th scope="col" class="pm-seasons__users">Used By</th>', $body);
-        self::assertMatchesRegularExpression('~<tr class="is-used" data-season-row="tmdb"[^>]*>.*?<td class="pm-seasons__users"><span class="pm-users"><span class="pm-users__slot" data-tooltip="Tabularr numbers this series by TMDB Aired \(matches Sonarr\)."><span class="pm-users__logo pm-users__logo--tabularr" role="img" aria-label="Tabularr numbers this series by TMDB Aired \(matches Sonarr\)."><span class="logo" aria-hidden="true"></span></span></span><span class="pm-users__slot"></span><span class="pm-users__slot"></span></span></td>~s', $body);
+        self::assertMatchesRegularExpression('~<tr data-season-row="tmdb"[^>]*>.*?<td class="pm-seasons__users"><span class="pm-users"><span class="pm-users__slot" data-tooltip="Tabularr numbers this series by TMDB Aired \(matches Sonarr\)."><span class="pm-users__logo pm-users__logo--tabularr" role="img" aria-label="Tabularr numbers this series by TMDB Aired \(matches Sonarr\)."><span class="logo" aria-hidden="true"></span></span></span><span class="pm-users__slot"></span><span class="pm-users__slot"></span></span></td>~s', $body);
         self::assertMatchesRegularExpression('~data-season-row="tvdb".*?<span class="pm-users__slot"></span><span class="pm-users__slot" data-tooltip="Sonarr numbers[^"]*"><span class="pm-users__logo" role="img" aria-label="Sonarr numbers[^"]*"><span class="logo" data-logo="sonarr"~s', $body);
         self::assertStringContainsString('<li class="pm-users-elsewhere__item"><span class="pm-users__logo" role="img" aria-label="Jellyfin shows this series in its Story Arc order, the display order the series sets, which this table has no row for."><span class="logo" data-logo="jellyfin" aria-hidden="true"></span></span><span>Jellyfin shows this series in its Story Arc order, the display order the series sets, which this table has no row for.</span></li>', $body);
         self::assertStringNotContainsString('Used in Tabularr', $body);
@@ -71,7 +71,7 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringNotContainsString('At the Same Episode Number', $body);
         self::assertStringNotContainsString('(Current)', $body, 'The Plex icon says which order Plex shows, so In Plex says only Offered.');
         self::assertStringContainsString('Plex shows the wrong episode for 2 files.', $body);
-        foreach (['<button', 'hx-post', 'hx-get', 'data-action=', 'role="menu"', 'combobox', 'Compare', 'In Use', 'Set in Tabularr', 'Set in Plex', 'Fetch Other TMDB Orders', 'Automatic'] as $control) {
+        foreach (['<button', 'hx-post', 'hx-get', 'data-action=', 'role="menu"', 'combobox', 'Compare', 'In Use', 'Set in Tabularr', 'Set in Plex', 'Fetch Other TMDB Orders', 'Automatic', 'is-card-order', 'is-used'] as $control) {
             self::assertStringNotContainsString($control, $body, 'The tab changes nothing: ' . $control);
         }
     }
@@ -130,7 +130,7 @@ final class EpisodeOrderControllerTest extends TestCase
 
         $tab = $controller->tab($this->get())->getBody();
         self::assertStringContainsString('<div class="eo-block" id="episode-orders-1" hx-get="/partials/title/1/episode-orders" hx-trigger="task-run-ended from:body" hx-swap="outerHTML">', $tab);
-        self::assertMatchesRegularExpression('~<tr class="is-used"[^>]*>.*?<span class="pm-users__slot" data-tooltip="Tabularr fetches the episodes of this series in TMDB Seasons \(your choice\)[^"]*"><span class="pm-users__logo pm-users__logo--waiting" role="img" aria-label="[^"]*" data-order-waiting><i class="[^"]*fa-spin spinner"~s', $tab, 'The spinner stands in Tabularr\'s place on the chosen order\'s row, which is the bold one.');
+        self::assertMatchesRegularExpression('~<tr data-season-row="best"[^>]*>.*?<span class="pm-users__slot" data-tooltip="Tabularr fetches the episodes of this series in TMDB Seasons \(your choice\)[^"]*"><span class="pm-users__logo pm-users__logo--waiting" role="img" aria-label="[^"]*" data-order-waiting><i class="[^"]*fa-spin spinner"~s', $tab, 'The spinner stands in Tabularr\'s place on the chosen order\'s row.');
 
         self::assertStringContainsString('<div class="eo-block" id="episode-orders-1">', $controller->tab($this->get())->getBody(), 'A tab that waits for nothing draws itself again for nothing.');
     }
@@ -159,8 +159,10 @@ final class EpisodeOrderControllerTest extends TestCase
         $card = $this->render('partials/review-matches-order-card.php', ['row' => $warned]);
         self::assertMatchesRegularExpression('~<div class="pm-next-episode">.*?as S02E13 &lt;b&gt;\..*?<button[^>]*hx-post="/ui/title/1/next-episode/hide"[^>]*hx-target="closest \[data-match-target\]"[^>]*>.*?Hide for This Series</button>~s', $card);
 
-        $hidden = $controller->hideNextEpisode($this->post([]))->getBody();
-        self::assertStringContainsString('<article class="card card--sm pm-row pm-row--episodes" data-match-target data-match-title="1">', $hidden, 'The card draws itself again.');
+        // OWNER-ORDER-CARD-STAYS-AFTER-ACTION: the card is drawn again in its place, open on the order it was open on.
+        $hidden = $controller->hideNextEpisode($this->post(['card_order' => 'themoviedb|aired:']))->getBody();
+        self::assertStringContainsString('<article class="card card--sm pm-row pm-row--episodes" data-match-target data-match-title="1" data-episode-card hx-vals="{&quot;card_order&quot;:&quot;themoviedb|aired:&quot;}">', $hidden, 'The card draws itself again, open on its order.');
+        self::assertStringContainsString('data-card-panels', $hidden);
         self::assertStringNotContainsString('pm-next-episode', $hidden);
         self::assertStringContainsString('data-done-notice="The warning of the next episode is hidden for this series."', $hidden);
     }
@@ -351,7 +353,7 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertMatchesRegularExpression('~<div class="pm-row-actions">.*?<button[^>]*hx-post="/ui/title/1/episode-orders/fetch"[^>]*>.*?Fetch Other TMDB Orders</button>~s', $this->render('partials/review-matches-order-card.php', ['row' => self::card(canFetchOrders: true)]));
         self::assertStringNotContainsString('/episode-orders/fetch', $this->render('partials/review-matches-order-card.php', ['row' => self::card()]));
         $fetched = $controller->fetchOrders($this->post([]))->getBody();
-        self::assertStringContainsString('<article class="card card--sm pm-row pm-row--episodes" data-match-target data-match-title="1">', $fetched);
+        self::assertStringContainsString('<article class="card card--sm pm-row pm-row--episodes" data-match-target data-match-title="1" data-episode-card hx-vals="{&quot;card_order&quot;:&quot;&quot;}">', $fetched, 'A closed card stays closed.');
         self::assertStringContainsString('data-done-notice="TMDB did not answer." data-done-tone="error"', $fetched);
     }
 
@@ -527,11 +529,12 @@ final class EpisodeOrderControllerTest extends TestCase
     }
 
     /**
-     * Use on a card of Metadata Matches draws the card again rather than a line in its place, so
-     * Set in Plex stays one click away, and over it says what Use did with an Undo that names the
-     * order chosen before and the first source Use moved.
+     * OWNER-ORDER-CARD-STAYS-AFTER-ACTION: Set in Tabularr on a card open on an order draws the card
+     * again in its place, open on the same order, with the Undo in the Tabularr panel where the
+     * pressed button stood, the toast beside it, and the Undo naming the order chosen before and the
+     * first source Set in Tabularr moved.
      */
-    public function testUseOnACardDrawsTheCardAgainWithAnUndoOfTheOrderAndTheFirstSource(): void
+    public function testSetInTabularrDrawsTheCardAgainOpenOnItsOrderWithTheUndoInTheTabularrPanel(): void
     {
         $orders = self::createStub(EpisodeOrderReview::class);
         $orders->method('rowFor')->willReturn(Result::successWithNullableObject(self::card(), EpisodeOrderReviewRow::class, ''));
@@ -539,43 +542,43 @@ final class EpisodeOrderControllerTest extends TestCase
         $choices->expects(self::once())->method('chosenValue')->with(1, 'themoviedb')->willReturn(Result::successWithString('aired:'));
         $choices->expects(self::once())->method('choose')->with(1, 'themoviedb', 'alternate:g1')
             ->willReturn(Result::successWithObject(new EpisodeOrderPanel(1, 'themoviedb', 'TMDB', [], 'auto', [], 'Saved. TMDB fetches this series\' episodes again in the background.', undo: 'thetvdb')));
-        $body = $this->controller($orders, choices: $choices)->useOrder($this->post(['from' => 'review', 'at' => 'way', 'service' => 'themoviedb', 'order' => 'alternate:g1']))->getBody();
+        $body = $this->controller($orders, choices: $choices)->useOrder($this->post(['from' => 'review', 'at' => 'way', 'service' => 'themoviedb', 'order' => 'alternate:g1', 'card_order' => 'themoviedb|alternate:g1']))->getBody();
 
-        self::assertStringContainsString('<article class="card card--sm pm-row pm-row--episodes" data-match-target data-match-title="', $body, 'The card stays.');
+        self::assertStringContainsString('data-match-title="1" data-episode-card hx-vals="{&quot;card_order&quot;:&quot;themoviedb|alternate:g1&quot;}"', $body, 'The card stays open on its order.');
+        self::assertMatchesRegularExpression('~<tr class="is-card-order" data-season-row="best"~', $body);
         self::assertStringContainsString('hx-post="/ui/title/1/episode-orders/undo-use" hx-vals="{&quot;service&quot;:&quot;themoviedb&quot;,&quot;order&quot;:&quot;aired:&quot;,&quot;first_source&quot;:&quot;thetvdb&quot;,&quot;at&quot;:&quot;way&quot;,&quot;used_service&quot;:&quot;themoviedb&quot;,&quot;used&quot;:&quot;alternate:g1&quot;}"', $body);
-        self::assertMatchesRegularExpression('~<div class="pm-way__act">\s*<button type="button" class="btn btn--sm btn--holds-press" data-row-action="undo-use"~', $body, 'The Undo stands where the Use button that was pressed stood, first among the way\'s buttons.');
-        self::assertMatchesRegularExpression('~data-row-action="undo-use"[^>]*data-done-notice="Saved\. TMDB fetches this series&#039; episodes again in the background\." data-done-tone="success" data-on-mount="review-matches\.done-toast"~', $body, 'What Use did is a toast beside the Undo.');
-        self::assertStringNotContainsString('class="pm-done"', $body, 'No line under the header says what Use did.');
-        self::assertStringContainsString('data-set-order-wish="best">Set in Plex…</button>', $body, 'Set in Plex is still there.');
+        self::assertMatchesRegularExpression('~data-reach="tabularr">.*?<div class="pm-reach__state">.*?<button type="button" class="btn btn--sm btn--holds-press" data-row-action="undo-use"[^>]*data-done-notice="Saved\. TMDB fetches this series&#039; episodes again in the background\." data-done-tone="success" data-on-mount="review-matches\.done-toast"~s', $body, 'The Undo and its toast stand in the Tabularr panel.');
+        self::assertStringNotContainsString('class="pm-done"', $body, 'No line under the header says what Set in Tabularr did.');
+        self::assertSame(1, substr_count($body, 'data-row-action="undo-use"'));
         self::assertStringNotContainsString('Undo First Source', $body);
     }
 
     /**
-     * Set in Tabularr pressed in the ways out of a series that then shows right, so the card drawn
-     * again lists no way out, keeps the row of the way that was pressed, saying it is done, with the
-     * Undo in its button's place, and no line under the header.
+     * A card whose order now shows right everywhere still stays open on it after Set in Tabularr,
+     * with the Undo in the Tabularr panel, which says Tabularr fetches the episodes in the order.
      */
-    public function testSetInTabularrOnACardThatNowShowsRightKeepsThePressedWaysRowWithItsUndo(): void
+    public function testSetInTabularrOnACardThatNowShowsRightKeepsItOpenWithItsUndo(): void
     {
         $right = new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [
             new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), true, EpisodeOrderLine::OFFERED, true),
-        ], 'Plex: the library\'s default order', '', '', false, true, tmdbService: 'themoviedb', tmdbId: '7');
+        ], 'Plex: the library\'s default order', '', '', false, true, tmdbService: 'themoviedb', tmdbId: '7', usedBy: [
+            new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr fetches the episodes of this series in TMDB Seasons (your choice).', 0, EpisodeOrderUser::WAITING),
+        ]);
         $orders = self::createStub(EpisodeOrderReview::class);
         $orders->method('rowFor')->willReturn(Result::successWithNullableObject($right, EpisodeOrderReviewRow::class, ''));
         $choices = self::createStub(EpisodeOrderChoices::class);
         $choices->method('chosenValue')->willReturn(Result::successWithString('aired:'));
         $choices->method('choose')->willReturn(Result::successWithObject(new EpisodeOrderPanel(1, 'themoviedb', 'TMDB', [], 'auto', [], 'Saved.')));
 
-        $body = $this->controller($orders, choices: $choices)->useOrder($this->post(['from' => 'review', 'at' => 'way', 'service' => 'themoviedb', 'order' => 'alternate:g1']))->getBody();
+        $body = $this->controller($orders, choices: $choices)->useOrder($this->post(['from' => 'review', 'at' => 'way', 'service' => 'themoviedb', 'order' => 'alternate:g1', 'card_order' => 'themoviedb|alternate:g1']))->getBody();
 
-        self::assertStringNotContainsString('class="pm-done"', $body, 'The Undo does not move to the top of the card.');
-        self::assertStringContainsString('<bdi>Set Episode Order in Tabularr</bdi>: <span class="pm-way__order"><bdi>TMDB Seasons</bdi></span>', $body);
-        self::assertStringContainsString('Done. Tabularr numbers TMDB\'s episodes by TMDB Seasons now.', html_entity_decode($body, ENT_QUOTES));
-        self::assertMatchesRegularExpression('~<div class="pm-way__act">\s*<button type="button" class="btn btn--sm btn--holds-press" data-row-action="undo-use"[^>]*data-done-notice="Saved\."~', $body, 'The Undo stands in the place of the button that was pressed.');
+        self::assertStringNotContainsString('class="pm-done"', $body);
+        self::assertMatchesRegularExpression('~data-reach="tabularr">.*?<span class="pm-reach__working" data-order-waiting>.*?data-row-action="undo-use"[^>]*data-done-notice="Saved\."~s', $body, 'The panel works while the fetch runs, and the Undo stands beside it.');
+        self::assertStringContainsString('Tabularr fetches the episodes of this series in this order.', html_entity_decode($body, ENT_QUOTES));
         self::assertSame(1, substr_count($body, 'data-row-action="undo-use"'));
     }
 
-    /** Undo chooses the order chosen before and puts the first source back, and the card draws itself again with no Undo of its own. */
+    /** Undo chooses the order chosen before and puts the first source back, and the card draws itself again, open on its order, with Set in Tabularr back in the Tabularr panel. */
     public function testUndoOnACardChoosesTheOrderBeforeAndDrawsTheCardAgain(): void
     {
         $orders = self::createStub(EpisodeOrderReview::class);
@@ -583,79 +586,79 @@ final class EpisodeOrderControllerTest extends TestCase
         $choices = $this->createMock(EpisodeOrderChoices::class);
         $choices->expects(self::once())->method('undoUse')->with(1, 'themoviedb', 'aired:', 'thetvdb')
             ->willReturn(Result::successWithString('Undone. Tabularr numbers this series as it did before, and TMDB fetches its episodes again in the background.'));
-        $body = $this->controller($orders, choices: $choices)->undoUse($this->post(['service' => 'themoviedb', 'order' => 'aired:', 'first_source' => 'thetvdb', 'at' => 'way', 'used_service' => 'themoviedb', 'used' => 'alternate:g1']))->getBody();
+        $body = $this->controller($orders, choices: $choices)->undoUse($this->post(['service' => 'themoviedb', 'order' => 'aired:', 'first_source' => 'thetvdb', 'at' => 'way', 'used_service' => 'themoviedb', 'used' => 'alternate:g1', 'card_order' => 'themoviedb|alternate:g1']))->getBody();
 
-        self::assertStringContainsString('data-match-target', $body);
+        self::assertStringContainsString('data-card-panels', $body, 'The card stays open.');
         self::assertStringNotContainsString('episode-orders/undo-use', $body, 'An Undo is not undone again.');
-        self::assertMatchesRegularExpression('~data-row-action="use-order"[^>]*data-done-notice="Undone\. Tabularr numbers this series as it did before~', $body, 'What the Undo did is a toast beside the Use button, which is back in its place.');
+        self::assertMatchesRegularExpression('~data-reach="tabularr">.*?data-row-action="use-order"[^>]*data-done-notice="Undone\. Tabularr numbers this series as it did before~s', $body, 'What the Undo did is a toast beside Set in Tabularr, which is back in its place.');
     }
 
     /**
-     * A Use that moved the first source from the default posts an empty first source with its
-     * Undo, and the Undo puts the default back, because an empty value is the default and not a
-     * value left out. Read as left out, the series kept the provider first after the Undo, so its
-     * names, seasons, and episodes stayed the provider's.
+     * A use-order posted to the card without its order draws a closed card, which has no Tabularr
+     * panel, so the Undo and its toast stand over the card.
      */
-    public function testUndoPutsBackTheDefaultFirstSourceThatAnEmptyValueNames(): void
-    {
-        $orders = self::createStub(EpisodeOrderReview::class);
-        $orders->method('rowFor')->willReturn(Result::successWithNullableObject(self::card(), EpisodeOrderReviewRow::class, ''));
-        $choices = $this->createMock(EpisodeOrderChoices::class);
-        $choices->expects(self::once())->method('undoUse')->with(1, 'themoviedb', 'auto', self::identicalTo(''))
-            ->willReturn(Result::successWithString('Undone. Tabularr numbers this series as it did before, and TMDB fetches its episodes again in the background.'));
-
-        $this->controller($orders, choices: $choices)->undoUse($this->post(['service' => 'themoviedb', 'order' => 'auto', 'first_source' => '', 'at' => 'way', 'used_service' => 'themoviedb', 'used' => 'alternate:g1']));
-    }
-
-    /** An Undo of a Use that moved no first source leaves the first source alone. */
-    public function testUndoOfAUseThatMovedNoFirstSourceLeavesItAlone(): void
-    {
-        $orders = self::createStub(EpisodeOrderReview::class);
-        $orders->method('rowFor')->willReturn(Result::successWithNullableObject(self::card(), EpisodeOrderReviewRow::class, ''));
-        $choices = $this->createMock(EpisodeOrderChoices::class);
-        $choices->expects(self::once())->method('undoUse')->with(1, 'themoviedb', 'auto', self::isNull())
-            ->willReturn(Result::successWithString('Undone.'));
-
-        $this->controller($orders, choices: $choices)->undoUse($this->post(['service' => 'themoviedb', 'order' => 'auto', 'at' => 'way', 'used_service' => 'themoviedb', 'used' => 'alternate:g1']));
-    }
-
-    /**
-     * Use pressed in an order's menu puts Undo Use in Tabularr in that menu in place of its Use,
-     * and the toast stands beside the order's name, so the way's own Use button stays as it was.
-     */
-    public function testUseFromAnOrdersMenuPutsItsUndoInThatMenu(): void
+    public function testSetInTabularrOnAClosedCardPutsItsUndoOverTheCard(): void
     {
         $orders = self::createStub(EpisodeOrderReview::class);
         $orders->method('rowFor')->willReturn(Result::successWithNullableObject(self::card(), EpisodeOrderReviewRow::class, ''));
         $choices = self::createStub(EpisodeOrderChoices::class);
         $choices->method('chosenValue')->willReturn(Result::successWithString('aired:'));
         $choices->method('choose')->willReturn(Result::successWithObject(new EpisodeOrderPanel(1, 'themoviedb', 'TMDB', [], 'auto', [], 'Saved.')));
-        $body = $this->controller($orders, choices: $choices)->useOrder($this->post(['from' => 'review', 'at' => 'menu', 'service' => 'themoviedb', 'order' => 'alternate:g1']))->getBody();
+        $body = $this->controller($orders, choices: $choices)->useOrder($this->post(['from' => 'review', 'at' => 'way', 'service' => 'themoviedb', 'order' => 'alternate:g1']))->getBody();
 
-        self::assertMatchesRegularExpression('~<button type="button" class="menu-item" role="menuitem" data-row-action="undo-use" hx-post="/ui/title/1/episode-orders/undo-use"\s*hx-vals="[^"]*&quot;at&quot;:&quot;menu&quot;[^"]*"[^>]*>Undo Set in Tabularr</button>~', $body, 'The menu offers the Undo where its Set in Tabularr stood.');
-        self::assertMatchesRegularExpression('~data-action="review-matches\.order-menu" data-done-notice="Saved\." data-done-tone="success" data-on-mount="review-matches\.done-toast"~', $body, 'The toast stands beside the order\'s name.');
-        self::assertStringNotContainsString('<div class="pm-way__act">' . "\n" . '<button type="button" class="btn btn--sm btn--holds-press" data-row-action="undo-use"', $body);
-        self::assertSame(1, substr_count($body, 'data-row-action="undo-use"'), 'The way keeps its Use, so the Undo is offered once.');
-        self::assertStringNotContainsString('class="pm-done"', $body);
+        self::assertStringNotContainsString('data-card-panels', $body);
+        self::assertMatchesRegularExpression('~<div class="pm-done">\s*<button type="button" class="btn btn--sm btn--holds-press" data-row-action="undo-use"[^>]*data-done-notice="Saved\."~', $body);
+        self::assertSame(1, substr_count($body, 'data-row-action="undo-use"'));
     }
 
     /**
-     * A place a request names that the card does not know is read as the button of the ways out,
-     * so the Undo and its toast stand there, and the unknown name is not carried to the Undo.
+     * A place a request names that the card does not know is not the Tabularr panel, so the Undo
+     * and its toast stand over the card, and the unknown name is not carried to the Undo.
      */
-    public function testUseFromAnUnknownPlacePutsItsUndoInTheWay(): void
+    public function testUseFromAnUnknownPlacePutsItsUndoOverTheCard(): void
     {
         $orders = self::createStub(EpisodeOrderReview::class);
         $orders->method('rowFor')->willReturn(Result::successWithNullableObject(self::card(), EpisodeOrderReviewRow::class, ''));
         $choices = self::createStub(EpisodeOrderChoices::class);
         $choices->method('chosenValue')->willReturn(Result::successWithString('aired:'));
         $choices->method('choose')->willReturn(Result::successWithObject(new EpisodeOrderPanel(1, 'themoviedb', 'TMDB', [], 'auto', [], 'Saved.')));
-        $body = $this->controller($orders, choices: $choices)->useOrder($this->post(['from' => 'review', 'at' => 'elsewhere', 'service' => 'themoviedb', 'order' => 'alternate:g1']))->getBody();
+        $body = $this->controller($orders, choices: $choices)->useOrder($this->post(['from' => 'review', 'at' => 'elsewhere', 'service' => 'themoviedb', 'order' => 'alternate:g1', 'card_order' => 'themoviedb|alternate:g1']))->getBody();
 
-        self::assertMatchesRegularExpression('~<div class="pm-way__act">\s*<button type="button" class="btn btn--sm btn--holds-press" data-row-action="undo-use"[^>]*data-done-notice="Saved\."~', $body);
-        self::assertStringNotContainsString('class="pm-done"', $body);
+        self::assertMatchesRegularExpression('~<div class="pm-done">\s*<button type="button" class="btn btn--sm btn--holds-press" data-row-action="undo-use"[^>]*data-done-notice="Saved\."~', $body);
         self::assertSame(1, substr_count($body, 'data-row-action="undo-use"'));
         self::assertStringNotContainsString('&quot;at&quot;:&quot;elsewhere&quot;', $body, 'A place the card does not know is not carried to the Undo.');
+    }
+
+    /**
+     * OWNER-ORDER-CARD-ONE-ORDER: a card opens closed, with its finding and the line that says to
+     * click an order's name, and no washed row. The card drawn for an order's name is open on it:
+     * its row is washed, its name's click closes the card again, and the panels stand under a
+     * heading that names it. An order the series no longer has draws a closed card.
+     */
+    public function testACardOpensClosedAndAClickOnAnOrdersNameOpensItOnThatOrder(): void
+    {
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('rowFor')->willReturn(Result::successWithNullableObject(self::card(), EpisodeOrderReviewRow::class, ''));
+        $controller = $this->controller($orders);
+        $view = static fn(string $order): string => $controller->cardView(new Request('GET', '/partials/title/1/episode-order-card', ['card_order' => $order], [], [], ['id' => '1']))->getBody();
+
+        $closed = $view('');
+        self::assertStringNotContainsString('is-card-order', $closed);
+        self::assertStringNotContainsString('data-card-panels', $closed);
+        self::assertStringContainsString('<p class="pm-finding__line"><span class="order-name">TMDB Seasons &lt;i&gt;</span> has all 2 files at the same episode number.</p>', $closed);
+        self::assertStringContainsString('<p class="pm-finding__hint">Click an order\'s name to see what it would do in Tabularr, Plex, your files, and TMDB.</p>', $closed);
+        self::assertMatchesRegularExpression('~<button type="button" class="pm-seasons__label pm-seasons__pick pm-seasons__pick--card" aria-pressed="false" hx-get="/partials/title/1/episode-order-card" hx-vals="\{&quot;card_order&quot;:&quot;themoviedb\|aired:&quot;\}"~', $closed, 'TMDB Aired\'s name opens the card on it.');
+
+        $open = $view('themoviedb|aired:');
+        self::assertMatchesRegularExpression('~<tr class="is-card-order" data-season-row="tmdb"~', $open);
+        self::assertSame(1, substr_count($open, 'is-card-order'), 'One row is washed.');
+        self::assertMatchesRegularExpression('~aria-pressed="true" hx-get="/partials/title/1/episode-order-card" hx-vals="\{&quot;card_order&quot;:&quot;&quot;\}"~', $open, 'The washed name closes the card.');
+        self::assertStringContainsString('<h3 class="pm-ways-head">What <bdi>TMDB Aired</bdi> Would Do</h3>', $open);
+        self::assertStringContainsString('compare" hx-get="/partials/title/1/episode-compare?service=themoviedb&amp;order=aired%3A"', $open, 'Compare Episodes compares the card\'s order.');
+        self::assertStringNotContainsString('pm-finding', $open);
+        self::assertStringNotContainsString('role="menu"', $open, 'No order has a menu.');
+
+        self::assertStringNotContainsString('data-card-panels', $view('themoviedb|gone:'), 'An order the series no longer has draws a closed card.');
     }
 
     /** A series that no longer has a card after Use, such as one whose last file went, says what Use did in a line. */

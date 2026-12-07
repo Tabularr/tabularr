@@ -9,8 +9,8 @@ use App\Web\Http\Request;
 use App\Web\Http\Response;
 
 /**
- * The Order tab's block about a series' `.plexmatch`, the ways out of Metadata Matches' Episodes
- * area that queue a task for one series, and the live notices of a task's options.
+ * The Order tab's block about a series' `.plexmatch`, the buttons of an Episode Matching card's
+ * panels that queue a task for one series, and the live notices of a task's options.
  */
 final class PlexmatchRoutes
 {

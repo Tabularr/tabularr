@@ -13,18 +13,16 @@
  * remembered in this browser and held in this module for the visit, so a view, a search, or a row
  * swapped in later draws with the same pair even where the browser refuses storage.
  *
- * In an Episode Matching card each order's name opens its menu, which `toggleOrderMenu()` places
- * in the window under the name, because the table scrolls sideways inside a box that would cut a
- * menu off at its edge. After Set in Tabularr or its Undo the card is drawn again with the button
- * that now stands where the pressed one did carrying what it did, which `showDone()` shows as a
- * toast beside it before it gives that button the focus.
+ * In an Episode Matching card a click on an order's name opens the card on that order, and
+ * `washCardOrder()` washes its row at once while the card is drawn again. After Set in Tabularr or
+ * its Undo the card is drawn again with the button that now stands where the pressed one did
+ * carrying what it did, which `showDone()` shows as a toast beside it before it gives that button
+ * the focus.
  */
 import {registerActions} from "app/actions";
 import {badgeHtml} from "app/badge";
 import {countNoun, formatCount} from "app/count-formatter";
 import {isolate} from "app/core";
-import {openMenu} from "app/menu-controller";
-import {pinPopoverToAnchor} from "app/popover-anchor";
 import {dismissToast, toast} from "app/toast";
 
 /** Each toast `showDone` put up that may still show, with the element it was shown beside. */
@@ -359,77 +357,23 @@ document.addEventListener("scroll", (event) => {
 }, {capture: true, passive: true});
 
 /**
- * The order menu that is open: its name button, its menu, and its handle in the menu controller.
- *
- * @type {{button: HTMLElement, menu: HTMLElement, handle: import("app/menu-controller").MenuHandle}|null}
- */
-let openOrder = null;
-
-/** Closes the open order menu, if one is open, without moving the focus. */
-export function closeOrderMenu() {
-    if (!openOrder) {
-        return;
-    }
-    const {button, menu, handle} = openOrder;
-    openOrder = null;
-    handle.release();
-    menu.hidden = true;
-    button.classList.remove("is-open");
-    button.setAttribute("aria-expanded", "false");
-}
-
-/**
- * Opens the menu of an order's name under it, or closes it when it is open. A row chosen in it
- * closes it, after the row's own click has run, so a dialog the row opens is not drawn behind an
- * open menu.
+ * Washes the row of the order whose name was clicked at once, or takes the wash away when it was
+ * on that row, while htmx draws the card again open on that order or closed, so the wash follows
+ * the click before the card comes back.
  *
  * @param {HTMLElement} button the order's name
  */
-export function toggleOrderMenu(button) {
-    const id = button.getAttribute("aria-controls");
-    const menu = id ? document.getElementById(id) : null;
-    const wasOpen = openOrder?.button === button;
-    closeOrderMenu();
-    if (wasOpen || !(menu instanceof HTMLElement)) {
+export function washCardOrder(button) {
+    const row = button.closest("tr");
+    const table = row?.closest("table");
+    if (!(row instanceof HTMLElement) || !(table instanceof HTMLElement)) {
         return;
     }
-    menu.hidden = false;
-    pinPopoverToAnchor(button, menu, {gap: 2});
-    button.classList.add("is-open");
-    button.setAttribute("aria-expanded", "true");
-    if (menu.dataset.closesOnPick !== "1") {
-        menu.dataset.closesOnPick = "1";
-        menu.addEventListener("click", (event) => {
-            const row = event.target instanceof Element ? event.target.closest(".menu-item") : null;
-            if (row && !row.matches(":disabled, [aria-disabled='true']")) {
-                closeOrderMenu();
-            }
-        });
+    const open = row.classList.contains("is-card-order");
+    for (const each of table.querySelectorAll("tr.is-card-order")) {
+        each.classList.remove("is-card-order");
     }
-    openOrder = {
-        button,
-        menu,
-        handle: openMenu({
-            element: menu,
-            anchor: button,
-            dismiss: closeOrderMenu,
-            returnFocus: button,
-        }),
-    };
-}
-
-/**
- * The block an order's toast sits under: the last of the season table and the notes under it,
- * before the ways out, so the toast covers neither those notes, the hint above the table, nor
- * the side bar, and runs from the left edge the name shares with them. A card with no ways out
- * keeps the toast under the name.
- *
- * @param {HTMLElement} name
- * @returns {HTMLElement}
- */
-function underSeasons(name) {
-    const above = name.closest("[data-match-target]")?.querySelector(".pm-ways-head")?.previousElementSibling;
-    return above instanceof HTMLElement && !above.hidden ? above : name;
+    row.classList.toggle("is-card-order", !open);
 }
 
 /**
@@ -457,8 +401,6 @@ export function showDone(element) {
     let shown;
     if (element.hidden) {
         shown = toast[tone](message, {placement: "stack"});
-    } else if (element.classList.contains("pm-seasons__pick--menu")) {
-        shown = toast[tone](message, {anchor: underSeasons(element), side: "below-start"});
     } else {
         shown = toast[tone](message, {anchor: element});
     }
@@ -483,7 +425,7 @@ function dismissOutdated() {
 
 registerActions({
     "review-matches.done-toast": (element) => showDone(element),
-    "review-matches.order-menu": (button) => toggleOrderMenu(button),
+    "review-matches.card-order": (button) => washCardOrder(button),
     "review-matches.season-picker-mount": (picker) => showPair(picker, currentPair()),
     "review-matches.season-pick": (select) => {
         const picker = select.closest("[data-season-picker]");
