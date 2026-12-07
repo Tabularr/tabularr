@@ -498,9 +498,13 @@ describe("set-episode-order", () => {
         followJob.mock.calls.at(-1)[2]("Looking for new orders of 2 of 2 series…");
         expect(status.textContent).toContain("Looking for new orders of 2 of 2 series…");
         expect(rowRequests().length).toBe(before);
+        // The series drawn again push the closing line down, so it is brought back into view once they are read.
+        const shown = [];
+        status.scrollIntoView = () => shown.push(rowRequests().length - before);
         followJob.mock.calls.at(-1)[1]({status: "completed", message: "Tabularr fetched the orders of 2 series from TMDB again. Tabularr asked Plex to refresh 2 series."});
         await settle();
         expect(rowRequests().slice(before).map(seriesOf)).toEqual(["1=best,2=best", "1=best,2=best"]);
+        expect(shown.at(-1)).toBe(2);
         expect(status.textContent).toContain("Tabularr asked Plex to refresh 2 series.");
         expect(status.textContent).toContain("Tabularr fetched the orders of 2 series from TMDB again.");
     });

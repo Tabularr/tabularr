@@ -23,7 +23,7 @@ For each series, Tabularr fetches the episode orders TMDB offers again, as *Fetc
 
 <!-- task:summary bc2eaf70 -->
 
-1. It goes through the series one after another, and the line above the dialog's list says which one it is at, such as "Looking for new orders of 3 of 20 series…".
+1. It goes through the series one after another, and the line under the dialog's list says which one it is at, such as "Looking for new orders of 3 of 20 series…".
 2. For each series it asks TMDB for the series' orders, when a TMDB connection is turned on, and keeps every order TMDB answers with the count of your files at the same episode number there.
 3. It then asks Plex to refresh the series, when the Plex connection allows it, or only forgets what the dialog read of it, when it doesn't.
 4. When it ends, the dialog's line says how many series it fetched and refreshed, with each problem once, and the dialog reads those series from Plex again.

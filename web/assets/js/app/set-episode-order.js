@@ -1147,11 +1147,13 @@ async function lookForNewOrders(button) {
         const tone = status === "completed" ? "" : status === "completed_with_errors" ? "warning" : "error";
         say(root, message || (status === "canceled" ? "Look for New Orders was canceled." : "Look for New Orders did not finish."), {tone});
         sync(root);
-        if (several) {
-            void readPage(root);
-        } else {
-            void readOne(root, chosenParts[0], String(chosenParts[0].dataset.setOrderWish));
-        }
+        const reading = several ? readPage(root) : readOne(root, chosenParts[0], String(chosenParts[0].dataset.setOrderWish));
+        // The series drawn again push the closing line down, so it comes back into view once they are read.
+        void reading.then(() => {
+            if (dialog() === root) {
+                root.querySelector("[data-set-order-status]")?.scrollIntoView?.({block: "nearest"});
+            }
+        });
     }, (line) => {
         if (dialog() === root) {
             say(root, line, {busy: true});

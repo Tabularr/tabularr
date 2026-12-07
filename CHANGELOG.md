@@ -249,7 +249,7 @@ All notable changes to this project are documented here. The format follows
 
 - **UI — Look for New Orders runs as a task, and the dialog shows each series it is at.** *Look for
   New Orders* in *Set Episode Order in Plex* starts the task of that name, which fetches each
-  series' orders from TMDB again and asks Plex to refresh it, and the line above the list says
+  series' orders from TMDB again and asks Plex to refresh it, and the line under the list says
   which series it is at, such as "Looking for new orders of 3 of 20 series…", so the rest of
   Tabularr answers while it works on many series.
 - **UI — A movie's Video cell on New Subtitles names the release group when two videos look
