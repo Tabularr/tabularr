@@ -139,7 +139,7 @@ beforeEach(async () => {
             return Promise.resolve({ok: true, data: {data: {}}});
         }
         if (url.endsWith("/new-orders")) {
-            return Promise.resolve({ok: true, data: {data: {refreshed: true, fetched: true, problems: []}}});
+            return Promise.resolve({ok: true, data: {data: {job_id: 12}}});
         }
         return Promise.resolve({ok: true, data: {data: {job_id: 7}}});
     });
@@ -467,40 +467,42 @@ describe("set-episode-order", () => {
         expect(document.querySelector("[data-set-order-read]").dataset.setOrderOrder).toBe("order:b");
     });
 
-    it("says that Plex did not take the refresh when the connection allows it", async () => {
+    it("says what the job said, as a warning, when Plex did not take the refresh", async () => {
         const root = one(9);
         answers = {9: block("order:a")};
         actions["set-episode-order.opened"](root);
         await settle();
-        requestJson.mockImplementation((url) => Promise.resolve(url.endsWith("/new-orders")
-            ? {ok: true, data: {data: {refreshed: false, allowed: true, fetched: false, problems: ["Plex did not answer."]}}}
-            : {ok: true, data: {data: {forgotten: []}}}));
         actions["set-episode-order.new-orders"](document.createElement("button"));
         await settle();
-        expect(document.querySelector("[data-set-order-status]").textContent).toContain("Plex did not take the request to refresh the series. Plex did not answer.");
-        expect(document.querySelector("[data-set-order-status]").textContent).not.toContain("is off in its connection");
+        followJob.mock.calls.at(-1)[1]({status: "completed_with_errors", message: "Plex did not take the request to refresh the series. Plex did not answer."});
+        await settle();
+        const status = document.querySelector("[data-set-order-status]");
+        expect(status.textContent).toContain("Plex did not take the request to refresh the series. Plex did not answer.");
+        expect(posted.filter(({url}) => url.endsWith("/new-orders")).map(({json}) => json)).toEqual([{connection: "plex-1", titles: ["9"]}]);
     });
 
-    it("names why no series was refreshed", async () => {
-        const {refreshNote} = await import("../../web/assets/js/app/set-episode-order.js");
-        expect(refreshNote(2, true)).toContain("Tabularr asked Plex to refresh 2 series.");
-        expect(refreshNote(0, true)).toBe("Plex did not take the request to refresh the series.");
-        expect(refreshNote(0, false)).toBe("Tabularr did not ask Plex to refresh the series, because Allow Setting Episode Orders is off in its connection.");
-    });
-
-    it("looks for new orders of the checked series on the page, one after another, then reads them again", async () => {
+    it("looks for new orders of the checked series in a job, shows its progress, then reads them again", async () => {
         const root = several([1, 2, 3], {pageSize: 2});
         answers = {1: row("order:a"), 2: row("order:b")};
         actions["set-episode-order.opened"](root);
         await settle();
         check(1);
+        check(2);
         const before = rowRequests().length;
         actions["set-episode-order.new-orders"](document.createElement("button"));
         await settle();
-        expect(posted.filter(({url}) => url.endsWith("/new-orders")).map(({url, json}) => [url, json])).toEqual([["/ui/title/1/set-episode-order/new-orders", {connection: "plex-1"}]]);
-        expect(rowRequests().slice(before).map(seriesOf)).toEqual(["1=best", "1=best"]);
-        expect(document.querySelector("[data-set-order-status]").textContent).toContain("Tabularr asked Plex to refresh 1 series.");
-        expect(document.querySelector("[data-set-order-status]").textContent).toContain("Tabularr fetched the orders of 1 series from TMDB again.");
+        expect(posted.filter(({url}) => url.endsWith("/new-orders")).map(({url, json}) => [url, json])).toEqual([["/ui/set-episode-order/new-orders", {connection: "plex-1", titles: ["1", "2"]}]]);
+        expect(followJob.mock.calls.at(-1)[0]).toBe("12");
+        const status = document.querySelector("[data-set-order-status]");
+        expect(status.textContent).toContain("Looking for new orders of 2 series…");
+        followJob.mock.calls.at(-1)[2]("Looking for new orders of 2 of 2 series…");
+        expect(status.textContent).toContain("Looking for new orders of 2 of 2 series…");
+        expect(rowRequests().length).toBe(before);
+        followJob.mock.calls.at(-1)[1]({status: "completed", message: "Tabularr fetched the orders of 2 series from TMDB again. Tabularr asked Plex to refresh 2 series."});
+        await settle();
+        expect(rowRequests().slice(before).map(seriesOf)).toEqual(["1=best,2=best", "1=best,2=best"]);
+        expect(status.textContent).toContain("Tabularr asked Plex to refresh 2 series.");
+        expect(status.textContent).toContain("Tabularr fetched the orders of 2 series from TMDB again.");
     });
 
     it("leaves out an unchecked series and a blocked one", async () => {

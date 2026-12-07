@@ -247,6 +247,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Look for New Orders runs as a task, and the dialog shows each series it is at.** *Look for
+  New Orders* in *Set Episode Order in Plex* starts the task of that name, which fetches each
+  series' orders from TMDB again and asks Plex to refresh it, and the line above the list says
+  which series it is at, such as "Looking for new orders of 3 of 20 series…", so the rest of
+  Tabularr answers while it works on many series.
+- **UI — A movie's Video cell on New Subtitles names the release group when two videos look
+  alike.** When another video of the same movie shows the same edition and release, each cell adds
+  its release group, such as WEBDL-1080p TURG, so the two can be told apart.
 - **UI — Two filters and a column name the episode number they compare.** The filter *Newest
   Episode Fits* is *Newest Episode at Same Number*, and the column *Next Episode Fit* is *Next
   Episode at Same Number*. Saved presets and filters that use them keep working.
@@ -1345,6 +1353,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Metadata — Every TMDB episode order of a series has a name of its own.** Tabularr's own order,
+  which numbers TMDB's aired seasons in one run, is named *Absolute from Aired*, so it is no longer
+  listed beside an episode group named Absolute as if they were one order, and when two of a
+  series' episode groups have the same name, the second has a number after its name.
 - **Diagnostics — `/api/health` reads the disk each time it is asked.** A data folder whose disk
   filled after Tabularr started answers that storage is full, with status 503, rather than the
   free space it had at the start.

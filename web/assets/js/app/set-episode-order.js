@@ -1098,8 +1098,9 @@ async function readOneAgain(button) {
 
 /**
  * Look for New Orders: for each checked series of the shown page, or the one series of the dialog,
- * Tabularr fetches its orders from TMDB again and asks Plex to refresh it, one series after another,
- * and then reads those series from Plex again.
+ * Tabularr fetches its orders from TMDB again and asks Plex to refresh it. A job does it, because
+ * each series asks TMDB and Plex, and its progress line shows in the dialog's status as it goes.
+ * When the job ends the dialog says what it did and reads those series from Plex again.
  *
  * @param {HTMLElement} button
  */
@@ -1117,62 +1118,45 @@ async function lookForNewOrders(button) {
         return;
     }
     /** @type {HTMLButtonElement} */ (button).disabled = true;
-    const problems = [];
-    let refreshed = 0;
-    let fetched = 0;
-    let allowed = false;
-    for (const [index, part] of chosenParts.entries()) {
-        say(root, "Looking for new orders of " + formatCount(index + 1) + " of " + formatCount(chosenParts.length) + " series…", {busy: true});
-        const response = await requestJson("/ui/title/" + encodeURIComponent(String(part.dataset.setOrderSeries)) + "/set-episode-order/new-orders", {json: {connection: root.dataset.setOrderConnection}});
+    say(root, "Looking for new orders of " + countText(chosenParts.length, "series", "series") + "…", {busy: true});
+    const response = await requestJson("/ui/set-episode-order/new-orders", {json: {
+        connection: root.dataset.setOrderConnection,
+        titles: chosenParts.map((part) => String(part.dataset.setOrderSeries)),
+    }});
+    if (dialog() !== root) {
+        return;
+    }
+    const jobId = String(response.data?.data?.job_id ?? "");
+    if (!response.ok || jobId === "" || jobId === "0") {
+        /** @type {HTMLButtonElement} */ (button).disabled = false;
+        say(root, response.message || "Tabularr could not start looking for new orders.", {tone: "error"});
+        return;
+    }
+    followJob(jobId, ({status, message}) => {
         if (dialog() !== root) {
             return;
         }
-        if (!response.ok) {
-            problems.push(response.message);
-            continue;
-        }
-        refreshed += response.data?.data?.refreshed ? 1 : 0;
-        allowed ||= Boolean(response.data?.data?.allowed);
-        fetched += response.data?.data?.fetched ? 1 : 0;
-        problems.push(...(response.data?.data?.problems ?? []));
-        forget(part);
-        if (detail) {
-            const row = listPartOf(root, detail);
+        /** @type {HTMLButtonElement} */ (button).disabled = false;
+        for (const part of chosenParts) {
+            forget(part);
+            const row = detail ? listPartOf(root, part) : null;
             if (row) {
                 forget(row);
             }
         }
-    }
-    /** @type {HTMLButtonElement} */ (button).disabled = false;
-    const sentences = [];
-    if (fetched > 0) {
-        sentences.push("Tabularr fetched the orders of " + countText(fetched, "series", "series") + " from TMDB again.");
-    }
-    sentences.push(refreshNote(refreshed, allowed));
-    say(root, [...sentences, ...new Set(problems)].join(" "), {tone: problems.length > 0 ? "warning" : ""});
-    sync(root);
-    if (several) {
-        void readPage(root);
-    } else {
-        void readOne(root, chosenParts[0], String(chosenParts[0].dataset.setOrderWish));
-    }
-}
-
-/**
- * What became of the refresh Look for New Orders asks Plex for. A connection that allows it but
- * got no refresh means Plex did not take the request, and the problems that follow say why.
- *
- * @param {number} refreshed how many series Plex was asked to refresh
- * @param {boolean} allowed whether the connection allows Tabularr to ask
- * @returns {string}
- */
-export function refreshNote(refreshed, allowed) {
-    if (refreshed > 0) {
-        return "Tabularr asked Plex to refresh " + countText(refreshed, "series", "series") + ". Plex takes a few seconds for each series, so an order it adds after that shows when you press Read Again from Plex or open the dialog again.";
-    }
-    return allowed
-        ? "Plex did not take the request to refresh the series."
-        : "Tabularr did not ask Plex to refresh the series, because Allow Setting Episode Orders is off in its connection.";
+        const tone = status === "completed" ? "" : status === "completed_with_errors" ? "warning" : "error";
+        say(root, message || (status === "canceled" ? "Look for New Orders was canceled." : "Look for New Orders did not finish."), {tone});
+        sync(root);
+        if (several) {
+            void readPage(root);
+        } else {
+            void readOne(root, chosenParts[0], String(chosenParts[0].dataset.setOrderWish));
+        }
+    }, (line) => {
+        if (dialog() === root) {
+            say(root, line, {busy: true});
+        }
+    });
 }
 
 /**

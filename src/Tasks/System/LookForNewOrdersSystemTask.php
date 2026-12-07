@@ -1,0 +1,162 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\System;
+
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionChange;
+use App\Connections\Registry\ConnectionRegistry;
+use App\Connections\Registry\ConnectionRepository;
+use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\ReaderMessage;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\ResultHandler;
+use App\MediaServer\EpisodeOrders\OrderServerFactory;
+use App\MediaServer\EpisodeOrders\ShowRefresh;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch;
+use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
+use App\Tasks\Execution\Models\TaskOutcome;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Execution\TaskDeadline;
+use Override;
+
+/**
+ * Look for New Orders, from the Set Episode Order in Plex dialog: for each series, Tabularr fetches
+ * its orders from TMDB again and asks Plex to refresh it, which is when Plex adds an order TMDB
+ * offers, and forgets what the dialog read of it, so the dialog reads it from Plex again.
+ *
+ * It runs as a job rather than in the web request, because each series asks TMDB and Plex, and a
+ * dialog of twenty series would hold a web worker while every other page waited for one. Each
+ * series is a progress line the dialog shows over Mercure, and the closing sentence says what was
+ * done.
+ */
+final readonly class LookForNewOrdersSystemTask implements ExecutableTask
+{
+    /** The one media server connection, by row id. */
+    public const string OPTION_CONNECTION = 'connection_ids';
+
+    /** The series, by title id. */
+    public const string OPTION_SERIES = 'series';
+
+    public function __construct(
+        private OrderServerFactory $servers,
+        private ConnectionRegistry $connections,
+        private ConnectionRepository $repository,
+        private EpisodeOrderFetch $fetch,
+        private ShowRefresh $refresh,
+        private TaskDeadline $deadline,
+        private ResultHandler $resultHandler,
+    ) {}
+
+    /** @return Result<null> */
+    #[Override]
+    public function validate(TaskExecutionContext $context): Result
+    {
+        $asked = $this->asked($context)->log($this->resultHandler, __METHOD__);
+        if ($asked->isFailure()) {
+            return Result::invalidArgumentFailure(ReaderMessage::of($asked), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::success('Input validated.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** @return Result<TaskOutcome|null> */
+    #[Override]
+    public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
+    {
+        $asked = $this->asked($context)->log($this->resultHandler, __METHOD__);
+        if ($asked->isFailure()) {
+            return $asked;
+        }
+        [$connection, $titleIds] = $asked->getValue();
+        $allowed = $connection->allows(ConnectionChange::EpisodeOrders);
+        $available = $this->fetch->available();
+        $fetched = 0;
+        $refreshed = 0;
+        $problems = [];
+        foreach ($titleIds as $index => $titleId) {
+            if ($reporter->isCancelRequested() || $this->deadline->runLimitFailure() !== null) {
+                break;
+            }
+            $reporter->emit('running', intdiv(100 * $index, count($titleIds)), self::progress($index + 1, count($titleIds)), null, 'info');
+            if ($available) {
+                $got = $this->fetch->fetch($titleId)->log($this->resultHandler, __METHOD__);
+                $fetched += $got->isSuccess() ? 1 : 0;
+                $problems[] = $got->isFailure() ? ReaderMessage::of($got) : '';
+            }
+            $done = $allowed
+                ? $this->refresh->refresh($connection, $titleId)->log($this->resultHandler, __METHOD__)
+                : $this->refresh->forget($connection, [$titleId])->log($this->resultHandler, __METHOD__);
+            $refreshed += $allowed && $done->isSuccess() ? 1 : 0;
+            $problems[] = $done->isFailure() ? ReaderMessage::of($done) : '';
+        }
+        $stopped = $this->deadline->runLimitFailure();
+        if ($stopped !== null) {
+            return $stopped;
+        }
+        $problems = array_values(array_unique(array_filter($problems, static fn(string $problem): bool => $problem !== '')));
+        $message = self::sentence($fetched, $refreshed, $allowed, $problems);
+
+        return Result::successWithObject(new SystemTaskOutcome($message, $fetched > 0 || $refreshed > 0, $problems !== []), $message)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** The progress line of the series a run is at, such as "Looking for new orders of 3 of 20 series…". */
+    public static function progress(int $at, int $of): string
+    {
+        return 'Looking for new orders of ' . CountFormatter::format($at) . ' of ' . CountFormatter::format($of) . ' series…';
+    }
+
+    /**
+     * The closing sentence: how many series TMDB answered again, what became of the refresh Plex was
+     * asked for, and each problem once. A connection that allows the refresh but got none means
+     * Plex did not take the request, and the problems after it say why.
+     *
+     * @param list<string> $problems
+     */
+    public static function sentence(int $fetched, int $refreshed, bool $allowed, array $problems): string
+    {
+        $sentences = [];
+        if ($fetched > 0) {
+            $sentences[] = 'Tabularr fetched the orders of ' . CountFormatter::withNoun($fetched, 'series', 'series') . ' from TMDB again.';
+        }
+        $sentences[] = match (true) {
+            $refreshed > 0 => 'Tabularr asked Plex to refresh ' . CountFormatter::withNoun($refreshed, 'series', 'series')
+                . '. Plex takes a few seconds for each series, so an order it adds after that shows when you press Read Again from Plex or open the dialog again.',
+            $allowed => 'Plex did not take the request to refresh the series.',
+            default  => 'Tabularr did not ask Plex to refresh the series, because Allow Setting Episode Orders is off in its connection.',
+        };
+
+        return implode(' ', [...$sentences, ...$problems]);
+    }
+
+    /** @return Result<array{Connection, list<int>}> */
+    private function asked(TaskExecutionContext $context): Result
+    {
+        $config = $context->getConfig();
+        $rowId = Cast::toUniquePositiveIntList($config[self::OPTION_CONNECTION] ?? null)[0] ?? 0;
+        $row = $this->repository->resolveById($rowId);
+        if ($row->isFailure()) {
+            return $row;
+        }
+        $connection = $this->connections->getConnection($row->getValue()['config_key'] ?? '');
+        if ($connection === null || !array_any($this->servers->connections(), static fn(Connection $of): bool => $of->id === $connection->id)) {
+            return self::refused('The media server is off, deleted, or has no episode orders.');
+        }
+        $titleIds = Cast::toUniquePositiveIntList($config[self::OPTION_SERIES] ?? null);
+
+        return $titleIds === [] ? self::refused('No series was chosen.') : Result::successWithArray([$connection, $titleIds]);
+    }
+
+    /** @return Result<never> */
+    private static function refused(string $message): Result
+    {
+        return Result::invalidArgumentFailure($message, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+    }
+}
