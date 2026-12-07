@@ -146,13 +146,14 @@ The status bar on the left shows the run's state and how long it has been runnin
 | *Retry Deferred* | After a finished run that skipped files another program had open | Starts a new run on those files, and marks this run reviewed |
 | *Read Detailed MediaInfo and Run Again* | After a finished run that left files out because their *Detailed MediaInfo* was not read yet | Starts a new run on those files that reads the *Detailed MediaInfo* of each file right before it works on it, and marks this run reviewed |
 | The button that opens a retry, such as "Open Task #31" | After a later run retried this one, in place of every retry button | Opens the newest retry, where any file still left can be retried again |
-| *Run for Real* | After a dry run finished | Starts the same task on the same files with the dry run off, after asking. [Dry runs](../../guides/tasks/dry-runs.md) covers it. |
+| *Run for Real* | While a dry run waits or works, and after it finished | Starts the same task on the same files with the dry run off, after asking. While the dry run still waits or works, the question says that the dry run stops first and that the real run takes every file the dry run was given, including the files it has not reached yet. [Dry runs](../../guides/tasks/dry-runs.md) covers it. |
+| The button that opens the real run, such as "Open Task #32" | After *Run for Real* stopped this dry run | Opens the real run that took over from it |
 | *View Staged Files* | After a run that staged files | Opens {page:Staged} on this run's files |
 | *View Results* | After a run of a finder, or of a task that adds its results as columns | Opens the *Media Table* on the files the run found |
 | *Download CSV* | After an [Export Table View as CSV](../export-tasks/export-table-view-as-csv.md) run finished, while its file is there | Saves the file the run wrote to your computer. If you have been signed out, it opens the sign-in page, and the download starts once you sign in. If the file has been deleted, a page says so. |
 | The log button | Always | Opens the run's log |
 
-While {setting:library_read_only} is *Read Only*, *Retry Failed* and *Retry Deferred* are dimmed for a task that changes files. *Run Info* says why, with a link to the setting. A run that did nothing because every file was busy ends as *Nothing done*.
+While {setting:library_read_only} is *Read Only*, *Retry Failed* and *Retry Deferred* are dimmed for a task that changes files, and *Run for Real* says why it cannot start and leaves the dry run as it is. *Run Info* says why, with a link to the setting. A run that did nothing because every file was busy ends as *Nothing done*.
 
 A run of {task:3b3ffe32} has a line above each series' files that says what the run does with the series, or why it skips it. *Compare Episodes* on that line opens the matches it went by. A card for Plex in the *Run Info* panel says how many episodes get another place there.
 
