@@ -1348,8 +1348,8 @@ All notable changes to this project are documented here. The format follows
 - **Performance — A purge runs in the background, so a large library's purge no longer stops the
   page.** *Purge Scanned Data*, *Delete Library* and *Delete Path* with their purge, a work
   folder's *Remove*, and *Purge Orphaned Files* ran the whole purge inside the page's request, which
-  held every file of a library in memory, so the purge of a large library ran the web worker out of
-  memory. Each now runs as the *Purge Scanned Data* task, which deletes a batch at a time with the
+  kept the page waiting for minutes and held every file of the library in memory, nearly 200 MB of
+  the web worker's 256 MB for a library of 535,000 files. Each now runs as the *Purge Scanned Data* task, which deletes a batch at a time with the
   same memory for any size of library, shows its progress in its dialog and on the *Tasks* page,
   and waits for a scan of the library that is running. A purge stopped partway keeps every title
   it had not reached whole, and leaves the library or the path in place to purge again.
