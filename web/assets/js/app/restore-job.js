@@ -133,6 +133,49 @@ export function resetRestoreJobsForTests() {
 }
 
 /**
+ * Calls `onProgress` with the job's latest progress while it runs, from its task events, and from
+ * a read of the job every five seconds while the event stream is down, as {@link followJob} does
+ * for the job's end. It answers the function that stops following.
+ *
+ * @param {string} jobId
+ * @param {(progress: {percent: number, message: string}) => void} onProgress
+ * @returns {() => void}
+ */
+export function followJobProgress(jobId, onProgress) {
+    /** @param {*} status @param {*} percent @param {*} message */
+    const report = (status, percent, message) => {
+        const text = String(message || "").trim();
+        if (String(status || "") === "running" && text !== "") {
+            onProgress({percent: Number(percent || 0), message: text});
+        }
+    };
+    /** @param {Event} event */
+    const listener = (event) => {
+        const payload = parsePayload(/** @type {CustomEvent} */ (event).detail, {objectOnly: true});
+        if (payload !== null && String(payload.task_job_id || "") === jobId) {
+            report(payload.status, payload.percent, payload.message);
+        }
+    };
+    window.addEventListener("task-progress-event", listener);
+    const timer = window.setInterval(() => {
+        if (isMercureLive()) {
+            return;
+        }
+        void requestJson("/ui/tasks/" + encodeURIComponent(jobId), {cache: "no-store"}).then((response) => {
+            const job = response.ok ? response.data?.data?.job : null;
+            if (job) {
+                report(job.status, job.percent, job.latestLogLine);
+            }
+        });
+    }, FALLBACK_INTERVAL_MS);
+
+    return () => {
+        window.removeEventListener("task-progress-event", listener);
+        window.clearInterval(timer);
+    };
+}
+
+/**
  * The answer a confirm dialog's `followJob` task gives for a request that queued a job: the
  * job's ID from `data.job_id`, or the error the request answered.
  *

@@ -46,7 +46,7 @@ import {iconClasses, iconGlyph} from "app/icons";
 import {inlineStatusHtml, setInlineStatus} from "app/inline-status";
 import {modalHelpHtml} from "app/modal-chrome";
 import {progressHtml, setProgress} from "app/progress";
-import {followJob} from "app/restore-job";
+import {followJob, followJobProgress} from "app/restore-job";
 
 // Variant recipe.
 
@@ -649,17 +649,17 @@ export function confirmAsk(options) {
         let followedJobId = "";
         /** @type {{jobId: string, end: {status: string, message: string}} | null} A followed job that ended without completing. */
         let failedJob = null;
-        /** @type {((e: Event) => void) | null} */
-        let jobProgressHandler = null;
+        /** @type {(() => void) | null} Stops following the job's progress. */
+        let stopJobProgress = null;
 
         function clearTaskWatchers() {
             if (taskEventHandler) {
                 window.removeEventListener(opts.task ? (opts.task.eventName || "task-progress-event") : "task-progress-event", taskEventHandler);
                 taskEventHandler = null;
             }
-            if (jobProgressHandler) {
-                window.removeEventListener("task-progress-event", jobProgressHandler);
-                jobProgressHandler = null;
+            if (stopJobProgress) {
+                stopJobProgress();
+                stopJobProgress = null;
             }
             if (taskTimeoutHandle !== null) {
                 window.clearTimeout(taskTimeoutHandle);
@@ -799,18 +799,10 @@ export function confirmAsk(options) {
                 progressEl.hidden = false;
             }
             setInlineStatus(line, task.jobStarting || "Waiting for the job to start.", {busy: true});
-            jobProgressHandler = /** @type {(e: Event) => void} */ (function (e) {
-                const payload = parsePayload(/** @type {CustomEvent} */ (e).detail, {objectOnly: true});
-                if (payload === null || String(payload.task_job_id || "") !== jobId) {
-                    return;
-                }
-                const message = String(payload.message || "").trim();
-                if (String(payload.status || "") === "running" && message !== "") {
-                    setInlineStatus(line, message, {busy: true});
-                    setProgress(bar, Number(payload.percent || 0));
-                }
+            stopJobProgress = followJobProgress(jobId, ({percent, message}) => {
+                setInlineStatus(line, message, {busy: true});
+                setProgress(bar, percent);
             });
-            window.addEventListener("task-progress-event", jobProgressHandler);
             followJob(jobId, (end) => {
                 if (followedJobId !== jobId) {
                     return;

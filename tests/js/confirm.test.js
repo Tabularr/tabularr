@@ -13,7 +13,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 // The jobs a `followJob` dialog follows, by ID, with the callback that settles each, so a test
 // ends a job the way its terminal task event would.
 const followedJobs = vi.hoisted(() => new Map());
-vi.mock('app/restore-job', () => ({
+vi.mock('app/restore-job', async (importOriginal) => ({
+    ...(await importOriginal()),
     followJob: (jobId, done) => followedJobs.set(jobId, done),
 }));
 

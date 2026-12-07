@@ -97,7 +97,7 @@ $mediaLocationSuggestion = MediaLocationMove::sharedFolder(array_values(array_fi
             <?php include __DIR__ . '/../../partials/settings/libraries/master-detail.php'; ?>
         </div>
 
-        <?php // The Work Folders section, which WorkFolderController renders and Remove swaps.?>
+        <?php // The Work Folders section, which WorkFolderController renders and Remove reads again once its purge ends.?>
         <div hx-get="/settings/libraries/work-folders" hx-trigger="load" hx-swap="outerHTML"></div>
     </div>
 </div>
