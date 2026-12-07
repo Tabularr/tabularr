@@ -34,14 +34,63 @@ final class TaskMonitorFooterViewTest extends TestCase
     /** @return iterable<string, array{string, bool, bool, bool}> */
     public static function runStates(): iterable
     {
-        yield 'queued dry run' => ['queued', true, true, false];
-        yield 'starting dry run' => ['starting', true, true, false];
-        yield 'running dry run' => ['running', true, true, false];
+        yield 'queued dry run' => ['queued', true, true, true];
+        yield 'starting dry run' => ['starting', true, true, true];
+        yield 'running dry run' => ['running', true, true, true];
+        yield 'running real run' => ['running', false, true, false];
         yield 'completed dry run' => ['completed', true, false, true];
         yield 'dry run with errors' => ['completed_with_errors', true, false, true];
         yield 'failed dry run' => ['failed', true, false, false];
         yield 'canceled dry run' => ['canceled', true, false, false];
         yield 'completed real run' => ['completed', false, false, false];
+    }
+
+    /** A dry run asked to stop offers no Run for Real, because nothing would be left to stop. */
+    public function testADryRunAskedToStopOffersNoRunForReal(): void
+    {
+        $xpath = $this->render('running', true, cancelRequested: true);
+
+        self::assertSame(0, $this->countNodes($xpath, '//button[@hx-post="/ui/tasks/42/run-for-real"]'));
+    }
+
+    /**
+     * Run for Real is the same button while the dry run waits or works and after it finished,
+     * and its question says the dry run stops first and the real run takes every file the dry
+     * run was given. After a finished dry run the question is the one it always was.
+     */
+    public function testRunForRealAsksWhetherToStopAWorkingDryRun(): void
+    {
+        foreach (['queued', 'running'] as $status) {
+            $button = $this->element($this->render($status, true), '//button[@hx-post="/ui/tasks/42/run-for-real"]');
+            self::assertSame('Run for Real', trim($button->textContent));
+            self::assertSame('Run for Real', $button->getAttribute('data-confirm-title'));
+            self::assertSame('Run for Real', $button->getAttribute('data-confirm-ok'));
+            self::assertSame('Keep Running', $button->getAttribute('data-confirm-cancel'));
+            self::assertSame(
+                'The dry run stops first. Then the task runs for real over every file the dry run was given, including the files it has not reached yet, so those files can change.',
+                $button->getAttribute('hx-confirm'),
+            );
+            self::assertSame('task-monitor.ran-for-real', $button->getAttribute('data-hx-after-request'));
+            self::assertTrue($button->hasAttribute('data-confirm-hold'), 'The stop refreshes the footer, so the button holds its shield until its answer arrives.');
+            self::assertStringNotContainsString('Stop', $button->textContent);
+        }
+
+        $finished = $this->element($this->render('completed', true), '//button[@hx-post="/ui/tasks/42/run-for-real"]');
+        self::assertSame('This launches the task over the same scope with dry run turned off, so files can change.', $finished->getAttribute('hx-confirm'));
+        self::assertSame('Cancel', $finished->getAttribute('data-confirm-cancel'));
+        self::assertFalse($finished->hasAttribute('data-confirm-hold'));
+    }
+
+    /** A dry run that Run for Real stopped opens its real run, as a retried run opens its retry. */
+    public function testAStoppedDryRunOpensItsRealRun(): void
+    {
+        $stopped = $this->render('canceled', true, realRunIds: [61]);
+        $open = $this->element($stopped, '//div[contains(@class, "modal-footer__actions")]//button[@data-action="task-monitor.open-task"]');
+        self::assertSame('61', $open->getAttribute('data-job-id'));
+        self::assertSame('Open Task #61', trim($open->textContent));
+        self::assertSame(0, $this->countNodes($stopped, '//button[@hx-post="/ui/tasks/42/run-for-real"]'));
+
+        self::assertSame(0, $this->countNodes($this->render('canceled', true), '//button[@data-action="task-monitor.open-task"]'), 'A dry run canceled with Cancel Task opens a real run.');
     }
 
     public function testFailuresAndStagedFilesOfferTheirActionsOnlyAfterTheRun(): void
@@ -160,8 +209,9 @@ final class TaskMonitorFooterViewTest extends TestCase
     /**
      * @param array<string, int> $counts
      * @param list<int> $retryIds
+     * @param list<int> $realRunIds
      */
-    private function render(string $status, bool $dryRun = false, TaskMonitorMode $mode = TaskMonitorMode::Files, array $counts = [], bool $cancelRequested = false, string $exportUrl = '', int $deferred = 0, array $retryIds = [], int $detailedWaits = 0): DOMXPath
+    private function render(string $status, bool $dryRun = false, TaskMonitorMode $mode = TaskMonitorMode::Files, array $counts = [], bool $cancelRequested = false, string $exportUrl = '', int $deferred = 0, array $retryIds = [], int $detailedWaits = 0, array $realRunIds = []): DOMXPath
     {
         $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $html = $renderer->render('partials/task-monitor-footer.php', [
@@ -176,6 +226,7 @@ final class TaskMonitorFooterViewTest extends TestCase
                 'result_deferred' => $deferred,
             ])),
             'retryIds' => $retryIds,
+            'realRunIds' => $realRunIds,
             'detailedWaits' => $detailedWaits,
             'definition' => ['category' => 'find', 'result_profile' => 'finder'],
             'mode' => $mode,

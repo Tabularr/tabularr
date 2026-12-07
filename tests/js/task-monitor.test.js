@@ -26,6 +26,7 @@ import {
     applyViewPreferences,
     closeTaskMonitorModal,
     handleRetryResponse,
+    handleRunForRealResponse,
     handleUndoRenameResponse,
     handleUndoLockResponse,
     handleAllowAgainResponse,
@@ -1157,6 +1158,60 @@ describe('a Retry', () => {
         handleRetryResponse({detail: {successful: false, xhr: {responseText: JSON.stringify({ok: false, error: {message: 'no failed files'}})}}});
 
         expect(document.querySelector('#tm-failures [data-retried] button')).toBeNull();
+    });
+});
+
+describe('a Run for Real', () => {
+    it('says the dry run stopped when it stopped one, and opens the real run', () => {
+        buildModalFixture('42');
+        const success = vi.spyOn(toast, 'success');
+
+        handleRunForRealResponse({detail: {successful: true, xhr: {responseText: JSON.stringify({ok: true, data: {job_id: 77, stopped_dry_run: true}})}}});
+
+        expect(success).toHaveBeenCalledWith('Dry run #42 stopped, and task #77 runs it for real.');
+        expect(lastAjaxUrl()).toBe('/partials/task-monitor/77');
+    });
+
+    it('names the real run of a finished dry run as it always did', () => {
+        buildModalFixture('42');
+        const success = vi.spyOn(toast, 'success');
+
+        handleRunForRealResponse({detail: {successful: true, xhr: {responseText: JSON.stringify({ok: true, data: {job_id: 77}})}}});
+
+        expect(success).toHaveBeenCalledWith('Task #77 launched with dry run turned off.');
+    });
+
+    it('keeps the refusal on screen when the footer it was pressed in is replaced', async () => {
+        // A dry run that keeps working re-sends the footer with every pull of its file list, so a
+        // refusal written as the footer's status line was gone within a second.
+        buildModalFixture('42');
+        document.querySelector('.task-monitor-content').insertAdjacentHTML('beforeend',
+            '<div class="modal-footer" id="task-monitor-footer"><div class="modal-footer__actions"><button id="rfr" hx-post="/ui/tasks/42/run-for-real">Run for Real</button></div></div>');
+        const rect = (top, height) => () => /** @type {DOMRect} */ ({x: 600, y: top, top, left: 600, right: 700, bottom: top + height, width: 100, height, toJSON: () => ({})});
+        const content = /** @type {HTMLElement} */ (document.querySelector('.task-monitor-content'));
+        content.getBoundingClientRect = rect(100, 760);
+        const button = /** @type {HTMLElement} */ (document.getElementById('rfr'));
+        button.getBoundingClientRect = rect(800, 30);
+        // The press makes the button the toast's origin, as a person's click does.
+        button.dispatchEvent(new Event('pointerdown', {bubbles: true}));
+
+        handleRunForRealResponse({detail: {successful: false, elt: button, xhr: {responseText: JSON.stringify({ok: false, error: {message: 'Rename Files cannot run: Library Access is read only.'}})}}});
+        document.getElementById('task-monitor-footer').outerHTML = '<div class="modal-footer" id="task-monitor-footer"><div class="modal-footer__actions"><button>Run for Real</button></div></div>';
+        await Promise.resolve();
+
+        const shown = [...document.querySelectorAll('.toast')].map((el) => el.textContent);
+        expect(shown.some((text) => text.includes('Library Access is read only.'))).toBe(true);
+    });
+
+    it('shows the refusal and opens nothing when the real run was refused', () => {
+        buildModalFixture('42');
+        const error = vi.spyOn(toast, 'error');
+        window.htmx.ajax.mockClear();
+
+        handleRunForRealResponse({detail: {successful: false, xhr: {responseText: JSON.stringify({ok: false, error: {message: 'Rename Files cannot run: Library Access is read only.'}})}}});
+
+        expect(error).toHaveBeenCalledWith('Rename Files cannot run: Library Access is read only.', {placement: 'stack'});
+        expect(window.htmx.ajax).not.toHaveBeenCalled();
     });
 });
 

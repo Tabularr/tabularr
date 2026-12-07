@@ -1607,7 +1607,8 @@ function openTaskMonitorFor(jobId) {
 }
 
 /**
- * Opens the real run after a successful launch.
+ * Opens the real run after a successful launch, and says so when Run for Real stopped the dry
+ * run this monitor shows to start it.
  * @param {{detail?: {successful?: boolean, xhr?: {responseText: string}}}} event
  */
 function handleRunForRealResponse(event) {
@@ -1620,11 +1621,18 @@ function handleRunForRealResponse(event) {
     const newJobId = Number(body.data?.job_id || 0);
     if (!event?.detail?.successful || body.ok !== true || newJobId < 1) {
         const message = extractErrorMessage(body, "");
-        toast.error(message || "The task did not start.");
+        // The refusal goes to the corner stack rather than the footer's status line, because a
+        // dry run that keeps working re-sends its footer with every pull of the file list, and
+        // the line went with it. A toast pinned to the button was too narrow for a refusal
+        // that carries a button of its own, such as Change Access.
+        toast.error(message || "The task did not start.", {placement: "stack"});
         return;
     }
     queueAffectedRowsForTask(String(body.data?.task_key || ""), [], body.data?.target_paths || [], String(newJobId));
-    toast.success("Task #" + newJobId + " launched with dry run turned off.");
+    const dryRunId = String(document.getElementById("task-monitor-modal")?.dataset.jobId || "");
+    toast.success(body.data?.stopped_dry_run === true && dryRunId !== ""
+        ? "Dry run #" + dryRunId + " stopped, and task #" + newJobId + " runs it for real."
+        : "Task #" + newJobId + " launched with dry run turned off.");
     openTaskMonitorFor(String(newJobId));
 }
 
@@ -1859,6 +1867,7 @@ export {
     applySidePanelPreference,
     applyViewPreferences,
     handleRetryResponse,
+    handleRunForRealResponse,
     handleUndoRenameResponse,
     handleUndoLockResponse,
     handleAllowAgainResponse,

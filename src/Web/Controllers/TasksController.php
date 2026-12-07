@@ -741,7 +741,7 @@ class TasksController
         ]), 404);
     }
 
-    /** Launches a completed dry run with file changes enabled. */
+    /** Launches a dry run with file changes enabled, and stops it first when it still waits or works. */
     public function runForReal(Request $request): Response
     {
         $id = $request->getRouteId() ?? 0;
