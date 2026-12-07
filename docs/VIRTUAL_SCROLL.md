@@ -638,10 +638,10 @@ live update replaced is asked again, and keeps what it shows until then. `MediaG
 draws each as the cell of one of the folder's files, with the request's styles, in the probe's
 `folder-value` context. The name stands in the first column, or in as many as `FOLDER_NAME_MIN` takes,
 and never past the view's edge. It gives up its first folders before its own end, and its badges stay.
-Show Folder Values (`ui.folder_values`) turns all of this off: the media table wrapper carries it as
-`data-folder-values`, and while it is `0` `app/folder-values` binds nothing to the grid, so no request
-goes out and the grid's `folderValues` stays null, which draws each folder's name across the row as
-Tree view does. The switch fetches the table again, because the grid binds the values as it is built.
+Show Folder Values (`ui.folder_values`), which is off by default, turns all of this on: the media
+table wrapper carries it as `data-folder-values`, and while it is `0` `app/folder-values` binds
+nothing to the grid, so no request goes out and the grid's `folderValues` stays null, which draws
+each folder's name across the row as Tree view does. The switch fetches the table again, because the grid binds the values as it is built.
 
 A style reads a folder's value as it reads a file's. A style that reads a file beyond the value, by an
 Only When group or a date's group, marks the value only when it marks every file the value stands

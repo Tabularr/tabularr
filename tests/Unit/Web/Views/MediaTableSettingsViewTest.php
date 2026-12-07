@@ -160,16 +160,23 @@ final class MediaTableSettingsViewTest extends TestCase
         self::assertStringContainsString('checked', $enabledMatch['attributes'] ?? self::fail('The row has no checkbox.'));
     }
 
-    public function testShowFolderValuesShowsItsStoredValueAndIsOnByDefault(): void
+    /**
+     * OWNER-FOLDER-VALUES-OFF-BY-DEFAULT: an install that never stored a value shows the switch
+     * off, and a value a person stored, on or off, is the one the switch shows.
+     */
+    public function testShowFolderValuesShowsItsStoredValueAndIsOffByDefault(): void
     {
         $default = $this->render(developmentMode: false);
+        $on = $this->render(developmentMode: false, values: ['ui.folder_values' => '1']);
         $off = $this->render(developmentMode: false, values: ['ui.folder_values' => '0']);
 
         $pattern = '/<strong[^>]*>Show Folder Values<\/strong>\s*<span class="settings-row-desc">Folder rows in Folder View show what the files inside them share'
             . '.*?<\/span>.*?<input type="checkbox"(?<attributes>[^>]*)>/s';
         preg_match($pattern, $default, $defaultMatch);
+        preg_match($pattern, $on, $onMatch);
         preg_match($pattern, $off, $offMatch);
-        self::assertStringContainsString('checked', $defaultMatch['attributes'] ?? self::fail('The row has no checkbox.'));
+        self::assertStringNotContainsString('checked', $defaultMatch['attributes'] ?? self::fail('The row has no checkbox.'));
+        self::assertStringContainsString('checked', $onMatch['attributes'] ?? self::fail('The row has no checkbox.'));
         self::assertStringNotContainsString('checked', $offMatch['attributes'] ?? self::fail('The row has no checkbox.'));
         self::assertStringContainsString('ui.folder_values', $default);
     }

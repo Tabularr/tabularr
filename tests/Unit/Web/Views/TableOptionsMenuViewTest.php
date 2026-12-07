@@ -72,15 +72,17 @@ final class TableOptionsMenuViewTest extends TestCase
     /**
      * Show Folder Values sits in the Folder View group, which shows in Folder view alone, saves
      * its setting, and fetches the table again, because the grid binds the values as it is built.
+     * OWNER-FOLDER-VALUES-OFF-BY-DEFAULT: it is off by default, because the table looks neater
+     * without the values, so its Reset in the menu turns it off.
      */
     public function testShowFolderValuesIsAFolderViewSwitchThatRefreshesTheTable(): void
     {
         $on = $this->render();
         $off = $this->render(['folderValues' => false]);
         $pattern = '/<div class="menu-group" data-table-options-group="folder" hidden>.*?<input type="checkbox"[^>]*data-setting-key="ui\.folder_values"'
-            . '\s+data-default="1"\s+data-wrapper-attribute="data-folder-values"\s+data-refresh-table="1"(?<checked> checked)?>\s*<span>Show Folder Values<\/span>.*?<\/div>/s';
+            . '\s+data-default="0"\s+data-wrapper-attribute="data-folder-values"\s+data-refresh-table="1"(?<checked> checked)?>\s*<span>Show Folder Values<\/span>.*?<\/div>/s';
 
-        self::assertTrue(SettingsRegistry::defaultBool('ui.folder_values'), 'on by default, so nothing changes until a person turns it off');
+        self::assertFalse(SettingsRegistry::defaultBool('ui.folder_values'), 'off by default, and a person who wants the values turns it on');
         self::assertMatchesRegularExpression($pattern, $on);
         preg_match($pattern, $on, $onMatch);
         preg_match($pattern, $off, $offMatch);

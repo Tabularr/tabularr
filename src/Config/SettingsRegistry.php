@@ -302,9 +302,10 @@ final class SettingsRegistry
         // How a folder row stands apart from file rows, one of FOLDER_ROW_STYLES. A file row
         // never changes with it.
         'ui.folder_row_style' => ['type' => 'string', 'category' => 'ui', 'default' => 'dim', 'store' => self::STORE_DB],
-        // Whether Folder view's folder rows show what their files share, with their totals. Off
-        // asks the server for none of them, so a folder row shows its name alone.
-        'ui.folder_values' => ['type' => 'bool', 'category' => 'ui', 'default' => '1', 'store' => self::STORE_DB],
+        // Whether Folder view's folder rows show what their files share, with their totals. Off,
+        // the default because the table looks neater without them, asks the server for none of
+        // them, so a folder row shows its name alone, and a person who wants them turns it on.
+        'ui.folder_values' => ['type' => 'bool', 'category' => 'ui', 'default' => '0', 'store' => self::STORE_DB],
         // A line from each open folder of Tree view down past its last row.
         'ui.tree_guide_lines' => ['type' => 'bool', 'category' => 'ui', 'default' => '0', 'store' => self::STORE_DB],
         // Styled `|` dividers between multi-track cell values. Off draws the same character

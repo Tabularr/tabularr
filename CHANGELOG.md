@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Before You Update
 
+- **UI — Folder rows no longer show their values unless you turn them on.** Show Folder Values is
+  off by default now, so if you never changed it, Folder View shows each folder row's name alone
+  after the update. Turn on Show Folder Values in the Folder View group of the media table's
+  options menu to see the values again.
 - **Library — Shorten Long Paths for Windows forgets how many words it kept.** *Fewest Words Kept in
   the Title* and *Fewest Words Kept in the Show's Title* are now *Fewest Characters Kept in the
   Title* and *Fewest Characters Kept in the Show's Title*, with 12 characters of the episode's or
@@ -291,6 +295,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Show Folder Values is off by default.** Folder rows in Folder View show their folder's name
+  across the row and no longer show what the files inside them share, because the table looks
+  neater without the values. To see the values, turn on Show Folder Values in the Folder View group
+  of the media table's options menu, or under Appearance on the Media Table page of Settings. If you
+  turned the setting on or off yourself, or saved the Media Table page of Settings, Tabularr keeps
+  the value you have.
 - **Internal — Tabularr is analyzed with PHPStan 2.3.** Every finding the new version reports is
   fixed in the code or its test, and the custom rules and their tests run as before.
 - **Internal — The bulk-read rule reads the bound a list of IDs gives.** `SqlBoundList::in()` and
