@@ -14,10 +14,12 @@ use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\EmptyState;
+use App\Web\Presenters\IdNumber;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\LineParts;
 use App\Web\Presenters\Logo;
 use App\Web\Presenters\MediaDetailTitlePanel;
+use App\Web\Presenters\MetadataSourcesLine;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\TitleSources;
 use App\Web\Presenters\ValueTitle;
@@ -61,6 +63,7 @@ use App\Web\Presenters\ViewEscape;
  * @var int $fileSize
  * @var int $mediaId
  * @var callable(string): string $sourceDot
+ * @var list<array{key: string, name: string, url: string, tooltip: string}> $metadataNames
  * @var \App\Web\Presenters\MediaFolderSummary|null $folderSummary
  * @var \App\Web\Presenters\MetadataChoicesPanel|null $metadataChoices
  * @var \App\Web\Repositories\AlbumArtistTexts|null $albumArtists
@@ -178,6 +181,10 @@ $factsHtml = static function (array $rows) use ($rowValueHtml, $eventHtml): stri
             <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
         </button>
     </div>
+    <?php // The Metadata line under the tabs, as one line, for while the band has no room for it beside them.?>
+    <?php if ($metadataNames !== []): ?>
+        <p class="media-detail__sheet-sources"><?= MetadataSourcesLine::partsHtml($metadataNames) ?></p>
+    <?php endif; ?>
 
     <?php /*
         Overview: the episode, the series' overview from each source and the ratings, then the
@@ -585,7 +592,7 @@ $factsHtml = static function (array $rows) use ($rowValueHtml, $eventHtml): stri
         <div class="media-detail__pane" id="media-detail-pane-links" role="tabpanel" aria-labelledby="media-detail-tab-links" data-pane="links" hidden>
             <div class="media-detail__link-lists">
                 <?php if ($linkedSources !== []): ?>
-                    <div class="media-detail__link-list">
+                    <div class="media-detail__link-list media-detail__link-list--connections">
                         <h5 class="media-detail__list-heading">Connections</h5>
                         <?php foreach ($linkedSources as $source): ?>
                             <?php $remoteId = trim(Cast::toString($source['details']['remote_id'] ?? $source['details']['title_id'] ?? '')); ?>
@@ -593,7 +600,7 @@ $factsHtml = static function (array $rows) use ($rowValueHtml, $eventHtml): stri
                                 <?= $sourceDot($source['key']) ?>
                                 <a href="<?= ViewEscape::escape($source['url']) ?>" target="_blank" rel="noreferrer noopener"><?= ViewEscape::escape($source['label']) ?></a>
                                 <span class="media-detail__muted"><?= ViewEscape::escape(trim(Cast::toString($source['details']['connection_name'] ?? $source['details']['section_title'] ?? ''))) ?></span>
-                                <?= $remoteId !== '' ? $copySlot('<span class="media-detail__id-number">' . ViewEscape::escape($remoteId) . '</span>', $remoteId, 'Copy the ' . $source['label'] . ' ID') : '<span></span>' ?>
+                                <?= $remoteId !== '' ? $copySlot(IdNumber::html($remoteId), $remoteId, 'Copy the ' . $source['label'] . ' ID') : '<span></span>' ?>
                             </div>
                         <?php endforeach; ?>
                     </div>
@@ -608,14 +615,14 @@ $factsHtml = static function (array $rows) use ($rowValueHtml, $eventHtml): stri
                 ?>
                 <?php foreach ($siteColumns as $heading => $columnSites): ?>
                     <?php if ($columnSites !== []): ?>
-                        <div class="media-detail__link-list">
+                        <div class="media-detail__link-list<?= $heading === 'Lookups' ? ' media-detail__link-list--lookups' : '' ?>">
                             <h5 class="media-detail__list-heading"><?= ViewEscape::escape($heading) ?></h5>
                             <?php foreach ($columnSites as $site): ?>
                                 <div class="media-detail__link-row">
                                     <?= Logo::exists($site['logo']) ? Logo::html($site['logo'], class: 'media-detail__logo') : '<span></span>' ?>
                                     <a href="<?= ViewEscape::escape($site['url']) ?>" target="_blank" rel="noreferrer noopener"><?= ViewEscape::escape($site['label']) ?></a>
                                     <span class="media-detail__muted"><?= $site['found_by'] !== '' ? 'By the ' . ViewEscape::escape($site['found_by']) . ' ID' : '' ?></span>
-                                    <?= $site['id'] !== '' ? $copySlot('<span class="media-detail__id-number">' . ViewEscape::escape($site['id']) . '</span>', $site['id'], 'Copy the ' . $site['label'] . ' ID') : '<span></span>' ?>
+                                    <?= $site['id'] !== '' ? $copySlot(IdNumber::html($site['id']), $site['id'], 'Copy the ' . $site['label'] . ' ID') : '<span></span>' ?>
                                 </div>
                             <?php endforeach; ?>
                         </div>

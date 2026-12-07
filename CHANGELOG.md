@@ -1417,6 +1417,16 @@ All notable changes to this project are documented here. The format follows
   "Queued Rename Files for 2 files.", was hidden, and no toast said it either. It shows on the
   slim band as on the full one, in the band's own colors in every tone, and a message too long
   for the band ends in an ellipsis.
+- **UI — The detail band's Metadata line gives way at narrow widths, and Links keeps its columns
+  apart.** The "Metadata from Sonarr, Plex, TheTVDB, and TMDB" line beside the tabs wrapped
+  upward toward the IDs from 960 pixels to 1,450 pixels wide, and below 960 pixels it took a line
+  of its own over the tabs. It now takes two lines at most beside the tabs, and where it needs
+  more it moves under the tabs to the top of the open sheet as one line, so the band keeps the
+  same layout and height at every width. It is a touch fainter, in the band's muted text color.
+  On the *Links* tab, an ID longer than 10 characters, such as a Jellyfin item's, shows its first
+  10 and an ellipsis, with the whole ID in its tooltip and its copy button, and *Connections*
+  takes the room *Sites* does not need, so no column runs over another and the library names
+  stay readable at 960 and 720 pixels.
 - **Performance — A purge runs in the background, so a large library's purge no longer stops the
   page.** *Purge Scanned Data*, *Delete Library* and *Delete Path* with their purge, a work
   folder's *Remove*, and *Purge Orphaned Files* ran the whole purge inside the page's request, which

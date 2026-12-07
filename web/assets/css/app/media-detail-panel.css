@@ -545,6 +545,13 @@
     user-select: all;
 }
 
+/* An ID the Links pane cuts to its first 10 characters is not selected whole by a click, since
+   the selection would hold the cut text. Its copy button copies the whole ID. */
+.media-detail__id-number--cut {
+    -webkit-user-select: text;
+    user-select: text;
+}
+
 /* A site's logo in the Links pane, in its own colors for the theme. */
 .media-detail__logo {
     display: block;
@@ -576,12 +583,18 @@
     min-width: 0;
 }
 
-/* The line is drawn over its own box, which takes no height, so a line that wraps grows upward
-   into the room under the IDs rather than pushing the band's lines up. Its text is in the band's
-   own text color, because a person reads it, at the caption size of the location line. Each name
-   is a part that never wraps inside, so a narrow band breaks the line only between names, into
-   lines of about the same length that each end at the right edge. Its links keep the band's
-   color under the pointer. */
+/* The line is drawn over its own box, the room the tabs leave in their row, centered on the
+   tabs' labels, so it never pushes the tabs, the IDs, or the path. Two lines at 14px fill the
+   row's 28px, and app/media-panel-sheet moves a line that would take more to the sheet under the
+   tabs, so a wrapped line never rises toward the IDs. Each name is a part that never wraps
+   inside, so the line breaks only between names, into lines of about the same length that each
+   end at the right edge.
+
+   It is secondary text, read last, so it takes the header's muted text color, a touch fainter
+   than the title, the facts, and the IDs, at the caption size of the location line. It sits at
+   the band's right end, where the shade over the picture is lightest, so it casts the header's
+   dark shade close around its letters in every theme, which holds it over a pale picture. Its
+   links take the band's full text color under the pointer. */
 .media-detail__metadata {
     position: relative;
     flex: 1 1 0;
@@ -592,17 +605,62 @@
 .media-detail__metadata-line {
     --provider-credit-link-hover: var(--header-text);
     position: absolute;
+    top: 50%;
     right: 0;
-    bottom: var(--space-2);
     width: max-content;
     max-width: 100%;
     margin: 0;
-    color: var(--header-text);
+    color: var(--header-text-muted);
     font-size: var(--text-caption);
-    line-height: 1.35;
+    line-height: 14px;
     text-align: right;
     text-wrap: balance;
-    text-shadow: 0 var(--space-1) var(--radius-lg) var(--shadow-text);
+    text-shadow: 0 1px 2px var(--header-text-shade), 0 0 var(--space-3) var(--header-text-shade);
+    transform: translateY(-50%);
+}
+
+/* While the line has no room beside the tabs, the band keeps its box, so app/media-panel-sheet
+   can measure it again as the band widens, and the sheet shows it under the tabs instead. */
+.media-detail[data-metadata-place="sheet"] .media-detail__metadata {
+    visibility: hidden;
+}
+
+/* The line under the tabs, at the top of the sheet: one line in the sheet's muted text, which
+   ends at the panes' right edge, left of the sheet's tools, and is cut with an ellipsis where
+   even one line is too long. The pane under it takes the rest of the sheet, and its top padding
+   gives way to the line, so the pane loses only a few pixels of its rows. */
+.media-detail__sheet-sources {
+    display: none;
+}
+
+.media-detail[data-metadata-place="sheet"] .media-detail__sheet-sources {
+    --provider-credit-link-hover: var(--text);
+    display: block;
+    flex: none;
+    overflow: hidden;
+    margin: 0;
+    padding: var(--space-3) calc(var(--space-8) + 80px) 0 var(--media-detail-indent);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    line-height: 16px;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.media-detail[data-metadata-place="sheet"] .media-detail__sheet:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+}
+
+.media-detail[data-metadata-place="sheet"] .media-detail__sheet > .media-detail__pane {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+}
+
+.media-detail[data-metadata-place="sheet"] .media-detail__pane:not(.media-detail__pane--flush) {
+    padding-top: var(--space-3);
 }
 
 .media-detail__metadata-part {
@@ -652,7 +710,7 @@
     }
 
     .media-panel-shell[data-band="full"] :where(.media-detail:not(.media-selection)) .media-detail__band {
-        grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+        grid-template-rows: auto auto auto minmax(0, 1fr);
         align-items: center;
         row-gap: var(--space-1);
     }
@@ -725,26 +783,16 @@
         grid-row: 3;
     }
 
-    /* The sources take a line of their own over the tabs, which the band's extra height at this
-       width holds, because the tabs leave too little room beside them. */
+    /* The tabs and the Metadata line beside them start at the band's edge, under the poster.
+       The line keeps clear of the sheet's tools, which hang at the end of the tabs here, and it
+       moves under the tabs where the room left is too narrow for it. */
     .media-panel-shell[data-band="full"] :where(.media-detail:not(.media-selection)) .media-detail__foot {
-        display: contents;
+        grid-row: 4;
+        grid-column: 1 / -1;
     }
 
     .media-panel-shell[data-band="full"] :where(.media-detail:not(.media-selection)) .media-detail__metadata {
-        grid-row: 4;
-        grid-column: 1 / -1;
-        align-self: end;
-    }
-
-    .media-panel-shell[data-band="full"] :where(.media-detail:not(.media-selection)) .media-detail__metadata-line {
-        position: static;
-        width: auto;
-    }
-
-    .media-panel-shell[data-band="full"] :where(.media-detail:not(.media-selection)) .media-detail__tabs {
-        grid-row: 5;
-        grid-column: 1 / -1;
+        margin-inline-end: calc(2 * var(--ctl-height-sm) + var(--space-2) + var(--space-4));
     }
 }
 
@@ -1363,11 +1411,42 @@
 
 /* Links: the media managers and servers, and the sites, each a column of the same rows. */
 /* Up to three lists side by side: the managers and servers, the sites with IDs of their own,
-   and the lookups by another site's ID. */
+   and the lookups by another site's ID. Each starts as wide as its rows and shares the room
+   left over, up to 420px, or 520px for Connections. Where the pane is narrower, Lookups gives
+   up the room its notes do not need first, Connections then cuts its library names, and Sites
+   never narrows, so Connections keeps the room Sites does not need and no list runs over
+   another. */
 .media-detail__link-lists {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 420px));
+    display: flex;
+    align-items: flex-start;
     gap: var(--space-14);
+}
+
+.media-detail__link-lists > .media-detail__link-list {
+    flex: 1 0 auto;
+    min-width: min-content;
+    max-width: 420px;
+}
+
+.media-detail__link-lists > .media-detail__link-list--connections {
+    flex-shrink: 1;
+    max-width: 520px;
+}
+
+.media-detail__link-lists > .media-detail__link-list--lookups {
+    flex-shrink: 8;
+}
+
+/* A narrower pane keeps its room for the library names: the lists stand closer, and a name
+   column is only as wide as its names. */
+@media (width < 1200px) {
+    .media-detail__link-lists {
+        gap: var(--space-10);
+    }
+
+    .media-detail__link-lists > .media-detail__link-list {
+        grid-template-columns: 22px max-content minmax(0, 1fr) max-content;
+    }
 }
 
 .media-detail__list-heading {

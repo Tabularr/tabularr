@@ -33,6 +33,11 @@
  * comparison's volume control fetches that volume into the same place, and app/strip-fold folds
  * the volumes that do not fit the row, the chosen one always shown.
  *
+ * The detail band's Metadata line stays beside the tabs while it takes two lines at most there,
+ * and otherwise the band hides it and the sheet shows it under the tabs as one line, so the
+ * tabs, the IDs, and the path never give way to it. The band's `data-metadata-place` says which,
+ * and it is measured again whenever the line's size changes.
+ *
  * The band options menu and the two Columns menus sit in the panel shell. A Columns menu hangs
  * under the comparison's button and follows it as the pane scrolls, and it closes when the
  * sheet changes tab, which hides the button. Each band option
@@ -170,6 +175,9 @@ function shellFlag(key) {
 export function initMediaPanelSheet(content, options = {}) {
     syncKeepOpenButtons();
     const band = content.querySelector(".media-detail");
+    if (band instanceof HTMLElement) {
+        placeMetadataSources(band);
+    }
     if (!(band instanceof HTMLElement) || band !== detail()) {
         return;
     }
@@ -186,6 +194,32 @@ export function initMediaPanelSheet(content, options = {}) {
     }
     focusCurrentRow = options.keepSheet === true;
     openTab(tab);
+}
+
+/** The most lines the Metadata line takes beside the tabs before it moves under them. */
+const METADATA_LINES = 2;
+
+/**
+ * Places the band's Metadata line beside the tabs while it takes two lines at most there, and
+ * under them in the sheet otherwise, and places it again whenever the line's size changes, as
+ * the window or the tabs' summaries change the room the tabs leave it. The band keeps the line's
+ * box while it is in the sheet, so the line is measured in its place beside the tabs every time.
+ *
+ * @param {HTMLElement} band
+ */
+export function placeMetadataSources(band) {
+    const line = band.querySelector(".media-detail__metadata-line");
+    if (!(line instanceof HTMLElement)) {
+        return;
+    }
+    const place = () => {
+        const box = line.getBoundingClientRect();
+        const lineHeight = Number.parseFloat(getComputedStyle(line).lineHeight);
+        const fits = box.width > 0 && Number.isFinite(lineHeight) && box.height <= lineHeight * METADATA_LINES + 1;
+        band.dataset.metadataPlace = fits ? "band" : "sheet";
+    };
+    place();
+    watchStrip(line, place);
 }
 
 /** @param {HTMLElement} band */
