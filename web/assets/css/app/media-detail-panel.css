@@ -368,6 +368,21 @@
     letter-spacing: 0.03em;
 }
 
+/* A library's or a folder's name can be longer than the band is wide, so its chip gives way on
+   a narrow band and cuts the name with an ellipsis, and its title holds the whole name. It takes
+   at most two fifths of its line, which leaves the rest to the folders that follow it. The
+   episode code is short and stays whole. */
+.media-detail__library {
+    display: block;
+    flex-shrink: 1;
+    min-width: 0;
+    max-width: 40%;
+    overflow: hidden;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 /* The short location walks down from the library's chip: a chip for each folder above the
    title's, then the title's folder and those under it, a chevron between each. */
 .media-detail__location {
