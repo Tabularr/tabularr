@@ -98,6 +98,36 @@ final class WholeWordCut
     }
 
     /**
+     * The words a cut such as `Show Title...` keeps, without its three dots and the separators
+     * before them, or the text as it is when it is no cut.
+     */
+    public static function keptWords(string $cut): string
+    {
+        return str_ends_with($cut, '...') ? (preg_replace(self::TRAILING, '', $cut) ?? $cut) : $cut;
+    }
+
+    /**
+     * `$cut` when it is a cut of `$title` that keeps fewer of its whole words, as the show's title
+     * of another episode in the folder can be of this episode's, or null when it is not: when it
+     * has no three dots, keeps a word `$title` does not have, ends in the middle of a word of
+     * `$title`, or keeps every word `$title` has.
+     */
+    public static function shorterCut(string $title, string $cut): ?string
+    {
+        if (!str_ends_with($cut, '...')) {
+            return null;
+        }
+        [$ends] = self::wordEnds($title);
+        for ($words = 1; $words < count($ends); $words++) {
+            if (self::keep($title, $ends, $words) === $cut) {
+                return $cut;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * The first `$words` words of `$title`, without the separators that followed the last of
      * them, and `...`.
      *

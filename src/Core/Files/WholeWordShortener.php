@@ -30,7 +30,9 @@ use App\Core\Utils\PathNormalizer;
  * title before the first of them, so a cut at a dot inside the title drops none of them.
  *
  * The show's title before an episode's marker is cut the same way only when the rules allow it,
- * and only once the episode title is at its fewest. A name no cut fits is returned with the
+ * and only once the episode title is at its fewest. When the rules carry the show's title that
+ * every episode of the folder gets, a name whose show's title is a longer form of the same words
+ * starts from that one instead, so its episode title is cut only as far as its path still needs. A name no cut fits is returned with the
  * counts that say how much shorter its folders would have to be. A name its folder holds whose
  * path is within the limit is kept as it is, and a name this cuts also leaves room, within the
  * {@see FittedFileName::MAX_LENGTH} its folder allows one name, for the longest sidecar beside it.
@@ -78,14 +80,31 @@ final class WholeWordShortener
         $folderUnits = MountMapResolver::utf16Length(PathNormalizer::join($clientFolder, $name)) - MountMapResolver::utf16Length($name);
         $withinPath = static fn(string $candidate): bool => $folderUnits + MountMapResolver::utf16Length($candidate) + $reserveUnits <= $pathLimit;
         $fits = static fn(string $candidate): bool => FittedFileName::length($candidate, $unit) + $reserveLength <= FittedFileName::MAX_LENGTH && $withinPath($candidate);
-        $shorter = static fn(string $candidate): bool => MountMapResolver::utf16Length($candidate) < MountMapResolver::utf16Length($name)
-            && FittedFileName::length($candidate, $unit) < FittedFileName::length($name, $unit);
 
         $notUtf8 = InvalidUtf8::isIn($name);
         $neverCut = $pairedSidecar || $notUtf8;
         $title = FileNameTitle::fromName($name, $namingFormat);
-        [$titleEnds, $titleInCharacters] = $neverCut ? [[], false] : WholeWordCut::wordEnds($title->title);
         $show = $neverCut ? null : FileNameTitle::beforeIdentity($name, $title);
+        $currentShow = $show === null ? '' : $show->title;
+        // The name with the show's title every episode of the folder gets, when the rules carry one
+        // that is a shorter cut of this name's show's title, which every cut below starts from.
+        $base = $name;
+        $seriesShow = $show !== null && $rules->shortenShowTitle && $rules->seriesShowTitle !== null
+            ? WholeWordCut::shorterCut($show->title, $rules->seriesShowTitle)
+            : null;
+        if ($show !== null && $seriesShow !== null) {
+            $matched = $show->before . $seriesShow . substr($name, strlen($show->before) + strlen($show->title));
+            $matchedTitle = FileNameTitle::fromName($matched, $namingFormat);
+            $matchedShow = FileNameTitle::beforeIdentity($matched, $matchedTitle);
+            if ($matchedShow !== null && $matchedShow->title === $seriesShow) {
+                [$base, $title, $show] = [$matched, $matchedTitle, $matchedShow];
+            } else {
+                $seriesShow = null;
+            }
+        }
+        $shorter = static fn(string $candidate): bool => MountMapResolver::utf16Length($candidate) < MountMapResolver::utf16Length($base)
+            && FittedFileName::length($candidate, $unit) < FittedFileName::length($base, $unit);
+        [$titleEnds, $titleInCharacters] = $neverCut ? [[], false] : WholeWordCut::wordEnds($title->title);
         [$showEnds, $showInCharacters] = $show === null ? [[], false] : WholeWordCut::wordEnds($show->title);
         $titleCount = count($titleEnds);
         $showCount = count($showEnds);
@@ -96,9 +115,9 @@ final class WholeWordShortener
         // so the title then keeps every word.
         $fewestNotShorter = false;
         $titleFewest = WholeWordCut::fewestWords($title->title, $titleEnds, $rules->fewestTitleCharacters);
-        $atFewestTitle = $titleFewest < $titleCount ? self::cut($title, $titleEnds, $titleFewest) : $name;
+        $atFewestTitle = $titleFewest < $titleCount ? self::cut($title, $titleEnds, $titleFewest) : $base;
         if (!$shorter($atFewestTitle)) {
-            [$fewestNotShorter, $titleFewest, $atFewestTitle] = [$titleFewest < $titleCount, $titleCount, $name];
+            [$fewestNotShorter, $titleFewest, $atFewestTitle] = [$titleFewest < $titleCount, $titleCount, $base];
         }
         $showFewest = $rules->shortenShowTitle && $show !== null ? WholeWordCut::fewestWords($show->title, $showEnds, $rules->fewestShowTitleCharacters) : $showCount;
         $atFewest = $show !== null && $showFewest < $showCount ? self::cutShow($show, $showEnds, $showFewest, $atFewestTitle) : $atFewestTitle;
@@ -112,8 +131,11 @@ final class WholeWordShortener
         // A current name that a file name can hold is judged by its path alone, because a name in
         // an alphabet of two or three bytes a letter is close to the 255 bytes Linux allows long
         // before its path is long. Only a name this cuts keeps the room for a sidecar beside it.
-        if ($withinPath($name) && FittedFileName::fits($name, $unit)) {
+        // A name that gets the shared show's title is a new name, so it keeps the sidecar's room too.
+        if ($base === $name && $withinPath($name) && FittedFileName::fits($name, $unit)) {
             [$fitted, $titleKept, $showKept] = [$name, $titleCount, $showCount];
+        } elseif ($base !== $name && $fits($base)) {
+            [$fitted, $titleKept, $showKept] = [$base, $titleCount, $showCount];
         } elseif (!$neverCut) {
             for ($words = $titleCount - 1; $fitted === null && $words >= $titleFewest; $words--) {
                 $candidate = self::cut($title, $titleEnds, $words);
@@ -137,8 +159,13 @@ final class WholeWordShortener
             titleKind: $title->kind,
             titleCharacters: WholeWordCut::characters($title->title),
             titleCharactersKept: WholeWordCut::keptCharacters($title->title, $titleEnds, $titleKept),
-            showCharacters: $show === null ? 0 : WholeWordCut::characters($show->title),
-            showCharactersKept: $show === null ? 0 : WholeWordCut::keptCharacters($show->title, $showEnds, $showKept),
+            showCharacters: $show === null ? 0 : WholeWordCut::characters($currentShow),
+            showCharactersKept: match (true) {
+                $show === null => 0,
+                // The shared show's title counts the words it keeps of this name's own, as a cut does.
+                $seriesShow !== null && $showKept >= $showCount => WholeWordCut::characters(WholeWordCut::keptWords($seriesShow)),
+                default => WholeWordCut::keptCharacters($show->title, $showEnds, $showKept),
+            },
             pathLimit: $pathLimit,
             reserveUnits: $reserveUnits,
             reserveSuffix: $reserveSuffix,
@@ -151,6 +178,9 @@ final class WholeWordShortener
             showInCharacters: $showInCharacters,
             fewestWouldNotBeShorter: $fewestNotShorter,
             unit: $unit,
+            currentShowTitle: $currentShow,
+            showTitle: $show === null ? '' : ($showKept >= $showCount ? $show->title : WholeWordCut::keep($show->title, $showEnds, $showKept)),
+            showTitleMatchesSeries: $seriesShow !== null && $fitted !== null && $showKept >= $showCount,
         );
     }
 
