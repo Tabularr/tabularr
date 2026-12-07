@@ -1360,7 +1360,7 @@ function taskLabelsHtml(labels) {
         .map((item) => badgeHtml(item.text, {
             small: true,
             tone: typeof item.tone === "string" ? item.tone : "neutral",
-            attributes: typeof item.title === "string" && item.title !== "" ? {title: item.title} : {},
+            attributes: typeof item.title === "string" && item.title !== "" ? {"data-tooltip": item.title} : {},
             dotColor: typeof item.color === "string" ? item.color : "",
         }))
         .join(" ");

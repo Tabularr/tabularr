@@ -50,6 +50,18 @@ describe("new-subtitles", () => {
 
             expect(rememberedFilters()).toEqual({"languages[]": ["en"]});
         });
+
+        it("leaves out a filter the address names, so the address keeps what it names", () => {
+            window.localStorage.setItem(STORAGE_KEYS.show, "shows");
+            window.localStorage.setItem(STORAGE_KEYS.origin, "external");
+            window.localStorage.setItem(STORAGE_KEYS.languages, "en");
+            window.history.replaceState(null, "", "/new-subtitles?show=movies&alert=reads_as");
+
+            expect(rememberedFilters()).toEqual({origin: "external", "languages[]": ["en"]});
+
+            window.history.replaceState(null, "", "/new-subtitles?origin=&languages[]=fr");
+            expect(rememberedFilters()).toEqual({show: "shows"});
+        });
     });
 
     describe("the page size menu", () => {

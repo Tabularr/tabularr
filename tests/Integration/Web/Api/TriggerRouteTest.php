@@ -478,7 +478,11 @@ final class TriggerRouteTest extends TestCase
         self::assertSame(['The API token was sent in the URL, where it is never read.'], $this->refusalReasons($id));
     }
 
-    /** The counted refusals of a trigger, as its count and newest cause, and '' when it has no row. */
+    /**
+     * The counted refusals of a trigger, as its count and newest cause, and '' when it has no row.
+     *
+     * @phpstan-impure
+     */
     private function countedRun(int $triggerId): string
     {
         return \App\Core\Utils\Cast::toString($this->db->querySingle("SELECT counted || ':' || ifnull(cause, '') FROM runtime.trigger_refusals WHERE trigger_id = " . $triggerId));

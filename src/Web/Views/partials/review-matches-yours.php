@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\Json;
+use App\Core\Utils\PathNormalizer;
 use App\Web\Config\Icon;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\RowMenu;
@@ -47,7 +48,7 @@ $dates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dat
                     </span>
                     <div class="pm-row-id">
                         <h2 class="pm-row-title"><?= ViewEscape::name($row->name()) ?></h2>
-                        <p class="pm-row-folder"><span><?= ViewEscape::escape($row->kindLabel()) ?></span><span><?= ViewEscape::escape($row->label) ?></span><span data-tooltip="The title's folder"><?= ViewEscape::name(basename(str_replace('\\', '/', $decision->titlePath))) ?></span></p>
+                        <p class="pm-row-folder"><span><?= ViewEscape::escape($row->kindLabel()) ?></span><span><?= ViewEscape::escape($row->label) ?></span><span data-tooltip="The title's folder"><?= ViewEscape::name(PathNormalizer::baseName($decision->titlePath)) ?></span></p>
                         <p class="pm-row-facts pm-decision">
                             <?php if ($record !== null): ?>
                                 <span>You confirmed <?= SiteIdLink::withCopy($record['label'], $record['id'], $record['url']) ?><?php if ($decision->recordName !== ''): ?> <span class="pm-decision__record"><?= ViewEscape::name($decision->recordName) ?></span><?php endif; ?></span>

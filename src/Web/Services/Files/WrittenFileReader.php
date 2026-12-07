@@ -9,6 +9,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\PathNormalizer;
 use App\Library\Files\MediaFileEventRepository;
 use App\Library\Files\WrittenSidecar;
 use App\Library\Files\WrittenStamp;
@@ -69,7 +70,7 @@ class WrittenFileReader
         if ($written === null) {
             return self::refused('This run recorded no such file');
         }
-        $name = basename(str_replace('\\', '/', $written->path));
+        $name = PathNormalizer::baseName($written->path);
         if ($name !== $written->name || !self::isWrittenKind($name)) {
             return self::refused('Only a .plexmatch or NFO file a run wrote can be shown here');
         }

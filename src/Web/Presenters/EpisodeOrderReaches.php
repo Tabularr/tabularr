@@ -1,0 +1,316 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Presenters;
+
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DateFormatter;
+use App\MediaServer\Plexmatch\PlexmatchFacts;
+use App\MediaServer\Plexmatch\PlexmatchRefusal;
+use App\MediaServer\Plexmatch\PlexmatchRule;
+use App\MetadataProvider\Models\ExternalIdScheme;
+
+/**
+ * The panels under an Episode Matching card's season table once a person clicked an order's name:
+ * one for each place that order has to reach, in this order: Tabularr, each Plex server, each
+ * Jellyfin and Emby server, so the media servers stand together, .plexmatch Files where Plex shows
+ * the series, the files on disk, and the provider the order comes from. A server's panel also says what the server shows of the series
+ * now, because nothing about the series stands outside the panels. Each panel reads only what the
+ * row holds, so drawing them asks nothing more of the database or of a server.
+ */
+final class EpisodeOrderReaches
+{
+    /** The values of TheTVDB's Aired order on a line, which the decider counts for a series that ended. */
+    private const string AIRED = 'aired:';
+
+    /**
+     * The panels of the order on the row's line `$card`, or none when the row has no such line.
+     *
+     * @param string|null $today The configured zone's today, which says whether Plex still offers TVDB's orders, or null for today.
+     * @return list<EpisodeOrderReach>
+     */
+    public static function of(EpisodeOrderReviewRow $row, int $card, DateFormatter $dates, ?string $today = null): array
+    {
+        $line = $row->lines[$card] ?? null;
+        if ($line === null) {
+            return [];
+        }
+        $tvdb = $line === $row->tvdbLine();
+        $panels = [self::tabularr($row, $card, $tvdb)];
+        $plex = array_values(array_filter(self::servers($row), static fn(EpisodeOrderUser $server): bool => $server->kind === EpisodeOrderUser::SHOW_ORDER));
+        foreach ($plex as $server) {
+            $panels[] = self::plex($row, $server, $line, $card, $tvdb, $dates, $today);
+        }
+        foreach (self::servers($row) as $server) {
+            if ($server->kind !== EpisodeOrderUser::SHOW_ORDER) {
+                $panels[] = self::displayOrder($row, $server, $line, $card);
+            }
+        }
+        if ($plex !== []) {
+            $panels[] = self::plexmatch($row, $card);
+        }
+        $panels[] = self::files($row, $card, $tvdb);
+        $panels[] = self::provider($row, $line, $tvdb);
+
+        return $panels;
+    }
+
+    /**
+     * What the decider would be told of the series, from what Tabularr stored of its Plex servers:
+     * how many hold it, whether one reads NFO files, which order they show it in and whether that
+     * order fits, and whether an order they list fits. The .plexmatch panel offers its button only
+     * where {@see PlexmatchRule} plans a file for these facts.
+     */
+    public static function plexmatchFacts(EpisodeOrderReviewRow $row): PlexmatchFacts
+    {
+        $plex = array_values(array_filter(self::servers($row), static fn(EpisodeOrderUser $user): bool => $user->kind === EpisodeOrderUser::SHOW_ORDER));
+        $current = $plex[0]->line ?? null;
+        $line = $current === null ? null : $row->lines[$current] ?? null;
+        $tvdb = $line !== null && $line === $row->tvdbLine();
+        $fits = static fn(?EpisodeOrderLine $one): ?bool => match (true) {
+            $one === null => null,
+            $one === $row->tvdbLine() => $row->status === 'ended' && $one->value === self::AIRED && $one->score !== null && $one->fitsEvery(),
+            $one->score === null => null,
+            default => $one->fitsEvery(),
+        };
+        $currentFits = $fits($line);
+        $fittingListed = '';
+        $unread = $currentFits === null;
+        foreach ($plex as $server) {
+            foreach ($server->lists as $listed) {
+                $one = $listed === null ? null : $row->lines[$listed] ?? null;
+                $listedFits = $fits($one);
+                if ($listedFits === true && $fittingListed === '' && $one !== null) {
+                    $fittingListed = $one->name();
+                }
+                $unread = $unread || $listedFits === null;
+            }
+        }
+
+        return new PlexmatchFacts(
+            count($plex),
+            array_any($plex, static fn(EpisodeOrderUser $user): bool => $user->readsNfo),
+            array_any($plex, static fn(EpisodeOrderUser $user): bool => $user->line !== $current),
+            $currentFits,
+            $line?->name() ?? '',
+            $fittingListed,
+            !$tvdb,
+            $unread,
+        );
+    }
+
+    private static function tabularr(EpisodeOrderReviewRow $row, int $card, bool $tvdb): EpisodeOrderReach
+    {
+        $name = 'Tabularr';
+        if ($tvdb) {
+            return new EpisodeOrderReach(EpisodeOrderReach::TABULARR, $name, EpisodeOrderReach::NOT_POSSIBLE, 'Episode Matching sets only TMDB\'s orders in Tabularr, and the series\' Metadata Choices set any other.');
+        }
+        $user = self::tabularrUser($row);
+        if ($user !== null && $user->line === $card) {
+            return match ($user->state) {
+                EpisodeOrderUser::WAITING => new EpisodeOrderReach(EpisodeOrderReach::TABULARR, $name, EpisodeOrderReach::WORKING, 'Tabularr fetches the episodes of this series in this order.'),
+                EpisodeOrderUser::FAILED  => new EpisodeOrderReach(EpisodeOrderReach::TABULARR, $name, EpisodeOrderReach::ACTION, $user->why, EpisodeOrderWayAction::UseOrder),
+                default                   => new EpisodeOrderReach(EpisodeOrderReach::TABULARR, $name, EpisodeOrderReach::DONE, 'Tabularr numbers this series by this order, which has ' . self::atNumber($row->lines[$card]) . ' at the same episode number.'),
+            };
+        }
+
+        return new EpisodeOrderReach(EpisodeOrderReach::TABULARR, $name, EpisodeOrderReach::ACTION, 'Tabularr would number this series by this order, which has ' . self::atNumber($row->lines[$card]) . ' at the same episode number.', EpisodeOrderWayAction::UseOrder);
+    }
+
+    /** How many of the files an order has at the same episode number, counted as the season table counts them, such as "7 of the 10 files" or "all 10 files". */
+    private static function atNumber(EpisodeOrderLine $line): string
+    {
+        $total = $line->total();
+        $fitting = $line->score?->fitting() ?? 0;
+
+        return match (true) {
+            $total === 1 && $fitting === 1 => 'the file',
+            $fitting === $total            => 'all ' . CountFormatter::format($total) . ' files',
+            default                        => CountFormatter::format($fitting) . ' of the ' . CountFormatter::withNoun($total, 'file', 'files'),
+        };
+    }
+
+    /** What a media server shows of the series now, the server's own row of the facts, or null for one that holds none of its files. */
+    private static function shows(EpisodeOrderReviewRow $row, EpisodeOrderUser $server): ?EpisodeServerShows
+    {
+        return array_find($row->servers, static fn(EpisodeServerShows $shows): bool => $shows->connectionId === $server->connectionId);
+    }
+
+    /**
+     * A server's panel with what the server shows of the series now under its state.
+     */
+    private static function withFact(EpisodeOrderReach $panel, ?EpisodeServerShows $shows): EpisodeOrderReach
+    {
+        return $shows === null ? $panel : $panel->withFact($shows->name . ' ' . $shows->sentence() . '.', $shows->wrong() > 0);
+    }
+
+    /**
+     * A Plex server's panel. Set in Plex says what Plex would show in the card's order, counted as
+     * the season table counts the order's files, says before its button when that is fewer files
+     * than Plex shows right now, and where Plex shows TheTVDB's order and the card's order has
+     * every file at its number, says why to set it while Plex still shows every file right.
+     */
+    private static function plex(EpisodeOrderReviewRow $row, EpisodeOrderUser $server, EpisodeOrderLine $line, int $card, bool $tvdb, DateFormatter $dates, ?string $today): EpisodeOrderReach
+    {
+        $shows = self::shows($row, $server);
+        $panel = static fn(string $state, string $why = '', ?EpisodeOrderWayAction $action = null, string $wish = ''): EpisodeOrderReach => self::withFact(new EpisodeOrderReach(EpisodeOrderReach::SERVER, $server->name, $state, $why, $action, $server->logo, $wish), $shows);
+        $set = static function (string $failed, string $wish) use ($panel, $server, $line, $shows, $row, $dates, $today): EpisodeOrderReach {
+            $would = $server->name . ' would show ' . self::atNumber($line) . ' as the right episode.';
+            $right = $shows === null ? null : $shows->files - $shows->wrong();
+            $fewer = $right !== null && ($line->score?->fitting() ?? 0) < $right;
+            $now = $server->line !== null && $row->lines[$server->line] === $row->tvdbLine() && $line->fitsEvery() && $shows !== null && $shows->wrong() === 0
+                ? ' ' . rtrim(EpisodeOrderLine::tvdbInPlexTooltip($dates, $today), '.') . ', so set this order while Plex still shows every file as the right episode.'
+                : '';
+            $reach = $panel(EpisodeOrderReach::ACTION, $failed !== '' ? $failed : $would . $now, EpisodeOrderWayAction::SetInPlex, $wish);
+
+            return $fewer ? $reach->withWarn($server->name . ' would show fewer files as the right episode in this order than it shows now.') : $reach;
+        };
+        if ($server->line === $card && $server->state === '') {
+            return $panel(EpisodeOrderReach::DONE);
+        }
+        if ($server->line === $card && $server->state === EpisodeOrderUser::WAITING) {
+            return $panel(EpisodeOrderReach::WORKING, 'Tabularr sets this order in ' . $server->typeLabel . '.');
+        }
+        $failed = $server->line === $card && $server->state === EpisodeOrderUser::FAILED ? $server->why : '';
+        $wish = $line->plexWish($tvdb ? ExternalIdScheme::Tvdb : ExternalIdScheme::Tmdb);
+        if ($tvdb) {
+            return ($today ?? $dates->today()) >= EpisodeOrderLine::OFFERED_UNTIL_DAY || $wish === ''
+                ? $panel(EpisodeOrderReach::NOT_POSSIBLE, EpisodeOrderLine::tvdbInPlexTooltip($dates, $today))
+                : $set($failed, $wish);
+        }
+        if (!$server->listsRead) {
+            return $panel(EpisodeOrderReach::NOT_POSSIBLE, 'Plex lists TMDB\'s orders for a series only after it refreshes the series, so refresh it in Plex and sync to see whether Plex lists this one.');
+        }
+        if (!in_array($card, $server->lists, true) || $wish === '') {
+            return $panel(EpisodeOrderReach::NOT_POSSIBLE, 'Plex does not list this order for this series. Choose an order Plex lists to set it in Plex.');
+        }
+
+        return $set($failed, $wish);
+    }
+
+    /**
+     * A Jellyfin or Emby server's panel. Such a server offers under Display order only the orders
+     * of the provider it reads the series' episodes from, so a server that reads them from the
+     * other provider says where that is chosen.
+     */
+    private static function displayOrder(EpisodeOrderReviewRow $row, EpisodeOrderUser $server, EpisodeOrderLine $line, int $card): EpisodeOrderReach
+    {
+        $shows = self::shows($row, $server);
+        if ($server->line === $card) {
+            return self::withFact(new EpisodeOrderReach(EpisodeOrderReach::SERVER, $server->name, EpisodeOrderReach::DONE, logo: $server->logo), $shows);
+        }
+        $type = $server->typeLabel !== '' ? $server->typeLabel : $server->name;
+        $why = $server->readsFrom !== '' && $server->readsFrom !== $line->provider
+            ? $type . ' reads the episodes of this series from ' . $server->readsFrom . ', so its display orders are ' . $server->readsFrom . '\'s. To show it in a ' . $line->provider . ' order, put ' . $line->provider . ' first among the episode metadata downloaders of its library in ' . $type . ', and refresh the series.'
+            : 'Tabularr cannot set the order ' . $type . ' shows. Open the series in ' . $type . ', choose Edit metadata in its menu, and choose this order under Display order.';
+
+        return self::withFact(new EpisodeOrderReach(EpisodeOrderReach::SERVER, $server->name, EpisodeOrderReach::NOT_POSSIBLE, $why, logo: $server->logo), $shows);
+    }
+
+    /**
+     * Write .plexmatch Files, offered only where every Plex library shows the series in the card's
+     * order, some files have other numbers in it, Tabularr is sure of their episodes, and
+     * {@see PlexmatchRule} plans a file, so the button never queues a run that writes nothing.
+     */
+    private static function plexmatch(EpisodeOrderReviewRow $row, int $card): EpisodeOrderReach
+    {
+        $panel = static fn(string $state, string $why, ?EpisodeOrderWayAction $action = null): EpisodeOrderReach => new EpisodeOrderReach(EpisodeOrderReach::PLEXMATCH, '.plexmatch Files', $state, $why, $action);
+        $line = $row->lines[$card];
+        if ($line->fitsEvery()) {
+            return $panel(EpisodeOrderReach::NOT_NEEDED, 'Every file has its own episode number in this order, so Plex needs no hints for it.');
+        }
+        $facts = self::plexmatchFacts($row);
+        if ($facts->ordersDiffer) {
+            return $panel(EpisodeOrderReach::NOT_POSSIBLE, 'The Plex libraries that hold this series show it in different orders, and one file cannot hold the numbers of both.');
+        }
+        $plex = array_filter(self::servers($row), static fn(EpisodeOrderUser $user): bool => $user->kind === EpisodeOrderUser::SHOW_ORDER);
+        if (array_any($plex, static fn(EpisodeOrderUser $user): bool => $user->orderUnread)) {
+            return $panel(EpisodeOrderReach::NOT_POSSIBLE, 'Tabularr has not read the order Plex shows this series in yet, so it cannot tell whether hints would help. Get Latest from Plex reads it.');
+        }
+        if (array_any($plex, static fn(EpisodeOrderUser $user): bool => $user->line !== $card)) {
+            return $panel(EpisodeOrderReach::NOT_POSSIBLE, 'The hints use the order Plex shows the series in, and that is not this order.');
+        }
+        $refusal = PlexmatchRule::refusal($facts)?->refusal;
+        if ($refusal !== null) {
+            return match ($refusal) {
+                PlexmatchRefusal::OrderFits, PlexmatchRefusal::AnotherOrderFits => $panel(EpisodeOrderReach::NOT_NEEDED, 'Plex lists an order that has every file at its own episode number, so Tabularr writes no .plexmatch file.'),
+                PlexmatchRefusal::ReadsNfo => $panel(EpisodeOrderReach::NOT_POSSIBLE, 'A Plex library that holds this series reads NFO files, which a .plexmatch file turns off.'),
+                PlexmatchRefusal::NotTmdbOrder => $panel(EpisodeOrderReach::NOT_POSSIBLE, 'The hints hold TMDB\'s numbers, and this is not one of TMDB\'s orders.'),
+                default => $panel(EpisodeOrderReach::NOT_POSSIBLE, 'The files are not counted in every order Plex lists yet, so Tabularr cannot tell whether one of them has every file at its own episode number. Fetch Other TMDB Orders counts them.'),
+            };
+        }
+        $score = $line->score;
+        $sure = $score === null ? 0 : $score->fitting() + $score->other;
+        if ($score === null || $sure === 0 || $score->other === 0) {
+            return $panel(EpisodeOrderReach::NOT_POSSIBLE, 'Tabularr is not sure of the episode in any file at another number yet, so the hints would hold nothing. Check the files in Compare Episodes first.');
+        }
+        $others = array_values(array_unique(array_map(static fn(EpisodeServerShows $server): string => $server->name, array_filter($row->servers, static fn(EpisodeServerShows $server): bool => !$server->readsHints))));
+        $why = 'The hints give Plex the episode of ' . ($sure === $line->total() ? ($sure === 1 ? 'the file' : 'each of the ' . CountFormatter::format($sure) . ' files') : CountFormatter::format($sure) . ' of the ' . CountFormatter::format($line->total()) . ' files, the ones Tabularr is sure of') . '.';
+
+        return $panel(EpisodeOrderReach::ACTION, $others === [] ? $why : $why . ' Only Plex reads them.', EpisodeOrderWayAction::WritePlexmatch);
+    }
+
+    private static function files(EpisodeOrderReviewRow $row, int $card, bool $tvdb): EpisodeOrderReach
+    {
+        $panel = static fn(string $state, string $why, ?EpisodeOrderWayAction $action = null): EpisodeOrderReach => new EpisodeOrderReach(EpisodeOrderReach::FILES, 'Files on Disk', $state, $why, $action);
+        $line = $row->lines[$card];
+        if ($line->fitsEvery()) {
+            return $panel(EpisodeOrderReach::NOT_NEEDED, 'Every file has its own episode number in this order.');
+        }
+        if ($row->managedBy !== '') {
+            return $panel(EpisodeOrderReach::NOT_POSSIBLE, $row->managedBy . ' manages this series and would rename the files back.');
+        }
+        if ($tvdb) {
+            return $panel(EpisodeOrderReach::NOT_POSSIBLE, 'A rename gives the files the numbers of the order Tabularr uses, which is one of TMDB\'s.');
+        }
+        $user = self::tabularrUser($row);
+        if ($user === null || $user->line !== $card || $user->state !== '') {
+            return $panel(EpisodeOrderReach::NOT_POSSIBLE, 'Set this order in Tabularr first, because a rename gives the files the numbers of the order Tabularr uses.');
+        }
+        $other = $line->score->other ?? 0;
+
+        return $panel(EpisodeOrderReach::ACTION, $other > 0 ? 'It gives ' . CountFormatter::withNoun($other, 'file', 'files') . ' the numbers of this order.' : 'It gives the files the numbers of this order.', EpisodeOrderWayAction::Rename);
+    }
+
+    private static function provider(EpisodeOrderReviewRow $row, EpisodeOrderLine $line, bool $tvdb): EpisodeOrderReach
+    {
+        $name = $line->provider;
+        if ($line->fitsEvery()) {
+            return new EpisodeOrderReach(EpisodeOrderReach::PROVIDER, $name, EpisodeOrderReach::NOT_NEEDED, 'Every file has its own episode number in this order.');
+        }
+        if ($tvdb) {
+            return $row->tvdbUrl === ''
+                ? new EpisodeOrderReach(EpisodeOrderReach::PROVIDER, $name, EpisodeOrderReach::NOT_POSSIBLE, 'This series has no TVDB ID.')
+                : new EpisodeOrderReach(EpisodeOrderReach::PROVIDER, $name, EpisodeOrderReach::ACTION, 'Correct the episodes of this order on TVDB, so it has every file at its own number.', EpisodeOrderWayAction::CorrectOnSite, url: $row->tvdbUrl, linkLabel: 'Opens this series on TVDB');
+        }
+        if ($row->tmdbId === '') {
+            return new EpisodeOrderReach(EpisodeOrderReach::PROVIDER, $name, EpisodeOrderReach::NOT_POSSIBLE, 'This series has no TMDB ID.');
+        }
+        $groupId = explode(':', $line->value, 2)[1] ?? '';
+        $series = 'https://www.themoviedb.org/tv/' . rawurlencode($row->tmdbId);
+        [$why, $url, $label] = match (true) {
+            $line->value === EpisodeOrderReviewRow::TMDB_AIRED => ['Correct the episodes of this series on TMDB, so this order has every file at its own number.', $series . '/seasons', 'Opens the seasons of this series on TMDB'],
+            $groupId !== ''                                    => ['Correct this episode group on TMDB, so it has every file at its own number.', $series . '/episode_group/' . rawurlencode($groupId), 'Opens this episode group on TMDB'],
+            default                                            => ['Correct this order on TMDB, so it has every file at its own number.', $row->episodeGroupsUrl(), 'Opens the episode groups of this series on TMDB'],
+        };
+
+        return new EpisodeOrderReach(EpisodeOrderReach::PROVIDER, $name, EpisodeOrderReach::ACTION, $why, EpisodeOrderWayAction::CorrectOnSite, url: $url, linkLabel: $label);
+    }
+
+    /** Tabularr's own icon among the apps that use an order of the series, or null. */
+    private static function tabularrUser(EpisodeOrderReviewRow $row): ?EpisodeOrderUser
+    {
+        return array_find($row->usedBy, static fn(EpisodeOrderUser $user): bool => $user->logo === EpisodeOrderUser::TABULARR);
+    }
+
+    /**
+     * The media servers that show the series, in the order of their icons.
+     *
+     * @return list<EpisodeOrderUser>
+     */
+    private static function servers(EpisodeOrderReviewRow $row): array
+    {
+        return array_values(array_filter($row->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind !== ''));
+    }
+}

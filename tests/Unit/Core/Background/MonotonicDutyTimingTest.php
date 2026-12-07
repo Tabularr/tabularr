@@ -40,12 +40,14 @@ final class MonotonicDutyTimingTest extends TestCase
 
         self::assertSame($interval, $duty->secondsUntilNextTick());
         $clock->advance(0.25);
+        // @phpstan-ignore staticMethod.alreadyNarrowedType (the clock advanced between the two calls, which PHPStan does not see the duty read)
         self::assertSame($interval, $duty->secondsUntilNextTick());
         $clock->advance($interval - 0.5);
         self::assertSame(1, $duty->secondsUntilNextTick());
         $clock->advance(0.25);
         self::assertSame(0, $duty->secondsUntilNextTick());
         $clock->advance(10_000);
+        // @phpstan-ignore staticMethod.alreadyNarrowedType (the clock advanced between the two calls, which PHPStan does not see the duty read)
         self::assertSame(0, $duty->secondsUntilNextTick());
     }
 }

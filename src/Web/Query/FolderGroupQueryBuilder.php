@@ -165,7 +165,7 @@ final class FolderGroupQueryBuilder
         $groupCollation = $state->naturalSort ? NaturalCollation::NAME : 'NOCASE';
 
         return new BuiltQuery(
-            'SELECT ' . $groupExpr . ' AS group_label, COUNT(1) AS cnt, ' . self::spellingCount($indexedBy) . "
+            'SELECT /* bulk-read-allow: one row per folder, three small columns, which the outline draws whole */ ' . $groupExpr . ' AS group_label, COUNT(1) AS cnt, ' . self::spellingCount($indexedBy) . "
                 FROM media_files mf{$indexedBy}
                 {$joinSql}"
             . $scoped->sql
@@ -189,7 +189,7 @@ final class FolderGroupQueryBuilder
         $labelName = $alloc->next();
 
         return new BuiltQuery(
-            'SELECT ' . self::GROUP_DIRECTORY_EXPRESSION . ' AS group_label, COUNT(1) AS cnt
+            'SELECT /* bulk-read-allow: one row per spelling of one folder name by its capital letters */ ' . self::GROUP_DIRECTORY_EXPRESSION . ' AS group_label, COUNT(1) AS cnt
                 FROM media_files mf '
             . MediaTableJoins::buildJoinSql($dependencies)
             . $where->sql

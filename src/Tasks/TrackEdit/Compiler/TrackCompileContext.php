@@ -38,7 +38,11 @@ final class TrackCompileContext
         private readonly string $container,
     ) {}
 
-    /** The lowercase ISO 639-1 code of a value, or null when it names no known language. */
+    /**
+     * The lowercase ISO 639-1 code of a value, or null when it names no known language.
+     *
+     * @phpstan-impure
+     */
     public function code(string $value): ?string
     {
         if (!array_key_exists($value, $this->codes)) {

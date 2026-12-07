@@ -456,7 +456,7 @@ class MediaServerTitleRepository
         $entries = SqlFragment::inList('s.remote_library_id', $libraryIds, $allocator);
         /* sql-identifier: three IN lists, each a SqlFragment of bound placeholders */
         $rows = $this->sqliteStatementRunner->fetchAll(
-            'SELECT media_title_id FROM mediaserver_titles WHERE connection_id = :connection_id AND media_title_id IS NOT NULL AND ' . $titles->sql . '
+            'SELECT /* bulk-read-allow: one id per title in the walked libraries, read by the media server worker */ media_title_id FROM mediaserver_titles WHERE connection_id = :connection_id AND media_title_id IS NOT NULL AND ' . $titles->sql . '
              UNION SELECT v.media_title_id FROM mediaserver_volumes s JOIN media_volumes v ON v.id = s.media_volume_id WHERE s.connection_id = :connection_id AND ' . $volumes->sql . '
              UNION SELECT e.media_title_id FROM mediaserver_entries s JOIN media_entries e ON e.id = s.media_entry_id WHERE s.connection_id = :connection_id AND ' . $entries->sql,
             [':connection_id' => [$connectionId, SQLITE3_INTEGER], ...$titles->bindings, ...$volumes->bindings, ...$entries->bindings],

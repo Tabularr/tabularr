@@ -413,10 +413,10 @@ final class TitleTagController
     {
         $row = $result->isSuccess()
             ? $this->viewQuery->definitions($view, id: $id)->log($this->resultHandler, __METHOD__)
-            : $result;
-        $definition = $row->isSuccess() ? ($row->getValue()->rows[0] ?? null) : null;
+            : null;
+        $definition = $row !== null && $row->isSuccess() ? ($row->getValue()->rows[0] ?? null) : null;
         if ($definition === null) {
-            $message = $result->isFailure() ? ReaderMessage::of($result) : ReaderMessage::of($row);
+            $message = ReaderMessage::of($row ?? $result);
 
             return $this->pane->response($request, $message !== '' ? $message : 'The row could not be read.', true)
                 ->withHeader('HX-Retarget', '#ttag-pane')

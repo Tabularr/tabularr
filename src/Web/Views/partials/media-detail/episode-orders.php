@@ -14,7 +14,9 @@ use App\Web\Presenters\ViewEscape;
  * Where a series stands in its episode orders, on the Order tab: the line that says it, then the
  * season table of its card on Metadata Matches' Episode Matching, drawn by the same partial from the
  * same row, with the On Disk row, every order with how many files it has at their own numbers,
- * the In Plex column, the Closest mark, and the Used in Tabularr tag. The tab shows and changes
+ * the Used By and In Plex columns, and the Closest mark. While Tabularr fetches the episodes in
+ * the order a person set, or Plex is being set to an order, the app's spinner stands in its icon's
+ * place and the tab draws itself again when a task ends. The tab shows and changes
  * nothing, because choosing an order and setting it in Plex happen on Metadata Matches, so its one
  * button opens the page of Metadata Matches that lists the series, with the series found by its ID,
  * while the series waits there under Order Found or No Match, or a media server shows one of
@@ -30,7 +32,8 @@ use App\Web\Presenters\ViewEscape;
 $place = $row?->matchesPlace($wrong !== '');
 $next = $row?->nextEpisodeWarning($dates) ?? '';
 ?>
-<div class="eo-block" id="episode-orders-<?= (int) $titleId ?>">
+<?php // While an app is being moved to an order the tab draws itself again when a task ends, so its spinner turns into the app's icon, or the failure's mark, without polling.?>
+<div class="eo-block" id="episode-orders-<?= (int) $titleId ?>"<?= $row?->waits() ? ' hx-get="/partials/title/' . (int) $titleId . '/episode-orders" hx-trigger="task-run-ended from:body" hx-swap="outerHTML"' : '' ?>>
     <?php if ($wrong !== ''): ?>
         <?= InlineStatus::html($wrong, StatusTone::Warning) ?>
     <?php endif; ?>
@@ -56,7 +59,6 @@ $next = $row?->nextEpisodeWarning($dates) ?? '';
             <div class="eo-table">
                 <?php
                 $seasonTable = $row->seasonTable();
-                $seasonUsedSource = $row->orderSource;
                 $seasonTitleId = $row->titleId;
                 $seasonInfo = true;
                 $dateFormatter = $dates;

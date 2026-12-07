@@ -8,6 +8,7 @@ use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlBoundValues;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRetryPolicy;
@@ -484,7 +485,7 @@ class MusicTagIdentityRefiner
     {
         $positions = [];
         foreach (array_chunk($fileIds, 500) as $chunk) {
-            $in = SqlFragment::placeholders($chunk, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            $in = SqlBoundValues::of($chunk, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
             /* sql-identifier: ConnectionInUseSql and the winning row builders give static SQL over literal aliases */
             $result = $this->runner->fetchAll(
                 'SELECT msf.media_file_id AS file_id, mse.volume_number AS disc, mse.entry_number AS track
@@ -740,7 +741,7 @@ class MusicTagIdentityRefiner
         if ($ids === []) {
             return [];
         }
-        $in = SqlFragment::placeholders($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $in = SqlBoundValues::of($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
         $result = $this->runner->fetchAll(
             'SELECT DISTINCT mi.media_title_id AS title_id
                FROM mediainfo_music_tags mm

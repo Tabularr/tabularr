@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Files;
 
 use App\Core\Utils\InvalidUtf8;
+use App\Core\Utils\PathNormalizer;
 
 /**
  * The limit of one file name, and a working file's name kept within it.
@@ -72,7 +73,7 @@ final class FittedFileName
      */
     public static function refusal(string $what, string $path, NameLengthUnit $unit): string
     {
-        $name = basename(str_replace('\\', '/', $path));
+        $name = PathNormalizer::baseName($path);
         if (self::fits($name, $unit)) {
             return '';
         }

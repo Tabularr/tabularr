@@ -18,6 +18,8 @@ use App\Web\Config\SettingsDestination;
 use App\Web\Presenters\AppLink;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
+use App\Web\Presenters\Callout;
+use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\CompareSide;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\EpisodeOrderGroup;
@@ -25,6 +27,7 @@ use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\MatchesArea;
 use App\Web\Presenters\MatchesMenu;
+use App\Web\Presenters\MatchesNote;
 use App\Web\Presenters\MatchesViewName;
 use App\Web\Presenters\MovedTitleRow;
 use App\Web\Presenters\OptionName;
@@ -94,6 +97,10 @@ use App\Web\Services\TopbarPagesNotifier;
  *
  * A view of Media Server Matching narrowed to one series counts the whole view beside its name,
  * from `whole`, as the Matches list does, and the series alone on its kind buttons.
+ *
+ * While no TMDB connection is usable, `episodes` is false, and a group of Episode Matching lists no
+ * series and says only that Episode Matching needs TMDB, with the link to the Connections page of
+ * Settings, as Compare Providers says what it needs.
  */
 
 /** @var array{rows: list<ReviewMatchRow>, pairs: list<MovedTitleRow>, orders: list<EpisodeOrderReviewRow>, changes: list<OrderChange>, wrong: list<array{row: ShownEpisodeRow, link: string}>, yours?: list<\App\Web\Presenters\YourMatchRow>, seriesFiles?: array<int, int>, groups: array<string, int>, kinds?: array<string, int>, whole?: int, series: string, total: int, page: int, pages: int, label?: string, episodes?: bool, absent?: string, error: string} $review */
@@ -154,6 +161,11 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
 ?>
 <?php if ($absent !== ''): ?>
     <?= InlineStatus::html($absent, StatusTone::Warning, attributes: ['id' => 'review-matches-absent', 'role' => 'status']) ?>
+<?php endif; ?>
+<?php if ($orders && ($review['episodes'] ?? true) === false): ?>
+    <?php $episodesNote = MatchesNote::EpisodesNeedTmdb; ?>
+    <?= Callout::html($episodesNote->matchesNoteHtml() . ' <a href="' . ViewEscape::escape($episodesNote->linkUrl()) . '">' . ViewEscape::escape($episodesNote->linkText()) . '</a>.', CalloutTone::Info) ?>
+    <?php return; ?>
 <?php endif; ?>
 <?php if ($orders): ?>
     <?php $orderGroup = $query->orderGroup(); ?>

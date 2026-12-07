@@ -12,6 +12,7 @@ use App\Notifications\NotificationDeliveryRepository;
 use App\Notifications\NotificationDispatchDuty;
 use App\Notifications\NotificationSenderLauncher;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\AssertsResults;
 use Tests\Support\Logging\SpyLogger;
 
 /**
@@ -20,6 +21,8 @@ use Tests\Support\Logging\SpyLogger;
  */
 final class NotificationDispatchDutyTest extends TestCase
 {
+    use AssertsResults;
+
     private const int NOW = 1_800_000_000;
 
     private float $monotonic = 1000.0;
@@ -54,11 +57,11 @@ final class NotificationDispatchDutyTest extends TestCase
         $launcher->expects(self::exactly(2))->method('startIfIdle')->willReturn(Result::successWithBool(true));
         $duty = $this->duty($this->deliveries(null, true), $launcher);
 
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
         $this->monotonic += SettingsRegistry::NOTIFICATIONS_DISPATCH_INTERVAL_SECONDS;
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
         $this->monotonic += SettingsRegistry::NOTIFICATIONS_PRUNE_INTERVAL_SECONDS;
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
     }
 
     public function testItReadsOncePerInterval(): void
@@ -68,11 +71,11 @@ final class NotificationDispatchDutyTest extends TestCase
         $deliveries->method('hasFinishedBefore')->willReturn(Result::successWithBool(false));
         $duty = $this->duty($deliveries, self::createStub(NotificationSenderLauncher::class));
 
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
         self::assertSame(SettingsRegistry::NOTIFICATIONS_DISPATCH_INTERVAL_SECONDS, $duty->secondsUntilNextTick());
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
         $this->monotonic += SettingsRegistry::NOTIFICATIONS_DISPATCH_INTERVAL_SECONDS;
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
     }
 
     private function deliveries(?int $nextDueAt, bool $old): NotificationDeliveryRepository

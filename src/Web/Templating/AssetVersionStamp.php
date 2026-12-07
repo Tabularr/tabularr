@@ -53,7 +53,11 @@ final class AssetVersionStamp
         return new self(Cast::toString($_SERVER['DOCUMENT_ROOT'] ?? ''));
     }
 
-    /** Missing files stay unstamped so they cannot claim Caddy's immutable year. */
+    /**
+     * Missing files stay unstamped so they cannot claim Caddy's immutable year.
+     *
+     * @phpstan-impure
+     */
     public function url(string $assetPath): string
     {
         $file = $this->webRoot . $assetPath;

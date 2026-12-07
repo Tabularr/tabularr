@@ -22,6 +22,7 @@ use App\MediaServer\SeriesWriters\SeriesTwins;
 use App\MediaServer\SeriesWriters\SeriesWriters;
 use App\MediaServer\WatchHistory\PutBack\WatchPutBackService;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\AssertsResults;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\RecordingSleeper;
@@ -30,6 +31,8 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 /** The background runner has the media servers read what a run wrote, once the run is over, one request a pass. */
 final class NfoReadDutyTest extends TestCase
 {
+    use AssertsResults;
+
     use CreatesTemporaryDirectories;
 
     private const string SHOW = '/media/tv/Firefly';
@@ -165,7 +168,7 @@ final class NfoReadDutyTest extends TestCase
     private function pass(NfoReadDuty $duty, int $times = 1): void
     {
         for ($i = 0; $i < $times; $i++) {
-            self::assertFalse($duty->tick()->isFailure());
+            self::assertNotFailed($duty->tick());
             $this->sleeper->advanceMilliseconds(1000);
         }
     }
@@ -175,8 +178,8 @@ final class NfoReadDutyTest extends TestCase
         $this->finishedRun(self::SHOW, self::MOVIE);
         $duty = $this->duty();
 
-        self::assertFalse($duty->tick()->isFailure());
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
+        self::assertNotFailed($duty->tick());
         self::assertSame(['plex1 ' . self::SHOW, 'jf ' . self::SHOW], $this->asked, 'Two servers each take one, and the second request to one server waits its gap.');
         $this->sleeper->advanceMilliseconds(1000);
         $this->pass($duty, 4);

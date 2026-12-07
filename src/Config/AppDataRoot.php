@@ -73,7 +73,11 @@ final class AppDataRoot
 
     private function __construct() {}
 
-    /** The effective data root, always an absolute path and never empty. */
+    /**
+     * The effective data root, always an absolute path and never empty.
+     *
+     * @phpstan-impure
+     */
     public static function resolve(): string
     {
         if (self::$memoRoot !== null) {

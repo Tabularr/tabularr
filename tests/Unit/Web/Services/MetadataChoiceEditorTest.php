@@ -394,7 +394,11 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
             array_column($field['options'], 'label', 'value'),
         );
         self::assertSame('', $field['value']);
-        self::assertMatchesRegularExpression('~^The series uses the default, which is <span class="option-name">Aired</span>(, from [A-Za-z]+)?\.$~', $field['line'], 'The order that is the default stands out.');
+        self::assertMatchesRegularExpression('~^The series uses the default, which is <span class="option-name">Aired</span>( \(matches [A-Za-z ]+\))?\.$~', $field['line'], 'The order that is the default stands out.');
+
+        // OWNER-ORDER-TAG-FROM-SONARR: Sonarr's series type names only the kind of order its files are in.
+        $this->exec("UPDATE mediamanager_titles SET episode_order = 'official' WHERE media_title_id = 1");
+        self::assertSame('The series uses the default, which is <span class="option-name">Aired</span> (matches Sonarr).', $this->editor()->dialog([1])->getValue()->fields[1]['line']);
         self::assertNotContains('episode_order', array_column($this->editor()->dialog([2])->getValue()->fields, 'part'), 'A movie has no episodes.');
     }
 

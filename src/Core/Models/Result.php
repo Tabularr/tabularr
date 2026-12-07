@@ -248,7 +248,7 @@ final class Result
     /**
      * Whether this Result is a Failure or a NoOp.
      *
-     * @phpstan-assert-if-true self<never> $this
+     * @phpstan-assert-if-true =self<never> $this
      */
     public function isFailureOrNoOp(): bool
     {
@@ -495,7 +495,12 @@ final class Result
     }
 
     /**
-     * @phpstan-assert-if-true self<never> $this
+     * Whether this Result is a NoOp, which carries no value.
+     *
+     * The `=` narrows only the true branch, because a Result that is not a NoOp may still be a
+     * Failure, which carries no value either, so the false branch says nothing about the value.
+     *
+     * @phpstan-assert-if-true =self<never> $this
      */
     public function isNoOp(): bool
     {
@@ -503,7 +508,12 @@ final class Result
     }
 
     /**
-     * @phpstan-assert-if-true self<never> $this
+     * Whether this Result is a Failure, which carries no value.
+     *
+     * The `=` narrows only the true branch, because a Result that is not a Failure may still be a
+     * NoOp, which carries no value either, so the false branch says nothing about the value.
+     *
+     * @phpstan-assert-if-true =self<never> $this
      */
     public function isFailure(): bool
     {

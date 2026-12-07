@@ -142,8 +142,8 @@ final class PlexmatchTasksTest extends TestCase
         $done = [PlexmatchRefusal::OrderFits, PlexmatchRefusal::Current, PlexmatchRefusal::NoneWritten];
         foreach (PlexmatchRefusal::cases() as $refusal) {
             yield $refusal->value => [$refusal, in_array($refusal, $done, true), match ($refusal) {
-                PlexmatchRefusal::OrderFits => 'No .plexmatch file was written. Every file fits X, the order Plex uses',
-                PlexmatchRefusal::AnotherOrderFits => 'Plex lists X, which fits every file',
+                PlexmatchRefusal::OrderFits => 'No .plexmatch file was written. Every file is at its own episode number in X, the order Plex uses',
+                PlexmatchRefusal::AnotherOrderFits => 'Plex lists X, which has every file at its own episode number',
                 PlexmatchRefusal::NotTmdbOrder => 'Plex shows the series in X',
                 PlexmatchRefusal::WatchHistoryNotAllowed => "Allow Writing Watch History is off in Tabularr's X connection",
                 PlexmatchRefusal::SomeoneElses => 'Its .plexmatch was written by someone else',

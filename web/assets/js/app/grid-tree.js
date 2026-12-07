@@ -25,6 +25,7 @@ import {formatCount} from "app/count-formatter";
 import {onMediaGrid} from "app/media-grid";
 import {dismissToast, toast} from "app/toast";
 import {pushLayer} from "app/escape-layers";
+import {toForwardSlashes} from "app/client-paths";
 
 const log = createLogger("grid-tree", "The tree view on the canvas grid: opening folders and their children");
 
@@ -294,7 +295,7 @@ export class GridTree {
      * @param {string} newName
      */
     renamed(path, newName) {
-        const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+        const cut = toForwardSlashes(path).lastIndexOf("/");
         if (cut < 0 || newName === "" || !this.model.isOpen(path)) {
             return;
         }
@@ -303,7 +304,7 @@ export class GridTree {
         for (const open of this.model.open) {
             if (open === path) {
                 restore.set(renamedPath, true);
-            } else if (open.startsWith(path) && "/\\".includes(open.charAt(path.length))) {
+            } else if (open.startsWith(path) && toForwardSlashes(open).charAt(path.length) === "/") {
                 restore.set(renamedPath + open.slice(path.length), true);
             }
         }

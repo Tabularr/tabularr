@@ -54,40 +54,32 @@ class PlexmatchDecider
      */
     public function decide(PlexmatchSeries $series, array $places): Result
     {
-        if ($places === []) {
-            return self::refused(PlexmatchRefusal::NotInPlex);
-        }
-        if (array_any($places, static fn(PlexmatchPlace $place): bool => $place->library->readsNfo)) {
-            return self::refused(PlexmatchRefusal::ReadsNfo);
-        }
-        $current = $places[0];
-        if (array_any($places, static fn(PlexmatchPlace $place): bool => $place->order !== $current->order)) {
-            return self::refused(PlexmatchRefusal::OrdersDiffer);
+        $current = $places[0] ?? null;
+        $readsNfo = array_any($places, static fn(PlexmatchPlace $place): bool => $place->library->readsNfo);
+        $differ = $current !== null && array_any($places, static fn(PlexmatchPlace $place): bool => $place->order !== $current->order);
+        if ($current === null || $readsNfo || $differ) {
+            return self::decided(new PlexmatchFacts(count($places), $readsNfo, $differ, null, '', '', true, false));
         }
         $stored = $this->orders->ordersOf([$series->id], $this->service(ExternalIdScheme::Tmdb), members: true);
         if ($stored->isFailure()) {
             return $stored;
         }
         $currentFits = self::fits($series, $current->order, $current->tmdb, $stored->getValue());
-        if ($currentFits === true) {
-            return self::refused(PlexmatchRefusal::OrderFits, $current->orderName);
-        }
         $unread = $currentFits === null;
+        $fittingListed = '';
         foreach ($places as $place) {
             foreach ($place->show->orders as $one) {
                 $fits = self::fits($series, $one['id'], $one['tmdb'], $stored->getValue());
-                if ($fits === true) {
-                    return self::refused(PlexmatchRefusal::AnotherOrderFits, $one['name']);
+                if ($fits === true && $fittingListed === '') {
+                    $fittingListed = $one['name'];
                 }
                 $unread = $unread || $fits === null;
             }
         }
-        if ($current->tmdb === '') {
-            return self::refused(PlexmatchRefusal::NotTmdbOrder, $current->orderName);
-        }
-        $order = self::storedAs($current->tmdb, $stored->getValue());
-        if ($unread || $order === null) {
-            return self::refused(PlexmatchRefusal::OrdersUnread);
+        $order = $current->tmdb === '' ? null : self::storedAs($current->tmdb, $stored->getValue());
+        $facts = new PlexmatchFacts(count($places), false, false, $currentFits, $current->orderName, $fittingListed, $current->tmdb !== '', $unread || $order === null);
+        if ($order === null || PlexmatchRule::refusal($facts) !== null) {
+            return self::decided($facts);
         }
 
         return $this->plan($series, $order, $current->order, $current->orderName);
@@ -176,6 +168,17 @@ class PlexmatchDecider
     private function service(ExternalIdScheme $scheme): string
     {
         return array_find($this->titles->types(), fn(string $type): bool => $this->titles->forType($type)?->idScheme() === $scheme) ?? '';
+    }
+
+    /**
+     * The refusal {@see PlexmatchRule} gives the facts. Facts it plans a file for never reach this,
+     * because the decider plans that file itself.
+     *
+     * @return Result<PlexmatchDecision>
+     */
+    private static function decided(PlexmatchFacts $facts): Result
+    {
+        return Result::successWithObject(PlexmatchRule::refusal($facts) ?? PlexmatchDecision::refused(PlexmatchRefusal::OrdersUnread), '', LogLevel::Debug);
     }
 
     /** @return Result<PlexmatchDecision> */

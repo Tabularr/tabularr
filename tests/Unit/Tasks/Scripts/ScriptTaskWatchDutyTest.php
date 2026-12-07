@@ -14,6 +14,7 @@ use App\Tasks\Scripts\ScriptTaskProbeLauncher;
 use App\Tasks\Scripts\ScriptTaskSwitch;
 use App\Tasks\Scripts\ScriptTaskWatchDuty;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\AssertsResults;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Files\DeniesReads;
 use Tests\Support\Tasks\UsesScriptTaskDatabase;
@@ -25,6 +26,8 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  */
 final class ScriptTaskWatchDutyTest extends TestCase
 {
+    use AssertsResults;
+
     use CreatesTemporaryDirectories;
     use DeniesReads;
     use UsesScriptTaskDatabase;
@@ -85,19 +88,19 @@ final class ScriptTaskWatchDutyTest extends TestCase
             $this->starts = 0;
             $cache = $this->workerCache();
             $duty = $this->duty($cache);
-            self::assertFalse($duty->tick()->isFailure());
+            self::assertNotFailed($duty->tick());
             self::assertSame(0, $this->starts);
 
             $this->denyRead($this->directory . '/FindSampleFiles.php', $windowsRights);
             $this->clock->advance(SettingsRegistry::SCRIPT_TASK_WATCH_INTERVAL_SECONDS);
-            self::assertFalse($duty->tick()->isFailure());
+            self::assertNotFailed($duty->tick());
             self::assertSame(1, $this->starts, 'Denied ' . $windowsRights . '.');
 
             $this->liftReadDenials();
             $this->scripts->recordProbe(ScriptTaskProbeAnswer::refused('FindSampleFiles.php', null, 'Could not read FindSampleFiles.php.'))->getValue();
             $cache->beginRequest();
             $this->clock->advance(SettingsRegistry::SCRIPT_TASK_WATCH_INTERVAL_SECONDS);
-            self::assertFalse($duty->tick()->isFailure());
+            self::assertNotFailed($duty->tick());
             self::assertSame(2, $this->starts, 'Given back after ' . $windowsRights . '.');
         }
 
@@ -119,9 +122,9 @@ final class ScriptTaskWatchDutyTest extends TestCase
         $this->recordScript('FindSampleFiles.php', '5d117bce', 'Find Sample Files', $this->sha('FindSampleFiles.php'));
         $duty = $this->duty();
 
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
         $this->clock->advance(SettingsRegistry::SCRIPT_TASK_WATCH_INTERVAL_SECONDS);
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
 
         self::assertSame(0, $this->starts);
         self::assertSame([], $this->changed);
@@ -133,11 +136,11 @@ final class ScriptTaskWatchDutyTest extends TestCase
         $this->recordScript('FindSampleFiles.php', '5d117bce', 'Find Sample Files', $this->sha('FindSampleFiles.php'));
         $this->switchOnScript('FindSampleFiles.php');
         $duty = $this->duty();
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
 
         $this->write('FindSampleFiles.php', 'two, which is longer');
         $this->clock->advance(SettingsRegistry::SCRIPT_TASK_WATCH_INTERVAL_SECONDS);
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
 
         self::assertSame(['FindSampleFiles.php'], $this->changed);
         self::assertSame(1, $this->starts);
@@ -148,11 +151,11 @@ final class ScriptTaskWatchDutyTest extends TestCase
         $this->write('FindSampleFiles.php', 'one');
         $this->recordScript('FindSampleFiles.php', '5d117bce', 'Find Sample Files', $this->sha('FindSampleFiles.php'));
         $duty = $this->duty();
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
 
         unlink($this->directory . '/FindSampleFiles.php');
         $this->clock->advance(SettingsRegistry::SCRIPT_TASK_WATCH_INTERVAL_SECONDS);
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
 
         self::assertSame(1, $this->starts);
     }
@@ -173,9 +176,9 @@ final class ScriptTaskWatchDutyTest extends TestCase
     public function testEveryPassFailsTheScriptsABuiltInTaskTakes(): void
     {
         $duty = $this->duty();
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
         $this->clock->advance(SettingsRegistry::SCRIPT_TASK_WATCH_INTERVAL_SECONDS);
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
 
         self::assertSame(2, $this->clashSweeps);
     }
@@ -183,12 +186,12 @@ final class ScriptTaskWatchDutyTest extends TestCase
     public function testAPassWaitsForItsInterval(): void
     {
         $duty = $this->duty();
-        self::assertFalse($duty->tick()->isFailure());
+        self::assertNotFailed($duty->tick());
         $this->write('FindSampleFiles.php', 'one');
 
         $this->clock->advance(SettingsRegistry::SCRIPT_TASK_WATCH_INTERVAL_SECONDS - 1);
 
-        self::assertTrue($duty->tick()->isNoOp());
+        self::assertNoOp($duty->tick());
         self::assertSame(1, $duty->secondsUntilNextTick());
         self::assertSame(0, $this->starts);
     }

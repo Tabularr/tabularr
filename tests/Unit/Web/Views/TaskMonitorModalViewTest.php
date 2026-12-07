@@ -108,6 +108,26 @@ final class TaskMonitorModalViewTest extends TestCase
         self::assertStringContainsString('aria-label="7 of 10 files done"', $html);
     }
 
+    /**
+     * A canceled run lists the files it never reached as skipped, but did nothing with them, so the
+     * header counts only the files it reached and names the rest, rather than "20,000 of 20,000".
+     */
+    public function testACanceledRunCountsOnlyTheFilesItReached(): void
+    {
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/task-monitor-progress.php', [
+            'jobId' => 42,
+            'job' => $this->job('canceled'),
+            'tabCounts' => ['all' => 20000, 'changed' => 6000, 'unchanged' => 400, 'skipped' => 13600],
+            'notReached' => 13400,
+        ]);
+
+        self::assertStringContainsString('aria-label="6,600 of 20,000 files done"', $html);
+        self::assertStringContainsString('<strong>6,600</strong> of <strong>20,000</strong> files', $html);
+        self::assertStringContainsString('13,400 files were not reached before the run was canceled', $html);
+        // The Skipped segment holds the 200 files the run skipped, and the unreached ones stay unfilled.
+        self::assertStringContainsString('tm-outcome--skipped" style="width: 1%"', $html);
+    }
+
     public function testSystemTasksUseTheNarrowMonitorWidth(): void
     {
         $html = $this->render('completed', false, ['label' => 'Scan library', 'scope' => 'system']);

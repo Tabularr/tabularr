@@ -61,7 +61,7 @@ class RunRemovedFileCounts
         $job = SqlFragment::placeholders([$jobId], $allocator, SQLITE3_INTEGER);
         $rows = $this->runner->fetchAll(
             /* sql-identifier: the key column and the join are this class's own constants */
-            'SELECT ' . $keyColumn . ' AS k, COUNT(1) AS n
+            'SELECT /* bulk-read-allow: one row per key the caller names */ ' . $keyColumn . ' AS k, COUNT(1) AS n
                FROM runtime.job_files jf CROSS JOIN media_files mf ON mf.id = jf.media_file_id' . $join . '
               WHERE jf.job_id = ' . $job->sql . ' AND jf.matched = 1 AND ' . $keyColumn . ' IN (' . $in->sql . ')
               GROUP BY ' . $keyColumn,

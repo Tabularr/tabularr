@@ -991,6 +991,7 @@ class TaskPartialsController
         $data['mercureUrl'] = $this->mercureSettings->subscribeUrl([MercureTopics::task($id), MercureTopics::taskFiles($id), MercureTopics::tasks(), MercureTopics::mem()]);
         $tabCounts = $countsResult->isSuccess() ? $countsResult->getValue() : [];
         $data['tabCounts'] = $job !== null ? $this->countsAfterRetention($job, $tabCounts)[0] : $tabCounts;
+        $data['notReached'] = $this->notReachedOf($job);
 
         return Response::html($this->viewRenderer->render('partials/task-monitor-modal.php', $data));
     }
@@ -1094,6 +1095,7 @@ class TaskPartialsController
             'detailedWaits' => $jobActions->detailedMediaInfoWaits($id),
             'scanSources'   => $this->scanSourcesOf([$job])[$job->id] ?? '',
             'noopsClearedDays' => $noopsClearedDays,
+            'notReached'    => $this->notReachedOf($job),
         ]);
 
         return Response::html($html);
@@ -1168,6 +1170,21 @@ class TaskPartialsController
         }
 
         return [TaskResultRetention::countsAfterNoopPrune($job, $listed), $this->taskResultRetention->noopDays()];
+    }
+
+    /**
+     * How many files a canceled run never reached, which the progress band leaves out of the files
+     * it counts as done and names on their own. Any other run, and a failed read, count none, so
+     * no other monitor pays for the read.
+     */
+    private function notReachedOf(?TaskJob $job): int
+    {
+        if ($job === null || $job->status !== JobLifecycle::Canceled->value) {
+            return 0;
+        }
+        $count = $this->taskFileHistoryRepository->notReachedCountForJob($job->id)->log($this->resultHandler, __METHOD__);
+
+        return $count->isSuccess() ? $count->getValue() : 0;
     }
 
     /**

@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Subtitles\Inventory;
 
 use App\Core\Database\MainDatabase;
 use App\Core\Database\PathScopeCondition;
+use App\Core\Database\SqlBoundValues;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -61,7 +62,7 @@ final class SubtitleInventoryRepository
         $videos = [];
         foreach (array_chunk(array_values(array_unique($ids)), self::CHUNK) as $chunk) {
             $names = new SqlPlaceholderAllocator();
-            $idRun = SqlFragment::placeholders($chunk, $names, SQLITE3_INTEGER);
+            $idRun = SqlBoundValues::of($chunk, $names, SQLITE3_INTEGER);
             $extensionIn = SqlFragment::inList('LOWER(mf.file_extension)', $videoExtensions, $names);
 
             $result = $this->runner->fetchAll(
@@ -136,7 +137,7 @@ final class SubtitleInventoryRepository
     {
         $episodes = [];
         foreach (array_chunk(array_values(array_unique($ids)), self::CHUNK) as $chunk) {
-            $idRun = SqlFragment::placeholders($chunk, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            $idRun = SqlBoundValues::of($chunk, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 
             $result = $this->runner->fetchAll(
                 'SELECT mf.id AS media_file_id, mv.number AS season, me.number AS episode, COALESCE(me.name, \'\') AS name
@@ -175,7 +176,7 @@ final class SubtitleInventoryRepository
     {
         $tracks = [];
         foreach (array_chunk(array_values(array_unique($ids)), self::CHUNK) as $chunk) {
-            $idRun = SqlFragment::placeholders($chunk, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            $idRun = SqlBoundValues::of($chunk, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 
             $result = $this->runner->fetchAll(
                 'SELECT ' . self::TEXT_TRACK_COLUMNS . '
@@ -212,7 +213,7 @@ final class SubtitleInventoryRepository
     {
         $runtimes = [];
         foreach (array_chunk(array_values(array_unique($ids)), self::CHUNK) as $chunk) {
-            $idRun = SqlFragment::placeholders($chunk, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            $idRun = SqlBoundValues::of($chunk, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 
             $result = $this->runner->fetchAll(
                 'SELECT media_file_id, duration FROM mediainfo_general_tracks

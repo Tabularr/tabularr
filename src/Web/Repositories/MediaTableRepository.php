@@ -8,7 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\Changes\ConnectionChangeMarks;
 use App\Core\Database\MainDatabase;
-use App\Core\Database\SqlFragment;
+use App\Core\Database\SqlBoundValues;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -1258,7 +1258,7 @@ class MediaTableRepository
             return Result::successWithArray([], 'No IDs supplied for path lookup.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $in = SqlFragment::placeholders($safeIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $in = SqlBoundValues::of($safeIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 
         $fetchResult = $this->sqliteStatementRunner->fetchAll(
             'SELECT id, file_path FROM media_files WHERE deleted_at IS NULL AND id IN (' . $in->sql . ')',

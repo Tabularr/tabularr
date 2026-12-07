@@ -518,7 +518,11 @@ row end the wait the same way.
   naming what they still list.
 - A suggestion that is not a path inside the title folder, such as one with `..`, a leading slash,
   or a drive, is skipped and the file keeps its name. `ServarrRenamePath::insideTitleFolder()`
-  decides it, and a title folder rename takes only one plain folder name.
+  decides it, and a title folder rename takes only one plain folder name. A backslash separates
+  folders only in a path of a Windows system, which `ServarrContext::usesWindowsPaths()` reads from
+  the remote side of the connection's path mappings, or from this host with no mapping, so a Linux
+  folder such as `AC\DC` stays one name. A title folder's new name is also read the Windows way
+  when this host runs Windows, because the folder lives on both systems.
 - A file that still has the name Shorten Long Paths for Windows gave it, which
   `media_file_shortened_names` records by its path, is skipped while Rename Shortened Files is off,
   and the manager is not asked to rename it, because its suggestion is the long name again.

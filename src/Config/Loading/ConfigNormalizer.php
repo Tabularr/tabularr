@@ -833,7 +833,7 @@ final class ConfigNormalizer
      */
     public static function normalizeBaseUrlPath(string $value): string
     {
-        $value = trim(str_replace('\\', '/', $value));
+        $value = trim(PathNormalizer::toUnix($value));
         if ($value === '' || $value === '/') {
             return '';
         }

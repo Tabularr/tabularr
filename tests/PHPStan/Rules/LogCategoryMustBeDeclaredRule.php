@@ -87,7 +87,7 @@ final class LogCategoryMustBeDeclaredRule implements Rule
     }
 
     /**
-     * @param array<Arg|Node\VariadicPlaceholder> $args
+     * @param array<Arg|Node\ArgPlaceholder|Node\VariadicPlaceholder> $args
      * @param array<string, int> $categories
      * @return list<\PHPStan\Rules\IdentifierRuleError>
      */

@@ -9,6 +9,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\SettingsPath;
 
 /**
@@ -52,7 +53,7 @@ final class NfoWriteGate
      */
     public static function names(string $path): bool
     {
-        $name = basename(str_replace('\\', '/', rtrim($path, '/\\')));
+        $name = PathNormalizer::baseName(rtrim($path, '/\\'));
         $stream = strpos($name, ':');
         if ($stream !== false) {
             $name = substr($name, 0, $stream);

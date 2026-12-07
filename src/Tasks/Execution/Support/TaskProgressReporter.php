@@ -283,6 +283,21 @@ class TaskProgressReporter
         $this->mustWriteNext = true;
     }
 
+    /**
+     * Writes a line and its percent to the run's row at once, without publishing it, for a task
+     * that writes it inside the transaction that commits the work the line states, such as a
+     * purge's batch. The line then commits with that work, because Cancel Task stops the worker
+     * without letting it write again and the monitor keeps the last line written. The emit after
+     * the commit publishes it. A finished run's row is left alone.
+     */
+    public function writeCommittedLine(int $percent, string $message): void
+    {
+        $percent = max(0, min(100, $percent));
+        $this->taskJobLifecycleRepository->writeCommittedLine($this->jobId, $percent, VisibleText::validUtf8($message))
+            ->log($this->resultHandler, __METHOD__);
+        $this->lastWrittenPercent = $percent;
+    }
+
     /** Publishes the next stage transition even inside the normal progress interval. */
     public function forceNextStageFlush(): void
     {

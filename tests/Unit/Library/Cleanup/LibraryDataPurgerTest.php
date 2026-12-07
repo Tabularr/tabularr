@@ -1673,6 +1673,42 @@ final class LibraryDataPurgerTest extends TestCase
         self::assertEmpty($this->foreignKeyViolations($db));
     }
 
+    /**
+     * Each batch's count is written inside the batch's own transaction, so a worker that Cancel
+     * Task stops right after a commit, before it says another word, leaves a line that counts that
+     * batch, and a batch that rolls back leaves no count. The line a canceled purge keeps then
+     * counts every batch it finished.
+     */
+    public function testEachBatchCountIsWrittenInsideTheBatchTransaction(): void
+    {
+        $db = $this->createDatabaseConnection();
+        $this->runMigration($db);
+        $scope = $this->tempDir . '/purged';
+        $fileIds = [];
+        foreach (['Alpha', 'Beta'] as $name) {
+            [$titleId, , , $first] = $this->seedEpisodeWithFile($db, $scope . '/' . $name, $scope . '/' . $name . '/S01E01.mkv', 1, 1);
+            [, , , $second] = $this->seedEpisodeWithFile($db, $scope . '/' . $name, $scope . '/' . $name . '/S01E02.mkv', 1, 2, $titleId);
+            array_push($fileIds, $first, $second);
+        }
+        $written = [];
+
+        $result = $this->createPurger($db, $fileIds, fileBatch: 3, titleBatch: 1, expectedCalls: 2)->purgeByPath(
+            $scope,
+            static fn(string $step, int $done, int $total): bool => true,
+            static function (string $step, int $done, int $total) use ($db, &$written): void {
+                $written[] = $step . ' ' . $done . '/' . $total . ($db->inTransaction() ? ' in its transaction' : ' after it');
+            },
+        );
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([
+            'files 3/4 in its transaction',
+            'files 4/4 in its transaction',
+            'titles 1/2 in its transaction',
+            'titles 2/2 in its transaction',
+        ], $written);
+    }
+
     /** @return array<string, array{string}> */
     public static function identityDeleteFailures(): array
     {

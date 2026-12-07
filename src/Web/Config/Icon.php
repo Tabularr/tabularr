@@ -1192,16 +1192,10 @@ enum Icon: string
     /** The episode order a series follows in a media server. */
     case EpisodeOrder = 'episode-order';
 
-    /** The way out of an Episode Matching series that uses the TMDB order that fits, in Tabularr and in Plex. */
-    case EpisodeWayUseOrder = 'episode-way-use-order';
-
-    /** The way out of an Episode Matching series that writes .plexmatch files beside its episodes. */
+    /** The .plexmatch Files panel of an Episode Matching card, which writes .plexmatch files beside a series' episodes. */
     case EpisodeWayPlexmatch = 'episode-way-plexmatch';
 
-    /** The way out of an Episode Matching series that adds an episode group on TMDB. */
-    case EpisodeWayAddOrder = 'episode-way-add-order';
-
-    /** The way out of an Episode Matching series that renames its files to the order's numbers. */
+    /** The Files on Disk panel of an Episode Matching card, and a file with no episode number on it, which a rename gives the order's numbers. */
     case EpisodeWayRename = 'episode-way-rename';
 
     /** Confirm a candidate as the title's match on a metadata provider. */
@@ -1792,9 +1786,7 @@ enum Icon: string
             self::MatchConfirm      => 'fa-check',
             self::MatchNotOnProvider => 'fa-link-slash',
             self::EpisodeOrder => 'fa-list-ol',
-            self::EpisodeWayUseOrder => 'fa-list-check',
             self::EpisodeWayPlexmatch => 'fa-file-code',
-            self::EpisodeWayAddOrder => 'fa-circle-plus',
             self::EpisodeWayRename => 'fa-i-cursor',
             self::MetadataFieldOrder => 'fa-arrow-down-1-9',
             self::MetadataProviderSettings => 'fa-language',

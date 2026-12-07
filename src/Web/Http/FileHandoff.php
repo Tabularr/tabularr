@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Http;
 
 use App\Core\Platform\HostPlatform;
+use App\Core\Utils\PathNormalizer;
 
 /**
  * A file the web server streams in place of PHP, named by the headers it reads.
@@ -66,7 +67,7 @@ final class FileHandoff
         if (!$windows && str_contains($path, '\\')) {
             return null;
         }
-        $unix = str_replace('\\', '/', $path);
+        $unix = PathNormalizer::toUnix($path);
         if (preg_match('/[\x00-\x1F\x7F]/', $unix) === 1) {
             return null;
         }

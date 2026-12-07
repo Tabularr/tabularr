@@ -14,6 +14,7 @@ use App\Core\Database\MainDatabase;
 use App\Core\Database\PathScopeColumn;
 use App\Core\Database\PathScopeCondition;
 use App\Core\Database\SharedStrings;
+use App\Core\Database\SqlBoundValues;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteBinder;
 use App\Core\Database\SqliteConnection;
@@ -439,11 +440,11 @@ class MediaManagerSatelliteRepository
         }
 
         $allocator = new SqlPlaceholderAllocator();
-        $types = SqlFragment::placeholders($services, $allocator, SQLITE3_TEXT);
+        $types = SqlBoundValues::of($services, $allocator, SQLITE3_TEXT);
         $extensions = SqlFragment::placeholders($mediaExtensions, $allocator, SQLITE3_TEXT);
         $reason = MediaManagerUnlistedFileReason::sql();
         $fetch = $this->sqliteStatementRunner->fetchAll(
-            'SELECT DISTINCT t.title_path AS title_path, c.config_key AS config_key
+            'SELECT /* bulk-read-allow: the titles of the files in :file_ids */ DISTINCT t.title_path AS title_path, c.config_key AS config_key
                FROM json_each(:file_ids) changed
               CROSS JOIN media_files mf NOT INDEXED ON mf.id = changed.value
               CROSS JOIN media_items mi ON mi.id = mf.media_item_id
@@ -590,7 +591,7 @@ class MediaManagerSatelliteRepository
         /** @var array<int, list<string>> $byTitle */
         $byTitle = [];
         foreach (array_chunk($ids, SettingsRegistry::PATH_SCOPE_CHUNK_MAX_ENTRIES) as $chunk) {
-            $in = SqlFragment::placeholders(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            $in = SqlBoundValues::of(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
             // The join order is pinned from the title's items to its files to their tags,
             // so the read stays proportional to the titles asked about.
             $result = $this->sqliteStatementRunner->fetchAll(
@@ -1950,7 +1951,7 @@ class MediaManagerSatelliteRepository
             return Result::successWithArray([], 'No titles to read files of.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $in = SqlFragment::placeholders($titleIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $in = SqlBoundValues::of($titleIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
         $fetchResult = $this->sqliteStatementRunner->fetchAll(
             'SELECT mf.id AS media_file_id, mi.media_title_id AS media_title_id, mf.file_path AS file_path
                FROM media_items mi

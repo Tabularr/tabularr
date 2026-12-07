@@ -87,6 +87,8 @@ describe('the deferred task catalog', () => {
         setHelpTopics([]);
     });
 
+    // TASK-PICKER-NATIVE-TITLE: each label's help is a data-tooltip, as every help text is,
+    // because a native title outside a clipped value is reported as an error in development mode.
     it('draws the labels the server sends after the task name, with their tooltips', async () => {
         calls.mockImplementation(async (url) => answer(url === '/ui/media/task-definitions' ? [{
             ...definition,
@@ -99,7 +101,8 @@ describe('the deferred task catalog', () => {
         const badges = [...document.querySelectorAll('.task-picker-tile-label .task-picker-tile-labels .badge')];
         expect(badges.map((badge) => badge.textContent)).toEqual(['Irreversible', 'Lossy']);
         expect(badges[0].classList.contains('badge--warning')).toBe(true);
-        expect(badges[0].title).toBe('Changes each file where it stands.');
+        expect(badges[0].dataset.tooltip).toBe('Changes each file where it stands.');
+        expect(badges.some((badge) => badge.hasAttribute('title'))).toBe(false);
     });
 
     it.each([

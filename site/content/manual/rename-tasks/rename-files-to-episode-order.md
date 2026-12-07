@@ -22,7 +22,7 @@ help:
 
 Use it when a series on disk is numbered one way and Plex, Jellyfin, or Emby numbers it another, such as three seasons on disk that TMDB lists as one. It does not need Sonarr, and it leaves alone any series Sonarr holds.
 
-*Episode Matching* on {page:ReviewMatches} offers it among the ways out of a series under *Episode: Order Found* or *Episode: No Match*, as [Episode orders](/manual/media-table/episode-orders#ways-out-in-the-order-to-try-them) describes. *Rename Files to Episode Order…* there starts it on that series once you confirm, with the options set for the task on {page:Tasks}. It renames the files to the TMDB order Tabularr uses for the series, so the way asks you to use an order first when Tabularr uses none. The way says it cannot help while Sonarr or another media manager manages the series, and that it is not needed when a TMDB order has every file at the same episode number.
+*Episode Matching* on {page:ReviewMatches} offers it in the *Files on Disk* panel of an order whose name you click on a series' card, as [Episode orders](/manual/media-table/episode-orders#what-an-order-would-do) describes. *Rename Files to Episode Order…* there starts it on that series once you confirm, with the options set for the task on {page:Tasks}. It renames the files to the TMDB order Tabularr uses for the series, so the panel asks you to set the order in Tabularr first when Tabularr uses another. The panel says it is not possible while Sonarr or another media manager manages the series, because the manager would rename the files back, and that it is not needed when the order has every file at its own episode number.
 
 ## What it does
 

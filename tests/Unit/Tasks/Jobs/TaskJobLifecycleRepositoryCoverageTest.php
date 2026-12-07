@@ -18,12 +18,14 @@ use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskQueueRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\AssertsResults;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Tasks\CreatesMigratedJobDatabase;
 
 /** Pins lifecycle writes, orphan reconciliation and database failures on migrated schemas. */
 final class TaskJobLifecycleRepositoryCoverageTest extends TestCase
 {
+    use AssertsResults;
     use CreatesMigratedJobDatabase;
 
     private TaskJobLifecycleRepository $repo;
@@ -52,6 +54,28 @@ final class TaskJobLifecycleRepositoryCoverageTest extends TestCase
     protected function tearDown(): void
     {
         $this->closeJobDatabase();
+    }
+
+    /**
+     * A line written inside a caller's transaction commits or rolls back with it, so a purge's line
+     * counts exactly the batches that committed, and a finished run keeps the line it ended with.
+     */
+    public function testACommittedLineGoesWithTheTransactionAndLeavesAFinishedRunAlone(): void
+    {
+        $this->db->exec("INSERT INTO jobs (id, task_key, status, percent, latest_log_line, finished_at, created_at, updated_at) VALUES (7, 'purge', 'running', 40, 'Removed 2,000 of 6,000 files.', NULL, '2026-12-07 00:00:00', '2026-12-07 00:00:00'), (8, 'purge', 'canceled', 40, 'Removed 2,000 of 6,000 files.', '2026-12-07 00:01:00', '2026-12-07 00:00:00', '2026-12-07 00:00:00')");
+
+        $this->db->exec('BEGIN IMMEDIATE');
+        self::assertSame(1, self::assertSucceeded($this->repo->writeCommittedLine(7, 60, 'Removed 4,000 of 6,000 files.')));
+        $this->db->exec('ROLLBACK');
+        self::assertSame('Removed 2,000 of 6,000 files.', $this->db->querySingle('SELECT latest_log_line FROM jobs WHERE id = 7'));
+
+        $this->db->exec('BEGIN IMMEDIATE');
+        self::assertSame(1, self::assertSucceeded($this->repo->writeCommittedLine(7, 60, 'Removed 4,000 of 6,000 files.')));
+        $this->db->exec('COMMIT');
+        self::assertSame(['latest_log_line' => 'Removed 4,000 of 6,000 files.', 'percent' => 60], $this->db->querySingle('SELECT latest_log_line, percent FROM jobs WHERE id = 7', true));
+
+        self::assertSame(0, self::assertSucceeded($this->repo->writeCommittedLine(8, 60, 'Removed 4,000 of 6,000 files.')));
+        self::assertSame('Removed 2,000 of 6,000 files.', $this->db->querySingle('SELECT latest_log_line FROM jobs WHERE id = 8'));
     }
 
     /** Creation normalizes snapshot positions, string keys and nullable source IDs. */

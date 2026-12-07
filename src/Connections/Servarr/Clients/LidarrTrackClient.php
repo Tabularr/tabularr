@@ -25,6 +25,7 @@ class LidarrTrackClient extends AbstractServarrClient
      * Returns all tracks for the given Lidarr album ID, keyed by track ID.
      *
      * @return array<int, array<string, mixed>>
+     * @phpstan-impure
      */
     public function getTracks(ServarrContext $context, int $albumId): array
     {

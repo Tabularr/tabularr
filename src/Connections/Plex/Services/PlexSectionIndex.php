@@ -44,6 +44,7 @@ final class PlexSectionIndex
      *
      * @param list<string> $paths the paths the list is for
      * @return list<array{key: string, locations: list<string>}>|null
+     * @phpstan-impure
      */
     public function sections(Connection $connection, string $baseUrl, array $paths = []): ?array
     {
@@ -213,6 +214,6 @@ final class PlexSectionIndex
 
     private static function slashes(string $path): string
     {
-        return str_replace('\\', '/', rtrim($path, '/\\'));
+        return PathNormalizer::toUnix(rtrim($path, '/\\'));
     }
 }

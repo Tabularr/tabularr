@@ -45,8 +45,9 @@ final class TitleEpisodeOrderColumnResolverTest extends TestCase
         $rows = $resolver->resolve([self::row(1, '1'), self::row(2, '2'), self::row(3, null)], ['file.filename', 'title.episode_order']);
 
         self::assertSame('DVD', $rows[0]->extra[self::KEY]);
-        self::assertSame("TVDB fetches this series in the DVD order, from the media manager.\nTMDB fetches this series in the DVD order, from the media manager.", $rows[0]->extra[self::KEY . '_why']);
+        self::assertSame("TVDB fetches this series in the DVD order (matches Sonarr).\nTMDB fetches this series in the DVD order (matches Sonarr).", $rows[0]->extra[self::KEY . '_why']);
         self::assertSame('TVDB: Aired; TMDB: Netflix', $rows[1]->extra[self::KEY], 'Providers that differ are each named.');
+        self::assertSame("TVDB fetches this series in the Aired order (the default).\nTMDB fetches this series in the Netflix order (from the media server).", $rows[1]->extra[self::KEY . '_why'], 'The media server named this TMDB episode group by its id.');
         self::assertSame(['', ''], [$rows[2]->extra[self::KEY], $rows[2]->extra[self::KEY . '_why']], 'A movie or a file of no title shows nothing.');
     }
 
@@ -56,7 +57,7 @@ final class TitleEpisodeOrderColumnResolverTest extends TestCase
 
         $rows = $resolver->resolve([self::row(1, '1')], ['title.episode_order']);
 
-        self::assertSame(['Absolute', 'Tabularr uses the Absolute order for this series, from the library path.'], [$rows[0]->extra[self::KEY], $rows[0]->extra[self::KEY . '_why']]);
+        self::assertSame(['Absolute', 'Tabularr uses the Absolute order for this series (the library\'s default).'], [$rows[0]->extra[self::KEY], $rows[0]->extra[self::KEY . '_why']]);
     }
 
     public function testAPageWithoutTheColumnIsLeftAsItIs(): void

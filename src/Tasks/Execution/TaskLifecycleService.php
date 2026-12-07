@@ -482,7 +482,9 @@ class TaskLifecycleService
     /**
      * Request cancellation of a job, terminating its worker process when one is alive and
      * force-finalizing the states that cannot self-cancel: a queued job, and a ghost job
-     * whose worker already died.
+     * whose worker already died. A stop that leaves a started run's worker gone starts the
+     * runs that wait through {@see TaskHandler::startWaitingRuns()}, because that worker
+     * chains into no next run.
      *
      * @return Result<array<string, mixed>> Structured status the callers shape into JSON.
      */
@@ -519,15 +521,21 @@ class TaskLifecycleService
                 ->log($this->resultHandler, __METHOD__);
             // A worker that is gone kept its lines in memory, so its live log is what is kept. A
             // worker still alive saves its own log when it ends.
+            $freedItsWorker = false;
             if (self::endedTheJob($forced) && self::presenceOf($worker) === ProcessPresence::Gone) {
                 $this->forgetLaneStatesOfEndedScans();
                 $this->stoppedRunLog->keep($jobId);
-                if (in_array($currentStatus, ['starting', 'running'], true)) {
+                $freedItsWorker = in_array($currentStatus, ['starting', 'running'], true);
+                if ($freedItsWorker) {
                     $this->recordStoppedRun($job);
                 }
             }
             $this->mercurePublisher->publishJobQueued($jobId, $job->taskKey, 'canceled', $this->storedPercent($jobId, $job), trim((string) $job->latestLogLine))
                 ->log($this->resultHandler, __METHOD__);
+            // The worker is gone, so it starts no next run, as the stop below says.
+            if ($freedItsWorker) {
+                $this->taskHandler->startWaitingRuns();
+            }
             return Result::successWithArray([
                 'status' => 'canceled',
             ], 'Force-canceled job #' . $jobId . '.')->withCategory(LogCategory::forClass(self::class));
@@ -600,6 +608,12 @@ class TaskLifecycleService
         // removed, so the Task Monitor keeps saying how far it got.
         $this->mercurePublisher->publishJobQueued($jobId, $job->taskKey, $cancelStatus, $this->storedPercent($jobId, $job), $cancelStatus === 'canceled' ? trim((string) $stopped->latestLogLine) : null)
             ->log($this->resultHandler, __METHOD__);
+        // A worker that is gone chains into no next run, so the runs that wait behind this
+        // one, such as the real run Run for Real queues on the dry run's path, start now rather
+        // than at the background runner's next sweep.
+        if ($isGhostLikeState) {
+            $this->taskHandler->startWaitingRuns();
+        }
 
         return Result::successWithArray([
             'status'       => $cancelStatus,

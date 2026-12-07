@@ -666,7 +666,7 @@ class UnreachableRootGuard
      */
     public function rootOf(string $path): string
     {
-        $unix = str_replace('\\', '/', $path);
+        $unix = PathNormalizer::toUnix($path);
 
         if (str_starts_with($unix, '//')) {
             $parts = explode('/', ltrim($unix, '/'));

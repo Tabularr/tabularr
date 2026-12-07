@@ -187,7 +187,7 @@ final readonly class PublicApi implements PageHandler
         if ($collection === null) {
             return self::json($request, 404, ['error' => 'not-found']);
         }
-        $rows    = array_column($this->community?->listRows($collection->presets) ?? [], null, 'id');
+        $rows    = array_column($this->community->listRows($collection->presets), null, 'id');
         $mean    = $this->scores?->mean() ?? 0.0;
         $in      = ListParts::membersOf($this->collectionEntries());
         $presets = [];

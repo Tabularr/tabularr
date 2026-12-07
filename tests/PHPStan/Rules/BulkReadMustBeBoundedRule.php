@@ -6,13 +6,17 @@ namespace Tests\PHPStan\Rules;
 
 use App\Config\SettingsRegistry;
 use PhpParser\Node;
+use PhpParser\Node\Expr\CallLike;
 use PhpParser\Node\Expr\MethodCall;
+use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
+use PhpParser\Node\Name;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 use PHPStan\Type\ObjectType;
+use Tests\PHPStan\NodeVisitors\SqlVariableAssignmentsVisitor;
 
 /**
  * Flags a `fetchAll()` / `fetchColumnList()` over a library-sized table whose WHERE
@@ -56,12 +60,23 @@ use PHPStan\Type\ObjectType;
  * control flow, because a guess would fire on compact accumulators that are why
  * streaming exists.
  *
- * Only SQL PHPStan resolves to a constant string is examined. SQL assembled from
- * runtime values is left alone. A concatenated scope fragment hides the WHERE. Both
- * shipped bugs were still visible: the table name and the absence of a `LIMIT` live
- * in the constant part.
+ * The SQL is read with its runtime holes, see {@see readableSqlTexts()}. A hole is no bound,
+ * because a fragment such as `$scope->sql` may hold a path range over a third of the library,
+ * except a hole of the typed {@see \App\Core\Database\SqlBoundList}, which reads as a pin on a
+ * row-identifying column, a hole of the typed {@see \App\Core\Database\SqlBoundValues}, which
+ * reads as a list of values inside the `IN (...)` the statement writes around it, and an
+ * integer, which reads as one value. Each call of
+ * `SqlBoundList::in()` is checked here too, so the column it pins is a row-identifying one.
+ * SQL built in a variable step by step is read through
+ * {@see SqlVariableAssignmentsVisitor}, from the parts the variable surely holds at the read.
+ * A shipped migration step never changes, so it cannot take a marker, and it runs once, so it
+ * keeps the reading it shipped under, which skips the holes and takes any `=` or `IN` as a pin.
  *
- * @implements Rule<MethodCall>
+ * SQL a builder object assembles, such as the Folder view's queries, reaches a read as a
+ * `BuiltQuery`, whose SQL no static reading can see. {@see self::unboundedTable()} runs the
+ * same check on a statement at runtime, so a test can build those queries and hold them to it.
+ *
+ * @implements Rule<CallLike>
  */
 final class BulkReadMustBeBoundedRule implements Rule
 {
@@ -77,6 +92,21 @@ final class BulkReadMustBeBoundedRule implements Rule
         ')', ',', 'and', 'or', 'order', 'group', 'limit', 'having', 'union', 'where', 'join',
         'left', 'inner', 'cross', 'on', 'then', 'else', 'when', 'end', 'collate',
     ];
+
+    /** The class whose `->sql` hole is a pin on a row-identifying column. */
+    public const string BOUND_LIST_CLASS = 'App\\Core\\Database\\SqlBoundList';
+
+    /** The class whose `->sql` hole is a list of bound values. */
+    public const string BOUND_VALUES_CLASS = 'App\\Core\\Database\\SqlBoundValues';
+
+    /** What a bound-values hole reads as: one placeholder, which a list of values reads as. */
+    private const string BOUND_VALUES_TEXT = ':bound_values';
+
+    /** What a bound-list hole reads as: a pin on a row-identifying column with a bound list. */
+    private const string BOUND_LIST_TEXT = 'id IN (:bound_list)';
+
+    /** What any other hole reads as: a word that is neither a value nor a bound. */
+    private const string HOLE_TEXT = '__hole__';
 
     private const array AGGREGATE_FUNCTIONS = [
         'count', 'sum', 'min', 'max', 'avg', 'total', 'group_concat',
@@ -94,14 +124,15 @@ final class BulkReadMustBeBoundedRule implements Rule
 
     public function getNodeType(): string
     {
-        return MethodCall::class;
+        return CallLike::class;
     }
 
     public function processNode(Node $node, Scope $scope): array
     {
-        \assert($node instanceof MethodCall);
-
-        if (!$node->name instanceof Identifier) {
+        if ($node instanceof StaticCall) {
+            return $this->boundListColumnErrors($node, $scope);
+        }
+        if (!$node instanceof MethodCall || !$node->name instanceof Identifier) {
             return [];
         }
 
@@ -119,50 +150,96 @@ final class BulkReadMustBeBoundedRule implements Rule
             return [];
         }
 
-        // A statement with runtime holes may hide its bound in one, so only a whole constant
-        // statement is held to a pin on a value, see constrainsRowIdentifyingColumn(). A shipped
-        // migration step never changes, so it cannot take a marker, and it runs once, so it keeps
-        // the reading it shipped under.
-        $whole = $scope->getType($sqlArg)->getConstantStrings() !== []
-            && !\str_starts_with($scope->getNamespace() ?? '', 'App\\Core\\Database\\Migration\\');
-        foreach ($this->readableSqlTexts($sqlArg, $scope) as $sql) {
-            // The marker may carry its reason, `/* bulk-read-allow: one row per library */`.
-            if (\str_contains($sql, self::ALLOW_MARKER) || \str_contains($sql, '/* bulk-read-allow:')) {
-                continue;
+        // A shipped migration step keeps the reading it shipped under, see the class docblock.
+        $strict = !\str_starts_with($scope->getNamespace() ?? '', 'App\\Core\\Database\\Migration\\');
+        foreach ($this->readableSqlTexts($node, $sqlArg, $scope, $strict) as $sql) {
+            $table = self::unboundedTable($sql, $strict);
+            if ($table !== null) {
+                return [$this->error($methodName, $table, $node->getStartLine())];
             }
-
-            $table = $this->largestLibraryScaledTable($sql);
-            if ($table === null || $this->isBounded($sql, $whole)) {
-                continue;
-            }
-
-            return [$this->error($methodName, $table, $node->getStartLine())];
         }
 
         return [];
     }
 
     /**
+     * The biggest library-scaled table `$sql` reads with nothing that bounds how many rows come
+     * back, or null when it reads none, is bounded, or carries the marker.
+     *
+     * It is the rule's whole check on one statement, public so a test can run it on SQL a
+     * builder assembles at runtime. `$strict` false is a migration step's reading, where any `=`
+     * or `IN` on a row-identifying column counts as a pin.
+     */
+    public static function unboundedTable(string $sql, bool $strict = true): ?string
+    {
+        // The marker may carry its reason, `/* bulk-read-allow: one row per library */`.
+        if (\str_contains($sql, self::ALLOW_MARKER) || \str_contains($sql, '/* bulk-read-allow:')) {
+            return null;
+        }
+        $table = self::largestLibraryScaledTable($sql);
+        if ($table === null || self::isBounded($sql, $strict)) {
+            return null;
+        }
+
+        return $table;
+    }
+
+    /**
+     * An error for each column of a `SqlBoundList::in()` call that is not row-identifying, since
+     * the rule reads every such list as a pin on one.
+     *
+     * @return list<IdentifierRuleError>
+     */
+    private function boundListColumnErrors(StaticCall $node, Scope $scope): array
+    {
+        if (!$node->class instanceof Name || !$node->name instanceof Identifier
+            || \strcasecmp($node->name->toString(), 'in') !== 0
+            || \strcasecmp(\ltrim($scope->resolveName($node->class), '\\'), self::BOUND_LIST_CLASS) !== 0
+            || $node->isFirstClassCallable()) {
+            return [];
+        }
+        $column = $node->getArgs()[0]->value ?? null;
+        $names = $column === null ? [] : $scope->getType($column)->getConstantStrings();
+        $identifying = \array_map('strtolower', SettingsRegistry::ROW_IDENTIFYING_COLUMNS);
+        $errors = [];
+        foreach ($names === [] ? [null] : $names as $name) {
+            $text = $name?->getValue();
+            $last = $text === null ? '' : \strtolower((string) \preg_replace('/^.*\\./s', '', \trim($text)));
+            if ($text !== null && \in_array($last, $identifying, true)) {
+                continue;
+            }
+            $errors[] = RuleErrorBuilder::message(\sprintf(
+                'SqlBoundList::in() is the bound of the reads it sits in, so its column has to be a '
+                . 'row-identifying column, one of SettingsRegistry::ROW_IDENTIFYING_COLUMNS, and %s is '
+                . 'not one. Pass a column whose one value names a few rows, or build the test with '
+                . 'SqlFragment::inList() and bound the read another way.',
+                $text ?? 'a value the code computes',
+            ))
+                ->identifier('sqlite.boundListOnOpenColumn')
+                ->line($node->getStartLine())
+                ->build();
+        }
+
+        return $errors;
+    }
+
+    /**
      * Every SQL text the rule can read out of $sqlArg.
      *
-     * A fully constant string is returned as itself. A concatenation with runtime
-     * holes is returned as its constant fragments, joined by a space so two fragments
-     * can never fuse into a word that appears in neither.
+     * A fully constant string is returned as itself. A concatenation with runtime holes is
+     * returned as its constant fragments with each hole read as {@see holeText()} says, joined
+     * by a space so two fragments can never fuse into a word that appears in neither. A
+     * variable PHPStan cannot resolve is read from the parts
+     * {@see SqlVariableAssignmentsVisitor} found it surely holds at the call.
      *
      * Both shipped OOMs were written as
      * `'SELECT … FROM media_files WHERE deleted_at IS NULL AND (' . $scope->sql . ')'`,
      * which PHPStan resolves to no constant string. A rule that examined only constant
      * SQL would miss both.
      *
-     * The table name, the `LIMIT`, and the `= :id` that would bound the read are
-     * written literally. What goes in a hole is a generated predicate: a scope, or a
-     * placeholder run for an `IN (…)`, with the `IN` keyword itself in the constant
-     * part. A bound hiding entirely inside a hole is possible but not a shape that
-     * occurs here. An unbounded scope hiding inside a hole is the norm.
-     *
      * @return list<string>
      */
-    private function readableSqlTexts(Node\Expr $sqlArg, Scope $scope): array
+    private function readableSqlTexts(MethodCall $call, Node\Expr $sqlArg, Scope $scope, bool $strict): array
     {
         $texts = [];
         foreach ($scope->getType($sqlArg)->getConstantStrings() as $constantString) {
@@ -172,13 +249,26 @@ final class BulkReadMustBeBoundedRule implements Rule
             return $texts;
         }
 
-        $fragments = $this->constantFragments($sqlArg, $scope);
+        $parts = [$sqlArg];
+        $assigned = $call->getAttribute(SqlVariableAssignmentsVisitor::ATTRIBUTE);
+        if ($sqlArg instanceof Node\Expr\Variable && \is_array($assigned)) {
+            $parts = \array_values(\array_filter($assigned, static fn(mixed $part): bool => $part instanceof Node\Expr));
+        }
+        $fragments = [];
+        foreach ($parts as $part) {
+            \array_push($fragments, ...$this->constantFragments($part, $scope, $strict));
+        }
+        // A statement that is nothing but holes shows no table, so there is nothing to read.
+        if (\array_diff($fragments, [self::HOLE_TEXT]) === []) {
+            return [];
+        }
 
-        return $fragments === [] ? [] : [\implode(' ', $fragments)];
+        return [\implode(' ', $fragments)];
     }
 
     /**
-     * The literal pieces of a concatenation, in order, skipping the runtime holes.
+     * The literal pieces of a concatenation, in order, with each runtime hole read as
+     * {@see holeText()} says, or skipped in a migration step's reading.
      *
      * Only `.` concatenation is walked. An interpolated double-quoted string ("… $x …")
      * parses as an `Encapsed` node whose literal parts are just as readable, so it is
@@ -186,20 +276,22 @@ final class BulkReadMustBeBoundedRule implements Rule
      *
      * @return list<string>
      */
-    private function constantFragments(Node\Expr $expr, Scope $scope): array
+    private function constantFragments(Node\Expr $expr, Scope $scope, bool $strict): array
     {
         if ($expr instanceof Node\Expr\BinaryOp\Concat) {
             return \array_merge(
-                $this->constantFragments($expr->left, $scope),
-                $this->constantFragments($expr->right, $scope),
+                $this->constantFragments($expr->left, $scope, $strict),
+                $this->constantFragments($expr->right, $scope, $strict),
             );
         }
 
-        if ($expr instanceof Node\Scalar\Encapsed) {
+        if ($expr instanceof Node\Scalar\InterpolatedString) {
             $fragments = [];
             foreach ($expr->parts as $part) {
-                if ($part instanceof Node\Scalar\EncapsedStringPart) {
+                if ($part instanceof Node\InterpolatedStringPart) {
                     $fragments[] = $part->value;
+                } elseif ($strict) {
+                    $fragments[] = $this->holeText($part, $scope);
                 }
             }
 
@@ -210,8 +302,37 @@ final class BulkReadMustBeBoundedRule implements Rule
         foreach ($scope->getType($expr)->getConstantStrings() as $constantString) {
             $fragments[] = $constantString->getValue();
         }
+        if ($fragments === [] && $strict) {
+            $fragments[] = $this->holeText($expr, $scope);
+        }
 
         return $fragments;
+    }
+
+    /**
+     * What a runtime hole reads as. The `->sql` of an {@see \App\Core\Database\SqlBoundList}
+     * is a pin on a row-identifying column, the `->sql` of an
+     * {@see \App\Core\Database\SqlBoundValues} and a number are values, and anything else is a
+     * word that neither pins nor bounds, because a fragment may hold any test, such as a path
+     * range.
+     */
+    private function holeText(Node\Expr $expr, Scope $scope): string
+    {
+        if ($expr instanceof Node\Expr\PropertyFetch && $expr->name instanceof Identifier && $expr->name->toString() === 'sql') {
+            $holder = $scope->getType($expr->var);
+            if ((new ObjectType(self::BOUND_LIST_CLASS))->isSuperTypeOf($holder)->yes()) {
+                return self::BOUND_LIST_TEXT;
+            }
+            if ((new ObjectType(self::BOUND_VALUES_CLASS))->isSuperTypeOf($holder)->yes()) {
+                return self::BOUND_VALUES_TEXT;
+            }
+        }
+        $type = $scope->getType($expr);
+        if ($type->isInteger()->yes() || $type->isFloat()->yes() || $type->isNumericString()->yes()) {
+            return '0';
+        }
+
+        return self::HOLE_TEXT;
     }
 
     private function error(string $methodName, string $table, int $line): IdentifierRuleError
@@ -240,7 +361,7 @@ final class BulkReadMustBeBoundedRule implements Rule
      * none. The biggest one is named in the message because it is the one that decides
      * the worst case.
      */
-    private function largestLibraryScaledTable(string $sql): ?string
+    private static function largestLibraryScaledTable(string $sql): ?string
     {
         $found = null;
         $rows = 0;
@@ -258,13 +379,13 @@ final class BulkReadMustBeBoundedRule implements Rule
     }
 
     /** Whether the statement carries any of the three accepted bounds. */
-    private function isBounded(string $sql, bool $whole): bool
+    private static function isBounded(string $sql, bool $strict): bool
     {
-        $tokens = $this->tokenize($sql);
+        $tokens = self::tokenize($sql);
 
-        return $this->hasTopLevelWord($tokens, 'limit')
-            || $this->constrainsRowIdentifyingColumn($tokens, $whole)
-            || $this->isAggregateOnlyProjection($tokens);
+        return self::hasTopLevelWord($tokens, 'limit')
+            || self::constrainsRowIdentifyingColumn($tokens, $strict)
+            || self::isAggregateOnlyProjection($tokens);
     }
 
     /**
@@ -294,19 +415,17 @@ final class BulkReadMustBeBoundedRule implements Rule
      * this codebase produces is the scope predicate above, which the range check
      * already covers.
      *
-     * In a whole constant statement (`$whole`) a pin compares the column with a value, a
-     * placeholder, a number, a text, a function call or a scalar subquery, or with a list
-     * of them, see {@see isBoundValue()} and {@see isBoundList()}. A join's `ON d.id =
-     * m.dir_id` compares it with every row of another table, and `IN (SELECT id FROM
-     * temp.changed)` with as many rows as that table holds, so neither bounds the read:
-     * the kept Folder view's catch-up read 316,000 rows through both and ran a web worker
-     * out of its 256 MB. A statement with runtime holes takes any `=` or `IN` as a pin,
-     * because the value it compares with is often the hole itself, such as
-     * `'WHERE ' . $in->sql`.
+     * In the strict reading (`$strict`) a pin compares the column with a value, a placeholder,
+     * a number, a text, a function call or a scalar subquery, or with a list of them, see
+     * {@see isBoundValue()} and {@see isBoundList()}, and a hole of a typed bound list reads as
+     * such a pin. A join's `ON d.id = m.dir_id` compares it with every row of another table,
+     * and `IN (SELECT id FROM temp.changed)` with as many rows as that table holds, so neither
+     * bounds the read: the kept Folder view's catch-up read 316,000 rows through both and ran a
+     * web worker out of its 256 MB. A migration step's reading takes any `=` or `IN` as a pin.
      *
      * @param list<array{word: string, depth: int}> $tokens
      */
-    private function constrainsRowIdentifyingColumn(array $tokens, bool $whole): bool
+    private static function constrainsRowIdentifyingColumn(array $tokens, bool $strict): bool
     {
         $identifying = \array_map('strtolower', SettingsRegistry::ROW_IDENTIFYING_COLUMNS);
         $pinned = false;
@@ -316,11 +435,11 @@ final class BulkReadMustBeBoundedRule implements Rule
                 continue;
             }
             $next = $tokens[$index + 1]['word'] ?? '';
-            if ($next === '=' && (!$whole || $this->isBoundValue($tokens, $index + 2))) {
+            if ($next === '=' && (!$strict || self::isBoundValue($tokens, $index + 2))) {
                 $pinned = true;
                 continue;
             }
-            if ($next === 'in' && (!$whole || $this->isBoundList($tokens, $index + 2))) {
+            if ($next === 'in' && (!$strict || self::isBoundList($tokens, $index + 2))) {
                 $pinned = true;
                 continue;
             }
@@ -345,7 +464,7 @@ final class BulkReadMustBeBoundedRule implements Rule
      *
      * @param list<array{word: string, depth: int}> $tokens
      */
-    private function isBoundValue(array $tokens, int $at): bool
+    private static function isBoundValue(array $tokens, int $at): bool
     {
         $word = $tokens[$at]['word'] ?? '';
         if ($word === '' || self::isValueToken($word) || $word === '(' || \in_array($word, self::HOLE_FOLLOWERS, true)) {
@@ -366,7 +485,7 @@ final class BulkReadMustBeBoundedRule implements Rule
      *
      * @param list<array{word: string, depth: int}> $tokens
      */
-    private function isBoundList(array $tokens, int $at): bool
+    private static function isBoundList(array $tokens, int $at): bool
     {
         if (($tokens[$at]['word'] ?? '') !== '(') {
             return false;
@@ -392,7 +511,7 @@ final class BulkReadMustBeBoundedRule implements Rule
             }
         }
 
-        return $this->hasTopLevelWord($inner, 'limit') || $this->constrainsRowIdentifyingColumn($inner, true);
+        return self::hasTopLevelWord($inner, 'limit') || self::constrainsRowIdentifyingColumn($inner, true);
     }
 
     /** Whether `$word` is a placeholder, a number, or a quoted text, as the tokenizer emits them. */
@@ -413,9 +532,9 @@ final class BulkReadMustBeBoundedRule implements Rule
      *
      * @param list<array{word: string, depth: int}> $tokens
      */
-    private function isAggregateOnlyProjection(array $tokens): bool
+    private static function isAggregateOnlyProjection(array $tokens): bool
     {
-        if ($this->hasTopLevelWord($tokens, 'group')) {
+        if (self::hasTopLevelWord($tokens, 'group')) {
             return false;
         }
 
@@ -471,7 +590,7 @@ final class BulkReadMustBeBoundedRule implements Rule
     /**
      * @param list<array{word: string, depth: int}> $tokens
      */
-    private function hasTopLevelWord(array $tokens, string $word): bool
+    private static function hasTopLevelWord(array $tokens, string $word): bool
     {
         foreach ($tokens as $token) {
             if ($token['depth'] === 0 && $token['word'] === $word) {
@@ -497,7 +616,7 @@ final class BulkReadMustBeBoundedRule implements Rule
      *
      * @return list<array{word: string, depth: int}>
      */
-    private function tokenize(string $sql): array
+    private static function tokenize(string $sql): array
     {
         $tokens = [];
         $length = \strlen($sql);
@@ -521,7 +640,7 @@ final class BulkReadMustBeBoundedRule implements Rule
 
             // A single-quoted text is a value, which a pin reads, so it leaves one token.
             if ($char === "'") {
-                $i = $this->skipQuoted($sql, $i, "'", "'");
+                $i = self::skipQuoted($sql, $i, "'", "'");
                 $tokens[] = ['word' => "'", 'depth' => $depth];
                 continue;
             }
@@ -556,7 +675,7 @@ final class BulkReadMustBeBoundedRule implements Rule
                 default => null,
             };
             if ($closing !== null) {
-                $i = $this->skipQuoted($sql, $i, $char, $closing);
+                $i = self::skipQuoted($sql, $i, $char, $closing);
                 continue;
             }
 
@@ -612,7 +731,7 @@ final class BulkReadMustBeBoundedRule implements Rule
      * Index just past the quoted run starting at $start. A doubled quote inside a
      * same-delimiter run (`''`, `""`) is an escaped quote, not the end of the run.
      */
-    private function skipQuoted(string $sql, int $start, string $open, string $close): int
+    private static function skipQuoted(string $sql, int $start, string $open, string $close): int
     {
         $length = \strlen($sql);
         $i = $start + 1;

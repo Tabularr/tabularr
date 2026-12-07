@@ -272,15 +272,21 @@ async function batmanCard(page) {
 
 // Episode Matching: Slam Dunk under Episode: Order Found, an anime whose files carry TheTVDB's four seasons,
 // which TMDB's Saga Española order has at the same episode numbers while TMDB Aired and Absolute from
-// Aired hold all 101 episodes in one season, with each order's seasons side by side and the ways out.
-// Anime is where the sources number episodes most differently. The shot holds that one card,
-// because a picture of several cards is too tall for a person to zoom in on.
+// Aired hold all 101 episodes in one season, with each order's seasons side by side. The card is open on
+// Saga Española, whose name was clicked, so its row has the highlight and the panels under the table say
+// what that order would do in Tabularr, on each media server, in the files, and on TMDB. Anime is where
+// the sources number episodes most differently. The shot holds that one card, because a picture of
+// several cards is too tall for a person to zoom in on.
 shot("episode-orders", {viewport: {width: 1440, height: 1100}}, async (page) => {
     const rows = await openOrders(page, "switch");
-    const card = rows.filter({hasText: "Slam Dunk"}).first();
-    if (await card.count() === 0) {
+    if (await rows.filter({hasText: "Slam Dunk"}).count() === 0) {
         throw new Error("The showcase holds no Episode Orders card for Slam Dunk.");
     }
+    await rows.filter({hasText: "Slam Dunk"}).first().locator(".pm-seasons__pick").filter({hasText: "Saga Española"}).first().click();
+    const card = page.locator("[data-match-target]").filter({hasText: "Slam Dunk"}).filter({has: page.locator("[data-card-panels]")}).first();
+    await card.waitFor();
+    await page.mouse.move(0, 0);
+    await settle(page);
 
     return card;
 });
@@ -305,15 +311,31 @@ shot("compare-episodes", {viewport: {width: 1600, height: 1400}}, async (page) =
     return modal;
 });
 
-// Set Episode Order in Plex on Batman: The Brave and the Bold, opened from TMDB Aired in the season table of its
-// Episode Matching card, with each file beside the episode Plex shows now and the one it will show. The showcase's
+// Set Episode Order in Plex on Batman: The Brave and the Bold, opened from the first TMDB order of its Episode
+// Matching card whose Plex panel offers Set in Plex…, Production Order in the showcase, because Plex already shows
+// TMDB Aired, so that panel says Done. The order's name opens its panels, and Set in Plex… opens the dialog with
+// each file beside the episode Plex shows now and the one it will show. The showcase's
 // Plex connection allows setting episode orders, so Set Order is offered. The dialog opens on the read the build
 // keeps, and its check of that read asks a Plex the showcase does not reach, so the line that says the check failed
 // is taken out of the picture, as a Plex that answers never writes it.
 shot("set-episode-order", {viewport: {width: 1440, height: 1100}}, async (page) => {
     const series = await batmanCard(page);
-    await series.locator(".pm-seasons__pick").filter({hasText: "Aired"}).first().click();
-    await page.locator('[data-action="set-episode-order.open-dialog"]:visible').first().click();
+    const offer = page.locator('[data-reach="server"] [data-action="set-episode-order.open-dialog"]:visible');
+    for (const name of await series.locator(".pm-seasons__pick--card").filter({hasText: "TMDB"}).allInnerTexts()) {
+        const label = name.trim().replace(/\s+/g, " ");
+        const pick = page.locator("[data-match-target]").filter({hasText: "Batman: The Brave and the Bold"}).locator(".pm-seasons__pick--card").filter({hasText: label}).first();
+        if (await pick.getAttribute("aria-pressed") !== "true") {
+            await pick.click();
+            await page.waitForFunction((open) => [...document.querySelectorAll('.pm-seasons__pick--card[aria-pressed="true"]')].some((button) => button.textContent.trim().replace(/\s+/g, " ") === open), label);
+        }
+        if (await offer.count() > 0) {
+            break;
+        }
+    }
+    if (await offer.count() === 0) {
+        throw new Error("No TMDB order of Batman: The Brave and the Bold offers Set in Plex….");
+    }
+    await offer.first().click();
     const modal = dialog(page);
     await modal.locator("tbody tr").first().waitFor({timeout: 30_000});
     const status = modal.locator("[data-set-order-status]");

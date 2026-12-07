@@ -485,7 +485,11 @@ final class SharedQuerySetsTest extends TestCase
         return [$repository, $logger];
     }
 
-    /** @return list<int> */
+    /**
+     * @return list<int>
+     *
+     * @phpstan-impure
+     */
     private function ids(MediaTableRepository $repository, MediaQueryState $state): array
     {
         $result = $repository->fetchRows($state);

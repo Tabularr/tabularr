@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Before You Update
 
+- **UI — Folder rows no longer show their values unless you turn them on.** Show Folder Values is
+  off by default now, so if you never changed it, Folder View shows each folder row's name alone
+  after the update. Turn on Show Folder Values in the Folder View group of the media table's
+  options menu to see the values again.
 - **Library — Shorten Long Paths for Windows forgets how many words it kept.** *Fewest Words Kept in
   the Title* and *Fewest Words Kept in the Show's Title* are now *Fewest Characters Kept in the
   Title* and *Fewest Characters Kept in the Show's Title*, with 12 characters of the episode's or
@@ -291,6 +295,57 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Show Folder Values is off by default.** Folder rows in Folder View show their folder's name
+  across the row and no longer show what the files inside them share, because the table looks
+  neater without the values. To see the values, turn on Show Folder Values in the Folder View group
+  of the media table's options menu, or under Appearance on the Media Table page of Settings. If you
+  turned the setting on or off yourself, or saved the Media Table page of Settings, Tabularr keeps
+  the value you have.
+- **Internal — Tabularr is analyzed with PHPStan 2.3.** Every finding the new version reports is
+  fixed in the code or its test, and the custom rules and their tests run as before.
+- **Internal — The bulk-read rule reads the bound a list of IDs gives.** `SqlBoundList::in()` and
+  `SqlBoundValues::of()` build a list of bound values that the rule reads as a bound when its column
+  names a few rows, and the rule now reads SQL built in steps and a hole of another kind as text it
+  cannot vouch for, so a read it passed before because of a hole is now bounded or marked.
+- **Performance — A page reads the database's change marks once.** A page load or a list that asks
+  for several kept counts reads the marks that say whether a table changed once and gives them to
+  each kept count, until the request writes, so the Media page runs 66 statements where it ran 87,
+  and the top bar's alerts 22 where they ran 40.
+- **Docs — The website draws the default of an option the page fills in as Filled in by the
+  page.** The options table of Keep as One Title showed Title Pair to Join with the default 0, a
+  value the option refuses, and the restore tasks did the same.
+- **UI — An Episode Matching card shows one episode order at a time.** A card opens with one
+  sentence that says which order has every file at the same episode number, or that none has and
+  which comes closest, and whether the series already shows right in Tabularr and on every media
+  server. Clicking an order's name in its season table gives that row a highlight and shows what
+  the order would do in Tabularr, on each media server, in the .plexmatch files, in the files on
+  disk, and on TMDB or TVDB, each place saying Done, Not needed, or Not possible with its reason, or
+  offering the button that does it. Clicking the name again closes them. Compare Episodes compares
+  that order. This replaces the list of ways out, which mixed several orders under one card, and
+  the menus on the names of the orders. The order Tabularr uses is no longer in bold, because its
+  icon in Used By marks it, and the On Disk row is the only bold row of the table, because every
+  order is compared with it.
+- **UI — Each media server's panel on an Episode Matching card says what the server shows.** What
+  Each Media Server Shows under the card and the line about Plex no longer offering TVDB's orders
+  are gone, and each server's panel says how many of the files it shows as the right episode, with
+  the media servers' panels together after Tabularr's. Set in Plex says how many files Plex would
+  show as the right episode in the order, and warns first when that is fewer than Plex shows now. A
+  Jellyfin or Emby server that reads a series' episodes from TVDB says that its display orders are
+  TVDB's and where to change it, and the .plexmatch Files panel says when Tabularr has not read the
+  order Plex shows the series in yet.
+- **UI — Every panel on an Episode Matching card holds its state or its button beside its name.**
+  Done, Not needed, and Not possible are badges, green with a check, gray, and blue, so none looks
+  like a button, and the panels of a row line up. The buttons are named for what they do, because
+  the panel names the place: Write Files, Rename Files, and Open on TMDB or Open on TVDB. A panel's
+  sentence is in the text's color, which reads clearly in the dark theme too.
+- **UI — Episode Matching offers Write .plexmatch Files only where the task would write a file.**
+  The card offered it where the task then wrote nothing, such as for an order Plex does not show
+  the series in or when Plex lists an order that has every file at its own episode number. The
+  panel and the task now ask the same rule, and the panel says why the task would not write one.
+- **UI — The .plexmatch tasks say every file is at its own episode number.** Write .plexmatch Files
+  and Remove .plexmatch Files said that every file fits an order, and now say "Every file is at its
+  own episode number in" the order Plex uses, and that Plex lists another order "which has every
+  file at its own episode number".
 - **Tasks — Finish Media Server Reads reads a file again at most three times.** A file a media
   server has not listed yet after a scan is now read again 1, 5, and 15 minutes after the scan,
   where it was read up to six times over almost two hours, so the scans the folder monitor starts
@@ -330,10 +385,11 @@ All notable changes to this project are documented here. The format follows
   out, *Write .plexmatch Files*, the Order tab, *Compare Episodes*, and *Set Episode Order in Plex*,
   is drawn at a medium weight, so it no longer blends into the words around it. The names in the
   season table stay as they were.
-- **UI — The season table heads its counts Same Number as on Disk.** The season table on an Episode
-  Matching card and on the Order tab heads the column of counts *Same Number as on Disk*, which breaks
-  after "Same Number" in its narrow column, and On Disk's cell in that column says how many files on
-  disk every order is counted against, such as 60 files.
+- **UI — The season table heads its counts Matches on Disk.** The season table on an Episode
+  Matching card and on the Order tab heads the column of counts *Matches on Disk*, whose tooltip says
+  it counts the files on disk that have the same season and episode number in the row's order, and
+  On Disk's cell in that column says how many files on disk every order is counted against, such as
+  60 files.
 - **UI — A movie's Video cell on New Subtitles tells two videos apart by their codec and their file
   name.** When two videos of a movie show the same release group, each adds its video codec after
   the group, such as Bluray-1080p NCmt x265. A video that nothing gives a quality or a resolution
@@ -1480,6 +1536,79 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A run that waited behind a stopped run starts as soon as the stop ends it.** When Stop
+  or Run for Real had to force a run's worker to end, the run that waited behind it, such as the
+  real run that Run for Real starts, said "Waiting for an available worker" for up to half a
+  minute, until Tabularr next looked at the queue. It now starts at once.
+- **UI — The labels on the Run Task tiles explain themselves in Tabularr's own tooltip.** Pointing
+  at a label such as Adds files or Lossy showed the browser's plain tooltip, which in development
+  mode also logged an error to the browser console for every label, and now shows the tooltip
+  every other help text uses.
+- **Library — A Linux folder name with a backslash stays one name when Sonarr or Radarr renames it.**
+  Rename Title Folders to Match Media Manager and Rename Files in Media Manager read a
+  backslash in a suggested name as a folder separator on every system, so a series folder such as
+  AC\DC on Linux was cut in two and refused. A backslash now separates folders only when Sonarr,
+  Radarr, or Tabularr runs on Windows.
+- **UI — Run for Real moves the Task Monitor to the real run every time.** Now and then the monitor
+  stayed on the stopped dry run with no message, because the footer that held the button was drawn
+  again while the request ran, by a live update or by the file list's refresh, and the answer was
+  handed to no part of the page.
+- **UI — A canceled run's Task Monitor counts only the files it reached.** A run stopped partway
+  said "20,000 of 20,000 files" at 32%, and now counts the files it never reached apart.
+- **Tasks — A canceled purge's kept line counts its last batch.**
+- **Library — A Linux or macOS folder whose name holds a backslash is scanned as one folder.** A
+  scan passed such a folder or file by with a warning that the library cannot store its name, and
+  the Scope card drew the backslash as a slash. On Linux and macOS a backslash is now part of the
+  name everywhere a path is split, joined, compared, or shown, and on Windows every backslash still
+  separates names.
+- **UI — The detail band's TVDB and IMDb chips cut a long ID.** An ID over ten characters shows its
+  first ten with the whole ID in its tooltip, as the Links pane shows it, so it leaves room for the
+  title.
+- **UI — Episode Matching lists nothing while no TMDB connection works.** The menu counted every
+  group as 0 while each group still listed the series stored in it, and each list is now empty with
+  a note that says TMDB has to be connected, as Compare Providers does.
+- **UI — A New Subtitles address that names a kind of alert opens that kind.** Opening
+  `/new-subtitles?alert=reads_as` while the page remembered a view, such as Shows, opened the whole
+  list in the remembered view. An address now keeps the alert, the status, the show, and the
+  languages it names, and the remembered Show, Origin, and Language fill in only what it leaves out.
+- **UI — A season table marks which app uses which episode order.** A Used By column puts the icon
+  of Tabularr, Sonarr, and each Plex, Jellyfin, and Emby server on the row of the order it uses,
+  and its tooltip says why. It replaces the Used in Tabularr tag, which said "from Sonarr" when
+  Sonarr named only a kind of order: Tabularr's tooltip says "matches Sonarr", and "from Plex" only
+  when Plex named the TMDB order itself, as the Episode Order column and Metadata Choices now do.
+  In Plex says only Offered, Not offered, or No longer offered.
+- **UI — The Used By icons no longer run into the next column.** At a narrow width, the season
+  table's Used By icons ran into the Matches on Disk counts beside them. Each row now shows only the
+  apps that use its order, side by side in the middle of the column, Tabularr first, then the media
+  manager, then the media servers, with no empty place kept for an app that uses another order, and
+  the column is as wide as its row with the most apps, so even a row with every app at once stays
+  clear of the next column.
+- **UI — TVDB Aired says how many files it has at their own episode numbers.** Its Matches on Disk
+  cell was always empty, and now gives TheTVDB's own count, such as "100 of 100", in teal
+  when that is every file.
+- **UI — Set in Tabularr and Set in Plex move the marks of the order in use at once.** The icons
+  followed only after the fetch or the change in Plex, and now move when the choice is saved, with
+  a spinner in place of the Tabularr or Plex icon until the work has finished, a red mark if it
+  failed, and the card drawn again by itself when it ends. Episode: Set by You says the same of each
+  order.
+- **UI — An Episode Matching card stays in its place after anything you do on it.** Set in
+  Tabularr, its Undo, the end of the fetch or of Set Episode Order in Plex, and the live update
+  that follows it loaded the whole list again, so the card could leave the page or jump while you
+  read it. The card is now drawn again in its own place, open on the order it was open on, with the
+  page's scroll and every other card kept, and a series moves to the group it now belongs to when
+  you load the list again. Hide and Unhide still take a card off the page. A card left open and
+  shown again with the browser's Back or Forward button opens with no order chosen, as on any load.
+- **UI — A Jellyfin or Emby icon in Used By stands on the order the server shows.** A server that
+  reads a series' episodes from TVDB stood on TMDB's order of the same kind, because the first row
+  of the kind was taken, so on Aikatsu Stars! it marked TMDB Aired, which has 50 of the 100 files at
+  their numbers, while the server shows all 100 right in TVDB's order. The icon now stands on the
+  order of the provider the server reads the episodes from.
+- **UI — A media server's count on an Episode Matching card leaves the specials out, as the table
+  does.** A series with a special said that the server shows all 61 files, under a table that counts
+  60 files on disk.
+- **UI — The Rename dialog shows a safety policy's refusal as the policy's own words.** A name
+  that a safety policy refuses was reported as a name that is not allowed, and the dialog now says
+  which policy refused it and why.
 - **Tasks — Get Recent Changes from Managers and Servers reads a library whole at most once a
   run.** When Plex, Jellyfin, or Emby changed thousands of titles in one library, as Plex does
   after a library is switched to another metadata agent, each part of 1,000 changed titles read

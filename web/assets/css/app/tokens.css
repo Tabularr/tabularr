@@ -270,6 +270,7 @@
     --accent-border-muted: color-mix(in oklab, var(--accent) 25%, transparent);
     --accent-border: color-mix(in oklab, var(--accent) 40%, transparent);
     --accent-icon: var(--accent);
+    --accent-highlight-bg: color-mix(in oklab, var(--accent-highlight) 10%, transparent);
     --accent-highlight-bg-emphasis: color-mix(in oklab, var(--accent-highlight) 25%, transparent);
     --accent-highlight-border: color-mix(in oklab, var(--accent-highlight) 40%, transparent);
     /* The neutral tone behind a token, a track or a toggle that is on, and its icon, such as a

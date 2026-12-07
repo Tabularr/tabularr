@@ -172,6 +172,42 @@ final class TaskCatalogExportTest extends TestCase
         );
     }
 
+    /**
+     * An option whose default is below its minimum is one the page that starts the task always
+     * fills in, such as the pair Keep as One Title joins, so `tasks.json` marks it and its task
+     * page shows "Filled in by the page" rather than a default the option refuses.
+     */
+    public function testAnOptionWhoseDefaultIsBelowItsMinimumIsFilledInByThePage(): void
+    {
+        $catalog = TaskCatalog::fromFile(self::REPOSITORY . '/site/' . TaskCatalog::FILE);
+        $blocks  = new TaskBlocks($catalog);
+        $filled  = [];
+        foreach ($catalog->keys() as $key) {
+            $options = $catalog->task($key)['options'] ?? [];
+            self::assertIsArray($options);
+            $table = $blocks->expand('<!-- task:options ' . $key . ' -->')['markdown'];
+            foreach ($options as $option) {
+                self::assertIsArray($option);
+                self::assertIsString($option['key'] ?? null);
+                self::assertIsString($option['label'] ?? null);
+                $default = $option['default'] ?? null;
+                $min     = $option['min'] ?? null;
+                $below   = (is_int($default) || is_float($default)) && (is_int($min) || is_float($min)) && $default < $min;
+                self::assertSame($below, ($option['filled_by_page'] ?? false) === true, $key . ' ' . $option['key'] . ' marks the page filling it in only when its default is below its minimum.');
+                if ($below) {
+                    $filled[] = $key . ' ' . $option['key'];
+                    self::assertStringContainsString('| *' . $option['label'] . '* | Filled in by the page |', $table);
+                }
+            }
+        }
+
+        self::assertContains('7c4ee5d0 moved_title_pair_id', $filled, 'Title Pair to Join of Keep as One Title is filled in by the Metadata Matches page.');
+        self::assertStringContainsString(
+            '| *Title Pair to Join* | Filled in by the page | This pair, from the Title: Moved view of Metadata Matches, becomes one title. At least 1. |',
+            $blocks->expand('<!-- task:options 7c4ee5d0 -->')['markdown'],
+        );
+    }
+
     public function testEveryRunOptionNamesTheSettingThatSetsItsDefault(): void
     {
         $catalog = site_task_catalog(self::REPOSITORY);

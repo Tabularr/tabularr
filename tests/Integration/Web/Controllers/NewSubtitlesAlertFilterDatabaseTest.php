@@ -87,6 +87,35 @@ final class NewSubtitlesAlertFilterDatabaseTest extends ControllerDatabaseTest
         self::assertSame('reads_as', $this->comboValue($this->alerts(['alert' => 'reads_as'])));
     }
 
+    /**
+     * An address that names a kind of alert keeps it while this browser remembers a view: the
+     * page's first request asks for that kind, and the remembered Show, Origin, and languages fill
+     * in only what the address leaves out. An address that names all three is drawn at once.
+     */
+    public function testAnAddressThatNamesAKindKeepsItAndTheRememberedViewFillsInTheRest(): void
+    {
+        $this->readEveryRow();
+        $controller = $this->controller();
+
+        $this->assertHtml(
+            $controller->page(new Request('GET', '/new-subtitles', ['alert' => 'reads_as'])),
+            200,
+            ['data-new-subtitles-remembered', 'hx-get="/partials/new-subtitles?alert=reads_as"'],
+            ['id="new-subtitle-'],
+        );
+        $this->assertHtml(
+            $controller->page(new Request('GET', '/new-subtitles', ['status' => 'waiting', 'show' => 'shows', 'alert' => 'reads_as'])),
+            200,
+            ['data-new-subtitles-remembered', 'hx-get="/partials/new-subtitles?show=shows&amp;alert=reads_as"'],
+        );
+        $this->assertHtml(
+            $controller->page(new Request('GET', '/new-subtitles', ['show' => '', 'origin' => '', 'languages' => ['en'], 'alert' => 'reads_as'])),
+            200,
+            ['id="new-subtitle-' . self::MISLABELED . '"'],
+            ['data-new-subtitles-remembered', 'id="new-subtitle-' . self::ENGLISH . '"'],
+        );
+    }
+
     /** The status menu's counts and Select All Shown with Move to Trash take only the rows of the chosen kind. */
     public function testSelectAllShownAndTheCountsFollowTheKind(): void
     {

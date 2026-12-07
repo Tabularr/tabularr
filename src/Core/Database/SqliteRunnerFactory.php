@@ -96,6 +96,8 @@ final class SqliteRunnerFactory
      * restore has swapped the database file. The count is returned because it is the only
      * observable evidence the sweep happened: a no-op here and a working app look identical
      * until the first cached statement is reused.
+     *
+     * @phpstan-impure
      */
     public function forgetCachedStatements(): int
     {

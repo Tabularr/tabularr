@@ -40,6 +40,12 @@ class SqliteConnection
 
     private readonly SqliteConnectionState $state;
 
+    /**
+     * A text that only begins, ends, or marks a point in a transaction, which {@see exec()} does
+     * not count as a write, because the statements inside the transaction are counted themselves.
+     */
+    private const string TRANSACTION_CONTROL = '/^\s*(BEGIN|COMMIT|END|ROLLBACK|SAVEPOINT|RELEASE)\b[^;]*;?\s*$/i';
+
     /** `SELECT changes()`, prepared on first use and dropped with the handle. */
     private ?PDOStatement $changesStatement = null;
 
@@ -137,6 +143,7 @@ class SqliteConnection
         $this->handle = self::connect($filename, $flags, $encryptionKey);
         $this->state->filename = $filename;
         $this->state->attached = [];
+        $this->state->writes++;
         $this->state->succeeded();
     }
 
@@ -195,6 +202,11 @@ class SqliteConnection
         $handle = $this->handle();
         if ($this->state->isStopped()) {
             return false;
+        }
+        // No statement is prepared here to ask SQLite whether the text writes, so every text but
+        // the control of a transaction counts as one that may, a text that fails partway included.
+        if ($query !== '' && preg_match(self::TRANSACTION_CONTROL, $query) !== 1) {
+            $this->state->writes++;
         }
         // PDO refuses an empty statement with a ValueError, and SQLite runs it as nothing.
         /* sql-identifier: the caller's statement, which the rule reads at the caller */
@@ -341,6 +353,7 @@ class SqliteConnection
      * No row is null, or an empty array for a whole row, and a failure is false.
      *
      * @return array<mixed, mixed>|int|string|bool|float|null
+     * @phpstan-impure
      */
     public function querySingle(string $query, bool $entireRow = false): mixed
     {
@@ -404,6 +417,18 @@ class SqliteConnection
             $this->state->errorCode = $code;
             $this->state->errorMessage = $message;
         }
+    }
+
+    /**
+     * How many statements that may write ran on this connection, by any way to run one, with
+     * each time it was opened again, so a caller that keeps what it read learns without running a
+     * statement that this connection may have written since. A statement counts when SQLite does
+     * not call it read only, so a write to a TEMP table counts too, and a statement that fails
+     * counts as well.
+     */
+    public function writesRun(): int
+    {
+        return $this->state->writes;
     }
 
     /** Whether a transaction is open on this connection. */
@@ -605,6 +630,9 @@ class SqliteConnection
             $this->state->failed($handle->errorInfo(), '');
 
             return false;
+        }
+        if ($statement->getAttribute(Sqlite::ATTR_READONLY_STATEMENT) !== true) {
+            $this->state->writes++;
         }
         if (!$statement->execute()) {
             $this->state->failed($statement->errorInfo(), 'Unable to execute statement: ');

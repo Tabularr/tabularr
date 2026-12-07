@@ -102,7 +102,7 @@ final class PersonPhotoRepository
         // A satellite row counts only under its own connection's type, as each sync stamps it.
         /* sql-identifier: the IN list is a SqlFragment run of bound placeholders */
         $result = $this->runner->fetchAll(
-            'SELECT c.type, c.config_key FROM connections c
+            'SELECT /* bulk-read-allow: one row per connection */ c.type, c.config_key FROM connections c
              WHERE ' . $connectionTypes->sql . ' AND c.deleted_at IS NULL AND EXISTS (
                  SELECT 1 FROM media_title_people mtp
                  JOIN mediaserver_titles mst ON mst.media_title_id = mtp.media_title_id

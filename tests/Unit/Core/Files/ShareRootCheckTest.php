@@ -17,6 +17,24 @@ final class ShareRootCheckTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
+    /**
+     * `bin/disk-answer.php` loads this one file under `php -n`, with no autoloader, so a class it
+     * named from elsewhere would end the child before its first answer.
+     */
+    public function testItWorksLoadedAloneWithNoAutoloader(): void
+    {
+        $file = dirname(__DIR__, 4) . '/src/Core/Files/ShareRootCheck.php';
+        $code = 'require $argv[1]; echo App\Core\Files\ShareRootCheck::host($argv[2]), "|", App\Core\Files\ShareRootCheck::host($argv[3]);';
+        $process = proc_open([PHP_BINARY, '-n', '-r', $code, '--', $file, '\\\\nas\\media', '/srv/Back\\Slash'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        self::assertIsResource($process);
+        $out = (string) stream_get_contents($pipes[1]);
+        $err = (string) stream_get_contents($pipes[2]);
+        array_map(fclose(...), $pipes);
+
+        self::assertSame(0, proc_close($process), $err . $out);
+        self::assertSame('nas|', $out);
+    }
+
     public function testARootThatOpensAnswers(): void
     {
         $root = $this->createTemporaryDirectory('share-root');

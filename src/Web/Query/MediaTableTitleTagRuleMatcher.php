@@ -117,7 +117,7 @@ final class MediaTableTitleTagRuleMatcher implements TitleTagRuleMatcher
             // Titles that still have a live file OUTSIDE the matching set…
             /* sql-identifier: scopeSql() builds a run of inline integer ids, each cast to int by the caller, over the filter query's own bound fragment */
             'every_file' => $this->runner->fetchColumnList(
-                "SELECT DISTINCT matched_item.media_title_id
+                "SELECT /* bulk-read-allow: one id per title */ DISTINCT matched_item.media_title_id
                    FROM media_files matched_file
                    JOIN media_items matched_item ON matched_item.id = matched_file.media_item_id
                   WHERE matched_file.deleted_at IS NULL
@@ -131,7 +131,7 @@ final class MediaTableTitleTagRuleMatcher implements TitleTagRuleMatcher
             // …otherwise: titles that own at least one matching live file.
             /* sql-identifier: scopeSql() builds a run of inline integer ids, each cast to int by the caller, over the filter query's own bound fragment */
             default => $this->runner->fetchColumnList(
-                "SELECT DISTINCT matched_item.media_title_id
+                "SELECT /* bulk-read-allow: one id per title */ DISTINCT matched_item.media_title_id
                    FROM ({$matchingFiles->sql}) matching
                    JOIN media_files matched_file ON matched_file.id = matching.id
                    JOIN media_items matched_item ON matched_item.id = matched_file.media_item_id
@@ -340,7 +340,7 @@ final class MediaTableTitleTagRuleMatcher implements TitleTagRuleMatcher
         $fileScope = self::fileScope('live_file', $extensions);
         /* sql-identifier: scopeSql() builds a run of inline integer ids, each cast to int by the caller, and fileScope() binds every extension */
         $rows = $this->runner->fetchColumnList(
-            'SELECT DISTINCT mi.media_title_id
+            'SELECT /* bulk-read-allow: one id per title */ DISTINCT mi.media_title_id
                FROM media_items mi
                JOIN media_files live_file ON live_file.media_item_id = mi.id
               WHERE live_file.deleted_at IS NULL '
@@ -375,7 +375,7 @@ final class MediaTableTitleTagRuleMatcher implements TitleTagRuleMatcher
         $liveScope = self::fileScope('live_file', $extensions);
         /* sql-identifier: scopeSql() builds a run of inline integer ids, each cast to int by the caller, and fileScope() binds every extension under the same names in both statements */
         $rows = $this->runner->fetchColumnList(
-            'SELECT DISTINCT gone_item.media_title_id
+            'SELECT /* bulk-read-allow: one id per title */ DISTINCT gone_item.media_title_id
                FROM media_items gone_item
                JOIN media_files gone_file ON gone_file.media_item_id = gone_item.id
               WHERE gone_file.deleted_at IS NOT NULL AND gone_file.deleted_reason = :missing_reason '

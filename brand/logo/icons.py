@@ -57,10 +57,14 @@ APP_ID = "com.tabularr.tabularr"
 
 
 # The kit files the app shows unchanged: the dark lockup on the Light and Dark themes' slate bars
-# and on a dark sign-in card, and the light lockup on a light card.
+# and on a dark sign-in card, the light lockup on a light card, and the mark on its own, the
+# light one on the Light theme's pages and the dark one on the Dark theme's, where a table marks
+# the order Tabularr uses with it.
 COPIED = [
     "svg/horizontal/tabularr-horizontal-dark.svg",
     "svg/horizontal/tabularr-horizontal-light.svg",
+    "svg/mark/tabularr-mark-dark.svg",
+    "svg/mark/tabularr-mark-light.svg",
 ]
 FAVICON = "tabularr-favicon.svg"
 # The wordmark the desktop window's splash sets on the app icon's slate.

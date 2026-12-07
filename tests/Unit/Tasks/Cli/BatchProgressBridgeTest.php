@@ -206,6 +206,7 @@ final class BatchProgressBridgeTest extends TestCase
             $this->bridge->teardown();
             self::assertSame($initial + 1, ob_get_level());
             $this->bridge->teardown();
+            // @phpstan-ignore staticMethod.alreadyNarrowedType (teardown() ends an output buffer, which PHPStan does not see change ob_get_level())
             self::assertSame($initial + 1, ob_get_level());
         } finally {
             while (ob_get_level() > $initial) {

@@ -13,6 +13,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathGuard;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Exclusions\SystemFolderNames;
 use App\Library\Libraries\LibraryRepository;
@@ -623,7 +624,7 @@ final class MediaTreeService
             $base = [
                 'depth'          => $depth,
                 'parent_path'    => $folderPath,
-                'full_path'      => str_replace('\\', '/', $full),
+                'full_path'      => PathNormalizer::toUnix($full),
                 'item_name'      => $entry,
                 'is_placeholder' => true,
             ];
@@ -650,7 +651,7 @@ final class MediaTreeService
                 'id'              => 0,
                 'media_title_id'  => 0,
                 'filename'        => $entry,
-                'file_path'       => str_replace('\\', '/', $full),
+                'file_path'       => PathNormalizer::toUnix($full),
                 'file_extension'  => $ext,
                 'file_size'       => is_int($size) ? $size : 0,
                 'file_mtime'      => is_int($mtime) ? $mtime : 0,

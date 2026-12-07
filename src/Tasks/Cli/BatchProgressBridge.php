@@ -10,6 +10,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\Events\TaskProgressEvent;
 use App\Realtime\Mercure\MercurePublisher;
@@ -259,7 +260,7 @@ final class BatchProgressBridge implements BatchProgressListener
         $displayPath = $this->itemPath !== '' ? $this->itemPath : ($this->taskPrimaryPath ?? '');
         $line = 'Processing file ' . $normalizedCurrent . '/' . $normalizedTotal;
         if ($displayPath !== '') {
-            $line .= ': ' . basename(str_replace('\\', '/', $displayPath));
+            $line .= ': ' . PathNormalizer::baseName($displayPath);
         }
 
         // The line is kept even when the cadence holds its write back, because the next write,
@@ -336,7 +337,7 @@ final class BatchProgressBridge implements BatchProgressListener
             return;
         }
 
-        $line = $this->lastProgressLine !== '' ? $this->lastProgressLine : 'Processing ' . basename(str_replace('\\', '/', $path));
+        $line = $this->lastProgressLine !== '' ? $this->lastProgressLine : 'Processing ' . PathNormalizer::baseName($path);
         $this->writeProgress($this->lastJobPercent, $line, $path, []);
         $this->lastProgressEmitAt = $now;
     }
@@ -401,7 +402,7 @@ final class BatchProgressBridge implements BatchProgressListener
         $line = sprintf(
             '%s %s… %d%%',
             self::TRANSFER_VERBS[$label] ?? 'Copying',
-            basename(str_replace('\\', '/', $filePath)),
+            PathNormalizer::baseName($filePath),
             $percent,
         );
 
@@ -568,6 +569,6 @@ final class BatchProgressBridge implements BatchProgressListener
     /** Whether two paths name one file, whichever way their separators lean. */
     private static function samePath(string $one, string $other): bool
     {
-        return str_replace('\\', '/', $one) === str_replace('\\', '/', $other);
+        return PathNormalizer::toUnix($one) === PathNormalizer::toUnix($other);
     }
 }

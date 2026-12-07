@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Database;
 
 use App\Core\Database\TitleSearch;
+use App\Core\Platform\HostPlatform;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -168,7 +170,7 @@ final class TitleSearchTest extends TestCase
     {
         $kept = [];
         foreach (self::TITLES as [$id, $title, $year, $path]) {
-            $segments = array_values(array_filter(preg_split('~[/\\\\]~', $path) ?: [], static fn(string $segment): bool => $segment !== ''));
+            $segments = PathNormalizer::segments($path, HostPlatform::Linux);
             $folder = $segments === [] ? '' : $segments[count($segments) - 1];
             $everyWord = true;
             foreach (preg_split('/\s+/', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {

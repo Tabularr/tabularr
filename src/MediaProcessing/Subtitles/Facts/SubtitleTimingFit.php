@@ -69,10 +69,11 @@ final class SubtitleTimingFit
             $late = self::words($over);
             $sentence = 'The last cue ends ' . $late . ' after the video ends';
             $speed = self::pairFor($last, $videoMs, $videoFps);
-            if ($speed === null) {
+            $rates = $speed?->rates();
+            if ($speed === null || $rates === null) {
                 return new SubtitleTimingReading(SubtitleTimingKind::EndsAfterVideo, 'Ends ' . AlertSpan::of($over) . ' late', $sentence . '.');
             }
-            [$from, $to] = explode('_', $speed->value);
+            [$from, $to] = $rates;
 
             return new SubtitleTimingReading(
                 SubtitleTimingKind::EndsAfterVideo,
@@ -118,7 +119,7 @@ final class SubtitleTimingFit
             return null;
         }
         foreach (self::SHORTENING_PAIRS as $speed) {
-            $target = (float) explode('_', $speed->value)[1];
+            $target = (float) ($speed->rates()[1] ?? 0);
             if (abs($videoFps - $target) >= 0.01) {
                 continue;
             }

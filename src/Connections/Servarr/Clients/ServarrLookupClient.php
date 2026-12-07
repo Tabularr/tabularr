@@ -46,6 +46,8 @@ class ServarrLookupClient extends AbstractServarrClient
 
     /**
      * Returns the internal Servarr id for the item, or null when not found or on error.
+     *
+     * @phpstan-impure
      */
     public function lookupItemId(ServarrContext $context, string $externalId): ?int
     {
@@ -156,6 +158,7 @@ class ServarrLookupClient extends AbstractServarrClient
      * A scan that counts its unanswered lookups into one warning passes a lower `$failureLevel`.
      *
      * @return array<string, mixed>|null
+     * @phpstan-impure
      */
     public function getCatalogItem(ServarrContext $context, string $externalId, LogLevel $failureLevel = LogLevel::Error): ?array
     {

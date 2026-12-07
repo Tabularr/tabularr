@@ -283,7 +283,7 @@ final class MediaFilesScopeQueryPlanTest extends TestCase
         yield 'MediaFileRemovalRepository softDeleteFilesUnderPath select' => [
             $root . 'Library/Files/MediaFileRemovalRepository.php',
             'SELECT id FROM media_files' . $hint . ' WHERE deleted_at IS NULL AND (' . $one->sql . ')',
-            'SELECT id FROM media_files\' . PathScopeCondition::LIVE_SCOPE_INDEX_HINT'
+            'id FROM media_files\' . PathScopeCondition::LIVE_SCOPE_INDEX_HINT'
                 . ' . \' WHERE deleted_at IS NULL AND (\' . $scope->sql . \')\'',
             $files,
             $filesIndex,

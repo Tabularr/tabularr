@@ -24,6 +24,7 @@ import {getMediaGrid} from "app/media-grid";
 import {emptyLineHtml} from "app/empty-state";
 import {iconHtml} from "app/icons";
 import {askPictureAgain} from "app/picture-retry";
+import {toForwardSlashes} from "app/client-paths";
 
 const detailLog = createLogger("detail-panel", "Detail requests");
 /** How long a swap waits for the new band's artwork before it shows the band without it. */
@@ -560,7 +561,7 @@ const _inflightPathScans = new Set();
 
 /** @param {string} filePath */
 function deriveParentPathFromFilePath(filePath) {
-    const normalized = String(filePath || "").replace(/\\/g, "/").trim().replace(/\/+$/, "");
+    const normalized = toForwardSlashes(String(filePath || "")).trim().replace(/\/+$/, "");
     if (!normalized) {
         return "";
     }

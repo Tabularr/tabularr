@@ -985,7 +985,7 @@ class LibraryRepository
         $resolvedLibrarySql = LibraryPathAffinitySql::resolvedLibraryIdSubquery('scoped.directory');
 
         $staleSql = "
-            SELECT scoped.directory AS directory, {$resolvedLibrarySql} AS library_id, SUM(scoped.files) AS files
+            SELECT /* bulk-read-allow: one row per directory whose files hold another library, at most one per directory in scope */ scoped.directory AS directory, {$resolvedLibrarySql} AS library_id, SUM(scoped.files) AS files
             FROM (
                 SELECT directory, library_id, COUNT(*) AS files
                 FROM media_files

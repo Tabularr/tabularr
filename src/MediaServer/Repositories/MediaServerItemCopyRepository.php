@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaServer\Repositories;
 
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlBoundList;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -67,7 +68,7 @@ class MediaServerItemCopyRepository
         $playable = array_values(array_unique(array_filter($paths, self::isPlayable(...))));
         $copies = [];
         foreach (array_chunk($playable, 500) as $chunk) {
-            $in = SqlFragment::inList('f.file_path', $chunk, new SqlPlaceholderAllocator());
+            $in = SqlBoundList::in('f.file_path', $chunk, new SqlPlaceholderAllocator());
             $fetch = $this->sqliteStatementRunner->fetchAll(
                 'SELECT f.id, f.file_path, i.media_title_id
                    FROM media_files f

@@ -7,6 +7,7 @@ namespace App\MediaServer\MetadataLocks;
 use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlBoundList;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -43,7 +44,7 @@ class LockTargetRepository
         $targets = [];
         foreach (array_chunk($types === [] ? [] : $paths, SettingsRegistry::METADATA_LOCK_BATCH_SIZE) as $chunk) {
             $allocator = new SqlPlaceholderAllocator();
-            $in = SqlFragment::inList('mf.file_path', $chunk, $allocator);
+            $in = SqlBoundList::in('mf.file_path', $chunk, $allocator);
             $of = SqlFragment::inList('c.type', $types, $allocator);
             $rows = $this->runner->fetchAll(
                 'SELECT DISTINCT c.id AS connection_id, c.config_key, mf.file_path, s.remote_id, s.guid, s.title, s.volume_number, s.entry_number, s.shown_episode,

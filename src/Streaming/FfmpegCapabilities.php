@@ -38,6 +38,8 @@ class FfmpegCapabilities
      * The memo describes the binary `tools.ffmpeg_path` points at, so pointing that key
      * somewhere else needs a restart to be re-probed. That is the contract of every
      * other `store => file` key.
+     *
+     * @phpstan-impure
      */
     public function supportsReadrateInitialBurst(): bool
     {

@@ -145,7 +145,17 @@ function run(name, element, event) {
  * @returns {{element: HTMLElement, name: string} | null}
  */
 function match(event, key) {
-    const target = event.target instanceof Element ? event.target : null;
+    return matchElement(event.target instanceof Element ? event.target : null, key);
+}
+
+/**
+ * The element at or above `target` that carries the action named by `key`, with its name, or
+ * null when none does.
+ * @param {Element | null} target
+ * @param {string} key
+ * @returns {{element: HTMLElement, name: string} | null}
+ */
+function matchElement(target, key) {
     if (!target) {
         return null;
     }
@@ -157,6 +167,18 @@ function match(event, key) {
     const name = String(found.dataset[key] || "");
 
     return name === "" ? null : {element: found, name};
+}
+
+/**
+ * The element that sent an htmx request when a swap took it out of the page before the request
+ * ended, or null when it is still in the page, where the event itself reaches it.
+ * @param {Event} event
+ * @returns {Element | null}
+ */
+function detachedRequester(event) {
+    const requester = event instanceof CustomEvent ? event.detail?.requestConfig?.elt : null;
+
+    return requester instanceof Element && !requester.isConnected && requester !== event.target ? requester : null;
 }
 
 /**
@@ -206,11 +228,25 @@ export function installActionDelegation() {
     }, true);
 
     // htmx dispatches its lifecycle events on the requesting element, and they bubble, so
-    // the same delegation answers for a partial swapped in later.
+    // the same delegation answers for a partial swapped in later. A swap during the request can
+    // take the element out of the page, and htmx then fires the event again on the first
+    // ancestor still in it, which carries no action, so the element is read from the request's
+    // config, where htmx names it. htmx fires it again too when the handler itself took the
+    // element out, as Run for Real does when it opens the real run's monitor, so an action runs
+    // once for each event's detail, which htmx passes to both.
     ([["htmx:beforeRequest", ATTRIBUTES.hxBefore], ["htmx:afterRequest", ATTRIBUTES.hxAfter]]).forEach(([type, key]) => {
+        /** @type {WeakSet<object>} */
+        const answered = new WeakSet();
         document.addEventListener(type, (event) => {
-            const hit = match(event, key);
+            const detail = event instanceof CustomEvent && typeof event.detail === "object" && event.detail !== null ? event.detail : null;
+            if (detail !== null && answered.has(detail)) {
+                return;
+            }
+            const hit = match(event, key) ?? matchElement(detachedRequester(event), key);
             if (hit) {
+                if (detail !== null) {
+                    answered.add(detail);
+                }
                 run(hit.name, hit.element, event);
             }
         });

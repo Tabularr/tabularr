@@ -13,11 +13,14 @@ use App\MediaServer\MetadataLocks\LockField;
 use App\MediaServer\MetadataLocks\LockItem;
 use App\MediaServer\MetadataLocks\LockItemKind;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\AssertsResults;
 use Tests\Support\Logging\SpyLogger;
 
 /** The requests Plex's metadata locks take and give, in the shapes measured on 1.43.3. */
 final class PlexMetadataLocksTest extends TestCase
 {
+    use AssertsResults;
+
     private const string BASE = 'http://plex:32400';
 
     /** @var list<string> every request, as "METHOD url" */
@@ -65,7 +68,7 @@ final class PlexMetadataLocksTest extends TestCase
     {
         $this->secondStatus = 500;
 
-        self::assertTrue($this->service()->items($this->connection(), self::BASE, ['81'])->isFailure());
+        self::assertFailed($this->service()->items($this->connection(), self::BASE, ['81']));
     }
 
     public function testPagesAreReadALimitedNumberAtATime(): void
@@ -84,9 +87,9 @@ final class PlexMetadataLocksTest extends TestCase
         self::assertSame([], $this->service()->items($this->connection(), self::BASE, ['77'])->getValue());
 
         $this->identityStatus = 404;
-        self::assertTrue($this->service()->items($this->connection(), self::BASE, ['77'])->isFailure());
+        self::assertFailed($this->service()->items($this->connection(), self::BASE, ['77']));
         $this->status = 500;
-        self::assertTrue($this->service()->items($this->connection(), self::BASE, ['77'])->isFailure());
+        self::assertFailed($this->service()->items($this->connection(), self::BASE, ['77']));
     }
 
     public function testALockNamesItsLibraryKindItemsAndFields(): void
@@ -126,7 +129,6 @@ final class PlexMetadataLocksTest extends TestCase
         self::assertSame('Plex did not answer.', $this->service()->serverId($this->connection(), self::BASE)->getMessage());
         self::assertSame(['plex'], $this->service()->types());
     }
-
     private function service(): PlexMetadataLocks
     {
         return new PlexMetadataLocks($this->client());

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Utils\PathNormalizer;
+
 /**
  * The part of a folder's path that tells it from others, such as "Movies 4K" of one movie kept
  * under two libraries.
@@ -53,6 +55,6 @@ final readonly class DifferingFolder
     /** @return list<string> */
     private static function parts(string $path): array
     {
-        return array_values(array_filter(preg_split('~[\\\\/]+~', $path) ?: [], static fn(string $part): bool => $part !== ''));
+        return PathNormalizer::segments($path);
     }
 }

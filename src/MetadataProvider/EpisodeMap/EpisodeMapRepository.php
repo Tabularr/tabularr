@@ -7,6 +7,7 @@ namespace App\MetadataProvider\EpisodeMap;
 use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlBoundList;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -287,7 +288,7 @@ class EpisodeMapRepository
             return Result::successWithArray([], 'No provider to convert from.', LogLevel::Debug);
         }
         $allocator = new SqlPlaceholderAllocator();
-        $titles = SqlFragment::inList('me.media_title_id', $titleIds, $allocator);
+        $titles = SqlBoundList::in('me.media_title_id', $titleIds, $allocator);
         $types = SqlFragment::inList('o.service', $from, $allocator);
         $rows = $this->runner->fetchAll(
             "SELECT m.id, me.media_title_id, p.provider_id AS series_id, o.provider_id AS episode_id
@@ -418,7 +419,7 @@ class EpisodeMapRepository
             if ($without === []) {
                 continue;
             }
-            $in = SqlFragment::inList('me.media_title_id', $without, new SqlPlaceholderAllocator());
+            $in = SqlBoundList::in('me.media_title_id', $without, new SqlPlaceholderAllocator());
             $bindings = $in->bindings + [':service' => [$service, SQLITE3_TEXT]];
             $found = $this->runner->fetchColumnList(
                 "SELECT m.id FROM media_entries me

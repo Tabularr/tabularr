@@ -33,11 +33,59 @@ use Normalizer;
 final class PathNormalizer
 {
     /**
-     * Converts Windows backslashes to forward slashes and touches nothing else.
+     * Turns the backslashes that separate names into forward slashes and touches nothing else.
+     *
+     * On Windows every backslash is a separator. On Linux and macOS a backslash is a character a
+     * name may hold, so a folder named `Back\Slash Show` is one folder, and only a path in the
+     * Windows form, rooted at a drive letter or a `\\` share as a Windows service reports it, has
+     * its backslashes turned. `$platform` states the host for a caller that was given one, and
+     * defaults to the running host.
      */
-    public static function toUnix(string $path): string
+    public static function toUnix(string $path, ?HostPlatform $platform = null): string
     {
+        $platform ??= HostPlatform::current();
+        if ($platform !== HostPlatform::Windows && !self::isWindowsForm($path)) {
+            return $path;
+        }
+
         return str_replace('\\', '/', $path);
+    }
+
+    /**
+     * The names a path holds, in order, split at the separators {@see toUnix()} reads, with the
+     * empty names a leading, doubled, or trailing separator leaves dropped.
+     *
+     * @return list<string>
+     */
+    public static function segments(string $path, ?HostPlatform $platform = null): array
+    {
+        return array_values(array_filter(
+            explode('/', self::toUnix($path, $platform)),
+            static fn(string $segment): bool => $segment !== '',
+        ));
+    }
+
+    /**
+     * Whether a name a person typed holds a character this host reads as a separator: a slash on
+     * every host, and a backslash on Windows, because a Linux or macOS name may hold a backslash,
+     * so a rename there may give a file or a folder a name that holds one.
+     */
+    public static function holdsASeparator(string $name, ?HostPlatform $platform = null): bool
+    {
+        $platform ??= HostPlatform::current();
+
+        return str_contains($name, '/') || ($platform === HostPlatform::Windows && str_contains($name, '\\'));
+    }
+
+    /**
+     * The last name of a path, its file or folder name, split as {@see segments()} splits it, or
+     * the empty string for a path that names no file or folder, such as `/`.
+     */
+    public static function baseName(string $path, ?HostPlatform $platform = null): string
+    {
+        $segments = self::segments($path, $platform);
+
+        return $segments === [] ? '' : $segments[count($segments) - 1];
     }
 
     /**

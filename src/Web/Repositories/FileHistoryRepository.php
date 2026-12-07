@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Web\Repositories;
 
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlBoundList;
+use App\Core\Database\SqlBoundValues;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -82,7 +84,7 @@ class FileHistoryRepository
         // media_item_id pulls in sibling episodes. See collectRelatedFileIds().
         $relatedIds = $this->collectRelatedFileIds($mediaFileId);
 
-        $in = SqlFragment::inList('mf.id', $relatedIds, new SqlPlaceholderAllocator());
+        $in = SqlBoundList::in('mf.id', $relatedIds, new SqlPlaceholderAllocator());
 
         $versionsFetch = $this->sqliteStatementRunner->fetchAll(
             'SELECT mf.id, mf.media_item_id, mf.file_path, mf.filename, mf.file_extension, mf.file_size, mf.file_mtime, mf.created_at, mf.deleted_at, mf.deleted_reason, CASE WHEN mft.deleted_at IS NULL THEN mft.trashed_path END AS trashed_path, mft.media_file_id IS NOT NULL AS had_trash_copy,
@@ -396,7 +398,7 @@ class FileHistoryRepository
             return [];
         }
 
-        $idRun = SqlFragment::placeholders($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $idRun = SqlBoundValues::of($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 
         $fetch = $this->sqliteStatementRunner->fetchAll(
             "SELECT id FROM media_files
@@ -442,7 +444,7 @@ class FileHistoryRepository
             return [];
         }
 
-        $in = SqlFragment::placeholders($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $in = SqlBoundValues::of($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 
         $seedFetch = $this->sqliteStatementRunner->fetchAll(
             'SELECT mf.media_item_id AS item_id, mf.filename, (SELECT mei.media_entry_id FROM media_entry_items mei WHERE mei.media_item_id = mi.id AND mei.position = 1 LIMIT 1) AS episode_id
@@ -482,7 +484,7 @@ class FileHistoryRepository
             return [];
         }
 
-        $idRun = SqlFragment::placeholders($itemIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $idRun = SqlBoundValues::of($itemIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 
         $candidateFetch = $this->sqliteStatementRunner->fetchAll(
             'SELECT id, media_item_id, filename FROM media_files WHERE media_item_id IN (' . $idRun->sql . ')',

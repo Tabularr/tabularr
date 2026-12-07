@@ -141,7 +141,7 @@ The status bar on the left shows the run's state and how long it has been runnin
 
 | Button | Shows | Does |
 |---|---|---|
-| *Cancel Task* | While the run waits or works | Stops it after asking. Files it already changed stay changed, files the run did not reach are listed as skipped, its progress stays at the percent it reached, and its log keeps every line written until then. |
+| *Cancel Task* | While the run waits or works | Stops it after asking. Files it already changed stay changed, files the run did not reach are listed as skipped, its progress stays at the percent it reached, and its log keeps every line written until then. The count at the top then counts only the files the run reached, and a line under it says how many files were not reached before the run was canceled. |
 | *Retry Failed* | After a run with failed files | Starts a new run of the task on the failed files, offers to open it, and marks this run reviewed |
 | *Retry Deferred* | After a finished run that skipped files another program had open | Starts a new run on those files, and marks this run reviewed |
 | *Read Detailed MediaInfo and Run Again* | After a finished run that left files out because their *Detailed MediaInfo* was not read yet | Starts a new run on those files that reads the *Detailed MediaInfo* of each file right before it works on it, and marks this run reviewed |

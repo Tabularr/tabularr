@@ -351,7 +351,7 @@ final class FileChangeClassifier
     public static function isLongSharePath(string $filePath): bool
     {
         return HostPlatform::current()->isWindows()
-            && preg_match('#^//(?![.?]/)[^/]#', str_replace('\\', '/', $filePath)) === 1
+            && preg_match('#^//(?![.?]/)[^/]#', PathNormalizer::toUnix($filePath)) === 1
             && self::windowsPathUnits($filePath) >= self::WINDOWS_MAX_PATH;
     }
 

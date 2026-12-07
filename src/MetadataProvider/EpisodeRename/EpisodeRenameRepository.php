@@ -8,6 +8,7 @@ use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlBoundList;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -43,7 +44,7 @@ class EpisodeRenameRepository
     {
         $ids = [];
         foreach (array_chunk($paths, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
-            $in = SqlFragment::inList('mf.file_path', $chunk, new SqlPlaceholderAllocator());
+            $in = SqlBoundList::in('mf.file_path', $chunk, new SqlPlaceholderAllocator());
             $rows = $this->runner->fetchColumnList(
                 'SELECT DISTINCT mi.media_title_id FROM media_files mf JOIN media_items mi ON mi.id = mf.media_item_id WHERE mf.deleted_at IS NULL AND ' . $in->sql,
                 $in->bindings,
@@ -102,7 +103,7 @@ class EpisodeRenameRepository
         }
         foreach ($scopes as $scope) {
             $rows = $this->runner->fetchColumnList(
-                'SELECT DISTINCT mi.media_title_id FROM media_files mf
+                'SELECT /* bulk-read-allow: one id per series */ DISTINCT mi.media_title_id FROM media_files mf
                    JOIN media_items mi ON mi.id = mf.media_item_id
                    JOIN media_titles mt ON mt.id = mi.media_title_id AND mt.kind = :kind
                   WHERE mf.deleted_at IS NULL AND ' . $scope->sql,

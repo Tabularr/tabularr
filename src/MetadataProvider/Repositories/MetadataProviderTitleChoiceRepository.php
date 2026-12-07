@@ -180,18 +180,23 @@ class MetadataProviderTitleChoiceRepository
     /**
      * One page of the series whose episode order a person set in Tabularr on one provider, newest
      * first, which Set in Tabularr of Episode Matching lists. A search keeps the series whose name,
-     * year, or folder holds its text.
+     * year, or folder holds its text. Each holds what the provider's row that stores the series'
+     * episodes says of them, so the list can say while they are fetched in the order and why the
+     * fetch failed.
      *
      * @return Result<list<PersonOrderChoice>>
      */
     public function chosenOrdersPage(string $service, int $limit, int $offset, ?TitleSearch $search = null): Result
     {
         $where = self::chosenWhere($service, $search);
+        /* sql-identifier: the winning row subquery is literal SQL over literal columns */
         $rows = $this->runner->fetchAll(
             'SELECT c.media_title_id, c.service, c.episode_order, c.episode_order_group, c.episode_order_name, c.episode_order_chosen_at,
-                    mt.title, mt.title_path, mt.release_year
+                    mt.title, mt.title_path, mt.release_year,
+                    p.episode_order_request, COALESCE(p.failure, p.episodes_failure) AS fetch_failure, p.updated_at AS provider_changed_at
                FROM metadataprovider_title_choices c
                JOIN media_titles mt ON mt.id = c.media_title_id
+               LEFT JOIN metadataprovider_titles p ON p.id = ' . MetadataProviderWinningRow::episodesFirstRowIdSql('c.media_title_id', 'c.service') . '
               WHERE ' . $where->sql . '
               ORDER BY c.episode_order_chosen_at DESC, mt.title COLLATE NOCASE, c.media_title_id
               LIMIT :limit OFFSET :offset',
@@ -218,6 +223,9 @@ class MetadataProviderTitleChoiceRepository
                 RowCast::string($row['episode_order_group'] ?? null),
                 RowCast::string($row['episode_order_name'] ?? null),
                 RowCast::string($row['episode_order_chosen_at'] ?? null),
+                RowCast::nullableString($row['episode_order_request'] ?? null),
+                RowCast::string($row['fetch_failure'] ?? null),
+                RowCast::string($row['provider_changed_at'] ?? null),
             );
         }
 

@@ -1296,43 +1296,103 @@ The Episode Matching area of Metadata Matches puts each series with files in one
   Plex show only while they hold a series.
 - `EpisodeOrderGroup` lists the groups in the order a person works through them, which is not the
   order of the rules: Episode: Order Found, Episode: No Match, and Episode: Kept on TVDB come first.
-- A row of Episode: Order Found or Episode: No Match lists its ways out, which `EpisodeOrderWays` builds from the
-  row alone: set the order with every file at the same episode number in Tabularr and in Plex, whose
-  name ends with the order in `.pm-way__order`, write `.plexmatch` files, add an episode
-  group on TMDB, and rename the files. Each way is the best one, open, or out, with the reason, so
-  the page needs no request to say why a way is out. Rename is out while a media manager manages the
-  series, because the manager would rename the files back. A way out carries a mark where the row
-  does not need it, Not needed, such as `.plexmatch` files once Plex can use an order that fits, or
-  where Tabularr does not offer it, Not offered. When orders Plex does not offer fit as well as the
-  one chosen, the first way names them.
-- Set in Tabularr on a row saves the choice and draws the row again through `EpisodeOrderController::useOnCard()`,
-  with a line that says what changed and an Undo that posts the order and the first source the series
-  had before to `undo-use`, which `EpisodeOrderChoices::undoUse()` puts back. `EpisodeOrderReview::rowFor()`
-  reads the one row, and a series that left its group answers with the line alone. A card drawn
-  again with no way out keeps the row of the way that was pressed, saying it is done, with the Undo
-  in its button's place, so an Undo never moves to the top of the card.
-- Each row says what each media server shows of the series, which
-  `ShownEpisodeRepository::seriesOnServers()` counts per connection with the same judged servers
-  and kinds as Media Server Matching, so the two never disagree.
+- An Episode Matching card holds one order at a time, the card's order, which nothing remembers. A
+  card opens with none, and `EpisodeOrderReviewRow::finding()` says in one sentence which order has
+  every file at the same episode number, or that none has and which comes closest, and whether the
+  series already shows right in Tabularr and on every media server. Clicking an order's name in the
+  season table draws the card again open on that order through `GET
+  /partials/title/{id}/episode-order-card` with `card_order`, the order's `service|value`, and
+  clicking it again draws it closed. The article carries `card_order` in its `hx-vals`, which htmx
+  adds to every request sent from inside the card, so every action on the card answers with the
+  card open on the same order, and `EpisodeOrderController::card()` draws it. The open card's row of
+  that order takes the `is-card-order` wash, a mix of `--accent-highlight`, which
+  `washCardOrder()` in `app/review-matches-seasons` moves the moment the name is clicked.
+- Under the table, the open card shows what its order would do in each place it reaches, which
+  `EpisodeOrderReaches::of()` builds from the row alone as `EpisodeOrderReach` panels, in this
+  order: Tabularr, each Plex server, each Jellyfin and Emby server, `.plexmatch` files when a Plex
+  server holds the series, the files on disk, and the order's provider, so the media servers stand
+  together. Each panel is Done, Working, a button, Not needed, or Not possible with its reason, and
+  names no other order, and a panel with a button says what pressing it would do, from the score
+  of the order's `EpisodeOrderLine`. Nothing about the series stands outside the panels: each media
+  server's panel carries what the server shows now as its fact, and a Plex panel warns when the
+  order would show fewer files right than Plex shows now. The `.plexmatch` panel asks
+  `PlexmatchRule::refusal()`, the rule `PlexmatchDecider` writes by, over the facts
+  `EpisodeOrderReaches::plexmatchFacts()` reads from the stored lists of each Plex server, so the
+  button stands only where the task would write a file. The files panel is Not possible while a
+  media manager manages the series, because the manager would rename the files back, and until the
+  order is set in Tabularr, because a rename gives the files the numbers of the order Tabularr uses.
+- Set in Tabularr in the Tabularr panel saves the choice and draws the card again open on its order
+  through `EpisodeOrderController::useOnCard()`, with a toast that says what changed and an Undo
+  in the panel that posts the order and the first source the series had before to `undo-use`, which
+  `EpisodeOrderChoices::undoUse()` puts back. `EpisodeOrderReview::rowFor()` reads the one row, so
+  the card stays in its place even when the series now belongs to another group, and it moves there
+  when the list is loaded again. A card pressed on while closed puts its Undo over the card.
+- What each media server shows of the series is
+  `ShownEpisodeRepository::seriesOnServers()`, counted per connection with the same judged servers
+  and kinds as Media Server Matching, so the two never disagree on a wrong file. It leaves the
+  specials out of the files, as the season table does, so a panel's count is the table's.
 - The season table of each row has a row for On Disk, each counted TMDB order, and TheTVDB Aired, and
   each row names the keys of the comparison picker it answers to. Beside the seasons it says how many
-  files each order has at the same episode number and whether Plex offers it. The name of each order opens
-  a menu of Set in Tabularr, Set in Plex…, and Compare Episodes, which `app/review-matches-seasons`
-  pins to the name, and Set in Plex… is grayed out with its reason where Plex cannot take the order. `app/review-matches-seasons` marks
+  files each order has at the same episode number and whether Plex offers it. The name of each order is
+  the button that opens the card on it, and Compare Episodes compares the card's order, or the
+  closest on a closed card. `app/review-matches-seasons` marks
   the seasons where the second choice differs from the first without a request once both sides are
   chosen, because both pickers start blank, and keeps only a chosen pair in the browser. Against On Disk, a season differs only where it holds more files than the order
   lists, because a missing file is no difference in the order. The same module marks a table's box
   `is-scrolled` while it is scrolled sideways, which draws a line beside the row names that stay in
   place, so a number cut at their edge reads as cut.
 - The line under a series' name says whether the series continues, how many seasons and episodes it
-  has, and its TMDB and TVDB IDs. The row of the order Tabularr uses is in bold and tagged Used in
-  Tabularr, with where Tabularr's order came from in parentheses, which
-  `EpisodeOrderReview::orderSource()` reads from `media_titles.episode_order_source`: "your choice"
-  for a person's, and otherwise the media manager that names the files, the media server, the NFO
-  file, or the library path. A Set in Tabularr that a person presses turns into Undo where it
-  stood, and its result is a toast beside that button rather than a line on the card. In Plex says Offered (Current) on the order the
-  series is set to in Plex and Offered (Library Default) on its library's order where the series
-  follows its library, which `EpisodeOrderLine::$inPlexNow` carries.
+  has, and its TMDB and TVDB IDs.
+- The Used By column puts each app's icon on the row of the order it uses, which
+  `EpisodeOrderReview::users()` builds as `EpisodeOrderUser`s: Tabularr on the TMDB order it numbers
+  the series by, the media manager on TheTVDB's order of its series type, which
+  `EpisodeOrderReviewRepository::appOrders()` reads from the winning media manager row, and each
+  media server in use on the order it shows the series in. Plex shows the order its show is set to
+  or else its library's, each named by the ID `ServerShow::orderIdOf()` gives a provider's order,
+  and Jellyfin and Emby show the display order the series sets, a kind alone, from the provider the
+  server reads the series' episodes from. `appOrders()` reads that provider as `reads_from`, TMDB when
+  any of the server's episodes of the series carries a TMDB ID and else TheTVDB when one carries a
+  TheTVDB ID, and the icon stands on that provider's row of the kind, or the aired order when the
+  series sets none. A server that names neither provider stands on the first row of the kind,
+  TMDB's before TheTVDB's. A
+  row lists only the apps that use its order, centered side by side in the order Tabularr, then the
+  media manager, then the servers by name, so the icons of apps that agree stand in one row and no
+  row keeps a gap for an app that uses another order. The table's `--pm-users-icons` is the count of
+  its row with the most apps, which sizes the column so that row stays clear of the next column, and
+  an app whose order has no row is listed under the table with its icon. Tabularr's tooltip
+  says where its order came from in parentheses, which `EpisodeOrderReview::orderSource()` reads
+  from `metadataprovider_titles.episode_order_source` in the words of `EpisodeOrderSource::tag()`.
+  A media manager, a media server, or an NFO file that named only a kind of order, such as Sonarr's
+  series type, says "matches Sonarr", because TMDB's order of that kind was picked to match it, and
+  only a media server that named the TMDB episode group itself by its ID, which
+  `episode_order_request` holds as `id:` while `episode_order_fell_back` is 0, says "from Plex". A
+  library path's order says "the library's default", a person's "your choice", and an order
+  fetched in place of one the provider lacks says nothing, because its source is not stored. The
+  series' Order tab, the Episode Order column's tooltip, and the default line of the Metadata
+  Choices dialog use the same words.
+- The icons follow a Set in Tabularr or a Set in Plex the moment it is saved. Tabularr's icon
+  stands on the order `EpisodeOrderChain` resolves now, and while a person's order differs from
+  the stored `episode_order_request`, the fetch the choice queued has not written it yet, so the
+  icon is the spinner, `EpisodeOrderUser::WAITING`. A fetch that
+  failed after the order was set clears the stored request and says why, and the icon is the
+  failure's mark, `EpisodeOrderUser::FAILED`, as long as the choice is older than the provider row's
+  last change. A Plex server that the newest real run of Set Episode Order in Plex is setting has
+  the spinner on the order the run asks for while the run waits or runs, and the failure's mark
+  there when it failed and Plex does not show that order. A spinner carries `data-order-waiting`,
+  and on the body event `task-run-ended`, which `app/mercure` raises when a run ends, so nothing
+  polls, `app/review-matches-refill` draws each Episode Matching card that holds one again in its
+  own place, open on its order, and a view with no such card again in place, and the Order tab
+  draws itself again through its own `hx-trigger`. A run of Set Episode Order in Plex names the
+  series it set with `redraw`, and the dialog raises `episode-order-cards-redraw` when its run
+  ends, and both draw those cards again the same way, so no action and no live update takes a card
+  off the page or loads the list again. Episode: Set by You says the
+  same of each order a person set, from `PersonOrderChoice::fetchState()`.
+- The result of a Set in Tabularr is a toast beside the Undo in the Tabularr panel rather than a
+  line on the card. In Plex says only whether Plex offers the
+  order, Offered or Not offered, and TheTVDB's row says No longer offered from the day Plex stopped
+  offering TheTVDB's orders, because the Plex icon in Used By says which order Plex shows. Matches
+  on Disk gives each row's count of files at their own numbers, TheTVDB's included, and its heading's
+  tooltip says it counts the files on disk with the same season and episode number in that order.
 - The group of each series is stored, as [Stored groups](#stored-groups) says, so the counts, each
   page, and its search read an index and never sort the library. A page reads the rows of its own
   25 series alone, and Export Table as CSV reads the rows of its group 500 series at a time. A page

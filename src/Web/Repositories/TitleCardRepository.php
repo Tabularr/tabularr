@@ -6,6 +6,7 @@ namespace App\Web\Repositories;
 
 use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlBoundValues;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -89,7 +90,7 @@ class TitleCardRepository
         $offset = $state->offset();
         $rows = $this->sqliteStatementRunner->fetchAll(
             /* sql-identifier: the set's table is a quoted constant and the winning rows are built from the service enum */
-            'SELECT mt.id, mt.title, mt.title_path, mt.kind, mt.release_year, mt.artist, s.matches, '
+            'SELECT /* bulk-read-allow: one block of the view, the positions after :after up to :upto */ mt.id, mt.title, mt.title_path, mt.kind, mt.release_year, mt.artist, s.matches, '
             . 'EXISTS (SELECT 1 FROM media_files lf WHERE lf.file_path = mt.title_path) AS is_loose, '
             . self::posterSql() . ' AS may_hold_poster'
             . ' FROM ' . $set['table'] . ' s CROSS JOIN media_titles mt ON mt.id = s.id'
@@ -183,7 +184,7 @@ class TitleCardRepository
         if ($fileIds === []) {
             return Result::successWithArray([]);
         }
-        $in = SqlFragment::placeholders($fileIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $in = SqlBoundValues::of($fileIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
         $rows = $this->sqliteStatementRunner->fetchAll(
             'SELECT mf.id, mt.title_path FROM media_files mf
                JOIN media_items mi ON mi.id = mf.media_item_id
@@ -215,7 +216,7 @@ class TitleCardRepository
         if ($titleIds === []) {
             return Result::successWithArray([]);
         }
-        $in = SqlFragment::placeholders($titleIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $in = SqlBoundValues::of($titleIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
         $rows = $this->sqliteStatementRunner->fetchAll(
             'SELECT mi.media_title_id AS id, COUNT(1) AS files, SUM(mf.file_size) AS size
                FROM media_items mi CROSS JOIN media_files mf ON mf.media_item_id = mi.id

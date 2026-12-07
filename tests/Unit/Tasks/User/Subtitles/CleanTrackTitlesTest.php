@@ -379,7 +379,6 @@ final class CleanTrackTitlesTest extends TestCase
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
-        self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->wouldChange);
         self::assertSame('Would clean 1 track title', $outcome->report?->summary);
     }

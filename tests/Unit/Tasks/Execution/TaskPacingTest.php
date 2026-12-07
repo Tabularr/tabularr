@@ -28,6 +28,7 @@ final class TaskPacingTest extends TestCase
         self::assertSame([7.0, 3.0], $sleeps);
         $state->reset();
         $pacing->beforeItem(9);
+        // @phpstan-ignore staticMethod.alreadyNarrowedType (the pacing runs the sleep callback that appends to $sleeps by reference, which PHPStan does not follow)
         self::assertSame([7.0, 3.0], $sleeps);
     }
 

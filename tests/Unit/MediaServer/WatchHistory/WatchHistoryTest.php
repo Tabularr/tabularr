@@ -928,6 +928,7 @@ final class WatchHistoryTest extends WatchHistoryDatabaseTest
         return $save;
     }
 
+    /** @phpstan-impure */
     private function restore(WatchHistorySave $save, ?WatchRestoreRequest $request = null): WatchRestoreReport
     {
         $this->lines = [];

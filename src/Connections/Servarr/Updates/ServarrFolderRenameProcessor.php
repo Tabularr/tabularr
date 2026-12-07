@@ -15,6 +15,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
+use App\Core\Platform\HostPlatform;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
 use App\Core\Utils\PathNormalizer;
@@ -82,7 +83,7 @@ class ServarrFolderRenameProcessor
         }
         $currentFolder = $suggestion->currentFolder;
         $targetFolder = $suggestion->suggestedFolder;
-        if (!ServarrRenamePath::isPlainFolderName($targetFolder)) {
+        if (!ServarrRenamePath::isPlainFolderName($targetFolder, self::windowsNames($context))) {
             $this->logger->warning(sprintf(
                 'Refusing to rename the title folder %s to "%s", because the suggestion is not one folder name.',
                 LogText::path($currentTitlePath),
@@ -110,7 +111,7 @@ class ServarrFolderRenameProcessor
     public function moveTitleDirectory(ServarrContext $context, array $item, string $targetFolder): Result
     {
         $currentTitlePath = PathNormalizer::normalize($context->getTitlePath());
-        if (!ServarrRenamePath::isPlainFolderName($targetFolder)) {
+        if (!ServarrRenamePath::isPlainFolderName($targetFolder, self::windowsNames($context))) {
             return Result::invalidArgumentFailure('The new title folder is not one folder name: ' . LogText::path($targetFolder));
         }
         $externalId = Cast::toString($item[$context->getMeta()->externalIdField] ?? '');
@@ -226,7 +227,7 @@ class ServarrFolderRenameProcessor
         $lookup = $this->servarrLookupClient->getLookupItem($context, $externalId);
         $lookupFolder = $lookup === null ? '' : trim(Cast::toString($lookup['folder'] ?? ''));
         if ($lookup !== null && $lookupFolder === '' && isset($lookup['path'])) {
-            $lookupFolder = basename(str_replace('\\', '/', rtrim(Cast::toString($lookup['path']), '/')));
+            $lookupFolder = PathNormalizer::baseName(rtrim(Cast::toString($lookup['path']), '/'));
         }
         if ($lookupFolder === '' && !$goneAtSource) {
             return Result::dependencyFailure(self::NO_SUGGESTION);
@@ -265,6 +266,16 @@ class ServarrFolderRenameProcessor
             folderId       : $folderId,
             folderIdTitle  : $folderIdTitle,
         ));
+    }
+
+    /**
+     * Whether a title folder's new name is read as a Windows name, in which a backslash
+     * separates folders. The folder lives on the media manager's system and on this host, so a
+     * name that Windows on either side would split is not one folder name.
+     */
+    private static function windowsNames(ServarrContext $context): bool
+    {
+        return $context->usesWindowsPaths() || HostPlatform::current()->isWindows();
     }
 
     /**

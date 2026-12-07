@@ -187,7 +187,7 @@ class TrashLedgerRepository
         /* sql-identifier: the WHERE is a literal predicate list built above, with every value bound, and the selectors and the sort are literals */
         $rowsResult = $this->runner->fetchAll(
             TrashLedgerQuery::LEDGER . '
-             SELECT p.*,
+             SELECT /* bulk-read-allow: one page, which the LIMIT of the inner query bounds */ p.*,
                     CASE WHEN p.kind = \'copy\' THEN (SELECT j.id FROM jobs j WHERE j.id = p.job_id)
                          ELSE (SELECT jf.job_id ' . $logSelector . ') END AS log_job_id,
                     CASE WHEN p.kind = \'copy\' THEN ' . $copyLogRow . '
@@ -221,10 +221,9 @@ class TrashLedgerRepository
     /** @return Result<list<string>> Task keys represented in the ledgers, including removed copies. */
     public function taskKeys(): Result
     {
-        /* bulk-read-allow: DISTINCT returns only task keys, bounded by the task catalog. */
         /* sql-identifier: the selector is the literal subquery shared with the task filter. */
         $result = $this->runner->fetchAll(
-            TrashLedgerQuery::LEDGER . ' SELECT DISTINCT ' . TrashLedgerQuery::taskExpression('l') . ' AS task_key FROM ledger l',
+            TrashLedgerQuery::LEDGER . ' SELECT DISTINCT /* bulk-read-allow: only task keys, bounded by the task catalog */ ' . TrashLedgerQuery::taskExpression('l') . ' AS task_key FROM ledger l',
             [],
             'trash ledger task keys',
             LogCategory::forClass(self::class),

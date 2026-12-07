@@ -400,10 +400,6 @@ class FileSearch
                 $this->unseenFiles[$path] = $path;
                 continue;
             }
-            if (self::holdsABackslashName(basename($path))) {
-                $this->reportBackslashName($path);
-                continue;
-            }
             $real = self::canonicalFile($libraries, $path);
             if ($real === false) {
                 $this->unseenFiles[$path] = $path;
@@ -581,12 +577,6 @@ class FileSearch
                 // The iterator asked whether this entry has children before its library path was
                 // given up on, so its descent is refused here, which leaves it unopened.
                 if ($silent($walkPath)) {
-                    $iterator->pruneChildrenOf($walkPath);
-                    continue;
-                }
-                // Asked before the path is stored, which would read the backslash as a folder.
-                if (self::holdsABackslashName($splFile->getFilename())) {
-                    $this->reportBackslashName($walkPath);
                     $iterator->pruneChildrenOf($walkPath);
                     continue;
                 }
@@ -1053,26 +1043,6 @@ class FileSearch
         sort($names);
 
         return $names;
-    }
-
-    /**
-     * Whether a file or folder name holds a backslash on a host whose separator is a slash.
-     *
-     * Every stored path spells its separators with `/`, so such a name would be stored as a
-     * folder and a file below it. The row would then name another file or none, so the walk
-     * passes the name by and says so.
-     */
-    public static function holdsABackslashName(string $name, string $separator = DIRECTORY_SEPARATOR): bool
-    {
-        return $separator === '/' && str_contains($name, '\\');
-    }
-
-    private function reportBackslashName(string $path): void
-    {
-        $this->logger->warning(
-            'Skipped ' . LogText::path($path) . ', because its name holds a backslash, which the library cannot store. Rename it without one.',
-            LogChannel::LIBRARY_SCAN,
-        );
     }
 
     /**

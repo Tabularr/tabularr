@@ -1,0 +1,5 @@
+services:
+    -
+        class: Tests\PHPStan\NodeVisitors\SqlVariableAssignmentsVisitor
+        tags:
+            - phpstan.parser.richParserNodeVisitor

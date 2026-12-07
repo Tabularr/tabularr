@@ -10,6 +10,7 @@ use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
+use App\Core\Utils\PathNormalizer;
 use App\Library\FileUse\Probes\MtimeRecencyProbe;
 use App\Tasks\Execution\History\JobFileState;
 use App\Web\Api\V1\Http\SortSpec;
@@ -66,7 +67,7 @@ readonly class SubtitleTrashWaits
             if ($modified === false) {
                 continue;
             }
-            $waited[] = ['name' => basename(str_replace('\\', '/', $file->path)), 'at' => $modified + SettingsRegistry::FILE_USE_HOT_WINDOW_SECONDS];
+            $waited[] = ['name' => PathNormalizer::baseName($file->path), 'at' => $modified + SettingsRegistry::FILE_USE_HOT_WINDOW_SECONDS];
         }
 
         return Result::successWithString($this->say($waited, $now), 'Read the files Move to Trash left.', LogLevel::Debug);

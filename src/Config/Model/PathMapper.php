@@ -108,6 +108,7 @@ final class PathMapper
      * refusal, for a caller that logs it itself.
      *
      * @return list<string>
+     * @phpstan-impure
      */
     public function toLocalCandidates(string $remotePath): array
     {
@@ -365,6 +366,6 @@ final class PathMapper
 
     private static function normalizeSlashes(string $path): string
     {
-        return str_replace('\\', '/', trim($path));
+        return PathNormalizer::toUnix(trim($path));
     }
 }

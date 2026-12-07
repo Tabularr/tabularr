@@ -258,7 +258,7 @@ final class SubtitleTimingFitTest extends TestCase
             self::assertSame(SubtitleTimingKind::EndsAfterVideo, $reading->kind);
             self::assertLessThanOrEqual($video + SubtitleTimingFit::END_TOLERANCE_MS, (int) round($last * $reading->speed->factor(1.0)));
             self::assertNotNull($fps);
-            self::assertEqualsWithDelta((float) explode('_', $reading->speed->value)[1], $fps, 0.01);
+            self::assertEqualsWithDelta((float) ($reading->speed->rates()[1] ?? 0), $fps, 0.01);
         }
     }
 }

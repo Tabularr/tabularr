@@ -1942,6 +1942,7 @@ final class UiPresetRepositoryTest extends TestCase
         return (string) $value;
     }
 
+    /** @phpstan-impure */
     private function countRows(string $type): int
     {
         $stmt = $this->db->prepare('SELECT COUNT(*) AS c FROM ui_presets WHERE kind = :t');

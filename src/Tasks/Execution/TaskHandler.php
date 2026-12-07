@@ -978,7 +978,6 @@ class TaskHandler
                         'active_count' => 'another run of this task is active',
                         'parallel_limit' => 'this task has reached its parallel limit',
                         'global_worker_cap' => 'all worker slots are occupied',
-                        'not_before' => 'its scheduled start time has not arrived',
                         default => 'worker capacity is full',
                     },
                     array_values(array_unique($queueReasons)),
@@ -1156,6 +1155,24 @@ class TaskHandler
 
         $this->taskJobLifecycleRepository->reconcileOrphanedActiveJobs(true)
             ->log($this->resultHandler, __METHOD__);
+        $this->drainQueuedJobs();
+    }
+
+    /**
+     * Starts a worker for each queued job that can run now, without the sweep of orphaned runs
+     * {@see resumePendingJobs()} runs first.
+     *
+     * A stop that ends a run's worker calls it, because a worker that is killed never chains
+     * into the next run as a finishing worker does, so a run queued behind the stopped one, such
+     * as the real run Run for Real launches, would otherwise wait for the background runner's
+     * next sweep. A server that runs no jobs starts nothing.
+     */
+    public function startWaitingRuns(): void
+    {
+        if (ProcessSwitch::Jobs->isOff()) {
+            return;
+        }
+
         $this->drainQueuedJobs();
     }
 

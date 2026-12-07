@@ -82,9 +82,12 @@ final class HotRequestStatementsTest extends TestCase
      * while it holds a series, and the second worker by two more, because it checks the plan of
      * that count and of the count of Set in Plex the first time it runs each, which the top bar,
      * reading only what waits, no longer does before them.
-     * Every page that shows the Matches count rose by two to four, the statements of one kept
-     * read, for the list of series files a scan placed on no episode, which Episode: No Episode
-     * Number counts. The kept list answers it on every worker, so nothing is counted again.
+     * Every page that shows the Matches count reads one kept list more, of the series files a scan
+     * placed on no episode, which Episode: No Episode Number counts, and the kept list answers it on
+     * every worker, so nothing is counted again. A kept read after the first of a GET runs only its
+     * find, because the request reads the change marks once and gives them to every kept read until
+     * it writes, see {@see \App\Core\Database\Changes\ConnectionChangeProbe::holdingMarks()},
+     * which took three statements from each kept read after the first.
      *
      * The Folder view reads the files of each folder its block lists with one statement, prepared
      * once and run again for each folder, so its first block, which lists a hundred folders of one
@@ -93,16 +96,16 @@ final class HotRequestStatementsTest extends TestCase
      * @var array<string, array{steady: int, secondWorker: int}>
      */
     private const array BUDGETS = [
-        'media page' => ['steady' => 87, 'secondWorker' => 121],
-        'media page in folder view' => ['steady' => 210, 'secondWorker' => 216],
-        'folder view block' => ['steady' => 130, 'secondWorker' => 130],
-        'flat view block' => ['steady' => 27, 'secondWorker' => 28],
-        'top bar alerts' => ['steady' => 40, 'secondWorker' => 40],
+        'media page' => ['steady' => 66, 'secondWorker' => 100],
+        'media page in folder view' => ['steady' => 185, 'secondWorker' => 195],
+        'folder view block' => ['steady' => 120, 'secondWorker' => 120],
+        'flat view block' => ['steady' => 18, 'secondWorker' => 19],
+        'top bar alerts' => ['steady' => 22, 'secondWorker' => 22],
         'top bar health' => ['steady' => 33, 'secondWorker' => 33],
-        'metadata matches' => ['steady' => 76, 'secondWorker' => 78],
-        'metadata matches menu' => ['steady' => 44, 'secondWorker' => 44],
-        'title page' => ['steady' => 111, 'secondWorker' => 115],
-        'media panel' => ['steady' => 22, 'secondWorker' => 29],
+        'metadata matches' => ['steady' => 52, 'secondWorker' => 54],
+        'metadata matches menu' => ['steady' => 23, 'secondWorker' => 23],
+        'title page' => ['steady' => 86, 'secondWorker' => 90],
+        'media panel' => ['steady' => 21, 'secondWorker' => 28],
         'search' => ['steady' => 14, 'secondWorker' => 17],
     ];
 

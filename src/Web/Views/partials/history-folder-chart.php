@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\PathNormalizer;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
@@ -90,7 +91,7 @@ require __DIR__ . '/_path-display.php';
 
 // Breadcrumb from the folder path, mirroring the file-history header so the two
 // history views read the same. The last segment is the folder itself.
-$normalizedPath = str_replace('\\', '/', $displayPath);
+$normalizedPath = PathNormalizer::toUnix($displayPath);
 $segments = array_values(array_filter(explode('/', $normalizedPath), static fn(string $s): bool => $s !== ''));
 $crumbSegments = array_slice($segments, -4);
 $crumbCount = count($crumbSegments);

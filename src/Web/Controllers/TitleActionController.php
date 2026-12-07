@@ -12,6 +12,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Identity\MediaIdentityRepository;
 use App\MediaManager\MediaManagerTitleEditService;
@@ -191,7 +192,7 @@ final class TitleActionController
         $name = Cast::toString($title['title'] ?? '');
         $path = Cast::toString($title['title_path'] ?? '');
 
-        return $name !== '' ? $name : basename(str_replace('\\', '/', rtrim($path, '/\\')));
+        return $name !== '' ? $name : PathNormalizer::baseName(rtrim($path, '/\\'));
     }
 
     /** Releases PHP's session lock, so the browser's other tabs keep working while a Save waits on the app. */

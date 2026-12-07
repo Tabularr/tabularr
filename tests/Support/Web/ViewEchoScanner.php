@@ -209,6 +209,9 @@ final class ViewEchoScanner
         'countsHtml'              => \App\Web\Presenters\TaskOptionValues::class,
         // The heading of the column of what Tabularr knows of a title escapes its text and its tooltip.
         'headingHtml'             => \App\Web\Presenters\InTabularrHeading::class,
+        // An app's icon in Used By escapes its logo key and its tooltip, and its classes, the
+        // spinner, and the failure's mark are fixed.
+        'appIconHtml'             => \App\Web\Presenters\EpisodeOrderUser::class,
     ];
 
     /**
@@ -379,6 +382,8 @@ final class ViewEchoScanner
         'Badge::close' => \App\Web\Presenters\Badge::class,
         // Several badges as a line of parts, each drawn through `Badge::html()`.
         'Badge::parts' => \App\Web\Presenters\Badge::class,
+        // An ID escapes the ID, its shortened text and its band part inside a fixed span.
+        'IdNumber::html' => \App\Web\Presenters\IdNumber::class,
         // A callout's start escapes its element, classes and every attribute name and value it
         // takes, and its tone and icon are enum cases. Its end joins the words the view wrote
         // between the two, which the scanner proves on their own, and escapes the element.

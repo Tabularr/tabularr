@@ -87,7 +87,7 @@ A tab opens the sheet under the band on that tab's pane. Clicking the open tab, 
 | *File* | The file's name, folder, size, dates, container, and the tools that wrote it |
 | *Tracks* | Every track of the file, with its codec, language, and flags. A *Forced* flag is gold and a *Default* flag teal, so a track with both shows two flags you can tell apart. *Edit Tracks* opens the track editor on it |
 | *Episodes* or *Tracklist* | Every episode of the season, or every track of the album, side by side with their files |
-| *Order* | For a series, how many of your files each episode order has at the same episode number, which order Tabularr uses, and which orders Plex offers |
+| *Order* | For a series, how many of your files each episode order has at the same episode number, which order Tabularr, Sonarr, and each media server use, and which orders Plex offers |
 | *Sources* | What each media manager, media server, metadata provider, and the title's NFO files say about it, one at a time |
 | *Cast* | The title's cast, with the role each one plays |
 | *Tags* | Your title tags, and the tags each connection keeps for the title |
@@ -137,7 +137,7 @@ Clicking another row closes the sheet. The pin beside the sheet's close button k
 
 ### Episode order
 
-A series' *Order* tab shows the season table of the series' card under *Episode Matching* in {page:ReviewMatches}: how many of your episodes each order has at the same episode number, which order Tabularr uses and where that order came from, and whether Plex offers each order. The tab changes nothing. When the series waits for you, one button beside the line at the top opens the view of {page:ReviewMatches} that lists it, where you choose the order, set it in Plex, and compare its episodes. [Episode orders](episode-orders.md#on-the-order-tab) explains the tab, and the notices above the table when a media server shows the wrong episode or the next episode will have another number.
+A series' *Order* tab shows the season table of the series' card under *Episode Matching* in {page:ReviewMatches}: how many of your episodes each order has at the same episode number, which order Tabularr, Sonarr, and each Plex, Jellyfin, and Emby server use, with where Tabularr's order came from, and whether Plex offers each order. The tab changes nothing. When the series waits for you, one button beside the line at the top opens the view of {page:ReviewMatches} that lists it, where you choose the order, set it in Plex, and compare its episodes. [Episode orders](episode-orders.md#on-the-order-tab) explains the tab, and the notices above the table when a media server shows the wrong episode or the next episode will have another number.
 
 An episode order of your own for one metadata provider, which decides the order that provider's episode names and air dates follow, is chosen in [Metadata Choices](metadata-choices.md). [Get Latest from TVDB](../system-tasks/get-latest-from-tvdb.md#episode-orders) covers the orders, and [Plex after TVDB](../../guides/connections/plex-after-thetvdb.md) explains how to set a show's order in Plex, and which of your shows Plex numbers by TVDB.
 
@@ -221,7 +221,7 @@ The band options button decides what the band shows. Each choice is saved at onc
 | *Location* | *Library and Title Folder*, or the *Full Folder Path*, which is {setting:ui.media_panel_location} |
 | *Summaries on the Tabs* | A short summary or a count beside each tab's name, which is {setting:ui.media_panel_tab_summaries} |
 | *Media Managers and Servers* | A link to the title in each connection that has it, which is {setting:ui.media_panel_connections} |
-| *TVDB, TMDB, IMDb, and MusicBrainz* | The site chips, which is {setting:ui.media_panel_ids}. *With the ID Numbers* adds each ID to its chip |
+| *TVDB, TMDB, IMDb, and MusicBrainz* | The site chips, which is {setting:ui.media_panel_ids}. *With the ID Numbers* adds each ID to its chip, and an ID longer than ten characters shows its first ten, with the whole ID in its tooltip |
 | *Always Show Copy Buttons* | The copy buttons all the time, not just when you point at them, which is {setting:ui.media_panel_copy_buttons} |
 | *Pin Open Across Selections* | The sheet kept open, as the pin beside it does, which is {setting:ui.media_panel_sheet_keep_open} |
 

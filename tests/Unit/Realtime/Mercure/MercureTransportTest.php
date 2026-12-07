@@ -17,12 +17,15 @@ use App\Realtime\Mercure\MercureTopics;
 use App\Realtime\Mercure\MercureTransport;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\AssertsResults;
 use Tests\Support\Http\MercureCurlScript;
 use Tests\Support\Net\FixedPortSocketTable;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 final class MercureTransportTest extends TestCase
 {
+    use AssertsResults;
+
     use CreatesTemporaryDirectories;
 
     private LoggerInterface $logger;
@@ -248,18 +251,18 @@ final class MercureTransportTest extends TestCase
         $this->clock->now = 1_000.0;
         $transport = $this->transport();
         for ($i = 0; $i < SettingsRegistry::MERCURE_TRANSPORT_CIRCUIT_FAILURE_THRESHOLD; $i++) {
-            self::assertTrue($transport->publish([MercureTopics::tasks()], $this->event())->isFailure());
+            self::assertFailed($transport->publish([MercureTopics::tasks()], $this->event()));
         }
         self::assertCount(SettingsRegistry::MERCURE_TRANSPORT_CIRCUIT_FAILURE_THRESHOLD, MercureCurlScript::$requests);
         $this->clock->now += SettingsRegistry::MERCURE_TRANSPORT_CIRCUIT_COOLDOWN_SECONDS - 0.01;
         self::assertTrue($transport->publish([MercureTopics::tasks()], $this->event())->isNoOp());
         self::assertCount(SettingsRegistry::MERCURE_TRANSPORT_CIRCUIT_FAILURE_THRESHOLD, MercureCurlScript::$requests);
         $this->clock->now = 1_000.0 + SettingsRegistry::MERCURE_TRANSPORT_CIRCUIT_COOLDOWN_SECONDS;
-        self::assertTrue($transport->publish([MercureTopics::tasks()], $this->event())->isFailure());
-        self::assertTrue($transport->publish([MercureTopics::tasks()], $this->event())->isFailure());
+        self::assertFailed($transport->publish([MercureTopics::tasks()], $this->event()));
+        self::assertFailed($transport->publish([MercureTopics::tasks()], $this->event()));
         self::assertCount(SettingsRegistry::MERCURE_TRANSPORT_CIRCUIT_FAILURE_THRESHOLD + 2, MercureCurlScript::$requests);
         for ($i = 2; $i < SettingsRegistry::MERCURE_TRANSPORT_CIRCUIT_FAILURE_THRESHOLD; $i++) {
-            self::assertTrue($transport->publish([MercureTopics::tasks()], $this->event())->isFailure());
+            self::assertFailed($transport->publish([MercureTopics::tasks()], $this->event()));
         }
         self::assertTrue($transport->publish([MercureTopics::tasks()], $this->event())->isNoOp());
     }
@@ -270,13 +273,13 @@ final class MercureTransportTest extends TestCase
         MercureCurlScript::$now = 1_000.0;
         $transport = $this->transport();
         for ($i = 0; $i < SettingsRegistry::MERCURE_TRANSPORT_CIRCUIT_FAILURE_THRESHOLD; $i++) {
-            self::assertTrue($transport->publish([MercureTopics::tasks()], $this->event())->isFailure());
+            self::assertFailed($transport->publish([MercureTopics::tasks()], $this->event()));
         }
         MercureCurlScript::$now = 100_000.0;
         self::assertTrue($transport->publish([MercureTopics::tasks()], $this->event())->isNoOp());
         MercureCurlScript::$now = -100_000.0;
         $this->clock->advance(SettingsRegistry::MERCURE_TRANSPORT_CIRCUIT_COOLDOWN_SECONDS);
-        self::assertTrue($transport->publish([MercureTopics::tasks()], $this->event())->isFailure());
+        self::assertFailed($transport->publish([MercureTopics::tasks()], $this->event()));
         self::assertCount(SettingsRegistry::MERCURE_TRANSPORT_CIRCUIT_FAILURE_THRESHOLD + 1, MercureCurlScript::$requests);
     }
 
@@ -286,7 +289,7 @@ final class MercureTransportTest extends TestCase
     {
         $transport = $this->transport();
         for ($i = 1; $i < SettingsRegistry::MERCURE_TRANSPORT_CIRCUIT_FAILURE_THRESHOLD; $i++) {
-            self::assertTrue($transport->publish([MercureTopics::tasks()], $this->event())->isFailure());
+            self::assertFailed($transport->publish([MercureTopics::tasks()], $this->event()));
         }
         MercureCurlScript::$responses = [['body' => 'response', 'error' => '', 'code' => $code]];
         if ($retry) {
@@ -295,7 +298,7 @@ final class MercureTransportTest extends TestCase
         $result = $transport->publish([MercureTopics::tasks()], $this->event());
         self::assertSame($code < 400 || $retry, $result->isSuccess());
         for ($i = 0; $i < SettingsRegistry::MERCURE_TRANSPORT_CIRCUIT_FAILURE_THRESHOLD; $i++) {
-            self::assertTrue($transport->publish([MercureTopics::tasks()], $this->event())->isFailure());
+            self::assertFailed($transport->publish([MercureTopics::tasks()], $this->event()));
         }
         self::assertTrue($transport->publish([MercureTopics::tasks()], $this->event())->isNoOp());
         self::assertCount(2 * SettingsRegistry::MERCURE_TRANSPORT_CIRCUIT_FAILURE_THRESHOLD + ($retry ? 1 : 0), MercureCurlScript::$requests);

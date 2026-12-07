@@ -43,9 +43,9 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * service drives (requestCancel / forceCancelFinalize / mercure publish) and the Result
  * subtype each branch returns.
  *
- * The "worker still alive" cancel branch is deliberately not exercised: it calls
- * terminateProcess(), which sends real kill signals to a live PID. Untestable without
- * risking the test runner. Every branch here keeps workerPid at 0 so no signal is sent.
+ * The cancel branch whose worker is still alive calls terminateProcess(), which signals a
+ * live process, so a test of it names a process the test started itself and no other. Every
+ * other test keeps workerPid at 0, so no signal is sent.
  */
 #[AllowMockObjectsWithoutExpectations]
 final class TaskLifecycleServiceTest extends TestCase
@@ -550,6 +550,98 @@ final class TaskLifecycleServiceTest extends TestCase
         self::assertIsArray($answer);
         self::assertSame(99, $answer['job_id'] ?? null);
         self::assertTrue($answer['stopped_dry_run'] ?? null, 'The answer says the dry run was stopped.');
+    }
+
+    /**
+     * Run for Real queues the real run behind the dry run, whose path it shares, and the stop
+     * then ends the dry run's worker. A worker that is ended never chains into the next run,
+     * so the stop starts the runs that wait itself, and the real run does not wait for the
+     * background runner's next sweep. The worker here is a process this test starts, so the
+     * one process the stop ends is its own.
+     */
+    public function testRunForRealStartsTheRealRunOnceTheStopHasEndedTheDryRunsWorker(): void
+    {
+        $child = proc_open([PHP_BINARY, '-r', 'sleep(60);'], [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes);
+        self::assertIsResource($child);
+        try {
+            $pid = proc_get_status($child)['pid'];
+            $mark = '';
+            for ($attempt = 0; $attempt < 50 && $mark === ''; $attempt++) {
+                usleep(100_000);
+                $mark = \App\Core\Process\ProcessIdentity::of($pid)->startMark;
+            }
+            $working = TaskJob::fromRow([
+                'id' => 7, 'task_key' => TaskKeys::of(ConvertToMkv::class), 'status' => 'running',
+                'options_json' => json_encode(['dry_run' => true]),
+                'worker_pid' => $pid, 'worker_start_mark' => $mark,
+            ])->getValue();
+            self::assertInstanceOf(TaskJob::class, $working);
+            self::assertTrue($working->isDryRun());
+            self::assertSame(\App\Core\Process\ProcessPresence::Running, $working->worker()->presenceBySpawning());
+            $this->jobRepo->method('getById')->willReturn(Result::successWithObject($working));
+            $steps = [];
+            $this->taskHandler = $this->createMock(TaskHandler::class);
+            $this->taskHandler->method('launch')->willReturnCallback(static function () use (&$steps): Result {
+                $steps[] = 'launch';
+                return Result::successWithArray(['job_id' => 99, 'status' => 'queued']);
+            });
+            $this->taskHandler->expects(self::once())->method('startWaitingRuns')
+                ->willReturnCallback(static function () use (&$steps): void {
+                    $steps[] = 'start the runs that wait';
+                });
+            $this->lifecycleRepo->method('requestCancel')->willReturnCallback(static function () use (&$steps): Result {
+                $steps[] = 'stop';
+                return Result::successWithInt(1);
+            });
+            $this->lifecycleRepo->method('forceCancelFinalize')->willReturn(Result::successWithInt(1));
+
+            $result = $this->service()->runForReal(7);
+
+            self::assertTrue($result->isSuccess(), $result->getMessage());
+            self::assertSame(['launch', 'stop', 'start the runs that wait'], $steps);
+            self::assertFalse(proc_get_status($child)['running'], 'The stop ended the dry run\'s worker.');
+        } finally {
+            proc_terminate($child);
+            array_map(fclose(...), $pipes);
+            proc_close($child);
+        }
+    }
+
+    /**
+     * A stop of a run whose worker is already gone frees the worker's place as well, so it
+     * starts the runs that wait. A queued run held no place, so its cancel starts nothing.
+     */
+    public function testOnlyAStopOfAStartedRunStartsTheRunsThatWait(): void
+    {
+        foreach (['running' => 1, 'starting' => 1, 'queued' => 0] as $status => $starts) {
+            $this->jobRepo = self::createStub(TaskJobRepository::class);
+            $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(status: $status, workerPid: 0)));
+            $this->lifecycleRepo = $this->createMock(TaskJobLifecycleRepository::class);
+            $this->lifecycleRepo->method('requestCancel')->willReturn(Result::successWithInt(1));
+            $this->lifecycleRepo->method('forceCancelFinalize')->willReturn(Result::successWithInt(1));
+            $this->taskHandler = $this->createMock(TaskHandler::class);
+            $this->taskHandler->expects(self::exactly($starts))->method('startWaitingRuns');
+
+            self::assertTrue($this->service()->cancel(7)->isSuccess(), $status);
+        }
+    }
+
+    /**
+     * A second stop of a run whose worker went unheeded and is now gone ends the run, so it
+     * starts the runs that wait too. A second stop that lost the race to a sweep ended nothing.
+     */
+    public function testASecondStopThatEndsTheRunStartsTheRunsThatWait(): void
+    {
+        foreach ([1 => 1, 0 => 0] as $ended => $starts) {
+            $this->jobRepo = self::createStub(TaskJobRepository::class);
+            $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(status: 'running', workerPid: 0, cancelRequestedAt: '2026-12-07 17:14:13')));
+            $this->lifecycleRepo = $this->createMock(TaskJobLifecycleRepository::class);
+            $this->lifecycleRepo->method('forceCancelFinalize')->willReturn(Result::successWithInt($ended));
+            $this->taskHandler = $this->createMock(TaskHandler::class);
+            $this->taskHandler->expects(self::exactly($starts))->method('startWaitingRuns');
+
+            self::assertTrue($this->service()->cancel(7)->isSuccess(), (string) $ended);
+        }
     }
 
     /** A dry run that waits in the queue is canceled before it starts, as Cancel Task cancels it. */

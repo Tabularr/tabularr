@@ -335,6 +335,40 @@ describe('refresh responses keep the latest filter', () => {
         expect(document.querySelector('#tm-failures [data-retried] button')).toBe(open);
     });
 
+    it('leaves an out-of-band part alone while a confirmed request shields it, as HTMX does', () => {
+        const footer = (button) => `<div class="task-monitor-footer" id="task-monitor-footer" hx-swap-oob="true">${button}</div>`;
+        document.querySelector('#task-monitor-modal .task-monitor-content')
+            .insertAdjacentHTML('beforeend', footer('<button type="button" data-hx-after-request="task-monitor.ran-for-real">Run for Real</button>').replace(' hx-swap-oob="true"', ''));
+        const sent = document.querySelector('#task-monitor-footer button');
+        const shield = (event) => {
+            if (event.detail.target.contains(sent)) {
+                event.detail.shouldSwap = false;
+            }
+        };
+        document.body.addEventListener('htmx:oobBeforeSwap', shield, true);
+        const live = requests.at(-1);
+        live.shouldSwap = true;
+        live.serverResponse = pull(row(1, 'Processing'), 'None') + footer('<button type="button" data-action="task-monitor.open-task" data-job-id="11">Open Task #11</button>');
+
+        try {
+            response(live);
+        } finally {
+            document.body.removeEventListener('htmx:oobBeforeSwap', shield, true);
+        }
+
+        expect(document.querySelector('#task-monitor-footer button')).toBe(sent);
+        expect(sent.dataset.hxAfterRequest).toBe('task-monitor.ran-for-real');
+        expect(sent.textContent).toBe('Run for Real');
+        expect(document.querySelectorAll('#task-monitor-files-body .tmr-row')).toHaveLength(1);
+
+        const next = requests.at(-1);
+        next.shouldSwap = true;
+        next.serverResponse = pull(row(1, 'Processing'), 'None') + footer('<button type="button" data-action="task-monitor.open-task" data-job-id="11">Open Task #11</button>');
+        response(next);
+
+        expect(document.querySelector('#task-monitor-footer button').textContent).toBe('Open Task #11');
+    });
+
     it('holds a live pull while the reader selects text in the list and runs it once the selection clears', () => {
         const first = requests.at(-1);
         first.shouldSwap = true;

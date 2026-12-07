@@ -6,6 +6,7 @@ namespace App\Library\Files;
 
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlBoundValues;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -234,7 +235,7 @@ class RecentlyMissingFileRepository
      */
     private function standInsFor(array $extensions): Result
     {
-        $ids = SqlFragment::placeholders(array_keys($extensions), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $ids = SqlBoundValues::of(array_keys($extensions), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
         $bindings = [
             ...$ids->bindings,
             ':lead' => [self::lead(), SQLITE3_TEXT],
@@ -295,7 +296,7 @@ class RecentlyMissingFileRepository
      *
      * @return Result<array<string, array<string, array{0: mixed, 1: int}>>>
      */
-    private function pairsBySizeAndDate(SqlFragment $ids, string $condition): Result
+    private function pairsBySizeAndDate(SqlBoundValues $ids, string $condition): Result
     {
         $reach = [];
         foreach (self::PAIRING_INDEXES as $column => $index) {

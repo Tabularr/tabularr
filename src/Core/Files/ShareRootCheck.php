@@ -124,14 +124,18 @@ final class ShareRootCheck
         return rtrim(str_replace('/', '\\', $root), '\\') . '\\';
     }
 
-    /** The server of a `//server/share` root, or an empty string for a drive letter. */
+    /**
+     * The server of a `//server/share` or `\\server\share` root, or an empty string for any other
+     * root. Only a root that starts with two separators names a server, and its backslashes are
+     * the Windows separators, so a Linux root that holds a backslash in a name is never read here.
+     * It names no other class, because `bin/disk-answer.php` loads this file alone under `php -n`.
+     */
     public static function host(string $root): string
     {
-        $unix = str_replace('\\', '/', $root);
-        if (!str_starts_with($unix, '//')) {
+        if (preg_match('#^[\\\\/]{2}#', $root) !== 1) {
             return '';
         }
 
-        return explode('/', substr($unix, 2))[0];
+        return explode('/', substr(str_replace('\\', '/', $root), 2))[0];
     }
 }

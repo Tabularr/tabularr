@@ -168,6 +168,21 @@ final class SiteTaskBlocksTest extends TestCase
         );
     }
 
+    /** An option the page that starts the task fills in shows that as its default, rather than a value the option refuses. */
+    public function testAnOptionThePageFillsInSaysSoAsItsDefault(): void
+    {
+        $data = self::catalog()->toArray();
+        $data['tasks']['aaaa0001']['options'] = [[
+            'key' => 'pair', 'label' => 'Pair to Join', 'type' => 'number', 'default' => 0,
+            'description' => 'This pair becomes one.', 'min' => 1, 'filled_by_page' => true,
+        ]];
+
+        self::assertStringContainsString(
+            '| *Pair to Join* | Filled in by the page | This pair becomes one. At least 1. |',
+            (new TaskBlocks(new TaskCatalog($data)))->expand('<!-- task:options aaaa0001 -->')['markdown'],
+        );
+    }
+
     /**
      * The names an option lists are set as UI names in its description and warning, the longest
      * first, so a name inside a longer one is not marked twice, and a word that only begins like a

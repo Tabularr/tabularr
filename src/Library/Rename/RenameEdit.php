@@ -7,6 +7,7 @@ namespace App\Library\Rename;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
 
 /**
  * One direct edit from the bulk rename preview, recorded as a splice of the editable part.
@@ -67,7 +68,7 @@ final readonly class RenameEdit
         if (mb_strlen($insert, 'UTF-8') > self::MAX_INSERT_LENGTH) {
             return self::invalid('Edit ' . $number . ' inserts more than ' . self::MAX_INSERT_LENGTH . ' characters.');
         }
-        if (str_contains($insert, '/') || str_contains($insert, '\\') || str_contains($insert, "\0")) {
+        if (PathNormalizer::holdsASeparator($insert) || str_contains($insert, "\0")) {
             return self::invalid('Edit ' . $number . ' must contain a filename without a path.');
         }
         if (!array_key_exists('case', $raw)) {

@@ -442,6 +442,7 @@ class TaskRunFile
         return $this->modifiedTimeSeconds;
     }
 
+    /** @phpstan-impure */
     public function getFileSize(): int
     {
         if ($this->fileSize === null) {

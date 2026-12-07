@@ -475,6 +475,7 @@ final class ApiOverMariaDbTest extends MariaDbTestCase
         return $this->host->get($path);
     }
 
+    /** @phpstan-impure */
     private function saved(string $preset): Response
     {
         return $this->host->post('/api/2/presets/' . $preset . '/saved', headers: ['sec-fetch-site' => '', 'origin' => '']);

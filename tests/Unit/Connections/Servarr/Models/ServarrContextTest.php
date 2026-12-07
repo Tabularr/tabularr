@@ -126,4 +126,36 @@ final class ServarrContextTest extends TestCase
         );
         $this->assertNull($ctx->getDbId());
     }
+
+    /**
+     * SERVARR-RENAME-PATH-SPLITS-BACKSLASH: the remote side of a path mapping says the media
+     * manager's system, a drive or a share for Windows, and a connection with no mapping runs
+     * where this host's paths are named the same, so it is read as this host's system.
+     */
+    public function testUsesWindowsPathsFollowsTheRemoteSideOfThePathMappings(): void
+    {
+        $this->assertTrue(self::withMappings([['remote' => 'D:\\TV', 'local' => '/tv']])->usesWindowsPaths());
+        $this->assertTrue(self::withMappings([['remote' => '\\\\nas\\tv', 'local' => '/tv']])->usesWindowsPaths());
+        $this->assertFalse(self::withMappings([['remote' => '/data/tv', 'local' => 'T:/tv']])->usesWindowsPaths());
+        $this->assertSame(PHP_OS_FAMILY === 'Windows', self::withMappings([])->usesWindowsPaths());
+    }
+
+    /**
+     * A Sonarr context with the given path mappings.
+     *
+     * @param list<array{remote: string, local: string}> $mappings
+     */
+    private static function withMappings(array $mappings): ServarrContext
+    {
+        $meta = ServarrTypeMeta::forType('sonarr');
+        self::assertNotNull($meta);
+
+        return new ServarrContext(
+            meta        : $meta,
+            titlePath   : '/Shows/MyShow',
+            baseUrl     : 'http://localhost:8989',
+            apiKey      : 'abc123',
+            pathMappings: $mappings,
+        );
+    }
 }

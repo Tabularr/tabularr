@@ -72,29 +72,33 @@ function remember(key, value) {
 
 /**
  * The remembered filters as request parameters: `show` and `origin` as values, and the
- * languages as a list. An empty value is left out, so the server reads All.
+ * languages as a list. An empty value is left out, so the server reads All, and so is a filter
+ * the page's address names, even as empty, because the address keeps what it names and the
+ * remembered view fills in only what it leaves out.
  *
  * @returns {Record<string, string | string[]>}
  */
 export function rememberedFilters() {
+    const address = new URLSearchParams(window.location.search);
+    const named = (/** @type {string} */ field) => address.has(field) || address.has(`${field}[]`);
     /** @type {Record<string, string | string[]>} */
     const parameters = {};
     for (const field of ["show", "origin"]) {
         const value = remembered(STORAGE_KEYS[/** @type {"show"|"origin"} */ (field)]);
-        if (value !== "") {
+        if (value !== "" && !named(field)) {
             parameters[field] = value;
         }
     }
     const languages = remembered(STORAGE_KEYS.languages).split(",").filter((code) => /^(?:[a-z]{2,3}|none)$/.test(code));
-    if (languages.length > 0) {
+    if (languages.length > 0 && !named("languages")) {
         parameters["languages[]"] = languages;
     }
     return parameters;
 }
 
 /**
- * Adds the remembered filters to the first request of a plain visit, which the page's shell
- * sends as it loads.
+ * Adds the remembered filters to the first request of a visit whose address leaves one out,
+ * which the page's shell sends as it loads.
  *
  * @param {Event} event `htmx:configRequest`
  */

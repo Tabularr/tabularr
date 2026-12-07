@@ -247,9 +247,10 @@ final readonly class RewriteCommandBuilder
         }
 
         $dispositions = [];
-        foreach ($track->properties->flags() as $flag => $value) {
-            if ($value && isset(self::FFMPEG_DISPOSITIONS[$flag])) {
-                $dispositions[] = self::FFMPEG_DISPOSITIONS[$flag];
+        $flags = $track->properties->flags();
+        foreach (self::FFMPEG_DISPOSITIONS as $flag => $disposition) {
+            if ($flags[$flag] ?? false) {
+                $dispositions[] = $disposition;
             }
         }
         $options[] = '-disposition:' . $outputIndex;

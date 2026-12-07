@@ -9,6 +9,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\StoredJsonProblem;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Staging\StagedFileRole;
@@ -103,7 +104,7 @@ final class TaskMonitorRowData
                 continue;
             }
             $finalPath = Cast::toString($output['final_path'] ?? '');
-            $name = basename(str_replace('\\', '/', $finalPath));
+            $name = PathNormalizer::baseName($finalPath);
             $playable[] = [
                 'index' => $index,
                 'role'  => $role->value,

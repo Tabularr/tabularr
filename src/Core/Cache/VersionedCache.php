@@ -88,6 +88,7 @@ class VersionedCache
      * @param callable(): T $loader
      * @param (callable(T): bool)|null $shouldStore
      * @return T
+     * @phpstan-impure
      */
     public function get(string $namespace, string $key, callable $loader, ?callable $shouldStore = null): mixed
     {

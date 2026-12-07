@@ -10,11 +10,14 @@ use App\Core\Utils\ResultHandler;
 use App\Tasks\System\ConnectionDataClearDuty;
 use App\Tasks\System\ConnectionDataClearLauncher;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\AssertsResults;
 use Tests\Support\Clock\SettableMonotonicClock;
 
 /** The duty starts a clear nobody started, once a minute, and waits after a run that ended. */
 final class ConnectionDataClearDutyTest extends TestCase
 {
+    use AssertsResults;
+
     public function testItLaunchesOncePerIntervalAndRestsAfterARun(): void
     {
         $launcher = $this->createMock(ConnectionDataClearLauncher::class);
@@ -29,9 +32,9 @@ final class ConnectionDataClearDutyTest extends TestCase
         self::assertTrue($first->isSuccess() && !$first->isNoOp());
         $clock->advance(59);
         self::assertSame(1, $duty->secondsUntilNextTick());
-        self::assertTrue($duty->tick()->isNoOp());
+        self::assertNoOp($duty->tick());
         $clock->advance(1);
-        self::assertTrue($duty->tick()->isNoOp(), 'Nothing is owed.');
+        self::assertNoOp($duty->tick(), 'Nothing is owed.');
         $duty->shutdown();
     }
 

@@ -47,6 +47,7 @@ class ServarrTagClient extends AbstractServarrClient
      * Returns all raw tag records.
      *
      * @return array<int, array<string, mixed>>
+     * @phpstan-impure
      */
     public function getAllTags(ServarrContext $context): array
     {
@@ -119,6 +120,8 @@ class ServarrTagClient extends AbstractServarrClient
     /**
      * Finds a tag's id by its label, matched case-insensitively, or null when no tag carries
      * that label.
+     *
+     * @phpstan-impure
      */
     public function findTagIdByLabel(ServarrContext $context, string $label): ?int
     {

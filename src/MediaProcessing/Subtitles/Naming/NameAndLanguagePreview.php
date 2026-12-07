@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Naming;
 
+use App\Core\Utils\PathNormalizer;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
 
@@ -195,6 +196,6 @@ final readonly class NameAndLanguagePreview
 
     private static function fold(string $value): string
     {
-        return mb_strtolower(str_replace('\\', '/', $value));
+        return mb_strtolower(PathNormalizer::toUnix($value));
     }
 }

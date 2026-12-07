@@ -1,6 +1,6 @@
 import {requestJson} from "app/json-request";
 import {toast} from "app/toast";
-import {displayPath, normalizeServerPath} from "app/client-paths";
+import {displayPath, normalizeServerPath, toForwardSlashes} from "app/client-paths";
 import {formatCount} from "app/count-formatter";
 import {createComboBox, getCombobox} from "app/combobox";
 import {dismissContextMenu} from "app/context-menus";
@@ -70,12 +70,12 @@ function pathNavIsAllowed(path) {
     if (_pathNavLibraryPaths.length === 0) {
         return true;
     }
-    const p = String(path || "").replace(/\\/g, "/").replace(/\/+$/, "");
+    const p = toForwardSlashes(String(path || "")).replace(/\/+$/, "");
     if (p === "") {
         return true;
     } // empty = show all libraries (allowed)
     return _pathNavLibraryPaths.some((lib) => {
-        const l = String(lib || "").replace(/\\/g, "/").replace(/\/+$/, "");
+        const l = toForwardSlashes(String(lib || "")).replace(/\/+$/, "");
         return l !== "" && (p === l || p.startsWith(l + "/"));
     });
 }
@@ -212,7 +212,7 @@ function pathNavRootOf(p) {
  * @returns {string}
  */
 function pathNavParentPath(path) {
-    const p = String(path || "").replace(/\\/g, "/").trim().replace(/\/+$/, "");
+    const p = toForwardSlashes(String(path || "")).trim().replace(/\/+$/, "");
     if (p === "" || (p.startsWith("//") && p.length <= pathNavRootOf(p).length)) {
         return "";
     }
@@ -240,7 +240,7 @@ function pathNavDisplayPath(path = "") {
     if (!path) {
         return "";
     }
-    const p = String(path).replace(/\\/g, "/").replace(/\/+$/, "");
+    const p = toForwardSlashes(String(path)).replace(/\/+$/, "");
     const slash = p.lastIndexOf("/");
     if (slash < 0) {
         return p;
@@ -773,7 +773,7 @@ function pathNavToggleDropdown(panelId, btnId, loadFn) {
  * @returns {Array<{path: string, label: string}>}
  */
 function pathNavBuildChips(path) {
-    const p = String(path || "").replace(/\\/g, "/").replace(/\/+$/, "");
+    const p = toForwardSlashes(String(path || "")).replace(/\/+$/, "");
     if (!p) {
         return [];
     }
@@ -781,7 +781,7 @@ function pathNavBuildChips(path) {
     // Find the deepest library root that holds this path.
     let libRoot = "";
     for (const lib of _pathNavLibraryPaths) {
-        const l = String(lib || "").replace(/\\/g, "/").replace(/\/+$/, "");
+        const l = toForwardSlashes(String(lib || "")).replace(/\/+$/, "");
         if (!l) {
             continue;
         }

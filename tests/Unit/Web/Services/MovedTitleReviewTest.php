@@ -233,7 +233,11 @@ final class MovedTitleReviewTest extends LibraryMutationDatabaseTest
         return new MediaTitleMovePairRepository($main, $this->logger, $this->factory);
     }
 
-    /** A review on a store of its own, as a worker of its own holds one, which reads the same database. */
+    /**
+     * A review on a store of its own, as a worker of its own holds one, which reads the same database.
+     *
+     * @phpstan-impure
+     */
     private function review(?SharedCounts $counts = null, ?MediaTitleMovePairRepository $pairs = null): MovedTitleReview
     {
         return new MovedTitleReview(

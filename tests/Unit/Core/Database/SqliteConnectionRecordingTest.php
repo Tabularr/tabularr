@@ -12,6 +12,7 @@ use PHPUnit\Framework\TestCase;
  *
  * A recording returns the text of each statement the work ran on the connection, by any of its
  * ways to run one, each text once, and a recording inside another adds what it saw to the outer.
+ * The connection also counts the statements that may write, by any of its ways to run one.
  */
 final class SqliteConnectionRecordingTest extends TestCase
 {
@@ -67,5 +68,45 @@ final class SqliteConnectionRecordingTest extends TestCase
 
         self::assertSame(['SELECT 2', 'SELECT 3'], $inner);
         self::assertSame(['SELECT 1', 'SELECT 2', 'SELECT 3'], $outer);
+    }
+
+    /**
+     * A statement that may write moves {@see SqliteConnection::writesRun()} each time it runs, by
+     * any way to run one, and a read or the control of a transaction leaves it, so a caller that
+     * keeps what it read learns without a statement that this connection may have written since.
+     */
+    public function testEveryRunOfAStatementThatMayWriteIsCounted(): void
+    {
+        $insert = $this->db->prepare('INSERT INTO t (n) VALUES (1)');
+        $select = $this->db->prepare('SELECT COUNT(*) FROM t');
+        self::assertNotFalse($insert);
+        self::assertNotFalse($select);
+        $start = $this->db->writesRun();
+
+        self::assertTrue($this->db->exec('BEGIN'));
+        self::assertNotFalse($select->execute());
+        self::assertNotFalse($this->db->query('SELECT n FROM t'));
+        self::assertNotFalse($this->db->querySingle('SELECT MAX(n) FROM t'));
+        self::assertTrue($this->db->exec('COMMIT'));
+        self::assertSame($start, $this->db->writesRun(), 'Reads and the control of a transaction write nothing.');
+
+        self::assertNotFalse($insert->execute());
+        self::assertNotFalse($insert->execute());
+        self::assertSame($start + 2, $this->db->writesRun(), 'Each run of a prepared write is counted.');
+        self::assertTrue($this->db->exec('UPDATE t SET n = 2'));
+        self::assertNotFalse($this->db->query('DELETE FROM t WHERE n = 3'));
+        self::assertNotFalse($this->db->querySingle('INSERT INTO t (n) VALUES (4) RETURNING n'));
+        self::assertTrue($this->db->exec('CREATE TABLE u (n INTEGER)'));
+        self::assertSame($start + 6, $this->db->writesRun(), 'A write by exec(), query(), or querySingle(), a schema change included, is counted.');
+    }
+
+    /** A connection opened again counts as a write, because what was read on the one before tells nothing of it. */
+    public function testOpeningAgainCountsAsAWrite(): void
+    {
+        $start = $this->db->writesRun();
+        self::assertTrue($this->db->close());
+        $this->db->open(':memory:');
+
+        self::assertSame($start + 1, $this->db->writesRun());
     }
 }

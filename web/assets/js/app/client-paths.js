@@ -10,7 +10,42 @@
  * @returns {string}
  */
 export function normalizeServerPath(value) {
-    return String(value || "").trim().replace(/\\/g, "/").replace(/\/+$/, "");
+    return toForwardSlashes(String(value || "").trim()).replace(/\/+$/, "");
+}
+
+/**
+ * Turns the backslashes that separate names into forward slashes, as PathNormalizer::toUnix()
+ * does. A path in the Windows form, rooted at a drive letter or a backslash-spelled share, has
+ * every backslash turned. Any other path keeps its backslashes, because a Linux or macOS name may
+ * hold one, and the server stores a Windows path with forward slashes already.
+ *
+ * @param {string} path
+ * @returns {string}
+ */
+function toForwardSlashes(path) {
+    const text = String(path ?? "");
+    return isWindowsForm(text) ? text.replace(/\\/g, "/") : text;
+}
+
+/**
+ * The names a path holds, in order, split at the separators toForwardSlashes() reads, as
+ * PathNormalizer::segments() splits them.
+ *
+ * @param {string} path
+ * @returns {string[]}
+ */
+function pathSegments(path) {
+    return toForwardSlashes(path).split("/").filter((part) => part !== "");
+}
+
+/**
+ * The last name of a path, its file or folder name, or "" for a path that names none, such as "/".
+ *
+ * @param {string} path
+ * @returns {string}
+ */
+function pathBaseName(path) {
+    return pathSegments(path).pop() ?? "";
 }
 
 /**
@@ -241,6 +276,9 @@ export {
     forDisplay,
     hasClientMounts,
     isClientPathDisplay,
+    pathBaseName,
+    pathSegments,
     setServerPathsAreLocal,
     toClientPath,
+    toForwardSlashes,
 };

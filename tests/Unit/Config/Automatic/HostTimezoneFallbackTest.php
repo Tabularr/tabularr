@@ -58,6 +58,7 @@ final class HostTimezoneFallbackTest extends TestCase
         $resolver = new HostTimezone();
         self::assertSame('Asia/Manila', $resolver->identifier());
         HostTimezoneSources::$timezone = 'Europe/Berlin';
+        // @phpstan-ignore staticMethod.alreadyNarrowedType (the test proves the first answer is kept after the sources change, which PHPStan does not see the resolver read)
         self::assertSame('Asia/Manila', $resolver->identifier());
     }
 

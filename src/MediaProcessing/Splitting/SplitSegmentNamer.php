@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Splitting;
 
 use App\Core\Utils\Cast;
+use App\Core\Utils\PathNormalizer;
 use App\Library\Rename\FilenameTemplateEngine;
 
 /**
@@ -59,7 +60,7 @@ final class SplitSegmentNamer
     /** Whether the file's name holds an episode block that names two or more episodes. Only the basename is read. */
     public static function hasMultiEpisodeFormat(string $filePath): bool
     {
-        return preg_match(self::RE_MULTI_EPISODE, basename(str_replace('\\', '/', $filePath))) === 1;
+        return preg_match(self::RE_MULTI_EPISODE, PathNormalizer::baseName($filePath)) === 1;
     }
 
     /**

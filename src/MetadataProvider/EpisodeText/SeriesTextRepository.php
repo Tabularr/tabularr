@@ -8,6 +8,7 @@ use App\Config\Model\MediaKind;
 use App\Config\Model\MetadataSource;
 use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlBoundList;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -176,7 +177,7 @@ class SeriesTextRepository
         if ($titleIds === []) {
             return Result::successWithArray([], 'No titles.', LogLevel::Debug);
         }
-        $in = SqlFragment::inList('t.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        $in = SqlBoundList::in('t.media_title_id', $titleIds, new SqlPlaceholderAllocator());
         /* sql-identifier: TitleCastEcho builds static SQL over a literal column, and the IN list is a SqlFragment */
         $rows = $this->runner->fetchAll(
             "SELECT t.media_title_id, p.name, t.role_kind, t.character_name, t.provider_connection_id, c.type AS service,

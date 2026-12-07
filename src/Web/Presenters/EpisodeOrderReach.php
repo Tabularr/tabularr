@@ -1,0 +1,100 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Presenters;
+
+/**
+ * One panel under an Episode Matching card's season table: one place the card's order has to
+ * reach, such as Tabularr, a Plex server, or the files on disk, and what that place needs. A panel
+ * says only Done, a button, Not needed, or Not possible with its reason, and names no order but
+ * the card's, which its sentences call "this order".
+ */
+final readonly class EpisodeOrderReach
+{
+    /** The place shows the series in the card's order already. */
+    public const string DONE = 'done';
+
+    /** A button moves the place to the card's order. */
+    public const string ACTION = 'action';
+
+    /** The place is being moved to the card's order, and the card is drawn again when that ends. */
+    public const string WORKING = 'working';
+
+    /** The place needs nothing for the card's order. */
+    public const string NOT_NEEDED = 'not-needed';
+
+    /** Tabularr cannot move the place to the card's order, which the reason says why. */
+    public const string NOT_POSSIBLE = 'not-possible';
+
+    /** The place of Tabularr itself, which draws the brand's mark. */
+    public const string TABULARR = 'tabularr';
+
+    /** A media server, which draws its logo. */
+    public const string SERVER = 'server';
+
+    /** The series' .plexmatch files. */
+    public const string PLEXMATCH = 'plexmatch';
+
+    /** The series' files on disk. */
+    public const string FILES = 'files';
+
+    /** The provider the card's order comes from, TMDB or TVDB. */
+    public const string PROVIDER = 'provider';
+
+    /**
+     * @param string $place {@see TABULARR}, {@see SERVER}, {@see PLEXMATCH}, {@see FILES}, or {@see PROVIDER}.
+     * @param string $name The panel's heading, such as Tabularr, the server's name, or Files on Disk.
+     * @param string $state {@see DONE}, {@see ACTION}, {@see WORKING}, {@see NOT_NEEDED}, or {@see NOT_POSSIBLE}.
+     * @param string $why The sentence under the state, '' for none.
+     * @param EpisodeOrderWayAction|null $action The button of an {@see ACTION} panel.
+     * @param string $logo The logo key of a media server's panel.
+     * @param string $wish The order Set Episode Order in Plex opens with, for {@see EpisodeOrderWayAction::SetInPlex}.
+     * @param string $url The page a link opens, for {@see EpisodeOrderWayAction::CorrectOnSite}.
+     * @param string $linkLabel The link's tooltip, which says what the link opens, because its words
+     *                          name only the site.
+     * @param string $fact What a media server shows of the series now, such as "Plex shows all 100
+     *                     files as the right episode.", under the panel's state, '' for any other place.
+     * @param bool $factWrong Whether the server shows some files wrong, which links the fact to
+     *                        the files it shows wrong.
+     * @param string $warn A sentence that stands before the panel's button, which says what pressing
+     *                     it would make worse, '' for none.
+     */
+    public function __construct(
+        public string $place,
+        public string $name,
+        public string $state,
+        public string $why = '',
+        public ?EpisodeOrderWayAction $action = null,
+        public string $logo = '',
+        public string $wish = '',
+        public string $url = '',
+        public string $linkLabel = '',
+        public string $fact = '',
+        public bool $factWrong = false,
+        public string $warn = '',
+    ) {}
+
+    /** The same panel with what its media server shows of the series now. */
+    public function withFact(string $fact, bool $wrong): self
+    {
+        return clone($this, ['fact' => $fact, 'factWrong' => $wrong]);
+    }
+
+    /** The same panel with a sentence before its button. */
+    public function withWarn(string $warn): self
+    {
+        return clone($this, ['warn' => $warn]);
+    }
+
+    /** The words of the panel's state, which stand where a button would. */
+    public function stateWords(): string
+    {
+        return match ($this->state) {
+            self::DONE         => 'Done',
+            self::NOT_NEEDED   => 'Not needed',
+            self::NOT_POSSIBLE => 'Not possible',
+            default            => '',
+        };
+    }
+}

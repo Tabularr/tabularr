@@ -12,6 +12,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogChannel;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\PathReachability;
 use App\Library\Exclusions\SystemFolderNames;
 
@@ -346,7 +347,7 @@ final class DirectoryChangeWatch implements WatchBackend
             return null;
         }
 
-        $relative = str_replace('\\', '/', $name);
+        $relative = PathNormalizer::toUnix($name);
         foreach (explode('/', $relative) as $segment) {
             if (str_starts_with($segment, self::SAMBA_TEMPORARY_PREFIX)) {
                 return null;

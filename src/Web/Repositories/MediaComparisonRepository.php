@@ -7,6 +7,7 @@ namespace App\Web\Repositories;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlBoundValues;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -163,7 +164,7 @@ final class MediaComparisonRepository
         $fileIds = array_values(array_unique(array_filter($fileIds, static fn(int $id): bool => $id > 0)));
         $rows = [];
         foreach (array_chunk($fileIds, SettingsRegistry::MEDIA_COMPARISON_ID_CHUNK) as $chunk) {
-            $in = SqlFragment::placeholders($chunk, new SqlPlaceholderAllocator('file'), SQLITE3_INTEGER);
+            $in = SqlBoundValues::of($chunk, new SqlPlaceholderAllocator('file'), SQLITE3_INTEGER);
             $read = $this->runner->fetchAll(
                 "SELECT mf.id, mf.file_path, mf.filename, mf.file_size, mf.file_mtime,
                         mv.number AS volume_number, me.number AS entry_number, COALESCE(me.name, '') AS entry_name,
@@ -316,7 +317,7 @@ final class MediaComparisonRepository
         $fallbackGroups = [];
         $releases = [];
         foreach (array_chunk($ids, SettingsRegistry::MEDIA_COMPARISON_ID_CHUNK) as $chunk) {
-            $in = SqlFragment::placeholders($chunk, new SqlPlaceholderAllocator('file'), SQLITE3_INTEGER);
+            $in = SqlBoundValues::of($chunk, new SqlPlaceholderAllocator('file'), SQLITE3_INTEGER);
             $category = LogCategory::forClass(self::class);
             $results = [
                 'general' => $this->runner->fetchAll(

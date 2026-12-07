@@ -207,7 +207,6 @@ final class TrimSubtitlesToVideoDurationTest extends TestCase
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
-        self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->isSkipped());
         self::assertStringContainsString('MKV files only', $result->getMessage());
     }
@@ -292,7 +291,6 @@ final class TrimSubtitlesToVideoDurationTest extends TestCase
 
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
-        self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->changed);
         self::assertSame(7200.0, $capturedDuration);

@@ -21,7 +21,7 @@ help:
 
 Reach for it when Plex shows a series with the wrong episodes, or with none, because its files are numbered as Sonarr numbers them and TMDB counts the same series another way. Your files keep their names.
 
-*Episode Matching* on {page:ReviewMatches} offers it among the ways out of a series that every TMDB order numbers differently, and *Write .plexmatch Files* there runs it for that series, as [Episode orders](/manual/media-table/episode-orders#ways-out-in-the-order-to-try-them) describes.
+*Episode Matching* on {page:ReviewMatches} offers it in the *.plexmatch Files* panel of an order whose name you click on a series' card, where this task would write a file for the series, and *Write .plexmatch Files* there runs it for that series, as [Episode orders](/manual/media-table/episode-orders#what-an-order-would-do) describes.
 
 ## What it does
 
@@ -150,5 +150,5 @@ A dry run over a folder of anime.
 | Lanternfish (2019) | Would write 24 lines for 37 files |
 | Paper Harbor (2011) | Would write 96 lines for 104 files. 8 files get no line for holding several episodes |
 | Cloud Chefs (2004) | Its .plexmatch was written by someone else |
-| Detective Marlow (1996) | Plex lists The Movie Database (Absolute), which fits every file |
+| Detective Marlow (1996) | Plex lists The Movie Database (Absolute), which has every file at its own episode number |
 | Harbor Lights (2016) | Its Plex library reads NFO files, which a .plexmatch turns off |

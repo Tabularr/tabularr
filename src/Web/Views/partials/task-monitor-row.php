@@ -576,7 +576,7 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
 <div class="task-monitor-row tmr-row <?= ViewEscape::escape($groupClass) ?>" role="listitem"
      id="<?= ViewEscape::escape($rowId) ?>"
      data-media-file-id="<?= $origFileId > 0 ? $origFileId : '' ?>"
-     data-file-path="<?= ViewEscape::path(strtolower(str_replace('\\', '/', $filePath))) ?>">
+     data-file-path="<?= ViewEscape::path(strtolower(PathNormalizer::toUnix($filePath))) ?>">
     <span class="tmr-time"><?= $resolvedAt !== '' && $rowDateFormatter !== null ? $rowDateFormatter->eventHtml($resolvedAt) : '' ?></span>
     <span class="tmr-status-icon" aria-hidden="true"><i class="<?= ViewEscape::escape($statusIcon) ?>"></i></span>
     <div class="tmr-main">

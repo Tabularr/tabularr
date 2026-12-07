@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\PHPStan\data;
 
+use App\Core\Database\SqlBoundList;
+use App\Core\Database\SqlBoundValues;
 use App\Core\Database\SqlFragment;
+use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Database\SqliteStatementRunner;
 
 /**
@@ -119,12 +122,12 @@ final class BulkReadOffenders
         );
     }
 
-    /** Allowed: an IN list is bounded by the caller's id list. */
-    public function rowsForIds(string $placeholders): void
+    /** Allowed: a typed bound list on a row-identifying column, bounded by the caller's ids. */
+    public function rowsForIds(SqlBoundList $ids): void
     {
         $this->runner->fetchAll(
-            'SELECT id, file_path FROM media_files WHERE id IN (' . $placeholders . ')',
-            [],
+            'SELECT id, file_path FROM media_files WHERE ' . $ids->sql,
+            $ids->bindings,
             '[fixture] in list'
         );
     }
@@ -248,6 +251,109 @@ final class BulkReadOffenders
             'SELECT /* bulk-read-allow: one int per title */ mt.id FROM media_titles mt JOIN media_items mi ON mi.media_title_id = mt.id',
             [],
             '[fixture] marked with its reason'
+        );
+    }
+
+    /**
+     * Flagged: an untyped fragment may test any column, so the join beside it is all the
+     * statement shows, and a join pins nothing.
+     */
+    public function untypedFragmentHole(SqlFragment $in): void
+    {
+        $this->runner->fetchAll(
+            'SELECT mf.id FROM media_files mf JOIN media_items mi ON mi.id = mf.media_item_id WHERE ' . $in->sql,
+            $in->bindings,
+            '[fixture] untyped fragment'
+        );
+    }
+
+    /** Flagged: a run of placeholders in a string may be a whole library's ids. */
+    public function untypedPlaceholderRun(string $placeholders): void
+    {
+        $this->runner->fetchAll(
+            'SELECT id, file_path FROM media_files WHERE id IN (' . $placeholders . ')',
+            [],
+            '[fixture] untyped run'
+        );
+    }
+
+    /** Allowed: a typed bound list interpolated into a double-quoted string. */
+    public function interpolatedBoundList(SqlBoundList $ids): void
+    {
+        $this->runner->fetchAll(
+            "SELECT mf.id FROM media_files mf JOIN media_items mi ON mi.id = mf.media_item_id WHERE {$ids->sql} AND mf.deleted_at IS NULL",
+            $ids->bindings,
+            '[fixture] interpolated bound list'
+        );
+    }
+
+    /** Allowed: an integer in a hole is one value. */
+    public function integerHole(int $id): void
+    {
+        $this->runner->fetchAll(
+            'SELECT * FROM media_files WHERE id = ' . $id,
+            [],
+            '[fixture] integer hole'
+        );
+    }
+
+    /** Flagged: a bound list on `library_id` selects a whole library. */
+    public function boundListOnAWholeLibrary(): void
+    {
+        SqlBoundList::in('mf.library_id', [1], new SqlPlaceholderAllocator());
+    }
+
+    /** Allowed: a bound list on a qualified row-identifying column. */
+    public function boundListOnFiles(): void
+    {
+        SqlBoundList::in('mf.file_path', ['/a'], new SqlPlaceholderAllocator());
+    }
+
+    /** Flagged: SQL built in a variable, step by step, with a scope and no bound. */
+    public function builtInSteps(SqlFragment $scope, bool $live): void
+    {
+        $sql = 'SELECT mf.id FROM media_files mf JOIN media_items mi ON mi.id = mf.media_item_id WHERE ' . $scope->sql;
+        if ($live) {
+            $sql .= ' AND mf.deleted_at IS NULL';
+        }
+        $this->runner->fetchAll($sql, $scope->bindings, '[fixture] built in steps');
+    }
+
+    /** Allowed: SQL built in a variable around a typed bound list. */
+    public function builtInStepsAroundABoundList(SqlBoundList $ids): void
+    {
+        $sql = 'SELECT mf.id FROM media_files mf WHERE ' . $ids->sql;
+        $sql .= ' ORDER BY mf.id';
+        $this->runner->fetchAll($sql, $ids->bindings, '[fixture] built around a bound list');
+    }
+
+    /** Flagged: a LIMIT added on only one branch does not bound the other. */
+    public function limitOnOneBranch(SqlFragment $scope, bool $page): void
+    {
+        $sql = 'SELECT mf.id FROM media_files mf WHERE ' . $scope->sql;
+        if ($page) {
+            $sql .= ' LIMIT 50';
+        }
+        $this->runner->fetchAll($sql, $scope->bindings, '[fixture] limit on one branch');
+    }
+
+    /** Allowed: a typed run of bound values in the IN list of a row-identifying column. */
+    public function boundValuesOnIds(SqlBoundValues $ids): void
+    {
+        $this->runner->fetchAll(
+            'SELECT mf.id FROM media_files mf JOIN media_items mi ON mi.id = mf.media_item_id WHERE mf.id IN (' . $ids->sql . ')',
+            $ids->bindings,
+            '[fixture] bound values on ids'
+        );
+    }
+
+    /** Flagged: a run of bound values pins nothing when the column selects a whole library. */
+    public function boundValuesOnLibraries(SqlBoundValues $libraries): void
+    {
+        $this->runner->fetchAll(
+            'SELECT mf.id FROM media_files mf WHERE mf.library_id IN (' . $libraries->sql . ')',
+            $libraries->bindings,
+            '[fixture] bound values on libraries'
         );
     }
 }

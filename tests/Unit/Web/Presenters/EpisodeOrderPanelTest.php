@@ -29,7 +29,7 @@ final class EpisodeOrderPanelTest extends TestCase
             array_map(static fn(array $group): array => [$group['group'], array_column($group['options'], 'value')], $panel->groups),
         );
         self::assertSame('auto', $panel->selected);
-        self::assertSame(["TMDB's episodes are in the Aired order, from the media manager."], $panel->status);
+        self::assertSame(["TMDB's episodes are in the Aired order (matches Sonarr)."], $panel->status, 'Sonarr named only the kind of order its files are in.');
     }
 
     /** TVDB names its order "Aired Order", so the line says the word order once. */
@@ -37,7 +37,7 @@ final class EpisodeOrderPanelTest extends TestCase
     {
         $panel = EpisodeOrderPanel::build(7, 'thetvdb', 'TVDB', $this->state('aired', 'Aired Order', 'media_manager'), new ResolvedEpisodeOrder(EpisodeOrder::Aired, EpisodeOrderSource::MediaManager), null);
 
-        self::assertSame(["TVDB's episodes are in the Aired Order, from the media manager."], $panel->status);
+        self::assertSame(["TVDB's episodes are in the Aired Order (matches Sonarr)."], $panel->status);
     }
 
     public function testAPersonsChoiceIsSelectedAndAnOrderLackingFilesSaysSo(): void
@@ -49,7 +49,7 @@ final class EpisodeOrderPanelTest extends TestCase
 
         self::assertSame('dvd:g-usa', $panel->selected);
         self::assertSame(
-            ["TMDB's episodes are in the USA Blu-ray order, chosen for this series.", "Of 120 episodes on disk, 3 have another number there."],
+            ["TMDB's episodes are in the USA Blu-ray order (your choice).", "Of 120 episodes on disk, 3 have another number there."],
             $panel->status,
         );
     }
@@ -71,7 +71,12 @@ final class EpisodeOrderPanelTest extends TestCase
 
         $panel = EpisodeOrderPanel::build(7, 'themoviedb', 'TMDB', $this->state('dvd', 'DVD Order', 'media_server', fellBack: true), $automatic, null);
 
-        self::assertSame('TMDB offers no Alternate order named Seasons, so its DVD order is used.', $panel->status[1]);
+        self::assertSame(["TMDB's episodes are in the DVD Order.", 'TMDB offers no Alternate order named Seasons, so its DVD order is used.'], $panel->status, 'The media server did not give the order in use.');
+
+        $named = EpisodeOrderPanel::build(7, 'themoviedb', 'TMDB', $this->state('alternate', 'Seasons', 'media_server', request: 'id:g-arc'), $automatic, null);
+        self::assertSame(["TMDB's episodes are in the Seasons order (from the media server)."], $named->status, 'The media server named this episode group by its id.');
+        $kind = EpisodeOrderPanel::build(7, 'themoviedb', 'TMDB', $this->state('dvd', 'DVD', 'media_server'), $rest, null);
+        self::assertSame(["TMDB's episodes are in the DVD order (matches the media server)."], $kind->status);
     }
 
     public function testEpisodesNeverFetchedSayItYet(): void
@@ -103,13 +108,13 @@ final class EpisodeOrderPanelTest extends TestCase
         return EpisodeOrderPanel::build(7, 'themoviedb', 'TMDB', $state, new ResolvedEpisodeOrder(EpisodeOrder::Aired, EpisodeOrderSource::MediaManager), $chosen);
     }
 
-    private function state(string $order, string $name, string $source, int $missing = 0, bool $fellBack = false, int $review = 0): MetadataProviderEpisodeState
+    private function state(string $order, string $name, string $source, int $missing = 0, bool $fellBack = false, int $review = 0, string $request = ''): MetadataProviderEpisodeState
     {
         return new MetadataProviderEpisodeState('/tv/Show', $order, $name, $source, $fellBack, [
             new MetadataProviderEpisodeOrder(EpisodeOrder::Aired, 'Aired'),
             new MetadataProviderEpisodeOrder(EpisodeOrder::Absolute, 'Absolute'),
             new MetadataProviderEpisodeOrder(EpisodeOrder::Alternate, 'Story Arcs', 'g-arc'),
             new MetadataProviderEpisodeOrder(EpisodeOrder::Dvd, 'USA Blu-ray', 'g-usa'),
-        ], $order === '' ? '' : '2026-11-13 12:00:00', '', 120 - $missing - $review, $missing, 0, $review);
+        ], $order === '' ? '' : '2026-11-13 12:00:00', '', 120 - $missing - $review, $missing, 0, $review, $request);
     }
 }

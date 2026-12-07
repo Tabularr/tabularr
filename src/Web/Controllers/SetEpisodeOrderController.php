@@ -169,7 +169,7 @@ final class SetEpisodeOrderController
                     'preview'       => $one->isSuccess() ? $one->getValue() : new OrderPreview($titleId, '', [], null, ReaderMessage::of($one), null),
                     'mode'          => $mode,
                     'connection'    => $connection->id,
-                    'allowed'       => $connection?->allows(ConnectionChange::EpisodeOrders) ?? false,
+                    'allowed'       => $connection->allows(ConnectionChange::EpisodeOrders),
                     'dateFormatter' => $dates,
                     'now'           => time(),
                 ])

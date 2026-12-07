@@ -42,6 +42,7 @@ class SonarrEpisodeClient extends AbstractServarrClient
      * empty array on error or when no episodes are found.
      *
      * @return array<int, array<string, mixed>>
+     * @phpstan-impure
      */
     public function getEpisodes(ServarrContext $context, int $seriesId): array
     {

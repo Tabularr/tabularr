@@ -97,7 +97,7 @@ final class NfoFiller
                     $block = substr_replace($block, $new, $at, strlen($old));
                     $changes[$text === '' ? 'removed' : 'changed'][] = (string) $tag;
                 }
-                $standing[(string) $tag] = $text === '' ? ['source' => $record['source'], 'text' => ''] : ['source' => $field->source ?? '', 'text' => $text];
+                $standing[(string) $tag] = $text === '' ? ['source' => $record['source'], 'text' => ''] : ['source' => $field->source, 'text' => $text];
             }
             $present = self::present($block, $encoding['encoding']);
             $insert = '';

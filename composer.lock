@@ -4,7 +4,7 @@
     "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
     "This file is @generated automatically"
   ],
-  "content-hash": "c8c76310485990b1956db08b27332010",
+  "content-hash": "36eef1aeed775e59fc2f603234aee144",
   "packages": [
     {
       "name": "laravel/serializable-closure",
@@ -2213,16 +2213,16 @@
     },
     {
       "name": "nikic/php-parser",
-      "version": "v5.8.0",
+      "version": "v5.9.0",
       "source": {
         "type": "git",
         "url": "https://github.com/nikic/PHP-Parser.git",
-        "reference": "044a6a392ff8ad0d61f14370a5fbbd0a0107152f"
+        "reference": "9e33da9553fe7786f0962b35f4e4ecf01be89def"
       },
       "dist": {
         "type": "zip",
-        "url": "https://api.github.com/repos/nikic/PHP-Parser/zipball/044a6a392ff8ad0d61f14370a5fbbd0a0107152f",
-        "reference": "044a6a392ff8ad0d61f14370a5fbbd0a0107152f",
+        "url": "https://api.github.com/repos/nikic/PHP-Parser/zipball/9e33da9553fe7786f0962b35f4e4ecf01be89def",
+        "reference": "9e33da9553fe7786f0962b35f4e4ecf01be89def",
         "shasum": ""
       },
       "require": {
@@ -2264,9 +2264,9 @@
       ],
       "support": {
         "issues": "https://github.com/nikic/PHP-Parser/issues",
-        "source": "https://github.com/nikic/PHP-Parser/tree/v5.8.0"
+        "source": "https://github.com/nikic/PHP-Parser/tree/v5.9.0"
       },
-      "time": "2026-07-04T14:30:18+00:00"
+      "time": "2026-09-13T18:51:52+00:00"
     },
     {
       "name": "ondram/ci-detector",
@@ -2656,11 +2656,11 @@
     },
     {
       "name": "phpstan/phpstan",
-      "version": "2.2.12",
+      "version": "2.3.7",
       "dist": {
         "type": "zip",
-        "url": "https://api.github.com/repos/phpstan/phpstan/zipball/174b0d88710f00a42598886504dd7a146f91ace5",
-        "reference": "174b0d88710f00a42598886504dd7a146f91ace5",
+        "url": "https://api.github.com/repos/phpstan/phpstan/zipball/90c91c2498849ab8cc4e873864bbf1cb2bf6ea12",
+        "reference": "90c91c2498849ab8cc4e873864bbf1cb2bf6ea12",
         "shasum": ""
       },
       "require": {
@@ -2716,7 +2716,7 @@
           "type": "github"
         }
       ],
-      "time": "2026-08-31T19:09:43+00:00"
+      "time": "2026-11-19T10:31:11+00:00"
     },
     {
       "name": "phpunit/php-code-coverage",

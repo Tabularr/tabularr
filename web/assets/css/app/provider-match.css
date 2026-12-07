@@ -274,7 +274,10 @@
     color: var(--text-muted);
 }
 
-.pm-seasons tbody tr:first-child .pm-seasons__name {
+/* On Disk is the row every order is compared to, so it alone is bold in the table's body, its
+   name and every count. A count of an order with every file at its own number stays plain, because
+   bold teal counts read as chosen orders, and the wash and the Used By icons say which is which. */
+.pm-seasons tr.pm-seasons__disk > :is(th, td) {
     color: var(--text-emphasis);
     font-weight: 600;
 }
@@ -296,29 +299,29 @@
     color: var(--info-text);
 }
 
-/* Every cell of the row of the TMDB order Tabularr numbers the series by is in bold, its name and
-   its values alike, so a person sees at once which order is in use, while its tags keep the normal
-   weight of a tag. The values keep the colors that mark them, such as the accent of an order that
-   holds every file. Its Used in Tabularr tag reads as a fact of the row in the text's strongest
-   color, not as a mark of the comparison picker. */
-.pm-seasons tr.is-used > .pm-seasons__name {
-    color: var(--text-emphasis);
+/* The row of the order an Episode Matching card is open on is washed in the accent highlight
+   across every cell, its name, its counts, and its Used By icons alike, so a person sees at once
+   which order the panels under the table are about. The wash is --accent-highlight-bg, the lighter
+   step of --accent-highlight-bg-emphasis, which on the dark theme left the In Plex words and the
+   counts under 4.5 to 1, and the muted parts of the row, its Closest tag and its None cells, take the
+   text color on it, because muted text falls to 2.8 to 1 on any wash. The sticky name cell lays
+   the wash over the card's own background, which it keeps so the seasons that pass under it stay
+   hidden. */
+.pm-seasons tr.is-card-order > :is(th, td) {
+    background: var(--accent-highlight-bg);
 }
 
-.pm-seasons tr.is-used > :is(th, td) {
-    font-weight: 600;
+.pm-seasons tr.is-card-order > .pm-seasons__name {
+    background: linear-gradient(var(--accent-highlight-bg), var(--accent-highlight-bg)), var(--bg-elevated);
 }
 
-.pm-seasons tr.is-used > .pm-seasons__name small {
-    font-weight: 400;
+.pm-seasons tr.is-card-order > td.is-none,
+.is-card-order > .pm-seasons__name small:not(.pm-seasons__tag) {
+    color: var(--text);
 }
 
-.pm-seasons .pm-seasons__used {
-    color: var(--text-emphasis);
-}
-
-/* The name of an order Plex can set, which opens Set Episode Order in Plex with it chosen. It reads
-   as the plain name until a pointer or the keyboard reaches it, which turns it the accent color. */
+/* The name of an order, which opens the card on that order or closes it again. It reads as the
+   plain name until a pointer or the keyboard reaches it, which turns it the accent color. */
 .pm-seasons__pick {
     max-width: 100%;
     padding: 0;
@@ -339,24 +342,25 @@
     color: var(--accent-text);
 }
 
-/* In an Episode Matching card each order's name opens a menu of what can be done with the order.
-   It is the accent color with a chevron after it, as a button that opens a menu is, and lights
-   like a quiet button under the pointer and while its menu is open. The name ends in an ellipsis
-   before the chevron, so the chevron always shows. */
-.pm-seasons__pick--menu {
+/* In an Episode Matching card each order's name opens the card on that order. It is the accent
+   color, as a link is, and lights like a quiet button under the pointer. On the washed row it
+   takes the emphasis color, which keeps its contrast on the wash. */
+.pm-seasons__pick--card {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-2);
     margin-inline-start: calc(var(--space-2) * -1);
     padding: 0 var(--space-2);
     border-radius: var(--radius-sm);
     color: var(--accent-text);
 }
 
-.pm-seasons__pick--menu:hover,
-.pm-seasons__pick--menu:focus-visible,
-.pm-seasons__pick--menu.is-open {
+.pm-seasons__pick--card:hover,
+.pm-seasons__pick--card:focus-visible {
     background: var(--bg-hover);
+}
+
+.pm-seasons tr.is-card-order .pm-seasons__pick--card {
+    color: var(--text-emphasis);
 }
 
 /* The provider's name and the order's own name stand apart, a space's width between them, and only
@@ -375,19 +379,10 @@
     text-overflow: ellipsis;
 }
 
-.pm-seasons__caret {
-    flex: none;
-    font-size: var(--text-micro);
-}
-
-.pm-order-menu {
-    width: 300px;
-}
-
-/* A card's table names orders with a chevron and their tags, so its name column is wider than the
-   comparison's. The name stays on its line, and tags that do not fit beside it, such as Fits Best,
-   Used in Tabularr with its source, and the picker's tag together, wrap under it rather than end
-   in an ellipsis that hides the picker's tag. */
+/* A card's table names orders as buttons with their tags, so its name column is wider than the
+   comparison's. The name stays on its line, and tags that do not fit beside it, such as Closest
+   and the picker's tag together, wrap under it rather than end in an ellipsis that hides the
+   picker's tag. */
 .pm-seasons--orders .pm-seasons__name {
     width: 22rem;
     min-width: 22rem;
@@ -415,26 +410,109 @@
     white-space: normal;
 }
 
-/* In Plex wraps to a second line, because "Offered (Library Default)" and "Current until
-   December 3" are longer than the column, and the order Plex shows the series in now reads in
-   the text's strongest color. */
+/* In Plex says only whether Plex offers the order, so it is narrow, and "No longer offered" wraps
+   to a second line rather than widen it. Which order Plex shows the series in is the Plex icon's
+   in Used By. */
 .pm-seasons .pm-seasons__plex {
-    width: 9.5rem;
-    min-width: 9.5rem;
-    max-width: 9.5rem;
+    width: 5.5rem;
+    min-width: 5.5rem;
+    max-width: 5.5rem;
     line-height: 1.25;
     white-space: normal;
 }
 
-.pm-seasons td.pm-seasons__plex.is-now {
-    color: var(--text-emphasis);
-    font-weight: 600;
+/* Used By: the icons of the apps that use a row's order, side by side in one order, Tabularr, the
+   media manager, then the media servers, with no gap kept for an app that uses another order. The
+   heading and the icons are centered, and the column is as wide as the icons of its widest row,
+   which the table's --pm-users-icons counts, with padding on both sides, so even a row with every
+   app at once stays clear of the next column's text. Each icon is the app's logo at the size of
+   the caption text's line. */
+.pm-seasons .pm-seasons__users {
+    --pm-users-width: max(4.5rem, calc(var(--pm-users-icons, 1) * 16px + (var(--pm-users-icons, 1) - 1) * var(--space-3) + 2 * var(--space-4)));
+
+    width: var(--pm-users-width);
+    min-width: var(--pm-users-width);
+    max-width: var(--pm-users-width);
+    padding-inline: var(--space-4);
+    text-align: center;
 }
 
-.pm-seasons td.pm-seasons__fit.is-all {
-    color: var(--accent-text);
-    font-weight: 600;
+.pm-users {
+    display: inline-flex;
+    gap: var(--space-3);
+    align-items: center;
+    vertical-align: middle;
 }
+
+.pm-users__app {
+    display: inline-flex;
+    width: 16px;
+    height: 16px;
+    align-items: center;
+    justify-content: center;
+}
+
+/*
+ * An app's icon: the square that holds the app's logo, named for a screen reader by its tooltip,
+ * with the logo filling it. The logo is the logo component inside the square, so its look stays
+ * the component's.
+ */
+.pm-users__logo {
+    display: inline-flex;
+    flex: none;
+    width: 16px;
+    height: 16px;
+    align-items: center;
+    justify-content: center;
+}
+
+.pm-users__logo > .logo {
+    width: 100%;
+    min-height: 100%;
+    max-height: 100%;
+}
+
+/*
+ * Tabularr is no connection type, so its icon is the brand's mark rather than a file of the logos:
+ * the light mark on the Light theme and the dark mark on the Dark theme, each on no ground of its
+ * own, as the other apps' logos stand. The logo inside the square takes them from it.
+ */
+.pm-users__logo--tabularr {
+    --logo-on-light: url("../../img/brand/tabularr-mark-light.svg");
+    --logo-on-dark: url("../../img/brand/tabularr-mark-dark.svg");
+}
+
+/*
+ * The spinner that stands in an app's icon while the app is being moved to the order, and the
+ * failure's mark when the move failed.
+ */
+.pm-users__logo--waiting,
+.pm-users__logo--failed {
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+.pm-users__logo--failed {
+    color: var(--danger-icon);
+}
+
+/* The apps whose order the table has no row for, one line each under the table with its icon. */
+.pm-users-elsewhere {
+    display: grid;
+    gap: var(--space-2);
+    margin: var(--space-4) 0 0;
+    padding: 0;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    list-style: none;
+}
+
+.pm-users-elsewhere__item {
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
+}
+
 
 /* What Use or its Undo did, over the card it drew again, with the Undo beside it. */
 .pm-done {
@@ -455,7 +533,7 @@
     display: inline-block;
 }
 
-.pm-row.htmx-request :is(.pm-row-actions, .pm-done, .pm-way__act, .pm-seasons__pick--menu) {
+.pm-row.htmx-request :is(.pm-row-actions, .pm-done, .pm-reach__state, .pm-seasons__pick--card) {
     opacity: var(--ctl-disabled-opacity);
     pointer-events: none;
 }
@@ -521,10 +599,9 @@
     color: var(--info-text);
 }
 
-/* The ways out of a series, in the order to try them, each led by its own icon in a ring. The best
-   is tinted in teal, and a way that is not needed or not offered has a dashed ring and a mark
-   beside its name that says so, in text as readable as the rest, because it explains why. A
-   heading sits closer to the part it introduces than to the part above it. */
+/* The files of a series whose names hold no episode number, each led by the rename icon in a ring
+   and tinted in teal, because each asks a person to rename it. A heading of the card sits closer
+   to the part it introduces than to the part above it. */
 .pm-row--episodes {
     gap: var(--space-8);
 }
@@ -581,10 +658,6 @@
     color: var(--accent-text);
 }
 
-.pm-way.is-out .pm-way__mark {
-    border-style: dashed;
-}
-
 /* The way's name and its chip, which stand inside it as a line of parts. Each part is a flex item,
    which never shrinks below its longest word unless that word may break, so an order name with no
    spaces breaks where it meets the card's edge instead of running under the way's buttons. */
@@ -595,7 +668,7 @@
     overflow-wrap: anywhere;
 }
 
-/* The order a way sets, or Set in Tabularr names, in the accent's text color after what it does. */
+/* The order a person set, on a row of Set by You, in the accent's text color. */
 .pm-way__order {
     color: var(--accent-text);
 }
@@ -605,58 +678,132 @@
     font-size: var(--text-sm);
 }
 
-.pm-way__act {
+/* A closed card's finding, where the panels of an order would stand: one sentence that names the
+   closest order and its count, and under it the line that says to click an order's name. */
+.pm-finding {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--space-3);
+    flex-direction: column;
+    gap: var(--space-2);
 }
 
-.pm-way__status:empty {
-    display: none;
-}
-
-/* What each media server shows of a series. Orange marks the one thing to worry about, a server
-   that shows files as the wrong episode. */
-.pm-shows {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3) var(--space-8);
+.pm-finding__line {
     margin: 0;
-    padding: 0;
-    list-style: none;
+    color: var(--text-emphasis);
+}
+
+.pm-finding__hint {
+    margin: 0;
+    color: var(--text-muted);
     font-size: var(--text-sm);
 }
 
-.pm-shows li {
+/* The panels of the order a card is open on, one for each place the order has to reach, side by
+   side and wrapping to the card's width. Every panel has one layout: its first line names the
+   place with its icon on the left and holds its state or its button on the right, and its
+   sentences stand under that line. A state is a badge, Done in the success tone, Not needed in the
+   neutral one, and Not possible in the info tone, so a state never looks like something to click.
+   The first line is as tall as a small button whatever it holds, so a row of panels lines up, and a
+   panel too narrow for both parts puts the state or the button under the name rather than cut a
+   word. */
+.pm-reach {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.pm-reach__panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-5);
+    border: 1px solid var(--border-muted);
+    border-radius: var(--radius-lg);
+}
+
+.pm-reach__panel.is-action {
+    border-color: var(--accent-border);
+    background: var(--accent-bg-muted);
+}
+
+.pm-reach__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+    min-height: var(--ctl-height-sm);
+}
+
+.pm-reach__place {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin: 0;
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+.pm-reach__icon {
     display: inline-flex;
-    align-items: baseline;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    color: var(--text-muted);
+}
+
+.pm-reach__icon :is(img, svg) {
+    max-width: 20px;
+    max-height: 20px;
+}
+
+.pm-reach__state {
+    display: flex;
+    align-items: center;
     gap: var(--space-3);
 }
 
-.pm-shows__wrong {
+.pm-reach__status:empty {
+    display: none;
+}
+
+/* A panel's sentence is its message, what the place needs and why, so it takes the text's color,
+   as a description does, and reads at 4.5 to 1 in both themes. */
+.pm-reach__why {
+    margin: 0;
+    color: var(--text);
+    font-size: var(--text-sm);
+}
+
+/* What a media server shows of the series now, under its panel's state, and the warning that
+   stands before a button that would show fewer files right. Orange marks the one thing to worry
+   about, a server that shows files as the wrong episode, whose fact lists them. */
+.pm-reach__fact {
+    margin: 0;
+    color: var(--text);
+    font-size: var(--text-sm);
+}
+
+.pm-reach__wrong {
     color: var(--warning-text);
     font-weight: 600;
     text-decoration: none;
 }
 
-.pm-shows__wrong:hover {
+.pm-reach__wrong:hover {
     text-decoration: underline;
 }
 
-.pm-shows__right {
-    color: var(--text-muted);
-}
-
-/* The check of a server that shows every file right is the color of a good result. */
-.pm-shows__check {
-    color: var(--success-icon);
-}
-
-.pm-server-note {
+.pm-reach__warn {
+    display: flex;
+    gap: var(--space-2);
+    align-items: baseline;
     margin: 0;
-    color: var(--text-muted);
+    color: var(--warning-text);
     font-size: var(--text-sm);
 }
 

@@ -1771,7 +1771,11 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
         ])]);
     }
 
-    /** @return list<array<string, mixed>> the titles' values in path order, with the root cut from the path */
+    /**
+     * @return list<array<string, mixed>> the titles' values in path order, with the root cut from the path
+     *
+     * @phpstan-impure
+     */
     private function titles(): array
     {
         $rows = $this->rows('SELECT n.title, n.is_winner, t.title_path FROM nfo_titles n JOIN nfo_files f ON f.id = n.nfo_file_id

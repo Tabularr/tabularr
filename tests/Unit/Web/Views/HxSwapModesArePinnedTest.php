@@ -239,6 +239,10 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=#logs-file-inventory', 'innerHTML'],
             ['hx-target=#logs-file-inventory', 'innerHTML'],
         ],
+        'partials/media-detail/episode-orders.php' => [
+            // While an app is being moved to an order, the Order tab draws itself again when a task ends.
+            ['id=(php)', 'outerHTML'],
+        ],
         'partials/media-detail/metadata-locks.php' => [
             // Unlock draws the lines again.
             ['hx-target=closest .media-detail__locks', 'outerHTML'],
@@ -321,17 +325,16 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/review-matches-order-card.php' => [
             ['hx-target=#task-log-modal-anchor', 'innerHTML'],
-            // Fetch Other TMDB Orders and the next episode's Hide for This Series draw the card again.
+            // Fetch Other TMDB Orders, Hide, the Undo, Set in Tabularr, and the next episode's Hide for This Series draw the card again.
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
-            ['hx-target=next .pm-way__status', 'innerHTML'],
-            ['hx-target=next .pm-way__status', 'innerHTML'],
-            // The Undo of the way out that says Set in Tabularr is done draws the card again.
-            ['hx-target=closest [data-match-target]', 'outerHTML'],
+            // Write .plexmatch Files and Rename Files say beside their buttons that the task is queued.
+            ['hx-target=next .pm-reach__status', 'innerHTML'],
+            ['hx-target=next .pm-reach__status', 'innerHTML'],
         ],
         'partials/review-matches-order-chosen.php' => [
             ['hx-target=closest [data-match-target]', 'outerHTML'],
@@ -340,9 +343,8 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=#review-matches-search', 'outerHTML'],
         ],
         'partials/review-matches-seasons.php' => [
+            // A click on an order's name draws its card again, open on that order or closed.
             ['hx-target=closest [data-match-target]', 'outerHTML'],
-            ['hx-target=closest [data-match-target]', 'outerHTML'],
-            ['hx-target=#task-log-modal-anchor', 'innerHTML'],
         ],
         'partials/review-matches-wrong.php' => [
             ['hx-target=#review-matches', 'innerHTML'],

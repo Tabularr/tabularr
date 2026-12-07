@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Library\TitleTags;
 
 use App\Core\Database\MainDatabase;
-use App\Core\Database\SqlFragment;
+use App\Core\Database\SqlBoundValues;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
@@ -79,7 +79,7 @@ final class TitleTagTaskScope
         $tagPredicates = [];
         $names = new SqlPlaceholderAllocator();
         if ($requiredKeys !== []) {
-            $requiredRun = SqlFragment::placeholders($requiredKeys, $names, SQLITE3_TEXT);
+            $requiredRun = SqlBoundValues::of($requiredKeys, $names, SQLITE3_TEXT);
             $bindings += $requiredRun->bindings;
             $operator = $requiredMode === 'all' ? '=' : '>=';
             $threshold = $requiredMode === 'all' ? count($requiredKeys) : 1;
@@ -90,7 +90,7 @@ final class TitleTagTaskScope
                  AND required_tag.tag_key IN ({$requiredRun->sql})) {$operator} {$threshold}";
         }
         if ($excludedKeys !== []) {
-            $excludedRun = SqlFragment::placeholders($excludedKeys, $names, SQLITE3_TEXT);
+            $excludedRun = SqlBoundValues::of($excludedKeys, $names, SQLITE3_TEXT);
             $bindings += $excludedRun->bindings;
             $tagPredicates[] = "NOT EXISTS (
                 SELECT 1 FROM media_title_tags excluded_assignment
@@ -102,7 +102,7 @@ final class TitleTagTaskScope
 
         /* sql-identifier: two runs of named placeholders, one per bound tag key */
         $rows = $this->runner->fetchAll(
-            'SELECT DISTINCT mf.file_path
+            'SELECT /* bulk-read-allow: the file paths of one task scope, read by the task worker */ DISTINCT mf.file_path
                FROM media_files mf
                JOIN media_items mi ON mi.id = mf.media_item_id
               WHERE mf.deleted_at IS NULL

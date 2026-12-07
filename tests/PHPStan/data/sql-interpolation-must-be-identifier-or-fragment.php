@@ -145,4 +145,16 @@ final class SqlInterpolationSites
             "SELECT id FROM media_files WHERE filename = '" . SQLite3::escapeString($name) . "'"
         );
     }
+
+    /** Allowed: the sql of a typed bound list is bound values, like a fragment's. */
+    public function boundList(\App\Core\Database\SqlBoundList $ids): void
+    {
+        $this->runner->fetchAll('SELECT id FROM media_files WHERE ' . $ids->sql, $ids->bindings, 'bound list');
+    }
+
+    /** Allowed: the sql of a typed run of bound values is a placeholder run. */
+    public function boundValues(\App\Core\Database\SqlBoundValues $ids): void
+    {
+        $this->runner->fetchAll('SELECT id FROM media_files WHERE id IN (' . $ids->sql . ')', $ids->bindings, 'bound values');
+    }
 }

@@ -21,8 +21,54 @@ final class PathNormalizerTest extends TestCase
 
     public function testToUnixConvertsBackslashes(): void
     {
-        $this->assertSame('a/b/c', PathNormalizer::toUnix('a\\b\\c'));
-        $this->assertSame('a/b/c', PathNormalizer::toUnix('a/b/c'));
+        $this->assertSame('a/b/c', PathNormalizer::toUnix('a\\b\\c', HostPlatform::Windows));
+        $this->assertSame('a/b/c', PathNormalizer::toUnix('a/b/c', HostPlatform::Windows));
+    }
+
+    /**
+     * On Linux and macOS a backslash is a character a name may hold, so a folder named
+     * `Back\Slash Show` stays one folder, while a path in the Windows form, as a Windows service
+     * reports it, still turns its backslashes into slashes on every host.
+     */
+    #[DataProvider('posixHosts')]
+    public function testABackslashStaysInAPosixName(HostPlatform $host): void
+    {
+        $path = '/srv/media/tv/Back\\Slash Show (2021)/Season 01/Part\\One.mkv';
+
+        self::assertSame($path, PathNormalizer::toUnix($path, $host));
+        self::assertSame(['srv', 'media', 'tv', 'Back\\Slash Show (2021)', 'Season 01', 'Part\\One.mkv'], PathNormalizer::segments($path, $host));
+        self::assertSame('Part\\One.mkv', PathNormalizer::baseName($path, $host));
+        self::assertSame('D:/TV/Show/Season 01', PathNormalizer::toUnix('D:\\TV\\Show\\Season 01', $host));
+        self::assertSame('//nas/media/TV', PathNormalizer::toUnix('\\\\nas\\media\\TV', $host));
+    }
+
+    /** @return iterable<string, array{HostPlatform}> */
+    public static function posixHosts(): iterable
+    {
+        yield 'Linux' => [HostPlatform::Linux];
+        yield 'macOS' => [HostPlatform::MacOs];
+    }
+
+    /** On Windows every backslash is a separator, as it was before. */
+    public function testEveryBackslashIsASeparatorOnWindows(): void
+    {
+        self::assertSame(['Media', 'Back', 'Slash Show'], PathNormalizer::segments('\\Media\\Back\\Slash Show\\', HostPlatform::Windows));
+        self::assertSame('Slash Show', PathNormalizer::baseName('C:\\Media\\Back\\Slash Show', HostPlatform::Windows));
+        self::assertSame('', PathNormalizer::baseName('/', HostPlatform::Windows));
+    }
+
+    /**
+     * A name a person types holds a separator when it holds a slash, or a backslash on Windows,
+     * because a Linux or macOS name may hold a backslash and a rename may keep it.
+     */
+    public function testANameHoldsABackslashAsASeparatorOnlyOnWindows(): void
+    {
+        self::assertFalse(PathNormalizer::holdsASeparator('Back\\Slash Show - S01E01.mkv', HostPlatform::Linux));
+        self::assertFalse(PathNormalizer::holdsASeparator('Back\\Slash Show - S01E01.mkv', HostPlatform::MacOs));
+        self::assertTrue(PathNormalizer::holdsASeparator('Back\\Slash Show - S01E01.mkv', HostPlatform::Windows));
+        self::assertTrue(PathNormalizer::holdsASeparator('Season 01/S01E01.mkv', HostPlatform::Linux));
+        self::assertTrue(PathNormalizer::holdsASeparator('Season 01/S01E01.mkv', HostPlatform::Windows));
+        self::assertFalse(PathNormalizer::holdsASeparator('S01E01.mkv', HostPlatform::Windows));
     }
 
     /** A new name in the same folder is a rename, and any other folder is a move. */

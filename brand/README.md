@@ -46,11 +46,11 @@ commits everything it writes. No file the build writes is edited by hand.
 
 - The build rewrites the kit, the guide, and `logo/tabularr-logo-kit.zip`, the download bundle,
   which is not tracked.
-- `logo/icons.py` writes the app's icons in the same run: the favicon and lockups in
-  `web/assets/img/brand/`, the desktop window's `desktop/icons/icon.ico` and `icon.png`, the
-  Linux icon theme sizes in `desktop/icons/hicolor/`, the macOS icon `desktop/icons/icon.icns`
-  that the Mac app and its server bundle carry, the splash's wordmark in
-  `desktop/assets/`, and the Windows tray's states in `deploy/windows/tray-icons/`. It writes
+- `logo/icons.py` writes the app's icons in the same run: the favicon, the lockups, and the
+  marks in `web/assets/img/brand/`, the desktop window's `desktop/icons/icon.ico` and
+  `icon.png`, the Linux icon theme sizes in `desktop/icons/hicolor/`, the macOS icon
+  `desktop/icons/icon.icns` that the Mac app and its server bundle carry, the splash's wordmark
+  in `desktop/assets/`, and the Windows tray's states in `deploy/windows/tray-icons/`. It writes
   the icon files of the kit from the same bytes.
 - The guide is printed from `logo/guide.py`, which draws every diagram and icon from the build's
   own geometry. A change that alters what a page shows or says, such as a new size, color,

@@ -219,6 +219,7 @@ final class IdleMemoryReleaserTest extends TestCase
         }
     }
 
+    /** @phpstan-impure */
     private function outcomeOf(IdleMemoryReleaser $releaser): IdleReleaseOutcome
     {
         $result = $releaser->releaseIfIdle();

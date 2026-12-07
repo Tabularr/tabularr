@@ -6,6 +6,7 @@ namespace App\Library\Exclusions;
 
 use App\Core\Files\TempDirectoryNames;
 use App\Core\Files\TrashDirectoryNames;
+use App\Core\Utils\PathNormalizer;
 
 /**
  * The compiled, immutable answer to what this install refuses to index and what it indexes
@@ -364,7 +365,7 @@ class ScanExclusionPolicy
             return false;
         }
 
-        $subject = strtolower(str_replace('\\', '/', $path));
+        $subject = strtolower(PathNormalizer::toUnix($path));
         foreach ($regexes as $regex) {
             if (preg_match($regex, $subject) === 1) {
                 return true;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Config\Model\MediaKind;
+use App\Config\Model\MetadataSource;
 use App\Config\Registry\ProviderAvailability;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypes;
@@ -13,8 +15,10 @@ use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\MediaTable\Fields\PageResolvedFields;
 use App\MetadataProvider\EpisodeOrderChain;
 use App\MetadataProvider\MetadataProviderEpisodesRegistry;
+use App\MetadataProvider\Models\EpisodeOrderSource;
 use App\MetadataProvider\Models\ResolvedEpisodeOrder;
 use App\Web\Models\MediaTableRow;
+use App\Web\Presenters\MetadataSourceName;
 
 /**
  * Fills the Title group's Episode Order column on a page of the Media page with the order Tabularr
@@ -95,8 +99,9 @@ class TitleEpisodeOrderColumnResolver
     }
 
     /**
-     * One sentence for each provider, such as "TheTVDB fetches this series in DVD order, from the
-     * media manager.", or one sentence with no provider when none serves episodes.
+     * One sentence for each provider, such as "TheTVDB fetches this series in the DVD order
+     * (matches Sonarr).", or one sentence with no provider when none serves episodes. The words in
+     * parentheses are the ones the tooltip of Tabularr's icon on Episode Matching uses.
      *
      * @param array<string, ResolvedEpisodeOrder> $orders
      */
@@ -105,11 +110,20 @@ class TitleEpisodeOrderColumnResolver
         $lines = [];
         foreach ($orders as $service => $order) {
             $lines[] = $service === ''
-                ? sprintf('Tabularr uses the %s order for this series, %s.', self::nameOf($order), $order->source->label())
-                : sprintf('%s fetches this series in the %s order, %s.', self::providerLabel($service), self::nameOf($order), $order->source->label());
+                ? sprintf('Tabularr uses the %s order for this series (%s).', self::nameOf($order), self::sourceOf($order))
+                : sprintf('%s fetches this series in the %s order (%s).', self::providerLabel($service), self::nameOf($order), self::sourceOf($order));
         }
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * Where the order comes from, in the words {@see EpisodeOrderSource::tag()} gives. Only a media
+     * server names a provider's order by its id, and the media manager of a series is Sonarr's kind.
+     */
+    private static function sourceOf(ResolvedEpisodeOrder $order): string
+    {
+        return $order->source->tag($order->providerOrderId !== '', MetadataSourceName::of(MetadataSource::SERVARR, MediaKind::Series));
     }
 
     /** The order's own name, which an alternate order such as a TMDB episode group has, or else the kind of order. */

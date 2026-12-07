@@ -128,7 +128,7 @@ class LibraryDataPurger
      *     people_deleted: int
      * }>
      */
-    public function purgeByPath(string $path, ?\Closure $progress = null): Result
+    public function purgeByPath(string $path, ?\Closure $progress = null, ?\Closure $committing = null): Result
     {
         // A configured path inside this one is another library path's scope, and the person
         // confirmed this path alone. A failed read purges nothing, because without the list
@@ -161,6 +161,7 @@ class LibraryDataPurger
             },
             fn(): Result => $this->libraryFirstScans->forgetPath($path, $keptPaths),
             $progress,
+            $committing,
         );
     }
 
@@ -182,7 +183,7 @@ class LibraryDataPurger
      *     people_deleted: int
      * }>
      */
-    public function purgeByLibrary(int $libraryId, ?\Closure $progress = null): Result
+    public function purgeByLibrary(int $libraryId, ?\Closure $progress = null, ?\Closure $committing = null): Result
     {
         return $this->purgeStaged(
             'library_id=' . $libraryId,
@@ -197,6 +198,7 @@ class LibraryDataPurger
             },
             fn(): Result => $this->libraryFirstScans->forgetLibrary($libraryId),
             $progress,
+            $committing,
         );
     }
 
@@ -511,7 +513,7 @@ class LibraryDataPurger
      *     people_deleted: int
      * }>
      */
-    public function purgeOrphanedFiles(?\Closure $progress = null): Result
+    public function purgeOrphanedFiles(?\Closure $progress = null, ?\Closure $committing = null): Result
     {
         $refusal = '';
 
@@ -535,6 +537,7 @@ class LibraryDataPurger
             },
             null,
             $progress,
+            $committing,
             static function () use (&$refusal): string {
                 return $refusal;
             },
@@ -680,17 +683,21 @@ class LibraryDataPurger
      * file of the scope anew.
      *
      * `$progress` hears the files and the titles done after each batch, and the purge stops
-     * after the batch when it answers false.
+     * after the batch when it answers false. `$committing` hears the same counts inside the batch's
+     * transaction, before it commits, so a line it writes to the run's row commits with the batch:
+     * Cancel Task stops the worker without letting it write again, and the line the run keeps then
+     * counts every batch that committed and none that rolled back.
      *
      * @param \Closure(): Result<mixed> $stage
      * @param (\Closure(): Result<int>)|null $forgetFirstScans
      * @param (\Closure(string, int, int): bool)|null $progress The step, `files` or `titles`, how many of
      *        it are done, and how many there are.
+     * @param (\Closure(string, int, int): void)|null $committing The same, inside the batch's transaction.
      * @param (\Closure(): string)|null $nothingToPurge Why there was nothing to purge, when the stage knows a
      *        reason worth telling the person.
      * @return Result<array{files_deleted: int, mediainfo: int, mediamanager: int, mediaserver: int, events: int, last_run: int, job_files: int, items_deleted: int, entries_deleted: int, volumes_deleted: int, titles_deleted: int, people_deleted: int}>
      */
-    private function purgeStaged(string $scopeLabel, \Closure $stage, ?\Closure $forgetFirstScans, ?\Closure $progress, ?\Closure $nothingToPurge = null): Result
+    private function purgeStaged(string $scopeLabel, \Closure $stage, ?\Closure $forgetFirstScans, ?\Closure $progress, ?\Closure $committing = null, ?\Closure $nothingToPurge = null): Result
     {
         $reset = $this->workTables->reset();
         $this->resultHandler->log($reset, __METHOD__);
@@ -727,9 +734,9 @@ class LibraryDataPurger
 
         $searchRowsBefore = $this->searchIndexRowCounts();
         $counts = self::noCounts();
-        $batches = $this->purgeStagedFiles($scopeLabel, $fileTotal, $counts, $progress);
+        $batches = $this->purgeStagedFiles($scopeLabel, $fileTotal, $counts, $progress, $committing);
         if ($batches->isSuccess()) {
-            $batches = $this->purgeStagedTitles($scopeLabel, $titleTotal, $counts, $progress);
+            $batches = $this->purgeStagedTitles($scopeLabel, $titleTotal, $counts, $progress, $committing);
         }
         if ($batches->isSuccess() && $counts['titles_deleted'] + $counts['entries_deleted'] + $counts['volumes_deleted'] > 0) {
             // The credits died with their titles and entries, so the people they named are
@@ -767,9 +774,10 @@ class LibraryDataPurger
      *
      * @param array{files_deleted: int, mediainfo: int, mediamanager: int, mediaserver: int, events: int, last_run: int, job_files: int, items_deleted: int, entries_deleted: int, volumes_deleted: int, titles_deleted: int, people_deleted: int} $counts
      * @param (\Closure(string, int, int): bool)|null $progress
+     * @param (\Closure(string, int, int): void)|null $committing
      * @return Result<null> a success when every batch went or the purge was stopped
      */
-    private function purgeStagedFiles(string $scopeLabel, int $total, array &$counts, ?\Closure $progress): Result
+    private function purgeStagedFiles(string $scopeLabel, int $total, array &$counts, ?\Closure $progress, ?\Closure $committing): Result
     {
         $done = 0;
         while (true) {
@@ -782,12 +790,15 @@ class LibraryDataPurger
             if ($fileIds === []) {
                 return Result::success('Every staged file was purged.', LogLevel::Debug);
             }
-            $batch = $this->mediaWriteTransaction->run(function () use ($fileIds): Result {
+            $batch = $this->mediaWriteTransaction->run(function () use ($fileIds, $committing, $done, $total): Result {
                 $deleted = $this->deleteFileRows($fileIds);
                 if ($deleted->isFailure()) {
                     return $deleted;
                 }
                 $taken = $this->workTables->doneFiles($fileIds);
+                if ($taken->isSuccess() && $committing !== null) {
+                    $committing('files', min($done + count($fileIds), $total), $total);
+                }
 
                 return $taken->isFailure() ? $taken : $deleted;
             });
@@ -812,9 +823,10 @@ class LibraryDataPurger
      *
      * @param array{files_deleted: int, mediainfo: int, mediamanager: int, mediaserver: int, events: int, last_run: int, job_files: int, items_deleted: int, entries_deleted: int, volumes_deleted: int, titles_deleted: int, people_deleted: int} $counts
      * @param (\Closure(string, int, int): bool)|null $progress
+     * @param (\Closure(string, int, int): void)|null $committing
      * @return Result<null> a success when every batch went or the purge was stopped
      */
-    private function purgeStagedTitles(string $scopeLabel, int $total, array &$counts, ?\Closure $progress): Result
+    private function purgeStagedTitles(string $scopeLabel, int $total, array &$counts, ?\Closure $progress, ?\Closure $committing): Result
     {
         $left = $this->workTables->remaining();
         $this->resultHandler->log($left, __METHOD__);
@@ -836,7 +848,7 @@ class LibraryDataPurger
             if ($titleIds === []) {
                 return Result::success('Every staged title was purged.', LogLevel::Debug);
             }
-            $batch = $this->mediaWriteTransaction->run(function () use ($titleIds): Result {
+            $batch = $this->mediaWriteTransaction->run(function () use ($titleIds, $committing, $done, $total): Result {
                 // The entries the purge's own files reached, read before their items take the
                 // links with them.
                 $entries = $this->workTables->entriesOfStagedItems($titleIds);
@@ -854,6 +866,9 @@ class LibraryDataPurger
                     return $deleted;
                 }
                 $taken = $this->workTables->doneTitles($titleIds);
+                if ($taken->isSuccess() && $committing !== null) {
+                    $committing('titles', min($done + count($titleIds), $total), $total);
+                }
 
                 return $taken->isFailure() ? $taken : $deleted;
             });

@@ -62,7 +62,7 @@ final class HoldingShare
         if (PathNormalizer::isBlank($path) || !$this->lookup->isNetworkShare($path)) {
             return '';
         }
-        $unix = str_replace('\\', '/', trim($path));
+        $unix = PathNormalizer::toUnix(trim($path));
         if (str_starts_with($unix, '//')) {
             $parts = explode('/', substr($unix, 2));
 

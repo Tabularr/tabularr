@@ -807,7 +807,7 @@ A meaning takes one tone on every page. The element decides the tone from this t
 | An informational notice outside a callout, such as an info toast | `info` | `--info-text`, `--info-icon`, `--info-bg` |
 | A task that is running, queued, or canceled | `running`, `queued`, `canceled` | `--{tone}-text`, and the solid tone for a mark |
 | Something inactive or not applicable, a neutral fill such as a progress track | `neutral` | `--neutral-text`, `--neutral-icon`, `--neutral-bg` |
-| A value an edit changed, a search match | `accent-highlight`, under the placement rules in [Color roles](#color-roles) | `--accent-highlight-text`, `--accent-highlight-bg-emphasis` |
+| A value an edit changed, a search match, and the row of the order an Episode Matching card is open on | `accent-highlight`, under the placement rules in [Color roles](#color-roles) | `--accent-highlight-text`, `--accent-highlight-bg-emphasis`, and `--accent-highlight-bg` for a wash across a table row |
 | A system task and a user task | Neither, a categorical pair outside the tones | `--task-system`, `--task-user` |
 | A track kind or a library type, such as an audio track or a music library | `accent` | `--accent-icon` |
 | A file | Neither, its extension's color, as [File and track icons](#file-and-track-icons) says | `FileIcon`, `--file-*` |
@@ -2011,9 +2011,7 @@ is not a menu.
   with `aria-haspopup="menu"`, so a table cell holds only the button. The script opens it through
   `openMenu()`, pins it to the button with `pinPopoverToAnchor()`, and closes it once a row that is
   not disabled is chosen. A row that cannot be chosen is a `menu-item--described` div with
-  `aria-disabled="true"` and its reason as the description, so no button holds a second line. The
-  order menus of an Episode Matching row are built so, and their button's `Icon::OpensMenu` arrow
-  is the only mark that it opens a menu.
+  `aria-disabled="true"` and its reason as the description, so no button holds a second line.
 
 ```php
 <div class="menu menu--end" role="menu" hidden>
@@ -2528,12 +2526,6 @@ names nothing. It takes the first of these that applies.
   the stack, because an element that is not laid out has an all-zero rect that would put the toast at
   the window's top left. An anchor that only scrolls out of view, or that is hidden with
   `visibility`, keeps its rect, so its toast stays where it was placed until it leaves.
-- `{anchor: element, side: "below-start"}` puts the toast under the element, from its left
-  edge, flipped above when there is no room. It is for a name at the start of a card, where a
-  toast above the name that ends at its right edge would cover what stands to its left. An
-  order's name on an episode order card anchors its toast to the last of the season table and
-  the notes under it, so the toast covers neither the hint above the table, the notes under it,
-  nor the side bar.
 - `{placement: "stack"}` is for an event that answers no click, such as a Mercure event, and
   for a message a surface opening at the same moment repeats, such as Run Task's "Task queued",
   which the task monitor names too.

@@ -2296,15 +2296,12 @@ final class PathActionControllerTest extends TestCase
     }
 
     /**
-     * A FILE rename does not restate the naming rule. The new name reaches the rename-files
-     * plan verbatim, and RenamePlan is the single owner of what a legal name is.
+     * A file rename does not restate the naming rule, because RenamePlan is the single owner
+     * of what a legal name is. The controller asks the plan about the exact plan it would
+     * launch, so a name the plan refuses launches nothing, and a name it accepts reaches the
+     * launch as typed.
      *
-     * Not a traversal hole, and the next reader should not have to re-derive that: RenamePlan
-     * rejects it ("A new name cannot contain a folder separator") and the launch
-     * failure comes back into the dialog. What the USER reads is
-     * {@see testAnInvalidFileNameIsReportedAsASentenceRatherThanThePlansInternalMessage}.
-     *
-     * The folder branch validates inline instead, and must: a folder rename launches
+     * The folder branch validates inline instead, and must, because a folder rename launches
      * move-files, so RenamePlan never sees it.
      */
     public function testAFileRenameDefersNewNameValidationToThePlan(): void
@@ -2317,25 +2314,26 @@ final class PathActionControllerTest extends TestCase
             'file_id'  => '7',
             'new_name' => '../escaped.mkv',
         ]));
+        self::assertSame([], $this->launched, 'A name the plan refuses launches nothing.');
 
-        self::assertSame('../escaped.mkv', $this->launchedEntryField(0, 'new_name'));
+        $this->controller->renameDialogPost($this->post([
+            'kind'     => 'file',
+            'file_id'  => '7',
+            'new_name' => 'renamed.mkv',
+        ]));
+        self::assertSame('renamed.mkv', $this->launchedEntryField(0, 'new_name'));
     }
 
     /**
-     * The plan owns the RULE; the controller owns how its verdict reads.
-     *
-     * RenamePlan's message is written for a log. Accurate and useless in a dialog. An
-     * invalid-argument failure from a rename is always about the name the user just typed
-     * (id, path and mode are all guarded before the launch), so it is presented as a
-     * sentence rather than echoed raw.
+     * The plan owns the rule, and the controller owns how its verdict reads. RenamePlan's
+     * message is written for a log, which is accurate and useless in a dialog, so a name the
+     * plan refuses is answered with a sentence rather than echoed raw.
      */
     public function testAnInvalidFileNameIsReportedAsASentenceRatherThanThePlansInternalMessage(): void
     {
         $this->givenFile(7, '/media/tv/Show/ep.mkv', filename: 'ep.mkv');
-        $this->taskHandler = self::createStub(TaskHandler::class);
-        $this->taskHandler->method('launch')->willReturn(Result::invalidArgumentFailure(
-            'A new name cannot contain a folder separator.',
-        )->withCategory('RenamePlan'));
+        $this->taskHandler = $this->createMock(TaskHandler::class);
+        $this->taskHandler->expects(self::never())->method('launch');
         $this->rebuildController();
 
         $this->controller->renameDialogPost($this->post([
@@ -2370,6 +2368,29 @@ final class PathActionControllerTest extends TestCase
         ]));
 
         self::assertSame('Already queued.', $this->renderedError());
+    }
+
+    /**
+     * A launch refused for a reason that has nothing to do with the name, such as a title tag's
+     * safety policy, shows that reason, because the name sentence would tell the user to fix a
+     * name that was never the problem.
+     */
+    public function testARenameASafetyPolicyRefusesShowsThePolicyRatherThanTheNameSentence(): void
+    {
+        $this->givenFile(7, '/media/tv/Show/ep.mkv', filename: 'ep.mkv');
+        $this->taskHandler = self::createStub(TaskHandler::class);
+        $this->taskHandler->method('launch')->willReturn(Result::invalidArgumentFailure(
+            'Rename Files cannot run: the safety policy "Dry run first" protects ep.mkv.',
+        )->withCategory('TaskHandler'));
+        $this->rebuildController();
+
+        $this->controller->renameDialogPost($this->post([
+            'kind'     => 'file',
+            'file_id'  => '7',
+            'new_name' => 'renamed.mkv',
+        ]));
+
+        self::assertSame('Rename Files cannot run: the safety policy "Dry run first" protects ep.mkv.', $this->renderedError());
     }
 
     /**

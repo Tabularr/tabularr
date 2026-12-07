@@ -165,7 +165,10 @@ function site_task_class_file(string $class, string $root): string
  * The task's own options in panel order, each with its default. A field states `heading`,
  * `folded` and `in_picker` only where it departs from no heading, unfolded and listed, and `names`
  * only where its description or warning mentions another option, a choice, or its own choice,
- * which the task page marks as Run Task does through TaskOptionNames.
+ * which the task page marks as Run Task does through TaskOptionNames. A field states
+ * `filled_by_page` when its default is below its minimum, because the option then names a row
+ * that the page starting the task always fills in, such as the pair Keep as One Title joins, and
+ * the task page shows that rather than a default the option refuses.
  *
  * @param array<int|string, mixed> $schema
  * @param array<int|string, mixed> $defaults
@@ -209,6 +212,9 @@ function site_task_options(array $schema, array $defaults): array
         if (is_string($field['unit'] ?? null)) {
             $option['unit'] = $field['unit'];
         }
+        if (site_task_option_filled_by_page($option)) {
+            $option['filled_by_page'] = true;
+        }
         if (is_array($field['options'] ?? null)) {
             $option['choices'] = site_task_choices($field['options']);
         }
@@ -216,6 +222,20 @@ function site_task_options(array $schema, array $defaults): array
     }
 
     return $options;
+}
+
+/**
+ * Whether the page that starts the task fills the option in, which a number default below the
+ * option's minimum shows, since a run on that default would be refused.
+ *
+ * @param array<string, mixed> $option
+ */
+function site_task_option_filled_by_page(array $option): bool
+{
+    $default = $option['default'] ?? null;
+    $min     = $option['min'] ?? null;
+
+    return (is_int($default) || is_float($default)) && (is_int($min) || is_float($min)) && $default < $min;
 }
 
 /**

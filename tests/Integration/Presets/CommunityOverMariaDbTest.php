@@ -1193,6 +1193,7 @@ final class CommunityOverMariaDbTest extends MariaDbTestCase
 
     /**
      * @return list<string>
+     * @phpstan-impure
      */
     private function bursts(): array
     {

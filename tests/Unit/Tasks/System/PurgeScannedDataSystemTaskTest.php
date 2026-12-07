@@ -85,6 +85,32 @@ final class PurgeScannedDataSystemTaskTest extends TestCase
         self::assertSame('Purged the scanned data of Movies: 2,000 files and 100 titles. The library was removed.', $outcome);
     }
 
+    /**
+     * Each batch's line is written inside the batch's transaction too, with the percent the line
+     * after the commit carries, so a purge Cancel Task stops right after a commit keeps a line that
+     * counts that batch.
+     */
+    public function testEachBatchWritesItsLineInsideItsTransaction(): void
+    {
+        $this->purger->expects(self::once())->method('purgeByLibrary')->with(7)
+            ->willReturnCallback(static function (int $id, ?\Closure $progress, ?\Closure $committing): Result {
+                self::assertNotNull($committing);
+                $committing('files', 1000, 2000);
+                $committing('titles', 100, 100);
+
+                return Result::successWithArray(['files_deleted' => 2000, 'titles_deleted' => 100]);
+            });
+        $lines = [];
+        $this->reporter->method('writeCommittedLine')->willReturnCallback(static function (int $percent, string $message) use (&$lines): void {
+            $lines[] = [$percent, $message];
+        });
+        $this->removal->method('removeLibrary')->willReturn(Result::success());
+
+        $this->outcome(['purge_library_id' => 7, 'then_remove' => 'library', 'remove_key' => 'movies']);
+
+        self::assertSame([[42, 'Removed 1,000 of 2,000 files.'], [99, 'Removed 100 of 100 titles.']], $lines);
+    }
+
     /** A run stopped partway removes nothing, because the scope still has rows the library's paths find. */
     public function testAStoppedPurgeKeepsTheLibraryAndSaysToPurgeAgain(): void
     {

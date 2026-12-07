@@ -25,4 +25,38 @@ trait AssertsResults
 
         return $result->getValue();
     }
+
+    /**
+     * Asserts that a Result is not a Failure, as a call a test makes more than once answers each
+     * time. The Result is passed whole, because PHPStan keeps what an assertion said about
+     * `$duty->tick()->isFailure()` for the next call of the same expression.
+     *
+     * @param Result<mixed> $result
+     */
+    protected static function assertNotFailed(Result $result, string $message = ''): void
+    {
+        self::assertFalse($result->isFailure(), $message !== '' ? $message : $result->getMessage());
+    }
+
+    /**
+     * Asserts that a Result is a Failure, for a call a test makes more than once, see
+     * {@see assertNotFailed()}.
+     *
+     * @param Result<mixed> $result
+     */
+    protected static function assertFailed(Result $result, string $message = ''): void
+    {
+        self::assertTrue($result->isFailure(), $message);
+    }
+
+    /**
+     * Asserts that a Result is a NoOp, for a call a test makes more than once, see
+     * {@see assertNotFailed()}.
+     *
+     * @param Result<mixed> $result
+     */
+    protected static function assertNoOp(Result $result, string $message = ''): void
+    {
+        self::assertTrue($result->isNoOp(), $message);
+    }
 }

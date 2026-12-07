@@ -225,7 +225,7 @@ describe("the Edit button of the differences table after Confirm", () => {
     });
 });
 
-describe("the order in use on the episode order card", () => {
+describe("the season table of an episode order card", () => {
     /** The weight the stylesheet gives each cell of a row, and each tag in its name, keyed by what it is. */
     function weights(rowClass) {
         const style = document.createElement("style");
@@ -233,8 +233,8 @@ describe("the order in use on the episode order card", () => {
         document.head.append(style);
         document.body.innerHTML = `
             <table class="pm-seasons pm-seasons--orders"><tbody>
-                <tr class="${rowClass}"><th scope="row" class="pm-seasons__name"><span class="pm-seasons__label">TMDB Aired</span> <small>Closest</small> <small class="pm-seasons__used">Used in Tabularr (from Sonarr)</small></th>
-                <td class="pm-seasons__fit">12 of 12</td><td class="pm-seasons__plex">Offered</td><td data-season="1">10</td><td data-season="2">12</td></tr>
+                <tr class="${rowClass}"><th scope="row" class="pm-seasons__name"><span class="pm-seasons__label">TMDB Aired</span> <small>Closest</small></th>
+                <td class="pm-seasons__fit is-all">12 of 12</td><td class="pm-seasons__plex">Offered</td><td data-season="1">10</td><td data-season="2">12</td></tr>
             </tbody></table>`;
         const row = document.querySelector("tr");
         const weight = (element) => getComputedStyle(element).getPropertyValue("font-weight");
@@ -248,14 +248,16 @@ describe("the order in use on the episode order card", () => {
         return found;
     }
 
-    it("draws every cell of the row in bold, so a person sees at once which order is in use", () => {
-        const used = weights("is-used");
+    it("draws On Disk, the row every order is compared to, in bold, its name and every count", () => {
+        const disk = weights("pm-seasons__disk");
 
-        expect(used.name).toBe("600");
-        expect(used.cells).toEqual(["600"]);
+        expect(disk.name).toBe("600");
+        expect(disk.cells).toEqual(["600"]);
     });
 
-    it("keeps the row's tags, such as Used in Tabularr, in the normal weight", () => {
-        expect(weights("is-used").tags).toEqual(["400"]);
+    it("keeps every order's row plain, the card's washed order and an order with every file included", () => {
+        expect(weights("is-card-order").cells).toEqual(["400"]);
+        expect(weights("").cells).toEqual(["400"]);
+        expect(weights("is-card-order").tags).toEqual(["400"]);
     });
 });

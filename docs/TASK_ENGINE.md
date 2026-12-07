@@ -537,7 +537,8 @@ finished, and refuses one whose stop was already asked. For a dry run that has n
 launches the real run first, with the dry run's whole scope, plan and options and
 `real_run_of_job_id` naming it, and then calls `cancel()`, so a launch the task is refused, such
 as one while Library Access is read only, leaves the dry run running. The real run of a file the
-dry run still holds queues behind it until the stop lands. The dry run ends `canceled`, and its
+dry run still holds queues behind it until the stop lands, and it starts at once when the stop
+ended the dry run's worker, as the next section says. The dry run ends `canceled`, and its
 monitor opens the real run through `TaskJobRepository::realRunIdsOf()`. A finished dry run that ran for real
 opens it the same way, in place of Run for Real, and a second press, such as one from another tab,
 is refused with a sentence, after which that tab's footer is drawn again and offers the real run.
@@ -582,7 +583,11 @@ whose worker died in the same way.
 
 No daemon polls the queue. A `queued` job starts only when something drains it:
 `TaskHandler::launch()` on a fresh launch, a finishing worker chaining the next job through
-`TaskWorkerService`, or the scheduling duty's tick. A reboot that leaves jobs `queued`, or
+`TaskWorkerService`, a stop that ended a run's worker, or the scheduling duty's tick. A worker
+that Stop ends with a signal, or one that was gone already, chains into no next run, so
+`cancel()` calls `TaskHandler::startWaitingRuns()` once the run is ended, and the runs that
+waited behind it, such as the real run Run for Real queues on its dry run's files, start in
+the same request rather than at the background runner's next sweep. A reboot that leaves jobs `queued`, or
 `queued` behind a job that was `running` when the machine went down, needs one of those, and
 the killed job shows `running` until something notices its worker is dead.
 

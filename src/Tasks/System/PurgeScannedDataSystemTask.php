@@ -126,24 +126,24 @@ final class PurgeScannedDataSystemTask implements ExecutableTask
         $what = $this->scopeName($libraryId, $path);
         $reporter->emit('running', 5, 'Finding the scanned data of ' . $what . '.', null, 'info');
         $stopped = false;
+        // Each batch's line is written inside the batch's transaction, so it commits with the
+        // batch, because Cancel Task stops the worker without letting it write again and the
+        // monitor keeps the last line written.
+        $committing = static function (string $step, int $done, int $total) use ($reporter): void {
+            $reporter->writeCommittedLine(self::batchPercent($step, $done, $total), self::batchLine($step, $done, $total));
+        };
         $progress = static function (string $step, int $done, int $total) use ($reporter, &$stopped): bool {
-            $percent = $step === 'files'
-                ? max(1, intdiv($done * self::FILES_PERCENT, max(1, $total)))
-                : self::FILES_PERCENT + intdiv($done * (99 - self::FILES_PERCENT), max(1, $total));
-            // The batch is committed, so its count is written, because a cancel stops the worker
-            // before it can say more and the monitor keeps the last line written.
+            // The line after the commit says the same and reaches the open pages too.
             $reporter->writeNextLine();
-            $reporter->emit('running', $percent, $step === 'files'
-                ? sprintf('Removed %s of %s.', CountFormatter::format($done), CountFormatter::withNoun($total, 'file', 'files'))
-                : sprintf('Removed %s of %s.', CountFormatter::format($done), CountFormatter::withNoun($total, 'title', 'titles')), null, 'info');
+            $reporter->emit('running', self::batchPercent($step, $done, $total), self::batchLine($step, $done, $total), null, 'info');
             $stopped = $reporter->isCancelRequested();
 
             return !$stopped;
         };
         $purged = match (true) {
-            $libraryId > 0 => $this->purger->purgeByLibrary($libraryId, $progress),
-            $path !== ''   => $this->purger->purgeByPath($path, $progress),
-            default        => $this->purger->purgeOrphanedFiles($progress),
+            $libraryId > 0 => $this->purger->purgeByLibrary($libraryId, $progress, $committing),
+            $path !== ''   => $this->purger->purgeByPath($path, $progress, $committing),
+            default        => $this->purger->purgeOrphanedFiles($progress, $committing),
         };
         $purged->log($this->resultHandler, __METHOD__);
         if ($purged->isFailure()) {
@@ -172,6 +172,22 @@ final class PurgeScannedDataSystemTask implements ExecutableTask
         $sentence = $this->sentence($what, $counts, $stopped, ReaderMessage::of($purged)) . $removed;
 
         return Result::successWithObject(new SystemTaskOutcome($sentence), $sentence, LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** How far a purge is after `$done` of the `$total` files or titles of `$step`. */
+    private static function batchPercent(string $step, int $done, int $total): int
+    {
+        return $step === 'files'
+            ? max(1, intdiv($done * self::FILES_PERCENT, max(1, $total)))
+            : self::FILES_PERCENT + intdiv($done * (99 - self::FILES_PERCENT), max(1, $total));
+    }
+
+    /** The line a purge writes after `$done` of the `$total` files or titles of `$step`. */
+    private static function batchLine(string $step, int $done, int $total): string
+    {
+        return $step === 'files'
+            ? sprintf('Removed %s of %s.', CountFormatter::format($done), CountFormatter::withNoun($total, 'file', 'files'))
+            : sprintf('Removed %s of %s.', CountFormatter::format($done), CountFormatter::withNoun($total, 'title', 'titles'));
     }
 
     /**
