@@ -167,7 +167,13 @@ was counted in. A page reads the files that changed since the view was last read
 journal, which DATABASE.md "Change journal" describes, and from the `media_files` IDs above the
 highest the view saw, runs only those files through the view's filter again with
 `FolderGroupQueryBuilder::buildMembershipQuery()`, and moves each file that left the view, joined
-it, or moved to another folder, so the totals equal those of a full count. The page then reads its
+it, or moved to another folder, so the totals equal those of a full count. A row of a title or a
+media item stands for every file of it, so the changed files are counted, not the journal's rows,
+and a view whose changed files number more than `SettingsRegistry::KEPT_FOLDER_VIEW_MAX_CHANGES`,
+100,000, is built again rather than brought up to date. The initial scan after a purge fills in
+thousands of new titles whose rows stand for hundreds of thousands of files. The changed files are
+compared and moved by statements over TEMP tables, so they never pass through PHP and the memory
+a page takes for them does not grow with their number. The page then reads its
 folders from the kept view as well, so it reads none of the view's other files. A page whose count
 the kept view could not answer, such as while another process held `runtime.db` and the view's
 update was left out, counts its folders itself and reads none from the view, because the view
@@ -204,6 +210,7 @@ a task result, or files that were removed is not kept.
 removes the views, and the reads written down, that nobody read for
 `SettingsRegistry::KEPT_FOLDER_VIEW_KEEP_DAYS`, 7 days, and the
 views more than `SettingsRegistry::KEPT_FOLDER_VIEW_MAX_CHANGES`, 100,000 rows, behind the journal,
+which bounds the journal's size,
 and deletes the journal rows every kept view has applied, or all of them when none is kept. At most
 `SettingsRegistry::KEPT_FOLDER_VIEWS_MAX`, 12 views, are kept, and a build past that removes the
 view read longest ago.
@@ -249,7 +256,9 @@ changed since the order was built from the change journal, which DATABASE.md "Ch
 describes, and the `media_files` IDs above the highest the order saw. When none of those files is
 in the order or shown by the view now, the order stays and only its mark moves. When one is, the
 order is built again, because putting a file in its place needs its sort value compared with its
-neighbors', which a build does for every file at once. The order is read with each rule in its own
+neighbors', which a build does for every file at once. The order is also built again when the
+changed files, counted as a kept Folder view counts them, number more than
+`SettingsRegistry::KEPT_FOLDER_VIEW_MAX_CHANGES`. The order is read with each rule in its own
 form, as a kept Folder view is, and the rows of a block are read by ID without the rules, because
 every file of the order passes them. `FolderCountLock` lets one worker build or update an order at
 a time.
