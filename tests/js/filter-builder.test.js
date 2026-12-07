@@ -69,7 +69,7 @@ describe("unavailable filter sources", () => {
         expect(document.querySelector(".condition-row").classList.contains("is-source-unavailable")).toBe(true);
         const warning = document.getElementById("filter-builder-source-warning");
         expect(warning.hidden).toBe(false);
-        expect(warning.textContent).toBe("Plex filter rules match nothing until a Plex connection is added.");
+        expect(warning.textContent).toBe("This preset uses fields from Plex, so the filter rules that use those fields match nothing until a Plex connection is added in Settings\u00A0→\u00A0Connections.");
     });
 
     it("keeps an available rule free of warning styling across renders", () => {

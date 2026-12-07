@@ -216,7 +216,7 @@ final class NewSubtitleAlertsTest extends TestCase
             'no video length' => [NewSubtitleReason::New, SubtitleRowFacts::describe(new SubtitleContentFacts(15, 60_000, 2_522_000, 0, '', ''), null, null), 'Video not measured', null],
             'not read yet' => [NewSubtitleReason::New, SubtitleRowFacts::describe(null, self::EPISODE_MS, 23.976), 'Not read yet', null],
             'a wrong language' => [NewSubtitleReason::New, $language(LanguageTagVerdict::Mislabeled), 'Reads as Spanish', SubtitleAction::Label],
-            'no language tag' => [NewSubtitleReason::New, $language(LanguageTagVerdict::Untagged), 'Reads as Spanish', SubtitleAction::Label],
+            'no language tag' => [NewSubtitleReason::New, $language(LanguageTagVerdict::Untagged), 'Spanish, no tag', SubtitleAction::Label],
             'ads found' => [NewSubtitleReason::New, self::facts(2_522_000, 2), 'Ads found', SubtitleAction::Clean],
             'long lines' => [NewSubtitleReason::New, $content(SubtitleContentCheck::LongLines), 'Long lines', SubtitleAction::Fix],
             'text errors' => [NewSubtitleReason::New, $content(SubtitleContentCheck::TextErrors), 'Text errors', SubtitleAction::Fix],

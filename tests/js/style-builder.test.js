@@ -230,7 +230,32 @@ describe('unavailable style sources', () => {
         expect(document.querySelector('.style-builder-row').classList.contains('is-source-unavailable')).toBe(true);
         const warning = document.getElementById('style-builder-source-warning');
         expect(warning.hidden).toBe(false);
-        expect(warning.textContent).toBe('Plex styles stay inactive until a Plex connection is added.');
+        expect(warning.textContent).toBe('This preset uses fields from Plex, so the styles that use those fields stay inactive until a Plex connection is added in Settings\u00A0→\u00A0Connections.');
+    });
+
+    it('raises no note for a style that also uses columns of a source that is set up', () => {
+        document.body.innerHTML = `
+            <div id="style-builder-source-warning" hidden></div>
+            <div id="style-builder-rows"></div>
+        `;
+        appState.styleBuilderCatalog = [
+            {group: 'plex_title', label: 'Plex Title', available: false, required_connection: 'Plex',
+                fields: [{field: 'title', label: 'Title', value_type: 'free', operators: ['eq']}]},
+            {group: 'video', label: 'Video', available: true,
+                fields: [{field: 'format', label: 'Format', value_type: 'free', operators: ['eq']}]},
+        ];
+        appState._fieldPopulationFetching = new Set();
+        appState.fieldPopulation = {'plex_title.title': true, 'video.format': true};
+        appState.styleBuilderRules = [sbNormalizeStyle({
+            id: 'mixed-style',
+            columns: [{source: 'plex_title', field: 'title'}, {source: 'video', field: 'format'}],
+            operator: 'eq',
+            values: ['Alien'],
+        })];
+
+        renderStyleBuilderRows();
+
+        expect(document.getElementById('style-builder-source-warning').hidden).toBe(true);
     });
 });
 

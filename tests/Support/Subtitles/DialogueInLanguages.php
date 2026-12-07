@@ -37,6 +37,15 @@ final class DialogueInLanguages
         'Fue el mejor día de mi vida, y tú no estabas allí.', '¿Me puedes decir cómo llegar a la estación?',
     ];
 
+    public const array ROMANIAN = [
+        'Nu știu ce vrei să îți spun despre asta.', 'Ar trebui să ne întoarcem acasă înainte să se întunece.',
+        'Ai văzut unde a pus cheile?', 'Ea a spus că ne va suna când ajung acolo.',
+        'Este ultima dată când te rog frumos.', 'Ce faci aici atât de târziu în noapte?',
+        'Cred că trebuie să vorbim despre ce s-a întâmplat ieri.', 'Nu mi-ai spus niciodată că ai un frate.',
+        'Hai, trebuie să plecăm de aici chiar acum.', 'De ce ar vrea cineva să facă așa ceva?',
+        'A fost cea mai frumoasă zi din viața mea, și tu nu erai acolo.', 'Poți să îmi spui cum ajung la gară?',
+    ];
+
     /**
      * An SRT of the lines, each four times, one cue every thirty seconds from the second second.
      *

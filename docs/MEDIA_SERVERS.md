@@ -1252,10 +1252,11 @@ while another step shows, so Back keeps its scroll and every check and choice.
   right before it asks the server to change its order, because the dialog sends the order a kept summary
   names for a series on a page it does not show.
 - A kept summary is what the dialog drew of a series in one order, which counts its filters and sends a
-  series from a page it does not show. A summary of Best Fit is kept under the order Tabularr counted as
-  the best fit when it was drawn (`OrderTarget::summaryKey()`), so a summary drawn before a provider fetch
-  changed the best fit is never used: the dialog counts the series as not read yet and sends Best Fit
-  for it, which the run works out from what Tabularr holds then.
+  series from a page it does not show. A summary of Closest Order of Each Series is kept under the order
+  Tabularr counted as the closest when it was drawn (`OrderTarget::summaryKey()`), so a summary drawn
+  before a provider fetch changed the closest order is never used: the dialog counts the series as not
+  read yet and sends Closest Order of Each Series for it, which the run works out from what Tabularr
+  holds then.
 - A change is kept by connection, server, and GUID, because another server at the address holds the same
   GUIDs. A run asks the server's ID once, and Undo of a show whose change is another server's sends
   nothing and says so (`EpisodeOrderPlanner::ELSEWHERE`). A row from before schema 239 that named no

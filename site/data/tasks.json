@@ -2207,7 +2207,7 @@
                 },
                 {
                     "reason": "Plex lists {order}, which has every file at its own episode number",
-                    "when": "Plex lists another order that has every file at its own episode number. Setting it in Plex writes nothing beside the media. TVDB's order counts only for a series that ended."
+                    "when": "Plex lists another order that has every file at the same episode number. Setting it in Plex writes nothing beside the media. TVDB's order counts only for a series that ended."
                 },
                 {
                     "reason": "Plex shows the series in {order}, which is not an order of TMDB's",
@@ -10743,7 +10743,7 @@
                 },
                 {
                     "reason": "Plex lists {order}, which has every file at its own episode number",
-                    "when": "Plex lists another order that has every file at its own episode number. Setting it in Plex writes nothing beside the media. TVDB's order counts only for a series that ended."
+                    "when": "Plex lists another order that has every file at the same episode number. Setting it in Plex writes nothing beside the media. TVDB's order counts only for a series that ended."
                 },
                 {
                     "reason": "Plex shows the series in {order}, which is not an order of TMDB's",
@@ -11527,7 +11527,7 @@
                     "key": "moved_title_pair_id",
                     "label": "Title Pair to Join",
                     "type": "number",
-                    "description": "This pair, from the Moved Titles view of the Metadata Matches page, becomes one title.",
+                    "description": "This pair, from the Title: Moved view of Metadata Matches, becomes one title.",
                     "default": 0,
                     "in_picker": false,
                     "min": 1,
