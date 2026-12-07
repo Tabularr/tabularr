@@ -6,6 +6,8 @@ use App\Core\Utils\DateFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\TitleYear;
 use App\Web\Config\Icon;
+use App\Web\Presenters\Badge;
+use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderReach;
 use App\Web\Presenters\EpisodeOrderReviewRow;
@@ -168,51 +170,53 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
         <ul class="pm-reach" data-card-panels>
             <?php foreach ($panels as $panel): ?>
                 <li class="pm-reach__panel is-<?= ViewEscape::escape($panel->state) ?>" data-reach="<?= ViewEscape::escape($panel->place) ?>">
-                    <p class="pm-reach__place">
-                        <span class="pm-reach__icon"><?= match ($panel->place) {
-                            EpisodeOrderReach::TABULARR => '<span class="pm-users__logo pm-users__logo--tabularr"><span class="logo" aria-hidden="true"></span></span>',
-                            EpisodeOrderReach::SERVER => Logo::html($panel->logo),
-                            EpisodeOrderReach::PLEXMATCH => Icon::EpisodeWayPlexmatch->html(),
-                            EpisodeOrderReach::FILES => Icon::EpisodeWayRename->html(),
-                            default => Logo::html($panel->name === 'TVDB' ? 'tvdb' : 'tmdb'),
-                        } ?></span>
-                        <span class="pm-reach__name"><?= ViewEscape::name($panel->name) ?></span>
-                    </p>
-                    <?php if ($panel->warn !== ''): ?><p class="pm-reach__warn"><?= Icon::StatusWarning->html() ?> <?= ViewEscape::escape($panel->warn) ?></p><?php endif; ?>
-                    <div class="pm-reach__state">
-                        <?php if ($panel->state === EpisodeOrderReach::DONE): ?>
-                            <span class="pm-reach__done"><?= Icon::StatusCompleted->html() ?> Done</span>
-                        <?php elseif ($panel->state === EpisodeOrderReach::WORKING): ?>
-                            <span class="pm-reach__working" data-order-waiting><?= Spinner::html() ?> Working</span>
-                        <?php elseif ($panel->state !== EpisodeOrderReach::ACTION): ?>
-                            <span class="pm-reach__words"><?= ViewEscape::escape($panel->stateWords()) ?></span>
-                        <?php endif; ?>
-                        <?php $tabularrPanel = $panel->place === EpisodeOrderReach::TABULARR; ?>
-                        <?php if ($tabularrPanel && $inTabularr && $undoVals !== ''): ?>
-                            <button type="button" class="btn btn--sm btn--holds-press" data-row-action="undo-use" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-orders/undo-use" hx-vals="<?= ViewEscape::escape($undoVals) ?>"
-                                    hx-target="closest [data-match-target]" hx-swap="outerHTML"<?= $busy ?><?= $doneAttrs ?>><?= $spinner ?> Undo</button>
-                        <?php elseif ($panel->action === EpisodeOrderWayAction::UseOrder): ?>
-                            <button type="button" class="btn btn--sm btn--holds-press btn--primary" data-row-action="use-order" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-orders/use" hx-vals="<?= ViewEscape::escape(Json::encodeValue(['from' => 'review', 'at' => 'way', 'service' => $cardLine->service, 'order' => $cardLine->value]) ?? '{}') ?>"
-                                    hx-target="closest [data-match-target]" hx-swap="outerHTML"<?= $busy ?><?= $inTabularr ? $doneAttrs : '' ?> data-tooltip="<?= ViewEscape::escape('Numbers ' . $cardLine->provider . '\'s episodes of this series by this order in Tabularr') ?>"><?= $spinner ?> Set in Tabularr</button>
-                        <?php elseif ($tabularrPanel && $inTabularr): ?>
-                            <span hidden<?= $doneAttrs ?>></span>
-                        <?php endif; ?>
-                        <?php if ($panel->action === EpisodeOrderWayAction::SetInPlex): ?>
-                            <button type="button" class="btn btn--sm btn--primary" data-row-action="set-in-plex" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="<?= (int) $row->titleId ?>" data-set-order-wish="<?= ViewEscape::escape($panel->wish) ?>">Set in Plex…</button>
-                        <?php elseif ($panel->action === EpisodeOrderWayAction::WritePlexmatch): ?>
-                            <button type="button" class="btn btn--sm btn--holds-press" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-ways/<?= ViewEscape::escape($panel->action->value) ?>"
-                                    hx-target="next .pm-reach__status" hx-swap="innerHTML"<?= $busy ?>><?= $spinner ?> Write .plexmatch Files</button>
-                        <?php elseif ($panel->action === EpisodeOrderWayAction::Rename): ?>
-                            <button type="button" class="btn btn--sm btn--holds-press" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-ways/<?= ViewEscape::escape($panel->action->value) ?>"
-                                    hx-target="next .pm-reach__status" hx-swap="innerHTML"<?= $busy ?>
-                                    hx-confirm="<?= ViewEscape::escape('Rename Files to Episode Order renames the files of ' . TitleYear::name($row->title, $row->year) . ' to the numbers of the order Tabularr uses for it, and saves their watch history first.') ?>"
-                                    data-confirm-title="Rename Files to Episode Order" data-confirm-ok="Rename" data-confirm-variant="warning"
-                                    data-confirm-detail="Undo in the task's history gives the files their old names back."><?= $spinner ?> Rename Files…</button>
-                        <?php elseif ($panel->action === EpisodeOrderWayAction::CorrectOnSite): ?>
-                            <a class="btn btn--sm" href="<?= ViewEscape::escape($panel->url) ?>" target="_blank" rel="noreferrer noopener"><?= Icon::OpenOnSite->html() ?> <?= ViewEscape::escape($panel->linkLabel) ?></a>
-                        <?php endif; ?>
-                        <?php if (in_array($panel->action, [EpisodeOrderWayAction::WritePlexmatch, EpisodeOrderWayAction::Rename], true)): ?><span class="pm-reach__status"></span><?php endif; ?>
+                    <div class="pm-reach__head">
+                        <p class="pm-reach__place">
+                            <span class="pm-reach__icon"><?= match ($panel->place) {
+                                EpisodeOrderReach::TABULARR => '<span class="pm-users__logo pm-users__logo--tabularr"><span class="logo" aria-hidden="true"></span></span>',
+                                EpisodeOrderReach::SERVER => Logo::html($panel->logo),
+                                EpisodeOrderReach::PLEXMATCH => Icon::EpisodeWayPlexmatch->html(),
+                                EpisodeOrderReach::FILES => Icon::EpisodeWayRename->html(),
+                                default => Logo::html($panel->name === 'TVDB' ? 'tvdb' : 'tmdb'),
+                            } ?></span>
+                            <span class="pm-reach__name"><?= ViewEscape::name($panel->name) ?></span>
+                        </p>
+                        <div class="pm-reach__state">
+                            <?php if ($panel->state === EpisodeOrderReach::DONE): ?>
+                                <?= Badge::html('Done', BadgeTone::Success, icon: Icon::StatusCompleted) ?>
+                            <?php elseif ($panel->state === EpisodeOrderReach::WORKING): ?>
+                                <?= Badge::open(BadgeTone::Neutral, attributes: ['data-order-waiting' => true]) . Spinner::html() . 'Working' . Badge::close() ?>
+                            <?php elseif ($panel->state !== EpisodeOrderReach::ACTION): ?>
+                                <?= Badge::html($panel->stateWords(), $panel->state === EpisodeOrderReach::NOT_NEEDED ? BadgeTone::Neutral : BadgeTone::Info) ?>
+                            <?php endif; ?>
+                            <?php $tabularrPanel = $panel->place === EpisodeOrderReach::TABULARR; ?>
+                            <?php if ($tabularrPanel && $inTabularr && $undoVals !== ''): ?>
+                                <button type="button" class="btn btn--sm btn--holds-press" data-row-action="undo-use" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-orders/undo-use" hx-vals="<?= ViewEscape::escape($undoVals) ?>"
+                                        hx-target="closest [data-match-target]" hx-swap="outerHTML"<?= $busy ?><?= $doneAttrs ?>><?= $spinner ?> Undo</button>
+                            <?php elseif ($panel->action === EpisodeOrderWayAction::UseOrder): ?>
+                                <button type="button" class="btn btn--sm btn--holds-press btn--primary" data-row-action="use-order" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-orders/use" hx-vals="<?= ViewEscape::escape(Json::encodeValue(['from' => 'review', 'at' => 'way', 'service' => $cardLine->service, 'order' => $cardLine->value]) ?? '{}') ?>"
+                                        hx-target="closest [data-match-target]" hx-swap="outerHTML"<?= $busy ?><?= $inTabularr ? $doneAttrs : '' ?> data-tooltip="<?= ViewEscape::escape('Numbers ' . $cardLine->provider . '\'s episodes of this series by this order in Tabularr') ?>"><?= $spinner ?> Set in Tabularr</button>
+                            <?php elseif ($tabularrPanel && $inTabularr): ?>
+                                <span hidden<?= $doneAttrs ?>></span>
+                            <?php endif; ?>
+                            <?php if ($panel->action === EpisodeOrderWayAction::SetInPlex): ?>
+                                <button type="button" class="btn btn--sm btn--primary" data-row-action="set-in-plex" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="<?= (int) $row->titleId ?>" data-set-order-wish="<?= ViewEscape::escape($panel->wish) ?>">Set in Plex…</button>
+                            <?php elseif ($panel->action === EpisodeOrderWayAction::WritePlexmatch): ?>
+                                <button type="button" class="btn btn--sm btn--holds-press" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-ways/<?= ViewEscape::escape($panel->action->value) ?>"
+                                        hx-target="next .pm-reach__status" hx-swap="innerHTML"<?= $busy ?> data-tooltip="Starts Write .plexmatch Files on this series"><?= $spinner ?> Write Files</button>
+                            <?php elseif ($panel->action === EpisodeOrderWayAction::Rename): ?>
+                                <button type="button" class="btn btn--sm btn--holds-press" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-ways/<?= ViewEscape::escape($panel->action->value) ?>"
+                                        hx-target="next .pm-reach__status" hx-swap="innerHTML"<?= $busy ?>
+                                        hx-confirm="<?= ViewEscape::escape('Rename Files to Episode Order renames the files of ' . TitleYear::name($row->title, $row->year) . ' to the numbers of the order Tabularr uses for it, and saves their watch history first.') ?>"
+                                        data-confirm-title="Rename Files to Episode Order" data-confirm-ok="Rename" data-confirm-variant="warning"
+                                        data-confirm-detail="Undo in the task's history gives the files their old names back." data-tooltip="Starts Rename Files to Episode Order on this series"><?= $spinner ?> Rename Files</button>
+                            <?php elseif ($panel->action === EpisodeOrderWayAction::CorrectOnSite): ?>
+                                <a class="btn btn--sm" href="<?= ViewEscape::escape($panel->url) ?>" target="_blank" rel="noreferrer noopener" data-tooltip="<?= ViewEscape::escape($panel->linkLabel) ?>"><?= Icon::OpenOnSite->html() ?> Open on <?= ViewEscape::name($panel->name) ?></a>
+                            <?php endif; ?>
+                        </div>
                     </div>
+                    <?php if (in_array($panel->action, [EpisodeOrderWayAction::WritePlexmatch, EpisodeOrderWayAction::Rename], true)): ?><span class="pm-reach__status"></span><?php endif; ?>
+                    <?php if ($panel->warn !== ''): ?><p class="pm-reach__warn"><?= Icon::StatusWarning->html() ?> <?= ViewEscape::escape($panel->warn) ?></p><?php endif; ?>
                     <?php if ($panel->fact !== '' && $panel->factWrong): ?>
                         <p class="pm-reach__fact"><a class="pm-reach__wrong" href="<?= ViewEscape::escape((new ReviewMatchesQuery($wrongView, titleId: $row->titleId))->url()) ?>" data-tooltip="List these files under <?= ViewEscape::escape($wrongName) ?>"><?= ViewEscape::escape($panel->fact) ?></a></p>
                     <?php elseif ($panel->fact !== ''): ?>

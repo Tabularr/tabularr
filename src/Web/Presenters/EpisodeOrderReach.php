@@ -51,7 +51,8 @@ final readonly class EpisodeOrderReach
      * @param string $logo The logo key of a media server's panel.
      * @param string $wish The order Set Episode Order in Plex opens with, for {@see EpisodeOrderWayAction::SetInPlex}.
      * @param string $url The page a link opens, for {@see EpisodeOrderWayAction::CorrectOnSite}.
-     * @param string $linkLabel The link's words.
+     * @param string $linkLabel The link's tooltip, which says what the link opens, because its words
+     *                          name only the site.
      * @param string $fact What a media server shows of the series now, such as "Plex shows all 100
      *                     files as the right episode.", under the panel's state, '' for any other place.
      * @param bool $factWrong Whether the server shows some files wrong, which links the fact to

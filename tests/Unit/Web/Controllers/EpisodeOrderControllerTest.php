@@ -573,7 +573,7 @@ final class EpisodeOrderControllerTest extends TestCase
         $body = $this->controller($orders, choices: $choices)->useOrder($this->post(['from' => 'review', 'at' => 'way', 'service' => 'themoviedb', 'order' => 'alternate:g1', 'card_order' => 'themoviedb|alternate:g1']))->getBody();
 
         self::assertStringNotContainsString('class="pm-done"', $body);
-        self::assertMatchesRegularExpression('~data-reach="tabularr">.*?<span class="pm-reach__working" data-order-waiting>.*?data-row-action="undo-use"[^>]*data-done-notice="Saved\."~s', $body, 'The panel works while the fetch runs, and the Undo stands beside it.');
+        self::assertMatchesRegularExpression('~data-reach="tabularr">.*?<span class="badge" data-order-waiting>.*?data-row-action="undo-use"[^>]*data-done-notice="Saved\."~s', $body, 'The panel works while the fetch runs, and the Undo stands beside it.');
         self::assertStringContainsString('Tabularr fetches the episodes of this series in this order.', html_entity_decode($body, ENT_QUOTES));
         self::assertSame(1, substr_count($body, 'data-row-action="undo-use"'));
     }

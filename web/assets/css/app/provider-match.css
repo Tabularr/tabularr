@@ -690,10 +690,13 @@
 }
 
 /* The panels of the order a card is open on, one for each place the order has to reach, side by
-   side and wrapping to the card's width. Each names its place with its icon, then says Done, its
-   button, Not needed, or Not possible, and its reason under that. Done is the color of a good
-   result, a place that needs nothing is muted, and Not possible keeps the text's color, because
-   its reason says what to do instead. */
+   side and wrapping to the card's width. Every panel has one layout: its first line names the
+   place with its icon on the left and holds its state or its button on the right, and its
+   sentences stand under that line. A state is a badge, Done in the success tone, Not needed in the
+   neutral one, and Not possible in the info tone, so a state never looks like something to click.
+   The first line is as tall as a small button whatever it holds, so a row of panels lines up, and a
+   panel too narrow for both parts puts the state or the button under the name rather than cut a
+   word. */
 .pm-reach {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
@@ -717,6 +720,15 @@
     background: var(--accent-bg-muted);
 }
 
+.pm-reach__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+    min-height: var(--ctl-height-sm);
+}
+
 .pm-reach__place {
     display: flex;
     align-items: center;
@@ -724,7 +736,6 @@
     margin: 0;
     color: var(--text-emphasis);
     font-weight: 600;
-    overflow-wrap: anywhere;
 }
 
 .pm-reach__icon {
@@ -744,39 +755,19 @@
 
 .pm-reach__state {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
-    font-size: var(--text-sm);
-}
-
-.pm-reach__done {
-    color: var(--success-text);
-    font-weight: 600;
-}
-
-.pm-reach__working {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    color: var(--text-muted);
-}
-
-.pm-reach__words {
-    font-weight: 600;
-}
-
-.pm-reach__panel.is-not-needed .pm-reach__words {
-    color: var(--text-muted);
 }
 
 .pm-reach__status:empty {
     display: none;
 }
 
+/* A panel's sentence is its message, what the place needs and why, so it takes the text's color,
+   as a description does, and reads at 4.5 to 1 in both themes. */
 .pm-reach__why {
     margin: 0;
-    color: var(--text-muted);
+    color: var(--text);
     font-size: var(--text-sm);
 }
 

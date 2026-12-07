@@ -323,6 +323,11 @@ All notable changes to this project are documented here. The format follows
   Jellyfin or Emby server that reads a series' episodes from TVDB says that its display orders are
   TVDB's and where to change it, and the .plexmatch Files panel says when Tabularr has not read the
   order Plex shows the series in yet.
+- **UI — Every panel on an Episode Matching card holds its state or its button beside its name.**
+  Done, Not needed, and Not possible are badges, green with a check, gray, and blue, so none looks
+  like a button, and the panels of a row line up. The buttons are named for what they do, because
+  the panel names the place: Write Files, Rename Files, and Open on TMDB or Open on TVDB. A panel's
+  sentence is in the text's color, which reads clearly in the dark theme too.
 - **UI — Episode Matching offers Write .plexmatch Files only where the task would write a file.**
   The card offered it where the task then wrote nothing, such as for an order Plex does not show
   the series in or when Plex lists an order that has every file at its own episode number. The

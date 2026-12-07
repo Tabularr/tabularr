@@ -128,6 +128,36 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
+     * Every panel of an open card has one layout: its first line holds the place's icon and name and,
+     * beside them, its state as a badge or its button, and its sentences stand under that line. Done
+     * is a success badge and Not needed a neutral one, so no state looks like a button
+     * (OWNER-ORDER-PANEL-LAYOUT).
+     */
+    public function testEveryPanelHoldsItsStateOrItsButtonOnItsFirstLine(): void
+    {
+        $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $plex = new EpisodeServerShows(4, 'Plex Main', 'plex', 2, 0, 0, true, 'Plex');
+        $user = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TMDB Seasons.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0], true);
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', false, true, null, servers: [$plex], tmdbService: 'themoviedb', usedBy: [$user]);
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => 'themoviedb|alternate:g1']);
+
+        preg_match_all('~<li class="pm-reach__panel[^"]*" data-reach="(\w+)">\s*<div class="pm-reach__head">\s*<p class="pm-reach__place">.*?</p>\s*<div class="pm-reach__state">\s*(.*?)\s*</div>\s*</div>~s', $html, $heads, PREG_SET_ORDER);
+        $states = [];
+        foreach ($heads as [, $place, $state]) {
+            $states[] = [$place, trim(strip_tags($state)), preg_match('~^<(?:span|button|a)\b[^>]*? class="([^"]*)"~', $state, $tag) === 1 ? $tag[1] : ''];
+        }
+
+        self::assertSame([
+            ['tabularr', 'Set in Tabularr', 'btn btn--sm btn--holds-press btn--primary'],
+            ['server', 'Done', 'badge badge--success'],
+            ['plexmatch', 'Not needed', 'badge'],
+            ['files', 'Not needed', 'badge'],
+            ['provider', 'Not needed', 'badge'],
+        ], $states, 'Each panel holds its state or its button on its first line.');
+        self::assertSame(5, substr_count($html, 'class="pm-reach__panel'));
+    }
+
+    /**
      * A media server that shows files of a series wrong says so in its panel of an open card, which
      * links to the view of Media Server Matching that lists them: Order Pending for a series of a
      * group that waits and Shown Wrong for any other. Nothing about the series stands under the
