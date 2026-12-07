@@ -1,7 +1,7 @@
 ---
 title: Purge Scanned Data
 description: Purge Scanned Data deletes for good what the scans recorded about one library, one library path, a work folder, or the files no library claims, a batch at a time, and keeps the libraries and the files on disk.
-order: 58
+order: 59
 covers:
   - task:b4631100
   - src/Tasks/System/PurgeScannedDataSystemTask.php
@@ -15,7 +15,7 @@ help:
 
 ## When to use it
 
-It is the task behind *Purge Scanned Data* in the menu of a library or a path on {page:Settings.Libraries}, *Delete Library* and *Delete Path* when you check *Also permanently delete all scanned data*, *Remove* on a work folder, and *Purge Orphaned Files* on {page:Settings.Database}. It runs in the background, because the purge of a library with hundreds of thousands of files takes minutes, and a page should never wait that long.
+It is the task behind *Purge Scanned Data* in the menu of a library or a path on {page:Settings.Libraries}, *Delete Library* and *Delete Path* when you check the box that also deletes the scanned data, such as *Also permanently delete all scanned data for this library*, *Remove* on a work folder, and *Purge Orphaned Files* on {page:Settings.Database}. It runs in the background, because the purge of a library with hundreds of thousands of files takes minutes, and a page should never wait that long.
 
 ## What it does
 

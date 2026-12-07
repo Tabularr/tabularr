@@ -42,7 +42,7 @@ final class LibraryRoutes
         $router->post('/ui/libraries/force-media-server/{type}', fn(Request $request): Response => $libraryMaintenanceController->forceMediaServer($request));
         $router->post('/ui/libraries/reread-names', fn(Request $request): Response => $libraryMaintenanceController->rereadNames($request));
         $router->post('/ui/libraries/purge', fn(Request $request): Response => $libraryMaintenanceController->purgeData($request));
-        $router->post('/ui/libraries/purge-orphaned', fn(Request $request): Response => $libraryMaintenanceController->purgeOrphaned());
+        $router->post('/ui/libraries/purge-orphaned', fn(Request $request): Response => $libraryMaintenanceController->purgeOrphaned($request));
         $router->get('/ui/libraries/purge-orphaned/preview', fn(Request $request): Response => $libraryMaintenanceController->purgeOrphanedPreview());
         $router->post('/ui/libraries/purge-emptied-titles', fn(Request $request): Response => $libraryMaintenanceController->purgeTitlesEmptiedByMoves($request));
         $router->get('/ui/libraries/purge-emptied-titles/preview', fn(Request $request): Response => $libraryMaintenanceController->purgeTitlesEmptiedByMovesPreview());

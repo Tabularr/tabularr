@@ -1368,7 +1368,7 @@ class TaskRegistry implements TaskLabels
             'b4631100',
             \App\Tasks\System\PurgeScannedDataSystemTask::class,
             'Purge Scanned Data',
-            'The scanned data of one library, one library path, a work folder, or the files no library claims is deleted for good, a batch at a time. The libraries, their settings, the files on disk, and the copies in the trash stay. It starts once you confirm a purge on the Settings → Libraries page or the Settings → Database page.',
+            'The scanned data of one library, one library path, a work folder, or the files no library claims is deleted for good, a batch at a time. The libraries, their settings, the files on disk, and the copies in the trash stay. It starts once you confirm a purge on the ' . SettingsPath::Libraries->value . ' page or the ' . SettingsPath::Database->value . ' page.',
             false,
             false,
             1,

@@ -2253,7 +2253,7 @@ async function deleteScope(scope, values) {
         // Opting into the purge reveals the heavier warning, and OK stays disabled until
         // it is acknowledged. Unchecking puts the gentler action back.
         checkbox: {
-            label: "Also permanently delete all scanned data for this " + scopeLabel,
+            label: isPath ? "Also permanently delete all scanned data for this path" : "Also permanently delete all scanned data for this library",
             escalate: {
                 detail: [{text: "This cannot be undone.", variant: "danger"}],
                 listLabel: "What will also be deleted:",

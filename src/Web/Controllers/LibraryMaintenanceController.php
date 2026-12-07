@@ -480,9 +480,10 @@ class LibraryMaintenanceController
      * Queues the purge of every media_files row whose file_path no longer falls under a
      * configured library path, and every title with an empty `title_path` with its identity,
      * and answers the job's ID. See
-     * {@see \App\Library\Cleanup\LibraryDataPurger::purgeOrphanedFiles()}.
+     * {@see \App\Library\Cleanup\LibraryDataPurger::purgeOrphanedFiles()}. The request carries
+     * nothing the purge reads, because the purge's scope is every orphaned file.
      */
-    public function purgeOrphaned(): Response
+    public function purgeOrphaned(Request $request): Response
     {
         return $this->purgeQueued($this->purgeLauncher->orphanedFiles());
     }

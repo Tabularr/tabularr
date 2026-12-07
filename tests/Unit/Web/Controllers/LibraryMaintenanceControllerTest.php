@@ -1026,7 +1026,7 @@ final class LibraryMaintenanceControllerTest extends TestCase
             ->with($this->callback(static fn(array $launch): bool => $launch['options'] === ['purge_orphaned_files' => true]))
             ->willReturn(Result::successWithArray(['job_id' => 57]));
 
-        $response = $this->controller->purgeOrphaned();
+        $response = $this->controller->purgeOrphaned($this->request());
 
         $this->assertResponse($response, 200, ['ok' => true, 'message' => 'Purge Scanned Data queued.', 'data' => ['job_id' => 57]]);
     }
