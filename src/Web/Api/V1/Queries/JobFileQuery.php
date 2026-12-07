@@ -55,7 +55,7 @@ final class JobFileQuery extends KeysetQuery
     public function outputPaths(int $jobId): Result
     {
         $rows = $this->runner->fetchAll(
-            'SELECT COALESCE(src.file_path, jf.file_path) AS source_path, out.file_path AS output_path
+            'SELECT /* bulk-read-allow: one row per file one run wrote a version of, which the run's end event names */ COALESCE(src.file_path, jf.file_path) AS source_path, out.file_path AS output_path
              FROM "runtime"."job_files" jf
              JOIN media_files out ON out.id = jf.new_media_file_id
              LEFT JOIN media_files src ON src.id = jf.media_file_id

@@ -246,7 +246,7 @@ class MediaIdentityPurgeRepository
     public function collectTitleIdsEmptiedByMoves(): Result
     {
         $fetchResult = $this->sqliteStatementRunner->fetchColumnList(
-            'SELECT mt.id ' . self::EMPTIED_BY_MOVES_SQL,
+            'SELECT /* bulk-read-allow: one int per title emptied by moves, at most one per title */ mt.id ' . self::EMPTIED_BY_MOVES_SQL,
             self::EMPTIED_BY_MOVES_BINDINGS,
             'collectTitleIdsEmptiedByMoves',
             LogCategory::forClass(self::class),
@@ -273,7 +273,7 @@ class MediaIdentityPurgeRepository
     public function collectTitleIdsWithoutFileRows(): Result
     {
         $fetchResult = $this->sqliteStatementRunner->fetchColumnList(
-            "SELECT mt.id FROM media_titles mt
+            "SELECT /* bulk-read-allow: one int per title that holds no file row, at most one per title */ mt.id FROM media_titles mt
               WHERE mt.title_path <> ''
                 AND NOT EXISTS (SELECT 1 FROM media_items mi
                                   JOIN media_files mf ON mf.media_item_id = mi.id

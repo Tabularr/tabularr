@@ -91,7 +91,7 @@ SQL;
         }
 
         $runner = new SqliteStatementRunner($db, $logger);
-        $candidates = $runner->fetchAll(self::CANDIDATES_SQL, [], 'Read the moved title pairs the library holds', $category);
+        $candidates = $runner->fetchAll('/* bulk-read-allow: one row for each emptied title and a title sharing its id, a few hundred at most */ ' . self::CANDIDATES_SQL, [], 'Read the moved title pairs the library holds', $category);
         if ($candidates->isFailure()) {
             return Result::databaseFailure('Could not read the moved title pairs: ' . $candidates->getMessage())->withCategory($category);
         }

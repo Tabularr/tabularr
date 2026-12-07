@@ -61,6 +61,10 @@ final class BulkReadMustBeBoundedRuleTest extends RuleTestCase
                 [$message('fetchColumnList', 'media_files'), 93],
                 // GROUP BY on a per-row column is one group per row.
                 [$message('fetchAll', 'media_files'), 103],
+                // A join's key compared with another table's column pins nothing.
+                [$message('fetchAll', 'media_files'), 207],
+                // An IN over a subquery nothing bounds is as big as its table.
+                [$message('fetchAll', 'media_files'), 217],
             ],
         );
     }

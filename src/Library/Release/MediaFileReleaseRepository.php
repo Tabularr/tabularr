@@ -345,7 +345,7 @@ class MediaFileReleaseRepository
     public function streamingServices(): Result
     {
         $result = $this->runner->fetchAll(
-            "SELECT mfr.streaming_service AS service, COUNT(*) AS files
+            "SELECT /* bulk-read-allow: one row per streaming service, a few dozen */ mfr.streaming_service AS service, COUNT(*) AS files
                FROM media_file_releases mfr
               CROSS JOIN media_files mf ON mf.id = mfr.media_file_id
               WHERE mf.deleted_at IS NULL

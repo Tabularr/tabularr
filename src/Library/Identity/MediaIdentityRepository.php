@@ -1367,7 +1367,7 @@ class MediaIdentityRepository
         // The range reads the title path index from the folder to the end of its subtree, '0'
         // being the character after '/', so the titles of a sibling such as `Movies 2` stay out.
         $rows = $this->sqliteStatementRunner->fetchAll(
-            'SELECT mt.id, mt.title_path FROM media_titles mt
+            'SELECT /* bulk-read-allow: the titles of one folder that have no kind, at most one per title */ mt.id, mt.title_path FROM media_titles mt
               WHERE (mt.title_path = :folder OR (mt.title_path >= :below AND mt.title_path < :after))
                 AND mt.kind IS NULL
                 AND EXISTS (SELECT 1 FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id AND mf.deleted_at IS NULL

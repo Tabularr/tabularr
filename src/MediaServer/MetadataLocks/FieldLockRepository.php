@@ -232,7 +232,7 @@ class FieldLockRepository
     public function titlePathsOfRun(int $jobId): Result
     {
         $rows = $this->runner->fetchAll(
-            'SELECT DISTINCT mt.title_path
+            'SELECT /* bulk-read-allow: one path per title one run locked, at most one per title */ DISTINCT mt.title_path
                FROM mediaserver_field_locks l
                JOIN mediaserver_titles s ON s.connection_id = l.connection_id AND s.remote_id = l.show_remote_id
                JOIN media_titles mt ON mt.id = s.media_title_id

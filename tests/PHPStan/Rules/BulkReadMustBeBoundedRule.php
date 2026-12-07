@@ -68,6 +68,16 @@ final class BulkReadMustBeBoundedRule implements Rule
     /** Travels in the SQL, like QueryPlanAuditor's marker. */
     public const string ALLOW_MARKER = '/* bulk-read-allow */';
 
+    /**
+     * The words that can follow a runtime hole the constant fragments leave after an `=`, so an
+     * `=` followed by one of them was followed by a value the code bound, such as
+     * `'WHERE id = ' . $id . ' AND ...'`.
+     */
+    private const array HOLE_FOLLOWERS = [
+        ')', ',', 'and', 'or', 'order', 'group', 'limit', 'having', 'union', 'where', 'join',
+        'left', 'inner', 'cross', 'on', 'then', 'else', 'when', 'end', 'collate',
+    ];
+
     private const array AGGREGATE_FUNCTIONS = [
         'count', 'sum', 'min', 'max', 'avg', 'total', 'group_concat',
     ];
@@ -109,13 +119,17 @@ final class BulkReadMustBeBoundedRule implements Rule
             return [];
         }
 
+        // A statement with runtime holes may hide its bound in one, so only a whole constant
+        // statement is held to a pin on a value, see constrainsRowIdentifyingColumn().
+        $whole = $scope->getType($sqlArg)->getConstantStrings() !== [];
         foreach ($this->readableSqlTexts($sqlArg, $scope) as $sql) {
-            if (\str_contains($sql, self::ALLOW_MARKER)) {
+            // The marker may carry its reason, `/* bulk-read-allow: one row per library */`.
+            if (\str_contains($sql, self::ALLOW_MARKER) || \str_contains($sql, '/* bulk-read-allow:')) {
                 continue;
             }
 
             $table = $this->largestLibraryScaledTable($sql);
-            if ($table === null || $this->isBounded($sql)) {
+            if ($table === null || $this->isBounded($sql, $whole)) {
                 continue;
             }
 
@@ -241,12 +255,12 @@ final class BulkReadMustBeBoundedRule implements Rule
     }
 
     /** Whether the statement carries any of the three accepted bounds. */
-    private function isBounded(string $sql): bool
+    private function isBounded(string $sql, bool $whole): bool
     {
         $tokens = $this->tokenize($sql);
 
         return $this->hasTopLevelWord($tokens, 'limit')
-            || $this->constrainsRowIdentifyingColumn($tokens)
+            || $this->constrainsRowIdentifyingColumn($tokens, $whole)
             || $this->isAggregateOnlyProjection($tokens);
     }
 
@@ -277,9 +291,19 @@ final class BulkReadMustBeBoundedRule implements Rule
      * this codebase produces is the scope predicate above, which the range check
      * already covers.
      *
+     * In a whole constant statement (`$whole`) a pin compares the column with a value, a
+     * placeholder, a number, a text, a function call or a scalar subquery, or with a list
+     * of them, see {@see isBoundValue()} and {@see isBoundList()}. A join's `ON d.id =
+     * m.dir_id` compares it with every row of another table, and `IN (SELECT id FROM
+     * temp.changed)` with as many rows as that table holds, so neither bounds the read:
+     * the kept Folder view's catch-up read 316,000 rows through both and ran a web worker
+     * out of its 256 MB. A statement with runtime holes takes any `=` or `IN` as a pin,
+     * because the value it compares with is often the hole itself, such as
+     * `'WHERE ' . $in->sql`.
+     *
      * @param list<array{word: string, depth: int}> $tokens
      */
-    private function constrainsRowIdentifyingColumn(array $tokens): bool
+    private function constrainsRowIdentifyingColumn(array $tokens, bool $whole): bool
     {
         $identifying = \array_map('strtolower', SettingsRegistry::ROW_IDENTIFYING_COLUMNS);
         $pinned = false;
@@ -289,16 +313,89 @@ final class BulkReadMustBeBoundedRule implements Rule
                 continue;
             }
             $next = $tokens[$index + 1]['word'] ?? '';
-            if ($next === '=' || $next === 'in') {
+            if ($next === '=' && (!$whole || $this->isBoundValue($tokens, $index + 2))) {
+                $pinned = true;
+                continue;
+            }
+            if ($next === 'in' && (!$whole || $this->isBoundList($tokens, $index + 2))) {
                 $pinned = true;
                 continue;
             }
             if ($next === '<' || $next === '>' || $next === '<=' || $next === '>=' || $next === 'between') {
                 return false;
             }
+            // `:id = mf.id` pins the column as well as `mf.id = :id` does.
+            $before = $tokens[$index - 1]['word'] ?? '';
+            if ($before === '=' && self::isValueToken($tokens[$index - 2]['word'] ?? '')) {
+                $pinned = true;
+            }
         }
 
         return $pinned;
+    }
+
+    /**
+     * Whether the token at `$at`, after an `=`, is one value: a placeholder, a number, a quoted
+     * text, a scalar subquery or a function call, or a runtime hole the constant fragments leave,
+     * which is a placeholder this codebase writes. A column name, as in a join's
+     * `ON mi.id = mf.media_item_id`, pins nothing, because it is every row of the other table.
+     *
+     * @param list<array{word: string, depth: int}> $tokens
+     */
+    private function isBoundValue(array $tokens, int $at): bool
+    {
+        $word = $tokens[$at]['word'] ?? '';
+        if ($word === '' || self::isValueToken($word) || $word === '(' || \in_array($word, self::HOLE_FOLLOWERS, true)) {
+            return true;
+        }
+
+        // A bare word followed by `(` is a function call, as in `= lower(:name)`. A word
+        // followed by another word is a qualified column, which the tokenizer split at its dot.
+        return ($tokens[$at + 1]['word'] ?? '') === '(';
+    }
+
+    /**
+     * Whether the parenthesized list that opens at `$at`, after an `IN`, is bounded: a list of
+     * placeholders, numbers, or texts, a runtime hole the constant fragments leave, or a subquery
+     * over a list PHP binds (`json_each(:ids)`) or one that is itself bounded. `IN (SELECT id FROM
+     * temp.changed)` is as big as that table, which nothing in the statement bounds: the kept
+     * Folder view's catch-up read 316,000 rows through it.
+     *
+     * @param list<array{word: string, depth: int}> $tokens
+     */
+    private function isBoundList(array $tokens, int $at): bool
+    {
+        if (($tokens[$at]['word'] ?? '') !== '(') {
+            return false;
+        }
+        $first = $tokens[$at + 1]['word'] ?? '';
+        if ($first === ')' || self::isValueToken($first)) {
+            return true;
+        }
+        if ($first !== 'select') {
+            return false;
+        }
+        $depth = $tokens[$at]['depth'];
+        $inner = [];
+        for ($index = $at + 1; isset($tokens[$index]); $index++) {
+            if ($tokens[$index]['word'] === ')' && $tokens[$index]['depth'] === $depth) {
+                break;
+            }
+            $inner[] = ['word' => $tokens[$index]['word'], 'depth' => $tokens[$index]['depth'] - $depth - 1];
+        }
+        foreach ($inner as $token) {
+            if ($token['word'] === 'json_each' || $token['word'] === 'carray') {
+                return true;
+            }
+        }
+
+        return $this->hasTopLevelWord($inner, 'limit') || $this->constrainsRowIdentifyingColumn($inner, true);
+    }
+
+    /** Whether `$word` is a placeholder, a number, or a quoted text, as the tokenizer emits them. */
+    private static function isValueToken(string $word): bool
+    {
+        return \str_starts_with($word, ':') || $word === '#' || $word === "'";
     }
 
     /**
@@ -419,8 +516,39 @@ final class BulkReadMustBeBoundedRule implements Rule
                 continue;
             }
 
+            // A single-quoted text is a value, which a pin reads, so it leaves one token.
+            if ($char === "'") {
+                $i = $this->skipQuoted($sql, $i, "'", "'");
+                $tokens[] = ['word' => "'", 'depth' => $depth];
+                continue;
+            }
+
+            // A placeholder is a value, `:name` or `?`, kept apart from the column it names.
+            if (($char === ':' || $char === '@' || $char === '$') && $i + 1 < $length && ($sql[$i + 1] === '_' || \ctype_alpha($sql[$i + 1]))) {
+                $start = ++$i;
+                while ($i < $length && ($sql[$i] === '_' || \ctype_alnum($sql[$i]))) {
+                    $i++;
+                }
+                $tokens[] = ['word' => ':' . \strtolower(\substr($sql, $start, $i - $start)), 'depth' => $depth];
+                continue;
+            }
+            if ($char === '?') {
+                $tokens[] = ['word' => ':?', 'depth' => $depth];
+                $i++;
+                continue;
+            }
+
+            // A number is a value, `#`.
+            if (\ctype_digit($char)) {
+                while ($i < $length && (\ctype_digit($sql[$i]) || $sql[$i] === '.')) {
+                    $i++;
+                }
+                $tokens[] = ['word' => '#', 'depth' => $depth];
+                continue;
+            }
+
             $closing = match ($char) {
-                "'", '"', '`' => $char,
+                '"', '`' => $char,
                 '[' => ']',
                 default => null,
             };

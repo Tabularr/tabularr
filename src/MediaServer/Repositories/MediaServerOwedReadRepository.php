@@ -927,7 +927,7 @@ class MediaServerOwedReadRepository
     public function libraryWaits(): Result
     {
         $fetch = $this->sqliteStatementRunner->fetchAll(
-            'SELECT p.connection_id, p.media_file_id, p.title_path, p.reads, p.owed_at, p.remote_library_id,
+            'SELECT /* bulk-read-allow: one row per file a media server owes a read of, read by a scan or a sync task, whose memory limit is sized for a whole library */ p.connection_id, p.media_file_id, p.title_path, p.reads, p.owed_at, p.remote_library_id,
                     p.library_mark, p.scan_mark, p.first_fill, COALESCE(mf.file_mtime, 0) AS file_mtime
                FROM "runtime"."mediaserver_owed_reads" p
                LEFT JOIN media_files mf ON mf.id = p.media_file_id
