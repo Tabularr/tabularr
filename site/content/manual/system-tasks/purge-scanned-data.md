@@ -47,15 +47,19 @@ Start it from one of the buttons above, which fill in what it purges. *Run Task*
 
 <!-- task:options b4631100 -->
 
-The page fills in every option, and a run purges exactly one of a library, a path, or the orphaned files.
+The page fills in every option, and a run purges exactly one of a library, a path, the orphaned files, or the titles you checked.
 
 ### Library to Purge, Path to Purge, and Purge Orphaned Files
 
 What the run purges. A path purges the files under it, which is how a work folder is purged too.
 
+### Titles to Purge and Titles Checked
+
+The titles that *Remove Empty Titles* and *Remove Albums Without Audio or Video* purge. *Titles to Purge* names the kind, *Empty Titles* or *Albums Without Audio or Video*, and *Titles Checked* holds the titles you checked in the dialog. The *Run Info* panel of the Task Monitor shows both in words, with the checked titles as a count, such as "6,000 titles".
+
 ### Remove After the Purge and Key of What Is Removed
 
-The library, the path, or the work folder that the run removes from the settings once its purge succeeded, which *Delete Library*, *Delete Path*, and *Remove* ask for.
+The library, the path, or the work folder that the run removes from the settings once its purge succeeded, which *Delete Library*, *Delete Path*, and *Remove* ask for. The *Run Info* panel names the choice in words: *The Library*, *The Library Path*, or *The Work Folder*.
 
 ## What it skips
 
