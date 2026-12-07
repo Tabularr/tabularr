@@ -85,7 +85,7 @@ A series' episodes can be numbered in more than one order, such as the order the
 
 The order comes from the first of these that names one:
 
-1. The order you chose for the series on the *Order* tab of [the media panel](../media-table/the-detail-panel.md#episode-order).
+1. The order you chose for the series in [Metadata Choices](../media-table/metadata-choices.md), or with *Set in Tabularr* under *Episode Matching* in {page:ReviewMatches}.
 2. The TMDB episode group the series is set to in Plex, such as `The Movie Database (Seasons)`.
 3. Sonarr's order for the series, because Sonarr names the files in it.
 4. Another order the series sets for itself in Plex, unless it is one of TVDB's named orders, such as `TheTVDB (Streaming)`.

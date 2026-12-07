@@ -22,7 +22,7 @@ help:
 
 Use it when a series on disk is numbered one way and Plex, Jellyfin, or Emby numbers it another, such as three seasons on disk that TMDB lists as one. It does not need Sonarr, and it leaves alone any series Sonarr holds.
 
-*Episode Matching* on {page:ReviewMatches} offers it among the ways out of a series under *Ready to Switch* or *Needs You*, as [Episode orders](/manual/media-table/episode-orders#ways-out-in-the-order-to-try-them) describes. *Rename Files to Episode Order…* there starts it on that series once you confirm, with the options set for the task on {page:Tasks}. It renames the files to the TMDB order Tabularr uses for the series, so the way asks you to use an order first when Tabularr uses none. The way says it cannot help while Sonarr or another media manager manages the series, and that it is not needed when a TMDB order has every file at the same episode number.
+*Episode Matching* on {page:ReviewMatches} offers it among the ways out of a series under *Episode: Order Found* or *Episode: No Match*, as [Episode orders](/manual/media-table/episode-orders#ways-out-in-the-order-to-try-them) describes. *Rename Files to Episode Order…* there starts it on that series once you confirm, with the options set for the task on {page:Tasks}. It renames the files to the TMDB order Tabularr uses for the series, so the way asks you to use an order first when Tabularr uses none. The way says it cannot help while Sonarr or another media manager manages the series, and that it is not needed when a TMDB order has every file at the same episode number.
 
 ## What it does
 
@@ -37,7 +37,7 @@ A series is renamed completely or not at all, because a series half in one order
 <!-- task:summary 3b3ffe32 -->
 
 1. Before anything changes, the run plans every series and saves the watch history of those it will rename.
-2. For each file it takes the TMDB episode Tabularr matched it to. The *Order* tab of the media panel shows the matches under *Compare*, and you can correct one there.
+2. For each file it takes the TMDB episode Tabularr matched it to. *Compare Episodes* on the series' card under *Episode Matching* in {page:ReviewMatches} shows the matches, and you can correct one there.
 3. It gives the file the number that episode has in the order. A file holding two episodes is renamed only when both sit next to each other in the order.
 4. It checks the whole series first:
    - Every file has a place.
@@ -74,8 +74,8 @@ A rename moves no file to [the trash](/manual/tasks/trash). The file's [File His
 
 The series needs a TMDB match, which brings TMDB's *Aired* and *Absolute* orders with it. A *DVD* order, or an order chosen for that series alone, has to be fetched first:
 
-1. Open the series' *Order* tab, which lists its orders.
-2. Choose *Fetch Other TMDB Orders* when it offers that.
+1. Find the series under *Episode Matching* in {page:ReviewMatches}, where the search field finds it by its name or its TMDB ID.
+2. Choose *Fetch Other TMDB Orders* on its card when the card offers that.
 
 Tabularr puts watch history back only when *Allow Writing Watch History* is on in the connection's dialog on {page:Settings.Connections}, and it starts off. While it is off, watch history is saved but not put back, and the panel says so above the options.
 
@@ -85,7 +85,7 @@ Tabularr puts watch history back only when *Allow Writing Watch History* is on i
 
 ### Episode Order
 
-*Each Series' Choice* uses the order Tabularr numbers the series by: the one chosen on its *Order* tab, else the order Plex plays it in, else the library path's. *Aired*, *DVD*, and *Absolute* use that TMDB order for every series, and skip a series TMDB has no such order for. An absolute order is a single season, so episode 25 becomes `S01E25`.
+*Each Series' Choice* uses the order Tabularr numbers the series by: the one chosen in its [Metadata Choices](../media-table/metadata-choices.md) or with *Set in Tabularr* in {page:ReviewMatches}, else the order Plex plays it in, else the library path's. *Aired*, *DVD*, and *Absolute* use that TMDB order for every series, and skip a series TMDB has no such order for. An absolute order is a single season, so episode 25 becomes `S01E25`.
 
 ### Allow Partial Renames
 

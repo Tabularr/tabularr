@@ -61,7 +61,7 @@ final class MetadataProviderTitleChoiceRepositoryTest extends LibraryMutationDat
     }
 
     /**
-     * Your Matches lists every match a person confirmed and every Not on they chose, for the
+     * Set by You lists every match a person confirmed and every Not on they chose, for the
      * providers asked about, newest first, with the record's name where Tabularr fetched it. An
      * episode order or a Hide alone is no decision of a match, and a cleared decision leaves.
      */

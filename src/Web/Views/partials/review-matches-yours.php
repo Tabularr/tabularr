@@ -12,7 +12,7 @@ use App\Web\Presenters\ViewEscape;
 use App\Web\Presenters\YourMatchRow;
 
 /**
- * The rows of Your Matches: each title match a person decided, newest first, with the provider,
+ * The rows of Set by You: each title match a person decided, newest first, with the provider,
  * the record confirmed or that the provider does not hold the title, and when it was decided.
  * Clear Decision gives the title back to automatic matching, and the page is drawn again in place
  * once it answers, so the row leaves and the later rows move up.
@@ -26,7 +26,7 @@ $dates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dat
 <?php if ($yours === [] && $searchText !== ''): ?>
     <?= EmptyState::html('No title in this view matches “' . $searchText . '”.', 'The search looks in each title\'s name, year, and folder name. Clear the search field to list every title in this view.', icon: Icon::Search) ?>
 <?php elseif ($yours === []): ?>
-    <?= EmptyState::html('You have decided no title match yet.', 'A match you confirm, or a Mark as Not on you choose, in the To Decide or Not Found view or in the Metadata Matches dialog of a title is listed here.', icon: Icon::ReviewMatches) ?>
+    <?= EmptyState::html('You have decided no title match yet.', 'A match you confirm, or a Mark as Not on you choose, in Title: Potential Match or Title: No Match or in the Metadata Matches dialog of a title is listed here.', icon: Icon::ReviewMatches) ?>
 <?php else: ?>
     <div class="pm-list">
         <?php foreach ($yours as $row): ?>

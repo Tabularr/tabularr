@@ -130,13 +130,13 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertSame([7], $this->titles(EpisodeOrderGroup::NotMatched));
         self::assertSame([11], $this->titles(EpisodeOrderGroup::NotFetched));
         self::assertSame([12, 13], $this->titles(EpisodeOrderGroup::NotOnTmdb), 'TMDB lists no episodes, or a person said so.');
-        self::assertSame(['TMDB lists no episodes', 'You marked it as not on TMDB'], array_map(static fn(EpisodeOrderReviewRow $row): string => $row->label(), $this->review()->page(EpisodeOrderGroup::NotOnTmdb, -1, 0)->getValue()));
-        self::assertSame('Not matched to TMDB yet', $this->review()->page(EpisodeOrderGroup::NotMatched, -1, 0)->getValue()[0]->label());
+        self::assertSame([['No Episodes', ''], ['No Episodes', 'You marked it as not on TMDB']], array_map(static fn(EpisodeOrderReviewRow $row): array => [$row->label(), $row->detail()], $this->review()->page(EpisodeOrderGroup::NotOnTmdb, -1, 0)->getValue()));
+        self::assertSame('Missing TMDB', $this->review()->page(EpisodeOrderGroup::NotMatched, -1, 0)->getValue()[0]->label());
         $unfetched = $this->review()->page(EpisodeOrderGroup::NotFetched, -1, 0)->getValue()[0];
-        self::assertSame(['The last fetch from TMDB failed', 'TMDB holds nothing at /tv/110.'], [$unfetched->label(), $unfetched->note()]);
+        self::assertSame(['Not Fetched', 'The last fetch from TMDB failed', 'TMDB holds nothing at /tv/110.'], [$unfetched->label(), $unfetched->detail(), $unfetched->note()]);
         $this->exec("UPDATE metadataprovider_titles SET failure = NULL WHERE media_title_id = 11");
         $unfetched = $this->review()->page(EpisodeOrderGroup::NotFetched, -1, 0)->getValue()[0];
-        self::assertSame(['Not fetched from TMDB yet', ''], [$unfetched->label(), $unfetched->note()]);
+        self::assertSame(['Not Fetched', '', ''], [$unfetched->label(), $unfetched->detail(), $unfetched->note()]);
         self::assertSame([2, 6], $this->titles(EpisodeOrderGroup::Fits));
 
         self::assertTrue($this->review()->setHidden(9, false)->isSuccess());
@@ -495,8 +495,8 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * Media Server Episodes splits the files a media server shows wrong by the group of their
-     * series: Waiting for Episode Matching keeps the series that wait under Episode Matching, whose files often
+     * Media Server Matching splits the files a media server shows wrong by the group of their
+     * series: Order Pending keeps the series that wait under Episode Matching, whose files often
      * show right once the series has its order, and Wrong Episodes keeps the rest. A view of one
      * series keeps every file of it.
      */
@@ -572,7 +572,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertSame(EpisodeOrderLine::NOT_OFFERED, $row->best()->offered);
         self::assertSame(EpisodeOrderLine::OFFERED, $row->lines[1]->offered);
         self::assertTrue($row->lines[1]->inUse);
-        self::assertSame('Every file at the same episode number in TMDB g1, which Plex does not offer', $row->label());
+        self::assertSame(['Order Found', 'Plex does not offer TMDB g1'], [$row->label(), $row->detail()]);
         self::assertSame('', $row->note(), 'The way out says what Plex cannot do.');
         self::assertStringContainsString('does not list this order', $row->ways()[0]->why());
         self::assertSame([1, 2], $row->seasonTable()['seasons']);
@@ -905,7 +905,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertSame(1, $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0]->best()?->score?->toReview(), 'The row counts one file to review.');
 
         $this->exec('UPDATE metadataprovider_titles SET episodes_to_review = NULL, episode_lists_fetched_at = NULL');
-        self::assertSame('Not counted yet', $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0]->label(), 'An update left it to the next merge.');
+        self::assertSame('Not counted yet', $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0]->detail(), 'An update left it to the next merge.');
         self::assertSame('1 of 2 at the same episode number', $this->review()->linesFor(1)->getValue()[0]->sentence(), 'The list of one series is counted now.');
     }
 
@@ -922,17 +922,17 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
         self::assertTrue($this->review()->fetchOrders(1)->isSuccess());
         self::assertSame(['aired:'], array_map(static fn(EpisodeOrderLine $line): string => $line->value, $this->review()->linesFor(1)->getValue()));
-        self::assertSame(['TMDB Seasons could not be fetched: The fake provider answered BadAnswer. A scan asks again after a wait.'], $this->review()->failures(1));
-        self::assertTrue($this->review()->canFetch(1), 'A person can ask again.');
+        self::assertSame(['TMDB Seasons could not be fetched: The fake provider answered BadAnswer. A scan asks again after a wait.'], $this->card(1)->orderFailures);
+        self::assertTrue($this->card(1)->canFetchOrders, 'A person can ask again.');
         self::assertStringContainsString('TMDB Seasons could not be fetched', $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0]->note());
 
         $this->exec("UPDATE metadataprovider_episode_orders SET failures = 4, next_try_at = '2199-01-01 00:00:00' WHERE failure IS NOT NULL");
-        self::assertSame(['TMDB Seasons could not be fetched: The fake provider answered BadAnswer. It failed 4 times, so a scan no longer asks for it. Scan & Update and Fetch Other TMDB Orders do.'], $this->review()->failures(1));
+        self::assertSame(['TMDB Seasons could not be fetched: The fake provider answered BadAnswer. It failed 4 times, so a scan no longer asks for it. Scan & Update and Fetch Other TMDB Orders do.'], $this->card(1)->orderFailures);
         unset($this->episodes->failures['10|alternate|g1']);
         $this->episodes->episodes['10|alternate|g1'] = [FakeMetadataProviderEpisodes::episode(1, 1, 'The Amber Gate')];
         self::assertTrue($this->review()->fetchOrders(1)->isSuccess());
-        self::assertSame([], $this->review()->failures(1));
-        self::assertFalse($this->review()->canFetch(1));
+        self::assertSame([], $this->card(1)->orderFailures);
+        self::assertFalse($this->card(1)->canFetchOrders);
 
         $this->episodes->failures['10|aired|'] = MetadataProviderFailure::KeyRefused;
         self::assertTrue($this->review()->fetchOrders(1)->isFailure(), 'A refused key ends the fetch.');
@@ -988,7 +988,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->exec("UPDATE media_files SET deleted_at = '" . self::NOW . "' WHERE id = 1201");
 
         $row = $this->review()->page(EpisodeOrderGroup::Fits, 20, 0)->getValue()[0];
-        self::assertSame(['Only specials on disk', []], [$row->label(), $row->ways()]);
+        self::assertSame(['Only specials on disk', []], [$row->detail(), $row->ways()]);
         self::assertSame('Only specials on disk', $this->review()->linesFor(1)->getValue()[0]->sentence());
     }
 
@@ -1217,8 +1217,27 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             new \App\MetadataProvider\EpisodeRename\EpisodeRenameRepository($this->main, $this->factory, $this->logger),
             new \App\MediaServer\Plexmatch\PlexmatchReaders([]),
             new \App\MetadataProvider\Repositories\MetadataProviderTitleChoiceRepository($this->main, $this->logger, $this->factory),
+            self::noNextEpisode(),
             new \App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch($orders, $lists, $upkeep, $providers, $episodes, $availability, $connections, $choices),
         );
+    }
+
+    /** The series as its card shows it now. */
+    private function card(int $titleId): EpisodeOrderReviewRow
+    {
+        $row = $this->review()->rowFor($titleId)->getValue();
+        self::assertInstanceOf(EpisodeOrderReviewRow::class, $row);
+
+        return $row;
+    }
+
+    /** A warning of the next episode that warns of nothing, for the tests that read none. */
+    private static function noNextEpisode(): \App\Web\Services\NextEpisodeWarning
+    {
+        $next = self::createStub(\App\Web\Services\NextEpisodeWarning::class);
+        $next->method('episodesOf')->willReturn(Result::successWithArray([]));
+
+        return $next;
     }
 
     public function testChangedInPlexListsWhatTheAppSetAndLeavesWhatPlexWasGivenSince(): void

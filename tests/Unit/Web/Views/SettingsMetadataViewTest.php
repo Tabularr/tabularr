@@ -195,7 +195,7 @@ final class SettingsMetadataViewTest extends TestCase
         }
         self::assertCount(2, $lines, 'The shared description, then the sentence about the top bar.');
         self::assertSame(
-            'While Match Titles by Name is off, no title waits to be decided, so the number beside Metadata Matches in the top bar often counts the series that wait under Episode Matching or the files under Media Server Episodes, which can be far more. The overview of the Metadata Matches page says which area the number counts.',
+            'While Match Titles by Name is off, no title waits to be decided, so the number beside Metadata Matches in the top bar often counts the series that wait under Episode Matching or the files under Media Server Matching, which can be far more. The overview of the Metadata Matches page says which area the number counts.',
             $lines[1],
         );
         self::assertSame(1, $this->nodeCount($xpath, '//*[@data-setting-key="metadata.match_titles"]//*[@class="settings-row-desc"][2]//a[@href="/metadata-matches"]'), 'The page is a link.');

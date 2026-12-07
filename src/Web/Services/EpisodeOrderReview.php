@@ -42,6 +42,7 @@ use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\EpisodeOrderSource;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\Models\PersonOrderChoice;
+use App\MetadataProvider\NextEpisode\NextEpisode;
 use App\MetadataProvider\Repositories\MetadataProviderTitleChoiceRepository;
 use App\MetadataProvider\Support\MetadataProviderTitlePage;
 use App\Web\Presenters\EpisodeCompareRow;
@@ -77,6 +78,7 @@ class EpisodeOrderReview
         private readonly EpisodeRenameRepository $renames,
         private readonly PlexmatchReaders $plexmatchReaders,
         private readonly MetadataProviderTitleChoiceRepository $titleChoices,
+        private readonly NextEpisodeWarning $nextEpisodes,
         private readonly EpisodeOrderFetch $fetch,
     ) {}
 
@@ -143,7 +145,7 @@ class EpisodeOrderReview
     /**
      * The series that a media server shows a file of as the wrong episode and that wait under
      * Episodes, in one of {@see EpisodeOrderGroup::waiting()}, whose files show right once the
-     * series has its order. Media Server Episodes lists their files under Waiting for Episode Matching and
+     * series has its order. Media Server Matching lists their files under Order Pending and
      * the rest under Wrong Episodes. None while Episode Matching is off.
      *
      * @return Result<list<int>>
@@ -168,9 +170,9 @@ class EpisodeOrderReview
     }
 
     /**
-     * The series a view of Media Server Episodes keeps: Waiting for Episode Matching those that wait under
+     * The series a view of Media Server Matching keeps: Order Pending those that wait under
      * Episodes, and Wrong Episodes every other series. While Episode Matching is off no series waits there,
-     * so Wrong Episodes keeps every file and Waiting for Episode Matching none. A view narrowed to one series
+     * so Wrong Episodes keeps every file and Order Pending none. A view narrowed to one series
      * keeps every file of it, because Metadata Matches opens the one view that lists that series'
      * files, which {@see ProviderMatchReview::wrongViewOf()} names.
      *
@@ -196,7 +198,7 @@ class EpisodeOrderReview
     }
 
     /**
-     * How many series of a group hold a search's text in their name, year, or folder, which is
+     * How many series of a group a search finds by name, year, folder, or ID, which is
      * the total Episode Orders shows while a person searches.
      *
      * @return Result<int>
@@ -216,7 +218,7 @@ class EpisodeOrderReview
 
     /**
      * One page of a group. A negative limit reads the group whole. A search keeps the series
-     * whose name, year, or folder holds its text.
+     * the search finds by name, year, folder, or ID.
      *
      * @return Result<list<EpisodeOrderReviewRow>>
      */
@@ -292,10 +294,11 @@ class EpisodeOrderReview
             foreach ($failed->getValue() as $order) {
                 $failures[$order->mediaTitleId][] = EpisodeOrderFailureText::sentence(self::providerLabel($tmdb), $order);
             }
-            // What the servers show and who names the files only add to a row, so a failed read
-            // is logged and the rows are drawn without them.
+            // What the servers show, who names the files, and the next episode only add to a row, so
+            // a failed read is logged and the rows are drawn without them.
             $servers = $this->wrong->seriesOnServers($ids)->log($this->resultHandler, __METHOD__);
             $managers = $this->renames->managersOf($ids)->log($this->resultHandler, __METHOD__);
+            $nextEpisodes = $this->nextEpisodes->episodesOf($ids)->log($this->resultHandler, __METHOD__);
             foreach ($chunk as $row) {
                 $titleId = RowCast::int($row['id'] ?? null);
                 $of = $seasons->getValue()[$titleId] ?? ['files' => [], 'listed' => []];
@@ -308,6 +311,7 @@ class EpisodeOrderReview
                     $failures[$titleId] ?? [],
                     array_map(fn(array $server): EpisodeServerShows => EpisodeServerShows::of($server, $this->plexmatchReaders->forType($server['service']) !== null, ConnectionTypes::find($server['service'])->label ?? ''), $servers->isSuccess() ? $servers->getValue()[$titleId] ?? [] : []),
                     $manager === '' ? '' : ConnectionTypes::find($manager)->label ?? $manager,
+                    $nextEpisodes->isSuccess() ? $nextEpisodes->getValue()[$titleId] ?? null : null,
                 );
             }
         }
@@ -317,8 +321,8 @@ class EpisodeOrderReview
 
     /**
      * One page of the series whose TMDB episode order a person set in Tabularr, the newest first,
-     * which Set in Tabularr lists. A negative limit reads them all. A search keeps the series whose
-     * name, year, or folder holds its text.
+     * which Set in Tabularr lists. A negative limit reads them all. A search keeps the series it
+     * finds by name, year, folder, or ID.
      *
      * @return Result<list<PersonOrderChoice>>
      */
@@ -387,7 +391,7 @@ class EpisodeOrderReview
 
     /**
      * One page of the series whose order the app set in a media server, the newest first. A
-     * search keeps the series whose name, year, or folder holds its text.
+     * search keeps the series the search finds by name, year, folder, or ID.
      *
      * @return Result<list<OrderChange>>
      */
@@ -495,38 +499,19 @@ class EpisodeOrderReview
         return Result::successWithArray($titles, 'Series without their files read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
-    /** How many specials of a series are on disk, which no score counts. */
-    public function specials(int $titleId): int
-    {
-        $seasons = $this->review->seasons([$titleId])->log($this->resultHandler, __METHOD__);
-
-        return $seasons->isSuccess() ? $seasons->getValue()[$titleId]['files'][0] ?? 0 : 0;
-    }
-
-    /** Whether TMDB holds the series' episodes and its other orders were never fetched. */
-    public function canFetch(int $titleId): bool
-    {
-        $tmdb = $this->service(ExternalIdScheme::Tmdb);
-        $found = $this->review->find($tmdb, $this->service(ExternalIdScheme::Tvdb), $titleId)->log($this->resultHandler, __METHOD__);
-        $row = $found->isSuccess() ? $found->getValue() : null;
-
-        // An order that failed was not fetched either.
-        return is_array($row) && $this->available()
-            && (RowCast::nullableString($row['episode_lists_fetched_at'] ?? null) === null || $this->failures($titleId) !== [])
-            && RowCast::nullableString($row['episodes_fetched_at'] ?? null) !== null;
-    }
-
     /**
-     * Why orders of a series could not be fetched, one sentence each.
+     * Whether TMDB holds the series' episodes and its other orders were never fetched, or one of
+     * them failed, which Fetch Other TMDB Orders on its card asks for.
      *
-     * @return list<string>
+     * @param array<string, mixed> $row
+     * @param list<string> $failures Why orders of the series could not be fetched.
      */
-    public function failures(int $titleId): array
+    private function canFetchOrders(array $row, array $failures): bool
     {
-        $tmdb = $this->service(ExternalIdScheme::Tmdb);
-        $failed = $this->orders->failedOf([$titleId], $tmdb)->log($this->resultHandler, __METHOD__);
-
-        return $failed->isSuccess() ? array_map(static fn(StoredEpisodeOrder $order): string => EpisodeOrderFailureText::sentence(self::providerLabel($tmdb), $order), $failed->getValue()) : [];
+        // An order that failed was not fetched either.
+        return $this->available()
+            && (RowCast::nullableString($row['episode_lists_fetched_at'] ?? null) === null || $failures !== [])
+            && RowCast::nullableString($row['episodes_fetched_at'] ?? null) !== null;
     }
 
     /**
@@ -750,8 +735,9 @@ class EpisodeOrderReview
      * @param list<string> $failures
      * @param list<EpisodeServerShows> $servers What each media server shows of the series.
      * @param string $managedBy The media manager that names the series' files, '' for none.
+     * @param array{episode: NextEpisode, servers: list<string>}|null $nextEpisode The next episode to warn of, or null.
      */
-    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = ''): EpisodeOrderReviewRow
+    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null): EpisodeOrderReviewRow
     {
         $group = EpisodeOrderGroup::tryFrom(RowCast::string($row['grp'] ?? null)) ?? EpisodeOrderGroup::Needs;
         $tmdb = $this->service(ExternalIdScheme::Tmdb);
@@ -791,6 +777,9 @@ class EpisodeOrderReview
             MetadataProviderTitlePage::url($this->service(ExternalIdScheme::Tvdb), MediaKind::Series->titleKind(), RowCast::string($row['tvdb_provider_id'] ?? null)),
             RowCast::string($row['tvdb_provider_id'] ?? null),
             self::orderSource($row, $managedBy),
+            $this->canFetchOrders($row, $failures),
+            $nextEpisode['episode'] ?? null,
+            $nextEpisode['servers'] ?? [],
         );
     }
 

@@ -143,9 +143,9 @@ final class ReviewMatchesQueryTest extends TestCase
 
     /**
      * A view the address names that is not there, an unknown one or the Missing view of a
-     * provider that is turned off, opens To Decide and keeps the name the address asked for on
-     * every page of To Decide, so the page can say so, while every address the page writes names
-     * To Decide. A redirect keeps the name with askedUrl().
+     * provider that is turned off, opens Potential Match and keeps the name the address asked for on
+     * every page of Potential Match, so the page can say so, while every address the page writes names
+     * Potential Match. A redirect keeps the name with askedUrl().
      */
     public function testAViewTheAddressNamesThatIsNotThereIsKeptForTheLineThatSaysSo(): void
     {
@@ -154,9 +154,9 @@ final class ReviewMatchesQueryTest extends TestCase
 
         self::assertSame([ReviewMatchesQuery::NEEDS_REVIEW, 'nothing'], [$unknown->view, $unknown->asked]);
         self::assertSame([ReviewMatchesQuery::NEEDS_REVIEW, 'missing-thetvdb'], [$off->view, $off->asked]);
-        self::assertSame('nothing', $unknown->withPage(2)->asked, 'Another page of To Decide still says so.');
+        self::assertSame('nothing', $unknown->withPage(2)->asked, 'Another page of Potential Match still says so.');
         self::assertSame('missing-thetvdb', $off->withPage(2)->asked);
-        self::assertSame('', $unknown->withType('movie')->asked, 'A kind chosen on the page is a choice of To Decide.');
+        self::assertSame('', $unknown->withType('movie')->asked, 'A kind chosen on the page is a choice of Potential Match.');
         self::assertSame('', (new ReviewMatchesQuery('missing-thetvdb', providers: self::PROVIDERS))->asked);
         self::assertSame('', (new ReviewMatchesQuery(providers: self::PROVIDERS))->asked);
         self::assertSame('', (new ReviewMatchesQuery('', providers: self::PROVIDERS))->asked, 'An empty view names nothing.');
@@ -202,7 +202,7 @@ final class ReviewMatchesQueryTest extends TestCase
     }
 
     /**
-     * The CSV file of Episodes and of Media Server Episodes holds the rows the page
+     * The CSV file of Episodes and of Media Server Matching holds the rows the page
      * shows, so its address carries the group, the one series, and the search the page shows.
      */
     public function testTheCsvFileKeepsTheGroupTheSeriesAndTheSearchOfThePage(): void

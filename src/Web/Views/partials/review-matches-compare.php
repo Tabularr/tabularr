@@ -19,6 +19,7 @@ use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\MatchesMenu;
 use App\Web\Presenters\MatchesNote;
+use App\Web\Presenters\MatchesViewName;
 use App\Web\Presenters\ProviderCredit;
 use App\Web\Presenters\ProviderMark;
 use App\Web\Presenters\ReviewMatchesQuery;
@@ -94,13 +95,13 @@ $siteButton = static function (string $label, Icon $icon, string $url, bool $fol
 };
 
 [$viewLabel, $sentences] = match ($view) {
-    ReviewMatchesQuery::COMPARE_RECORDS => ['Unlinked Records', [
+    ReviewMatchesQuery::COMPARE_RECORDS => [MatchesViewName::label(ReviewMatchesQuery::COMPARE_RECORDS), [
         'Each ' . ($side === CompareSide::Tvdb ? 'series' : 'title') . ' listed here has a match on both sites.',
         'Its ' . $lacks . ' record names no ' . $has . ' record, or names another one.',
         'A record that names another one may be right when Tabularr matched the title to the wrong ' . $has . ' record, so look at both before you edit.',
         'Edit on ' . $lacks . ' opens the page on ' . $lacks . ' for editing the record' . ($side === CompareSide::Tvdb ? '\'s external IDs.' : ', which asks you to sign in first.'),
     ]],
-    ReviewMatchesQuery::COMPARE_SEASONS => ['Different Seasons', $side === CompareSide::Tvdb ? [
+    ReviewMatchesQuery::COMPARE_SEASONS => [MatchesViewName::label(ReviewMatchesQuery::COMPARE_SEASONS), $side === CompareSide::Tvdb ? [
         'Each series listed here has seasons that no TMDB order Tabularr keeps splits as TVDB does.',
         'An episode group on TMDB with the seasons of TVDB gives every Tabularr user an order that fits.',
         'TMDB\'s Episode Groups opens the Episode Groups section of the series\' edit page on TMDB, which asks you to sign in first.',
@@ -108,7 +109,7 @@ $siteButton = static function (string $label, Icon $icon, string $url, bool $fol
         'Each series listed here has seasons that TVDB splits differently from TMDB.',
         'TVDB\'s Seasons opens the list of the series\' seasons on TVDB.',
     ]],
-    default => ['Missing Titles', [
+    default => [MatchesViewName::label(ReviewMatchesQuery::COMPARE_TITLES, side: $side), [
         'Each title listed here has a ' . $has . ' match and no ' . $lacks . ' match.',
         'Search ' . $lacks . ' checks whether ' . $lacks . ' lists it under another name.',
         'Add to ' . $lacks . ' opens the page on ' . $lacks . ' for adding a ' . ($side === CompareSide::Tvdb ? 'title, after its sign-in page.' : 'movie or a series, and the page for a movie asks for its TMDB ID first.'),
@@ -339,7 +340,7 @@ $siteButton = static function (string $label, Icon $icon, string $url, bool $fol
         echo 'A search that found nothing is a strong hint, not proof, that ' . ViewEscape::escape($lacks) . ' lacks a title.';
         if ($review['undecided'] > 0) {
             echo ' ' . ViewEscape::escape(CountFormatter::withNoun($review['undecided'], 'more title has candidates on ' . $lacks . ', and it waits under', 'more titles have candidates on ' . $lacks . ', and they wait under'))
-                . ' <a href="' . ViewEscape::escape(MatchesMenu::viewUrl(ReviewMatchesQuery::NEEDS_REVIEW)) . '">To Decide</a>.';
+                . ' <a href="' . ViewEscape::escape(MatchesMenu::viewUrl(ReviewMatchesQuery::NEEDS_REVIEW)) . '">' . ViewEscape::escape(MatchesViewName::qualified(ReviewMatchesQuery::NEEDS_REVIEW)) . '</a>.';
         }
         if ($side === CompareSide::Tmdb && ($review['ranked'] ?? false) === true) {
             echo ' The best known titles come first, by the number of votes on TMDB.';

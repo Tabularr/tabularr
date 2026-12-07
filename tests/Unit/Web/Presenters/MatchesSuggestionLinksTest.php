@@ -16,7 +16,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Every sentence a Suggested box of Metadata Matches can say ends with a button that opens the view
- * it names and says which view that is, on the overview and in each area's heading alike, so a
+ * it names and says which view that is, with its area, such as "Open Title: Potential Match", on the overview and in each area's heading alike, so a
  * person never has to work out where the sentence means.
  */
 final class MatchesSuggestionLinksTest extends TestCase
@@ -33,21 +33,21 @@ final class MatchesSuggestionLinksTest extends TestCase
      */
     public static function suggestions(): iterable
     {
-        yield 'titles to decide' => [new MatchesFigures(toDecide: 3, missing: self::PROVIDERS), MatchesArea::Titles, 'To Decide'];
-        yield 'titles not found' => [new MatchesFigures(notFound: ['TMDB' => 2], missing: self::PROVIDERS), MatchesArea::Titles, 'Not Found'];
-        yield 'one title not found' => [new MatchesFigures(notFound: ['TMDB' => 1], missing: self::PROVIDERS), MatchesArea::Titles, 'Not Found'];
-        yield 'titles moved' => [new MatchesFigures(moved: 4, missing: self::PROVIDERS), MatchesArea::Titles, 'Moved Titles'];
+        yield 'titles to decide' => [new MatchesFigures(toDecide: 3, missing: self::PROVIDERS), MatchesArea::Titles, 'Title: Potential Match'];
+        yield 'titles not found' => [new MatchesFigures(notFound: ['TMDB' => 2], missing: self::PROVIDERS), MatchesArea::Titles, 'Title: No Match'];
+        yield 'one title not found' => [new MatchesFigures(notFound: ['TMDB' => 1], missing: self::PROVIDERS), MatchesArea::Titles, 'Title: No Match'];
+        yield 'titles moved' => [new MatchesFigures(moved: 4, missing: self::PROVIDERS), MatchesArea::Titles, 'Title: Moved'];
         yield 'titles missing a match while matching is off' => [
             new MatchesFigures(matchingOn: false, missing: [['service' => 'themoviedb', 'label' => 'TMDB', 'count' => 5, 'needed' => 5, 'unneeded' => [], 'fetchFailed' => 0]]),
             MatchesArea::Titles,
-            'Missing TMDB',
+            'Title: Missing TMDB',
         ];
-        yield 'series ready to switch' => [new MatchesFigures(missing: self::PROVIDERS, orderGroups: ['switch' => 135]), MatchesArea::Episodes, 'Ready to Switch'];
-        yield 'series that need a person' => [new MatchesFigures(missing: self::PROVIDERS, orderGroups: ['needs' => 7]), MatchesArea::Episodes, 'Needs You'];
+        yield 'series ready to switch' => [new MatchesFigures(missing: self::PROVIDERS, orderGroups: ['switch' => 135]), MatchesArea::Episodes, 'Episode: Order Found'];
+        yield 'series that need a person' => [new MatchesFigures(missing: self::PROVIDERS, orderGroups: ['needs' => 7]), MatchesArea::Episodes, 'Episode: No Match'];
         yield 'files shown wrong' => [
             new MatchesFigures(missing: self::PROVIDERS, wrongShown: 9, servers: [['name' => 'Plex', 'shown' => 100, 'wrong' => 9]]),
             MatchesArea::Servers,
-            'Wrong Episodes',
+            'Media Server: Wrong Episodes',
         ];
     }
 
@@ -77,9 +77,9 @@ final class MatchesSuggestionLinksTest extends TestCase
     public static function compareSuggestions(): iterable
     {
         foreach (CompareSide::cases() as $side) {
-            yield $side->value . ' titles' => [$side, ReviewMatchesQuery::COMPARE_TITLES, 'Missing Titles'];
-            yield $side->value . ' records' => [$side, ReviewMatchesQuery::COMPARE_RECORDS, 'Unlinked Records'];
-            yield $side->value . ' seasons' => [$side, ReviewMatchesQuery::COMPARE_SEASONS, 'Different Seasons'];
+            yield $side->value . ' titles' => [$side, ReviewMatchesQuery::COMPARE_TITLES, 'Compare: Only on ' . $side->hasLabel()];
+            yield $side->value . ' records' => [$side, ReviewMatchesQuery::COMPARE_RECORDS, 'Compare: Unlinked Records'];
+            yield $side->value . ' seasons' => [$side, ReviewMatchesQuery::COMPARE_SEASONS, 'Compare: Different Seasons'];
         }
     }
 

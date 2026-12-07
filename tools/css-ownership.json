@@ -8,7 +8,7 @@
     "segmented-control.css": {"kind": "component", "owns": ["segmented-control"]},
     "tabs.css": {"kind": "component", "owns": ["tabs"], "inputs": ["--tabs-ground", "--tabs-end"]},
     "progress.css": {"kind": "component", "owns": ["progress"]},
-    "episode-orders.css": {"kind": "component", "owns": ["eo"], "inputs": ["--eo-key"]},
+    "episode-orders.css": {"kind": "component", "owns": ["eo"]},
     "set-episode-order.css": {"kind": "component", "owns": ["so"]},
     "forms.css": {"kind": "component", "owns": ["field", "control"]},
     "search-field.css": {"kind": "component", "owns": ["search-field"]},

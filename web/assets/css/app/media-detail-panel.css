@@ -1173,102 +1173,13 @@
     margin-left: auto;
 }
 
-/* Order: how a series' files fit each order, and beside it the order each metadata provider
-   follows, a form to a provider. On a narrower pane the choices move under the orders, and a line
-   over them says which are chosen. The choices take 400px, so each line of what the stored
-   episodes hold, such as "TVDB's episodes are in the Absolute Order, from the media manager.",
-   stays on one line. */
+/* Order: where a series stands in its episode orders, its season table as wide as the pane allows
+   and no wider than a long line reads. */
 .media-detail__order {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 400px;
-    gap: var(--space-8) var(--space-12);
+    gap: var(--space-8);
     max-width: 1700px;
-}
-
-/* In a narrower window the choices take 340px, so the orders beside them keep the room their
-   table needs, and a line of what the stored episodes hold may wrap. */
-@media (width < 1500px) {
-    .media-detail__order {
-        grid-template-columns: minmax(0, 1fr) 340px;
-    }
-}
-
-.media-detail__order-fit {
     min-width: 0;
-}
-
-.media-detail__order-now {
-    display: none;
-    margin: 0;
-    font-size: var(--text-label);
-}
-
-.media-detail__order-set,
-.media-detail__order-forms {
-    display: grid;
-    align-content: start;
-    gap: var(--space-6) var(--space-12);
-}
-
-@media (width < 1200px) {
-    .media-detail__order {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .media-detail__order-source,
-    .media-detail__order-choices {
-        display: contents;
-    }
-
-    .media-detail__order-now {
-        display: block;
-        order: -1;
-    }
-
-    .media-detail__order-forms {
-        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    }
-}
-
-/* A series' episode order for a metadata provider: the order, and what the stored episodes
-   hold. The label and its dropdown share the first row and every line runs under both, so the
-   Order tab shows both providers' choices and the description without a scroll. */
-.media-detail__episode-order {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-content: start;
-    align-items: center;
-    gap: var(--space-2) var(--space-6);
-}
-
-.media-detail__episode-order > * {
-    grid-column: 1 / -1;
-}
-
-.media-detail__episode-order > .media-detail__episode-order-label {
-    grid-row: 1;
-    grid-column: 1;
-}
-
-.media-detail__episode-order > .media-detail__episode-order-field {
-    grid-row: 1;
-    grid-column: 2;
-}
-
-.media-detail__episode-order-field {
-    max-width: 300px;
-}
-
-.media-detail__episode-order-label {
-    color: var(--text-emphasis);
-    font-size: var(--text-sm);
-    font-weight: 600;
-}
-
-.media-detail__episode-order-text {
-    margin: 0;
-    color: var(--text);
-    font-size: var(--text-caption);
 }
 
 /* A comparison's volumes, or a folder's subfolders, take the room the row has left and fold

@@ -241,7 +241,7 @@ export async function setInPlex(button) {
     if (typeof data.review === "string") {
         working(button, false, label);
         setInlineStatus(status, "");
-        void openEpisodeOrder({titles: [title], wish, connection: String(data.connection ?? ""), filter: "change", note: data.review, back});
+        void openEpisodeOrder({titles: [title], wish, connection: String(data.connection ?? ""), filter: "change", note: data.review, back, into: layerOf(button)});
         return;
     }
     if (typeof data.nothing === "string") {
@@ -262,6 +262,17 @@ export async function setInPlex(button) {
         setInlineStatus(status, name + " is set in Plex.", {tone: "success"});
         button.replaceWith(undoButton(title));
     });
+}
+
+/**
+ * The modal anchor Compare Episodes is drawn in, such as the one stacked over the Task Monitor, so
+ * Set Episode Order in Plex opens in the same layer and leaves what is under it open.
+ *
+ * @param {HTMLElement} button @returns {string} its selector, or "" when it has no anchor
+ */
+function layerOf(button) {
+    const anchor = button.closest("#episode-compare-modal")?.parentElement;
+    return anchor instanceof HTMLElement && anchor.id !== "" ? "#" + anchor.id : "";
 }
 
 /**

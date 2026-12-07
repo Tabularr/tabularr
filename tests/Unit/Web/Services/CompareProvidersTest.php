@@ -130,8 +130,8 @@ final class CompareProvidersTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * The count of Missing Titles on each side and the count of the titles waiting under To
-     * Decide instead are kept as Unlinked Records' are, because the Matches list draws them on
+     * The count of Only on TVDB or Only on TMDB on each side and the count of the titles waiting
+     * under Title: Potential Match instead are kept as Unlinked Records' are, because the Matches list draws them on
      * every page of Metadata Matches. A count under a search is read each time.
      */
     public function testTheCountsOfMissingTitlesAreKeptUntilTheDatabaseChanges(): void
@@ -153,7 +153,7 @@ final class CompareProvidersTest extends LibraryMutationDatabaseTest
         $second = $compare->figures()->getValue();
         self::assertTrue($compare->page(new ReviewMatchesQuery(ReviewMatchesQuery::COMPARE_TITLES, side: CompareSide::Tmdb))->isSuccess());
         self::assertTrue($compare->page(new ReviewMatchesQuery(ReviewMatchesQuery::COMPARE_TITLES, side: CompareSide::Tmdb))->isSuccess());
-        self::assertSame(['missing' => 2, 'waiting' => 1, 'searched' => 0], $reads, 'Each side of Missing Titles and the titles waiting instead are counted once.');
+        self::assertSame(['missing' => 2, 'waiting' => 1, 'searched' => 0], $reads, 'Each side of Only on TVDB or TMDB and the titles waiting instead are counted once.');
         self::assertEquals($first, $second);
 
         self::assertTrue($compare->page(new ReviewMatchesQuery(ReviewMatchesQuery::COMPARE_TITLES, search: 'heat', side: CompareSide::Tmdb))->isSuccess());
@@ -188,7 +188,7 @@ final class CompareProvidersTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * A Missing Titles row whose ID a media manager names opens the title in that media manager,
+     * An Only on TVDB or Only on TMDB row whose ID a media manager names opens the title in that media manager,
      * so a person told to remove the title there and add it again under the new ID reaches it in
      * one click. A row no manager names, and one whose manager is turned off or has no web
      * address, has no such link.
@@ -231,7 +231,7 @@ final class CompareProvidersTest extends LibraryMutationDatabaseTest
         self::assertSame(['Sonarr 4K', 'Sonarr', ''], array_map(static fn($row): string => $row->managerConnection, $titles));
     }
 
-    /** @return array<string, mixed> One row of Missing Titles as the repository reads it. */
+    /** @return array<string, mixed> One row of Only on TVDB or Only on TMDB as the repository reads it. */
     private static function missing(int $id, string $namedBy, string $namedId, ?int $connection, string $slug): array
     {
         return ['id' => $id, 'kind' => MediaKind::Series, 'title' => 'Title ' . $id, 'year' => 2020, 'path' => '/tv/' . $id, 'hasId' => (string) (100 + $id), 'markedNotOn' => false,

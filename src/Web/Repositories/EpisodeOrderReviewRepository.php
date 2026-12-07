@@ -73,7 +73,7 @@ class EpisodeOrderReviewRepository
 
     /**
      * The group of every series that a media server shows a file of as the wrong episode, hidden
-     * files left out, keyed by the series' id. Metadata Matches splits Media Server Episodes by it.
+     * files left out, keyed by the series' id. Metadata Matches splits Media Server Matching by it.
      * It reads the stored group of each of those series, about 370 on the reference library, and
      * keeps which series those are until a table it read changes.
      *
@@ -96,7 +96,7 @@ class EpisodeOrderReviewRepository
     }
 
     /**
-     * How many series of a group hold a search's text in their name, year, or folder.
+     * How many series of a group a search finds by name, year, folder, or ID.
      *
      * @return Result<int>
      */
@@ -107,7 +107,7 @@ class EpisodeOrderReviewRepository
 
     /**
      * One page of a group by title. A negative limit reads them all. A search keeps the series
-     * whose name, year, or folder holds its text.
+     * the search finds by name, year, folder, or ID.
      *
      * The stored groups name the series of the page through an index, and only their rows are
      * read, 500 at a time for a whole group, which Export Table as CSV and a group's titles read.

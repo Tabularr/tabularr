@@ -44,7 +44,7 @@ final class CompareProvidersRepositoryTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * Every column the kept counts of Missing Titles, Unlinked Records, and Different Seasons read
+     * Every column the kept counts of Only on TVDB or TMDB, Unlinked Records, and Different Seasons read
      * moves a change count, so the memo keeps them across a fetch that writes its times again, and
      * a fetch time itself is never among them.
      */
@@ -97,7 +97,7 @@ final class CompareProvidersRepositoryTest extends LibraryMutationDatabaseTest
 
         $rows = $this->ok($this->repository->titlesPage(CompareSide::Tvdb, $this->sites, null, 10, 0));
 
-        self::assertSame([1, 4], array_column($rows, 'id'), 'A title with a record on TMDB, one that waits under To Decide, and one never searched are left out.');
+        self::assertSame([1, 4], array_column($rows, 'id'), 'A title with a record on TMDB, one that waits under Potential Match, and one never searched are left out.');
         self::assertSame(['312964', '467036'], array_column($rows, 'hasId'));
         self::assertSame(['', 'sonarr'], array_column($rows, 'namedBy'));
         self::assertSame(['', '314622'], array_column($rows, 'namedId'));

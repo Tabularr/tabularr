@@ -6,116 +6,74 @@ namespace Tests\Unit\Web\Views;
 
 use App\Core\Utils\DateFormatter;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
+use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderLine;
-use App\Web\Presenters\EpisodeOrderPanel;
-use App\Web\Presenters\ViewEscape;
+use App\Web\Presenters\EpisodeOrderReviewRow;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
- * The detail panel's Order sheet keeps what a person acts on above the fold: each provider's
- * episode order dropdown comes before the sentence that only describes them, and Set in Plex and
- * Fetch Other TMDB Orders stand side by side in one row.
+ * The media panel's Order sheet shows where a series stands and changes nothing: the warnings
+ * stand first, then the line that names the view the series waits in, with what that view's
+ * term leaves unsaid beside it and the one button that opens
+ * Metadata Matches, then the season table of the series' card, whose order names keep their own
+ * direction.
  */
 final class EpisodeOrderSheetTest extends TestCase
 {
-    private const string VIEWS = __DIR__ . '/../../../../src/Web/Views/partials/media-detail/';
-
-    public function testTheOrderDropdownsComeBeforeTheSentenceThatDescribesThem(): void
+    public function testTheWarningsStandAboveTheLineAndTheTable(): void
     {
-        $panel = static fn(string $service, string $label): EpisodeOrderPanel => new EpisodeOrderPanel(
-            7,
-            $service,
-            $label,
-            [['group' => '', 'options' => [['value' => EpisodeOrderPanel::AUTOMATIC, 'label' => 'Automatic']]]],
-            EpisodeOrderPanel::AUTOMATIC,
-            [$label . '\'s episodes are in the Aired order, from the media manager.'],
-        );
-        $html = self::render('episode-order.php', ['titleId' => 7, 'panels' => [$panel('thetvdb', 'TVDB'), $panel('tmdb', 'TMDB')]]);
+        $html = self::render(self::row('Seasons'), 'Plex shows the wrong episode for 2 files.');
 
-        $tvdb = strpos($html, 'TVDB Episode Order</label>');
-        $tmdb = strpos($html, 'TMDB Episode Order</label>');
-        $description = strpos($html, ViewEscape::escape(EpisodeOrderPanel::DESCRIPTION));
-        self::assertNotFalse($tvdb);
-        self::assertNotFalse($tmdb);
-        self::assertNotFalse($description);
-        self::assertGreaterThan($tmdb, $description, 'The description follows both dropdowns.');
-        self::assertGreaterThan($tvdb, $description);
-    }
-
-    public function testSetInPlexAndFetchOtherOrdersShareOneRow(): void
-    {
-        $line = new EpisodeOrderLine('tmdb', 'TMDB', 'Aired', 'aired', [], new EpisodeOrderScore(10, 0, 0, 0, true), true, 'Yes');
-        $html = self::render('episode-orders.php', [
-            'titleId' => 7,
-            'lines' => [$line],
-            'specials' => 0,
-            'canFetch' => true,
-            'failures' => [],
-            'wrong' => '',
-            'next' => '',
-            'notice' => '',
-            'failed' => false,
-            'undo' => null,
-            'dates' => new DateFormatter(),
-        ]);
-
-        self::assertMatchesRegularExpression('#<div class="eo-actions">\s*<button[^>]*data-action="set-episode-order.open-dialog"[^>]*>Set in Plex…</button>\s*<button[^>]*>Fetch Other TMDB Orders</button>\s*</div>#', $html);
-        // The two buttons and the legend share the title's row, over the orders, so the sheet shows them above its fold and gives the orders the rest.
-        self::assertMatchesRegularExpression('#<div class="eo-head">\s*<h3 class="eo-title">Your 10 Episodes in Each Order</h3>\s*<div class="eo-actions">.*?</div>\s*<p class="eo-legend">#s', $html);
-        self::assertLessThan((int) strpos($html, '<table'), (int) strpos($html, 'class="eo-legend"'));
-
-        $none = self::render('episode-orders.php', ['lines' => [], 'canFetch' => true] + self::vars($line));
-        self::assertSame(1, substr_count($none, 'Fetch Other TMDB Orders'), 'With no order compared yet, Fetch stands on its own.');
-        self::assertStringNotContainsString('eo-head', $none);
+        $warning = strpos($html, 'Plex shows the wrong episode for 2 files.');
+        $line = strpos($html, '<p class="eo-standing eo-standing--needs">');
+        $table = strpos($html, '<table class="pm-seasons pm-seasons--orders">');
+        self::assertNotFalse($warning);
+        self::assertNotFalse($line);
+        self::assertNotFalse($table);
+        self::assertLessThan($line, $warning);
+        self::assertLessThan($table, $line);
+        self::assertMatchesRegularExpression('~<div class="eo-head">\s*<p class="eo-standing eo-standing--needs">[^<]*</p>\s*<a class="btn btn--sm" href="/metadata-matches/episodes\?view=orders&amp;group=switch&amp;q=tmdb-7"~', $html, 'The one button stands beside the line.');
     }
 
     /**
-     * The headings longer than their column's figures wrap, so the table keeps to its column beside
-     * the provider choices. On one line "Not at the Same Episode Number" and the wider Set in
-     * Tabularr button pushed the table under the choices at 1440 pixels.
+     * The line names the view with its area, and when the term leaves something unsaid, such as
+     * that Plex does not offer the order that matches, a note between the line and the button
+     * says so.
      */
-    public function testTheLongHeadingsWrapSoTheTableKeepsToItsColumn(): void
+    public function testTheLineNamesTheViewAndTheNoteSaysWhatItsTermLeavesOut(): void
     {
-        $line = new EpisodeOrderLine('tmdb', 'TMDB', 'Aired', 'aired', [], new EpisodeOrderScore(10, 0, 0, 0, true), true, 'Yes');
-        $html = self::render('episode-orders.php', self::vars($line));
+        $offered = self::render(self::row('Seasons'));
+        $notOffered = self::render(self::row('Seasons', EpisodeOrderLine::NOT_OFFERED));
 
-        self::assertStringContainsString('<th class="data-table__wrap">Not at the Same Episode Number</th>', $html);
-        self::assertStringContainsString('<th class="data-table__wrap">Plex Offers It</th>', $html);
+        self::assertStringContainsString('<p class="eo-standing eo-standing--needs">Episode: Order Found</p>', $offered);
+        self::assertStringNotContainsString('eo-detail', $offered);
+        self::assertMatchesRegularExpression('~<p class="eo-standing eo-standing--needs">Episode: Order Found</p>\s*<p class="eo-detail">Plex does not offer TMDB Seasons</p>\s*<a class="btn btn--sm"[^>]*>Open Episode: Order Found</a>~', $notOffered);
     }
 
-    /** @return array<string, mixed> */
-    private static function vars(EpisodeOrderLine $line): array
+    /** A TMDB episode group's name may run right to left, and it keeps its own direction in the table. */
+    public function testARightToLeftOrderNameKeepsItsOwnDirection(): void
     {
-        return [
+        $html = self::render(self::row('סדר השידור המקורי של העונות הארוכות'));
+
+        self::assertStringContainsString('<span class="pm-seasons__label"><bdi>TMDB סדר השידור המקורי של העונות הארוכות</bdi></span>', $html);
+    }
+
+    private static function row(string $orderName, string $offered = EpisodeOrderLine::OFFERED): EpisodeOrderReviewRow
+    {
+        return new EpisodeOrderReviewRow(7, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [
+            new EpisodeOrderLine('themoviedb', 'TMDB', $orderName, 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, $offered, true),
+            new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(1, 1, 0, 0, null), true, EpisodeOrderLine::OFFERED, false),
+        ], 'Plex: the library\'s default order', '', '', false, true, tmdbService: 'themoviedb', tmdbId: '7');
+    }
+
+    private static function render(EpisodeOrderReviewRow $row, string $wrong = ''): string
+    {
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/media-detail/episode-orders.php', [
             'titleId' => 7,
-            'lines' => [$line],
-            'specials' => 0,
-            'canFetch' => true,
-            'failures' => [],
-            'wrong' => '',
-            'next' => '',
-            'notice' => '',
-            'failed' => false,
-            'undo' => null,
+            'row' => $row,
+            'wrong' => $wrong,
             'dates' => new DateFormatter(),
-        ];
-    }
-
-    /** @param array<string, mixed> $vars */
-    private static function render(string $partial, array $vars): string
-    {
-        $render = static function (string $__file, array $__vars): string {
-            extract($__vars);
-            ob_start();
-            try {
-                include $__file;
-            } finally {
-                $html = (string) ob_get_clean();
-            }
-
-            return $html;
-        };
-
-        return $render(self::VIEWS . $partial, $vars);
+        ]);
     }
 }

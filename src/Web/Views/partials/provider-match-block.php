@@ -43,7 +43,7 @@ $stateBadge = static fn(string $state): string => match ($state) {
     'matched'         => Badge::html('Matched', BadgeTone::Success, small: true),
     'record_gone'     => Badge::html('Record Gone', BadgeTone::Warning, small: true),
     'review'          => Badge::html('Review', BadgeTone::Warning, small: true),
-    'not_found'       => Badge::html('Not Found', BadgeTone::Muted, small: true),
+    'not_found'       => Badge::html('No Match', BadgeTone::Muted, small: true),
     'not_on_provider' => Badge::html('Not on Provider', BadgeTone::Muted, small: true),
     default           => Badge::html('Not Matched', BadgeTone::Muted, small: true),
 };

@@ -22,9 +22,9 @@ use App\Web\Presenters\ReviewMatchesQuery;
 $group = $query->orderGroup();
 ?>
 <?php if ($query->search !== '' && $review['changes'] === [] && $review['orders'] === [] && ($review['chosen'] ?? []) === []): ?>
-    <?= EmptyState::html('No series in this group matches “' . $query->search . '”.', 'The search looks in each series\' name, year, and folder name. Clear the search field to list every series in this group.', icon: Icon::Search) ?>
+    <?= EmptyState::html('No series in this group matches “' . $query->search . '”.', 'The search looks in each series\' name, year, and folder name, and finds a series by its TMDB, TVDB, or IMDb ID. Clear the search field to list every series in this group.', icon: Icon::Search) ?>
 <?php elseif ($group === EpisodeOrderGroup::Chosen && ($review['chosen'] ?? []) === []): ?>
-    <?= EmptyState::html('You have set no episode order in Tabularr.', 'Set in Tabularr on a series of Episode Matching, or on the Order tab of a series, sets the order Tabularr numbers its episodes by, and the series is listed here with its Undo.', icon: Icon::ReviewMatches) ?>
+    <?= EmptyState::html('You have set no episode order in Tabularr.', 'Set in Tabularr on a series\' card under Episode Matching sets the order Tabularr numbers its episodes by, and the series is listed here with its Undo.', icon: Icon::ReviewMatches) ?>
 <?php elseif ($group === EpisodeOrderGroup::Chosen): ?>
     <?php $chosen = $review['chosen'] ?? []; require __DIR__ . '/review-matches-order-chosen.php'; ?>
 <?php elseif ($group === EpisodeOrderGroup::Changed && $review['changes'] === []): ?>

@@ -13,28 +13,27 @@ use App\Web\Http\Request;
 /**
  * What an area of Metadata Matches shows: a view, a type, a group, a search, and a page of a page size.
  *
- * The Title Matching area's views are To Decide, Not Found, Missing with a provider type, such as
- * `missing-thetvdb`, Moved Titles, Matched with a provider type, such as `matched-themoviedb`,
- * Your Matches, and Hidden. The Episode Matching area's view is Episode Orders, split in
- * groups, and the Media Server Episode Matching area's views are Wrong Episodes and Waiting for Episode Matching, which
+ * The Title Matching area's views are Potential Match, No Match, Missing with a provider type, such as
+ * `missing-thetvdb`, Moved, Matched with a provider type, such as `matched-themoviedb`,
+ * Set by You, and Hidden. The Episode Matching area's view is Episode Orders, split in
+ * groups, and the Media Server Episode Matching area's views are Wrong Episodes and Order Pending, which
  * split the files a media server shows wrong by whether their series still waits under Episode Matching.
  * {@see MatchesArea::ofView()} names the area of each view, and the address is that area's.
  * The type narrows the titles to movies or series, and a Missing view starts on the kinds that need
  * its provider, which the caller passes as the view's start type. The two views of Episodes on
- * Servers can be narrowed to one series. The Compare Providers area's views are Missing Titles,
+ * Servers can be narrowed to one series. The Compare Providers area's views are Only on TVDB or TMDB,
  * Unlinked Records, and Different Seasons, each for one side, what TheTVDB has and TMDB lacks or
  * the other way, and Unlinked Records can keep only the records that name another record or only
- * those that name none, which its group holds. The search narrows every view to the titles whose name, year, or folder holds its
- * text, and it stays when the view, the type, or the group changes, because a person who looks
+ * those that name none, which its group holds. The search narrows every view to the titles it finds by name, year, folder, or ID, and it stays when the view, the type, or the group changes, because a person who looks
  * for one title looks for it in every view. Every value lives in the query string, so a reload,
  * Back and the pager keep it, and a value the page does not offer reads as the default. A view
  * the address names that is not there, an unknown one or the Missing view of a provider that is
- * turned off, reads as To Decide, and the query keeps the name it asked for, so the page can say
+ * turned off, reads as Potential Match, and the query keeps the name it asked for, so the page can say
  * which view it was and why it is not there.
  */
 final readonly class ReviewMatchesQuery
 {
-    /** To Decide, the view of the titles waiting for a decision on a required provider. */
+    /** Potential Match, the view of the titles waiting for a decision on a required provider. */
     public const string NEEDS_REVIEW = 'review';
 
     /** The view of the titles whose search found nothing on a required provider. */
@@ -61,10 +60,10 @@ final readonly class ReviewMatchesQuery
     /** Wrong Episodes, the files a media server shows as the wrong episode in series that wait for nothing under Episode Matching. */
     public const string WRONG = 'wrong';
 
-    /** Waiting for Episode Matching, the files a media server shows as the wrong episode in series that wait under Episode Matching. */
+    /** Order Pending, the files a media server shows as the wrong episode in series that wait under Episode Matching. */
     public const string WRONG_WAITING = 'wrong-waiting';
 
-    /** Missing Titles of Compare Providers, the titles one site has and the other lacks. */
+    /** Only on TVDB or TMDB of Compare Providers, the titles one site has and the other lacks. */
     public const string COMPARE_TITLES = 'compare-titles';
 
     /** Unlinked Records of Compare Providers, the records on one site that do not name the other's. */
@@ -76,7 +75,7 @@ final readonly class ReviewMatchesQuery
     /** The group of Hidden that lists the titles a person hid. */
     public const string HIDDEN_TITLES = 'titles';
 
-    /** The group of Hidden that lists the files a person hid on Wrong Episodes or Waiting for Episode Matching. */
+    /** The group of Hidden that lists the files a person hid on Wrong Episodes or Order Pending. */
     public const string HIDDEN_FILES = 'files';
 
     /** The groups of Unlinked Records: the records that name another record, and those that name none. */
@@ -94,7 +93,7 @@ final readonly class ReviewMatchesQuery
     /** The CSV file of an Episode Orders group. */
     public const string ORDERS_CSV_PATH = '/ui/metadata-matches/episode-orders.csv';
 
-    /** The CSV file of Media Server Episodes. */
+    /** The CSV file of Media Server Matching. */
     public const string WRONG_CSV_PATH = '/ui/metadata-matches/wrong-episodes.csv';
 
     public string $view;
@@ -109,19 +108,19 @@ final readonly class ReviewMatchesQuery
     public CompareSide $side;
 
     /**
-     * The group of Episode Matching, the kind of Media Server Episodes, the group of Hidden, or the
+     * The group of Episode Matching, the kind of Media Server Matching, the group of Hidden, or the
      * group of Unlinked Records, '' in any other view. Hidden's group is '' until the page picks
      * the one that lists something, {@see \App\Web\Services\ProviderMatchReview::hiddenGroup()}.
      */
     public string $group;
 
-    /** The one series Media Server Episodes is narrowed to, or null. */
+    /** The one series Media Server Matching is narrowed to, or null. */
     public ?int $titleId;
 
     /** The text the search field holds, trimmed, or '' when it narrows nothing. */
     public string $search;
 
-    /** The view the address named when it is not there and To Decide is shown in its place, or ''. */
+    /** The view the address named when it is not there and Potential Match is shown in its place, or ''. */
     public string $asked;
 
     /**
@@ -186,7 +185,7 @@ final readonly class ReviewMatchesQuery
 
     /**
      * The page's heading: the area's name, or Hidden, which lists what a person hid under Title
-     * Matching and under Media Server Episodes, so the name of either area would mislabel half of it.
+     * Matching and under Media Server Matching, so the name of either area would mislabel half of it.
      */
     public function heading(): string
     {
@@ -226,7 +225,7 @@ final readonly class ReviewMatchesQuery
         return str_starts_with($this->view, self::MATCHED_PREFIX) ? substr($this->view, strlen(self::MATCHED_PREFIX)) : null;
     }
 
-    /** Whether the view is Your Matches. */
+    /** Whether the view is Set by You. */
     public function isYours(): bool
     {
         return $this->view === self::YOURS;
@@ -250,7 +249,7 @@ final readonly class ReviewMatchesQuery
         return $this->view === self::ORDERS;
     }
 
-    /** Whether the view is one of Media Server Episodes: Wrong Episodes or Waiting for Episode Matching. */
+    /** Whether the view is one of Media Server Matching: Wrong Episodes or Order Pending. */
     public function isWrong(): bool
     {
         return $this->view === self::WRONG || $this->view === self::WRONG_WAITING;
@@ -275,7 +274,7 @@ final readonly class ReviewMatchesQuery
     }
 
     /**
-     * The kinds Media Server Episodes shows, among those turned on.
+     * The kinds Media Server Matching shows, among those turned on.
      *
      * @param list<ShownEpisodeKind> $enabled
      * @return list<ShownEpisodeKind>
@@ -285,14 +284,14 @@ final readonly class ReviewMatchesQuery
         return array_values(array_filter($enabled, fn(ShownEpisodeKind $kind): bool => $this->group === '' || $kind->value === $this->group));
     }
 
-    /** Whether the view is Moved Titles. */
+    /** Whether the view is Moved. */
     public function isMoved(): bool
     {
         return $this->view === self::MOVED;
     }
 
     /**
-     * The kinds Moved Titles keeps, null for every kind, because a pair can be an album.
+     * The kinds Moved keeps, null for every kind, because a pair can be an album.
      *
      * @return list<MediaKind>|null
      */
@@ -333,7 +332,7 @@ final readonly class ReviewMatchesQuery
 
     /**
      * The same query on another page. A view the address named that is not there is passed on as
-     * the view, which reads as To Decide again, so every page of To Decide still says so.
+     * the view, which reads as Potential Match again, so every page of Potential Match still says so.
      */
     public function withPage(int $page): self
     {
@@ -381,7 +380,7 @@ final readonly class ReviewMatchesQuery
     }
 
     /**
-     * The address of To Decide that keeps the view the address named in place of To Decide's own,
+     * The address of Potential Match that keeps the view the address named in place of Potential Match's own,
      * for a redirect from another area or from an old address, so the page it opens still says
      * which view was asked for. It is the view's own address when the view is there.
      */
@@ -391,7 +390,7 @@ final readonly class ReviewMatchesQuery
     }
 
     /**
-     * The address of the CSV file of Episode Orders or of a view of Media Server Episodes, with the
+     * The address of the CSV file of Episode Orders or of a view of Media Server Matching, with the
      * view, the group, the one series, and the search the page shows, so the file holds the rows
      * on screen, or null in a view that has no CSV file.
      */

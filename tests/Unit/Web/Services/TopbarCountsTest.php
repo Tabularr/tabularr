@@ -88,7 +88,7 @@ final class TopbarCountsTest extends TestCase
     {
         yield 'titles wait while matching is on' => [true, ['count' => 28, 'name' => 'Metadata Matches, 28 titles wait under Title Matching']];
         yield 'series wait while matching is off' => [false, ['count' => 451, 'name' => 'Metadata Matches, 451 series wait under Episode Matching']];
-        yield 'files wait while matching is off' => [false, ['count' => 8231, 'name' => 'Metadata Matches, 8,231 files wait under Media Server Episodes']];
+        yield 'files wait while matching is off' => [false, ['count' => 8231, 'name' => 'Metadata Matches, 8,231 files wait under Media Server Matching']];
         yield 'nothing waits while matching is on' => [true, ['count' => 0, 'name' => 'Metadata Matches, nothing waits']];
     }
 

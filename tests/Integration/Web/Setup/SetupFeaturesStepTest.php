@@ -220,7 +220,7 @@ final class SetupFeaturesStepTest extends SettingsControllerFixture
         self::assertSame(1, preg_match('~<input type="checkbox" role="switch"[^>]*name="ui\.online_presets"[^>]* checked~', $html));
         self::assertSame(0, preg_match('~<input type="checkbox" role="switch"[^>]*name="episode_guard\.not_matched"[^>]* checked~', $html));
         self::assertStringNotContainsString('data-setup-muted-when="episode_guard', $html, 'Neither guard switch dims the other.');
-        self::assertStringContainsString('<h3 class="setup-section__title">Media Server Episodes</h3>', $html);
+        self::assertStringContainsString('<h3 class="setup-section__title">Media Server Matching</h3>', $html);
         self::assertStringContainsString('<h3 class="setup-section__title">Online Presets</h3>', $html);
     }
 

@@ -228,33 +228,41 @@ class NextEpisodeRepository
     }
 
     /**
-     * A continuing series' next episode that no person hid, or null where there is none to warn of.
+     * The next episode of each of these continuing series that no person hid, by title, a series
+     * with none to warn of left out. A caller reads at most a few hundred series at a time.
      *
-     * @return Result<NextEpisode|null>
+     * @param list<int> $titleIds
+     * @return Result<array<int, NextEpisode>>
      */
-    public function toWarnOf(int $titleId, string $service, string $from, string $until): Result
+    public function toWarnOf(array $titleIds, string $service, string $from, string $until): Result
     {
-        $row = $this->runner->fetchOne(
-            "SELECT d.next_episode_number, d.next_episode_date, d.next_episode_fit, d.next_episode_place, d.next_episode_order
+        if ($titleIds === []) {
+            return Result::successWithArray([], 'No series to warn of.', LogLevel::Debug);
+        }
+        $in = SqlFragment::inList('d.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        $rows = $this->runner->fetchAll(
+            "SELECT d.media_title_id, d.next_episode_number, d.next_episode_date, d.next_episode_fit, d.next_episode_place, d.next_episode_order
                FROM media_title_details d
                LEFT JOIN metadataprovider_title_choices c ON c.media_title_id = d.media_title_id AND c.service = :service
-              WHERE d.media_title_id = :id AND d.status = 'continuing' AND d.next_episode_fit IN ('other', 'missing')
+              WHERE " . $in->sql . " AND d.status = 'continuing' AND d.next_episode_fit IN ('other', 'missing')
                 AND d.next_episode_date BETWEEN :from AND :until AND c.next_episode_hidden_at IS NULL",
-            [
-                ':id'      => [$titleId, SQLITE3_INTEGER],
+            $in->bindings + [
                 ':service' => [$service, SQLITE3_TEXT],
                 ':from'    => [$from, SQLITE3_TEXT],
                 ':until'   => [$until, SQLITE3_TEXT],
             ],
-            'next episode to warn of',
+            'next episodes to warn of',
             LogCategory::forClass(self::class),
         );
-        if ($row->isFailure()) {
-            return $row;
+        if ($rows->isFailure()) {
+            return $rows;
         }
-        $found = $row->getValue();
+        $next = [];
+        foreach ($rows->getValue() as $row) {
+            $next[RowCast::int($row['media_title_id'] ?? null)] = NextEpisode::fromRow($row);
+        }
 
-        return Result::successWithNullableObject($found === null ? null : NextEpisode::fromRow($found), NextEpisode::class, 'Next episode read.', LogLevel::Debug);
+        return Result::successWithArray($next, 'Next episodes to warn of read.', LogLevel::Debug);
     }
 
     /**

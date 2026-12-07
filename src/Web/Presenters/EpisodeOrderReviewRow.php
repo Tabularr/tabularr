@@ -7,6 +7,7 @@ namespace App\Web\Presenters;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
 use App\MetadataProvider\Models\ExternalIdScheme;
+use App\MetadataProvider\NextEpisode\NextEpisode;
 
 /** One series on Metadata Matches' Episode Matching area. */
 final readonly class EpisodeOrderReviewRow
@@ -37,6 +38,10 @@ final readonly class EpisodeOrderReviewRow
      * @param string $orderSource Where the TMDB order Tabularr numbers the series by came from, in
      *                            the words the Used in Tabularr tag puts in parentheses after it,
      *                            such as "from Sonarr" or "your choice", or '' when not known.
+     * @param bool $canFetchOrders Whether TMDB holds the series' episodes and its other orders were
+     *                             never fetched or one failed, which Fetch Other TMDB Orders asks for.
+     * @param NextEpisode|null $nextEpisode The next episode a media server will not match by its number, or null.
+     * @param list<string> $nextEpisodeServers The names of the media server types that show the series, which the warning names.
      */
     public function __construct(
         public int $titleId,
@@ -65,7 +70,19 @@ final readonly class EpisodeOrderReviewRow
         public string $tvdbUrl = '',
         public string $tvdbId = '',
         public string $orderSource = '',
+        public bool $canFetchOrders = false,
+        public ?NextEpisode $nextEpisode = null,
+        public array $nextEpisodeServers = [],
     ) {}
+
+    /**
+     * The sentence that warns of the next episode, where a media server will not match it by the
+     * number it airs as, or ''.
+     */
+    public function nextEpisodeWarning(DateFormatter $dates): string
+    {
+        return $this->nextEpisode === null ? '' : NextEpisodeText::sentence($this->nextEpisode, $dates, $this->nextEpisodeServers);
+    }
 
     /** The line that says why TheTVDB's episodes wait for a person, or ''. */
     public function orderDoubt(): string
@@ -81,25 +98,87 @@ final readonly class EpisodeOrderReviewRow
         return array_find($this->lines, static fn(EpisodeOrderLine $line): bool => $line->best);
     }
 
-    /** The line over the title, which says what the group asks. */
+    /**
+     * The line over the title, the term of the series' group, such as Order Found, which the
+     * legend of Episode Matching defines.
+     */
     public function label(): string
+    {
+        return $this->group->label();
+    }
+
+    /**
+     * What the term of the group leaves unsaid about this series, as the first of its facts, such
+     * as that the next scan fetches its other TMDB orders, or ''.
+     */
+    public function detail(): string
     {
         $best = $this->best();
 
         return match (true) {
-            $this->group === EpisodeOrderGroup::Hidden => 'Hidden',
-            $this->group === EpisodeOrderGroup::NotOnTmdb => $this->declined ? 'You marked it as not on TMDB' : 'TMDB lists no episodes',
-            $this->group === EpisodeOrderGroup::NotMatched => 'Not matched to TMDB yet',
-            $this->group === EpisodeOrderGroup::NotFetched => $this->fetchFailure !== '' ? 'The last fetch from TMDB failed' : 'Not fetched from TMDB yet',
-            $this->group === EpisodeOrderGroup::Ended => 'Ended, every TMDB order numbers some files differently',
+            $this->group === EpisodeOrderGroup::Hidden, $this->group === EpisodeOrderGroup::NotMatched => '',
+            $this->group === EpisodeOrderGroup::NotOnTmdb => $this->declined ? 'You marked it as not on TMDB' : '',
+            $this->group === EpisodeOrderGroup::NotFetched => $this->fetchFailure !== '' ? 'The last fetch from TMDB failed' : '',
             $best?->score === null => 'Not counted yet',
             $best->total() === 0 => 'Only specials on disk',
-            $this->group === EpisodeOrderGroup::Switch => 'Every file at the same episode number in ' . $best->name() . ($best->offered === EpisodeOrderLine::NOT_OFFERED ? ', which Plex does not offer' : ''),
-            $this->group === EpisodeOrderGroup::Fits => 'Every file at the same episode number in ' . $best->name(),
-            !$this->ordersFetched => 'Other TMDB orders are fetched by the next scan',
-            EpisodeOrderWays::fits($best) => 'Every file at the same episode number in ' . $best->name() . ' once ' . ($best->score->toReview() === 1 ? 'one file is checked' : CountFormatter::format($best->score->toReview()) . ' files are checked'),
-            default => 'Every TMDB order numbers some files differently',
+            $this->group === EpisodeOrderGroup::Switch => $best->offered === EpisodeOrderLine::NOT_OFFERED ? 'Plex does not offer ' . $best->name() : '',
+            $this->group !== EpisodeOrderGroup::Needs => '',
+            !$this->ordersFetched => 'The next scan fetches the other TMDB orders',
+            EpisodeOrderWays::fits($best) => $best->name() . ' matches every file once ' . ($best->score->toReview() === 1 ? 'one file is checked' : CountFormatter::format($best->score->toReview()) . ' files are checked'),
+            default => '',
         };
+    }
+
+    /**
+     * The line over the Order tab's season table, which names the group the series is listed in
+     * on Episode Matching with the area, such as "Episode: Order Found", because the tab is outside
+     * the Matches list.
+     */
+    public function standing(): string
+    {
+        return MatchesViewName::group($this->group);
+    }
+
+    /**
+     * The page of Metadata Matches the Order tab's one button opens, with the series found by its
+     * TMDB ID, else its TheTVDB ID: Order Found or No Match while the series waits there, else
+     * the view of Media Server Matching that lists its files while a media server shows one of them
+     * as the wrong episode, which is Order Pending while the series waits in another
+     * group of Episode Matching and Wrong Episodes otherwise. A series with neither ID is named by
+     * its title id, which the views of Media Server Matching read. Null where the series needs
+     * nothing there.
+     *
+     * @param bool $showsWrong Whether a media server shows one of the series' files as the wrong episode.
+     * @return array{label: string, url: string, tooltip: string}|null
+     */
+    public function matchesPlace(bool $showsWrong): ?array
+    {
+        $search = match (true) {
+            $this->tmdbId !== '' => 'tmdb-' . $this->tmdbId,
+            $this->tvdbId !== '' => 'tvdb-' . $this->tvdbId,
+            default => '',
+        };
+        $found = $this->tmdbId !== '' ? 'its TMDB ID' : 'its TVDB ID';
+        if ($this->group->offersWays() && $search !== '') {
+            $name = MatchesViewName::group($this->group);
+
+            return [
+                'label'   => 'Open ' . $name,
+                'url'     => (new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: $this->group->value, search: $search))->url(),
+                'tooltip' => 'Opens ' . $name . ' on the Metadata Matches page, with this series found by ' . $found . ', where you choose its episode order',
+            ];
+        }
+        if (!$showsWrong) {
+            return null;
+        }
+        $view = in_array($this->group, EpisodeOrderGroup::waiting(), true) ? ReviewMatchesQuery::WRONG_WAITING : ReviewMatchesQuery::WRONG;
+        $name = MatchesViewName::qualified($view);
+
+        return [
+            'label'   => 'Open ' . $name,
+            'url'     => ($search === '' ? new ReviewMatchesQuery($view, titleId: $this->titleId) : new ReviewMatchesQuery($view, search: $search))->url(),
+            'tooltip' => 'Opens ' . $name . ' on the Metadata Matches page, with the files of this series a media server shows as the wrong episode' . ($search === '' ? '' : ', found by ' . $found),
+        ];
     }
 
     /**
@@ -115,6 +194,7 @@ final readonly class EpisodeOrderReviewRow
         $episodes = array_sum($this->onDisk);
 
         return array_values(array_filter([
+            $this->detail(),
             ucfirst($this->status),
             CountFormatter::withNoun($seasons, 'season', 'seasons') . ', ' . CountFormatter::withNoun($episodes, 'episode', 'episodes'),
         ], static fn(string $fact): bool => $fact !== ''));

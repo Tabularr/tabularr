@@ -26,7 +26,8 @@ use App\Web\Presenters\ViewEscape;
  * In an Episode Matching card, `$seasonOrderMenus` is true: each order's name is a button with a
  * chevron that opens a menu to use the order in Tabularr, set it in Plex, or compare its episodes,
  * and each row that cannot do one says why. A tip over the table says so until a person hides it.
- * Two columns after the names say how many files each order holds at their own numbers and
+ * Each order's name is isolated, because a TMDB episode group's name is written by anyone on TMDB
+ * and may run right to left. Two columns after the names say how many files each order holds at their own numbers and
  * whether Plex offers it, so a person sees why the best one wins, and which order Plex shows the
  * series in now. The row of the TMDB order Tabularr numbers the series by is in bold and tagged
  * Used in Tabularr with `$seasonUsedSource` in parentheses, such as "Used in Tabularr (from
@@ -35,10 +36,17 @@ use App\Web\Presenters\ViewEscape;
  * the normal weight. The card's table draws no marks above it, because its columns and the blue
  * cells say what they would.
  *
+ * On a series' Order tab, `$seasonInfo` is true: the table shows the same two columns, the Closest
+ * mark, and the Used in Tabularr tag as the card's, but each order's name is plain text, with no
+ * menu, no tip, and no button, because the tab only shows where the series stands and Metadata
+ * Matches is where a person chooses an order. No comparison is marked in it, because the tab has
+ * no comparison picker.
+ *
  * @var array{seasons: list<int>, rows: list<array{label: string, keys: list<string>, best: bool, cells: list<int>, wish?: string, fit?: string, fits?: bool, inPlex?: string, plexNow?: string, tvdb?: bool, inUse?: bool, used?: bool, service?: string, value?: string}>} $seasonTable
  * @var string $seasonUsedSource Where the order Tabularr uses came from, such as "from Sonarr" or "your choice", or '' when it is not known.
  * @var int $seasonTitleId The series the orders belong to, which a row that names an order opens the dialog for.
  * @var bool $seasonOrderMenus Whether each order's name opens its menu and the two order columns show.
+ * @var bool $seasonInfo Whether the two order columns show with no menu or button, on the Order tab.
  * @var int|null $seasonDoneIndex The row whose menu's Set in Tabularr the person pressed, or null.
  * @var string $seasonDoneAttrs The attributes that show what Use or its Undo did as a toast beside that row's name, or ''.
  * @var string $seasonUndoVals What the Undo in that row's menu posts, in place of its Set in Tabularr, or '' for none.
@@ -46,26 +54,29 @@ use App\Web\Presenters\ViewEscape;
 $seasonUsedSource ??= '';
 $seasonTitleId ??= 0;
 $seasonOrderMenus ??= false;
+$seasonInfo ??= false;
 $seasonDoneIndex ??= null;
 $seasonDoneAttrs ??= '';
 $seasonUndoVals ??= '';
-$menus = $seasonOrderMenus && $seasonTitleId > 0;
-$plexColumn = $menus && array_any($seasonTable['rows'], static fn(array $line): bool => ($line['inPlex'] ?? '') !== '');
+$menus = $seasonOrderMenus && $seasonTitleId > 0 && !$seasonInfo;
+// The columns of the card, which the Order tab shows too.
+$columns = $menus || $seasonInfo;
+$plexColumn = $columns && array_any($seasonTable['rows'], static fn(array $line): bool => ($line['inPlex'] ?? '') !== '');
 $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dateFormatter : new DateFormatter();
 ?>
-<div class="pm-season-block" data-season-block data-on-mount="review-matches.seasons-mount">
-    <?php if (!$menus): ?>
+<div class="pm-season-block<?= $seasonInfo ? ' pm-season-block--info' : '' ?>"<?= $seasonInfo ? '' : ' data-season-block data-on-mount="review-matches.seasons-mount"' ?>>
+    <?php if (!$columns): ?>
         <p class="pm-season-marks" data-season-marks></p>
     <?php endif; ?>
     <?php if ($menus && HelpTipCallout::of($helpTipCallout ?? null)->shows(HelpTip::EpisodeOrderNames)): ?>
         <?= Callout::html('Click an order\'s name to set it in Tabularr or in Plex, or to compare its episodes.', CalloutTone::Guide, Icon::Guide, small: true, extra: 'pm-order-tip', tip: HelpTip::EpisodeOrderNames) ?>
     <?php endif; ?>
     <div class="pm-seasons-box">
-        <table class="pm-seasons<?= $menus ? ' pm-seasons--orders' : '' ?>">
+        <table class="pm-seasons<?= $columns ? ' pm-seasons--orders' : '' ?>">
             <thead>
             <tr>
                 <th scope="col" class="pm-seasons__name">Episodes in Each Season</th>
-                <?php if ($menus): ?>
+                <?php if ($columns): ?>
                     <th scope="col" class="pm-seasons__fit">At the Same Episode Number</th>
                     <?php if ($plexColumn): ?><th scope="col" class="pm-seasons__plex">In Plex</th><?php endif; ?>
                 <?php endif; ?>
@@ -81,18 +92,18 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                 $tvdbRow = $line['tvdb'] ?? false;
                 $menuId = $menus && ($line['service'] ?? '') !== '' ? 'pm-order-menu-' . (int) $seasonTitleId . '-' . (int) $rowIndex : '';
                 ?>
-                <tr<?= $menus && ($line['used'] ?? false) ? ' class="is-used"' : '' ?> data-season-row="<?= ViewEscape::escape(implode(' ', $line['keys'])) ?>" data-season-name="<?= ViewEscape::escape($line['label']) ?>">
+                <tr<?= $columns && ($line['used'] ?? false) ? ' class="is-used"' : '' ?> data-season-row="<?= ViewEscape::escape(implode(' ', $line['keys'])) ?>" data-season-name="<?= ViewEscape::escape($line['label']) ?>">
                     <th scope="row" class="pm-seasons__name">
                         <?php if ($menuId !== ''): ?>
-                            <button type="button" class="pm-seasons__label pm-seasons__pick pm-seasons__pick--menu" aria-haspopup="menu" aria-expanded="false" aria-controls="<?= ViewEscape::escape($menuId) ?>" data-action="review-matches.order-menu"<?= $rowIndex === $seasonDoneIndex ? $seasonDoneAttrs : '' ?>><span class="pm-seasons__pick-name"><?= ViewEscape::escape($line['label']) ?></span><?= Icon::OpensMenu->html('pm-seasons__caret') ?></button>
-                        <?php elseif ($wish !== '' && $seasonTitleId > 0): ?>
-                            <button type="button" class="pm-seasons__label pm-seasons__pick" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="<?= (int) $seasonTitleId ?>" data-set-order-wish="<?= ViewEscape::escape($wish) ?>" data-tooltip="<?= ViewEscape::escape('Opens Set Episode Order in Plex with ' . $line['label'] . ' chosen') ?>"><?= ViewEscape::escape($line['label']) ?></button>
+                            <button type="button" class="pm-seasons__label pm-seasons__pick pm-seasons__pick--menu" aria-haspopup="menu" aria-expanded="false" aria-controls="<?= ViewEscape::escape($menuId) ?>" data-action="review-matches.order-menu"<?= $rowIndex === $seasonDoneIndex ? $seasonDoneAttrs : '' ?>><span class="pm-seasons__pick-name"><?= ViewEscape::name($line['label']) ?></span><?= Icon::OpensMenu->html('pm-seasons__caret') ?></button>
+                        <?php elseif ($wish !== '' && $seasonTitleId > 0 && !$seasonInfo): ?>
+                            <button type="button" class="pm-seasons__label pm-seasons__pick" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="<?= (int) $seasonTitleId ?>" data-set-order-wish="<?= ViewEscape::escape($wish) ?>" data-tooltip="<?= ViewEscape::escape('Opens Set Episode Order in Plex with ' . $line['label'] . ' chosen') ?>"><?= ViewEscape::name($line['label']) ?></button>
                         <?php else: ?>
-                            <span class="pm-seasons__label"><?= ViewEscape::escape($line['label']) ?></span>
+                            <span class="pm-seasons__label"><?= ViewEscape::name($line['label']) ?></span>
                         <?php endif; ?>
-                        <?php if ($line['best']): ?> <small data-tooltip="The TMDB order with the most files at the same episode number">Closest</small><?php endif; ?><?php if ($menus && ($line['used'] ?? false)): ?> <small class="pm-seasons__used">Used in Tabularr<?php if ($seasonUsedSource !== ''): ?> (<?= ViewEscape::name($seasonUsedSource) ?>)<?php endif; ?></small><?php endif; ?> <small class="pm-seasons__tag" data-season-tag></small>
+                        <?php if ($line['best']): ?> <small data-tooltip="The TMDB order with the most files at the same episode number">Closest</small><?php endif; ?><?php if ($columns && ($line['used'] ?? false)): ?> <small class="pm-seasons__used">Used in Tabularr<?php if ($seasonUsedSource !== ''): ?> (<?= ViewEscape::name($seasonUsedSource) ?>)<?php endif; ?></small><?php endif; ?> <small class="pm-seasons__tag" data-season-tag></small>
                     </th>
-                    <?php if ($menus): ?>
+                    <?php if ($columns): ?>
                         <td class="pm-seasons__fit<?= ($line['fits'] ?? false) ? ' is-all' : '' ?>"><?= ViewEscape::escape($line['fit'] ?? '') ?></td>
                         <?php if ($plexColumn): ?>
                             <?php $plexTip = $tvdbRow ? EpisodeOrderLine::tvdbInPlexTooltip($seasonDates) : ''; ?>

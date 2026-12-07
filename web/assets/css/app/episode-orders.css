@@ -1,6 +1,5 @@
-/* A series' episode orders with how its files fit each, on the detail panel's Order tab, and
-   the side by side list. The four fits have one color each, in the legend, the bar and the parts,
-   which the view sets as `--eo-key`. */
+/* A series' episode orders on the detail panel's Order tab, where the season table of its card on
+   Episode Matching shows how its files fit each, and the side by side list of Compare Episodes. */
 
 .eo-block {
     display: grid;
@@ -36,9 +35,8 @@
     font-size: var(--text-caption);
 }
 
-/* The title with Set in Plex and Fetch Other TMDB Orders beside it and the legend at the row's
-   end, over the orders, so the fixed-height Order tab shows the two buttons and most orders
-   without a scroll. A legend that does not fit wraps to a row of its own. */
+/* The line that says where the series stands, with the one button that opens Metadata Matches
+   beside it, over the season table. */
 .eo-head {
     display: flex;
     flex-wrap: wrap;
@@ -47,105 +45,37 @@
     gap: var(--space-2) var(--space-12);
 }
 
-.eo-head > .eo-legend {
-    margin-inline-start: auto;
-}
-
-.eo-title {
+/* The line that says where the series stands, in the small capitals of the line over its card on
+   Episode Matching, and in the accent while the series waits for a person there. */
+.eo-standing {
     margin: 0;
-    color: var(--text-emphasis);
-    font-size: var(--text-md);
+    font-size: var(--text-caption);
     font-weight: 600;
-}
-
-.eo-legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3) var(--space-8);
-    margin: 0;
-    font-size: var(--text-caption);
-}
-
-.eo-key {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-3);
-    color: var(--text);
-    font-size: var(--text-caption);
-    white-space: nowrap;
-}
-
-.eo-key::before {
-    width: 9px;
-    height: 9px;
-    border-radius: var(--radius-xs);
-    background: var(--eo-key, currentColor);
-    content: "";
-}
-
-.eo-specials {
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
     color: var(--text-muted);
 }
 
-/* Every row is as tall as the next, so the orders read as one list. The bar stands beside its
-   sentence, so a row is only as tall as its Compare and Use buttons and the Order tab shows more
-   orders without a scroll. */
-.eo-fit {
-    display: grid;
-    grid-template-columns: 150px minmax(80px, 1fr);
-    align-items: center;
-    gap: var(--space-2) var(--space-6);
-    min-width: 300px;
+.eo-standing--needs {
+    color: var(--accent-text);
 }
 
-/* In a narrower window the bar takes the room its sentence leaves, so the orders fit their
-   column beside the provider choices without a sideways scroll. */
-@media (width < 1500px) {
-    .eo-fit {
-        grid-template-columns: max-content minmax(60px, 1fr);
-        min-width: 0;
-        white-space: nowrap;
-    }
+/* What the series' state leaves unsaid, such as that Plex does not offer the order that matches,
+   beside the line that names the state, in the muted color of the card's facts. */
+.eo-detail {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--text-muted);
 }
 
-.eo-fit strong {
-    color: var(--text-emphasis);
-    font-weight: 600;
-}
-
-.eo-rest {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 var(--space-6);
-}
-
-/* A row is as tall as its Compare and Set in Tabularr buttons with a little room, so the Order
-   tab shows more orders. */
-.eo-orders td {
-    padding-block: var(--space-1);
-}
-
-/* Compare and Set in Tabularr are columns of their own, as narrow as their buttons. */
-.eo-orders .eo-action {
-    width: 1%;
-    padding-inline: 2px;
-    white-space: nowrap;
-}
-
-.eo-action > .btn {
-    width: 100%;
+/* The season table takes the tab's width and scrolls sideways inside its own box. */
+.eo-table {
+    justify-self: stretch;
+    min-width: 0;
 }
 
 .eo-toolbar {
     margin-bottom: var(--space-6);
-}
-
-/* Set in Plex and Fetch Other TMDB Orders stand side by side, beside the title. */
-.eo-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-8);
 }
 
 /* The order picker of Compare Episodes is as wide as its longest sentence up to 540px, so a

@@ -33,7 +33,7 @@ Each site is written by its own users, and each one adds what they know. A small
 
 ## Where to find it
 
-*Compare Providers* is the last area of the *Matches* list down the left side of {page:ReviewMatches}, under *Media Server Episodes*. It holds three views, *Missing Titles*, *Unlinked Records*, and *Different Seasons*, each with its count. The overview has a card for it after the three steps, with a dashed circle in place of a step number, which counts what each view lists for each site. The card's button, Open Compare Providers, opens the area, and the area's own address, `/metadata-matches/compare`, opens the first of its views that lists something.
+*Compare Providers* is the last area of the *Matches* list down the left side of {page:ReviewMatches}, under *Media Server Matching*. It holds three views, *Compare: Only on TVDB* or *Compare: Only on TMDB* by the side you chose, *Compare: Unlinked Records*, and *Compare: Different Seasons*, each with its count. The overview has a card for it after the three steps, with a dashed circle in place of a step number, which counts what each view lists for each site. The card's button, Open Compare Providers, opens the area, and the area's own address, `/metadata-matches/compare`, opens the first of its views that lists something.
 
 The switch at the top of every view chooses which site's data to compare: What TVDB Has and TMDB Lacks, or What TMDB Has and TVDB Lacks. The view stays the same when you switch, and the counts in the *Matches* list follow the side you chose. The *Suggested* box names the first view with something listed on that side, such as “Start with the 15 titles that TVDB has and TMDB lacks,” and ends with a button that opens that view, such as “Open Missing Titles”.
 
@@ -41,9 +41,9 @@ Each view that lists something says “Metadata from TVDB” under its descripti
 
 The search field on the right of each view's toolbar keeps the titles whose name, year, or folder name holds the text you type. A search of only digits, such as `467036`, also finds the title that has that ID on TMDB or TVDB. The line above the list says how many titles the search finds.
 
-## Missing Titles
+## Only on TVDB or TMDB
 
-*Missing Titles* lists every title that has a match on one site while the other site's search found nothing for it, or while you marked it as not on the other site. Each title has a box of its own, drawn as the titles of *Title Matching* are, with a bar across its top that says which site it is not on. Each box shows:
+*Compare: Only on TVDB* and *Compare: Only on TMDB* list every title that has a match on one site while the other site's search found nothing for it, or while you marked it as not on the other site. Each title has a box of its own, drawn as the titles of *Title Matching* are, with a bar across its top that says which site it is not on. Each box shows:
 
 - the title's poster, its name and year, and its folder
 - whether it is a movie or a series, and what its files tell Tabularr, such as the runtime and the audio languages
@@ -63,15 +63,15 @@ When Sonarr or Radarr names an ID on the site that lacks the title, and that sit
 | Search TMDB or Search TVDB | That site's search for the title's name, so you can check whether the site lists it under another name |
 | Add to TMDB or Add to TVDB | That site's page for adding a movie or a series. TMDB shows its sign-in page first and then the page for adding, and TVDB's page for adding a movie asks for the movie's TMDB ID first |
 
-A search that found nothing is a strong hint that the site lacks the title, but not proof, because the site may list it under a name the search did not try. The titles whose search found more than one candidate are not listed here, because the site has them, and they wait under *To Decide* in *Title Matching* instead. The line under the list says how many there are and links there.
+A search that found nothing is a strong hint that the site lacks the title, but not proof, because the site may list it under a name the search did not try. The titles whose search found more than one candidate are not listed here, because the site has them, and they wait under *Title: Potential Match* in *Title Matching* instead. The line under the list says how many there are and links there.
 
 On the side of What TMDB Has and TVDB Lacks, the best known titles come first, by the number of votes they have on TMDB, once Tabularr has fetched their counts of votes. Until then the titles are listed by name, and the line under the list says nothing about votes.
 
 A scan does not search the site again for a title whose folder name has not changed. So once you have added a title, use *Search Match* in its box to match it.
 
-## Unlinked Records
+## *Compare: Unlinked Records*
 
-*Unlinked Records* lists the titles that have a match on both sites, whose record on one site names no record on the other, or names a different record from the one Tabularr matched. Each row shows two links. Under *Links to TVDB* are the ID of the TMDB record and the ID on TVDB that it names, and under *Links to TMDB* are the ID of the TVDB record and the ID on TMDB that it names, with each site's logo over its IDs. The arrow between the two IDs of a link points from the record to the ID it names, and it points both ways when the record it names names it back. *Names none* stands where a record names no record on the other site. Each record's own ID is plain text you can select and copy, and the small button after it opens the record's page on its site in a new tab.
+*Compare: Unlinked Records* lists the titles that have a match on both sites, whose record on one site names no record on the other, or names a different record from the one Tabularr matched. Each row shows two links. Under *Links to TVDB* are the ID of the TMDB record and the ID on TVDB that it names, and under *Links to TMDB* are the ID of the TVDB record and the ID on TMDB that it names, with each site's logo over its IDs. The arrow between the two IDs of a link points from the record to the ID it names, and it points both ways when the record it names names it back. *Names none* stands where a record names no record on the other site. Each record's own ID is plain text you can select and copy, and the small button after it opens the record's page on its site in a new tab.
 
 *All*, *Names Another Record*, and *Names None* on the left of the toolbar narrow the list, and each shows how many titles it holds. A record that names another record may be right when Tabularr matched the title to the wrong record on the other site, so look at both records before you change one.
 
@@ -81,9 +81,9 @@ The button on each row opens the page on the site that lacks the link where you 
 
 The side of What TVDB Has and TMDB Lacks lists only series, because TMDB's record of a movie has no place for a TVDB ID. On the other side, the IDs a TVDB record names are read when Tabularr fetches the record, so a change you make on TVDB shows here after the next update of that title.
 
-## Different Seasons
+## *Compare: Different Seasons*
 
-*Different Seasons* lists the series that the two sites split into seasons differently: the same episodes, with a different number in each season. Each series has a card with a table of how many episodes each season holds, one season to a column, the same table the views of *Episode Matching* show. Its rows are:
+*Compare: Different Seasons* lists the series that the two sites split into seasons differently: the same episodes, with a different number in each season. Each series has a card with a table of how many episodes each season holds, one season to a column, the same table the views of *Episode Matching* show. Its rows are:
 
 - *On Disk*, for your own files
 - each TMDB order Tabularr keeps

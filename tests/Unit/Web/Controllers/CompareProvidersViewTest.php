@@ -43,7 +43,7 @@ final class CompareProvidersViewTest extends TestCase
     ];
 
     /**
-     * Missing Titles draws each title as a card, as Title Matching draws its titles, with its ID on
+     * Only on TVDB and Only on TMDB draw each title as a card, as Title Matching draws its titles, with its ID on
      * the site that has it, what Tabularr knows, and the buttons to the other site.
      */
     public function testMissingTitlesDrawsEachTitleAsACardWithTheButtonsToTheOtherSite(): void
@@ -138,7 +138,7 @@ final class CompareProvidersViewTest extends TestCase
     {
         $body = $this->area(['total' => 7, 'whole' => 2696], ['view' => 'compare-titles', 'has' => 'tmdb', 'q' => 'heat']);
 
-        self::assertStringContainsString('Missing Titles <span class="pm-view-count" id="review-matches-total">2,696</span>', $body);
+        self::assertStringContainsString('Only on TMDB <span class="pm-view-count" id="review-matches-total">2,696</span>', $body);
         self::assertStringContainsString('7 titles match “heat”.', $body);
     }
 
@@ -307,7 +307,7 @@ final class CompareProvidersViewTest extends TestCase
         $review->method('missingProviders')->willReturn(['themoviedb', 'thetvdb']);
         $body = $this->controller(self::overviewOf(new MatchesFigures()), $review)->content(new Request('GET', '/partials/metadata-matches', ['view' => 'missing-thetvdb', 'type' => 'series']))->getBody();
 
-        self::assertStringContainsString('href="/metadata-matches/compare?view=compare-titles&amp;has=tmdb">Compare Providers</a> lists the titles that TMDB has and TVDB lacks', $body);
+        self::assertStringContainsString('href="/metadata-matches/compare?view=compare-titles&amp;has=tmdb">Compare: Only on TMDB</a> lists the titles that TMDB has and TVDB lacks', $body);
     }
 
     /**

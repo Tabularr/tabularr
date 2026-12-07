@@ -101,7 +101,7 @@ TVDB's episodes are matched to your files by name, date, and position rather tha
 
 The order comes from the first of these that names one:
 
-1. The order you chose for the series on the *Order* tab of [the media panel](../media-table/the-detail-panel.md#episode-order).
+1. The order you chose for the series in [Metadata Choices](../media-table/metadata-choices.md), or with *Set in Tabularr* under *Episode Matching* in {page:ReviewMatches}.
 2. Sonarr's order for the series, because Sonarr names the files in it.
 3. The order the series sets for itself in Plex, unless it is one of TMDB's episode groups.
 4. The order the series' `tvshow.nfo` marks as active, where the library path [reads its NFO files](../settings/libraries.md#nfo-files). tinyMediaManager writes one.
@@ -110,7 +110,7 @@ The order comes from the first of these that names one:
 
 TVDB's Aired, DVD, and Absolute orders are its own. An alternate order, such as Netflix's, has the name Sonarr shows for it. When TVDB does not offer the order for a series, its aired order is fetched instead, and the media panel says so. An episode the order numbers differently still gives your file its name, date, and image. [How episodes are matched](#how-episodes-are-matched) covers that.
 
-TVDB marks a few series whose order it does not trust as randomized, such as a series a streaming service shows in another order to each viewer, and *Episode Order Randomized* in the TVDB Title columns shows the mark. On such a series, every match on TVDB's aired order is *Review* rather than *Sure*, even at the file's own number, so the files do not count as fitting that order, and the series never goes under *Ended, Shows Right* in [Episode orders](../media-table/episode-orders.md). The order itself stays the one the list above chose, and a file whose number agrees still gets TVDB's name, date, and summary.
+TVDB marks a few series whose order it does not trust as randomized, such as a series a streaming service shows in another order to each viewer, and *Episode Order Randomized* in the TVDB Title columns shows the mark. On such a series, every match on TVDB's aired order is *Review* rather than *Sure*, even at the file's own number, so the files do not count as fitting that order, and the series never goes under *Episode: Kept on TVDB* in [Episode orders](../media-table/episode-orders.md). The order itself stays the one the list above chose, and a file whose number agrees still gets TVDB's name, date, and summary.
 
 What Plex does with TVDB does not affect this task, which asks TVDB directly. [Plex after TVDB](/guides/connections/plex-after-thetvdb) covers the orders in Plex.
 

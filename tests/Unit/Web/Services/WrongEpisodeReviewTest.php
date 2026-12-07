@@ -76,7 +76,7 @@ final class WrongEpisodeReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * The Matches list counts the files of each view of Media Server Episodes on every page of
+     * The Matches list counts the files of each view of Media Server Matching on every page of
      * Metadata Matches, so the count of every series, of a set of series, and of every series but
      * a set is each kept until the database changes. Another set of series is counted afresh,
      * and a count of one series or under a search is read each time.

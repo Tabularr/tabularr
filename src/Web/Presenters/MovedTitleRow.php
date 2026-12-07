@@ -10,7 +10,7 @@ use App\Core\Utils\CountFormatter;
 use App\Library\Identity\MediaTitleMovePair;
 
 /**
- * One pair on Metadata Matches' Moved Titles view: the title whose files went missing, the
+ * One pair on Metadata Matches' Moved view: the title whose files went missing, the
  * folder that holds them now, and what Keep as One Title keeps.
  */
 final readonly class MovedTitleRow

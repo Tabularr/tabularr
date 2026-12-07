@@ -26,7 +26,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * The top bar reads how many moved title pairs wait on every page, so the count is stored once
  * for every worker, a stale count is shown while a task run runs that will count it again, and
  * counted on the page when none does. The process that wrote counts it again itself, and the
- * Moved Titles view's count and a count with a search are read each time.
+ * Moved view's count and a count with a search are read each time.
  */
 final class MovedTitleReviewTest extends LibraryMutationDatabaseTest
 {
@@ -122,7 +122,7 @@ final class MovedTitleReviewTest extends LibraryMutationDatabaseTest
         self::assertSame(2, $this->reads, 'The next page read the stored count.');
     }
 
-    /** The Moved Titles view's count reads the open pairs each time, so it matches the rows it lists. */
+    /** The Moved view's count reads the open pairs each time, so it matches the rows it lists. */
     public function testTheViewsCountIsReadEachTime(): void
     {
         self::assertSame(1, $this->review()->count());

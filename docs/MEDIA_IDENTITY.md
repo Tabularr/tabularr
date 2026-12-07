@@ -500,7 +500,7 @@ file missing for, the titles in its changed-title ledger, and the folders it mov
 states its cost. V196 recorded the pairs the library already held: 42 on production's copy of
 2026-11-20, in 0.7 s, each old title holding its Sonarr row and 4 to 15 tags.
 
-A pair is offered on Metadata Matches' Moved Titles view while nobody chose Keep Both, its old title
+A pair is offered on Metadata Matches' Title: Moved view while nobody chose Keep Both, its old title
 holds no live file and its most recently removed file went missing or moved, or left with its
 library or its library path before the new title was found or with `matched_while_away` set,
 where a rename is no removal, and its

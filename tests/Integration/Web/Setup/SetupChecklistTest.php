@@ -46,7 +46,7 @@ final class SetupChecklistTest extends SettingsControllerFixture
         $lines = $this->lines();
 
         self::assertSame(
-            ['Theme', 'Connections', 'Libraries', 'Sign-In', 'Changes to Files', 'Trash Folder', 'Media Tools', 'Library Scan', 'Triggers', 'Backups and Updates', 'New Subtitles', 'Title Matching', 'Media Server Episodes', 'Online Presets', 'First Scan'],
+            ['Theme', 'Connections', 'Libraries', 'Sign-In', 'Changes to Files', 'Trash Folder', 'Media Tools', 'Library Scan', 'Triggers', 'Backups and Updates', 'New Subtitles', 'Title Matching', 'Media Server Matching', 'Online Presets', 'First Scan'],
             array_keys($lines),
         );
         self::assertLine($lines['Theme'], SetupMark::Done, 'Light', 'Light backgrounds everywhere');
@@ -60,8 +60,8 @@ final class SetupChecklistTest extends SettingsControllerFixture
         self::assertLine($lines['New Subtitles'], SetupMark::Done, 'On', 'The New Subtitles page lists each subtitle that arrives, so that you can check that it is in sync with its video before you watch');
         self::assertLine($lines['Title Matching'], SetupMark::Done, 'On', 'Tabularr finds the TVDB and TMDB record of each movie and series that no app names an ID for, and asks you on the Metadata Matches page about each one it is not sure of');
         self::assertSame(SetupStep::Features, $lines['Title Matching']->step);
-        self::assertLine($lines['Media Server Episodes'], SetupMark::Done, 'On', rtrim(Feature::WrongEpisodes->lead(), '.'));
-        self::assertSame('/settings/metadata#title-matching', $lines['Media Server Episodes']->destinationUrl());
+        self::assertLine($lines['Media Server Matching'], SetupMark::Done, 'On', rtrim(Feature::WrongEpisodes->lead(), '.'));
+        self::assertSame('/settings/metadata#title-matching', $lines['Media Server Matching']->destinationUrl());
         self::assertLine($lines['Online Presets'], SetupMark::Done, 'On', rtrim(Feature::OnlinePresets->lead(), '.'));
         self::assertSame('/settings/media-table#presets', $lines['Online Presets']->destinationUrl());
         self::assertLine($lines['First Scan'], SetupMark::Todo, 'Not run', 'No library exists yet');

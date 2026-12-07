@@ -101,7 +101,7 @@ final class SettingsConnectionsTableViewTest extends TestCase
         self::assertSame(1, $this->nodeCount($xpath, '//div[@class="settings-page settings-page--wide" and not(@data-hide-advanced)]'));
         self::assertSame(0, $this->nodeCount($xpath, '//*[@id="show-advanced-toggle"]'), 'No section here is advanced.');
         self::assertSame(1, $this->nodeCount($xpath, '//section[contains(@class, "settings-section")]'));
-        self::assertSame(0, $this->nodeCount($xpath, '//*[@id="wrong-episodes"] | //*[@hx-post="/settings/save"]'), 'Media Server Episodes is on the Metadata page, and the page holds no setting.');
+        self::assertSame(0, $this->nodeCount($xpath, '//*[@id="wrong-episodes"] | //*[@hx-post="/settings/save"]'), 'Media Server Matching is on the Metadata page, and the page holds no setting.');
         self::assertSame(0, $this->nodeCount($xpath, '//nav[@data-settings-rail]'));
         self::assertSame(1, $this->nodeCount($xpath, '//section[@id="connections"]//h2[normalize-space()="Connections"]'));
         self::assertSame(0, $this->nodeCount($xpath, '//section[contains(@class, "settings-section")][count(div[contains(@class, "card")]) > 1]'), 'every section holds one card');

@@ -877,12 +877,6 @@ registerActions({
             list.dataset.fileFilter = element.dataset.filter || "all";
         }
     },
-    // The line over the orders leads to the choices, which a narrow pane shows under them.
-    "media-panel.order-choices": (element) => {
-        const set = element.closest("[data-pane]")?.querySelector(".media-detail__order-set");
-        set?.scrollIntoView({block: "start"});
-        /** @type {HTMLElement|null|undefined} */ (set?.querySelector(".combobox-input"))?.focus({preventScroll: true});
-    },
     "media-panel.edit-tracks": (element) => openEditTracksDialog([String(element.dataset.fileId || "")]),
     // A comparison row of the detail band opens its file, which app/detail-panel loads.
     "media-panel.open-file": (element) => {
