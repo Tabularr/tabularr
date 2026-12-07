@@ -103,7 +103,7 @@ final class V1NotificationPayloads implements NotificationPayloads
             return $found;
         }
         $job = $found->getValue();
-        $outputs = $this->jobFiles->outputPaths($jobId);
+        $outputs = $this->jobFiles->outputPaths($jobId, $job->targetPaths);
         if ($outputs->isFailure()) {
             return $outputs;
         }

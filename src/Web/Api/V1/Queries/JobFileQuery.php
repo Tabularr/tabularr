@@ -7,6 +7,7 @@ namespace App\Web\Api\V1\Queries;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\Tasks\Execution\History\JobFileState;
 
@@ -47,21 +48,35 @@ final class JobFileQuery extends KeysetQuery
     }
 
     /**
-     * Maps the path of each file the run read to the path of the version it wrote, for every
-     * file it wrote a version of. A split maps to its first output.
+     * Maps each of `$paths` that names a file the run wrote a version of to the path of that
+     * version. A split maps to its first output, and a path the run wrote nothing from is left
+     * out.
      *
+     * It reads only the outputs of `$paths`, which are the paths the run's launch named, because
+     * the end event of the run maps those and no others. A run over most of a large library
+     * writes hundreds of thousands of versions, and its launch names a folder or a few files.
+     * The source's own row gives its path, and the job file's path stands in for a source whose
+     * row a purge removed.
+     *
+     * @param list<string> $paths
      * @return Result<array<string, string>>
      */
-    public function outputPaths(int $jobId): Result
+    public function outputPaths(int $jobId, array $paths): Result
     {
+        if ($paths === []) {
+            return Result::successWithArray([], 'The launch named no path.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $named = [':job_id' => [$jobId, SQLITE3_INTEGER], ':paths' => [Json::encodeValue(array_values($paths)) ?? '[]', SQLITE3_TEXT]];
         $rows = $this->runner->fetchAll(
-            'SELECT /* bulk-read-allow: one row per file one run wrote a version of, which the end event of the run names */ COALESCE(src.file_path, jf.file_path) AS source_path, out.file_path AS output_path
+            'SELECT COALESCE(src.file_path, jf.file_path) AS source_path, out.file_path AS output_path
              FROM "runtime"."job_files" jf
              JOIN media_files out ON out.id = jf.new_media_file_id
              LEFT JOIN media_files src ON src.id = jf.media_file_id
              WHERE jf.job_id = :job_id AND jf.new_media_file_id IS NOT NULL
+               AND (src.file_path IN (SELECT value FROM json_each(:paths))
+                    OR (src.id IS NULL AND jf.file_path IN (SELECT value FROM json_each(:paths))))
              ORDER BY jf.id',
-            [':job_id' => [$jobId, SQLITE3_INTEGER]],
+            $named,
             'v1 job output paths',
             LogCategory::forClass(self::class),
         );
