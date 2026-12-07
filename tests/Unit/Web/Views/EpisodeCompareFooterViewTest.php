@@ -33,7 +33,7 @@ final class EpisodeCompareFooterViewTest extends TestCase
         $html = self::footer(self::line(offered: EpisodeOrderLine::NOT_OFFERED, label: 'Absolute', value: 'absolute'), '');
 
         self::assertStringContainsString('<button type="button" class="btn btn--primary" disabled aria-describedby="episode-compare-footer-status">Set in Plex</button>', $html);
-        self::assertStringContainsString('Plex does not offer TMDB Absolute for this series. Write .plexmatch Files has Plex show each file as the right episode in the order Plex uses.', $html);
+        self::assertStringContainsString('Plex does not offer <span class="order-name">TMDB Absolute</span> for this series. Write .plexmatch Files has Plex show each file as the right episode in the order Plex uses.', $html);
         self::assertStringNotContainsString('episode-compare.set-in-plex', $html);
     }
 
@@ -42,7 +42,7 @@ final class EpisodeCompareFooterViewTest extends TestCase
         $html = self::footer(self::line(offered: EpisodeOrderLine::OFFERED, inUse: true, inPlexNow: EpisodeOrderLine::PLEX_CURRENT), 'order:tmdbAiring');
 
         self::assertStringContainsString('<button type="button" class="btn btn--ghost" disabled aria-pressed="true" data-tooltip="Tabularr numbers this series by TMDB Aired already.">Set in Tabularr</button>', $html);
-        self::assertStringContainsString('Tabularr numbers this series by TMDB Aired already. Plex shows this series in TMDB Aired already.', $html);
+        self::assertStringContainsString('Tabularr numbers this series by <span class="order-name">TMDB Aired</span> already. Plex shows this series in <span class="order-name">TMDB Aired</span> already.', $html);
     }
 
     public function testWithoutAMediaServerThatSetsOrdersThereIsNoSetInPlex(): void

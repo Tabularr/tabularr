@@ -74,20 +74,34 @@ final readonly class EpisodeCompareFooter
      */
     public function whyNotInPlex(): string
     {
+        return (string) $this->whyNotInPlexText();
+    }
+
+    /** {@see whyNotInPlex()}, with the order's name kept apart for the view. */
+    public function whyNotInPlexText(): OrderNamedText
+    {
+        $name = OrderNamedText::name($this->name);
+
         return match ($this->plex) {
-            self::PLEX_NOW           => 'Plex shows this series in ' . $this->name . ' already.',
-            self::PLEX_NOT_OFFERED   => 'Plex does not offer ' . $this->name . ' for this series. Write .plexmatch Files has Plex show each file as the right episode in the order Plex uses.',
-            self::PLEX_AFTER_REFRESH => 'Plex lists TMDB\'s other orders for this series once it refreshes the series, and it has not listed ' . $this->name . ' yet.',
-            self::PLEX_STOPPED       => 'Plex stopped offering TVDB\'s orders, so it cannot be set to ' . $this->name . '. Write .plexmatch Files has Plex show each file as the right episode in the order Plex uses.',
-            default                  => '',
+            self::PLEX_NOW           => OrderNamedText::of('Plex shows this series in ', $name, ' already.'),
+            self::PLEX_NOT_OFFERED   => OrderNamedText::of('Plex does not offer ', $name, ' for this series. Write .plexmatch Files has Plex show each file as the right episode in the order Plex uses.'),
+            self::PLEX_AFTER_REFRESH => OrderNamedText::of('Plex lists TMDB\'s other orders for this series once it refreshes the series, and it has not listed ', $name, ' yet.'),
+            self::PLEX_STOPPED       => OrderNamedText::of('Plex stopped offering TVDB\'s orders, so it cannot be set to ', $name, '. Write .plexmatch Files has Plex show each file as the right episode in the order Plex uses.'),
+            default                  => OrderNamedText::of(),
         };
     }
 
     /** The tooltip of Set in Tabularr, which says that Tabularr uses the order while it does. */
     public function tabularrTooltip(): string
     {
+        return (string) $this->tabularrText();
+    }
+
+    /** {@see tabularrTooltip()}, with the order's name kept apart, for the footer's line. */
+    public function tabularrText(): OrderNamedText
+    {
         return $this->usedInTabularr
-            ? 'Tabularr numbers this series by ' . $this->name . ' already.'
-            : 'Numbers the TMDB episodes of this series by ' . $this->name . ' in Tabularr.';
+            ? OrderNamedText::of('Tabularr numbers this series by ', OrderNamedText::name($this->name), ' already.')
+            : OrderNamedText::of('Numbers the TMDB episodes of this series by ', OrderNamedText::name($this->name), ' in Tabularr.');
     }
 }

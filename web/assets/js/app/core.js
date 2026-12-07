@@ -243,6 +243,17 @@ export function optionNameHtml(name) {
     return `<span class="option-name">${escapeHtml(name)}</span>`;
 }
 
+/**
+ * The name of an episode order inside a sentence, at a medium weight so it does not blend into the
+ * words around it, as `App\Web\Presenters\OrderNamedText::html()` writes it in PHP.
+ *
+ * @param {string} name
+ * @returns {string} markup
+ */
+export function orderNameHtml(name) {
+    return `<span class="order-name">${escapeHtml(name)}</span>`;
+}
+
 // --- Navigation paths ---
 
 /** The longest step, in characters, whose words stay on one line, as `SettingsPath::HELD_LENGTH` in PHP. */

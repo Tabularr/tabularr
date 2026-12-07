@@ -144,6 +144,31 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringNotContainsString('data-files-without-episode-number', $this->render('partials/review-matches-order-card.php', ['row' => self::card(group: EpisodeOrderGroup::Fits)]));
     }
 
+    /**
+     * OWNER-ORDER-NAMES-WEIGHT: every order's name inside a sentence is an element of its own, so it
+     * is drawn at a medium weight and does not blend into the words around it: the card's header
+     * line, the ways out, and the Order tab's line under its standing. EpisodeOrderReviewRowTest
+     * holds Write .plexmatch Files to the same.
+     */
+    public function testEachOrderNamedInASentenceIsItsOwnElement(): void
+    {
+        $row = self::card(lines: [
+            new EpisodeOrderLine('themoviedb', 'TMDB', 'Absolute from <Aired>', 'absolute:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::NOT_OFFERED, true),
+            (new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 1, 2 => 1], new EpisodeOrderScore(1, 1, 0, 0, null), true, EpisodeOrderLine::OFFERED, false))->withInPlexNow(EpisodeOrderLine::PLEX_CURRENT),
+            new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], null, true),
+        ]);
+        $name = '<span class="order-name">TMDB Absolute from &lt;Aired&gt;</span>';
+        $card = $this->render('partials/review-matches-order-card.php', ['row' => $row]);
+
+        self::assertStringContainsString('<span>Plex does not offer ' . $name . '</span>', $card);
+        self::assertStringContainsString($name . ' has all 2 files at the same episode number.', $card);
+        self::assertStringNotContainsString('<span class="order-name"><span', $card, 'A name is escaped once.');
+
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('rowFor')->willReturn(Result::successWithNullableObject($row, EpisodeOrderReviewRow::class, ''));
+        self::assertStringContainsString('<p class="eo-detail">Plex does not offer ' . $name . '</p>', $this->controller($orders)->tab($this->get())->getBody());
+    }
+
     /** TheTVDB's row says the last day Plex offered TheTVDB's orders in the date format of Settings, as the card's does. */
     public function testTheInPlexColumnNamesTheLastDayOfTheTvdbsOrdersInTheDateFormat(): void
     {

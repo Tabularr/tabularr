@@ -161,12 +161,12 @@ final class EpisodeOrderReviewRowTest extends TestCase
         ];
         $one = self::row(EpisodeOrderGroup::Switch, [1 => 89], [...$lines, self::tvdb([1 => 89])])->ways()[0];
 
-        self::assertSame('TMDB Order for mediaserver has every file at the same episode number as well, but Plex does not offer it. Click its name in the table to set it in Tabularr instead.', $one->sentences[1]);
+        self::assertSame('TMDB Order for mediaserver has every file at the same episode number as well, but Plex does not offer it. Click its name in the table to set it in Tabularr instead.', (string) $one->sentences[1]);
 
         $lines[2] = self::line('Netflix', 'alternate:a3', [1 => 89], $score(), offered: EpisodeOrderLine::NOT_OFFERED);
         $two = self::row(EpisodeOrderGroup::Switch, [1 => 89], [...$lines, self::tvdb([1 => 89])])->ways()[0];
 
-        self::assertSame('TMDB Order for mediaserver and TMDB Netflix have every file at the same episode number as well, but Plex does not offer them. Click a name in the table to set one of them in Tabularr instead.', $two->sentences[1]);
+        self::assertSame('TMDB Order for mediaserver and TMDB Netflix have every file at the same episode number as well, but Plex does not offer them. Click a name in the table to set one of them in Tabularr instead.', (string) $two->sentences[1]);
         self::assertSame(2, count(self::fitting(EpisodeOrderLine::OFFERED)->ways()[0]->sentences), 'No other order fits as well, so nothing more is said.');
     }
 
@@ -283,7 +283,9 @@ final class EpisodeOrderReviewRowTest extends TestCase
         self::assertSame([EpisodeOrderWayAction::UseOrder], $ways[0]->actions);
         self::assertSame(EpisodeOrderWayState::Best, $ways[1]->state);
         self::assertSame('Tabularr is sure of the episode in each of the 10 files. The hints tell Plex the right episode, whatever order Plex uses. They are the way out while Plex does not offer TMDB DVD. Jellyfin does not read these hints. The Remove button beside the .plexmatch line on the series\' Order tab takes them out again.', $ways[1]->why());
-        self::assertSame('Plex lists TMDB\'s orders for a series only after it refreshes the series, so refresh it in Plex and sync to see whether Plex offers this one.', self::fitting(EpisodeOrderLine::OFFERED_UNKNOWN)->ways()[0]->sentences[1]);
+        // OWNER-ORDER-NAMES-WEIGHT: Write .plexmatch Files names the order as an element of its own.
+        self::assertStringContainsString('They are the way out while Plex does not offer <span class="order-name">TMDB DVD</span>.', $ways[1]->whyText()->html());
+        self::assertSame('Plex lists TMDB\'s orders for a series only after it refreshes the series, so refresh it in Plex and sync to see whether Plex offers this one.', (string) self::fitting(EpisodeOrderLine::OFFERED_UNKNOWN)->ways()[0]->sentences[1]);
     }
 
     /** A series no media server offers TMDB's orders for is only used in Tabularr, which its name says. */

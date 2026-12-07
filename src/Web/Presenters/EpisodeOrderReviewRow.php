@@ -25,7 +25,7 @@ final readonly class EpisodeOrderReviewRow
      * @param bool|null $newestFits Whether the newest episode fits the order in use, null when not counted.
      * @param string $fetchFailure Why the last fetch failed, '' when it did not.
      * @param bool $declined Whether a person marked the series as not on TMDB.
-     * @param list<string> $orderFailures Why orders of the series could not be fetched.
+     * @param list<string|OrderNamedText> $orderFailures Why orders of the series could not be fetched.
      * @param bool $orderRandomized Whether TheTVDB marks the aired order the series uses as randomized,
      *     which sends every match of that order to review, as `EpisodeMapTitle::$orderDoubted` does.
      * @param string $tmdbService The service of TMDB's lines, which parts them from TheTVDB's.
@@ -138,20 +138,26 @@ final readonly class EpisodeOrderReviewRow
      */
     public function detail(): string
     {
+        return (string) $this->detailText();
+    }
+
+    /** {@see detail()}, with the name of the order it names kept apart for the view. */
+    public function detailText(): OrderNamedText
+    {
         $best = $this->best();
 
-        return match (true) {
+        return OrderNamedText::of(match (true) {
             $this->group === EpisodeOrderGroup::Hidden, $this->group === EpisodeOrderGroup::NotMatched => '',
             $this->group === EpisodeOrderGroup::NotOnTmdb => $this->declined ? 'You marked it as not on TMDB' : '',
             $this->group === EpisodeOrderGroup::NotFetched => $this->fetchFailure !== '' ? 'The last fetch from TMDB failed' : '',
             $best?->score === null => 'Not counted yet',
             $best->total() === 0 => 'Only specials on disk',
-            $this->group === EpisodeOrderGroup::Switch => $best->offered === EpisodeOrderLine::NOT_OFFERED ? 'Plex does not offer ' . $best->name() : '',
+            $this->group === EpisodeOrderGroup::Switch => $best->offered === EpisodeOrderLine::NOT_OFFERED ? OrderNamedText::of('Plex does not offer ', OrderNamedText::name($best->name())) : '',
             $this->group !== EpisodeOrderGroup::Needs => '',
             !$this->ordersFetched => 'The next scan fetches the other TMDB orders',
-            EpisodeOrderWays::fits($best) => $best->name() . ' matches every file once ' . ($best->score->toReview() === 1 ? 'one file is checked' : CountFormatter::format($best->score->toReview()) . ' files are checked'),
+            EpisodeOrderWays::fits($best) => OrderNamedText::of(OrderNamedText::name($best->name()), ' matches every file once ' . ($best->score->toReview() === 1 ? 'one file is checked' : CountFormatter::format($best->score->toReview()) . ' files are checked')),
             default => '',
-        };
+        });
     }
 
     /**
@@ -215,14 +221,24 @@ final readonly class EpisodeOrderReviewRow
      */
     public function facts(): array
     {
+        return array_map(strval(...), $this->factTexts());
+    }
+
+    /**
+     * {@see facts()}, each with the name of an order it names kept apart for the view.
+     *
+     * @return list<OrderNamedText>
+     */
+    public function factTexts(): array
+    {
         $seasons = count(array_filter(array_keys($this->onDisk), static fn(int $season): bool => $season >= 1));
         $episodes = array_sum($this->onDisk);
 
         return array_values(array_filter([
-            $this->detail(),
-            ucfirst($this->status),
-            CountFormatter::withNoun($seasons, 'season', 'seasons') . ', ' . CountFormatter::withNoun($episodes, 'episode', 'episodes'),
-        ], static fn(string $fact): bool => $fact !== ''));
+            $this->detailText(),
+            OrderNamedText::of(ucfirst($this->status)),
+            OrderNamedText::of(CountFormatter::withNoun($seasons, 'season', 'seasons') . ', ' . CountFormatter::withNoun($episodes, 'episode', 'episodes')),
+        ], static fn(OrderNamedText $fact): bool => (string) $fact !== ''));
     }
 
     /**
@@ -232,15 +248,21 @@ final readonly class EpisodeOrderReviewRow
      */
     public function note(): string
     {
+        return (string) $this->noteText();
+    }
+
+    /** {@see note()}, with the name of each order it names kept apart for the view. */
+    public function noteText(): OrderNamedText
+    {
         if ($this->group === EpisodeOrderGroup::NotFetched) {
-            return $this->fetchFailure;
+            return OrderNamedText::of($this->fetchFailure);
         }
         $sentences = $this->orderFailures !== [] && $this->group === EpisodeOrderGroup::Needs ? $this->orderFailures : [];
         if ($this->newestDoesNotFit) {
             $sentences[] = 'The newest episode of this series has another episode number in the episode order Tabularr uses.';
         }
 
-        return implode(' ', $sentences);
+        return OrderNamedText::joined(...$sentences);
     }
 
     /** The name of a season over its column: Specials for season 0, else its number. */

@@ -922,12 +922,13 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
         self::assertTrue($this->review()->fetchOrders(1)->isSuccess());
         self::assertSame(['aired:'], array_map(static fn(EpisodeOrderLine $line): string => $line->value, $this->review()->linesFor(1)->getValue()));
-        self::assertSame(['TMDB Seasons could not be fetched: The fake provider answered BadAnswer. A scan asks again after a wait.'], $this->card(1)->orderFailures);
+        self::assertSame(['TMDB Seasons could not be fetched: The fake provider answered BadAnswer. A scan asks again after a wait.'], array_map(strval(...), $this->card(1)->orderFailures));
+        self::assertStringStartsWith('<span class="order-name">TMDB Seasons</span> could not be fetched:', $this->card(1)->noteText()->html(), 'The order it names is its own element.');
         self::assertTrue($this->card(1)->canFetchOrders, 'A person can ask again.');
         self::assertStringContainsString('TMDB Seasons could not be fetched', $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0]->note());
 
         $this->exec("UPDATE metadataprovider_episode_orders SET failures = 4, next_try_at = '2199-01-01 00:00:00' WHERE failure IS NOT NULL");
-        self::assertSame(['TMDB Seasons could not be fetched: The fake provider answered BadAnswer. It failed 4 times, so a scan no longer asks for it. Scan & Update and Fetch Other TMDB Orders do.'], $this->card(1)->orderFailures);
+        self::assertSame(['TMDB Seasons could not be fetched: The fake provider answered BadAnswer. It failed 4 times, so a scan no longer asks for it. Scan & Update and Fetch Other TMDB Orders do.'], array_map(strval(...), $this->card(1)->orderFailures));
         unset($this->episodes->failures['10|alternate|g1']);
         $this->episodes->episodes['10|alternate|g1'] = [FakeMetadataProviderEpisodes::episode(1, 1, 'The Amber Gate')];
         self::assertTrue($this->review()->fetchOrders(1)->isSuccess());

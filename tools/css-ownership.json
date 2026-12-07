@@ -2,7 +2,7 @@
   "files": {
     "fonts.css": {"kind": "foundation", "owns": []},
     "tokens.css": {"kind": "foundation", "owns": []},
-    "base.css": {"kind": "foundation", "owns": ["callout", "parts", "app-icon", "app-shell", "standalone-shell", "old-browser", "checkbox-hit-area", "text", "option-name", "caveat-icon", "reference-link"]},
+    "base.css": {"kind": "foundation", "owns": ["callout", "parts", "app-icon", "app-shell", "standalone-shell", "old-browser", "checkbox-hit-area", "text", "option-name", "order-name", "caveat-icon", "reference-link"]},
 
     "buttons.css": {"kind": "component", "owns": ["btn", "button-icon"]},
     "segmented-control.css": {"kind": "component", "owns": ["segmented-control"]},

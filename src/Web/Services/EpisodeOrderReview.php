@@ -54,6 +54,7 @@ use App\Web\Presenters\EpisodeOrderListedNow;
 use App\Web\Presenters\EpisodeOrderPanel;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeServerShows;
+use App\Web\Presenters\OrderNamedText;
 use App\Web\Repositories\EpisodeOrderReviewRepository;
 
 /**
@@ -571,7 +572,7 @@ class EpisodeOrderReview
      * them failed, which Fetch Other TMDB Orders on its card asks for.
      *
      * @param array<string, mixed> $row
-     * @param list<string> $failures Why orders of the series could not be fetched.
+     * @param list<OrderNamedText> $failures Why orders of the series could not be fetched.
      */
     private function canFetchOrders(array $row, array $failures): bool
     {
@@ -799,7 +800,7 @@ class EpisodeOrderReview
      * @param list<StoredEpisodeOrder> $orders
      * @param array<int, int> $onDisk
      * @param array<string, array<int, int>> $listed
-     * @param list<string> $failures
+     * @param list<OrderNamedText> $failures
      * @param list<EpisodeServerShows> $servers What each media server shows of the series.
      * @param string $managedBy The media manager that names the series' files, '' for none.
      * @param array{episode: NextEpisode, servers: list<string>}|null $nextEpisode The next episode to warn of, or null.
