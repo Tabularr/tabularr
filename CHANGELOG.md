@@ -1444,6 +1444,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Internal — The timed speed run times the page of the first title the Media Table lists.**
+  `tools/speed-run.php` looked for that title under a name the Flat view's rows do not use, so it
+  timed the page of title 1 in every run. It now reads the title of the first row that has one,
+  and it stops with a message when the first block lists no title rather than time another page.
 - **UI — A long order name in a right-to-left script keeps its first words.** The season table of an
   Episode Matching card cut a long order name written in a right-to-left script, such as a TMDB group
   named in Hebrew, at its start. It now cuts the name at its own end, so the name keeps its first

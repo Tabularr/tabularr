@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 /**
  * The pure half of `tools/speed-run.php`: a run's figures from its timed samples, the requests
- * that got slower than the run before it, and the headers each request is asked with.
+ * that got slower than the run before it, the headers each request is asked with, and the title
+ * whose page it times.
  *
  * Every method takes arrays and returns arrays, so `SpeedRunTest` runs the code the command runs
  * without a server. docs/TABLE_BENCHMARK.md "The timed speed run" is the guide.
@@ -105,5 +106,28 @@ final class SpeedRunHeaders
         }
 
         return "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\r\n";
+    }
+}
+
+/** Finds the title whose page the run times. */
+final class SpeedRunTitle
+{
+    /**
+     * The first title the Media Table lists, read from the body of its first Flat view block, whose
+     * rows name their file's title as `attrs.title_id` and give 0 for a file with no title. Null
+     * when the body is no block or lists no title, so the run stops rather than time another page.
+     */
+    public static function first(string $body): ?string
+    {
+        $block = json_decode($body, true);
+        $rows = is_array($block) && is_array($block['data'] ?? null) && is_array($block['data']['rows'] ?? null) ? $block['data']['rows'] : [];
+        foreach ($rows as $row) {
+            $title = is_array($row) && is_array($row['attrs'] ?? null) ? ($row['attrs']['title_id'] ?? null) : null;
+            if (is_int($title) && $title > 0) {
+                return (string) $title;
+            }
+        }
+
+        return null;
     }
 }
