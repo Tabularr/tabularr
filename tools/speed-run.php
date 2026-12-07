@@ -196,10 +196,9 @@ speed_run_wait($base);
 
 // The title page names a title, and the first title the Media table lists is the one a person
 // would open first.
-$title = '1';
-$rows = json_decode(speed_run_get($base . '/ui/media/rows?view=flat&page=1')['body'], true);
-if (is_array($rows) && preg_match('/"media_title_id"\s*:\s*"?(\d+)/', (string) json_encode($rows), $match) === 1) {
-    $title = $match[1];
+$title = SpeedRunTitle::first(speed_run_get($base . '/ui/media/rows?view=flat&page=1')['body']);
+if ($title === null) {
+    speed_run_fail('The first Flat view block lists no title, so the title page cannot be timed.');
 }
 
 /** @var array<string, list<float>> $samples */

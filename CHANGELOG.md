@@ -1415,6 +1415,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Internal — The timed speed run times the page of the first title the Media Table lists.**
+  `tools/speed-run.php` looked for that title under a name the Flat view's rows do not use, so it
+  timed the page of title 1 in every run. It now reads the title of the first row that has one,
+  and it stops with a message when the first block lists no title rather than time another page.
 - **Performance — Remove Empty Titles and Remove Albums Without Audio or Video run in the
   background too.** On the *Settings → Database* page, both removed their titles inside the
   page's request while every other purge ran as a task. Each now runs as the *Purge Scanned Data*
