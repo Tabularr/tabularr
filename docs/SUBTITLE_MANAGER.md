@@ -144,6 +144,12 @@ through the file.
 - One extraction per video reads every text track in one pass and stores them under the data root.
   A shared filesystem queue admits at most two detached workers across requests.
   Workers drain queued videos while holding operating-system slot locks.
+  A request a person waits on, from Edit Subtitles or an open page, is a `.queued-` file, and one
+  Read New Subtitles makes inside `EmbeddedTextCache::inBackground()` is a `.background-` file,
+  which a request a person makes for the same video replaces. A worker takes the oldest waiting
+  request first, and a background one only when none waits and no library scan runs or waits, as
+  `LibraryScanActivity` answers, so the extractions Read New Subtitles asked for wait for a scan and
+  go on after it.
   Failed starts release reservations, and expired requests permit an explicit retry.
   Completion on `MercureTopics::embeddedText($id)` includes the source `cache_key`.
 - A PGS track keeps its timing and its `.sup` stream up to 64 MiB, so the preview can draw
@@ -721,8 +727,9 @@ for as long as one ends at least every `NEW_SUBTITLES_READ_EXTRACTION_WAIT_SECON
 the first rows of a library can wait on hundreds of videos, which took about four seconds each to
 extract over NFS on a lab guest. A row still waiting then stays owed, and the duty's wait between
 runs keeps it from starting run after run for it. It tracks at most 1,000 waiting rows, and the
-next run reads the rest. The extractions themselves run in the extraction workers the read
-started, which a library scan does not stop. Before each batch the
+next run reads the rest. The extractions themselves run in the extraction workers, as background
+requests that wait while a library scan runs or waits, so a scan does not share the disk with
+them. Before each batch the
 task ends if a library scan runs or waits, as Read Detailed MediaInfo does, and the duty starts it
 again after the scan. It runs beside every task, as `TaskRegistry::keysBesideEveryTask()` names it.
 

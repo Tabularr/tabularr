@@ -68,7 +68,7 @@ In the second step, the chips above a result show or hide kinds of cues, and *On
 | *Cover Burned-in Subtitles* | Writes a file of opaque boxes beside an SRT subtitle, so a player hides the burned-in text and shows the SRT over it |
 | *Extract* | Saves an embedded subtitle as a file beside the video |
 | *Embed into the Video* | Puts an external subtitle inside the video |
-| *Move to Trash* | Moves an external subtitle file to the trash, or removes an embedded track |
+| *Move to Trash* | Moves an external subtitle file to the trash, or removes an embedded track. A file that a program wrote less than 2 minutes before stays where it is, in case it is still being written, and once the run ends a note names each such file with the time from which it can move, so you can apply *Move to Trash* to it again then |
 
 The last six are under *More*. A selection that mixes external files and embedded tracks starts two runs, one for each kind. *Save As* beside the options saves them as a preset, and only shows when the action starts a single run.
 
