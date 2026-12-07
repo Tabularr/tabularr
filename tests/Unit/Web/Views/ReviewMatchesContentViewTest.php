@@ -116,6 +116,26 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
+     * An order's own name in a card's table stands in its own isolating element apart from its
+     * provider's, because the element takes the name's direction, and the stylesheet ends the name
+     * in an ellipsis inside it. A long right-to-left name, such as a TMDB group named in Hebrew,
+     * then loses its last words rather than its first, which a cut at the end of the whole line
+     * would take away.
+     */
+    public function testAnOrdersOwnNameStandsApartFromItsProviderSoALongRightToLeftNameKeepsItsStart(): void
+    {
+        $hebrew = 'סדר הצפייה המומלץ לפי תאריכי השידור המקוריים ביפן ובארצות הברית';
+        $line = new EpisodeOrderLine('themoviedb', 'TMDB', $hebrew, 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', false, true, null, tmdbService: 'themoviedb', tmdbId: '7');
+
+        $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
+
+        self::assertStringContainsString('<span class="pm-seasons__pick-name">TMDB <bdi>' . $hebrew . '</bdi></span>', $html);
+        $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/provider-match.css');
+        self::assertMatchesRegularExpression('/\.pm-seasons__pick-name > bdi \{[^}]*text-overflow: ellipsis;/', $css, 'The own name ends in an ellipsis in its own direction.');
+    }
+
+    /**
      * A series no Plex server shows grays out Set in Plex… with a reason short enough for the one
      * line a menu row's description takes, and its heading of the fit column wraps rather than run
      * into Specials, which stands next to it without In Plex.
@@ -149,7 +169,7 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
 
-        self::assertStringContainsString('<button type="button" class="pm-seasons__label pm-seasons__pick pm-seasons__pick--menu" aria-haspopup="menu" aria-expanded="false" aria-controls="pm-order-menu-5-1" data-action="review-matches.order-menu"><span class="pm-seasons__pick-name"><bdi>TMDB Seasons</bdi></span>' . Icon::OpensMenu->html('pm-seasons__caret') . '</button>', $html, 'An order\'s name opens its menu, marked by a chevron.');
+        self::assertStringContainsString('<button type="button" class="pm-seasons__label pm-seasons__pick pm-seasons__pick--menu" aria-haspopup="menu" aria-expanded="false" aria-controls="pm-order-menu-5-1" data-action="review-matches.order-menu"><span class="pm-seasons__pick-name">TMDB <bdi>Seasons</bdi></span>' . Icon::OpensMenu->html('pm-seasons__caret') . '</button>', $html, 'An order\'s name opens its menu, marked by a chevron.');
         self::assertStringContainsString('<div class="menu menu--fixed pm-order-menu" id="pm-order-menu-5-1" role="menu" aria-label="TMDB Seasons" hidden>', $html);
         self::assertStringContainsString('<button type="button" class="menu-item" role="menuitem" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="5" data-set-order-wish="order:tmdbGroup-g1">Set in Plex…</button>', $html);
         self::assertStringContainsString('hx-post="/ui/title/5/episode-orders/use"', substr($html, (int) strpos($html, 'id="pm-order-menu-5-1"')), 'Its menu uses the order in Tabularr.');

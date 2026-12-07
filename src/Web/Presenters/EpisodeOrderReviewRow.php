@@ -289,9 +289,11 @@ final readonly class EpisodeOrderReviewRow
      * library, as `plexNow` says for TheTVDB's row. `service` and `value` name the order for Use
      * and Compare Episodes, `inUse` says Tabularr follows it, `used` says the row is the TMDB order
      * Tabularr numbers the series by, which the table tags Used in Tabularr, and `tvdb` marks
-     * TheTVDB's own row.
+     * TheTVDB's own row. `label` is the order's whole name, such as "TMDB Aired", and `provider` and
+     * `own` are its two parts, "TMDB" and "Aired", which a card's table shows apart so a long name
+     * in a right-to-left script is cut at its own end.
      *
-     * @return array{seasons: list<int>, rows: list<array{label: string, keys: list<string>, best: bool, cells: list<int>, wish: string, fit: string, fits: bool, inPlex: string, plexNow: string, tvdb: bool, inUse: bool, used: bool, service: string, value: string}>}
+     * @return array{seasons: list<int>, rows: list<array{label: string, provider: string, own: string, keys: list<string>, best: bool, cells: list<int>, wish: string, fit: string, fits: bool, inPlex: string, plexNow: string, tvdb: bool, inUse: bool, used: bool, service: string, value: string}>}
      */
     public function seasonTable(): array
     {
@@ -301,7 +303,7 @@ final readonly class EpisodeOrderReviewRow
         }
         $seasons = array_values(array_unique($seasons));
         sort($seasons);
-        $rows = [['label' => 'On Disk', 'keys' => ['disk'], 'best' => false, 'cells' => self::cells($this->onDisk, $seasons), 'wish' => '', 'fit' => '', 'fits' => false, 'inPlex' => '', 'plexNow' => '', 'tvdb' => false, 'inUse' => false, 'used' => false, 'service' => '', 'value' => '']];
+        $rows = [['label' => 'On Disk', 'provider' => '', 'own' => 'On Disk', 'keys' => ['disk'], 'best' => false, 'cells' => self::cells($this->onDisk, $seasons), 'wish' => '', 'fit' => '', 'fits' => false, 'inPlex' => '', 'plexNow' => '', 'tvdb' => false, 'inUse' => false, 'used' => false, 'service' => '', 'value' => '']];
         foreach ($this->lines as $line) {
             $keys = [];
             if ($line === $this->tvdbLine()) {
@@ -318,6 +320,8 @@ final readonly class EpisodeOrderReviewRow
             $fitting = $line->score?->fitting() ?? 0;
             $rows[] = [
                 'label'   => $line->name(),
+                'provider' => $line->provider,
+                'own'     => $line->label,
                 'keys'    => $keys,
                 'best'    => $line->best && !$tvdb,
                 'cells'   => self::cells($line->seasons, $seasons),

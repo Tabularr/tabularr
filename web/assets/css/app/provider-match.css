@@ -359,7 +359,17 @@
     background: var(--bg-hover);
 }
 
+/* The provider's name and the order's own name stand apart, a space's width between them, and only
+   the own name ends in an ellipsis. Its isolating element takes the name's direction, so a long
+   name in a right-to-left script, such as a TMDB group named in Hebrew, is cut at its own end, on
+   the left, and keeps its first words, which a cut at the right end of the whole line would take. */
 .pm-seasons__pick-name {
+    display: inline-flex;
+    column-gap: 0.3em;
+    min-width: 0;
+}
+
+.pm-seasons__pick-name > bdi {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
