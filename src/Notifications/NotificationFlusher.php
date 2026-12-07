@@ -31,10 +31,17 @@ use App\Core\Utils\ResultHandler;
  * A chat or push target receives a run's file changes as one message. The flush holds each
  * `file.changed` such a target would receive, and the process's next full {@see flush()},
  * which ends its run, writes one summary per target and run ahead of that flush's other
- * events. A summary whose files all belong to one title names it, read in one query. A run
- * that changed one file sends that file's own event, rendered when it was held, so it names
- * what was true at the change. A process that dies mid-run loses the summary, as it loses the
- * events its outbox holds.
+ * events. A summary whose files all belong to one title names it. A run that changed one file
+ * sends that file's own event, rendered when it was held, so it names what was true at the
+ * change. A process that dies mid-run loses the summary, as it loses the events its outbox
+ * holds.
+ *
+ * A run's summary takes the same memory for any number of files. It counts the files and keeps
+ * the first few names, and it reads the titles of each batch of
+ * {@see SettingsRegistry::NOTIFICATION_SUMMARY_TITLE_BATCH} changed files when the batch fills,
+ * keeping only the distinct titles found. Two titles, or a file in none, already mean the summary
+ * names no title, so after them it holds no more ids. Each batch is read at a flush, after the
+ * work its changes report has committed, and the last one when the run ends.
  */
 final class NotificationFlusher implements OutboxFlush
 {
@@ -51,9 +58,11 @@ final class NotificationFlusher implements OutboxFlush
 
     /**
      * The file changes held for each chat or push target and run, by target and job id, with
-     * the first change's drafts as they were rendered when it was held.
+     * the first change's drafts as they were rendered when it was held. `pending` holds the
+     * changed files whose title is not read yet, at most a batch of them, and `titles` the
+     * distinct titles read so far, with null for a file in no title, or null when a read failed.
      *
-     * @var array<string, array{target: NotificationTarget, first: NotificationEvent, firstDrafts: list<NotificationDeliveryDraft>, files: int, names: list<string>, changes: array<string, int>, fileIds: array<int, true>}>
+     * @var array<string, array{target: NotificationTarget, first: NotificationEvent, firstDrafts: list<NotificationDeliveryDraft>, files: int, names: list<string>, changes: array<string, int>, pending: array<int, true>, titles: list<int|null>|null}>
      */
     private array $runs = [];
 
@@ -219,10 +228,15 @@ final class NotificationFlusher implements OutboxFlush
                 continue;
             }
             $key = $target->id . ':' . $jobId;
-            $run = $this->runs[$key] ?? ['target' => $target, 'first' => $event, 'firstDrafts' => $this->draftsFor($event, [$target]), 'files' => 0, 'names' => [], 'changes' => [], 'fileIds' => []];
+            $run = $this->runs[$key] ?? ['target' => $target, 'first' => $event, 'firstDrafts' => $this->draftsFor($event, [$target]), 'files' => 0, 'names' => [], 'changes' => [], 'pending' => [], 'titles' => []];
             $run['files']++;
-            foreach (self::namedFileIds($event) as $fileId) {
-                $run['fileIds'][$fileId] = true;
+            if (!self::namesNoTitle($run)) {
+                foreach (self::namedFileIds($event) as $fileId) {
+                    $run['pending'][$fileId] = true;
+                }
+                if (count($run['pending']) >= SettingsRegistry::NOTIFICATION_SUMMARY_TITLE_BATCH) {
+                    $run = $this->readPendingTitles($run);
+                }
             }
             if (count($run['names']) < ListWords::LISTED) {
                 $run['names'][] = Cast::toString($event->subject['fileName'] ?? '');
@@ -244,19 +258,12 @@ final class NotificationFlusher implements OutboxFlush
     private function endRuns(): array
     {
         $drafts = [];
-        /** @var array<string, int|null> $titles the title of each set of files, read once */
-        $titles = [];
         foreach ($this->runs as $run) {
             if ($run['files'] === 1) {
                 array_push($drafts, ...$run['firstDrafts']);
                 continue;
             }
-            $fileIds = array_keys($run['fileIds']);
-            $set = implode(',', $fileIds);
-            if (!array_key_exists($set, $titles)) {
-                $title = $this->payloads->titleOf($fileIds)->log($this->resultHandler, __METHOD__);
-                $titles[$set] = $title->isSuccess() ? $title->getValue() : null;
-            }
+            $titles = $this->readPendingTitles($run)['titles'];
             $first = $run['first'];
             $summary = NotificationEvent::fileChangeSummary(
                 Cast::toInt($first->subject['jobId'] ?? 0),
@@ -265,13 +272,56 @@ final class NotificationFlusher implements OutboxFlush
                 $run['files'],
                 $run['names'],
                 $run['changes'],
-                $titles[$set],
+                $titles !== null && count($titles) === 1 ? $titles[0] : null,
             );
             array_push($drafts, ...$this->draftsFor($summary, [$run['target']]));
         }
         $this->runs = [];
 
         return $drafts;
+    }
+
+    /**
+     * The run with the titles of its pending files read and added to its titles, and no file
+     * pending. A failed read leaves the run naming no title, as the summary of a run whose
+     * title could not be read names none.
+     *
+     * @param array{target: NotificationTarget, first: NotificationEvent, firstDrafts: list<NotificationDeliveryDraft>, files: int, names: list<string>, changes: array<string, int>, pending: array<int, true>, titles: list<int|null>|null} $run
+     * @return array{target: NotificationTarget, first: NotificationEvent, firstDrafts: list<NotificationDeliveryDraft>, files: int, names: list<string>, changes: array<string, int>, pending: array<int, true>, titles: list<int|null>|null}
+     */
+    private function readPendingTitles(array $run): array
+    {
+        $pending = array_keys($run['pending']);
+        $run['pending'] = [];
+        if ($pending === [] || self::namesNoTitle($run)) {
+            return $run;
+        }
+        $read = $this->payloads->titlesOf($pending)->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            $run['titles'] = null;
+
+            return $run;
+        }
+        $titles = $run['titles'] ?? [];
+        foreach ($read->getValue() as $titleId) {
+            if (!in_array($titleId, $titles, true)) {
+                $titles[] = $titleId;
+            }
+        }
+        $run['titles'] = $titles;
+
+        return $run;
+    }
+
+    /**
+     * Whether the run's summary already names no title, because its files belong to two titles,
+     * one belongs to none, or a read of their titles failed, so no later file can change it.
+     *
+     * @param array{titles: list<int|null>|null} $run
+     */
+    private static function namesNoTitle(array $run): bool
+    {
+        return $run['titles'] === null || count($run['titles']) > 1 || in_array(null, $run['titles'], true);
     }
 
     /**

@@ -12,6 +12,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlanner;
@@ -28,7 +29,9 @@ use App\MediaServer\EpisodeOrders\OrderTargetRepository;
 use App\MediaServer\EpisodeOrders\OrderWish;
 use App\MediaServer\EpisodeOrders\OrderWishKind;
 use App\MediaServer\EpisodeOrders\ServerShow;
+use App\MediaServer\EpisodeOrders\ShowOrder;
 use App\MediaServer\EpisodeOrders\ShowRefresh;
+use App\MediaServer\Repositories\MediaServerTitleRepository;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\OrderPreview;
 
@@ -57,6 +60,7 @@ class SetEpisodeOrderPreview
         private readonly MonotonicClock $clock,
         private readonly LoggerInterface $logger,
         private readonly ShowRefresh $refresher,
+        private readonly MediaServerTitleRepository $titles,
     ) {}
 
     /**
@@ -128,6 +132,33 @@ class SetEpisodeOrderPreview
     }
 
     /**
+     * One series in the order asked for, read from Plex now and never from a kept read, for Set
+     * in Plex in Compare Episodes, which acts on the order Plex shows the series in when it is
+     * pressed. A person can change the order in Plex itself, which neither a kept read nor the
+     * last sync knows of. The order each show is in is kept as the order Plex shows, with the
+     * time it was read, so Compare Episodes names it from then on.
+     *
+     * @return Result<OrderPreview>
+     */
+    public function readNow(Connection $connection, int $titleId, OrderWish $wish): Result
+    {
+        $read = $this->readMany($connection, [$titleId => $wish], fresh: true);
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $one = $read->getValue()[$titleId] ?? Result::dependencyFailure('Plex did not answer.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        $rowId = $this->connections->getIdByConfigKey($connection->id)->log($this->resultHandler, __METHOD__);
+        if ($one->isSuccess() && $rowId->isSuccess()) {
+            $now = DbClock::now();
+            foreach ($one->getValue()->shows as $show) {
+                $this->titles->recordShownOrder($rowId->getValue(), $show->remoteId, ShowOrder::shownColumns($show->orderId, $show->orders), $now)->log($this->resultHandler, __METHOD__);
+            }
+        }
+
+        return $one;
+    }
+
+    /**
      * Several series, each in the order asked for it, by title id. No account's watch history is
      * read, because a server with dozens of accounts takes a request for each, and Set Order reads
      * it for the series it saves. With `$keptOnly` a series is drawn from its kept read alone, and
@@ -137,7 +168,7 @@ class SetEpisodeOrderPreview
      * @param array<int, OrderWish|null> $wishes by title id
      * @return Result<array<int, Result<OrderPreview>>>
      */
-    public function readMany(Connection $connection, array $wishes, bool $keptOnly = false): Result
+    public function readMany(Connection $connection, array $wishes, bool $keptOnly = false, bool $fresh = false): Result
     {
         $server = $this->servers->create($connection);
         $targets = $this->targets->targets($connection, array_keys($wishes));
@@ -160,8 +191,8 @@ class SetEpisodeOrderPreview
                 $previews[$titleId] = Result::invalidArgumentFailure(LogText::name($connection->name) . ' does not hold this series.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
                 continue;
             }
-            $kept = $this->kept->find($round->rowId, $titleId)->log($this->resultHandler, __METHOD__);
-            $keptRead = $kept->isSuccess() ? $kept->getValue() : null;
+            $kept = $fresh ? null : $this->kept->find($round->rowId, $titleId)->log($this->resultHandler, __METHOD__);
+            $keptRead = $kept !== null && $kept->isSuccess() ? $kept->getValue() : null;
             if ($keptOnly && $keptRead === null) {
                 continue;
             }

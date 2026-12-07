@@ -20,8 +20,9 @@ use App\Library\Merge\MetadataSourceCounts;
  * shows, which is TheTVDB, links to its site when the title has no page there. See
  * docs/METADATA_PROVIDERS.md "Provider artwork and credits".
  *
- * The band draws each name as a part that never wraps inside, with "Metadata from" kept in the
- * first part, so a narrow band breaks the line only between names.
+ * Each name is drawn as a part that never wraps inside, with "Metadata from" kept in the first
+ * part, so a narrow band breaks the line only between names. The band draws the line beside its
+ * tabs, and the sheet draws it again under them for while the band has no room for it there.
  */
 final readonly class MetadataSourcesLine
 {
@@ -64,6 +65,29 @@ final readonly class MetadataSourcesLine
         }
 
         return $names;
+    }
+
+    /**
+     * The line's parts, the markup inside its paragraph: each name a part that never wraps inside,
+     * its link or its name with its tooltip, joined by the words between, and "Metadata from" with
+     * its tooltip leading the first part.
+     *
+     * @param list<array{key: string, name: string, url: string, tooltip: string}> $names As {@see self::names()} gives them.
+     */
+    public static function partsHtml(array $names): string
+    {
+        $html = '';
+        $count = count($names);
+        foreach ($names as $index => $source) {
+            $joiners = self::joiners($index, $count);
+            $lead = $index === 0 ? '<span class="media-detail__metadata-word" data-tooltip="' . ViewEscape::escape(self::TOOLTIP) . '">Metadata</span> from ' : '';
+            $name = $source['url'] !== ''
+                ? ProviderCredit::link($source['name'], $source['url'], $source['tooltip'])
+                : '<span class="media-detail__metadata-name" data-tooltip="' . ViewEscape::escape($source['tooltip']) . '">' . ViewEscape::name($source['name']) . '</span>';
+            $html .= '<span class="media-detail__metadata-part">' . $lead . ViewEscape::escape($joiners['before']) . $name . ViewEscape::escape($joiners['after']) . '</span> ';
+        }
+
+        return rtrim($html);
     }
 
     /**

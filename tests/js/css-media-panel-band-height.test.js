@@ -95,6 +95,18 @@ describe("the media panel's height", () => {
         expect(VIEWS.map((view) => frameHeight({band: "full", view, sheet: "closed"}))).toEqual([122, 122, 122]);
     });
 
+    it("keeps the full band 122px below the Narrow breakpoint too, where the Metadata line moves under the tabs", () => {
+        /** @type {string[]} */
+        const narrow = [];
+        postcss.parse(readFileSync(sheet, "utf8")).walkAtRules("media", (query) => {
+            query.walkDecls("--media-panel-band", (decl) => {
+                narrow.push(`${query.params}: ${decl.value}`);
+            });
+        });
+
+        expect(narrow).toEqual([]);
+    });
+
     it("opens the drawer under the slim library band as under the Full one, at the sheet's 220px", () => {
         expect(frameHeight({band: "slim", view: "idle", sheet: "open"})).toBe(44 + 220);
         expect(VIEWS.map((view) => frameHeight({band: "full", view, sheet: "open"}))).toEqual([342, 342, 342]);

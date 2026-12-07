@@ -49,7 +49,7 @@ final class NotificationFlusherTest extends TestCase
     /** @var list<array<mixed>> the file ids of each title read, in order */
     private array $titleReads = [];
 
-    /** The title {@see NotificationPayloads::titleOf()} answers, or null for files of several titles. */
+    /** The title {@see NotificationPayloads::titlesOf()} answers, or null for files of several titles. */
     private ?int $title = null;
 
     /** How many deliveries each write drops. */
@@ -184,6 +184,32 @@ final class NotificationFlusherTest extends TestCase
     }
 
     /**
+     * The titles of a long run are read a batch at a time as the batches fill, and the summary
+     * names a title only when every batch found that one title.
+     */
+    public function testALongRunsTitleIsReadABatchAtATime(): void
+    {
+        $this->title = 501;
+        [$outbox, $flusher] = $this->flusher([self::DISCORD]);
+        $batch = SettingsRegistry::NOTIFICATION_SUMMARY_TITLE_BATCH;
+        for ($file = 1; $file <= $batch + 2; $file++) {
+            $outbox->raise(NotificationEvent::fileChanged('renamed', 7, 'f00d', 'Rename Files', 'f' . $file . '.mkv', $file, [100_000 + $file]));
+            if ($file === $batch) {
+                $flusher->flushDuringRun();
+                self::assertSame([$batch], array_map(count(...), $this->titleReads), 'A full batch is read at the flush that fills it.');
+                $this->title = 502;
+            }
+        }
+        $flusher->flush();
+        self::assertSame([$batch, 2], array_map(count(...), $this->titleReads), 'The rest is read when the run ends.');
+        $summary = array_values(array_filter(end($this->writes) ?: [], static fn(NotificationDeliveryDraft $draft): bool => $draft->targetId === self::DISCORD))[0];
+        $counts = self::data($summary)['summary'] ?? null;
+        self::assertIsArray($counts);
+        self::assertSame($batch + 2, $counts['files'] ?? null);
+        self::assertArrayNotHasKey('title', self::data($summary), 'Files of two titles name none.');
+    }
+
+    /**
      * A one-file run's message is rendered when it is held, so a later step of the run that
      * removes the file's row cannot drop it, and it names what was true at the change.
      */
@@ -294,9 +320,9 @@ final class NotificationFlusherTest extends TestCase
         $payloads->method('render')->willReturnCallback(fn(NotificationEvent $event): Result => $this->renderFails
             ? Result::fileNotFoundFailure('No file has the ID 2.')
             : Result::successWithArray(['jobId' => $event->subject['jobId'] ?? null, 'title' => ['id' => 501, ...($this->titlePath === '' ? [] : ['path' => $this->titlePath])]]));
-        $payloads->method('titleOf')->willReturnCallback(function (array $fileIds): Result {
+        $payloads->method('titlesOf')->willReturnCallback(function (array $fileIds): Result {
             $this->titleReads[] = $fileIds;
-            return Result::successWithNullableInt($this->title);
+            return Result::successWithArray($this->title === null ? [1, 2] : [$this->title]);
         });
         $launcher = self::createStub(NotificationSenderLauncher::class);
         $launcher->method('startIfIdle')->willReturn(Result::successWithBool(true));

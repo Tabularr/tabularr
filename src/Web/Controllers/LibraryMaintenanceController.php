@@ -29,9 +29,6 @@ use App\Library\Statistics\LibraryStatisticsCache;
 use App\Library\ValueObjects\ScanGates;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\Notify\RescanConnections;
-use App\Realtime\Mercure\Events\TaskProgressEvent;
-use App\Realtime\Mercure\MercurePublisher;
-use App\Realtime\Mercure\MercureTopics;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\System\PurgeScannedDataLauncher;
@@ -53,9 +50,6 @@ use App\Web\Services\LibraryScanService;
  */
 class LibraryMaintenanceController
 {
-    /** The label a purge outcome event carries. A purge is not a task run and has no task key. */
-    private const string PURGE_LABEL = 'Library Purge';
-
     public function __construct(
         private readonly LibraryScanService          $libraryScanService,
         private readonly TaskHandler                 $taskHandler,
@@ -65,7 +59,6 @@ class LibraryMaintenanceController
         private readonly FilmExtraItemMover          $filmExtraItemMover,
         private readonly FilmPartRenumberer          $filmPartRenumberer,
         private readonly LibraryStatisticsCache $libraryStatisticsCache,
-        private readonly MercurePublisher            $mercurePublisher,
         private readonly ResultHandler               $resultHandler,
         private readonly LoggerInterface              $logger,
         private readonly OwedRefreshSettler           $owedRefreshSettler,
@@ -529,41 +522,22 @@ class LibraryMaintenanceController
     }
 
     /**
-     * Removes the titles a move left holding nothing, which the user has confirmed.
-     *
-     * The same shape as {@see purgeOrphaned()}, and for the same reason: a destructive action
-     * the user asked for, answered on Mercure so the dialog can close on the outcome rather
-     * than on the response.
+     * Queues Purge Scanned Data for the titles a move left holding nothing, which the user has
+     * confirmed, and answers the job's ID, which the dialog follows as it follows
+     * {@see purgeOrphaned()}. The titles that hold the person's tags or choices are purged only
+     * when the person checked them, and `include_title_ids` names those as IDs separated by
+     * commas. The purge reads the empty titles again when it runs, so a title a scan filled in
+     * since the dialog opened stays.
      */
     public function purgeTitlesEmptiedByMoves(Request $request): Response
     {
         $data = $request->getBodyParams();
-        $requestId = Cast::toString($data['request_id'] ?? $request->getStringInput('request_id', ''));
-        // The titles the person checked among those that hold their tags or choices, as ids separated by commas.
         $checked = array_values(array_filter(
             array_map(static fn(string $id): int => Cast::toInt(trim($id)), explode(',', Cast::toString($data['include_title_ids'] ?? ''))),
             static fn(int $id): bool => $id > 0,
         ));
 
-        $purgeResult = $this->libraryDataPurger->purgeTitlesEmptiedByMoves($checked)->log($this->resultHandler, __METHOD__);
-        if ($purgeResult->isFailure()) {
-            $this->logger->warning(
-                'purgeTitlesEmptiedByMoves failed error=' . $purgeResult->getMessage(),
-                LogCategory::forClass(self::class),
-            );
-            $this->publishPurgeOutcome($requestId, 'failed', ReaderMessage::of($purgeResult));
-
-            return Response::json(['ok' => false, 'error' => ReaderMessage::of($purgeResult)], 500);
-        }
-
-        $message = ReaderMessage::of($purgeResult) !== '' ? ReaderMessage::of($purgeResult) : 'The empty titles were removed.';
-        $this->publishPurgeOutcome($requestId, 'completed', $message);
-
-        return Response::json([
-            'ok'      => true,
-            'message' => $message,
-            'data'    => $purgeResult->getValue(),
-        ]);
+        return $this->purgeQueued($this->purgeLauncher->emptyTitles($checked));
     }
 
     /**
@@ -605,38 +579,22 @@ class LibraryMaintenanceController
     }
 
     /**
-     * Removes the chosen albums whose files never held audio or video, with their file records,
-     * through {@see AlbumsWithoutMediaCleaner}. The files stay on disk, and the outcome is
-     * answered on Mercure as the other purges answer theirs.
+     * Queues Purge Scanned Data for the chosen albums whose files never held audio or video, and
+     * answers the job's ID, which the dialog follows as it follows {@see purgeOrphaned()}. The
+     * files stay on disk, and the purge checks the albums again in its transaction through
+     * {@see AlbumsWithoutMediaCleaner}, so an album that gained a track since the list was read
+     * stops it.
      */
     public function purgeAlbumsWithoutMedia(Request $request): Response
     {
-        $requestId = $request->getStringInput('request_id', '');
         $titleIds = Cast::toPositiveIntList((array) $request->getBodyParam('title_ids', []));
+        if ($titleIds === []) {
+            $this->logger->notice('purgeAlbumsWithoutMedia refused a request that chose no album.', LogCategory::forClass(self::class));
 
-        $purgeResult = $this->albumsWithoutMedia->remove($titleIds);
-        if ($purgeResult->isFailure()) {
-            $this->publishPurgeOutcome($requestId, 'failed', ReaderMessage::of($purgeResult));
-            if ($purgeResult->isInvalidArgumentFailure()) {
-                $this->logger->notice('purgeAlbumsWithoutMedia refused error=' . $purgeResult->getMessage(), LogCategory::forClass(self::class));
-
-                return Response::json(['ok' => false, 'error' => ReaderMessage::of($purgeResult)], 409);
-            }
-            $this->logger->warning('purgeAlbumsWithoutMedia failed error=' . $purgeResult->getMessage(), LogCategory::forClass(self::class));
-
-            return Response::json(['ok' => false, 'error' => ReaderMessage::of($purgeResult)], 500);
+            return Response::json(['ok' => false, 'error' => 'Choose an album to remove.'], 409);
         }
-        $this->libraryStatisticsCache->markAllStale()->log($this->resultHandler, __METHOD__);
 
-        $removed = $purgeResult->getValue()['titles_deleted'];
-        $message = CountFormatter::withNoun($removed, 'album', 'albums') . ' removed.';
-        $this->publishPurgeOutcome($requestId, 'completed', $message);
-
-        return Response::json([
-            'ok'      => true,
-            'message' => $message,
-            'data'    => $purgeResult->getValue(),
-        ]);
+        return $this->purgeQueued($this->purgeLauncher->albumsWithoutMedia($titleIds));
     }
 
     /**
@@ -714,35 +672,6 @@ class LibraryMaintenanceController
             ])),
             'data'    => $rereadResult->getValue() + ['extras' => $extrasResult->getValue(), 'parts' => $partsResult->getValue()],
         ]);
-    }
-
-    /**
-     * Best-effort Mercure notification so the "Purge Scanned Data" confirm modal
-     * (which submits the request and then waits on Mercure, not the fetch
-     * response, per docs/CODING_STANDARDS.md's "use Mercure" rule) can
-     * close itself or surface the error. $requestId is a client-generated
-     * correlation id (there is no real TaskJobRepository job behind a purge),
-     * carried in `extra` since TaskProgressEvent::make() expects an int jobId.
-     */
-    private function publishPurgeOutcome(string $requestId, string $status, string $message): void
-    {
-        if ($requestId === '') {
-            return;
-        }
-
-        $event = TaskProgressEvent::make(
-            0,
-            $status,
-            $status === 'completed' ? 100 : 0,
-            $message,
-            null,
-            '',
-            ['request_id' => $requestId],
-            taskLabel: self::PURGE_LABEL,
-        );
-
-        $this->mercurePublisher->publishEvent(MercureTopics::tasks(), $event)
-            ->log($this->resultHandler, __METHOD__);
     }
 
     // Scan-gates helpers

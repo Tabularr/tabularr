@@ -24,11 +24,11 @@ interface NotificationPayloads
     public function render(NotificationEvent $event, NotificationPathDialect $dialect): Result;
 
     /**
-     * The one title every file belongs to, read in one query, or null when the files belong
-     * to several titles or one belongs to none.
+     * The distinct titles of the files, read in one query, at most two, with null for a file
+     * that belongs to no title. An id no file has adds nothing.
      *
      * @param list<int> $fileIds
-     * @return Result<int|null>
+     * @return Result<list<int|null>>
      */
-    public function titleOf(array $fileIds): Result;
+    public function titlesOf(array $fileIds): Result;
 }

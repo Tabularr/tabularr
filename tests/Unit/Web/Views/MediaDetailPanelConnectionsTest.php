@@ -402,9 +402,55 @@ final class MediaDetailPanelConnectionsTest extends TestCase
     /** A title that stores no source draws no line. */
     public function testATitleThatStoresNoSourceDrawsNoLine(): void
     {
-        $band = $this->band($this->renderDetail(['id' => 12, 'title' => 'Example', 'kind' => 'movie'], showPoster: true));
+        $html = $this->renderDetail(['id' => 12, 'title' => 'Example', 'kind' => 'movie'], showPoster: true);
 
-        self::assertStringNotContainsString('media-detail__metadata-line', $band);
+        self::assertStringNotContainsString('media-detail__metadata-line', $this->band($html));
+        self::assertStringNotContainsString('media-detail__sheet-sources', $html);
+    }
+
+    /**
+     * The sheet carries the Metadata line too, at its top under the tabs, where it shows as one
+     * line while the band has no room for it beside the tabs.
+     */
+    public function testTheSheetCarriesTheMetadataLineForWhenTheBandHasNoRoom(): void
+    {
+        $html = $this->renderDetail([
+            'id' => 12, 'title' => 'Example', 'kind' => 'series',
+            'metadata_sources_json' => '{"sonarr":12,"plex":3}',
+            'media_manager_link' => ['available' => true, 'url' => 'http://sonarr.test/series/example', 'type' => 'sonarr', 'label' => 'Sonarr'],
+        ], showPoster: true);
+        $bandLine = $this->between($this->band($html), 'class="media-detail__metadata-line"', '</p>');
+        $sheet = $this->between($html, 'class="media-detail__sheet"', 'data-pane=');
+
+        self::assertStringContainsString('<p class="media-detail__sheet-sources">', $sheet);
+        $sheetLine = $this->between($sheet, 'class="media-detail__sheet-sources"', '</p>');
+        self::assertSame(
+            trim((string) preg_replace('/\s+/', ' ', strip_tags('<p ' . $bandLine))),
+            trim((string) preg_replace('/\s+/', ' ', strip_tags('<p ' . $sheetLine))),
+        );
+        self::assertSame('Metadata from Sonarr, TheTVDB, and Plex', trim((string) preg_replace('/\s+/', ' ', strip_tags('<p ' . $sheetLine))));
+    }
+
+    /**
+     * An ID longer than 10 characters, such as a Jellyfin item's, shows its first 10 and an
+     * ellipsis in Links, and its tooltip and copy button hold the whole ID. A shorter ID shows whole.
+     */
+    public function testALongIdShowsItsFirstTenCharactersAndCopiesWhole(): void
+    {
+        $long = 'f7fb5d79583510906d6aaa90d2be9b76';
+        $html = $this->renderDetail([
+            'id' => 12, 'title' => 'Example', 'kind' => 'series',
+            'jellyfin_link' => ['label' => 'Jellyfin', 'type' => 'jellyfin', 'url' => 'https://jellyfin/item', 'available' => true],
+            'jellyfin_details' => ['remote_id' => $long, 'section_title' => 'Anime Shows'],
+            'plex_link' => ['label' => 'Plex', 'type' => 'plex', 'url' => 'https://plex/item', 'available' => true],
+            'plex_details' => ['remote_id' => '1247538', 'section_title' => 'Anime Shows'],
+        ]);
+        $links = $this->between($html, 'data-pane="links"', '</section>');
+
+        self::assertStringContainsString('<span class="media-detail__id-number media-detail__id-number--cut" data-tooltip="' . $long . '">f7fb5d7958…</span>', $links);
+        self::assertStringContainsString('data-copy-text="' . $long . '"', $links);
+        self::assertStringContainsString('<span class="media-detail__id-number">1247538</span>', $links);
+        self::assertStringNotContainsString('>' . $long . '<', $links);
     }
 
     /** A season's poster and an episode's still from a provider carry no credit, and TMDB has no data credit. */

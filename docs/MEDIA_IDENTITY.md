@@ -620,8 +620,9 @@ Identity rows are removed only by user-confirmed purges in `LibraryDataPurger`. 
 "Purge Scanned Data" action, `purgeByPath`, and `purgeByLibrary`, is gated behind a confirm
 modal warning that history links will be deleted, and runs as the Purge Scanned Data system
 task once the person confirms it. "Remove Empty Titles", "Remove Albums
-Without Audio or Video", "Purge Orphaned Files", and Metadata Matches' "Keep as One Title"
-remove the narrower sets described under
+Without Audio or Video", and "Purge Orphaned Files" run as that task too, with the titles the
+person checked, and they and Metadata Matches' "Keep as One Title" remove the narrower sets
+described under
 [The one destructive path](#the-one-destructive-path-ref-counted-purge-scanned-data).
 
 `IdentityDeleteMustUsePurgerRule` fences both ways in. The
