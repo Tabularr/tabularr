@@ -23,9 +23,9 @@ final class MediaServerOwedReadRepositoryDueTest extends LibraryMutationDatabase
                 remote_library_id TEXT, library_mark TEXT, scan_mark TEXT, first_fill INTEGER NOT NULL DEFAULT 0,
                 PRIMARY KEY (connection_id, media_file_id)) WITHOUT ROWID');
         $this->exec("INSERT INTO runtime.mediaserver_owed_reads (connection_id, media_file_id, title_path, owed_at, reads, next_read_at) VALUES
-            (1, 1, '/m/Ahead', '2026-11-25 00:00:00', 2, '2027-11-25 00:00:00'),
-            (1, 2, '/m/Soon', '2026-11-25 00:00:00', 2, '2026-11-25 00:30:00'),
-            (1, 3, '/m/Passed', '2026-11-25 00:00:00', 2, '2026-11-24 23:59:00')");
+            (1, 1, '/m/Ahead', '2026-11-25 00:00:00', 1, '2027-11-25 00:00:00'),
+            (1, 2, '/m/Soon', '2026-11-25 00:00:00', 1, '2026-11-25 00:10:00'),
+            (1, 3, '/m/Passed', '2026-11-25 00:00:00', 1, '2026-11-24 23:59:00')");
     }
 
     public function testATimeFartherAheadThanAnyWaitIsDueAndOneWithinTheWaitsIsNot(): void

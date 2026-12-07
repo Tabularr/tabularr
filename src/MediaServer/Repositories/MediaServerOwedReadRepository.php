@@ -297,7 +297,9 @@ class MediaServerOwedReadRepository
 
     /**
      * The clock rows whose next read is due by `$now`, oldest first, and those farther ahead of
-     * `$clockNow`, the wall clock, than any read waits, which a clock set back left there.
+     * `$clockNow`, the wall clock, than any read waits, which a clock set back left there. A row
+     * that has had every timed read, which only an older build that read more often left, is not
+     * due, see {@see clockRowsPastTheirReads()}.
      *
      * With {@see anyLibraryWaits()} it is what a plain scan with nothing pending pays, an
      * indexed seek on an empty table.
@@ -310,9 +312,9 @@ class MediaServerOwedReadRepository
             'SELECT connection_id, media_file_id, title_path, reads, app_change, owed_at
                FROM "runtime"."mediaserver_owed_reads"
               WHERE (next_read_at <= :now OR ' . DueTime::setBack('next_read_at', ':clock_now', max(SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS))->sql . ')
-                AND remote_library_id IS NULL
+                AND remote_library_id IS NULL AND reads < :most
               ORDER BY next_read_at, connection_id, media_file_id',
-            [':now' => [$now, SQLITE3_TEXT], ':clock_now' => [$clockNow ?? $now, SQLITE3_TEXT]],
+            [':now' => [$now, SQLITE3_TEXT], ':clock_now' => [$clockNow ?? $now, SQLITE3_TEXT], ':most' => [self::timedReads(), SQLITE3_INTEGER]],
             'due',
             LogCategory::forClass(self::class),
         );
@@ -320,19 +322,25 @@ class MediaServerOwedReadRepository
             return $fetch;
         }
 
-        $rows = [];
-        foreach ($fetch->getValue() as $row) {
-            $rows[] = [
-                'connection_id' => RowCast::int($row['connection_id'] ?? null),
-                'media_file_id' => RowCast::int($row['media_file_id'] ?? null),
-                'title_path'    => RowCast::string($row['title_path'] ?? null),
-                'reads'         => RowCast::int($row['reads'] ?? null),
-                'app_change'    => RowCast::int($row['app_change'] ?? null) === 1,
-                'owed_at'   => RowCast::string($row['owed_at'] ?? null),
-            ];
-        }
+        return Result::successWithArray(array_map(self::owedRead(...), $fetch->getValue()));
+    }
 
-        return Result::successWithArray($rows);
+    /**
+     * One row of a clock read as the caller takes it.
+     *
+     * @param array<string, mixed> $row
+     * @return OwedRead
+     */
+    private static function owedRead(array $row): array
+    {
+        return [
+            'connection_id' => RowCast::int($row['connection_id'] ?? null),
+            'media_file_id' => RowCast::int($row['media_file_id'] ?? null),
+            'title_path'    => RowCast::string($row['title_path'] ?? null),
+            'reads'         => RowCast::int($row['reads'] ?? null),
+            'app_change'    => RowCast::int($row['app_change'] ?? null) === 1,
+            'owed_at'       => RowCast::string($row['owed_at'] ?? null),
+        ];
     }
 
     /**
@@ -451,8 +459,8 @@ class MediaServerOwedReadRepository
         $readable = self::readable($anyIds, $appOnlyIds);
         $fetch = $this->sqliteStatementRunner->fetchOne(
             'SELECT MIN(next_read_at) AS first_due FROM "runtime"."mediaserver_owed_reads"
-              WHERE remote_library_id IS NULL AND ' . $readable->sql,
-            $readable->bindings,
+              WHERE remote_library_id IS NULL AND reads < :most AND ' . $readable->sql,
+            [':most' => [self::timedReads(), SQLITE3_INTEGER]] + $readable->bindings,
             'firstReadableDue',
             LogCategory::forClass(self::class),
         );
@@ -479,10 +487,10 @@ class MediaServerOwedReadRepository
         $fetch = $this->sqliteStatementRunner->fetchOne(
             'SELECT MAX(title_due) AS last_due FROM (
                 SELECT MIN(next_read_at) AS title_due FROM "runtime"."mediaserver_owed_reads"
-                 WHERE remote_library_id IS NULL AND next_read_at <= :limit AND ' . $readable->sql . '
+                 WHERE remote_library_id IS NULL AND reads < :most AND next_read_at <= :limit AND ' . $readable->sql . '
                  GROUP BY connection_id, app_change, title_path
              )',
-            [':limit' => [$limit, SQLITE3_TEXT]] + $readable->bindings,
+            [':limit' => [$limit, SQLITE3_TEXT], ':most' => [self::timedReads(), SQLITE3_INTEGER]] + $readable->bindings,
             'lastTitleDueBy',
             LogCategory::forClass(self::class),
         );
@@ -577,9 +585,40 @@ class MediaServerOwedReadRepository
 
         return new SqlFragment(
             '(next_read_at <= :now OR ' . DueTime::setBack('next_read_at', ':clock_now', max(SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS))->sql . ')
-                AND remote_library_id IS NULL AND ' . $readable->sql,
-            [':now' => [$now, SQLITE3_TEXT], ':clock_now' => [$clockNow, SQLITE3_TEXT]] + $readable->bindings,
+                AND remote_library_id IS NULL AND reads < :most AND ' . $readable->sql,
+            [':now' => [$now, SQLITE3_TEXT], ':clock_now' => [$clockNow, SQLITE3_TEXT], ':most' => [self::timedReads(), SQLITE3_INTEGER]] + $readable->bindings,
         );
+    }
+
+    /** How many timed reads a row has, the count of {@see SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS}. */
+    private static function timedReads(): int
+    {
+        return count(SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS);
+    }
+
+    /**
+     * The clock rows that have had every timed read and still wait for another, which an older
+     * build that read more often left, for the next settle to tie to their library's scans as it
+     * ties a row after its last read. No follow-up reads them, see {@see due()}.
+     *
+     * @return Result<list<OwedRead>>
+     */
+    public function clockRowsPastTheirReads(): Result
+    {
+        $fetch = $this->sqliteStatementRunner->fetchAll(
+            'SELECT connection_id, media_file_id, title_path, reads, app_change, owed_at
+               FROM "runtime"."mediaserver_owed_reads"
+              WHERE remote_library_id IS NULL AND reads >= :most
+              ORDER BY connection_id, media_file_id',
+            [':most' => [self::timedReads(), SQLITE3_INTEGER]],
+            'clockRowsPastTheirReads',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetch->isFailure()) {
+            return $fetch;
+        }
+
+        return Result::successWithArray(array_map(self::owedRead(...), $fetch->getValue()));
     }
 
     /**

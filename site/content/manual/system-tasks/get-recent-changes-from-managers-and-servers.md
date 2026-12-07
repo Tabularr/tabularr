@@ -45,13 +45,14 @@ While it reads a connection, its line on the {page:Tasks} names that connection 
 5. When nothing changed, it costs one request per connection, plus one more to Plex, Jellyfin, and Emby to check which server is answering, and writes nothing.
 6. When a media server connection is answered by a different server than at its last run, it starts over as on its first run, because the old server's times and changes say nothing about the new one.
 7. It reads a connection with many changes in parts, acts on each part before it reads the next, and remembers how far it got, so a run that is stopped or ends early never reads a finished part again. A large batch, such as 20,000 episodes that Plex added within a few minutes, is read once and is not named as changed again by the next run. It reads one connection for about 10 minutes in a run, and the next run carries on with that connection from where this one stopped.
-8. When Jellyfin or Emby saved more than half of what it holds again since the last run, as it does after its own full refresh, the run reads each library that holds those items once instead of each change, as [Library Scan](library-scan.md#what-a-scan-removes-of-a-jellyfin-or-emby-library) describes for a scan, and the closing line names those libraries.
-9. {task:bb3ab062}, a scan of selected folders, and {task:df67aee3} read the changes of Plex, Jellyfin, and Emby too, before they read each server, so a change is read once, by whichever comes first, and a run right after a scan often finds nothing new. A scan leaves to this task what it could not read within about 30 seconds, and the changes of titles outside its folders.
-10. A scan that ends with files waiting for Plex, Jellyfin, or Emby to list them starts this task again about one minute and about five minutes after it ends, because a server often scans a new folder within a minute or two of the import that added it. Such a run reads the changes and the titles they name, as every run does, and no whole library. Its row on the {page:Tasks} page says which scan it follows and how many files wait, such as "Runs 1 minute after Library Scan #18, because 2 files wait for Jellyfin to list them." A run is skipped in three cases, so one scan is followed by at most two runs:
+8. A run reads a library of Plex, Jellyfin, or Emby whole at most once. When a server changed thousands of titles in one library, as Plex does when you switch a library to another metadata agent and Plex saves every item again, the first part of the changes reads that library whole, because that is quicker than asking for 1,000 titles one by one. That read already holds every change the server made in the library before it began, so the later parts read again only the titles they name in other libraries, and the next run asks only for what the server changed after the read began. A title the server changed again while the run went on is read by the next run.
+9. When Jellyfin or Emby saved more than half of what it holds again since the last run, as it does after its own full refresh, the run reads each library that holds those items once instead of each change, as [Library Scan](library-scan.md#what-a-scan-removes-of-a-jellyfin-or-emby-library) describes for a scan, and the closing line names those libraries.
+10. {task:bb3ab062}, a scan of selected folders, and {task:df67aee3} read the changes of Plex, Jellyfin, and Emby too, before they read each server, so a change is read once, by whichever comes first, and a run right after a scan often finds nothing new. A scan leaves to this task what it could not read within about 30 seconds, and the changes of titles outside its folders.
+11. A scan that ends with files waiting for Plex, Jellyfin, or Emby to list them starts this task again about one minute and about five minutes after it ends, because a server often scans a new folder within a minute or two of the import that added it. Such a run reads the changes and the titles they name, as every run does, and no whole library. Its row on the {page:Tasks} page says which scan it follows and how many files wait, such as "Runs 1 minute after Library Scan #18, because 2 files wait for Jellyfin to list them." A run is skipped in three cases, so one scan is followed by at most two runs:
     - No file waits any more.
     - A scan or this task is waiting or running, because that reads the changes itself.
     - Its time passed while it could not start.
-11. A file that Plex, Jellyfin, or Emby has not listed can wait for that server to scan the library that holds it. Each run checks whether the server scanned that library since the last check, however the scan was started:
+12. A file that Plex, Jellyfin, or Emby has not listed can wait for that server to scan the library that holds it. Each run checks whether the server scanned that library since the last check, however the scan was started:
     - by the server's schedule
     - by the server's button that scans every library
     - by a refresh of that one library
@@ -127,6 +128,12 @@ When Jellyfin had saved its whole library again since the last run.
 
 ```text title="Closing line"
 Jellyfin had saved 2,200 of the 2,200 items it holds again, so Tabularr read its libraries TV Shows and Movies once rather than each change, and the next run reads only what it saves after that.
+```
+
+When Plex had saved 21,560 movies of one library again, after the library was switched to another metadata agent, and saved 12 of them once more while the run read them.
+
+```text title="Closing line"
+21,560 changes on 1 connection: 21,548 titles read again and 0 folders queued for a scan. Plex named 20,560 more titles in a library that Tabularr had already walked in this run, so Tabularr did not walk the library again: the walk answered 20,548, and the next run reads the 12 that Plex changed after the walk began.
 ```
 
 When Jellyfin had saved many items again and its read passed the limit while it read the titles of its second part again.

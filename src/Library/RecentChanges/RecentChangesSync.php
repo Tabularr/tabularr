@@ -289,13 +289,18 @@ class RecentChangesSync
                 : sprintf('Reading the recent changes of %s: %s read.', $place, CountFormatter::withNoun($read, 'changed item', 'changed items')));
         };
         $counted = false;
+        // The libraries this run walked in full, by their folders on this machine, each with the
+        // newest change stamp the read had taken before the walk began, which the walk answered.
+        // docs/LIBRARY_SCAN_CONTRACT.md "A run walks a library at most once" states the rule.
+        /** @var array<string, int|null> $walked */
+        $walked = [];
         // The first part's read of titles asks only the run's own limit and Stop, because a part
         // can name 1,500 titles, which a slow server reads for longer than the connection's
         // limit, and a part that limit stopped would be read again from its first title by every
         // run and never finish.
         $firstPart = true;
         while (true) {
-            $read = $this->readConnection($connection, $now, $mayReadOn, $tell);
+            $read = $this->readConnection($connection, $now, $mayReadOn, $tell, $walked);
             if (is_string($read)) {
                 $outcome->notRead($connection->name, $read);
 
@@ -327,7 +332,8 @@ class RecentChangesSync
                 );
                 $titleProgress->start();
             }
-            $unread = $this->readTitles([$read], $outcome, $titleProgress, $firstPart ? $mayGoOn : $mayReadOn)[$connection->id] ?? null;
+            $stats = $this->readTitles([$read], $outcome, $titleProgress, $firstPart ? $mayGoOn : $mayReadOn)[$connection->id] ?? null;
+            $unread = $stats !== null && ($stats->getPagesFailed() > 0 || $stats->stoppedEarly()) ? $stats : null;
             $firstPart = false;
             if ($unread !== null && $unread->getPagesFailed() > 0) {
                 $outcome->notRead($connection->name, sprintf(
@@ -358,6 +364,13 @@ class RecentChangesSync
             // A part counts once its titles were read, so a part the next run reads again is not
             // counted twice, the same as its titles.
             $outcome->changes += $read->changes;
+            $outcome->titlesRead += $read->answeredTitles;
+            $outcome->answeredByWalk($connection->name, $read->answeredTitles, $read->leftTitles, $read->walkedFoldersNamed);
+            foreach ($stats?->walkedFolders() ?? [] as $folder) {
+                if (!array_key_exists($folder, $walked)) {
+                    $walked[$folder] = $read->newestStamp;
+                }
+            }
             if ($read->cursor === null || ($read->scanTitles !== [] && !$scanned)) {
                 return;
             }
@@ -490,10 +503,18 @@ class RecentChangesSync
      * server whose clock runs behind this machine's. A string is the sentence that says why the
      * cursor, the service, or the library lookup did not answer, and what the next run does.
      *
+     * A title in a library that `$walked` holds is answered by that walk when every change that
+     * names it was stamped no later than the newest change the read had taken before the walk
+     * began, and is not read again. A title changed after that is left to the next read: its later
+     * changes are not taken in, and the cursor's `since` moves no further than that moment, kept
+     * under {@see ConnectionChangeCursor::WALKED_THROUGH} until the read finishes, so the next read
+     * lists them again.
+     *
      * @param \Closure(): bool $mayReadOn whether the read may ask for another page
      * @param ?\Closure(int, int): void $tell hears how far the read has come
+     * @param array<string, int|null> $walked the libraries this run walked, by their folders on this machine, each with the newest change stamp the read had taken before the walk began
      */
-    private function readConnection(Connection $connection, int $now, \Closure $mayReadOn, ?\Closure $tell): RecentChangeRead|string
+    private function readConnection(Connection $connection, int $now, \Closure $mayReadOn, ?\Closure $tell, array $walked = []): RecentChangeRead|string
     {
         $feed = $this->feeds->forType($connection->type);
         $found = $this->cursors->find($connection->id)->log($this->resultHandler, __METHOD__);
@@ -510,6 +531,10 @@ class RecentChangesSync
         // it, and every cursor saved from here on leaves it out unless the read runs out again.
         $timedOut = $cursor->timedOutReads();
         $cursor = $cursor->withTimedOutReads(0);
+        // The moment an earlier part of this read may move the cursor to at most is Tabularr's
+        // own as well.
+        $walkedThrough = $cursor->walkedThrough();
+        $cursor = $cursor->withWalkedThrough(null);
 
         $overlap = SettingsRegistry::RECENT_CHANGES_OVERLAP_SECONDS;
         $mapper = (new PathMapper($connection->pathMappings, $this->libraryRoots()))->withRefusalLog($this->resultHandler, __METHOD__);
@@ -592,9 +617,34 @@ class RecentChangesSync
         if ($sorted === null) {
             return sprintf('Tabularr could not look up in its database the files that the recent changes of %s name, so the next run reads these changes again.', $connection->name);
         }
-        [$scanTitles, $readTitles, $titleItemIds] = $sorted;
+        [$scanTitles, $readTitles, $titleItemIds, $titleChanges] = $sorted;
+        $newestStamp = self::newestStamp([...array_values($cursor->taken), ...array_map(static fn(ConnectionChange $change): ?int => $change->stamp, $answer->changes)]);
+        [$readTitles, $answered, $leftKeys, $leftThrough, $foldersNamed] = self::answeredByWalks($readTitles, $titleChanges, $walked);
+        if ($leftThrough !== null) {
+            $walkedThrough = $walkedThrough === null ? $leftThrough : min($walkedThrough, $leftThrough);
+        }
+        if ($answered > 0 || $leftKeys !== []) {
+            $this->logger->verbose(sprintf(
+                'The recent changes of %s name %s in a library this run walked already, so that walk answers them and none is read again%s.',
+                LogText::name($connection->name),
+                CountFormatter::withNoun($answered + count(array_unique(array_values($leftKeys))), 'title', 'titles'),
+                $leftKeys === [] ? '' : sprintf(', and the %s changed after the walk began are left to the next read', CountFormatter::withNoun(count(array_unique(array_values($leftKeys))), 'title', 'titles')),
+            ), LogCategory::forClass(self::class));
+        }
 
-        $read = new RecentChangeRead($connection, self::advance($cursor, $answer, $overlap), $scanTitles, $readTitles, count($fresh), $answer->complete, titleItemIds: $titleItemIds);
+        $read = new RecentChangeRead(
+            $connection,
+            self::advance($cursor, $answer, $overlap, $leftKeys, $walkedThrough),
+            $scanTitles,
+            $readTitles,
+            count($fresh),
+            $answer->complete,
+            titleItemIds: $titleItemIds,
+            newestStamp: $newestStamp,
+            answeredTitles: $answered,
+            leftTitles: count(array_unique(array_values($leftKeys))),
+            walkedFoldersNamed: $foldersNamed,
+        );
         if ($fresh !== []) {
             $this->logger->verbose(sprintf(
                 '%s reported %s: %s to read, %s to scan.',
@@ -662,22 +712,112 @@ class RecentChangesSync
      * a bulk add of 20,000 episodes, past the new episode the first part held, and each read
      * named again the 316 shows of the earlier parts. A feed that gives the moment its answer
      * covers keeps it, because only the feed knows how far a read in parts reached.
+     *
+     * The changes `$left` names, those of a library this run walked that came after the walk
+     * began, are not taken in, and `$walkedThrough` is the moment the cursor moves to at most, so
+     * the next read lists them again. A part that is not finished keeps that moment in its state,
+     * and keeps the changes it took in within the overlap before it, which the next read lists
+     * again.
+     *
+     * @param array<string, string> $left the keys of the changes left to the next read, each with its title folder
      */
-    private static function advance(ConnectionChangeCursor $cursor, ConnectionChangePage $answer, int $overlap): ConnectionChangeCursor
+    private static function advance(ConnectionChangeCursor $cursor, ConnectionChangePage $answer, int $overlap, array $left = [], ?int $walkedThrough = null): ConnectionChangeCursor
     {
         $taken = $cursor->taken;
         foreach ($answer->changes as $change) {
-            $taken[$change->key] = $change->stamp;
+            if (!isset($left[$change->key])) {
+                $taken[$change->key] = $change->stamp;
+            }
         }
-        $stamps = array_values(array_filter($taken, 'is_int'));
-        $newest = $stamps === [] ? null : max($stamps);
+        $newest = self::newestStamp(array_values($taken));
         if (!$answer->complete) {
-            return new ConnectionChangeCursor($cursor->since, $cursor->seen, $answer->state, self::within($taken, $newest ?? $cursor->since, $overlap));
+            $keptFrom = $newest ?? $cursor->since;
+            if ($walkedThrough !== null) {
+                $keptFrom = min($keptFrom, $walkedThrough);
+            }
+
+            return (new ConnectionChangeCursor($cursor->since, $cursor->seen, $answer->state, self::within($taken, $keptFrom, $overlap)))->withWalkedThrough($walkedThrough);
         }
         $through = $answer->through ?? $newest;
         $since = max($cursor->since, $through ?? $cursor->since);
+        if ($walkedThrough !== null) {
+            $since = max($cursor->since, min($since, $walkedThrough));
+        }
 
         return new ConnectionChangeCursor($since, array_map(strval(...), array_keys(self::within($taken, $since, $overlap))), $answer->state);
+    }
+
+    /**
+     * The newest of `$stamps`, or null when none is a stamp.
+     *
+     * @param list<int|null> $stamps
+     */
+    private static function newestStamp(array $stamps): ?int
+    {
+        $known = array_values(array_filter($stamps, 'is_int'));
+
+        return $known === [] ? null : max($known);
+    }
+
+    /**
+     * Splits the titles a part names to read again into those a walk earlier in the run answered
+     * and those it did not. A title in a walked library is answered when each change that names it
+     * has no stamp or was stamped no later than the walk's moment, because the walk began after the
+     * read had taken a change of that moment, and an item saved before the walk began was read by
+     * it as it is now. A change with no stamp comes from a feed whose cursor moves no further than
+     * the moment its read began, which was before the walk, so a change after that moment is listed
+     * again by the next read. A title with a change stamped later is left whole to the next read, and
+     * the moment is the furthest the cursor moves. A title of a library walked with no stamp to
+     * compare with, which only a feed whose changes carry no stamp leaves, is answered as well, and
+     * one whose changes do carry stamps is read as any other.
+     *
+     * @param list<string> $titles the title folders to read again
+     * @param array<string, array<string, int|null>> $titleChanges each title folder's changes, key to stamp
+     * @param array<string, int|null> $walked the walked libraries' folders, each with its moment
+     * @return array{0: list<string>, 1: int, 2: array<string, string>, 3: int|null, 4: list<string>} the titles to read, how many the walks answered, the keys of the changes left to the next read with their title folders, the earliest moment of a walk that left one, and the walked folders the titles lie in
+     */
+    private static function answeredByWalks(array $titles, array $titleChanges, array $walked): array
+    {
+        if ($walked === []) {
+            return [$titles, 0, [], null, []];
+        }
+        /** @var array<string, true> $named */
+        $named = [];
+        $read = [];
+        $answered = 0;
+        $left = [];
+        $through = null;
+        foreach ($titles as $title) {
+            $inWalked = false;
+            $moment = null;
+            foreach ($walked as $folder => $walkMoment) {
+                if (PathNormalizer::isAncestorOrEqualOnDisk((string) $folder, $title)) {
+                    $inWalked = true;
+                    $moment = $walkMoment;
+                    $named[(string) $folder] = true;
+                    break;
+                }
+            }
+            if (!$inWalked) {
+                $read[] = $title;
+                continue;
+            }
+            $later = array_filter($titleChanges[$title] ?? [], static fn(?int $stamp): bool => $stamp !== null && ($moment === null || $stamp > $moment));
+            if ($later === []) {
+                $answered++;
+                continue;
+            }
+            if ($moment === null) {
+                $read[] = $title;
+                continue;
+            }
+            foreach (array_keys($later) as $key) {
+                $left[(string) $key] = $title;
+            }
+            $through = $through === null ? $moment : min($through, $moment);
+        }
+
+        return [$read, $answered, $left, $through, array_map(strval(...), array_keys($named))];
     }
 
     /**
@@ -707,11 +847,15 @@ class RecentChangesSync
      * two release files is two movie items on Jellyfin and Emby, and a read of one of them leaves
      * the other file with no row.
      *
+     * The fourth list holds, by title folder, the key and stamp of each change that names it.
+     *
      * @param list<ConnectionChange> $changes
-     * @return array{0: list<string>, 1: list<string>, 2: array<string, list<string>>}|null
+     * @return array{0: list<string>, 1: list<string>, 2: array<string, list<string>>, 3: array<string, array<string, int|null>>}|null
      */
     private function sortTitles(PathMapper $mapper, array $changes): ?array
     {
+        /** @var array<string, array<string, int|null>> $titleChanges title folder => change key => stamp */
+        $titleChanges = [];
         /** @var array<string, string> $present local file path => title folder */
         $present = [];
         /** @var array<string, string> $gone */
@@ -723,6 +867,7 @@ class RecentChangesSync
                 $local = $this->localPath($mapper, $remote);
                 if ($local !== null) {
                     $present[$local[0]] = $local[1];
+                    $titleChanges[$local[1]][$change->key] = $change->stamp;
                     if ($change->titleItemId !== null) {
                         $itemIds[$local[1]][$change->titleItemId] = true;
                     }
@@ -732,11 +877,12 @@ class RecentChangesSync
                 $local = $this->localPath($mapper, $remote);
                 if ($local !== null) {
                     $gone[$local[0]] = $local[1];
+                    $titleChanges[$local[1]][$change->key] = $change->stamp;
                 }
             }
         }
         if ($present === [] && $gone === []) {
-            return [[], [], []];
+            return [[], [], [], []];
         }
 
         $live = $this->targets->liveFilePaths(array_keys($present + $gone))->log($this->resultHandler, __METHOD__);
@@ -766,7 +912,7 @@ class RecentChangesSync
             }
         }
 
-        return [array_map(strval(...), array_keys($scan)), $read, array_map(static fn(array $ids): array => array_map(strval(...), array_keys($ids)), $itemIds)];
+        return [array_map(strval(...), array_keys($scan)), $read, array_map(static fn(array $ids): array => array_map(strval(...), array_keys($ids)), $itemIds), $titleChanges];
     }
 
     /**
@@ -858,7 +1004,7 @@ class RecentChangesSync
      *
      * @param list<RecentChangeRead> $reads
      * @param ?\Closure(): bool $mayGoOn asked by a media server's read between its libraries and batches
-     * @return array<string, MediaServerSyncStats> the media server connections whose read failed a page or stopped early, by key
+     * @return array<string, MediaServerSyncStats> what each media server connection's read did, by key, which says whether it failed a page, stopped early, or walked a library
      */
     private function readTitles(array $reads, RecentChangesOutcome $outcome, ?WorkProgressListener $progress = null, ?\Closure $mayGoOn = null): array
     {
@@ -905,7 +1051,7 @@ class RecentChangesSync
             $outcome->titlesRead += count($paths);
         }
 
-        $unread = [];
+        $byKey = [];
         foreach ($serverTitles as $type => $byConnection) {
             $service = MediaServerService::tryFrom($type);
             if ($service === null) {
@@ -927,15 +1073,17 @@ class RecentChangesSync
             ));
             foreach ($byConnection as $key => $titles) {
                 $connectionStats = $stats[$key] ?? null;
+                if ($connectionStats !== null) {
+                    $byKey[$key] = $connectionStats;
+                }
                 if ($connectionStats !== null && ($connectionStats->getPagesFailed() > 0 || $connectionStats->stoppedEarly())) {
-                    $unread[$key] = $connectionStats;
                     continue;
                 }
                 $outcome->titlesRead += count($titles);
             }
         }
 
-        return $unread;
+        return $byKey;
     }
 
     /**
