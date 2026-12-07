@@ -15,6 +15,7 @@ use App\MetadataProvider\Support\MetadataProviderTitlePage;
 use App\Web\Presenters\CopySlot;
 use App\Web\Presenters\EpisodeFitText;
 use App\Web\Presenters\MediaDetailTitlePanel;
+use App\Web\Presenters\MetadataSourcesLine;
 use App\Web\Presenters\StateDot;
 use App\Web\Presenters\StateDotTone;
 use App\Web\Presenters\StatusTone;
@@ -679,6 +680,8 @@ $musicBrainzPage = $musicBrainzPages['release_group'] ?? $musicBrainzPages['rele
 if ($musicBrainzPage !== '') {
     $metadataPages['musicbrainz'] = $musicBrainzPage;
 }
+// The names the band's Metadata line shows, which the sheet repeats under the tabs when the band has no room.
+$metadataNames = MetadataSourcesLine::names($metadataSources, $metadataPages);
 
 // The tabs, in their fixed order. A file shows File and its Tracks, then its title's Episodes or
 // Tracklist. A folder shows Files and the Totals of its Tracks under the same two tabs, then

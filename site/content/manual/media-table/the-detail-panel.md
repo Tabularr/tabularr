@@ -75,7 +75,7 @@ The band is the top part of the panel, laid over the title's artwork. It starts 
 
 The right side has links. A chip for each media manager and media server that has the title opens it there, and the TVDB, TMDB, and IMDb chips open the title on those sites. An album's chips open the album and its artist on MusicBrainz. The TVDB and TMDB chips start with the provider's colored dot while its connection is enabled on {page:Settings.Connections}. The last buttons open the band options and the title commands, and the close button takes the panel back to the library band, as Esc does.
 
-The bottom right of the band names every source the title's details came from, such as "Metadata from Radarr, TMDB, and Plex". The source that gave the most details comes first, and pointing at a name says how many it gave. Each name opens the title in that source where Tabularr knows its page there, and *NFO Files* and *File Tags*, the tags inside the files themselves, are plain text. Sonarr's details come from TVDB, Radarr's from TMDB, and Lidarr's from MusicBrainz, so a title from one of them also names that site, even when the site gave no detail of its own, and pointing at it says so. A title whose sources gave nothing has no such line. The line follows [Metadata Priority](../settings/metadata.md#metadata-priority): a source that comes first there gives more of a title's details.
+The bottom right of the band names every source the title's details came from, such as "Metadata from Radarr, TMDB, and Plex". The source that gave the most details comes first, and pointing at a name says how many it gave. Each name opens the title in that source where Tabularr knows its page there, and *NFO Files* and *File Tags*, the tags inside the files themselves, are plain text. Sonarr's details come from TVDB, Radarr's from TMDB, and Lidarr's from MusicBrainz, so a title from one of them also names that site, even when the site gave no detail of its own, and pointing at it says so. A title whose sources gave nothing has no such line. When the tabs leave too little room for the line beside them, as in a narrow window, it moves under the tabs to the top of the open sheet, where it shows as one line. The line follows [Metadata Priority](../settings/metadata.md#metadata-priority): a source that comes first there gives more of a title's details.
 
 ## The tabs
 
@@ -91,7 +91,7 @@ A tab opens the sheet under the band on that tab's pane. Clicking the open tab, 
 | *Sources* | What each media manager, media server, metadata provider, and the title's NFO files say about it, one at a time |
 | *Cast* | The title's cast, with the role each one plays |
 | *Tags* | Your title tags, and the tags each connection keeps for the title |
-| *Links* | The title in every connection and on every site that knows it, with lookups on others |
+| *Links* | The title in every connection and on every site that knows it, with lookups on others. An ID longer than 10 characters, such as a Jellyfin item's, shows its first 10 and an ellipsis, and pointing at it shows the whole ID, which its copy button copies |
 
 ![The Sources tab of a title, with what each service knows](shot:detail-sources "The Sources tab. Each connection's facts, and Where They Differ beside them.")
 

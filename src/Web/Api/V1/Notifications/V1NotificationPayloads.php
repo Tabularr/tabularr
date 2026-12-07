@@ -78,16 +78,9 @@ final class V1NotificationPayloads implements NotificationPayloads
         };
     }
 
-    public function titleOf(array $fileIds): Result
+    public function titlesOf(array $fileIds): Result
     {
-        $titles = $this->files->titleIdsOf($fileIds);
-        if ($titles->isFailure()) {
-            return $titles;
-        }
-        $found = $titles->getValue();
-
-        return Result::successWithNullableInt(count($found) === 1 ? $found[0] : null, 'Title of the files read.', LogLevel::Debug)
-            ->withCategory(LogCategory::forClass(self::class));
+        return $this->files->titleIdsOf($fileIds);
     }
 
     /**

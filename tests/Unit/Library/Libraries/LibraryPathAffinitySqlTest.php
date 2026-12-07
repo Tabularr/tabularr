@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Library\Libraries;
 
 use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteStatement;
 use App\Core\Utils\Cast;
 use App\Library\Libraries\LibraryPathAffinitySql;
 use PHPUnit\Framework\TestCase;
@@ -184,6 +185,118 @@ final class LibraryPathAffinitySqlTest extends TestCase
         self::assertSame([], $this->unclaimedPaths(false));
     }
 
+    // a library's rows: its ranges, the gaps, and the subquery as the check
+
+    /**
+     * The read of a library's rows takes exactly the rows the subquery resolves to it, in each
+     * case where a byte-wise range and the case-insensitive subquery could part: a path nested in
+     * another library's path, a parent path another library holds, a spelling of a library path
+     * in another case, two libraries whose paths differ only in case, rows in the gaps, and the
+     * paths of a deleted library or a deleted path.
+     */
+    public function testALibrarysRowsAreExactlyTheRowsTheSubqueryGivesIt(): void
+    {
+        $this->library(4, deleted: false);
+        $this->library(5, deleted: false);
+        $this->library(6, deleted: false);
+        $this->libraryPath(4, '/media/movies-hq/');
+        $this->libraryPath(5, '/Media/Shows');
+        $this->libraryPath(6, '/media/shows/Kids');
+        $this->libraryPath(4, '/media/Music');
+        $this->libraryPath(6, '/media/MUSIC');
+        $paths = [
+            '/a/before-every-library.mkv',
+            '/media/gone/orphan.mkv',
+            '/media/movies',
+            '/media/movies/',
+            '/media/movies-hq/Film/Film.mkv',
+            '/media/movies/Comedy/Film.mkv',
+            '/media/movies/action/Film/Film.mkv',
+            '/media/movies/ACTION/Film/Upper.mkv',
+            '/media/movies2/Film.mkv',
+            '/MEDIA/MOVIES/Upper.mkv',
+            '/MEDIA/MOVIES/action/Nested.mkv',
+            '/media/tv/Show/ep.mkv',
+            '/Media/Shows/A/1.mkv',
+            '/media/shows/A/lower.mkv',
+            '/Media/Shows/Kids/B/2.mkv',
+            '/media/shows/kids/B/3.mkv',
+            '/media/shows/Kids/B/4.mkv',
+            '/media/Music/Artist/1.flac',
+            '/media/MUSIC/Artist/2.flac',
+            '/media/music/Artist/3.flac',
+            'C:/after-every-library.mkv',
+        ];
+        $this->createMediaFiles();
+        foreach ($paths as $path) {
+            $this->mediaFile($path, deleted: str_contains($path, 'Upper'));
+        }
+
+        foreach ([1, 2, 3, 4, 5, 6, 7] as $libraryId) {
+            self::assertSame($this->resolvedRows($libraryId), $this->libraryRows($libraryId), 'Library ' . $libraryId);
+        }
+        self::assertContains('/MEDIA/MOVIES/Upper.mkv', $this->libraryRows(1), 'A row in a gap is claimed in another case.');
+        self::assertContains('/media/movies/ACTION/Film/Upper.mkv', $this->libraryRows(2), 'A row under a parent path is claimed by the nested library in another case.');
+        self::assertSame([], $this->libraryRows(3), 'A deleted library holds no row.');
+    }
+
+    /**
+     * Random paths and random library paths, with segments in either case, nested and not,
+     * give each library the rows the subquery gives it.
+     */
+    public function testRandomLibrariesGetTheRowsTheSubqueryGivesThem(): void
+    {
+        $segments = ['a', 'A', 'ab', 'AB', 'b', 'B', 'a-b', 'a_b', 'a b'];
+        mt_srand(20261207);
+        for ($round = 0; $round < 30; $round++) {
+            $this->db->exec('DELETE FROM library_paths');
+            $this->db->exec('DELETE FROM libraries');
+            $this->db->exec('DROP TABLE IF EXISTS media_files');
+            $this->createMediaFiles();
+            $randomPath = static function (int $depth) use ($segments): string {
+                $path = '';
+                for ($i = 0; $i < $depth; $i++) {
+                    $path .= '/' . $segments[mt_rand(0, count($segments) - 1)];
+                }
+
+                return $path;
+            };
+            for ($libraryId = 1; $libraryId <= 4; $libraryId++) {
+                $this->library($libraryId, deleted: mt_rand(0, 9) === 0);
+                for ($p = mt_rand(1, 3); $p > 0; $p--) {
+                    $this->libraryPath($libraryId, $randomPath(mt_rand(1, 3)), deleted: mt_rand(0, 9) === 0);
+                }
+            }
+            for ($file = 0; $file < 60; $file++) {
+                $this->mediaFile($randomPath(mt_rand(1, 4)) . '/f' . $file . '.mkv', deleted: mt_rand(0, 3) === 0);
+            }
+
+            for ($libraryId = 1; $libraryId <= 4; $libraryId++) {
+                self::assertSame($this->resolvedRows($libraryId), $this->libraryRows($libraryId), 'Round ' . $round . ', library ' . $libraryId);
+            }
+        }
+    }
+
+    /**
+     * The read seeks the path index for the library's ranges and the gaps, and resolves no row
+     * of the table outside them, which is what made the staging of a purge read every file of
+     * the database.
+     */
+    public function testALibrarysRowsAreReadFromThePathIndex(): void
+    {
+        $this->createMediaFiles();
+        $plan = $this->db->query('EXPLAIN QUERY PLAN ' . LibraryPathAffinitySql::libraryRowIdsSql('media_files', 'file_path', 'idx_media_files_path_range'));
+        self::assertNotFalse($plan);
+        $details = [];
+        while (($row = $plan->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $details[] = Cast::toString($row['detail']);
+        }
+        $text = implode("\n", $details);
+
+        self::assertSame(2, substr_count($text, 'SEARCH r USING COVERING INDEX idx_media_files_path_range'), $text);
+        self::assertStringNotContainsString('SCAN r', $text, $text);
+    }
+
     // helpers
 
     private function createMediaFiles(): void
@@ -209,6 +322,46 @@ final class LibraryPathAffinitySqlTest extends TestCase
             . ' SELECT mf.file_path AS p '
             . LibraryPathAffinitySql::unclaimedFilesSource($liveOnly),
         );
+        self::assertNotFalse($result);
+        $paths = [];
+        while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $paths[] = Cast::toString($row['p']);
+        }
+        sort($paths);
+
+        return $paths;
+    }
+
+    /** @return list<string> The paths of the rows the library's read takes, sorted. */
+    private function libraryRows(int $libraryId): array
+    {
+        $statement = $this->db->prepare(
+            'SELECT mf.file_path AS p FROM media_files mf WHERE mf.id IN ('
+            . LibraryPathAffinitySql::libraryRowIdsSql('media_files', 'file_path', 'idx_media_files_path_range') . ')',
+        );
+        self::assertNotFalse($statement);
+        $statement->bindValue(':library_id', $libraryId, SQLITE3_INTEGER);
+
+        return $this->sortedPaths($statement);
+    }
+
+    /** @return list<string> The paths of the rows the subquery resolves to the library, sorted. */
+    private function resolvedRows(int $libraryId): array
+    {
+        $statement = $this->db->prepare(
+            'SELECT mf.file_path AS p FROM media_files mf WHERE '
+            . LibraryPathAffinitySql::resolvedLibraryIdSubquery('mf.file_path') . ' = :library_id',
+        );
+        self::assertNotFalse($statement);
+        $statement->bindValue(':library_id', $libraryId, SQLITE3_INTEGER);
+
+        return $this->sortedPaths($statement);
+    }
+
+    /** @return list<string> */
+    private function sortedPaths(SqliteStatement $statement): array
+    {
+        $result = $statement->execute();
         self::assertNotFalse($result);
         $paths = [];
         while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {

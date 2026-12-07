@@ -1247,7 +1247,12 @@ with no name or date of its own. Only the Aired row keeps names and dates.
   episode either.
 - Plex lists the orders it offers for a show in its preferences, which a Plex sync keeps in
   `mediaserver_titles.remote_episode_orders_json` with TMDB's ID for each. A show Plex has not
-  refreshed lists none of TMDB's. Nothing sets an order on a media server.
+  refreshed lists none of TMDB's. `episode_order_read_at` says when Tabularr last read the order
+  Plex shows the show in, written apart from the row's values so a sync that reads the same order
+  journals no change. Compare Episodes names that time and asks Plex nothing when it opens, and
+  Set in Plex reads the show from Plex when it is pressed, never from a kept read, and keeps what
+  it read through `MediaServerTitleRepository::recordShownOrder()`, so an order changed in Plex
+  itself never keeps Set in Plex off. Nothing sets an order on a media server.
 - The orders are TMDB's data, so the 180 days reach them.
 
 ## The Episode Matching area

@@ -286,36 +286,15 @@ final class PlexItemMapper
                 $names = Cast::toString($setting['enumValues'] ?? '');
             }
         }
-        $name = '';
         $offered = [];
         foreach (explode('|', $names) as $choice) {
             [$choiceId, $choiceName] = [...explode(':', $choice, 2), ''];
             if (trim($choiceId) !== '') {
                 $offered[] = self::showOrder($choiceId, $choiceName);
             }
-            if ($choiceId === $id) {
-                $name = self::showOrder($choiceId, $choiceName)->name;
-            }
         }
-        $list = ShowOrder::listJson($offered);
-        if ($id === '') {
-            return ['remote_episode_orders_json' => $list] + self::NO_EPISODE_ORDER;
-        }
-        $order = match (strtolower($id)) {
-            'tmdbairing', 'tvdbairing', 'aired' => EpisodeOrder::Aired,
-            'tvdbabsolute', 'absolute'          => EpisodeOrder::Absolute,
-            'tvdbdvd', 'dvd'                    => EpisodeOrder::Dvd,
-            default                             => EpisodeOrder::Alternate,
-        };
-        $group = str_starts_with($id, self::TMDB_GROUP_PREFIX) ? substr($id, strlen(self::TMDB_GROUP_PREFIX)) : '';
 
-        return [
-            'episode_order'             => $order->value,
-            'episode_order_group'       => $group !== '' ? $group : null,
-            'remote_episode_order'      => $id,
-            'remote_episode_order_name' => $name !== '' ? $name : $id,
-            'remote_episode_orders_json' => $list,
-        ];
+        return ShowOrder::shownColumns($id, $offered);
     }
 
     /** TMDB's order an order id names: `aired`, an episode group's id, or '' for another provider's. */

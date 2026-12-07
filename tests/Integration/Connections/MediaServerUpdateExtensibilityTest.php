@@ -25,7 +25,6 @@ use App\MediaServer\Sync\MediaServerSync;
 use App\MediaServer\Sync\MediaServerSyncRequest;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\MediaTable\Fields\MediaTableMetadata;
-use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskHandler;
@@ -204,7 +203,6 @@ final class MediaServerUpdateExtensibilityTest extends TestCase
             self::createStub(\App\Library\Services\FilmExtraItemMover::class),
             self::createStub(\App\Library\Services\FilmPartRenumberer::class),
             self::createStub(LibraryStatisticsCache::class),
-            self::createStub(MercurePublisher::class),
             $results,
             $logger,
             self::createStub(\App\Library\OwedRefreshes\OwedRefreshSettler::class),

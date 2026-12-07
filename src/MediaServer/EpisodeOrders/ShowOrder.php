@@ -5,8 +5,14 @@ declare(strict_types=1);
 namespace App\MediaServer\EpisodeOrders;
 
 use App\Core\Utils\Json;
+use App\MediaServer\Repositories\MediaServerTitleRepository;
+use App\MetadataProvider\Models\EpisodeOrder;
 
-/** One episode order a media server offers for a show, under the server's own id and name. */
+/**
+ * One episode order a media server offers for a show, under the server's own id and name.
+ *
+ * @phpstan-import-type MediaServerShowOrder from MediaServerTitleRepository
+ */
 final readonly class ShowOrder
 {
     /**
@@ -52,6 +58,40 @@ final readonly class ShowOrder
         $own = trim((string) preg_replace('/\ADeprecated\s*[-\x{2013}\x{2014}:]\s*/iu', '', $name));
 
         return new self($id, $own !== '' ? $own : $id, $tmdb, $stopped || $own !== $name);
+    }
+
+    /**
+     * The order columns of `mediaserver_titles` for a show that a server shows in the order `$id`,
+     * '' for its library's, among the orders `$offered` it offers: which of Tabularr's orders the id
+     * names, the TMDB episode group it is, the server's id and name for it, and the list. A sync and
+     * Set in Plex both keep what they read through this, so one read writes one set of columns.
+     *
+     * @param list<ShowOrder> $offered
+     * @return MediaServerShowOrder
+     */
+    public static function shownColumns(string $id, array $offered): array
+    {
+        $id = trim($id);
+        $list = self::listJson($offered);
+        if ($id === '') {
+            return ['episode_order' => null, 'episode_order_group' => null, 'remote_episode_order' => null, 'remote_episode_order_name' => null, 'remote_episode_orders_json' => $list];
+        }
+        $name = array_find($offered, static fn(self $order): bool => $order->id === $id)->name ?? '';
+        $order = match (strtolower($id)) {
+            'tmdbairing', 'tvdbairing', 'aired' => EpisodeOrder::Aired,
+            'tvdbabsolute', 'absolute'          => EpisodeOrder::Absolute,
+            'tvdbdvd', 'dvd'                    => EpisodeOrder::Dvd,
+            default                             => EpisodeOrder::Alternate,
+        };
+        $group = str_starts_with($id, ServerShow::GROUP_PREFIX) ? substr($id, strlen(ServerShow::GROUP_PREFIX)) : '';
+
+        return [
+            'episode_order'              => $order->value,
+            'episode_order_group'        => $group !== '' ? $group : null,
+            'remote_episode_order'       => $id,
+            'remote_episode_order_name'  => $name !== '' ? $name : $id,
+            'remote_episode_orders_json' => $list,
+        ];
     }
 
     /**

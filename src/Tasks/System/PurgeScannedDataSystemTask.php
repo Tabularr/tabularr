@@ -14,6 +14,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
+use App\Library\Cleanup\AlbumsWithoutMediaCleaner;
 use App\Library\Cleanup\LibraryDataPurger;
 use App\Library\Libraries\LibraryRemoval;
 use App\Library\Libraries\LibraryRepository;
@@ -29,8 +30,9 @@ use App\Tasks\Execution\TaskRunOptions;
 use Override;
 
 /**
- * Purge Scanned Data for one library, one library path, a work folder, or the orphaned files,
- * which Settings → Libraries and Settings → Database start once a person confirms the purge.
+ * Purge Scanned Data for one library, one library path, a work folder, the orphaned files, the
+ * empty titles, or the albums without audio or video, which Settings → Libraries and Settings →
+ * Database start once a person confirms the purge.
  *
  * The purge runs here rather than in the request, because a library's purge takes minutes and
  * {@see LibraryDataPurger} deletes it a batch at a time so its memory stays the size of a batch.
@@ -38,6 +40,12 @@ use Override;
  * the library runs while its purge does. A launch may ask to remove the library, the path, or
  * the work folder once the purge succeeds, because the purge finds a library's files through
  * the library's own paths, and a removal before it would leave them with nothing to resolve by.
+ *
+ * The empty titles and the albums without audio or video are purged in one transaction, with
+ * the titles the person checked in the dialog passed in `purge_title_ids`, because the dialog
+ * lists every title the purge may take and a person chooses among them. They run here so that no
+ * purge runs inside a web request, and so the dialog and the Tasks page follow them as they
+ * follow every other purge.
  *
  * A run stopped partway leaves every title it had not reached whole, and a second run of the
  * same scope finishes it. See docs/MEDIA_IDENTITY.md "The one destructive path".
@@ -49,6 +57,10 @@ final class PurgeScannedDataSystemTask implements ExecutableTask
     public const string REMOVE_PATH = 'path';
     public const string REMOVE_WORK_FOLDER = 'work-folder';
 
+    /** Which chosen titles a launch purges, the empty titles or the albums without audio or video. */
+    public const string PURGE_EMPTY_TITLES = 'empty-titles';
+    public const string PURGE_ALBUMS_WITHOUT_MEDIA = 'albums-without-media';
+
     /** The share of the progress bar the files take, with the titles after them. */
     private const int FILES_PERCENT = 85;
 
@@ -56,6 +68,7 @@ final class PurgeScannedDataSystemTask implements ExecutableTask
         private readonly LibraryDataPurger $purger,
         private readonly LibraryRemoval $removal,
         private readonly WorkFolderService $workFolders,
+        private readonly AlbumsWithoutMediaCleaner $albumsWithoutMedia,
         private readonly LibraryRepository $libraries,
         private readonly LibraryStatisticsCache $statistics,
         private readonly RunOptions $runOptions,
@@ -90,6 +103,9 @@ final class PurgeScannedDataSystemTask implements ExecutableTask
         }
         if ($this->runOptions->isDryRun()) {
             return Result::dryRunNoOp('Purge Scanned Data deletes nothing during a dry run.');
+        }
+        if ($this->chosenTitles() !== '') {
+            return $this->purgeChosenTitles($reporter);
         }
 
         $libraryId = $this->libraryId();
@@ -138,6 +154,33 @@ final class PurgeScannedDataSystemTask implements ExecutableTask
         }
 
         $sentence = $this->sentence($what, $counts, $stopped, ReaderMessage::of($purged)) . $removed;
+
+        return Result::successWithObject(new SystemTaskOutcome($sentence), $sentence, LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Purges the empty titles or the albums without audio or video, with the titles the person
+     * checked, in one transaction.
+     *
+     * @return Result<TaskOutcome|null>
+     */
+    private function purgeChosenTitles(TaskProgressReporter $reporter): Result
+    {
+        $albums = $this->chosenTitles() === self::PURGE_ALBUMS_WITHOUT_MEDIA;
+        $reporter->emit('running', 1, $albums ? 'Removing the albums without audio or video.' : 'Removing the empty titles.', null, 'info');
+        $titleIds = $this->titleIds();
+        $purged = $albums ? $this->albumsWithoutMedia->remove($titleIds) : $this->purger->purgeTitlesEmptiedByMoves($titleIds);
+        $purged->log($this->resultHandler, __METHOD__);
+        if ($purged->isFailure()) {
+            return $purged;
+        }
+        $this->statistics->markAllStale()->log($this->resultHandler, __METHOD__);
+        $titles = Cast::toInt($purged->getValue()['titles_deleted']);
+        $sentence = match (true) {
+            $albums                         => CountFormatter::withNoun($titles, 'album', 'albums') . ' removed.',
+            $titles === 0 && ReaderMessage::of($purged) !== '' => ReaderMessage::of($purged),
+            default                         => 'Removed ' . CountFormatter::withNoun($titles, 'empty title', 'empty titles') . '.',
+        };
 
         return Result::successWithObject(new SystemTaskOutcome($sentence), $sentence, LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
     }
@@ -210,15 +253,22 @@ final class PurgeScannedDataSystemTask implements ExecutableTask
     /** @return Result<never>|null the refusal of a launch that names no scope, or more than one */
     private function refusal(): ?Result
     {
-        $scopes = ($this->libraryId() > 0 ? 1 : 0) + ($this->path() !== '' ? 1 : 0) + ($this->orphanedFiles() ? 1 : 0);
+        $chosen = $this->chosenTitles();
+        $scopes = ($this->libraryId() > 0 ? 1 : 0) + ($this->path() !== '' ? 1 : 0) + ($this->orphanedFiles() ? 1 : 0) + ($chosen !== '' ? 1 : 0);
         if ($scopes !== 1) {
-            return Result::invalidArgumentFailure('Purge Scanned Data needs one library, one path, or the orphaned files.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure('Purge Scanned Data needs one library, one path, the orphaned files, the empty titles, or the albums without audio or video.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+        }
+        if ($chosen !== '' && !in_array($chosen, [self::PURGE_EMPTY_TITLES, self::PURGE_ALBUMS_WITHOUT_MEDIA], true)) {
+            return Result::invalidArgumentFailure('Purge Scanned Data purges only the empty titles or the albums without audio or video.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+        }
+        if ($chosen === self::PURGE_ALBUMS_WITHOUT_MEDIA && $this->titleIds() === []) {
+            return Result::invalidArgumentFailure('Choose an album to remove.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
         }
         $then = $this->thenRemove();
         $fits = match ($then) {
             ''                       => true,
             self::REMOVE_LIBRARY     => $this->libraryId() > 0,
-            self::REMOVE_PATH, self::REMOVE_WORK_FOLDER => $this->path() !== '',
+            self::REMOVE_PATH, self::REMOVE_WORK_FOLDER => $this->path() !== '' && $chosen === '',
             default                  => false,
         };
         if (!$fits || ($then !== '' && $this->option('remove_key', SettingsRegistry::SYSTEM_PURGE_SCANNED_DATA_REMOVE_KEY) === '')) {
@@ -241,6 +291,24 @@ final class PurgeScannedDataSystemTask implements ExecutableTask
     private function orphanedFiles(): bool
     {
         return Cast::toBool($this->taskRunOptions->get('purge_orphaned_files', SettingsRegistry::SYSTEM_PURGE_SCANNED_DATA_ORPHANED_FILES));
+    }
+
+    /** Which chosen titles the launch purges, or empty for a library, a path, or the orphaned files. */
+    private function chosenTitles(): string
+    {
+        return trim($this->option('purge_titles', SettingsRegistry::SYSTEM_PURGE_SCANNED_DATA_TITLES));
+    }
+
+    /**
+     * The titles the person checked, which the launch names as IDs separated by commas.
+     *
+     * @return list<int>
+     */
+    private function titleIds(): array
+    {
+        $ids = array_map(static fn(string $id): int => Cast::toInt(trim($id)), explode(',', $this->option('purge_title_ids', SettingsRegistry::SYSTEM_PURGE_SCANNED_DATA_TITLE_IDS)));
+
+        return array_values(array_unique(array_filter($ids, static fn(int $id): bool => $id > 0)));
     }
 
     private function thenRemove(): string

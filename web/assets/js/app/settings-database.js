@@ -7,13 +7,11 @@
 
 import {parsePayload} from "app/json-payload";
 import {requestJson} from "app/json-request";
-import {extractErrorMessage} from "app/core";
 import {countText, formatCount} from "app/count-formatter";
 import {joinedList} from "app/list-words";
 import {confirmAsk} from "app/confirm";
 import {confirmLines} from "app/confirm-lines";
 import {queuedJobAnswer} from "app/restore-job";
-import {appState} from "app/state";
 import {closeModal, openModal, setModalMessageEl, wireModalBackdropClose} from "app/settings-editor-core";
 import {getCombobox} from "app/combobox";
 import {gateFormCommit} from "app/dialog-commit";
@@ -739,38 +737,41 @@ async function purgeOrphanedFiles() {
             jobStarting: "The purge is queued, and it starts as soon as no scan is running.",
             submit: async function () {
                 const response = await requestJson("/ui/libraries/purge-orphaned", {form: {}});
-                return queuedJobAnswer(response.data, "Tabularr did not answer, so the purge may not be queued. The Tasks page shows whether it runs.");
+                return queuedJobAnswer(response.data, PURGE_QUEUE_LOST);
             },
         },
     });
+    showPurgeJobEnd(button, "purge", res);
+}
+
+/** What a purge's dialog says when the request that queues the purge got no answer. */
+const PURGE_QUEUE_LOST = "Tabularr did not answer, so the purge may not be queued. The Tasks page shows whether it runs.";
+
+/**
+ * Shows on the page banner how a Purge Scanned Data job a dialog followed ended, or hands a job
+ * still running when its dialog closed to the banner, which follows it by its ID.
+ * @param {HTMLElement} button The button that opened the dialog.
+ * @param {string} action The key of the action in ACTIONS whose words the banner uses.
+ * @param {{confirmed: boolean, jobId?: string, jobEnd?: {status: string, message: string} | null}} res The dialog's result.
+ */
+function showPurgeJobEnd(button, action, res) {
     if (!res.confirmed || !res.jobId) {
         return;
     }
     if (res.jobEnd === null || res.jobEnd === undefined) {
-        // The dialog was closed while the purge ran, so the banner follows the job from here.
         beginAction(button, "");
         if (activeAction) {
             activeAction.jobId = res.jobId;
             activeAction.phase = "running";
-            renderStatus("maintenance-actions-status", "purge", "running", ACTIONS.purge.running);
+            renderStatus("maintenance-actions-status", action, "running", ACTIONS[action].running);
         }
         void rereadDatabaseActions();
         return;
     }
     const completed = res.jobEnd.status === "completed";
-    renderStatus("maintenance-actions-status", "purge", completed ? "success" : "error",
-        res.jobEnd.message || (completed ? ACTIONS.purge.complete : ACTIONS.purge.failed));
+    renderStatus("maintenance-actions-status", action, completed ? "success" : "error",
+        res.jobEnd.message || (completed ? ACTIONS[action].complete : ACTIONS[action].failed));
     document.getElementById("database-size-card")?.dispatchEvent(new Event("refresh"));
-}
-
-/**
- * What a removal says when its request got no answer. The work runs inside the request, so a
- * lost answer says nothing about whether it finished, and the page's counts do.
- * @param {string} work What ran, such as "removal".
- * @returns {string}
- */
-function lostAnswer(work) {
-    return "Tabularr did not answer, but the " + work + " may still be running, so reload the page in a minute to see whether it finished.";
 }
 
 /**
@@ -822,11 +823,13 @@ function heldTitleToggle(held) {
 }
 
 /**
- * Removes the titles whose every file moved somewhere else.
+ * Removes the titles whose every file moved somewhere else, as a Purge Scanned Data job with
+ * the titles the person checked among those that hold their tags or choices.
  *
  * The same preview-then-confirm shape as the orphaned-file purge, because it removes the same
  * kind of thing for the same kind of reason: a name with nothing under it, which only the user
- * may decide is not wanted. Identity is durable and no scan reaches this.
+ * may decide is not wanted. Identity is durable and no scan reaches this. The dialog follows
+ * the job as the orphaned-file purge's does.
  * @returns {Promise<void>}
  */
 async function purgeEmptiedTitles() {
@@ -834,7 +837,6 @@ async function purgeEmptiedTitles() {
     if (!(button instanceof HTMLElement)) {
         return;
     }
-    const mercureAvailable = Boolean(appState.mercureUrl) && !appState.debugDisableMercure;
 
     setActionButtonsBusy(true);
     renderStatus("maintenance-actions-status", "remove-empty-titles", "running", "Looking for empty titles...");
@@ -891,7 +893,7 @@ async function purgeEmptiedTitles() {
         break: true,
     });
 
-    await confirmAsk({
+    const res = await confirmAsk({
         title: "Remove Empty Titles",
         variant: "danger",
         okLabel: "Remove Empty Titles",
@@ -906,23 +908,16 @@ async function purgeEmptiedTitles() {
         },
         toggles: held.map(heldTitleToggle),
         task: {
-            waitForExternal: mercureAvailable,
+            followJob: true,
+            jobStarting: "The removal is queued, and it starts as soon as no scan is running.",
             submit: async function (requestId, state) {
-                beginAction(button, requestId);
                 const checked = held.filter((title) => state.toggles["title-" + title.id] === true).map((title) => title.id);
-                const response = await requestJson("/ui/libraries/purge-emptied-titles", {form: {request_id: requestId, include_title_ids: checked.join(",")}});
-                const json = response.data;
-                if (!json) {
-                    finishActiveAction(false, lostAnswer("removal"));
-                    return {ok: false, error: lostAnswer("removal")};
-                }
-                if (!mercureAvailable) {
-                    finishActiveAction(Boolean(json?.ok), extractErrorMessage(json, ""));
-                }
-                return {ok: Boolean(json?.ok), error: extractErrorMessage(json, "The removal failed.")};
+                const response = await requestJson("/ui/libraries/purge-emptied-titles", {form: {include_title_ids: checked.join(",")}});
+                return queuedJobAnswer(response.data, PURGE_QUEUE_LOST);
             },
         },
     });
+    showPurgeJobEnd(button, "remove-empty-titles", res);
 }
 
 /**
@@ -960,8 +955,8 @@ function albumToggle(album) {
  * Removes the albums a person chooses from those whose files never held audio or video.
  *
  * A music library makes no album of a cover or an `artist.nfo` alone, and these were made
- * before that rule. The list shows what each holds, every album starts checked, and the purge
- * takes the checked ones through Purge Scanned Data's path. The files stay on disk.
+ * before that rule. The list shows what each holds, every album starts checked, and a Purge
+ * Scanned Data job removes the checked ones, which the dialog follows. The files stay on disk.
  * @returns {Promise<void>}
  */
 async function purgeAlbumsWithoutMedia() {
@@ -969,7 +964,6 @@ async function purgeAlbumsWithoutMedia() {
     if (!(button instanceof HTMLElement)) {
         return;
     }
-    const mercureAvailable = Boolean(appState.mercureUrl) && !appState.debugDisableMercure;
 
     setActionButtonsBusy(true);
     renderStatus("maintenance-actions-status", "remove-empty-titles", "running", "Looking for albums without audio or video...");
@@ -986,7 +980,7 @@ async function purgeAlbumsWithoutMedia() {
     }
     clearStatus("maintenance-actions-status");
 
-    await confirmAsk({
+    const res = await confirmAsk({
         title: "Remove Albums Without Audio or Video",
         variant: "danger",
         okLabel: "Remove Albums",
@@ -1004,28 +998,21 @@ async function purgeAlbumsWithoutMedia() {
             required: true,
         },
         task: {
-            waitForExternal: mercureAvailable,
+            followJob: true,
+            jobStarting: "The removal is queued, and it starts as soon as no scan is running.",
             submit: async function (requestId, state) {
                 const chosen = Object.entries(state.toggles).filter(([, checked]) => checked).map(([id]) => id);
                 if (chosen.length === 0) {
                     return {ok: false, error: "Check an album to remove."};
                 }
-                beginAction(button, requestId);
-                const form = new URLSearchParams({request_id: requestId});
+                const form = new URLSearchParams();
                 chosen.forEach((id) => form.append("title_ids[]", id));
                 const response = await requestJson("/ui/libraries/purge-albums-without-media", {form});
-                const json = response.data;
-                if (!json) {
-                    finishActiveAction(false, lostAnswer("removal"));
-                    return {ok: false, error: lostAnswer("removal")};
-                }
-                if (!mercureAvailable) {
-                    finishActiveAction(Boolean(json?.ok), extractErrorMessage(json, ""));
-                }
-                return {ok: Boolean(json?.ok), error: extractErrorMessage(json, "The removal failed.")};
+                return queuedJobAnswer(response.data, PURGE_QUEUE_LOST);
             },
         },
     });
+    showPurgeJobEnd(button, "remove-albums", res);
 }
 
 function wirePurgeAlbumsWithoutMediaButton() {
