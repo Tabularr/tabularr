@@ -122,9 +122,22 @@ Each area has an address of its own, such as `/metadata-matches/titles`, and the
 
 Each view names itself over its titles with how many it lists. The toolbar under that name stays pinned under the top bar while you scroll down the list. *All*, *Movies*, and *Series* on the left of the toolbar narrow the view to one kind, and each shows how many titles of that kind the view holds. A *Missing* view opens on the kind that needs its provider, so Missing TVDB opens on series and Missing TMDB on movies unless you change the settings below. When that kind has none, the view says which kind holds the titles, such as “2,738 movies have no TVDB match. Choose Movies to list them.” It also links to *Missing Titles* in *Compare Providers*, which lists the titles that one site has and the other lacks, for users who add them to that site.
 
+### Search
+
 The search field on the right of the toolbar narrows the view you are on to the titles that hold each word you type in their name, their year, or their folder name, such as `alien`, `1979`, or a word of the folder's name. Each word may be in another of the three, so `little tragedies 1980` finds the title Little Tragedies from 1980, and the order of the words does not matter.
 
-The line above the titles says how many it finds, and the pages below follow it, while the view's name keeps the count of the whole view and the *Matches* list and the top bar keep their own counts. The text stays in the address with the view, so a reload, *Back*, and the pages keep it, and *All*, *Movies*, and *Series* keep it too. A view you open from the *Matches* list starts with no search.
+A word can also be an ID, which finds the title that has it, whatever the title's name:
+
+| You type | It finds |
+|---|---|
+| A number alone, such as `85940` | The title whose TMDB ID or TVDB ID is that number, and the titles that hold the number in their name, year, or folder name |
+| `tmdb-85940` or `tvdb-356032` | The title with that ID on that site only |
+| `tt9348718` or `imdb-tt9348718` | The title with that IMDb ID |
+| A TMDB episode group's ID, 24 letters and digits such as `638e16530e64af00deabedd4` | The series that has that episode group among the TMDB orders Tabularr fetched for it. The ID is the end of the group's address on TMDB |
+
+A site's name may be followed by `id`, and by a dash, a colon, or an equals sign, so `tmdbid=85940` and `tvdb:356032` work too, and the braces of a folder name, such as `{tvdb-356032}`, may stay around it. A part of an ID, such as `8594`, is no ID, so it finds a title only where its name, year, or folder name holds those digits.
+
+The line above the titles says how many it finds, and the pages below follow it, while the view's name keeps the count of the whole view and the *Matches* list and the top bar keep their own counts. The text stays in the address with the view, so a reload, *Back*, and the pages keep it, and *All*, *Movies*, and *Series* keep it too. A link whose address holds a search opens the view already searched, as the button on a series' [Order tab](episode-orders.md#on-the-order-tab) does. A view you open from the *Matches* list starts with no search.
 
 In the views of *Media Server Episodes* the search keeps the files of the series that hold the text, and in *Episode Matching* the series of the group you are on, and *Export Table as CSV* in those views saves the rows the search keeps, so the file holds what the page shows.
 
@@ -220,7 +233,7 @@ The first column's heading names the source that gave the most of the title's de
 
 The title is matched already, so what changes its match waits behind *Rematch*. *Rematch* opens the candidates the search kept, each with its *Confirm* and its *Details*, *Mark as Not on* the provider, and *Search Match* to find another record. *Clear Decision* stands beside *Rematch* when you chose the match yourself, and forgets your choice so the next update matches the title again. A title you mark as not on the provider leaves the view and is listed under that provider's *Missing* view. The view has no *Hide*, because nothing in it waits for you.
 
-The search field finds any title in the view by its name, year, or folder name, so `alien`, `1979`, or a word of the folder's name finds the title whatever its match is.
+The search field finds any title in the view by its name, year, folder name, or ID, so `alien`, `1979`, a word of the folder's name, or `tmdb-348` finds the title whatever its match is.
 
 Nothing in a *Matched* view waits for you, so its count in the *Matches* list is gray, and neither the overview's cards nor *Matches* in the top bar count it.
 

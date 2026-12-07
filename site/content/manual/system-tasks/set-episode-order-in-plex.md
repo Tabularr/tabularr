@@ -34,7 +34,7 @@ It sets the episode order of a series on your Plex server, like "Episode orderin
 
 | Dialog | Where it opens | What it asks of each series |
 |---|---|---|
-| *Set Episode Order in Plex* | *Set in Plex…* on {page:ReviewMatches}, on its *Ready to Switch* group, in the ways out of a row under *Needs You*, and on the *Order* tab. *Set in Plex* in *Compare Episodes*, when Plex shows a file wrong in the order or a watch mark can move, opens it with the files that change shown and a *Back* to the list. The name of an order in a series' season table, which opens the dialog with that order chosen. *Set Episode Order in Plex…* under *Edit* in a series' ⋯ menu and in the right-click menu of the media table | The order you choose |
+| *Set Episode Order in Plex* | *Set in Plex…* on {page:ReviewMatches}, on its *Ready to Switch* group, and in the ways out of a row under *Needs You*. *Set in Plex* in *Compare Episodes*, when Plex shows a file wrong in the order or a watch mark can move, opens it with the files that change shown and a *Back* to the list. The name of an order in a series' season table, which opens the dialog with that order chosen. *Set Episode Order in Plex…* under *Edit* in a series' ⋯ menu and in the right-click menu of the media table | The order you choose |
 | *Pin to TVDB* | *Pin to TVDB…* on the *Ended, Shows Right* group, and under *Edit* in the right-click menu of several series | The TVDB order it follows through its library today, set on the series itself |
 | *Undo Episode Order* | *Undo…* and *Undo All…* under *Set in Plex* | The order from before |
 

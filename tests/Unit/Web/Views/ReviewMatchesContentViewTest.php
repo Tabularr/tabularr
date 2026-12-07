@@ -149,7 +149,7 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
 
-        self::assertStringContainsString('<button type="button" class="pm-seasons__label pm-seasons__pick pm-seasons__pick--menu" aria-haspopup="menu" aria-expanded="false" aria-controls="pm-order-menu-5-1" data-action="review-matches.order-menu"><span class="pm-seasons__pick-name">TMDB Seasons</span>' . Icon::OpensMenu->html('pm-seasons__caret') . '</button>', $html, 'An order\'s name opens its menu, marked by a chevron.');
+        self::assertStringContainsString('<button type="button" class="pm-seasons__label pm-seasons__pick pm-seasons__pick--menu" aria-haspopup="menu" aria-expanded="false" aria-controls="pm-order-menu-5-1" data-action="review-matches.order-menu"><span class="pm-seasons__pick-name"><bdi>TMDB Seasons</bdi></span>' . Icon::OpensMenu->html('pm-seasons__caret') . '</button>', $html, 'An order\'s name opens its menu, marked by a chevron.');
         self::assertStringContainsString('<div class="menu menu--fixed pm-order-menu" id="pm-order-menu-5-1" role="menu" aria-label="TMDB Seasons" hidden>', $html);
         self::assertStringContainsString('<button type="button" class="menu-item" role="menuitem" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="5" data-set-order-wish="order:tmdbGroup-g1">Set in Plex…</button>', $html);
         self::assertStringContainsString('hx-post="/ui/title/5/episode-orders/use"', substr($html, (int) strpos($html, 'id="pm-order-menu-5-1"')), 'Its menu uses the order in Tabularr.');
@@ -159,7 +159,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('<h3 class="pm-ways-head">If That Is Not Enough</h3>', $html);
         self::assertStringContainsString('hx-disabled-elt="this" hx-indicator="closest [data-match-target]"', $html, 'Use marks the card busy while it runs.');
         self::assertStringContainsString('data-set-order-wish="order:tvdbAiring"', $html);
-        self::assertStringContainsString('<span class="pm-seasons__label">On Disk</span>', $html, 'On Disk is no order to set.');
+        self::assertStringContainsString('<span class="pm-seasons__label"><bdi>On Disk</bdi></span>', $html, 'On Disk is no order to set.');
         self::assertStringNotContainsString('pm-season-marks', $html, 'The card draws no chips under its header, because its table shows what they said.');
         self::assertStringNotContainsString('All 2 at the same episode number TMDB Seasons', $html);
         self::assertStringNotContainsString('class="pm-badges"', $html);

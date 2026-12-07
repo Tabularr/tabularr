@@ -863,7 +863,7 @@ fills it after the page is read, so it sorts and filters nothing.
 
 | Step | Answer | `episode_order_source` |
 |---|---|---|
-| 1 | The order a person chose in the detail panel or in Metadata Choices, in `metadataprovider_title_choices` | `user` |
+| 1 | The order a person chose in Metadata Choices or with Set in Tabularr on Metadata Matches, in `metadataprovider_title_choices` | `user` |
 | 2 | On TMDB, the episode group a media server sets for the show, because it names TMDB's own group by its ID where Sonarr's order is TheTVDB's | `media_server` |
 | 3 | The media manager's order, because Sonarr names the files on disk in it | `media_manager` |
 | 4 | The order a media server sets for the show itself, `mediaserver_titles.episode_order`, from the item that wins the title among those that did not match another work | `media_server` |
@@ -906,8 +906,9 @@ younger than 180 days and deletes any other.
 TheTVDB's official order fit 42 of the 43 Filipino series TMDB's did not, and 52 of 55 others in a
 sample of 1,000, measured 2026-11-14, so TheTVDB ranks ahead of TMDB in the shipped source order
 and no TMDB episode group is picked on its own. The detail panel's Order tab shows the order,
-its source, and where the files stand in it, and choosing another order there queues a Get Latest
-from that provider for the title's folder.
+its source, and where the files stand in it, in the season table of the series' card on Metadata
+Matches, and choosing another order, in Metadata Choices or with Set in Tabularr on that card, queues
+a Get Latest from that provider for the title's folder.
 
 ## Plots, collections, and episode crew
 
@@ -1193,16 +1194,17 @@ with no name or date of its own. Only the Aired row keeps names and dates.
 - The files counted are those on disk outside the specials. A match that its number in the stored
   order supports and nothing else is a review in any order that numbers it otherwise.
 - `EpisodeOrderScore` is the one rule, for an order's row, for the title row, and for each row of
-  Compare Episodes. Metadata Matches reads the counts of the last merge. The Order tab, Compare Episodes,
-  and what else lists one series' orders count the files now, so a list and its rows agree. A merge
+  Compare Episodes. Metadata Matches and the Order tab, which draws the card's season table, read the counts of
+  the last merge. Compare Episodes, and what else lists one series' orders, count the files now, so a
+  list and its rows agree. A merge
   that finds no episodes of a provider deletes its matches and empties the counts read from them.
 - An order fits where every file stands at its own number and none is a review or without a match.
   A review that joins at its own number stands there, so its order can fit. A score counted now
   keeps those files apart as `reviewAtNumber`. The sentence of an order counts them at the same
   episode number, as the counts a merge stores do, so a card of Metadata Matches, the Order tab, and
   Compare Episodes give one count, and it ends with how many of them are still to review, such as
-  "143 of 144 at the same episode number, 1 to review". The bar beside it and the filters of Compare
-  Episodes show them as Needs Review. On an aired order TheTVDB marks randomized the stored counts
+  "143 of 144 at the same episode number, 1 to review". The filters of Compare Episodes show them as
+  Needs Review. On an aired order TheTVDB marks randomized the stored counts
   leave them out, which [The episode map](#the-episode-map) describes.
 - Set Episode Order in Plex counts another thing: how Plex shows each file in the order, judged by
   the IDs and names of the episode the media manager says the file holds against the episode Plex
@@ -1231,7 +1233,7 @@ with no name or date of its own. Only the Aired row keeps names and dates.
   order and whose `episode_lists_fetched_at` is empty. The next pass of any kind answers the debt,
   also where the stored answer is current.
 - The best order is the best of TMDB's. The app holds one order of TheTVDB, the one it asked for, so
-  the two are not compared, and the Order tab shows both counts.
+  the two are not compared, and the season table shows both counts.
 - Of orders whose files fit equally, one that a Plex server of a connection in use offers for the
   series ranks first, because only that one can be set in Plex too. `EpisodeOrderRepository` reads it
   as `server_offers` from `remote_episode_orders_json`, and `StoredEpisodeOrder::byFit()` ranks by it
@@ -1453,8 +1455,9 @@ series whose stored episode has aired.
 - TMDB's own row is the one the map joins, else the one that airs that day alone.
 - `next_episode_fit` is `same`, `other`, or `missing`. Next Episode and Next Episode at Same Number are columns
   and filters of a title.
-- The Order tab warns of a continuing series whose next episode airs within
-  `NEXT_EPISODE_WARNING_DAYS` and fits otherwise, until a person hides it. Nothing is notified.
+- The card of a series on Episode Matching and its Order tab warn of a continuing series whose
+  next episode airs within `NEXT_EPISODE_WARNING_DAYS` and fits otherwise, until a person hides it
+  with the card's Hide for This Series. Nothing is notified.
 
 ## The wrong episode guard
 

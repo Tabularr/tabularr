@@ -231,8 +231,9 @@ final class MediaDetailPanelConnectionsTest extends TestCase
     }
 
     /**
-     * A series' Order tab holds its episode orders, each part fetched on its first open, and its
-     * Episodes list holds none of them. An album and a movie have no Order.
+     * A series' Order tab holds its .plexmatch line and its episode orders, each fetched on its
+     * first open, and nothing that chooses an order, which Metadata Choices and Metadata Matches
+     * hold. Its Episodes list holds none of them, and an album and a movie have no Order.
      */
     public function testASeriesHasItsEpisodeOrdersOnTheirOwnTab(): void
     {
@@ -241,9 +242,9 @@ final class MediaDetailPanelConnectionsTest extends TestCase
 
         $pane = explode('<div class="media-detail__pane', explode('data-pane="order"', $html, 2)[1] ?? '', 2)[0];
 
-        self::assertSame(3, preg_match_all('/data-pane-src="\/partials\/title\/12\/(plexmatch|episode-orders|episode-order)"/', $pane, $parts));
-        self::assertSame(['plexmatch', 'episode-orders', 'episode-order'], $parts[1]);
-        self::assertSame(3, preg_match_all('/data-pane-src="\/partials\/title\/12\/(plexmatch|episode-orders|episode-order)"/', $html));
+        self::assertSame(2, preg_match_all('/data-pane-src="\/partials\/title\/12\/(plexmatch|episode-orders|episode-order)"/', $pane, $parts));
+        self::assertSame(['plexmatch', 'episode-orders'], $parts[1]);
+        self::assertSame(2, preg_match_all('/data-pane-src="\/partials\/title\/12\/(plexmatch|episode-orders|episode-order)"/', $html));
         self::assertStringNotContainsString('data-tab="order"', $this->renderDetail($file + ['kind' => 'album', 'track_total' => 12]));
         self::assertStringNotContainsString('data-tab="order"', $this->renderDetail($file + ['kind' => 'movie']));
     }

@@ -174,8 +174,8 @@
 
 /* The search field of the toolbar, wider than a toolbar's own field so its placeholder fits whole. */
 .pm-toolbar .search-field.pm-search {
-    flex-basis: 280px;
-    width: 280px;
+    flex-basis: 300px;
+    width: 300px;
     max-width: 100%;
 }
 
@@ -257,6 +257,17 @@
    not scrolled draws no line. */
 .pm-seasons-box.is-scrolled .pm-seasons__name {
     box-shadow: inset -1px 0 0 var(--border-emphasis);
+}
+
+/* The season table on a series' Order tab stands on the detail panel rather than on a card, whose
+   top fades from the header's color, so its names show the panel through them, and take the
+   panel's background only while the seasons pass under them. */
+.pm-season-block--info .pm-seasons__name {
+    background: transparent;
+}
+
+.pm-season-block--info .pm-seasons-box.is-scrolled .pm-seasons__name {
+    background: var(--bg-surface);
 }
 
 .pm-seasons thead .pm-seasons__name {

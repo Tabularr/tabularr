@@ -64,7 +64,7 @@ $columns = $menus || $seasonInfo;
 $plexColumn = $columns && array_any($seasonTable['rows'], static fn(array $line): bool => ($line['inPlex'] ?? '') !== '');
 $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dateFormatter : new DateFormatter();
 ?>
-<div class="pm-season-block"<?= $seasonInfo ? '' : ' data-season-block data-on-mount="review-matches.seasons-mount"' ?>>
+<div class="pm-season-block<?= $seasonInfo ? ' pm-season-block--info' : '' ?>"<?= $seasonInfo ? '' : ' data-season-block data-on-mount="review-matches.seasons-mount"' ?>>
     <?php if (!$columns): ?>
         <p class="pm-season-marks" data-season-marks></p>
     <?php endif; ?>

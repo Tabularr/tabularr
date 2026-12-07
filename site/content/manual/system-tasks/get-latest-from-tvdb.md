@@ -101,7 +101,7 @@ TVDB's episodes are matched to your files by name, date, and position rather tha
 
 The order comes from the first of these that names one:
 
-1. The order you chose for the series on the *Order* tab of [the media panel](../media-table/the-detail-panel.md#episode-order).
+1. The order you chose for the series in [Metadata Choices](../media-table/metadata-choices.md), or with *Set in Tabularr* under *Episode Matching* in {page:ReviewMatches}.
 2. Sonarr's order for the series, because Sonarr names the files in it.
 3. The order the series sets for itself in Plex, unless it is one of TMDB's episode groups.
 4. The order the series' `tvshow.nfo` marks as active, where the library path [reads its NFO files](../settings/libraries.md#nfo-files). tinyMediaManager writes one.

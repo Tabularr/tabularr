@@ -23,6 +23,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — Metadata Matches' search finds a title by its ID.** The search field of every view of
+  Metadata Matches finds a title by its TMDB, TVDB, or IMDb ID, such as `tmdb-85940`,
+  `tvdb-356032`, or `tt9348718`, and a series by the ID of a TMDB episode group Tabularr fetched for
+  it, as well as by its name, year, and folder name. The field's placeholder says that IDs work, and
+  a link whose address holds a search opens the view already searched.
+- **UI — The Order tab opens the place on Metadata Matches that lists the series.** When a series
+  waits under Ready to Switch or Needs You, or a media server shows some of its files as the wrong
+  episode, its Order tab has one button, such as *Show in Needs You*, that opens that view with the
+  series found by its TMDB ID.
+- **Docs — The manual says what the Order tab shows and how to search by an ID.** The episode
+  orders page describes the Order tab that changes nothing, and the Metadata Matches page lists
+  each kind of ID the search field takes.
 - **Connections — A development install can send TMDB's requests to a stand-in.** While
   development mode is on, `development.tmdb_base_url` in `config.json` names the address that
   TMDB's requests and its connection test go to, so a test machine can confirm a match and watch
@@ -247,6 +259,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The Order tab shows the season table of the series' card and changes nothing.** A series'
+  Order tab in the detail panel draws the same season table as the series' card under Episode
+  Matching on Metadata Matches, with the On Disk row, how many files each order has at the same
+  episode number, In Plex, Closest, and the Used in Tabularr tag, and says in a sentence when no
+  order is compared yet or no Plex server shows the series. Its two Automatic choices, In Use, Set
+  in Tabularr, Set in Plex…, and Compare are gone from it, because Metadata Matches offers each of
+  them. An episode order of your own for one provider is chosen in Metadata Choices, as before.
+- **UI — Fetch Other TMDB Orders and the next episode's warning move to the series' card.** The card
+  of a series under Episode Matching offers *Fetch Other TMDB Orders* until TMDB's other orders are
+  fetched, and shows the warning that the next episode will have another number with *Hide for This
+  Series* beside it. The Order tab still shows the warning.
 - **UI — Two filters and a column name the episode number they compare.** The filter *Newest
   Episode Fits* is *Newest Episode at Same Number*, and the column *Next Episode Fit* is *Next
   Episode at Same Number*. Saved presets and filters that use them keep working.

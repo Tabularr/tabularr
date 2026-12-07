@@ -82,5 +82,5 @@ The panel's *Sources* tab marks the first source and says which details it left 
 - A first source that has no match for a title changes nothing until it gets one. *Find a Match* on the *Overview* takes you to the title's matches.
 - A title that neither TMDB nor TVDB has in the language keeps the name Sonarr, Radarr, or your media server gives it, and so does an episode or a season they only number, such as `Folge 3`. If no other source names it either, it shows its original name.
 - A language also asks for that provider's images in the language, so a poster from TMDB or TVDB may change too.
-- Choosing an episode order here replaces an order you chose for another provider on the *Order* tab. Clearing the order leaves the first source as it is.
+- Choosing an episode order here replaces an order chosen for the series' other provider, here or with *Set in Tabularr* under *Episode Matching* in {page:ReviewMatches}. Clearing the order leaves the first source as it is.
 - A choice survives scans, updates, and deleting a connection. Only purging the title removes it.

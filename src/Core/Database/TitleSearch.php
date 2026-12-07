@@ -103,7 +103,7 @@ final readonly class TitleSearch
                     . " OR CAST({$alias}.release_year AS TEXT) LIKE {$name} ESCAPE '\\'"
                     . " OR ({$alias}.title_path LIKE {$name} ESCAPE '\\' AND {$folder} LIKE {$name} ESCAPE '\\')"
                     . ($ids === null ? '' : ' OR ' . $ids->sql) . ')',
-                    [$name => [self::pattern($word), SQLITE3_TEXT]] + ($ids?->bindings ?? []),
+                    [$name => [self::pattern($word), SQLITE3_TEXT]] + ($ids === null ? [] : $ids->bindings),
                 ),
                 'placeholder' => $name,
             ];
@@ -125,7 +125,7 @@ final readonly class TitleSearch
             return ['tmdb' => (int) $match[1], 'tvdb' => (int) $match[1]];
         }
         if (preg_match('/^(tmdb|tvdb)(?:id)?(?:-|:|=|:\/\/)?' . $digits . '$/i', $bare, $match) === 1) {
-            return [strtolower($match[1]) => (int) $match[2]];
+            return strtolower($match[1]) === 'tmdb' ? ['tmdb' => (int) $match[2]] : ['tvdb' => (int) $match[2]];
         }
         if (preg_match('/^(?:imdb(?:id)?(?:-|:|=|:\/\/)?)?(tt\d{1,' . self::MAX_ID_DIGITS . '})$/i', $bare, $match) === 1) {
             return ['imdb' => strtolower($match[1])];
