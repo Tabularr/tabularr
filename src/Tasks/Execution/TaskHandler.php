@@ -1159,6 +1159,24 @@ class TaskHandler
     }
 
     /**
+     * Starts a worker for each queued job that can run now, without the sweep of orphaned runs
+     * {@see resumePendingJobs()} runs first.
+     *
+     * A stop that ends a run's worker calls it, because a worker that is killed never chains
+     * into the next run as a finishing worker does, so a run queued behind the stopped one, such
+     * as the real run Run for Real launches, would otherwise wait for the background runner's
+     * next sweep. A server that runs no jobs starts nothing.
+     */
+    public function startWaitingRuns(): void
+    {
+        if (ProcessSwitch::Jobs->isOff()) {
+            return;
+        }
+
+        $this->drainQueuedJobs();
+    }
+
+    /**
      * Claim and spawn a worker subprocess for each queued job eligible to run right now,
      * bounded by the global worker cap. Every eligibility rule, the parallel limit, the cap
      * and per-path exclusivity, lives in {@see QueuedJobGate}, shared with the in-process

@@ -122,6 +122,23 @@ final class TaskHandlerResumeTest extends TestCase
     }
 
     /**
+     * A stop that ended a run's worker starts the runs that wait without the sweep of orphaned
+     * runs, which spawns a probe for every run that holds a worker.
+     */
+    public function testStartingTheWaitingRunsDrainsTheQueueWithoutTheSweep(): void
+    {
+        $this->lifecycleRepo->expects($this->never())->method('reconcileOrphanedActiveJobs');
+        $this->gate->method('claimNextEligible')->willReturnOnConsecutiveCalls(
+            self::assertSucceeded(TaskJob::fromRow(['id' => 913, 'task_key' => 'test-task', 'status' => 'starting'])),
+            null,
+        );
+        $this->launcher->expects(self::once())->method('launch')->with(913)->willReturn(Result::successWithInt(4321));
+        $this->lifecycleRepo->method('recordStartedWorker')->willReturn(Result::successWithInt(1));
+
+        $this->handler()->startWaitingRuns();
+    }
+
+    /**
      * A preview shares its data root with other servers, so it neither queues a job nor runs
      * one that another server queued.
      */
@@ -141,6 +158,7 @@ final class TaskHandlerResumeTest extends TestCase
         try {
             $handler = $this->handler();
             $handler->resumePendingJobs();
+            $handler->startWaitingRuns();
             $refused = $handler->launch(['task_key' => 'test-task']);
             $deferred = $handler->launchDeferred(['task_key' => 'test-task']);
         } finally {

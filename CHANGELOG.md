@@ -1528,6 +1528,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A run that waited behind a stopped run starts as soon as the stop ends it.** When Stop
+  or Run for Real had to force a run's worker to end, the run that waited behind it, such as the
+  real run that Run for Real starts, said "Waiting for an available worker" for up to half a
+  minute, until Tabularr next looked at the queue. It now starts at once.
 - **UI — The labels on the Run Task tiles explain themselves in Tabularr's own tooltip.** Pointing
   at a label such as Adds files or Lossy showed the browser's plain tooltip, which in development
   mode also logged an error to the browser console for every label, and now shows the tooltip
