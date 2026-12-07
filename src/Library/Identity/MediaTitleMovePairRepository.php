@@ -201,7 +201,7 @@ class MediaTitleMovePairRepository
             return Result::successWithArray([]);
         }
         $read = $this->runner->fetchAll(
-            self::SHARING_AN_ID_SQL,
+            '/* bulk-read-allow: the titles that share an id with the titles of :ids, which the caller bounds */ ' . self::SHARING_AN_ID_SQL,
             [':ids' => [$ids, SQLITE3_TEXT]],
             'findTitlesSharingAnId',
             LogCategory::forClass(self::class),
@@ -372,7 +372,7 @@ class MediaTitleMovePairRepository
     public function openPairIds(): Result
     {
         $read = $this->runner->fetchColumnList(
-            'SELECT p.id ' . self::PAIRS_SQL . ' WHERE ' . self::OPEN_CONDITION . ' ORDER BY p.id',
+            'SELECT /* bulk-read-allow: one int per open pair of moved titles, a few hundred at most */ p.id ' . self::PAIRS_SQL . ' WHERE ' . self::OPEN_CONDITION . ' ORDER BY p.id',
             self::goneBindings(),
             'openTitleMovePairIds',
             LogCategory::forClass(self::class),

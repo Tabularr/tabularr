@@ -998,7 +998,7 @@ class SubtitleCheckRepository
             return Result::invalidJsonFailure('Could not encode the video extensions.');
         }
         $rows = $this->runner->fetchAll(
-            'SELECT COALESCE(SUM(language IS NOT NULL), 0) AS in_language, COALESCE(SUM(language IS NULL), 0) AS no_language
+            'SELECT /* bulk-read-allow: one row of two sums */ COALESCE(SUM(language IS NOT NULL), 0) AS in_language, COALESCE(SUM(language IS NULL), 0) AS no_language
                FROM (' . self::LIBRARY_TRACKS . ') tracks
               WHERE NOT EXISTS (SELECT 1 FROM media_new_subtitles n WHERE n.media_file_id = tracks.id AND n.track_number = tracks.stream_order)',
             [

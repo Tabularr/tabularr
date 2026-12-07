@@ -585,7 +585,7 @@ class TaskRunHistory implements DatabaseInterface, TaskFileHistoryPurge
     public function fetchProcessedFilePathMap(string $taskKey): Result
     {
         $fetchResult = $this->sqliteStatementRunner->fetchAll(
-            "SELECT mf.file_path AS file_path, tfp.media_file_id AS media_file_id
+            "SELECT /* bulk-read-allow: one row per file the task processed, read once by its task worker, whose memory limit is sized for a whole library */ mf.file_path AS file_path, tfp.media_file_id AS media_file_id
              FROM task_processed_files tfp
              INNER JOIN media_files mf ON mf.id = tfp.media_file_id AND mf.deleted_at IS NULL
              WHERE tfp.task_key = :task_key

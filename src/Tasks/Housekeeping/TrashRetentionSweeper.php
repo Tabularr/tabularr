@@ -198,7 +198,7 @@ class TrashRetentionSweeper
             // `mft.deleted_at IS NULL` is required because the ledger keeps rows whose copy
             // is already gone. Without it the sweep would re-stat and re-report every file
             // it has ever expired, on every pass.
-            'SELECT mft.media_file_id AS media_file_id, mft.trashed_path AS trashed_path, mft.trash_volume AS trash_volume
+            'SELECT /* bulk-read-allow: one row per trashed file past its retention, read by a housekeeping task */ mft.media_file_id AS media_file_id, mft.trashed_path AS trashed_path, mft.trash_volume AS trash_volume
                FROM media_file_trash_entries mft
                LEFT JOIN media_files mf ON mf.id = mft.media_file_id
               WHERE mft.deleted_at IS NULL
