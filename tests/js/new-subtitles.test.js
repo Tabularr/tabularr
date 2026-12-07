@@ -997,6 +997,51 @@ describe("new-subtitles", () => {
         });
     });
 
+    describe("a movie's video named by its file name", () => {
+        const url = "/.well-known/mercure?topic=%2Fmediainfo%2Fread";
+
+        beforeEach(() => resetFactsForTests());
+
+        afterEach(() => {
+            delete (/** @type {any} */ (window)).htmx;
+            resetFactsForTests();
+        });
+
+        it("draws the row again when its video's MediaInfo is stored, and stops listening once no row waits", async () => {
+            document.body.innerHTML = `<div id="new-subtitles"><div class="ns-row" data-new-subtitle-row data-id="7"
+                data-label-video="12" data-label-wait="${url}"></div><div id="new-subtitles-sink"></div></div>`;
+            const ajax = vi.fn();
+            /** @type {any} */ (window).htmx = {ajax};
+            /** @type {Array<(frame: {data: unknown}) => void>} */
+            const handlers = [];
+            const off = vi.fn();
+            vi.mocked(onMercureEvent).mockImplementation((_name, handler) => {
+                handlers.push(handler);
+                return off;
+            });
+
+            document.dispatchEvent(new Event("htmx:afterSettle"));
+            document.dispatchEvent(new Event("htmx:afterSettle"));
+            expect(addMercureTopicsFromUrl).toHaveBeenCalledWith("new-subtitles-video-labels", url);
+            expect(handlers).toHaveLength(1);
+            expect(ajax).not.toHaveBeenCalled();
+
+            handlers[0]({data: JSON.stringify({media_file_ids: [13, 14]})});
+            expect(ajax).not.toHaveBeenCalled();
+
+            handlers[0]({data: JSON.stringify({media_file_ids: [11, 12]})});
+            expect(ajax).toHaveBeenCalledOnce();
+            expect(ajax.mock.calls[0][2].values).toEqual({"ids[]": ["7"]});
+
+            await Promise.resolve();
+            await Promise.resolve();
+            document.querySelector("[data-new-subtitle-row]")?.removeAttribute("data-label-wait");
+            document.dispatchEvent(new Event("htmx:afterSettle"));
+            expect(off).toHaveBeenCalledOnce();
+            expect(removeMercureTopics).toHaveBeenCalledWith("new-subtitles-video-labels");
+        });
+    });
+
     describe("openReviewOnArrival", () => {
         it("opens Edit Subtitles on the row a toast's Review named, once, and drops review from the address", () => {
             window.history.replaceState(null, "", "/new-subtitles?review=7");

@@ -66,11 +66,13 @@ final readonly class NewSubtitlePageRow
         public string $videoFileName = '',
         public string $videoEdition = '',
         public string $videoRelease = '',
+        public bool $videoNamedByFile = false,
+        public string $labelWaitUrl = '',
     ) {}
 
     public function withJustMarked(): self
     {
-        return new self($this->listing, $this->status, $this->episodeTitle, $this->languageCode, $this->languageName, $this->forced, $this->default, $this->hearingImpaired, $this->trackTitle, $this->trackKey, $this->alerts, $this->ignoredAt, true, $this->videoId, $this->commentary, $this->factsWaitUrl, $this->factsWaitVideo, $this->download, $this->downloadOwed, $this->request, $this->asksManager, $this->refusal, $this->downloadAgainAt, $this->videoFileName, $this->videoEdition, $this->videoRelease);
+        return new self($this->listing, $this->status, $this->episodeTitle, $this->languageCode, $this->languageName, $this->forced, $this->default, $this->hearingImpaired, $this->trackTitle, $this->trackKey, $this->alerts, $this->ignoredAt, true, $this->videoId, $this->commentary, $this->factsWaitUrl, $this->factsWaitVideo, $this->download, $this->downloadOwed, $this->request, $this->asksManager, $this->refusal, $this->downloadAgainAt, $this->videoFileName, $this->videoEdition, $this->videoRelease, $this->videoNamedByFile, $this->labelWaitUrl);
     }
 
     /**

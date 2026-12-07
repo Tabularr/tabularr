@@ -59,6 +59,7 @@ final class MediaInfoServiceTest extends TestCase
                 self::createStub(ScanExclusionPolicyFactory::class),
                 new \App\Core\Files\PathAnswerWait(new \App\Core\Files\InProcessPathAnswerProbe(), self::createStub(LoggerInterface::class)),
                 new \Tests\Support\Files\FixedHeldFileProbe(),
+                new \Tests\Support\Realtime\RecordingMercurePublisher(),
             ])
             ->onlyMethods(['getMediaInfo', 'getMediaInfoForPathInMemory'])
             ->getMock();
@@ -106,6 +107,7 @@ final class MediaInfoServiceTest extends TestCase
                 self::createStub(ScanExclusionPolicyFactory::class),
                 new \App\Core\Files\PathAnswerWait(new \App\Core\Files\InProcessPathAnswerProbe(), self::createStub(LoggerInterface::class)),
                 new \Tests\Support\Files\FixedHeldFileProbe(),
+                new \Tests\Support\Realtime\RecordingMercurePublisher(),
             ])
             ->onlyMethods(['getMediaInfo', 'getMediaInfoForPathInMemory'])
             ->getMock();
@@ -416,6 +418,7 @@ final class MediaInfoServiceTest extends TestCase
             self::createStub(ScanExclusionPolicyFactory::class),
             new \App\Core\Files\PathAnswerWait(new \App\Core\Files\InProcessPathAnswerProbe(), self::createStub(\App\Core\Logging\LoggerInterface::class)),
             new \Tests\Support\Files\FixedHeldFileProbe(),
+            new \Tests\Support\Realtime\RecordingMercurePublisher(),
         );
     }
 

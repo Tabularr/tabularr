@@ -183,7 +183,7 @@ class NewSubtitleDetailsRepository
                 'group' => null,
                 'codec' => null,
             ];
-            $label = trim((string) $video['edition']) . "\n" . NewSubtitleRowText::release($video['quality'], $video['resolution']);
+            $label = trim((string) $video['edition']) . "\n" . NewSubtitleRowText::release($video['quality'], $video['resolution'], fileName: $video['fileName']);
             if (RowCast::string($row['item_kind'] ?? null) !== 'entry' && $label !== "\n") {
                 $key = RowCast::int($row['media_title_id'] ?? null) . "\n" . RowCast::string($row['item_kind'] ?? null) . "\n" . $label;
                 $labels[$key][] = $id;

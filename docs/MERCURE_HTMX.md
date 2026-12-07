@@ -89,6 +89,7 @@ so the app can ask the hub whether anyone is listening before it publishes.
 | `/setup/webhooks` | `MercureTopics::setupWebhooks()` | Setup's Automation step and the Status page, which redraw each app's webhook result when its job ends |
 | `/media/title-tags` | `MercureTopics::titleTags()` | The Media Table, for title tags |
 | `/subtitles/embedded/{mediaFileId}` | `MercureTopics::embeddedText($id)` | The subtitle editor, waiting on one video |
+| `/mediainfo/read` | `MercureTopics::mediaInfoRead()` | New Subtitles, while a row names its video by the file's name |
 | `/notifications` | `MercureTopics::notifications()` | The Notifications settings page |
 
 Every subscription names an exact topic. The Mercure 1 hub drops an update for a subscriber
@@ -148,6 +149,7 @@ Every event carries `version` and `timestamp`, except `mem.summary`, which carri
 | `topbar.pages.changed` | `/tasks` | Nothing, because each page fetches its top bar again | `TopbarPagesNotifier`, from the save of a feature's switch or a wrong episode guard switch on a Settings page or on Setup's Features step. mercure.js raises `topbar-pages-changed`, which the bar's alerts and Metadata Matches' view switch follow, and the save's own answer names that event in `HX-Trigger`, so the tab that saved follows without the hub |
 | `provider.matches.changed` | `/tasks` | `title_ids`, the titles the decision took off the view they were on, and `redraw`, true when a run of Set Episode Order in Plex names the series it set, which may still belong to their view, and nothing else, because each page fetches the counts it shows again | `ProviderMatchesNotifier`, from each decision on Metadata Matches, in the Metadata Matches dialog, or on the Order tab, and from the save of a required provider, and `SetEpisodeOrderSystemTask`, with `redraw`, after a run that set an order, so a view that shows one of its series is drawn again in place. mercure.js raises `provider-matches-changed` with the titles in its `detail`, which the top bar's alerts, the overview's cards, and the Matches list and view counts of Metadata Matches follow, and a view of Metadata Matches takes away the card of each title named, except the card whose own decision still waits for its answer. The decision's own answer names that event in `HX-Trigger`, so the tab that decided follows without the hub |
 | `embedded.text.extracted` | `/subtitles/embedded/{mediaFileId}` | `media_file_id`, `cache_key`, `state` of `ready` or `failed`, `reason` | `EmbeddedTextExtractionRunner` |
+| `mediainfo.read` | `/mediainfo/read` | `media_file_ids`, the files whose MediaInfo one write stored | `MediaInfoService`, after each write of a scan's or a task's reads and after a detailed read, through `MercurePublisher::publishMediaInfoRead()`, which fails closed, so nothing is sent while no page listens |
 | `notification.delivered` | `/notifications` | `target_id`, `delivery_id`, `event_id`, `event_kind`, `state` of `delivered`, `failed`, or `pending`, `status`, `error`, `duration_ms` | `NotificationSender` through `MercurePublisher::publishNotificationDelivered()` |
 
 ### `task.progress`
@@ -213,6 +215,14 @@ A page that got `state: pending` from `GET /ui/subtitles/cues` or
 `app/subtitle-preview` subscribes while a pending column is on screen.
 `app/track-editor-issues` refreshes its diagnosis only when the file ID and the current
 `cache_key` both match, and unsubscribes when its modal closes.
+
+### `mediainfo.read`
+
+A New Subtitles row whose Video cell names a movie's video by its file name, because nothing gave the
+video a quality or a resolution yet, carries `data-label-video` and `data-label-wait`.
+`app/new-subtitles` subscribes while such a row is on the page, asks for the row again when the event
+names its video, so the cell shows the resolution MediaInfo measured, and unsubscribes once no row
+waits.
 
 ### `notification.delivered`
 

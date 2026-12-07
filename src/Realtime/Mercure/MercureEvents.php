@@ -88,4 +88,7 @@ final class MercureEvents
 
     /** A video's embedded text extraction finished or failed, emitted on /subtitles/embedded/{id}. */
     public const string EMBEDDED_TEXT_EXTRACTED = 'embedded.text.extracted';
+
+    /** The MediaInfo of some files was stored, emitted on /mediainfo/read with their IDs. */
+    public const string MEDIAINFO_READ = 'mediainfo.read';
 }
