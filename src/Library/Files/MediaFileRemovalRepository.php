@@ -570,6 +570,11 @@ class MediaFileRemovalRepository
      * soft-deleted rows alike, resolved by path affinity as {@see collectFileIdsForLibrary()}
      * resolves them, without a row reaching PHP.
      *
+     * It reads only the rows under the paths the library's paths lie in and between the active
+     * paths, through {@see LibraryPathAffinitySql::libraryRowIdsSql()}, rather than resolving
+     * every file of the database, which took 23 s of the purge of a library of 317,117 files on a
+     * database of a million.
+     *
      * @return Result<int> the files added
      */
     public function stageFilesForLibrary(int $libraryId): Result
@@ -578,10 +583,10 @@ class MediaFileRemovalRepository
             return $this->noLibrary('stageFilesForLibrary');
         }
 
-        $resolvedLibraryId = LibraryPathAffinitySql::resolvedLibraryIdSubquery('mf.file_path');
-        /* sql-identifier: the TEMP table is a class constant and the subquery is built by LibraryPathAffinitySql from the literal column */
+        $libraryFiles = LibraryPathAffinitySql::libraryRowIdsSql('media_files', 'file_path', 'idx_media_files_path_range');
+        /* sql-identifier: the TEMP table is a class constant and the read is built by LibraryPathAffinitySql from literal names */
         return $this->sqliteStatementRunner->execute(
-            'INSERT OR IGNORE INTO temp.' . PurgeWorkTables::FILES . " (id) SELECT id FROM media_files mf WHERE {$resolvedLibraryId} = :library_id",
+            'INSERT OR IGNORE INTO temp.' . PurgeWorkTables::FILES . ' (id) ' . $libraryFiles,
             [':library_id' => [$libraryId, SQLITE3_INTEGER]],
             'stageFilesForLibrary',
             LogCategory::forClass(self::class),
