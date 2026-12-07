@@ -231,6 +231,46 @@ shot("subtitles", {viewport: {width: 1600, height: 1000}}, async (page) => {
     return modal;
 });
 
+/** The labels a New Subtitles row shows while Tabularr still reads it, which a shot waits out. */
+const NEW_SUBTITLE_PENDING = ["Not read yet", "Timing check waiting", "Timing check running"];
+
+// New Subtitles with the nine English subtitles that guest_files.sh in the private showcase folder writes beside
+// Arcane's first season, each found by a scan. Its own checks raise Ads found on episode 2, Text errors on
+// episode 4, Reads as French on episode 5, Ends 44 s late on episode 7, and both Ads found and Text errors on
+// episode 9, among the green checks of the rest. The shot waits until every row is read and compared.
+shot("new-subtitles", {viewport: {width: 1280, height: 1000}}, async (page) => {
+    await open(page, "/new-subtitles");
+    const list = page.locator(".ns-list");
+    if (await list.locator(".ns-row").filter({hasText: "S01E09"}).count() === 0) {
+        throw new Error("New Subtitles lists no subtitle of Arcane. Run guest_files.sh on the guest.");
+    }
+    await until(page, (pending) => ![...document.querySelectorAll(".ns-row")].some((row) => pending.some((label) => row.textContent.includes(label))),
+        NEW_SUBTITLE_PENDING, "every subtitle to be read and compared", 120_000);
+    await page.mouse.move(0, 0);
+    await settle(page);
+
+    return list;
+});
+
+// Fix in Edit Subtitles on Arcane's episode 9, opened by its Text errors alert on New Subtitles, with the video
+// hidden: the music notes that a wrong encoding broke are repaired, and the three advertisements are removed,
+// each cue beside its fixed text. The subtitle is never written.
+shot("subtitle-fix", {viewport: {width: 1600, height: 1000}}, async (page) => {
+    await open(page, "/new-subtitles");
+    const row = page.locator(".ns-row").filter({hasText: "S01E09"}).first();
+    if (await row.count() === 0) {
+        throw new Error("New Subtitles lists no subtitle of Arcane's episode 9. Run guest_files.sh on the guest.");
+    }
+    await row.locator(".ns-alert", {hasText: "Text errors"}).click();
+    const modal = dialog(page);
+    await modal.locator('[data-action="subtitles.video-size"][data-size="hidden"]').click();
+    await modal.getByText("Rewritten").first().waitFor();
+    await page.mouse.move(0, 0);
+    await settle(page);
+
+    return modal;
+});
+
 // Settings, Task Presets, from the first presets down to Edit Tracks' last one.
 shot("task-presets", {viewport: {width: 1220, height: 1600}}, async (page) => {
     await open(page, "/settings/task-presets");
