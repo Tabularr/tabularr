@@ -245,7 +245,7 @@ shot("new-subtitles", {viewport: {width: 1280, height: 1000}}, async (page) => {
         throw new Error("New Subtitles lists no subtitle of Arcane. Run guest_files.sh on the guest.");
     }
     await until(page, (pending) => ![...document.querySelectorAll(".ns-row")].some((row) => pending.some((label) => row.textContent.includes(label))),
-        NEW_SUBTITLE_PENDING, "every subtitle to be read and compared", 120_000);
+        NEW_SUBTITLE_PENDING, "every subtitle to be read and compared", 50_000);
     await page.mouse.move(0, 0);
     await settle(page);
 
