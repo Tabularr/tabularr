@@ -233,6 +233,32 @@ describe('global hx-confirm interceptor', () => {
         region.remove();
     });
 
+    it('cancels an out-of-band swap that would delete the element while it holds the shield', async () => {
+        // The task monitor's file list re-sends the footer out of band with every pull, and
+        // htmx announces such a swap as htmx:oobBeforeSwap rather than htmx:beforeSwap.
+        const region = document.createElement('div');
+        const btn = document.createElement('button');
+        btn.setAttribute('data-confirm-hold', '');
+        region.appendChild(btn);
+        document.body.appendChild(region);
+
+        document.body.dispatchEvent(makeConfirmEvent({ question: 'Run for real?', elt: btn, issueRequest: vi.fn() }));
+        await Promise.resolve();
+        await Promise.resolve();
+
+        const oob = new Event('htmx:oobBeforeSwap', { bubbles: true });
+        /** @type {any} */ (oob).detail = { target: region, shouldSwap: true };
+        region.dispatchEvent(oob);
+        expect(/** @type {any} */ (oob).detail.shouldSwap).toBe(false);
+
+        btn.dispatchEvent(new Event('htmx:afterRequest', { bubbles: true }));
+        const later = new Event('htmx:oobBeforeSwap', { bubbles: true });
+        /** @type {any} */ (later).detail = { target: region, shouldSwap: true };
+        region.dispatchEvent(later);
+        expect(/** @type {any} */ (later).detail.shouldSwap).toBe(true);
+        region.remove();
+    });
+
     it('lifts the shield once a dismissed question of an element that holds it closes', async () => {
         const region = document.createElement('div');
         const btn = document.createElement('button');
