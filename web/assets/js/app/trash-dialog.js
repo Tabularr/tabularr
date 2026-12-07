@@ -68,8 +68,6 @@ function syncTitlesSubmit(form) {
     const removing = removal instanceof HTMLInputElement && !removal.disabled && removal.checked;
     const confirmed = removing && confirm instanceof HTMLInputElement && confirm.checked;
     submit.textContent = String(removing ? submit.dataset.labelRemoval : submit.dataset.labelPlain);
-    submit.classList.toggle("btn--danger", removing);
-    submit.classList.toggle("btn--primary-warning", !removing);
     submit.disabled = removing && !confirmed;
 }
 

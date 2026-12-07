@@ -64,6 +64,7 @@ const band = Object.fromEntries(Object.entries(declared("app/media-detail-panel.
 /** The line's text, and each tone's text and icon, as inline-status.css colors them. */
 const parts = [
     ["the text and the spinner of a plain or busy line", ".inline-status", MINIMUM],
+    ["the advice after a toned line's first sentence", ".inline-status__advice", MINIMUM],
     ...["error", "success", "warning"].flatMap((tone) => [
         [`the text of the ${tone} tone`, `.inline-status--${tone}`, MINIMUM],
         [`the icon of the ${tone} tone`, `.inline-status--${tone} > .inline-status__icon`, ICON_MINIMUM],

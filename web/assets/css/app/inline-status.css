@@ -47,7 +47,7 @@
    tone's color marks only what happened. It runs on inline, so it wraps under the message's text
    rather than under the icon. */
 .inline-status__advice {
-    color: var(--text);
+    color: var(--inline-status-text, var(--text));
 }
 
 /* The caption size, for a dense footer, the memory panel and a field's error. */

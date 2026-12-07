@@ -4,8 +4,8 @@ import postcss from "postcss";
 import {describe, expect, it} from "vitest";
 
 /**
- * The bulk bar's toned buttons, Reject and Delete in red and Reject to the trash in orange,
- * draw their tone over the bar's outline rule, which sets every other button's ink.
+ * The bulk bar's toned buttons, Reject and Delete in red, draw their tone over the bar's outline
+ * rule, which sets every other button's ink.
  */
 const sheet = postcss.parse(readFileSync(path.resolve("web/assets/css/app/bulk-bar.css"), "utf8"));
 
@@ -26,7 +26,7 @@ sheet.walkRules((rule) => {
 describe("the bulk bar's toned buttons", () => {
     const outline = ".bulk-bar .btn:not(.btn--primary)";
 
-    it.each(["bulk-bar-danger", "bulk-bar-warning"])("draw .%s over the outline rule", (tone) => {
+    it.each(["bulk-bar-danger"])("draw .%s over the outline rule", (tone) => {
         const toned = colorRules.find((selector) => selector.includes("." + tone));
         expect(toned).toBeDefined();
         const outranks = specificity(toned) > specificity(outline)

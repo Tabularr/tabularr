@@ -252,7 +252,6 @@
     --info-icon: var(--info);
     --warning-hover: oklch(from var(--warning) calc(l + var(--emphasis-l-sign) * 0.05) calc(c * 1.05) h);
     --warning-bg: color-mix(in oklab, var(--warning) 10%, transparent);
-    --warning-bg-hover: color-mix(in oklab, var(--warning) 15%, transparent);
     --warning-border-muted: color-mix(in oklab, var(--warning) 25%, transparent);
     --warning-border: color-mix(in oklab, var(--warning) 40%, transparent);
     --warning-icon: var(--warning);
@@ -453,10 +452,6 @@
        wheel. */
     --bulk-bar-danger-text: color-mix(in oklab, var(--danger) 45%, var(--elevated-bg-mix));
     --bulk-bar-danger-border: color-mix(in oklab, var(--danger) 60%, var(--elevated-bg-mix));
-    /* Its warning button, for a decision that can be taken back, mixes in more of the warning
-       tone, which the dark ink otherwise turns brown. */
-    --bulk-bar-warning-text: color-mix(in oklab, var(--warning) 60%, var(--elevated-bg-mix));
-    --bulk-bar-warning-border: color-mix(in oklab, var(--warning) 75%, var(--elevated-bg-mix));
     /* The bar's supporting figure and the edge of its outline buttons fade its ink toward the
        fill. */
     --bulk-bar-text-muted: color-mix(in oklab, var(--bg-elevated) 75%, transparent);
@@ -720,15 +715,6 @@
     --ctl-danger-bg-hover: transparent;
     --ctl-danger-text-hover: var(--danger);
     --ctl-danger-border-hover: var(--danger);
-
-    /* Warning: the danger outline in the warning tone, for an action that can be taken back.
-       It rests on the theme's danger edge, so both outlines sit alike in a row. */
-    --ctl-warning-bg: transparent;
-    --ctl-warning-text: var(--warning-text);
-    --ctl-warning-border: var(--ctl-danger-border);
-    --ctl-warning-bg-hover: transparent;
-    --ctl-warning-text-hover: var(--warning-text);
-    --ctl-warning-border-hover: var(--warning);
 
     /* extra */
     --ctl-placeholder: var(--text-muted);

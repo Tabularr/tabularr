@@ -193,21 +193,9 @@
     --ctl-focus-border: var(--ctl-focus-border-danger);
 }
 
-/* An action that can be taken back, such as moving a file to the trash: the danger outline's
-   shape in the warning tone. */
-.btn--warning {
-    --ctl-bg: var(--ctl-warning-bg);
-    --ctl-text: var(--ctl-warning-text);
-    --ctl-border: var(--ctl-warning-border);
-    --ctl-bg-hover: var(--ctl-warning-bg-hover);
-    --ctl-text-hover: var(--ctl-warning-text-hover);
-    --ctl-border-hover: var(--ctl-warning-border-hover);
-    --ctl-focus-border: var(--ctl-focus-border-warning);
-}
-
 /* A toned button's focus stands clear of it, because a border in the tone is lost on a fill of
    that tone and is the hover of the toned outlines. */
-.btn:is(.btn--primary-warning, .btn--primary-danger, .btn--danger, .btn--warning):focus-visible {
+.btn:is(.btn--primary-warning, .btn--primary-danger, .btn--danger):focus-visible {
     border-color: var(--ctl-border-hover);
     box-shadow: none;
     outline: 2px solid var(--ctl-focus-border);

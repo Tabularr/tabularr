@@ -247,6 +247,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Move to Trash, Delete Title, and Shut Down are red again.** Every menu row and button that
+  removes something is red, whether or not what it removes comes back: *Move to Trash* in the Media
+  table's menus, the subtitle manager, and the Delete dialog, *Trash All*, *Delete Title…*, *Shut
+  Down* and its question, *Empty Trash* and *Forget Files* on the Trash settings page, and *Reject*
+  on the Staged Files page. Orange stays for an action that removes nothing but has a cost to weigh,
+  such as a dry run or a restart.
 - **UI — Look for New Orders runs as a task, and the dialog shows each series it is at.** *Look for
   New Orders* in *Set Episode Order in Plex* starts the task of that name, which fetches each
   series' orders from TMDB again and asks Plex to refresh it, and the line under the list says

@@ -38,11 +38,11 @@ function warningParts() {
 
 describe("A warning line with advice", () => {
     it("keeps the warning's color for its first sentence", () => {
-        expect(warningParts().textColor).toBe("var(--warning-text)");
+        expect(warningParts().textColor).toBe("var(--inline-status-warning-text, var(--warning-text))");
     });
 
     it("draws the advice in the text color", () => {
-        expect(warningParts().adviceColor).toBe("var(--text)");
+        expect(warningParts().adviceColor).toBe("var(--inline-status-text, var(--text))");
     });
 
     it("runs the advice on in the same paragraph rather than on a line of its own", () => {

@@ -263,7 +263,7 @@ function titleCommandsHtml(button, subject) {
         );
     }
     html += '<div class="menu-sep"></div>';
-    html += ctxItem("delete-title", `${iconHtml("delete-item")} Delete Title\u2026`, ` menu-item--warning${off}`, why);
+    html += ctxItem("delete-title", `${iconHtml("delete-item")} Delete Title\u2026`, ` menu-item--danger${off}`, why);
     html += libraryAccessMenuRowHtml();
     return html;
 }

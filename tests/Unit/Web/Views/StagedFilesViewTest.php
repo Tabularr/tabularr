@@ -256,7 +256,11 @@ final class StagedFilesViewTest extends TestCase
         self::assertSame(0, preg_match_all('~data-action="staged\.toggle-panel"[^>]*\sdisabled[\s>]~', $html));
     }
 
-    public function testRejectWarnsWhereTheOutputGoesToTheTrashAndIsRedWhereItIsDeleted(): void
+    /**
+     * Every Reject is red, whether its output goes to the trash or is deleted, so the page's lead
+     * tells the two apart by the question Reject asks, not by a color.
+     */
+    public function testRejectIsRedWhetherTheOutputGoesToTheTrashOrIsDeleted(): void
     {
         $row = static fn(int $id, string $folder): StagedOutput => new StagedOutput(
             id: $id,
@@ -275,8 +279,10 @@ final class StagedFilesViewTest extends TestCase
 
         self::assertMatchesRegularExpression('~<div class="sf-item" data-staged-row data-id="1"[^>]* data-trashed[\s>]~', $html);
         self::assertDoesNotMatchRegularExpression('~data-id="2"[^>]* data-trashed[\s>]~', $html);
-        self::assertMatchesRegularExpression('~class="btn btn--sm btn--icon btn--warning sf-reject"[^>]*aria-label="Reject Show S01E01\.mp4"~', $html);
+        self::assertMatchesRegularExpression('~class="btn btn--sm btn--icon btn--danger sf-reject"[^>]*aria-label="Reject Show S01E01\.mp4"~', $html);
         self::assertMatchesRegularExpression('~class="btn btn--sm btn--icon btn--danger sf-reject"[^>]*aria-label="Reject Show S01E02\.mp4"~', $html);
+        self::assertStringNotContainsString('a red', $html);
+        self::assertStringContainsString('or deletes the output when no trash folder is set or the trash folder cannot be used, and its question says which before anything happens.', $html);
     }
 
     /**

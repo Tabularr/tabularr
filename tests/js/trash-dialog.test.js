@@ -32,7 +32,7 @@ const FIXTURE = `
     </fieldset>
     <button type="submit" name="scope" value="all" data-trash-mode-for="files">Move to Trash</button>
     <button type="submit" name="scope" value="all" data-trash-mode-for="folders" hidden disabled>Move to Trash</button>
-    <button type="submit" name="scope" value="all" class="btn btn--primary-warning" data-trash-mode-for="titles"
+    <button type="submit" name="scope" value="all" class="btn btn--danger" data-trash-mode-for="titles"
             data-trash-titles-submit data-label-plain="Delete Title" data-label-removal="Delete and Remove from Sonarr"
             disabled hidden>Delete Title</button>
 </form>`;
@@ -126,7 +126,7 @@ describe('Delete dialog', () => {
         expect(box('[data-trash-confirm]').checked).toBe(false);
         expect(titlesSubmit().disabled).toBe(false);
         expect(titlesSubmit().textContent).toBe('Delete Title');
-        expect(titlesSubmit().classList.contains('btn--primary-warning')).toBe(true);
+        expect([titlesSubmit().classList.contains('btn--danger'), titlesSubmit().classList.contains('btn--primary-warning')]).toEqual([true, false]);
 
         setBox('[data-trash-removal]', true);
 

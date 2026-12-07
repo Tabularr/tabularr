@@ -333,13 +333,13 @@ describe("media detail title tags", () => {
      * Delete Title moves the title's files to the trash, which gives them back, so the entry
      * warns in orange rather than red, and is fenced off from the rest.
      */
-    it("marks delete as a warning option behind a separator", () => {
+    it("marks delete as a danger option behind a separator", () => {
         document.body.innerHTML = titleButton();
 
         const del = openMenu().querySelector('[data-action="delete-title"]');
 
-        expect(del?.classList.contains("menu-item--warning")).toBe(true);
-        expect(del?.classList.contains("menu-item--danger")).toBe(false);
+        expect(del?.classList.contains("menu-item--danger")).toBe(true);
+        expect(del?.classList.contains("menu-item--warning")).toBe(false);
         expect(del?.previousElementSibling?.classList.contains("menu-sep")).toBe(true);
     });
 

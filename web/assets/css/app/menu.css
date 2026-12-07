@@ -152,19 +152,6 @@
     background: var(--danger-bg-hover);
 }
 
-/* A row whose action comes back, such as Move to Trash or Shut Down. Red stays for what does not. */
-.menu-item--warning {
-    color: var(--warning-text);
-}
-
-.menu-item--warning i {
-    color: var(--warning-icon);
-}
-
-.menu-item--warning:is(:hover, :focus-visible, .is-highlighted) {
-    background: var(--warning-bg-hover);
-}
-
 /* The leading glyph. A bare icon element in a row takes the same column, so a row written
    as `<i class="fa-…"></i> Label` lines up with one that names the part. */
 :where(.menu-item) > i,
