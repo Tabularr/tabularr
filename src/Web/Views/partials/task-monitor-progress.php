@@ -49,7 +49,9 @@ if ($job !== null && $job->cancelRequestedAt !== null && $status === 'running') 
 }
 $isActive = JobLifecycle::isUnfinishedStatus($status);
 
-// The tab counts keep the counters honest while the job's own columns lag a batch behind.
+// The tab counts keep the counters honest while the job's own columns lag a batch behind. A
+// deferred file is settled for this run, so it counts as done with the skipped files, as the job's
+// own skipped column counts it once the run finishes.
 $tabCount = static fn(TaskMonitorTab ...$tabs): int => array_sum(array_map(
     static fn(TaskMonitorTab $countTab): int => max(0, $tabCounts[$countTab->value] ?? 0),
     $tabs,
@@ -58,7 +60,7 @@ $tabCount = static fn(TaskMonitorTab ...$tabs): int => array_sum(array_map(
 $total = max($job !== null ? $job->resultTotal : 0, $tabCount(TaskMonitorTab::All));
 $evaluated = max($job !== null ? $job->resultEvaluated : 0, $tabCount(TaskMonitorTab::Changed, TaskMonitorTab::Unchanged, TaskMonitorTab::Staged));
 $failed = max($job !== null ? $job->resultFailed : 0, $tabCount(TaskMonitorTab::Failed));
-$skipped = max($job !== null ? $job->resultSkipped : 0, $tabCount(TaskMonitorTab::Skipped, TaskMonitorTab::Blocked));
+$skipped = max($job !== null ? $job->resultSkipped : 0, $tabCount(TaskMonitorTab::Skipped, TaskMonitorTab::Deferred, TaskMonitorTab::Blocked));
 $done = min($total, $evaluated + $failed + $skipped);
 $scopeFileCount = $job !== null ? $job->scopeFileCount : 0;
 if ($profile !== TaskResultProfile::System) {
