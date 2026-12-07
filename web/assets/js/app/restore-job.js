@@ -21,6 +21,9 @@ const FALLBACK_INTERVAL_MS = 5000;
 
 /** @type {Map<string, (end: JobEnd) => void>} */
 const followed = new Map();
+
+/** @type {Map<string, (message: string) => void>} the progress line of each followed job that asked for it */
+const progressOf = new Map();
 let fallbackTimer = 0;
 let listenersInstalled = false;
 
@@ -48,10 +51,17 @@ export function restoreJobId(event) {
  */
 function settle(jobId, status, message) {
     const done = followed.get(jobId);
-    if (done === undefined || !TERMINAL_STATUSES.has(status)) {
+    if (done === undefined) {
+        return;
+    }
+    if (!TERMINAL_STATUSES.has(status)) {
+        if (status === "running" && message !== "") {
+            progressOf.get(jobId)?.(message);
+        }
         return;
     }
     followed.delete(jobId);
+    progressOf.delete(jobId);
     if (followed.size === 0) {
         window.clearInterval(fallbackTimer);
         fallbackTimer = 0;
@@ -105,14 +115,19 @@ export function followRestoreJob(jobId, done) {
 }
 
 /**
- * Calls `done` once the job ends, with its terminal status and closing sentence.
+ * Calls `done` once the job ends, with its terminal status and closing sentence, and `progress`
+ * with each progress line the job reports while it runs.
  *
  * @param {string} jobId
  * @param {(end: JobEnd) => void} done
+ * @param {(message: string) => void} [progress]
  */
-export function followJob(jobId, done) {
+export function followJob(jobId, done, progress) {
     installListeners();
     followed.set(jobId, done);
+    if (progress) {
+        progressOf.set(jobId, progress);
+    }
     if (fallbackTimer === 0) {
         fallbackTimer = window.setInterval(() => {
             if (!isMercureLive()) {
@@ -127,6 +142,7 @@ export function followJob(jobId, done) {
 /** Forgets every followed job. The app does not call it. */
 export function resetRestoreJobsForTests() {
     followed.clear();
+    progressOf.clear();
     window.clearInterval(fallbackTimer);
     fallbackTimer = 0;
 }

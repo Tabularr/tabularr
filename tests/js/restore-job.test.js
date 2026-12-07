@@ -57,6 +57,23 @@ describe("restore-job", () => {
         expect(done).toHaveBeenCalledExactlyOnceWith({success: true, message: "File restored."});
     });
 
+    it("passes each progress line of a running job to the follower that asked for them, and none after it ends", async () => {
+        const done = vi.fn();
+        const progress = vi.fn();
+        followJob("7", done, progress);
+        await vi.runOnlyPendingTimersAsync();
+
+        taskEvent({task_job_id: 7, status: "running", message: "Looking for new orders of 1 of 2 series…"});
+        taskEvent({task_job_id: 8, status: "running", message: "Another job."});
+        taskEvent({task_job_id: 7, status: "running", message: ""});
+        expect(progress.mock.calls).toEqual([["Looking for new orders of 1 of 2 series…"]]);
+
+        taskEvent({task_job_id: 7, status: "completed", message: "Done."});
+        taskEvent({task_job_id: 7, status: "running", message: "Late."});
+        expect(progress).toHaveBeenCalledTimes(1);
+        expect(done).toHaveBeenCalledExactlyOnceWith({status: "completed", message: "Done."});
+    });
+
     it("reports a failed job with the reason its event carries", () => {
         const done = vi.fn();
         followRestoreJob("7", done);

@@ -108,6 +108,7 @@ final class TaskScheduleInventoryTest extends TestCase
         'Library Scan'                                 => Schedulable::Yes,
         'List Library File History'                    => Schedulable::Yes,
         'Lock Titles and Summaries in Plex'    => Schedulable::Yes,
+        'Look for New Orders'                          => Schedulable::NeedsItsDialog,
         'Mark New Subtitles as Checked'                => Schedulable::NeedsItsDialog,
         'Matcher Calibration'                          => Schedulable::OneOffAction,
         'Measure Folder Sizes'                         => Schedulable::Yes,

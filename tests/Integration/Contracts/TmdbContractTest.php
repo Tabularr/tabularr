@@ -96,7 +96,7 @@ final class TmdbContractTest extends TestCase
         $title = $this->title(MediaKind::Series, '1399');
 
         self::assertSame(
-            [['aired', 'Aired', ''], ['absolute', 'Absolute', ''], ['alternate', 'Aired Order', '5e9077d2e640d600151f32bd']],
+            [['aired', 'Aired', ''], ['absolute', 'Absolute from Aired', ''], ['alternate', 'Aired Order', '5e9077d2e640d600151f32bd']],
             array_map(static fn(MetadataProviderEpisodeOrder $order): array => [$order->order->value, $order->name, $order->id], $title->episodeOrders),
             'A type 1 group is a named alternate, because TMDB\'s own seasons are its aired order.',
         );

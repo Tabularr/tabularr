@@ -156,6 +156,23 @@ class EpisodeOrderRepository
     }
 
     /**
+     * One series' row as the episode order groups read it, with its TMDB provider id as
+     * `tmdb_provider_id`, or null for a title that is no series with files.
+     *
+     * @return Result<array<string, mixed>|null>
+     */
+    public function seriesRow(string $tmdb, string $tvdb, int $titleId): Result
+    {
+        /* sql-identifier: EpisodeOrderGrouping::sql() is literal SQL */
+        return $this->runner->fetchOne(
+            EpisodeOrderGrouping::sql(' AND mt.id = :title_id'),
+            EpisodeOrderGrouping::bindings($tmdb, $tvdb) + [':title_id' => [$titleId, SQLITE3_INTEGER]],
+            'episode order series row',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
      * Keeps what a provider answered for a series' orders, whose scores the caller reads again. An
      * order that answered replaces what is stored of it, one the provider no longer offers or holds
      * goes, and one that failed keeps what it has and waits, as an owed fetch does: for

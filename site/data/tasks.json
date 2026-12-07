@@ -14591,6 +14591,64 @@
                 }
             ]
         },
+        "bc2eaf70": {
+            "label": "Look for New Orders",
+            "description": "The orders of series are fetched from TMDB again, and Plex is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Plex dialog starts this task and reads the series again when it ends.",
+            "notice": "",
+            "category": "system",
+            "labels": [],
+            "scope": "system",
+            "class_file": "src/Tasks/System/LookForNewOrdersSystemTask.php",
+            "launch": {
+                "picker": false,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": false,
+                "mutates_files": false,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": false,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "system"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [],
+                "file_types": []
+            },
+            "options": [
+                {
+                    "key": "connection_ids",
+                    "label": "Plex Connection",
+                    "type": "tag-input",
+                    "description": "The Plex connection that is asked to refresh the series.",
+                    "default": []
+                },
+                {
+                    "key": "series",
+                    "label": "Series",
+                    "type": "tag-input",
+                    "description": "Each series by its ID. The Set Episode Order dialog fills it in.",
+                    "default": []
+                },
+                {
+                    "key": "run_time_limit_seconds",
+                    "label": "Time Limit Per Run",
+                    "type": "number",
+                    "description": "The task stops after this long. 0 means no limit.",
+                    "default": 43200,
+                    "min": 0,
+                    "unit": "seconds"
+                }
+            ],
+            "run_options": [],
+            "run_defaults": [],
+            "presets": [],
+            "requires_one_of": [],
+            "skips": []
+        },
         "bc92b037": {
             "label": "Trim Embedded Subtitles to Video Duration",
             "description": "Embedded subtitle cues that extend past the video duration in MKV files are trimmed.",

@@ -475,19 +475,21 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_order_reads'));
     }
 
-    public function testLookForNewOrdersFetchesTheOrdersAndAsksPlexToRefreshTheSeries(): void
+    /**
+     * SET-ORDER-WATCH-MARKS 1: Look for New Orders starts a job for the series named and answers its
+     * id, and the request itself asks neither TMDB nor Plex, so no web worker waits on them.
+     */
+    public function testLookForNewOrdersStartsAJobForTheSeriesNamed(): void
     {
-        $this->drawRows('1=order:tvdbDvd', kept: false);
-        self::assertSame(['refreshed' => false, 'allowed' => false, 'fetched' => true, 'problems' => []], $this->newOrders()['data'] ?? null, 'Without the permission Plex is not asked to refresh.');
-        self::assertSame([1], $this->fetched);
-        self::assertSame([], $this->orders->asked);
-        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_order_reads'), 'The series is read again either way.');
-
         $this->allowed = [ConnectionChange::EpisodeOrders];
-        $this->drawRows('1=order:tvdbDvd', kept: false);
-        self::assertSame(['refreshed' => true, 'allowed' => true, 'fetched' => true, 'problems' => []], $this->newOrders()['data'] ?? null);
-        self::assertSame(['refresh 900'], $this->orders->asked);
-        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_order_reads'));
+        $answer = $this->newOrders(['1', '2']);
+
+        self::assertSame(['job_id' => 4], $answer['data'] ?? null);
+        self::assertSame([], $this->fetched, 'TMDB is asked by the job, not by the request.');
+        self::assertSame([], $this->orders->asked, 'Plex is asked by the job, not by the request.');
+        self::assertSame('Look for New Orders', (new TaskRegistry())->get(Cast::toString($this->launched[0]['task_key'] ?? ''))?->getLabel());
+        self::assertSame(['connection_ids' => [2], 'series' => [1, 2]], $this->launched[0]['options'] ?? null);
+        self::assertSame(422, $this->controller()->newOrders(new Request('POST', '/', [], [], ['connection' => 'plex-1', 'titles' => []]))->getStatusCode(), 'No series is refused.');
     }
 
     public function testThePagerShowsOnlyWhenTheSeriesFillMoreThanOnePage(): void
@@ -512,10 +514,13 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         return $data['forgotten'] ?? null;
     }
 
-    /** @return array<array-key, mixed> */
-    private function newOrders(): array
+    /**
+     * @param list<string> $titles
+     * @return array<array-key, mixed>
+     */
+    private function newOrders(array $titles): array
     {
-        return self::decoded($this->controller()->newOrders(self::routed('POST', [], ['connection' => 'plex-1']))->getBody());
+        return self::decoded($this->controller()->newOrders(new Request('POST', '/', [], [], ['connection' => 'plex-1', 'titles' => $titles]))->getBody());
     }
 
     /** @return array<array-key, mixed> */

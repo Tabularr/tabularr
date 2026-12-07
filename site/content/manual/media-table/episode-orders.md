@@ -193,7 +193,7 @@ When Plex does not offer the order for the series, or shows the series in it alr
 
 *Set Episode Order in Plex* counts something else: how Plex shows each file in the order, judged by the episode your media manager, such as Sonarr, says the file holds. This list judges by the episode Tabularr matched to the file. So a file that Tabularr matched to a special, while Sonarr names a regular episode, has a different episode number here and stays right in *Set Episode Order in Plex*.
 
-![Compare Episodes for The Prince of Tennis II, an anime whose later seasons TMDB Aired numbers otherwise](shot:compare-episodes "Each file beside its episode in TMDB Aired. The first season is at the same episode numbers, and the State column marks each later file that has a different number, needs a review, or is not in the order.")
+![Compare Episodes for Batman: The Brave and the Bold, which TMDB Aired has at the same episode numbers but for three files](shot:compare-episodes "Each file beside its episode in TMDB Aired. The three files at the end of the second season have a different episode number in TMDB Aired, which the State column marks, and the files around them are at the same episode numbers.")
 
 A file whose match isn't sure has a list. Choose the episode that is in the file, or *No Episode* when the provider doesn't have it. A match marked *Sure* can be wrong too, and *Change* beside it opens the same list.
 

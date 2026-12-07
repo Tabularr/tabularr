@@ -43,8 +43,16 @@ final class TmdbEpisodeMapper
     public const int SEASON_APPEND_CAP = 20;
 
     /**
+     * The name of Tabularr's own Absolute order over TMDB's aired seasons. TMDB's community names
+     * many of its groups Absolute or Absolute Order, 25 of the 894 series with TMDB orders on a
+     * library of 2026-12-06, so a plain Absolute would read as one of those groups.
+     */
+    public const string OWN_ABSOLUTE_NAME = 'Absolute from Aired';
+
+    /**
      * The orders a series answer offers: its aired seasons, Absolute over them, and each episode
-     * group in TMDB's listing order.
+     * group in TMDB's listing order, each under a name no other order of the series has, by
+     * {@see namedApart()}.
      *
      * @param array<array-key, mixed> $answer
      * @return list<MetadataProviderEpisodeOrder>
@@ -54,7 +62,7 @@ final class TmdbEpisodeMapper
         $aired = Cast::toInt($answer['number_of_episodes'] ?? null);
         $orders = [
             new MetadataProviderEpisodeOrder(EpisodeOrder::Aired, EpisodeOrder::Aired->label(), '', $aired > 0 ? $aired : null),
-            new MetadataProviderEpisodeOrder(EpisodeOrder::Absolute, EpisodeOrder::Absolute->label(), '', $aired > 0 ? $aired : null),
+            new MetadataProviderEpisodeOrder(EpisodeOrder::Absolute, self::OWN_ABSOLUTE_NAME, '', $aired > 0 ? $aired : null),
         ];
         foreach (Cast::toList(Cast::toStringKeyedArray($answer['episode_groups'] ?? null)['results'] ?? null) as $group) {
             $row = Cast::toStringKeyedArray($group);
@@ -65,6 +73,39 @@ final class TmdbEpisodeMapper
             }
             $count = Cast::toInt($row['episode_count'] ?? null);
             $orders[] = new MetadataProviderEpisodeOrder($order, trim(Cast::toString($row['name'] ?? null)), $id, $count > 0 ? $count : null);
+        }
+
+        return self::namedApart($orders);
+    }
+
+    /**
+     * The orders with a name that repeats an earlier order's, ignoring case, followed by the lowest
+     * number from 2 that makes a name none of the orders has, because a community can give two of a
+     * series' groups one name and every place that lists the orders names them by it.
+     *
+     * @param list<MetadataProviderEpisodeOrder> $orders
+     * @return list<MetadataProviderEpisodeOrder>
+     */
+    private static function namedApart(array $orders): array
+    {
+        $taken = [];
+        foreach ($orders as $order) {
+            $taken[mb_strtolower($order->name)] = true;
+        }
+        $seen = [];
+        foreach ($orders as $index => $order) {
+            $key = mb_strtolower($order->name);
+            if (!isset($seen[$key])) {
+                $seen[$key] = true;
+                continue;
+            }
+            $number = 2;
+            while (isset($taken[mb_strtolower($order->name . ' ' . $number)])) {
+                $number++;
+            }
+            $name = $order->name . ' ' . $number;
+            $taken[mb_strtolower($name)] = true;
+            $orders[$index] = new MetadataProviderEpisodeOrder($order->order, $name, $order->id, $order->episodeCount, $order->seasonPosterPaths, $order->seasonPlots);
         }
 
         return $orders;
