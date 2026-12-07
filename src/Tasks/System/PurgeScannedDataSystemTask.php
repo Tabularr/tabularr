@@ -30,7 +30,7 @@ use Override;
 
 /**
  * Purge Scanned Data for one library, one library path, a work folder, or the orphaned files,
- * which Settings, Libraries and Settings, Database start once a person confirms the purge.
+ * which Settings → Libraries and Settings → Database start once a person confirms the purge.
  *
  * The purge runs here rather than in the request, because a library's purge takes minutes and
  * {@see LibraryDataPurger} deletes it a batch at a time so its memory stays the size of a batch.

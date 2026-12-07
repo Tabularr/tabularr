@@ -13863,7 +13863,7 @@
         },
         "b4631100": {
             "label": "Purge Scanned Data",
-            "description": "The scanned data of one library, one library path, a work folder, or the files no library claims is deleted for good, a batch at a time. The libraries, their settings, the files on disk, and the copies in the trash stay. Settings, Libraries and Settings, Database start it once you confirm a purge.",
+            "description": "The scanned data of one library, one library path, a work folder, or the files no library claims is deleted for good, a batch at a time. The libraries, their settings, the files on disk, and the copies in the trash stay. It starts once you confirm a purge on the Settings → Libraries page or the Settings → Database page.",
             "notice": "",
             "category": "system",
             "labels": [],

@@ -13,7 +13,7 @@ use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 
 /**
- * Queues Purge Scanned Data once a person confirms a purge on Settings, Libraries or Settings,
+ * Queues Purge Scanned Data once a person confirms a purge on Settings → Libraries or Settings →
  * Database, and answers the job's ID, which the page follows to show the purge's progress where
  * the person started it.
  *

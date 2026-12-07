@@ -19,12 +19,12 @@ use App\Library\Services\LibraryConfigSyncService;
 
 /**
  * Removes a library or one of its paths from the configuration, as Delete Library and Delete
- * Path on Settings, Libraries do, and as Purge Scanned Data does after a purge a person asked
+ * Path on Settings → Libraries do, and as Purge Scanned Data does after a purge a person asked
  * to remove the library or the path with.
  *
  * Each removal reads every library with its paths, takes one out, and saves the whole list, so
  * it runs while the caller holds {@see LibraryEditLock}. The methods that end in `UnderLock`
- * expect the caller to hold it already, as a request on Settings, Libraries does for its whole
+ * expect the caller to hold it already, as a request on Settings → Libraries does for its whole
  * edit, and the others take it, as a job does.
  */
 class LibraryRemoval
