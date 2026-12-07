@@ -1,6 +1,6 @@
 /**
- * Tests for settings-database.js. The "Purge Orphaned Files" confirmAsk +
- * task-backed submit flow.
+ * Tests for settings-database.js. The "Purge Orphaned Files" confirmAsk, whose task queues
+ * the purge as a job and follows it.
  *
  * The "Optimize Databases" / restore / import hx-confirm buttons are no longer
  * intercepted here. They route through the global app/htmx-confirm.js handler
@@ -157,28 +157,20 @@ describe('Purge Orphaned Files button', () => {
         expect(typeof askArgs.task.submit).toBe('function');
     });
 
-    it('does not wait for Mercure when appState.mercureUrl is unset', async () => {
-        appState.mercureUrl = null;
+    it('follows the purge job the request queues, rather than waiting on the request', async () => {
         mod.initDatabasePage();
 
         await clickPurge();
 
         const askArgs = confirmMock.confirmAsk.mock.calls[0][0];
-        expect(askArgs.task.waitForExternal).toBe(false);
+        expect(askArgs.task.followJob).toBe(true);
+        expect(askArgs.task.waitForExternal).toBeUndefined();
     });
 
-    it('waits for Mercure when appState.mercureUrl is set and debug-disable is off', async () => {
-        appState.mercureUrl = 'https://example.test/.well-known/mercure';
-        appState.debugDisableMercure = false;
-        mod.initDatabasePage();
-
-        await clickPurge();
-
-        const askArgs = confirmMock.confirmAsk.mock.calls[0][0];
-        expect(askArgs.task.waitForExternal).toBe(true);
-    });
-
-    it("task.submit POSTs the request_id to /ui/libraries/purge-orphaned", async () => {
+    it('task.submit POSTs to /ui/libraries/purge-orphaned and answers the queued job', async () => {
+        globalThis.fetch = vi.fn((url) => isPreviewUrl(url)
+            ? Promise.resolve({status: 200,  ok: true, json: () => Promise.resolve({ ok: true, data: preview }) })
+            : Promise.resolve({ok: true, status: 200,  json: () => Promise.resolve({ ok: true, data: {job_id: 42} }) }));
         mod.initDatabasePage();
         await clickPurge();
 
@@ -188,8 +180,34 @@ describe('Purge Orphaned Files button', () => {
         const postCall = globalThis.fetch.mock.calls.find((call) => !isPreviewUrl(call[0]));
         expect(postCall[0]).toBe('/ui/libraries/purge-orphaned');
         expect(postCall[1].method).toBe('POST');
-        expect(postCall[1].body.get('request_id')).toBe('req-123');
-        expect(result.ok).toBe(true);
+        expect(result).toEqual({ok: true, jobId: '42'});
+    });
+
+    it('hands a purge still running when its dialog closes to the page banner', async () => {
+        confirmMock.confirmAsk.mockResolvedValueOnce({confirmed: true, checkboxChecked: true, inputValue: '', jobId: '42', jobEnd: null});
+        mod.initDatabasePage();
+
+        await clickPurge();
+        for (let hop = 0; hop < 5; hop++) {
+            await Promise.resolve();
+        }
+
+        const status = document.getElementById('maintenance-actions-status');
+        expect(status.textContent).toContain('Purging orphaned files');
+    });
+
+    it('says how the purge ended once its dialog saw the job end', async () => {
+        confirmMock.confirmAsk.mockResolvedValueOnce({confirmed: true, checkboxChecked: true, inputValue: '', jobId: '42', jobEnd: {status: 'completed', message: 'Purged the scanned data of the orphaned files: 12 files and 0 titles.'}});
+        mod.initDatabasePage();
+
+        await clickPurge();
+        for (let hop = 0; hop < 5; hop++) {
+            await Promise.resolve();
+        }
+
+        const status = document.getElementById('maintenance-actions-status');
+        // The banner keeps a count with its noun on one line, so it joins them with a no-break space.
+        expect(status.textContent.replace(/ /g, ' ')).toContain('Purged the scanned data of the orphaned files: 12 files and 0 titles.');
     });
 
     it('task.submit reports failure when the server responds with ok:false', async () => {
@@ -219,7 +237,7 @@ describe('Purge Orphaned Files button', () => {
         const result = await askArgs.task.submit('req-789');
 
         expect(result.ok).toBe(false);
-        expect(result.error).toBe('Tabularr did not answer, but the purge may still be running, so reload the page in a minute to see whether it finished.');
+        expect(result.error).toBe('Tabularr did not answer, so the purge may not be queued. The Tasks page shows whether it runs.');
     });
 
     it('restores the page controls when the purge request fails to send', async () => {
@@ -233,7 +251,7 @@ describe('Purge Orphaned Files button', () => {
         const askArgs = confirmMock.confirmAsk.mock.calls[0][0];
         const result = await askArgs.task.submit('req-network-error');
 
-        expect(result).toEqual({ok: false, error: 'Tabularr did not answer, but the purge may still be running, so reload the page in a minute to see whether it finished.'});
+        expect(result).toEqual({ok: false, error: 'Tabularr did not answer, so the purge may not be queued. The Tasks page shows whether it runs.'});
         document.querySelectorAll('button.database-action-btn').forEach((actionButton) => {
             expect(actionButton.disabled).toBe(false);
             expect(actionButton.classList.contains('is-submerged')).toBe(false);

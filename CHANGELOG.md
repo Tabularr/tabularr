@@ -1345,6 +1345,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Performance — A purge runs in the background, so a large library's purge no longer stops the
+  page.** *Purge Scanned Data*, *Delete Library* and *Delete Path* with their purge, a work
+  folder's *Remove*, and *Purge Orphaned Files* ran the whole purge inside the page's request, which
+  held every file of a library in memory, so the purge of a large library ran the web worker out of
+  memory. Each now runs as the *Purge Scanned Data* task, which deletes a batch at a time with the
+  same memory for any size of library, shows its progress in its dialog and on the *Tasks* page,
+  and waits for a scan of the library that is running. A purge stopped partway keeps every title
+  it had not reached whole, and leaves the library or the path in place to purge again.
+- **Performance — The event at the end of a run reads only the files it names.** A run's end
+  event, which a webhook or a script receives, read the output of every file the run wrote to
+  find the few it sends, so the end of a run over a whole library read hundreds of thousands of
+  rows. It reads the outputs of the files it names and sends the same event as before.
 - **Performance — A Folder view opened while a library scan fills in new titles no longer stops
   the page.** After a library is purged, its first scan fills in a year, its ids, and its added
   date on thousands of new titles at once, and a Folder view kept across the scan read every file

@@ -153,7 +153,8 @@
         "d6082dac": "Mark New Subtitles as Checked",
         "86b07fbf": "Ask the Subtitle Manager",
         "c3c0d7e8": "Find Mixed Streaming Platforms",
-        "344efb6d": "Read Detailed MediaInfo"
+        "344efb6d": "Read Detailed MediaInfo",
+        "b4631100": "Purge Scanned Data"
     },
     "retired": [
         "3cde026f",

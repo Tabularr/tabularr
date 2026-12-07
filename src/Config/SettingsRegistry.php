@@ -2478,6 +2478,32 @@ final class SettingsRegistry
     public const int SYSTEM_KEEP_AS_ONE_TITLE_RUN_TIME_LIMIT_SECONDS = 300;
     /** Zero leaves Keep as One Title without a pair to fold and fails validation. */
     public const int SYSTEM_KEEP_AS_ONE_TITLE_PAIR_ID = 0;
+    /** Purge Scanned Data has no limit, because a large library takes minutes and a stop leaves the rest for the next run. */
+    public const int SYSTEM_PURGE_SCANNED_DATA_RUN_TIME_LIMIT_SECONDS = 0;
+    /** Zero names no library, so a run purges a path or the orphaned files instead. */
+    public const int SYSTEM_PURGE_SCANNED_DATA_LIBRARY_ID = 0;
+    /** Empty names no path, so a run purges a library or the orphaned files instead. */
+    public const string SYSTEM_PURGE_SCANNED_DATA_PATH = '';
+    /** Off, so a run purges a library or a path unless its launch asks for the orphaned files. */
+    public const bool SYSTEM_PURGE_SCANNED_DATA_ORPHANED_FILES = false;
+    /** Empty removes nothing after the purge. */
+    public const string SYSTEM_PURGE_SCANNED_DATA_THEN_REMOVE = '';
+    /** Empty names nothing to remove after the purge. */
+    public const string SYSTEM_PURGE_SCANNED_DATA_REMOVE_KEY = '';
+
+    /**
+     * How many files one transaction of a purge deletes, with every row that hangs off them.
+     *
+     * The purge of a library's 317,117 files took 115 seconds, so a batch holds the write lock
+     * for under a second and holds about 2,000 ids in memory, whatever the size of the library.
+     */
+    public const int PURGE_FILE_BATCH = 2_000;
+
+    /**
+     * How many titles one transaction of a purge deletes, with their items, entries, volumes and
+     * every row that hangs off them, so a purge that stops between two leaves each title whole.
+     */
+    public const int PURGE_TITLE_BATCH = 200;
     /** How many trash copies with no recorded volume one Clean Up Tabularr Data pass asks about. */
     public const int TRASH_VOLUME_RECORD_BATCH = 5000;
     /** How many events one read of the trash copy adoption holds in memory. */

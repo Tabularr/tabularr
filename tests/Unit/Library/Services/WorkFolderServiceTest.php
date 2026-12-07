@@ -10,7 +10,6 @@ use App\Config\Model\LibraryPath;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\TaskTargetRefusalList;
-use App\Library\Cleanup\LibraryDataPurger;
 use App\Library\Libraries\LibraryRepository;
 use App\Library\Services\LibraryConfigSyncService;
 use App\Library\Services\WorkFolderService;
@@ -183,27 +182,13 @@ final class WorkFolderServiceTest extends TestCase
     }
 
     /**
-     * Removal purges by the work folder's one path, which reads the path range index, and the
-     * purge comes before the entry goes.
+     * Removal purges by the work folder's one path, which reads the path range index, so the
+     * path Purge Scanned Data purges is the work folder's own, and nothing is removed yet.
      */
-    public function testRemovalPurgesTheRowsUnderItsPathBeforeTheEntryGoes(): void
+    public function testTheRemovalPathIsTheWorkFoldersOwnAndRemovesNothing(): void
     {
-        $order = [];
-        $purger = $this->createMock(LibraryDataPurger::class);
-        $purger->expects(self::never())->method('purgeByLibrary');
-        $purger->expects(self::once())->method('purgeByPath')->with($this->root . '/downloads')
-            ->willReturnCallback(static function () use (&$order): Result {
-                $order[] = 'purge';
-
-                return Result::successWithArray([]);
-            });
         $sync = $this->createMock(LibraryConfigSyncService::class);
-        $sync->expects(self::once())->method('removeWorkFolder')->with('downloads')
-            ->willReturnCallback(static function () use (&$order): Result {
-                $order[] = 'remove';
-
-                return Result::success();
-            });
+        $sync->expects(self::never())->method('removeWorkFolder');
 
         $result = $this->service(
             entries: [
@@ -211,39 +196,41 @@ final class WorkFolderServiceTest extends TestCase
                 self::workFolder('downloads', 'downloads', $this->root . '/downloads'),
             ],
             sync: $sync,
-            purger: $purger,
-        )->remove('downloads');
+        )->removalPath('downloads');
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        self::assertSame(['purge', 'remove'], $order);
+        self::assertSame($this->root . '/downloads', $result->getValue());
     }
 
-    public function testAFailedPurgeKeepsTheWorkFolder(): void
+    public function testForgetRemovesTheWorkFolderOnceItsRowsArePurged(): void
     {
-        $purger = self::createStub(LibraryDataPurger::class);
-        $purger->method('purgeByPath')->willReturn(Result::databaseFailure('locked'));
         $sync = $this->createMock(LibraryConfigSyncService::class);
-        $sync->expects(self::never())->method('removeWorkFolder');
+        $sync->expects(self::once())->method('removeWorkFolder')->with('downloads')->willReturn(Result::success());
 
         $result = $this->service(
             entries: [self::workFolder('downloads', 'downloads', $this->root . '/downloads')],
             sync: $sync,
-            purger: $purger,
-        )->remove('downloads');
+        )->forget('downloads');
 
-        self::assertTrue($result->isFailure());
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+    }
+
+    public function testAHeldRemovalOfLibrariesRefusesTheRemovalBeforeAnyPurge(): void
+    {
+        $sync = self::createStub(LibraryConfigSyncService::class);
+        $sync->method('heldRefusal')->willReturn(Result::runtimeFailure('A removal of libraries is held.'));
+
+        $service = $this->service(entries: [self::workFolder('downloads', 'downloads', $this->root . '/downloads')], sync: $sync);
+
+        self::assertTrue($service->removalPath('downloads')->isFailure());
+        self::assertTrue($service->forget('downloads')->isFailure());
     }
 
     public function testRemovingALibraryIdIsRefused(): void
     {
-        $purger = $this->createMock(LibraryDataPurger::class);
-        $purger->expects(self::never())->method('purgeByPath');
-        $purger->expects(self::never())->method('purgeByLibrary');
-
         $result = $this->service(
             entries: [self::library('series', 'Series', $this->root . '/media/Series')],
-            purger: $purger,
-        )->remove('series');
+        )->removalPath('series');
 
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('No work folder has the ID series', $result->getMessage());
@@ -306,7 +293,6 @@ final class WorkFolderServiceTest extends TestCase
         ?TaskTargetRefusalList    $refusals = null,
         ?LibraryRepository        $repository = null,
         ?LibraryConfigSyncService $sync = null,
-        ?LibraryDataPurger        $purger = null,
         ?\App\Core\Files\UnreachableRootGuard $rootGuard = null,
     ): WorkFolderService {
         $logger = new SpyLogger();
@@ -324,7 +310,6 @@ final class WorkFolderServiceTest extends TestCase
             $refusals,
             $sync ?? self::createStub(LibraryConfigSyncService::class),
             $repository,
-            $purger ?? self::createStub(LibraryDataPurger::class),
             $logger,
             new ResultHandler($logger),
             $rootGuard ?? \Tests\Support\Files\ProbeGuardFactory::probesEverything(),

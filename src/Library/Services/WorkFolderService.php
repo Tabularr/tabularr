@@ -19,7 +19,6 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\TaskTargetRefusalList;
-use App\Library\Cleanup\LibraryDataPurger;
 use App\Library\Libraries\LibraryRepository;
 
 /**
@@ -42,7 +41,6 @@ class WorkFolderService
         private readonly TaskTargetRefusalList    $refusalList,
         private readonly LibraryConfigSyncService $libraryConfigSyncService,
         private readonly LibraryRepository        $libraryRepository,
-        private readonly LibraryDataPurger        $libraryDataPurger,
         private readonly LoggerInterface          $logger,
         private readonly ResultHandler            $resultHandler,
         private readonly UnreachableRootGuard $rootGuard,
@@ -213,39 +211,47 @@ class WorkFolderService
     }
 
     /**
-     * Purges every row under the work folder $id and then removes it from config.json and the
-     * tables. The files on disk stay.
+     * The folder of the work folder $id, which Purge Scanned Data purges before it removes the
+     * work folder, refused when no work folder has that ID or while a removal of libraries is
+     * held.
      *
      * The purge runs first, so a failed purge leaves the work folder listed for the user to
      * remove again, and a removed work folder never leaves rows behind it. It purges by the
-     * work folder's one path, which removes the rows `purgeByLibrary()` would, because nothing
-     * nests in a work folder. The path range reads an index where the library affinity reads
-     * every file: 1 ms against 7 s on a 710,000-row library, measured 2026-09-30.
+     * work folder's one path, which removes the rows a purge of the library would, because
+     * nothing nests in a work folder. The path range reads an index where the library affinity
+     * reads every file: 1 ms against 7 s on a 710,000-row library, measured 2026-09-30.
      *
-     * @return Result<null>
+     * @return Result<string>
      */
-    public function remove(string $id): Result
+    public function removalPath(string $id): Result
     {
-        $workFolder = null;
+        $path = '';
         foreach ($this->libraryRegistry->getWorkFolders() as $candidate) {
             if ($candidate->id === $id) {
-                $workFolder = $candidate;
+                $path = self::pathOf($candidate);
                 break;
             }
         }
-        $path = $workFolder === null ? '' : self::pathOf($workFolder);
         if ($path === '') {
             return Result::invalidArgumentFailure('No work folder has the ID ' . $id . '.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
         // Asked before the purge, which cannot be undone when the save after it is refused.
         $held = $this->libraryConfigSyncService->heldRefusal(LibraryWriteOrigin::ConfigFile);
+
+        return $held ?? Result::successWithString($path, '', LogLevel::Debug);
+    }
+
+    /**
+     * Removes the work folder $id from config.json and the tables, once Purge Scanned Data has
+     * purged its rows. The files on disk stay.
+     *
+     * @return Result<null>
+     */
+    public function forget(string $id): Result
+    {
+        $held = $this->libraryConfigSyncService->heldRefusal(LibraryWriteOrigin::ConfigFile);
         if ($held !== null) {
             return $held;
-        }
-
-        $purgeResult = $this->libraryDataPurger->purgeByPath($path)->log($this->resultHandler, __METHOD__);
-        if ($purgeResult->isFailure()) {
-            return $purgeResult;
         }
 
         return $this->libraryConfigSyncService->removeWorkFolder($id)->log($this->resultHandler, __METHOD__);

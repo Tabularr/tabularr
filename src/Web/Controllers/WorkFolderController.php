@@ -15,13 +15,14 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Libraries\WorkFolderSummaryRepository;
 use App\Library\Services\WorkFolderService;
+use App\Tasks\System\PurgeScannedDataLauncher;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Templating\ViewRenderer;
 
 /**
  * The browser's side of work folders: the Work Folders section of the Libraries settings
- * page and its Remove, and the check the task picker makes on a folder outside every
+ * page and its Remove, which queues the purge of the work folder's rows, and the check the task picker makes on a folder outside every
  * library before it launches there.
  *
  * Nothing is memoized, because under FrankenPHP worker mode a work folder a launch created
@@ -37,11 +38,12 @@ final class WorkFolderController
         private readonly ViewRenderer                $viewRenderer,
         private readonly ResultHandler               $resultHandler,
         private readonly LoggerInterface             $logger,
+        private readonly PurgeScannedDataLauncher    $purgeLauncher,
     ) {}
 
     /**
      * The Work Folders section, for the Libraries settings page to include and for Remove to
-     * answer with. A failed read renders the section with its sentence rather than no list.
+     * read again once its purge ends. A failed read renders the section with its sentence rather than no list.
      */
     public function sectionHtml(string $error = ''): string
     {
@@ -63,8 +65,9 @@ final class WorkFolderController
     /**
      * POST /settings/libraries/work-folders/remove
      *
-     * Purges the rows of the work folder whose config key is `id` and removes it, then
-     * answers with the section. The files on disk stay.
+     * Queues Purge Scanned Data for the work folder whose config key is `id`, which removes
+     * the work folder once its rows are gone, and answers the job's ID, which the dialog
+     * follows. The files on disk stay.
      */
     public function remove(Request $request): Response
     {
@@ -72,15 +75,23 @@ final class WorkFolderController
         if ($id === '') {
             $this->logger->notice('remove: no work folder ID was posted', LogCategory::forClass(self::class));
 
-            return Response::html($this->sectionHtml('Choose a work folder to remove.'), 400);
+            return Response::json(['ok' => false, 'error' => 'Choose a work folder to remove.'], 400);
         }
 
-        $removeResult = $this->workFolderService->remove($id)->asAnswer()->log($this->resultHandler, __METHOD__);
-        if ($removeResult->isFailure()) {
-            return Response::html($this->sectionHtml('The work folder was not removed. ' . ReaderMessage::of($removeResult)), 400);
+        $path = $this->workFolderService->removalPath($id)->asAnswer()->log($this->resultHandler, __METHOD__);
+        if ($path->isFailure()) {
+            $this->logger->notice('remove: the work folder ' . LogText::name($id) . ' cannot be removed: ' . $path->getMessage(), LogCategory::forClass(self::class));
+
+            return Response::json(['ok' => false, 'error' => 'The work folder was not removed. ' . ReaderMessage::of($path)], 400);
+        }
+        $launched = $this->purgeLauncher->workFolder($path->getValue(), $id);
+        if ($launched->isFailureOrNoOp()) {
+            $this->logger->warning('remove: Purge Scanned Data was not queued: ' . $launched->getMessage(), LogCategory::forClass(self::class));
+
+            return Response::json(['ok' => false, 'error' => 'The work folder was not removed. ' . ReaderMessage::of($launched)], 500);
         }
 
-        return Response::html($this->sectionHtml());
+        return Response::json(['ok' => true, 'message' => 'Purge Scanned Data queued.', 'data' => ['job_id' => $launched->getValue()]]);
     }
 
     /**

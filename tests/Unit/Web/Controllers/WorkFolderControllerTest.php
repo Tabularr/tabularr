@@ -112,42 +112,49 @@ final class WorkFolderControllerTest extends TestCase
         self::assertStringContainsString('1,279', $html);
         self::assertStringContainsString('Never', $html);
         self::assertStringContainsString(
-            'hx-confirm="This removes the work folder &quot;dirty &quot;subs&quot;&quot; and permanently deletes the scanned data of its 1,279 files. The files on disk stay."',
+            'data-confirm-question="This removes the work folder &quot;dirty &quot;subs&quot;&quot; and permanently deletes the scanned data of its 1,279 files. The files on disk stay."',
             $html,
         );
-        self::assertStringContainsString('data-confirm-ok="Remove Work Folder"', $html);
-        self::assertStringContainsString('data-confirm-detail="Removing takes a few seconds."', $html);
-        self::assertStringContainsString('&quot;id&quot;:&quot;dirty&quot;', $html);
+        self::assertStringContainsString('data-action="libraries.remove-work-folder"', $html);
+        self::assertStringContainsString('data-work-folder-id="dirty"', $html);
     }
 
     // remove()
 
-    public function testRemoveRemovesTheWorkFolderAndAnswersWithTheSection(): void
+    /** Remove queues the purge of the work folder's rows, which removes it afterwards, and answers the job. */
+    public function testRemoveQueuesThePurgeThatRemovesTheWorkFolderAndAnswersItsJob(): void
     {
         $service = $this->createMock(WorkFolderService::class);
-        $service->expects(self::once())->method('remove')->with('dirty')->willReturn(Result::success());
+        $service->expects(self::once())->method('removalPath')->with('dirty')->willReturn(Result::successWithString('/work/dirty'));
+        $service->expects(self::never())->method('forget');
+        $tasks = $this->createMock(\App\Tasks\Execution\TaskHandler::class);
+        $tasks->expects(self::once())->method('launch')
+            ->with(self::callback(static fn(array $launch): bool => $launch['options'] === [
+                'purge_path' => '/work/dirty', 'then_remove' => 'work-folder', 'remove_key' => 'dirty',
+            ]))
+            ->willReturn(Result::successWithArray(['job_id' => 41]));
 
-        $response = $this->controller(allowed: true, service: $service)->remove(self::removeRequest('dirty'));
+        $response = $this->controller(allowed: true, service: $service, tasks: $tasks)->remove(self::removeRequest('dirty'));
 
         self::assertSame(200, $response->getStatusCode());
-        self::assertStringContainsString('id="work-folders"', $response->getBody());
+        self::assertSame(['ok' => true, 'message' => 'Purge Scanned Data queued.', 'data' => ['job_id' => 41]], self::json($response));
     }
 
-    public function testAFailedRemovalSaysSoInTheSection(): void
+    public function testAFailedRemovalSaysSo(): void
     {
         $service = self::createStub(WorkFolderService::class);
-        $service->method('remove')->willReturn(Result::invalidArgumentFailure('No work folder has the ID dirty.'));
+        $service->method('removalPath')->willReturn(Result::invalidArgumentFailure('No work folder has the ID dirty.'));
 
         $response = $this->controller(allowed: true, service: $service)->remove(self::removeRequest('dirty'));
 
         self::assertSame(400, $response->getStatusCode());
-        self::assertStringContainsString('The work folder was not removed. No&nbsp;work folder has the ID dirty.', $response->getBody());
+        self::assertSame('The work folder was not removed. No work folder has the ID dirty.', self::json($response)['error']);
     }
 
     public function testARemovalWithNoIdRemovesNothing(): void
     {
         $service = $this->createMock(WorkFolderService::class);
-        $service->expects(self::never())->method('remove');
+        $service->expects(self::never())->method('removalPath');
 
         $response = $this->controller(allowed: true, service: $service)->remove(self::removeRequest(''));
 
@@ -168,8 +175,10 @@ final class WorkFolderControllerTest extends TestCase
     public function testRemovalTrimsTheId(): void
     {
         $service = $this->createMock(WorkFolderService::class);
-        $service->expects(self::once())->method('remove')->with('dirty')->willReturn(Result::success());
-        self::assertSame(200, $this->controller(allowed: true, service: $service)->remove(self::removeRequest('  dirty  '))->getStatusCode());
+        $service->expects(self::once())->method('removalPath')->with('dirty')->willReturn(Result::successWithString('/work/dirty'));
+        $tasks = self::createStub(\App\Tasks\Execution\TaskHandler::class);
+        $tasks->method('launch')->willReturn(Result::successWithArray(['job_id' => 42]));
+        self::assertSame(200, $this->controller(allowed: true, service: $service, tasks: $tasks)->remove(self::removeRequest('  dirty  '))->getStatusCode());
     }
 
     public function testFailedSummaryReadKeepsTheExistingErrorOrReportsTheReadFailure(): void
@@ -194,6 +203,7 @@ final class WorkFolderControllerTest extends TestCase
             $renderer,
             new ResultHandler($logger),
             $logger,
+            new \App\Tasks\System\PurgeScannedDataLauncher(self::createStub(\App\Tasks\Execution\TaskHandler::class), new \App\Tasks\Execution\TaskRegistry(), new ResultHandler($logger)),
         );
 
         self::assertSame('The work folders could not be read. ' . ReaderMessage::DATABASE_ERROR, $controller->sectionHtml());
@@ -201,7 +211,7 @@ final class WorkFolderControllerTest extends TestCase
     }
 
     /** @param list<WorkFolderSummary> $summaries */
-    private function controller(bool $allowed, ?WorkFolderService $service = null, array $summaries = []): WorkFolderController
+    private function controller(bool $allowed, ?WorkFolderService $service = null, array $summaries = [], ?\App\Tasks\Execution\TaskHandler $tasks = null): WorkFolderController
     {
         $logger = new SpyLogger();
         $config = self::createStub(Config::class);
@@ -218,6 +228,7 @@ final class WorkFolderControllerTest extends TestCase
             new CheckedViewRenderer(__DIR__ . '/../../../../src/Web/Views'),
             new ResultHandler($logger),
             $logger,
+            new \App\Tasks\System\PurgeScannedDataLauncher($tasks ?? self::createStub(\App\Tasks\Execution\TaskHandler::class), new \App\Tasks\Execution\TaskRegistry(), new ResultHandler($logger)),
         );
     }
 

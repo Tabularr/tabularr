@@ -5,8 +5,8 @@ declare(strict_types=1);
  * The Work Folders section of the Libraries settings page: each folder a task ran on outside
  * every library, with its path, file count, last use, a link to its files and Remove.
  *
- * It renders on the page and is the swap target of Remove, which answers with it again. It
- * is absent while there is no work folder and tasks outside libraries are refused, because
+ * It renders on the page, and Remove reads it again once the purge it queues has removed the
+ * work folder. It is absent while there is no work folder and tasks outside libraries are refused, because
  * then nothing can create one. See docs/LIBRARY_ACCESS.md "Tasks outside libraries".
  *
  * @var list<\App\Library\Libraries\WorkFolderSummary> $work_folders
@@ -40,7 +40,7 @@ if ($workFolders === [] && !$outsideAllowed && $workFolderError === '') {
 }
 
 // The shell's section header. This partial defines its section itself, because Remove
-// answers with the partial alone.
+// reads the partial alone.
 $shellSections = [
     'work-folders' => [
         'title'       => 'Work Folders',
@@ -85,16 +85,9 @@ require __DIR__ . '/../_shell.php';
                         <td class="data-table__actions">
                             <a class="btn btn--sm btn--ghost" href="/media?work_folder_id=<?= (int) $workFolder->id ?>">Show Files</a>
                             <button type="button" class="btn btn--sm btn--ghost"
-                                    hx-post="/settings/libraries/work-folders/remove"
-                                    hx-vals="<?= ViewEscape::jsonAttribute(['id' => $workFolder->configKey]) ?>"
-                                    hx-target="#work-folders" hx-swap="outerHTML"
-                                    hx-disabled-elt="this"
-                                    hx-confirm="<?= ViewEscape::escape($question) ?>"
-                                    data-confirm-title="Remove Work Folder"
-                                    data-confirm-variant="danger"
-                                    data-confirm-ok="Remove Work Folder"
-                                    data-confirm-detail="Removing takes a few seconds."
-                                    data-confirm-list-label="What will be deleted:"
+                                    data-action="libraries.remove-work-folder"
+                                    data-work-folder-id="<?= ViewEscape::escape($workFolder->configKey) ?>"
+                                    data-confirm-question="<?= ViewEscape::escape($question) ?>"
                                     data-confirm-list="<?= ViewEscape::jsonAttribute(ConfirmLines::of(ScannedData::ofTitles())) ?>">Remove</button>
                         </td>
                     </tr>

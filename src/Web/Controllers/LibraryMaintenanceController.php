@@ -10,6 +10,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
+use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
@@ -33,6 +34,7 @@ use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureTopics;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\System\PurgeScannedDataLauncher;
 use App\Tasks\System\RereadMediaInfoSystemTask;
 use App\Tasks\User\Manage\AskConnectionsToRescan;
 use App\Web\Http\Request;
@@ -71,6 +73,7 @@ class LibraryMaintenanceController
         private readonly UnreachableRootGuard $rootGuard,
         private readonly RescanConnections $rescanConnections,
         private readonly AlbumsWithoutMediaCleaner $albumsWithoutMedia,
+        private readonly PurgeScannedDataLauncher $purgeLauncher,
     ) {}
 
     public function scanAll(Request $request): Response
@@ -440,100 +443,64 @@ class LibraryMaintenanceController
     /**
      * POST /ui/libraries/purge
      *
-     * Hard-deletes all scanned data (media_files, mediainfo_*, mediamanager_files,
-     * mediaserver_files, media_file_events, task_processed_files, runtime.job_files), then the identity rows and credits the scope owned outright
-     * (media_items / media_entries / media_volumes / media_titles, their
-     * `servarr_*` / `mediaserver_*` / people rows, and any `people` left with no
-     * credit at all) for a library or a single library path. It is a restart from scratch
-     * for that scope. Pass one of 'path_id' and 'library_id', and 'path_id' takes
-     * precedence when both are present. The library and path configuration is never
-     * touched, and neither is the job metadata history. Only the scanned data goes.
+     * Queues Purge Scanned Data for a library or a single library path, and answers the job's
+     * ID, which the dialog follows to show the purge's progress. The purge hard-deletes the
+     * scope's scanned data and the identity rows it owns outright, so it is a restart from
+     * scratch for that scope, and it runs as a job because a library's purge takes minutes.
+     * See {@see \App\Tasks\System\PurgeScannedDataSystemTask}. Pass one of 'path_id' and
+     * 'library_id', and 'path_id' takes precedence when both are present. The library and path
+     * configuration is never touched, and neither is the job history.
      */
     public function purgeData(Request $request): Response
     {
         $data = $request->getBodyParams();
         $pathId = Cast::toInt($data['path_id'] ?? $request->getIntInput('path_id', 0));
         $libraryId = Cast::toInt($data['library_id'] ?? $request->getIntInput('library_id', 0));
-        $requestId = Cast::toString($data['request_id'] ?? $request->getStringInput('request_id', ''));
 
         if ($pathId > 0) {
-            $pathResult = $this->libraryRepository->getPathById($pathId);
-            $this->resultHandler->log($pathResult, __METHOD__);
+            $pathResult = $this->libraryRepository->getPathById($pathId)->log($this->resultHandler, __METHOD__);
             if ($pathResult->isFailure()) {
-                $this->logger->notice('purgeData failed to resolve path_id=' . $pathId . ' error=' . $pathResult->getMessage(), LogCategory::forClass(self::class));
-                $this->publishPurgeOutcome($requestId, 'failed', ReaderMessage::of($pathResult));
                 return Response::json(['ok' => false, 'error' => ReaderMessage::of($pathResult)], 400);
             }
             $pathRow = $pathResult->getValue();
             if ($pathRow === []) {
-                $this->logger->notice('purgeData path not found path_id=' . $pathId, LogCategory::forClass(self::class));
-                $this->publishPurgeOutcome($requestId, 'failed', 'Path not found.');
                 return Response::json(['ok' => false, 'error' => 'Path not found.'], 404);
             }
-            /** @var array{id: int, library_id: int, path: string} $pathRow */
-            $scopeLibraryId = Cast::toInt($pathRow['library_id']);
-            $purgeResult = $this->libraryDataPurger->purgeByPath(Cast::toString($pathRow['path']))->log($this->resultHandler, __METHOD__);
+            $launched = $this->purgeLauncher->path(Cast::toString($pathRow['path'] ?? ''));
         } elseif ($libraryId > 0) {
-            $scopeLibraryId = $libraryId;
-            $purgeResult = $this->libraryDataPurger->purgeByLibrary($libraryId)->log($this->resultHandler, __METHOD__);
+            $launched = $this->purgeLauncher->library($libraryId, $this->libraryRepository->loadNameMap()[$libraryId] ?? '');
         } else {
-            $this->logger->notice('purgeData missing library_id or path_id', LogCategory::forClass(self::class));
-            $this->publishPurgeOutcome($requestId, 'failed', 'library_id or path_id is required.');
             return Response::json(['ok' => false, 'error' => 'library_id or path_id is required.'], 400);
         }
 
-        if ($purgeResult->isFailure()) {
-            $this->logger->warning('purgeData failed error=' . $purgeResult->getMessage(), LogCategory::forClass(self::class));
-            $this->publishPurgeOutcome($requestId, 'failed', ReaderMessage::of($purgeResult));
-            return Response::json(['ok' => false, 'error' => ReaderMessage::of($purgeResult)], 500);
-        }
-
-        // This is best effort. A stale cached stats row otherwise still shows the purged
-        // counts.
-        $this->libraryStatisticsCache->invalidate($scopeLibraryId);
-
-        $this->publishPurgeOutcome($requestId, 'completed', 'Purge complete.');
-
-        return Response::json([
-            'ok'      => true,
-            'message' => 'Purge complete.',
-            'data'    => $purgeResult->getValue(),
-        ]);
+        return $this->purgeQueued($launched);
     }
 
     /**
-     * Purges every media_files row whose file_path no longer falls under a configured
-     * library path, and every title with an empty `title_path` with its identity. See
+     * Queues the purge of every media_files row whose file_path no longer falls under a
+     * configured library path, and every title with an empty `title_path` with its identity,
+     * and answers the job's ID. See
      * {@see \App\Library\Cleanup\LibraryDataPurger::purgeOrphanedFiles()}.
      */
-    public function purgeOrphaned(Request $request): Response
+    public function purgeOrphaned(): Response
     {
-        $data = $request->getBodyParams();
-        $requestId = Cast::toString($data['request_id'] ?? $request->getStringInput('request_id', ''));
+        return $this->purgeQueued($this->purgeLauncher->orphanedFiles());
+    }
 
-        $purgeResult = $this->libraryDataPurger->purgeOrphanedFiles()->log($this->resultHandler, __METHOD__);
-        if ($purgeResult->isFailure()) {
-            $this->logger->warning('purgeOrphaned failed error=' . $purgeResult->getMessage(), LogCategory::forClass(self::class));
-            $this->publishPurgeOutcome($requestId, 'failed', ReaderMessage::of($purgeResult));
-            return Response::json(['ok' => false, 'error' => ReaderMessage::of($purgeResult)], 500);
+    /**
+     * The answer to a request that queued a purge: the job's ID, or why it was not queued.
+     *
+     * @param Result<int> $launched
+     */
+    private function purgeQueued(Result $launched): Response
+    {
+        if ($launched->isFailureOrNoOp()) {
+            $this->logger->warning('Purge Scanned Data was not queued: ' . $launched->getMessage(), LogCategory::forClass(self::class));
+
+            return Response::json(['ok' => false, 'error' => ReaderMessage::of($launched)], 500);
         }
 
-        // Orphaned files by definition no longer belong to any configured
-        // library, so there is no single library's cached stats row to
-        // invalidate here (unlike purgeData()'s per-library/path scope).
-
-        // A purge that removed nothing because it had no scope to measure orphanhood
-        // against says so, in the sentence the dialog already showed. Silence there reads
-        // as "there was nothing to clean up", which is the opposite of what happened.
-        $message = ReaderMessage::of($purgeResult) !== '' ? ReaderMessage::of($purgeResult) : 'Purge complete.';
-
-        $this->publishPurgeOutcome($requestId, 'completed', $message);
-
-        return Response::json([
-            'ok'      => true,
-            'message' => $message,
-            'data'    => $purgeResult->getValue(),
-        ]);
+        return Response::json(['ok' => true, 'message' => 'Purge Scanned Data queued.', 'data' => ['job_id' => $launched->getValue()]]);
     }
 
     /**

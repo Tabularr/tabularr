@@ -33,7 +33,6 @@ import {closeModal, normalizeConnectionFromServer, openModal, setModalMessageEl,
 import {createComboBox, getCombobox} from "app/combobox";
 import {confirmAsk, confirmDialog} from "app/confirm";
 import {confirmLines} from "app/confirm-lines";
-import {appState} from "app/state";
 import {CHANGE_LOCATION_EVENT, confirmScanAction, initScanLibrariesMenu, installScanFallbackPoll, reportScanLaunch} from "app/media-table-scan";
 import {registerActions} from "app/actions";
 import {postForm} from "app/csrf";
@@ -44,6 +43,7 @@ import {availableProviderServices, filterProviderMenuOptions, mediaServerForActi
 import {logoElement} from "app/logo";
 import {isOwnHtmxRequest} from "app/htmx-origin";
 import {gateFormCommit} from "app/dialog-commit";
+import {queuedJobAnswer, whenFollowedJobEnds} from "app/restore-job";
 import {initMediaLocationDialog, openMediaLocationDialog} from "app/settings-media-location";
 import {processInside} from "app/live-morph";
 
@@ -1890,7 +1890,6 @@ async function saveUnreachablePathAnyway(path) {
 
 async function purgeScope(scope, libId, pathId) {
     const scopeLabel = scope === "path" ? "path" : "library";
-    const mercureAvailable = Boolean(appState.mercureUrl) && !appState.debugDisableMercure;
 
     // The menu item, this dialog and its button all name the one action, and all three say
     // what is removed, which is the scanned data, rather than all data, which is untrue and
@@ -1910,28 +1909,36 @@ async function purgeScope(scope, libId, pathId) {
             required: true,
         },
         task: {
-            waitForExternal: mercureAvailable,
-            submit: async function (requestId) {
-                const fields = scope === "path"
-                    ? {request_id: requestId, path_id: pathId}
-                    : {request_id: requestId, library_id: libId};
+            followJob: true,
+            jobStarting: PURGE_STARTING,
+            submit: async function () {
+                const fields = scope === "path" ? {path_id: pathId} : {library_id: libId};
                 const resp = await requestJson("/ui/libraries/purge", {form: fields});
-                const json = resp.data;
-                if (!json) {
-                    return {ok: false, error: "Tabularr did not answer, but the purge may still be running, so reload the page in a minute to see whether it finished."};
-                }
-                return {ok: Boolean(json?.ok), error: extractErrorMessage(json, "Purge failed.")};
+                return queuedJobAnswer(resp.data, PURGE_LOST_ANSWER);
             },
         },
     });
 
     if (res.confirmed) {
-        const sidebar = document.getElementById("sidebar-scan-activity");
-        if (sidebar && window.htmx) {
-            window.htmx.trigger(sidebar, "refresh");
-        }
-        announceLibrariesChanged();
+        whenFollowedJobEnds(res, function () {
+            const sidebar = document.getElementById("sidebar-scan-activity");
+            if (sidebar && window.htmx) {
+                window.htmx.trigger(sidebar, "refresh");
+            }
+            announceLibrariesChanged();
+        }, purgeGoesOn);
     }
+}
+
+/** The line a purge dialog shows until the queued purge reports its first progress. */
+const PURGE_STARTING = "The purge is queued, and it starts as soon as no scan is running.";
+
+/** The error a purge dialog shows when the request that queues the purge answers nothing. */
+const PURGE_LOST_ANSWER = "Tabularr did not answer, so the purge may not be queued. The Tasks page shows whether it runs.";
+
+/** Says where the progress of a purge shows once its dialog is closed while it runs. */
+function purgeGoesOn() {
+    toast.info("The purge goes on in the background, and the Tasks page shows its progress.");
 }
 
 // --- Action menus (library card + path row) ---
@@ -2076,6 +2083,22 @@ function applyLibraryListHtml(html) {
     initScanLibrariesMenu();
     selectLibrary(activeLibraryKey);
     announceLibrariesChanged();
+}
+
+/**
+ * Reads the libraries page again and swaps its list in, for a purge that removed a library or a
+ * path in its job, which answers no list partial the way a delete in the request does.
+ */
+async function reloadLibraryList() {
+    const resp = await fetch("/settings/libraries", {cache: "no-store", credentials: "same-origin"}).catch(() => null);
+    if (!resp || !resp.ok) {
+        return;
+    }
+    const page = new DOMParser().parseFromString(await resp.text(), "text/html");
+    const fresh = page.getElementById("library-list");
+    if (fresh) {
+        applyLibraryListHtml(fresh.innerHTML);
+    }
 }
 
 // --- Master and detail ---
@@ -2244,20 +2267,34 @@ async function deleteScope(scope, values) {
             },
         },
         task: {
+            followJob: true,
+            jobStarting: PURGE_STARTING,
             submit: async function (_requestId, state) {
                 const fields = Object.assign({}, values);
-                if (state && state.checkboxChecked) {
+                const purge = Boolean(state && state.checkboxChecked);
+                if (purge) {
                     fields.purge = "1";
                 }
                 const resp = await postForm(
                     isPath ? "/settings/libraries/path/delete" : "/settings/libraries/delete",
                     fields,
                 );
-                // Success answers with the re-rendered list partial (HTML);
-                // failure with a JSON {ok:false,error} body and a 4xx.
+                // A delete answers with the re-rendered list partial (HTML), a delete with its
+                // purge with the queued purge's job ID, which removes the library or the path
+                // once the scanned data is gone, and a failure with a JSON {ok:false,error}
+                // body and a 4xx.
                 const body = await resp.text().catch(function () {
                     return "";
                 });
+                if (resp.ok && purge) {
+                    let json = null;
+                    try {
+                        json = JSON.parse(body);
+                    } catch {
+                        // An answer that is not JSON reads as no answer.
+                    }
+                    return queuedJobAnswer(json, PURGE_LOST_ANSWER);
+                }
                 if (!resp.ok) {
                     let message = "Delete failed.";
                     try {
@@ -2273,9 +2310,18 @@ async function deleteScope(scope, values) {
         },
     });
 
-    if (res.confirmed) {
-        applyLibraryListHtml(swapHtml);
+    if (!res.confirmed) {
+        return;
     }
+    if (swapHtml !== "") {
+        applyLibraryListHtml(swapHtml);
+        return;
+    }
+    // The purge removed the library or the path in its job, so the list is read again once it
+    // ends, and a dialog closed while the job runs leaves the list as it is until then.
+    whenFollowedJobEnds(res, () => {
+        void reloadLibraryList();
+    }, purgeGoesOn);
 }
 
 // --- Scan dropdown action handler ---
@@ -2508,7 +2554,57 @@ registerActions({
     "libraries.run-owed-refresh": (element) => {
         void runOwedRefresh(element);
     },
+    "libraries.remove-work-folder": (element) => {
+        void removeWorkFolder(element);
+    },
 });
+
+/**
+ * Asks before Remove on a work folder, queues the purge of its scanned data, which removes the
+ * work folder once the data is gone, and reads the Work Folders section again when it ends.
+ *
+ * @param {HTMLElement} button
+ */
+async function removeWorkFolder(button) {
+    const id = button.dataset.workFolderId || "";
+    if (id === "") {
+        return;
+    }
+    let list = [];
+    try {
+        list = JSON.parse(button.dataset.confirmList || "[]");
+    } catch {
+        // A list that does not parse leaves the dialog without one.
+    }
+    const res = await confirmAsk({
+        title: "Remove Work Folder",
+        variant: "danger",
+        okLabel: "Remove Work Folder",
+        okVariant: "danger",
+        message: button.dataset.confirmQuestion || "",
+        listLabel: "What will be deleted:",
+        list: Array.isArray(list) ? list.map(String) : [],
+        task: {
+            followJob: true,
+            jobStarting: PURGE_STARTING,
+            submit: async function () {
+                const resp = await requestJson("/settings/libraries/work-folders/remove", {form: {id}});
+                return queuedJobAnswer(resp.data, PURGE_LOST_ANSWER);
+            },
+        },
+    });
+    if (res.confirmed) {
+        whenFollowedJobEnds(res, reloadWorkFolders, purgeGoesOn);
+    }
+}
+
+/** Reads the Work Folders section again and swaps it in. */
+function reloadWorkFolders() {
+    const section = document.getElementById("work-folders");
+    if (section && window.htmx) {
+        window.htmx.ajax("GET", "/settings/libraries/work-folders", {target: section, swap: "outerHTML"});
+    }
+}
 
 /**
  * Map a path-level combobox option value to the appropriate handler.

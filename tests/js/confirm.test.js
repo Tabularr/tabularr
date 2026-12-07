@@ -9,6 +9,14 @@
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
+
+// The jobs a `followJob` dialog follows, by ID, with the callback that settles each, so a test
+// ends a job the way its terminal task event would.
+const followedJobs = vi.hoisted(() => new Map());
+vi.mock('app/restore-job', () => ({
+    followJob: (jobId, done) => followedJobs.set(jobId, done),
+}));
+
 import { confirmAsk } from 'app/confirm';
 import { setHelpTopics } from 'app/help-topics';
 
@@ -1160,5 +1168,100 @@ describe('confirmAsk — help and escalation', () => {
 
         cancelBtn().click();
         expect((await res).confirmed).toBe(false);
+    });
+});
+
+describe('confirmAsk — task option that follows a queued job (followJob)', () => {
+    /** Sends a task progress event for job `jobId`, as the Mercure bridge does. */
+    function progress(jobId, percent, message) {
+        window.dispatchEvent(new CustomEvent('task-progress-event', {
+            detail: JSON.stringify({task_job_id: jobId, status: 'running', percent, message}),
+        }));
+    }
+
+    function openFollowing(submit) {
+        return confirmAsk({
+            title: 'Purge Scanned Data',
+            message: 'This permanently removes the scanned data.',
+            okLabel: 'Purge Scanned Data',
+            task: {followJob: true, jobStarting: 'The purge is queued.', submit},
+        });
+    }
+
+    it('shows the queued job progress under the text and closes when the job completes', async () => {
+        followedJobs.clear();
+        const promise = openFollowing(() => Promise.resolve({ok: true, jobId: '12'}));
+        okBtn().click();
+        await flush();
+
+        const progressEl = document.querySelector('.confirm-dialog__progress');
+        expect(progressEl.hidden).toBe(false);
+        expect(progressEl.textContent).toContain('The purge is queued.');
+        expect(okBtn().hidden).toBe(true);
+        expect(cancelBtn().textContent).toBe('Close');
+        expect(cancelBtn().disabled).toBe(false);
+
+        progress('12', 40, 'Removed 800 of 2,000 files.');
+        progress('99', 90, 'Another job.');
+        expect(progressEl.textContent).toContain('Removed 800 of 2,000 files.');
+        expect(progressEl.querySelector('.progress__fill').style.width).toBe('40%');
+
+        followedJobs.get('12')({status: 'completed', message: 'Purged the scanned data.'});
+        const res = await promise;
+        expect(res.confirmed).toBe(true);
+        expect(res.jobId).toBe('12');
+        expect(res.jobEnd).toEqual({status: 'completed', message: 'Purged the scanned data.'});
+    });
+
+    it('leaves the job running and answers its ID when Close is pressed before it ends', async () => {
+        followedJobs.clear();
+        const promise = openFollowing(() => Promise.resolve({ok: true, jobId: '13'}));
+        okBtn().click();
+        await flush();
+
+        cancelBtn().click();
+        const res = await promise;
+        expect(res.confirmed).toBe(true);
+        expect(res.jobId).toBe('13');
+        expect(res.jobEnd).toBeNull();
+    });
+
+    it('shows how a failed job ended and answers it when the dialog is closed', async () => {
+        followedJobs.clear();
+        const promise = openFollowing(() => Promise.resolve({ok: true, jobId: '14'}));
+        okBtn().click();
+        await flush();
+
+        followedJobs.get('14')({status: 'failed', message: 'The database is locked.'});
+        expect(errorEl().textContent).toContain('The database is locked.');
+        expect(document.querySelector('.confirm-dialog__progress').hidden).toBe(true);
+
+        cancelBtn().click();
+        const res = await promise;
+        expect(res.jobId).toBe('14');
+        expect(res.jobEnd).toEqual({status: 'failed', message: 'The database is locked.'});
+    });
+
+    it('closes as a plain task does when the request finished the work and queued no job', async () => {
+        followedJobs.clear();
+        const promise = openFollowing(() => Promise.resolve({ok: true}));
+        okBtn().click();
+        await flush();
+
+        const res = await promise;
+        expect(res.confirmed).toBe(true);
+        expect(res.jobId).toBeUndefined();
+        expect(followedJobs.size).toBe(0);
+    });
+
+    it('shows a refused request in the dialog and follows nothing', async () => {
+        followedJobs.clear();
+        openFollowing(() => Promise.resolve({ok: false, error: 'A removal of libraries is held.'}));
+        okBtn().click();
+        await flush();
+
+        expect(errorEl().textContent).toContain('A removal of libraries is held.');
+        expect(followedJobs.size).toBe(0);
+        cancelBtn().click();
     });
 });

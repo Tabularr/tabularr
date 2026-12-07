@@ -41,6 +41,7 @@ use App\Core\Utils\SettingsPath;
 use App\Library\Access\LibraryRootWriteVerifier;
 use App\Library\Cleanup\LibraryDataPurger;
 use App\Library\Libraries\LibraryEditLock;
+use App\Library\Libraries\LibraryRemoval;
 use App\Library\Libraries\LibraryRepository;
 use App\Library\Services\LibraryConfigSyncService;
 use App\Library\Statistics\LibraryStatisticsService;
@@ -48,6 +49,7 @@ use App\Library\Watch\WatchScopeRecord;
 use App\Realtime\Mercure\MercureTopics;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\System\PurgeScannedDataLauncher;
 use App\Web\Config\Icon;
 use App\Web\Http\JsonResponseHeader;
 use App\Web\Http\QueuedReadEvent;
@@ -113,7 +115,6 @@ class LibraryController
         private readonly LibraryRegistry                            $libraryRegistry,
         private readonly \App\Realtime\Mercure\MercureSettings     $mercureSettings,
         private readonly \App\Library\Watch\WatcherCapability $watcherCapability,
-        private readonly LibraryDataPurger                         $libraryDataPurger,
         private readonly Config                                    $config,
         private readonly ProviderAvailability                      $providerAvailability,
         private readonly UnreachableRootGuard                      $rootGuard,
@@ -132,6 +133,8 @@ class LibraryController
         private readonly MediaInfoWaitingCallout                   $mediaInfoWaiting,
         private readonly LibraryPathMoveFollowUp                   $libraryPathMoveFollowUp,
         private readonly LibraryEditLock                           $libraryEditLock,
+        private readonly LibraryRemoval                            $libraryRemoval,
+        private readonly PurgeScannedDataLauncher                  $purgeLauncher,
     ) {}
 
     public function index(Request $request): Response
@@ -481,11 +484,11 @@ class LibraryController
      *
      * POST /settings/libraries/delete
      *
-     * With `purge=1` the library's scanned data is destroyed first (the option
-     * the delete dialog escalates into). Purge before delete is not a
-     * preference: {@see LibraryDataPurger::purgeByLibrary()} finds its rows via
-     * the library's own affinity, so once the config row is gone there is nothing left to
-     * resolve them by, and the data is stranded rather than purged.
+     * With `purge=1` it queues Purge Scanned Data for the library instead, which removes the
+     * library once its scanned data is gone, and answers the job's ID, which the dialog
+     * follows. Purge before delete is not a preference: {@see LibraryDataPurger::purgeByLibrary()}
+     * finds its rows through the library's own affinity, so once the config row is gone there
+     * is nothing left to resolve them by, and the data is stranded rather than purged.
      */
     public function deleteLibrary(Request $request): Response
     {
@@ -502,79 +505,51 @@ class LibraryController
             $this->logger->notice('deleteLibrary missing library ID', LogCategory::forClass(self::class));
             return Response::json(['ok' => false, 'error' => 'Library ID is required.'], 400);
         }
-        // Asked before the purge, which cannot be undone when the save after it is refused.
+        // Asked before the purge is queued, because a purge whose removal is refused cannot be undone.
         $held = $this->refusedWhileHeld();
         if ($held !== null) {
             return $held;
         }
 
-        $libraries = [];
-        $libsResult = $this->libraryRepository->listLibrariesWithPaths();
-        if ($libsResult->isSuccess()) {
-            $libraries = $this->mergeConfigOnlyKeys($libsResult->getValue());
-        }
-
-        $matchesDeleted = static function ($lib) use ($deleteId): bool {
-            /** @var array{id?: int, config_key?: string} $lib */
-            $cfgKey = Cast::toString($lib['config_key'] ?? Cast::toString($lib['id'] ?? ''));
-            return $cfgKey === $deleteId;
-        };
-
-        $purged = false;
         if ($this->wantsPurge($request)) {
-            $libraryDbId = 0;
-            foreach ($libraries as $lib) {
-                if ($matchesDeleted($lib)) {
-                    /** @var array{id?: int} $lib */
-                    $libraryDbId = Cast::toInt($lib['id'] ?? 0);
+            $library = [];
+            foreach ($this->libraryRemoval->librariesToSave() as $row) {
+                if (Cast::toString($row['config_key'] ?? Cast::toString($row['id'] ?? '')) === $deleteId) {
+                    $library = $row;
                     break;
                 }
             }
+            $libraryDbId = Cast::toInt($library['id'] ?? 0);
             if ($libraryDbId <= 0) {
                 $this->logger->notice('deleteLibrary purge requested for unknown library key=' . $deleteId, LogCategory::forClass(self::class));
                 return Response::json(['ok' => false, 'error' => 'Unknown library.'], 404);
             }
 
-            $purgeResult = $this->libraryDataPurger->purgeByLibrary($libraryDbId)
-                ->log($this->resultHandler, __METHOD__);
-            if ($purgeResult->isFailure()) {
-                // Nothing has been deleted yet, so this is a clean stop.
-                $this->logger->warning('deleteLibrary purge failed error=' . $purgeResult->getMessage(), LogCategory::forClass(self::class));
-                return Response::json([
-                    'ok'    => false,
-                    'error' => 'Purge failed, and the library was not deleted. ' . ReaderMessage::of($purgeResult),
-                ], 500);
-            }
-            $purged = true;
+            return $this->purgeQueued($this->purgeLauncher->library($libraryDbId, Cast::toString($library['name'] ?? ''), $deleteId));
         }
 
-        $libraries = array_values(array_filter(
-            $libraries,
-            static fn($lib): bool => !$matchesDeleted($lib),
-        ));
-
-        $result = $this->libraryConfigSyncService->saveLibraries($libraries)->asAnswer()
-            ->log($this->resultHandler, __METHOD__);
-        if ($result->isFailure()) {
-            $this->logger->notice('deleteLibrary saveLibraries failed error=' . $result->getMessage(), LogCategory::forClass(self::class));
-            return Response::json([
-                'ok' => false,
-                // The purge already happened and cannot be undone. Reporting a
-                // bare "Delete failed" here would leave the user believing their
-                // scanned data survived, so say plainly which half went through.
-                'error' => $this->deleteFailedMessage($purged, 'library') . ReaderMessage::of($result),
-            ], 400);
+        $removed = $this->libraryRemoval->removeLibraryUnderLock($deleteId);
+        if ($removed->isFailure()) {
+            $this->logger->notice('deleteLibrary failed error=' . $removed->getMessage(), LogCategory::forClass(self::class));
+            return Response::json(['ok' => false, 'error' => ReaderMessage::of($removed)], 400);
         }
 
-        $libraries = [];
-        $libsResult = $this->libraryRepository->listLibrariesWithPaths();
-        if ($libsResult->isSuccess()) {
-            $libraries = $this->mergeConfigOnlyKeys($libsResult->getValue());
+        return Response::html($this->libraryListHtml($this->libraryRemoval->librariesToSave()));
+    }
+
+    /**
+     * The answer to a delete that queued a purge: the job's ID, or why it was not queued.
+     *
+     * @param Result<int> $launched
+     */
+    private function purgeQueued(Result $launched): Response
+    {
+        if ($launched->isFailureOrNoOp()) {
+            $this->logger->warning('Purge Scanned Data was not queued: ' . $launched->getMessage(), LogCategory::forClass(self::class));
+            return Response::json(['ok' => false, 'error' => 'The purge could not be queued, and nothing was deleted. ' . ReaderMessage::of($launched)], 500);
         }
 
-        $html = $this->libraryListHtml($libraries);
-
-        return Response::html($html);
+        return Response::json(['ok' => true, 'message' => 'Purge Scanned Data queued.', 'data' => ['job_id' => $launched->getValue()]]);
     }
 
     /**
@@ -1461,45 +1436,7 @@ class LibraryController
      */
     private function mergeConfigOnlyKeys(array $libraries): array
     {
-        $flags = [];
-        $libraryFlags = [];
-        foreach ($this->libraryRegistry->getLibraries() as $library) {
-            $libraryFlags[strtolower($library->id)] = array_intersect_key($library->toConfigArray(), array_flip(Library::CONFIG_ONLY_KEYS));
-            foreach ($library->paths as $path) {
-                $key = strtolower($library->id) . "\0" . PathNormalizer::onDiskKey($path->path);
-                $flags[$key] = array_intersect_key($path->toConfigArray(), array_flip(LibraryPath::CONFIG_ONLY_KEYS));
-            }
-        }
-
-        if ($libraryFlags === []) {
-            return $libraries;
-        }
-
-        foreach ($libraries as &$library) {
-            if (!is_array($library)) {
-                continue;
-            }
-            $libraryKey = Cast::toString($library['config_key'] ?? Cast::toString($library['id'] ?? ''));
-            $library = array_merge($library, $libraryFlags[strtolower($libraryKey)] ?? []);
-            $paths = $library['paths'] ?? [];
-            if (!is_array($paths)) {
-                continue;
-            }
-            foreach ($paths as &$path) {
-                if (!is_array($path)) {
-                    continue;
-                }
-                $pathKey = strtolower($libraryKey) . "\0" . PathNormalizer::onDiskKey(Cast::toString($path['path'] ?? ''));
-                if (array_key_exists($pathKey, $flags)) {
-                    $path = array_merge($path, $flags[$pathKey]);
-                }
-            }
-            unset($path);
-            $library['paths'] = $paths;
-        }
-        unset($library);
-
-        return $libraries;
+        return $this->libraryRemoval->withConfigOnlyKeys($libraries);
     }
 
     /** The answer to a change of the libraries while a removal is held, or null when it may go on. */
@@ -1542,22 +1479,6 @@ class LibraryController
     }
 
     /**
-     * Prefix for a delete failure, naming what the purge already destroyed.
-     *
-     * A purge that succeeded is not undone by a failed delete, so the two cases
-     * cannot share a message: "Delete failed" alone would let the user assume
-     * their scanned data is still there.
-     */
-    private function deleteFailedMessage(bool $purged, string $scope): string
-    {
-        if (!$purged) {
-            return '';
-        }
-        return 'The scanned data for this ' . $scope . ' was purged, but the '
-            . $scope . ' itself could not be removed: ';
-    }
-
-    /**
      * Find the index of the library with the given config key in the DB-sourced list,
      * or null when no library matches.
      *
@@ -1582,8 +1503,9 @@ class LibraryController
      *
      * POST /settings/libraries/path/delete
      *
-     * With `purge=1` the path's scanned data is destroyed first. See
-     * {@see deleteLibrary()} for why the purge cannot run afterwards.
+     * With `purge=1` it queues Purge Scanned Data for the path instead, which removes the path
+     * once its scanned data is gone, and answers the job's ID. See {@see deleteLibrary()} for
+     * why the purge cannot run afterwards.
      */
     public function deletePath(Request $request): Response
     {
@@ -1601,93 +1523,31 @@ class LibraryController
             $this->logger->notice('deletePath missing library key or path', LogCategory::forClass(self::class));
             return Response::json(['ok' => false, 'error' => 'Library and path are required.'], 400);
         }
-        // Asked before the purge, which cannot be undone when the save after it is refused.
+        // Asked before the purge is queued, because a purge whose removal is refused cannot be undone.
         $held = $this->refusedWhileHeld();
         if ($held !== null) {
             return $held;
         }
 
-        $libraries = [];
-        $libsResult = $this->libraryRepository->listLibrariesWithPaths();
-        if ($libsResult->isSuccess()) {
-            $libraries = $this->mergeConfigOnlyKeys($libsResult->getValue());
-        }
-
-        $libraryIndex = $this->findLibraryIndexByConfigKey($libraries, $libraryKey);
-        if ($libraryIndex === null) {
-            $this->logger->notice('deletePath unknown library key=' . $libraryKey, LogCategory::forClass(self::class));
-            return Response::json(['ok' => false, 'error' => 'Unknown library.'], 400);
-        }
-
-        /** @var array{paths?: array<int, array{path?: string}>} $library */
-        $library = &$libraries[$libraryIndex];
-        $paths = is_array($library['paths'] ?? null) ? $library['paths'] : [];
-
-        // Keep the row's OWN path string: `$origPath` is a normalized match key,
-        // but the purge matches media_files rows on the stored path as written.
-        $matchedPath = '';
-        foreach ($paths as $p) {
-            if (PathNormalizer::normalize(Cast::toString($p['path'] ?? '')) === $origPath) {
-                $matchedPath = trim(Cast::toString($p['path'] ?? ''));
-                break;
-            }
-        }
-
-        $before = count($paths);
-        $paths = array_values(array_filter(
-            $paths,
-            fn(array $p): bool => PathNormalizer::normalize(Cast::toString($p['path'] ?? '')) !== $origPath,
-        ));
-        if (count($paths) === $before) {
-            $this->logger->notice('deletePath path not found path=' . LogText::path($origPath), LogCategory::forClass(self::class));
-            return Response::json(['ok' => false, 'error' => 'Path not found.'], 400);
-        }
-
-        $purged = false;
         if ($this->wantsPurge($request)) {
+            // The purge matches media_files rows on the stored path as written, not on the
+            // normalized match key the dialog posts.
+            $matchedPath = $this->libraryRemoval->storedPath($libraryKey, $origPath);
             if ($matchedPath === '') {
-                $this->logger->notice('deletePath purge requested but path row is blank path=' . LogText::path($origPath), LogCategory::forClass(self::class));
+                $this->logger->notice('deletePath purge requested for a path the library does not have path=' . LogText::path($origPath), LogCategory::forClass(self::class));
                 return Response::json(['ok' => false, 'error' => 'Path not found.'], 400);
             }
-            $purgeResult = $this->libraryDataPurger->purgeByPath($matchedPath)
-                ->log($this->resultHandler, __METHOD__);
-            if ($purgeResult->isFailure()) {
-                // Nothing has been deleted yet, so this is a clean stop.
-                $this->logger->warning('deletePath purge failed error=' . $purgeResult->getMessage(), LogCategory::forClass(self::class));
-                return Response::json([
-                    'ok'    => false,
-                    'error' => 'Purge failed, and the path was not deleted. ' . ReaderMessage::of($purgeResult),
-                ], 500);
-            }
-            $purged = true;
+
+            return $this->purgeQueued($this->purgeLauncher->path($matchedPath, $libraryKey));
         }
 
-        $library['paths'] = $paths;
-
-        $result = $this->libraryConfigSyncService->saveLibraries($libraries)->asAnswer()
-            ->log($this->resultHandler, __METHOD__);
-        if ($result->isFailure()) {
-            $this->logger->notice('deletePath saveLibraries failed error=' . $result->getMessage(), LogCategory::forClass(self::class));
-            return Response::json([
-                'ok'    => false,
-                'error' => $this->deleteFailedMessage($purged, 'path') . ReaderMessage::of($result),
-            ], 400);
+        $removed = $this->libraryRemoval->removePathUnderLock($libraryKey, $origPath);
+        if ($removed->isFailure()) {
+            $this->logger->notice('deletePath failed error=' . $removed->getMessage(), LogCategory::forClass(self::class));
+            return Response::json(['ok' => false, 'error' => ReaderMessage::of($removed)], 400);
         }
 
-        // The write verdict goes with the path. Nothing reads a row for storage that is no
-        // longer configured, so this is housekeeping, and it keeps the table the size of the
-        // configuration rather than the size of its history.
-        $this->libraryRootWriteVerifier->forget($matchedPath === '' ? $origPath : $matchedPath);
-
-        $libraries = [];
-        $libsResult = $this->libraryRepository->listLibrariesWithPaths();
-        if ($libsResult->isSuccess()) {
-            $libraries = $this->mergeConfigOnlyKeys($libsResult->getValue());
-        }
-
-        $html = $this->libraryListHtml($libraries);
-
-        return Response::html($html);
+        return Response::html($this->libraryListHtml($this->libraryRemoval->librariesToSave()));
     }
 
     /**

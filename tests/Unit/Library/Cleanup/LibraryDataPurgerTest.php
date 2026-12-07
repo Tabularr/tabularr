@@ -19,6 +19,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\BulkDeletionGuard;
 use App\Library\Cleanup\LibraryDataPurger;
+use App\Library\Cleanup\PurgeWorkTables;
 use App\Library\Cleanup\RegenerableFileDataCleaner;
 use App\Library\Cleanup\SearchIndexCompactor;
 use App\Library\Cleanup\TaskFileHistoryPurge;
@@ -793,7 +794,7 @@ final class LibraryDataPurgerTest extends TestCase
             self::assertSame(1, $this->countRows($db, $table, $column, $id), 'Fixture row missing from ' . $table . '.');
         }
 
-        $result = $this->createPurger($db, [], true, 1)->purgeByPath($path);
+        $result = $this->createPurger($db, [], true)->purgeByPath($path);
         self::assertTrue($result->isSuccess(), 'Purge failed: ' . $result->getMessage());
 
         foreach ($seeded as [$table, $column, $id]) {
@@ -915,7 +916,7 @@ final class LibraryDataPurgerTest extends TestCase
         );
         $outerTitleId = (int) $db->lastInsertRowID();
 
-        $result = $this->createPurger($db, [], true, 1)->purgeByPath($outerPath);
+        $result = $this->createPurger($db, [], true)->purgeByPath($outerPath);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(0, $this->countRows($db, 'media_titles', 'id', $outerTitleId), 'A title with no file under the purged path goes.');
@@ -1579,20 +1580,25 @@ final class LibraryDataPurgerTest extends TestCase
         self::assertSame($expected, $this->purgeSnapshot($db, array_keys($ids)));
     }
 
+    /**
+     * A purge deletes the files a batch at a time and then the titles a batch at a time, each
+     * batch in a transaction of its own. A failed identity delete rolls back its batch of titles
+     * whole, so every title keeps its volumes, entries, items, and links, and a second purge of
+     * the same scope finishes it.
+     */
     #[DataProvider('identityDeleteFailures')]
-    public function testAnIdentityDeleteFailureRollsBackEarlierPurgeWrites(string $table): void
+    public function testAnIdentityDeleteFailureRollsBackItsBatchAndARerunFinishes(string $table): void
     {
         $db = $this->createDatabaseConnection();
         $this->runMigration($db);
         $scope = $this->tempDir . '/purged';
-        [, , , $fileId] = $this->seedEpisodeWithFile($db, $scope . '/Show', $scope . '/Show/S01E01.mkv', 1, 1);
+        [$titleId, , , $fileId] = $this->seedEpisodeWithFile($db, $scope . '/Show', $scope . '/Show/S01E01.mkv', 1, 1);
         $this->seedEpisodeWithFile($db, $this->tempDir . '/kept/Show', $this->tempDir . '/kept/Show/S01E02.mkv', 1, 2);
         $this->seedMediaInfoGeneral($db, $fileId);
         $this->seedServarrFile($db, $fileId, 100);
         $this->seedMediaFileEvent($db, $fileId);
-        $tables = ['media_files', 'media_entry_items', 'media_items', 'media_entries', 'media_volumes', 'media_titles',
-            'mediainfo_general_tracks', 'mediamanager_files', 'media_file_events'];
-        $before = $this->purgeSnapshot($db, $tables);
+        $identity = ['media_entry_items', 'media_items', 'media_entries', 'media_volumes', 'media_titles'];
+        $before = $this->purgeSnapshot($db, $identity);
         $filesAtFailure = [];
         $db->createFunction('observe_purge_failure', static function () use ($db, $fileId, &$filesAtFailure): int {
             $filesAtFailure[] = (int) $db->querySingle('SELECT COUNT(*) FROM media_files WHERE id = ' . $fileId);
@@ -1603,9 +1609,68 @@ final class LibraryDataPurgerTest extends TestCase
 
         $result = $this->createPurger($db, [$fileId])->purgeByPath($scope);
 
-        self::assertSame([true, [0]], [$result->isFailure(), $filesAtFailure]);
+        self::assertSame([true, [0]], [$result->isFailure(), $filesAtFailure], 'The files went in their own batch before the titles.');
         self::assertStringContainsString('identity delete refused', $result->getMessage());
-        self::assertSame($before, $this->purgeSnapshot($db, $tables));
+        self::assertSame($before, $this->purgeSnapshot($db, $identity), 'The failed batch left a title without part of its identity.');
+        foreach (['media_files' => 'id', 'mediainfo_general_tracks' => 'media_file_id', 'mediamanager_files' => 'media_file_id', 'media_file_events' => 'media_file_id'] as $fileTable => $column) {
+            self::assertSame(0, $this->countRows($db, $fileTable, $column, $fileId), $fileTable . ' kept a row of a file its batch deleted.');
+        }
+        self::assertEmpty($this->foreignKeyViolations($db));
+
+        $db->exec('DROP TRIGGER temp.refuse_identity_delete');
+        $rerun = $this->createPurger($db, [])->purgeByPath($scope);
+
+        self::assertTrue($rerun->isSuccess(), $rerun->getMessage());
+        self::assertSame(0, $this->countRows($db, 'media_titles', 'id', $titleId), 'A second purge did not finish the scope.');
+        self::assertSame(1, (int) $db->querySingle('SELECT COUNT(*) FROM media_titles'), 'The title outside the scope went.');
+    }
+
+    /**
+     * A purge stopped between two batches of titles leaves each title whole or gone: none keeps
+     * an item without its links, an entry without its volume, or a volume without its title.
+     */
+    public function testAPurgeStoppedBetweenTitleBatchesLeavesEachTitleWholeOrGone(): void
+    {
+        $db = $this->createDatabaseConnection();
+        $this->runMigration($db);
+        $scope = $this->tempDir . '/purged';
+        $titleIds = [];
+        $fileIds = [];
+        foreach (['Alpha', 'Beta', 'Gamma'] as $name) {
+            [$titleId, , , $first] = $this->seedEpisodeWithFile($db, $scope . '/' . $name, $scope . '/' . $name . '/S01E01.mkv', 1, 1);
+            [, , , $second] = $this->seedEpisodeWithFile($db, $scope . '/' . $name, $scope . '/' . $name . '/S01E02.mkv', 1, 2, $titleId);
+            $titleIds[] = $titleId;
+            array_push($fileIds, $first, $second);
+        }
+        $heard = [];
+
+        $result = $this->createPurger($db, $fileIds, fileBatch: 2, titleBatch: 1, expectedCalls: 3)->purgeByPath(
+            $scope,
+            static function (string $step, int $done, int $total) use (&$heard): bool {
+                $heard[] = $step . ' ' . $done . '/' . $total;
+
+                return $step !== 'titles';
+            },
+        );
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(['files 2/6', 'files 4/6', 'files 6/6', 'titles 1/3'], $heard);
+        self::assertSame(0, (int) $db->querySingle('SELECT COUNT(*) FROM media_files'), 'Every file went before the titles.');
+        self::assertSame(0, $this->countRows($db, 'media_titles', 'id', $titleIds[0]), 'The first batch of titles went.');
+        foreach ([$titleIds[1], $titleIds[2]] as $kept) {
+            self::assertSame(
+                [1, 1, 2, 2, 2],
+                [
+                    $this->countRows($db, 'media_titles', 'id', $kept),
+                    $this->countRows($db, 'media_volumes', 'media_title_id', $kept),
+                    $this->countRows($db, 'media_entries', 'media_title_id', $kept),
+                    $this->countRows($db, 'media_items', 'media_title_id', $kept),
+                    $this->countRows($db, 'media_entry_items', 'media_title_id', $kept),
+                ],
+                'A title the stopped purge had not reached lost part of its identity.',
+            );
+        }
+        self::assertEmpty($this->foreignKeyViolations($db));
     }
 
     /** @return array<string, array{string}> */
@@ -1836,7 +1901,7 @@ final class LibraryDataPurgerTest extends TestCase
      *              re-implementation of that list and cannot notice a table missing
      *              from the real one.
      * @param ?int  $expectedCalls Overrides how many times the per-file collaborators
-     *              should run. Only an identity-only re-run needs it. See below.
+     *              should run. Only a removal of chosen titles with no file needs it. See below.
      * @param int   $guardPercent The `library.bulk_delete_guard_percent` the purge preview
      *              measures its share against.
      */
@@ -1846,6 +1911,8 @@ final class LibraryDataPurgerTest extends TestCase
         bool    $realTier1 = false,
         ?int    $expectedCalls = null,
         int     $guardPercent = 50,
+        int     $fileBatch = 2_000,
+        int     $titleBatch = 200,
     ): LibraryDataPurger {
         $libraryDb = self::createStub(MainDatabase::class);
         $libraryDb->method('getDb')->willReturn($db);
@@ -1894,23 +1961,26 @@ final class LibraryDataPurgerTest extends TestCase
                 });
         }
 
-        // The no-op guard returns before calling any collaborator, so a scope
-        // holding nothing at all expects zero calls. A scope that still owns
-        // titles but has no files left is NOT that case: the transaction runs
-        // and passes an empty id list down, so those tests pass $expectedCalls
-        // explicitly. Each expects() call needs its own matcher instance. A
-        // shared one accumulates the invocation count across both mocked methods
-        // instead of tracking each independently.
+        // A scope purge calls the per-file collaborators once for each batch of
+        // files, so a scope with no file left calls them never and the tests' few
+        // files take one batch. A removal of chosen titles runs one transaction,
+        // which passes an empty id list down when the titles hold no file, so
+        // those tests pass $expectedCalls explicitly. Each expects() call needs
+        // its own matcher instance. A shared one accumulates the invocation
+        // count across both mocked methods instead of tracking each independently.
         $expectedCalls ??= $expectedFileIds === [] ? 0 : 1;
         $sortedExpected = $expectedFileIds;
         sort($sortedExpected);
 
         // Order-independent: collectFileIds*/collectOrphanedFileIds don't
         // guarantee row order, only set membership.
-        $matchesExpectedIds = self::callback(function (array $ids) use ($sortedExpected): bool {
+        // One batch takes every expected id. Several batches each take some of them.
+        $matchesExpectedIds = self::callback(function (array $ids) use ($sortedExpected, $expectedCalls): bool {
             $sortedActual = $ids;
             sort($sortedActual);
-            return $sortedActual === $sortedExpected;
+            return $expectedCalls > 1
+                ? $ids !== [] && array_diff($ids, $sortedExpected) === []
+                : $sortedActual === $sortedExpected;
         });
 
         $taskRunHistory = $this->createMock(TaskFileHistoryPurge::class);
@@ -1941,6 +2011,9 @@ final class LibraryDataPurgerTest extends TestCase
             new LibraryFirstScans($libraryDb, $runnerFactory, $logger, ProbeGuardFactory::probesEverything()),
             new ResultHandler(self::createStub(LoggerInterface::class)),
             self::createStub(LoggerInterface::class),
+            new PurgeWorkTables($libraryDb, $runnerFactory, $logger),
+            $fileBatch,
+            $titleBatch,
         );
     }
 
@@ -2062,10 +2135,17 @@ final class LibraryDataPurgerTest extends TestCase
 
         $mediaFileRemovalRepository = self::createStub(MediaFileRemovalRepository::class);
         $mediaFileRemovalRepository->method('configuredPathsInside')->willReturn(Result::successWithArray([]));
-        $mediaFileRemovalRepository->method('collectFileIdsUnderPath')->willReturn(Result::successWithArray([1]));
+        $mediaFileRemovalRepository->method('stageFilesUnderPath')->willReturn(Result::successWithInt(1));
 
         $mediaIdentityPurgeRepository = self::createStub(MediaIdentityPurgeRepository::class);
-        $mediaIdentityPurgeRepository->method('collectTitleIdsUnderPath')->willReturn(Result::successWithArray([]));
+        $mediaIdentityPurgeRepository->method('stageTitlesUnderPath')->willReturn(Result::successWithInt(0));
+
+        $workTables = self::createStub(PurgeWorkTables::class);
+        $workTables->method('reset')->willReturn(Result::success());
+        $workTables->method('clear')->willReturn(Result::success());
+        $workTables->method('stageItemsOfStagedFiles')->willReturn(Result::successWithInt(0));
+        $workTables->method('remaining')->willReturn(Result::successWithArray(['files' => 1, 'titles' => 0]));
+        $workTables->method('nextFiles')->willReturnOnConsecutiveCalls(Result::successWithArray([1]), Result::successWithArray([]));
 
         $writeTransaction = self::createStub(MediaWriteTransaction::class);
         $writeTransaction->method('run')->willReturn($transactionResult);
@@ -2085,6 +2165,7 @@ final class LibraryDataPurgerTest extends TestCase
             self::createStub(LibraryFirstScans::class),
             new ResultHandler($logger),
             $logger,
+            $workTables,
         );
     }
 

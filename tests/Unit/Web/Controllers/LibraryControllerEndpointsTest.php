@@ -33,7 +33,6 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Access\LibraryRootWriteVerifier;
-use App\Library\Cleanup\LibraryDataPurger;
 use App\Library\Libraries\LibraryRepository;
 use App\Library\Libraries\TopLevelFolderRepository;
 use App\Library\Services\LibraryConfigSyncService;
@@ -87,8 +86,6 @@ final class LibraryControllerEndpointsTest extends TestCase
     private ConnectionRegistry $connectionRegistry;
     /** @var Stub&LibraryRegistry */
     private LibraryRegistry $libraryRegistry;
-    /** @var MockObject&LibraryDataPurger */
-    private LibraryDataPurger $dataPurger;
     /** @var Stub&LibraryStatisticsService */
     private LibraryStatisticsService $statsService;
     private InstrumentedRootGuard $rootGuard;
@@ -160,7 +157,6 @@ final class LibraryControllerEndpointsTest extends TestCase
         $this->statsService->method('getStats')->willReturnCallback(
             fn(): Result => Result::successWithArray($this->cachedStats),
         );
-        $this->dataPurger = $this->createMock(LibraryDataPurger::class);
 
         $this->rootGuard = new InstrumentedRootGuard();
         $this->logger = new SpyLogger();
@@ -176,7 +172,6 @@ final class LibraryControllerEndpointsTest extends TestCase
             $this->libraryRegistry,
             new \App\Realtime\Mercure\MercureSettings('', null, null, false),
             new \App\Library\Watch\WatcherCapability(\App\Core\Platform\HostPlatform::Linux, static fn(): bool => true),
-            $this->dataPurger,
             $this->config,
             new ProviderAvailability($this->connectionRegistry),
             // A real guard with a frozen clock, so no probe is ever slow enough to mark a
@@ -209,6 +204,15 @@ final class LibraryControllerEndpointsTest extends TestCase
             ),
             $this->moveFollowUp = $this->createMock(\App\Web\Services\LibraryPathMoveFollowUp::class),
             \App\Library\Libraries\LibraryEditLock::in($this->lockDir = $this->createTemporaryDirectory('library-edit-lock')),
+            new \App\Library\Libraries\LibraryRemoval(
+                $this->libraryRepo,
+                $this->libraryRegistry,
+                $this->syncService,
+                self::createStub(LibraryRootWriteVerifier::class),
+                \App\Library\Libraries\LibraryEditLock::in($this->lockDir),
+                self::createStub(ResultHandler::class),
+            ),
+            new \App\Tasks\System\PurgeScannedDataLauncher($this->taskHandler, new TaskRegistry(), self::createStub(ResultHandler::class)),
         );
         $this->pathMetadata->method('posted')->willReturnCallback(fn(array $body): Result => $this->postedMetadata ?? Result::successWithArray(
             array_intersect_key($body, ['metadata_source' => 1, 'episode_order' => 1, 'provider_language' => 1, 'certification_country' => 1]),
@@ -547,24 +551,19 @@ final class LibraryControllerEndpointsTest extends TestCase
         }
     }
 
-    /** @return iterable<string, array{bool, int, string}> */
-    public static function pathPurgeFailures(): iterable
-    {
-        yield 'purge fails' => [false, 500, 'Purge failed, and the path was not deleted. ' . ReaderMessage::DATABASE_ERROR];
-        yield 'delete fails after purge' => [true, 400, 'The scanned data for this path was purged, but the path itself could not be removed: Save storage failed'];
-    }
-
-    #[DataProvider('pathPurgeFailures')]
-    public function testDeletePathDistinguishesPurgeAndSaveFailures(bool $purged, int $status, string $error): void
+    public function testADeleteWhosePurgeCannotBeQueuedDeletesNothing(): void
     {
         $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([
             ['config_key' => 'movies', 'paths' => [['path' => '/media/old']]],
         ]));
-        $this->dataPurger->method('purgeByPath')->willReturn($purged ? Result::successWithArray([]) : Result::databaseFailure('Purge storage failed'));
-        $this->syncService->expects($purged ? self::once() : self::never())->method('saveLibraries')->willReturn(Result::fileSystemFailure('Save storage failed'));
-        self::assertSame([$status, ['Content-Type' => 'application/json; charset=UTF-8'], ['ok' => false, 'error' => $error]], self::jsonSnapshot($this->controller->deletePath($this->mockRequest([
-            'library_config_key' => 'movies', 'orig_path' => '/media/old', 'purge' => '1',
-        ]))));
+        $this->taskHandler->method('launch')->willReturn(Result::databaseFailure('Queue storage failed'));
+        $this->syncService->expects(self::never())->method('saveLibraries');
+        self::assertSame(
+            [500, ['Content-Type' => 'application/json; charset=UTF-8'], ['ok' => false, 'error' => 'The purge could not be queued, and nothing was deleted. ' . ReaderMessage::DATABASE_ERROR]],
+            self::jsonSnapshot($this->controller->deletePath($this->mockRequest([
+                'library_config_key' => 'movies', 'orig_path' => '/media/old', 'purge' => '1',
+            ]))),
+        );
     }
 
     /** @return iterable<string, array{string, array<string, mixed>, string}> */
@@ -730,50 +729,42 @@ final class LibraryControllerEndpointsTest extends TestCase
     {
         $this->libraryRepo->method('listLibrariesWithPaths')
             ->willReturn(Result::successWithArray([['id' => 7, 'config_key' => 'movies']]));
-        $this->syncService->method('saveLibraries')->willReturn(Result::success());
+        $this->syncService->expects($this->once())->method('saveLibraries')->with([])->willReturn(Result::success());
         $this->viewRenderer->method('render')->willReturn('<div>empty</div>');
-        $this->dataPurger->expects($this->never())->method('purgeByLibrary');
+        $this->taskHandler->expects($this->never())->method('launch');
 
         $response = $this->controller->deleteLibrary($this->mockRequest(['_prev_id' => 'movies']));
         $this->assertSame(200, $response->getStatusCode());
     }
 
-    public function testDeleteLibraryPurgesBeforeRemovingTheConfigRow(): void
+    public function testDeleteLibraryWithItsPurgeQueuesThePurgeThatRemovesTheLibraryAfterIt(): void
     {
         $this->libraryRepo->method('listLibrariesWithPaths')
-            ->willReturn(Result::successWithArray([['id' => 7, 'config_key' => 'movies']]));
-        $this->viewRenderer->method('render')->willReturn('<div>empty</div>');
+            ->willReturn(Result::successWithArray([['id' => 7, 'config_key' => 'movies', 'name' => 'Movies']]));
 
-        // Order is load-bearing, not cosmetic: purgeByLibrary() resolves its rows
-        // through the library's own affinity, so a purge after the config row is
-        // gone would find nothing and silently strand the data.
-        $calls = [];
-        $this->dataPurger->expects($this->once())->method('purgeByLibrary')->with(7)
-            ->willReturnCallback(function () use (&$calls): Result {
-                $calls[] = 'purge';
-                return Result::successWithArray(['files_deleted' => 3]);
-            });
-        $this->syncService->expects($this->once())->method('saveLibraries')
-            ->willReturnCallback(function () use (&$calls): Result {
-                $calls[] = 'save';
-                return Result::success();
-            });
+        // Order is load-bearing, not cosmetic: purgeByLibrary() resolves its rows through the
+        // library's own affinity, so the request removes nothing and the job removes the
+        // library once its purge is done.
+        $this->syncService->expects($this->never())->method('saveLibraries');
+        $this->taskHandler->expects($this->once())->method('launch')
+            ->with($this->callback(static fn(array $launch): bool => $launch['options'] === [
+                'purge_library_id' => 7, 'then_remove' => 'library', 'remove_key' => 'movies',
+            ] && $launch['target_summary'] === 'Movies'))
+            ->willReturn(Result::successWithArray(['job_id' => 31]));
 
         $response = $this->controller->deleteLibrary($this->mockRequest([
             '_prev_id' => 'movies', 'purge' => '1',
         ]));
 
         $this->assertSame(200, $response->getStatusCode());
-        $this->assertSame(['purge', 'save'], $calls);
+        $this->assertSame(['ok' => true, 'message' => 'Purge Scanned Data queued.', 'data' => ['job_id' => 31]], json_decode($response->getBody(), true));
     }
 
-    public function testDeleteLibraryLeavesTheLibraryAloneWhenThePurgeFails(): void
+    public function testDeleteLibraryLeavesTheLibraryAloneWhenThePurgeCannotBeQueued(): void
     {
         $this->libraryRepo->method('listLibrariesWithPaths')
             ->willReturn(Result::successWithArray([['id' => 7, 'config_key' => 'movies']]));
-        $this->dataPurger->method('purgeByLibrary')->willReturn(Result::databaseFailure('disk on fire'));
-        // A failed purge must abort the whole thing. Deleting anyway would
-        // destroy the config while leaving the data it was supposed to remove.
+        $this->taskHandler->method('launch')->willReturn(Result::databaseFailure('disk on fire'));
         $this->syncService->expects($this->never())->method('saveLibraries');
 
         $response = $this->controller->deleteLibrary($this->mockRequest([
@@ -781,32 +772,14 @@ final class LibraryControllerEndpointsTest extends TestCase
         ]));
 
         $this->assertSame(500, $response->getStatusCode());
-        $this->assertStringContainsString('was not deleted', $response->getBody());
-    }
-
-    public function testDeleteLibrarySaysTheDataIsGoneWhenThePurgeWorkedButTheDeleteDidNot(): void
-    {
-        $this->libraryRepo->method('listLibrariesWithPaths')
-            ->willReturn(Result::successWithArray([['id' => 7, 'config_key' => 'movies']]));
-        $this->dataPurger->method('purgeByLibrary')->willReturn(Result::successWithArray([]));
-        $this->syncService->method('saveLibraries')->willReturn(Result::fileSystemFailure('config is read-only'));
-
-        $response = $this->controller->deleteLibrary($this->mockRequest([
-            '_prev_id' => 'movies', 'purge' => '1',
-        ]));
-
-        $this->assertSame(400, $response->getStatusCode());
-        // The purge is not undone by the failed delete. A bare "Delete failed"
-        // here would let the user believe their scanned data survived.
-        $this->assertStringContainsString('was purged', $response->getBody());
-        $this->assertStringContainsString('could not be removed', $response->getBody());
+        $this->assertStringContainsString('nothing was deleted', $response->getBody());
     }
 
     public function testDeleteLibraryRefusesToPurgeAnUnknownLibrary(): void
     {
         $this->libraryRepo->method('listLibrariesWithPaths')
             ->willReturn(Result::successWithArray([['id' => 7, 'config_key' => 'movies']]));
-        $this->dataPurger->expects($this->never())->method('purgeByLibrary');
+        $this->taskHandler->expects($this->never())->method('launch');
         $this->syncService->expects($this->never())->method('saveLibraries');
 
         $response = $this->controller->deleteLibrary($this->mockRequest([
@@ -821,14 +794,16 @@ final class LibraryControllerEndpointsTest extends TestCase
         $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([
             ['config_key' => 'movies', 'paths' => [['path' => '/media/movies/']]],
         ]));
-        $this->syncService->method('saveLibraries')->willReturn(Result::success());
-        $this->viewRenderer->method('render')->willReturn('<div>empty</div>');
+        $this->syncService->expects($this->never())->method('saveLibraries');
 
         // The request's orig_path is matched through a NORMALIZED key, but the
         // purge matches media_files rows on the path as stored. So the row's
-        // own string has to be what reaches the purger, trailing slash and all.
-        $this->dataPurger->expects($this->once())->method('purgeByPath')->with('/media/movies/')
-            ->willReturn(Result::successWithArray([]));
+        // own string has to be what reaches the purge, trailing slash and all.
+        $this->taskHandler->expects($this->once())->method('launch')
+            ->with($this->callback(static fn(array $launch): bool => $launch['options'] === [
+                'purge_path' => '/media/movies/', 'then_remove' => 'path', 'remove_key' => 'movies',
+            ]))
+            ->willReturn(Result::successWithArray(['job_id' => 32]));
 
         $response = $this->controller->deletePath($this->mockRequest([
             'library_config_key' => 'movies', 'orig_path' => '/media/movies', 'purge' => '1',
@@ -986,7 +961,7 @@ final class LibraryControllerEndpointsTest extends TestCase
         ]));
         $this->syncService->method('saveLibraries')->willReturn(Result::success());
         $this->viewRenderer->method('render')->willReturn('<div>empty</div>');
-        $this->dataPurger->expects($this->never())->method('purgeByPath');
+        $this->taskHandler->expects($this->never())->method('launch');
 
         $response = $this->controller->deletePath($this->mockRequest([
             'library_config_key' => 'movies', 'orig_path' => '/media/movies', 'purge' => '0',

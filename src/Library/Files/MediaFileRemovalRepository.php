@@ -22,6 +22,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
+use App\Library\Cleanup\PurgeWorkTables;
 use App\Library\Identity\MediaIdentityPurgeRepository;
 use App\Library\Libraries\LibraryPathAffinitySql;
 use App\Library\Libraries\LibraryRepository;
@@ -442,28 +443,11 @@ class MediaFileRemovalRepository
      */
     public function collectFileIdsUnderPath(string $path, array $keptPaths = []): Result
     {
-        if (PathNormalizer::isBlank($path)) {
-            return Result::invalidArgumentFailure(
-                'collectFileIdsUnderPath requires a non-empty path.',
-                LogLevel::Error,
-            )->withCategory(LogCategory::forClass(self::class));
+        $scope = $this->underPathScope($path, $keptPaths, 'collectFileIdsUnderPath');
+        if ($scope->isFailure()) {
+            return $scope;
         }
-
-        $normalized = str_replace('\\', '/', $path);
-        $allocator = new SqlPlaceholderAllocator();
-        $scope = PathScopeCondition::directoryFragment($normalized, $allocator);
-        if ($scope === null) {
-            return Result::invalidArgumentFailure(
-                'collectFileIdsUnderPath requires a non-empty path.',
-                LogLevel::Error,
-            )->withCategory(LogCategory::forClass(self::class));
-        }
-        foreach ($keptPaths as $keptPath) {
-            $kept = PathScopeCondition::directoryFragment($keptPath, $allocator);
-            if ($kept !== null) {
-                $scope = new SqlFragment($scope->sql . ' AND NOT ' . $kept->sql, $scope->bindings + $kept->bindings);
-            }
-        }
+        $condition = $scope->getValue();
 
         // There is no index hint, because this reads live and soft-deleted rows alike, so there
         // is no `deleted_at IS NULL` for the planner to prefer wrongly, and it picks
@@ -472,10 +456,11 @@ class MediaFileRemovalRepository
         // It carries `/* bulk-read-allow */` because the scope can be a library root, so this can
         // be a whole library's ids. It is bounded by width rather than by row count: a packed int list is
         // about 16 bytes an entry, or about 2 MB at whole-library scale, against about 600 for a
-        // row, and a purge needs the complete set in one piece to delete it transactionally.
+        // row. A purge stages the same set in SQLite with {@see stageFilesUnderPath()} instead.
+        /* sql-identifier: the scope is a PathScopeCondition fragment */
         $fetchResult = $this->sqliteStatementRunner->fetchColumnList(
-            'SELECT /* bulk-read-allow */ id FROM media_files WHERE (' . $scope->sql . ')',
-            $scope->bindings,
+            'SELECT /* bulk-read-allow */ id FROM media_files WHERE (' . $condition->sql . ')',
+            $condition->bindings,
             'collectFileIdsUnderPath',
             LogCategory::forClass(self::class),
         );
@@ -484,6 +469,59 @@ class MediaFileRemovalRepository
         }
 
         return Result::successWithArray($fetchResult->getValue());
+    }
+
+    /**
+     * Adds every media_files.id under the given path to the purge's files, live and soft-deleted
+     * rows alike, as {@see collectFileIdsUnderPath()} reads them, without a row reaching PHP.
+     *
+     * @param list<string> $keptPaths Configured paths inside $path, whose rows are left out.
+     * @return Result<int> the files added
+     */
+    public function stageFilesUnderPath(string $path, array $keptPaths = []): Result
+    {
+        $scope = $this->underPathScope($path, $keptPaths, 'stageFilesUnderPath');
+        if ($scope->isFailure()) {
+            return $scope;
+        }
+        $condition = $scope->getValue();
+
+        /* sql-identifier: the TEMP table is a class constant and the scope a PathScopeCondition fragment */
+        return $this->sqliteStatementRunner->execute(
+            'INSERT OR IGNORE INTO temp.' . PurgeWorkTables::FILES . ' (id) SELECT id FROM media_files WHERE (' . $condition->sql . ')',
+            $condition->bindings,
+            'stageFilesUnderPath',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * The condition on `media_files` that names every row under `$path` and none under a kept
+     * path, refused for an empty path, because a purge never acts on every row.
+     *
+     * @param list<string> $keptPaths
+     * @return Result<SqlFragment>
+     */
+    private function underPathScope(string $path, array $keptPaths, string $context): Result
+    {
+        $refusal = Result::invalidArgumentFailure($context . ' requires a non-empty path.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+        if (PathNormalizer::isBlank($path)) {
+            return $refusal;
+        }
+
+        $allocator = new SqlPlaceholderAllocator();
+        $scope = PathScopeCondition::directoryFragment(str_replace('\\', '/', $path), $allocator);
+        if ($scope === null) {
+            return $refusal;
+        }
+        foreach ($keptPaths as $keptPath) {
+            $kept = PathScopeCondition::directoryFragment($keptPath, $allocator);
+            if ($kept !== null) {
+                $scope = new SqlFragment($scope->sql . ' AND NOT ' . $kept->sql, $scope->bindings + $kept->bindings);
+            }
+        }
+
+        return Result::successWithObject($scope, '', LogLevel::Debug);
     }
 
     /**
@@ -503,10 +541,7 @@ class MediaFileRemovalRepository
     public function collectFileIdsForLibrary(int $libraryId): Result
     {
         if ($libraryId <= 0) {
-            return Result::invalidArgumentFailure(
-                'collectFileIdsForLibrary requires a library ID > 0.',
-                LogLevel::Error,
-            )->withCategory(LogCategory::forClass(self::class));
+            return $this->noLibrary('collectFileIdsForLibrary');
         }
 
         $resolvedLibraryId = LibraryPathAffinitySql::resolvedLibraryIdSubquery('mf.file_path');
@@ -514,7 +549,8 @@ class MediaFileRemovalRepository
         // purpose, and a library is 63,400 files at the top end. `library_id` is the column that
         // looks bounding and is not, with 13 distinct values, which is why
         // SettingsRegistry::ROW_IDENTIFYING_COLUMNS excludes it. It is bounded by width instead,
-        // as a packed int list of about 1 MB, for a purge that needs the whole set at once.
+        // as a packed int list of about 1 MB. A purge stages the same set in SQLite with
+        // {@see stageFilesForLibrary()} instead.
         /* sql-identifier: the subquery is built by LibraryPathAffinitySql from the literal column above */
         $fetchResult = $this->sqliteStatementRunner->fetchColumnList(
             "SELECT /* bulk-read-allow */ id FROM media_files mf WHERE {$resolvedLibraryId} = :library_id",
@@ -527,6 +563,35 @@ class MediaFileRemovalRepository
         }
 
         return Result::successWithArray($fetchResult->getValue());
+    }
+
+    /**
+     * Adds every media_files.id belonging to the given library to the purge's files, live and
+     * soft-deleted rows alike, resolved by path affinity as {@see collectFileIdsForLibrary()}
+     * resolves them, without a row reaching PHP.
+     *
+     * @return Result<int> the files added
+     */
+    public function stageFilesForLibrary(int $libraryId): Result
+    {
+        if ($libraryId <= 0) {
+            return $this->noLibrary('stageFilesForLibrary');
+        }
+
+        $resolvedLibraryId = LibraryPathAffinitySql::resolvedLibraryIdSubquery('mf.file_path');
+        /* sql-identifier: the TEMP table is a class constant and the subquery is built by LibraryPathAffinitySql from the literal column */
+        return $this->sqliteStatementRunner->execute(
+            'INSERT OR IGNORE INTO temp.' . PurgeWorkTables::FILES . " (id) SELECT id FROM media_files mf WHERE {$resolvedLibraryId} = :library_id",
+            [':library_id' => [$libraryId, SQLITE3_INTEGER]],
+            'stageFilesForLibrary',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /** @return Result<never> */
+    private function noLibrary(string $context): Result
+    {
+        return Result::invalidArgumentFailure($context . ' requires a library ID > 0.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -622,6 +687,36 @@ class MediaFileRemovalRepository
         }
 
         return Result::successWithArray($fetchResult->getValue());
+    }
+
+    /**
+     * Adds every orphaned media_files.id to the purge's files, as {@see collectOrphanedFileIds()}
+     * reads them, without a row reaching PHP.
+     *
+     * An install with no configured library path adds nothing, and the message says so, as the
+     * collector's does.
+     *
+     * @return Result<int> the files added
+     */
+    public function stageOrphanedFiles(): Result
+    {
+        $scopeResult = $this->orphanScopeExists();
+        if ($scopeResult->isFailure()) {
+            return Result::databaseFailure($scopeResult->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+        if ($scopeResult->getValue() === false) {
+            return Result::successWithInt(0, self::NO_ORPHAN_SCOPE, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        /* sql-identifier: the TEMP table is a class constant and LibraryPathAffinitySql builds the rest from its own literals */
+        return $this->sqliteStatementRunner->execute(
+            LibraryPathAffinitySql::unclaimedFilesCte()
+            . ' INSERT OR IGNORE INTO temp.' . PurgeWorkTables::FILES . ' (id) SELECT mf.id '
+            . LibraryPathAffinitySql::unclaimedFilesSource(false),
+            [],
+            'stageOrphanedFiles',
+            LogCategory::forClass(self::class),
+        );
     }
 
     /**

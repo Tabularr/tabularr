@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Library\Cleanup;
 
+use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileEventRepository;
@@ -30,14 +32,21 @@ use App\MediaInfo\History\MediaInfoSnapshotRepository;
  * scanned data for it, so the next scan discovers the files as new rather than restoring the
  * old rows through `MediaFileLifecycleRepository::tryRestoreDeletedFile`.
  *
- * It runs inside one MediaWriteTransaction, so a mid-step failure rolls back everything. The
- * deletion order follows the foreign keys: regenerable data, then per-run task bookkeeping,
- * then media_files, then the ref-counted orphaned identity rows from items through entries and
+ * A purge of a library, a path, or the orphaned files runs in the Purge Scanned Data job, never
+ * in a request, and keeps its memory the size of a batch. It stages the scope's files, items,
+ * and titles in the TEMP tables of {@see PurgeWorkTables}, deletes the files a batch at a time,
+ * each batch in its own MediaWriteTransaction, and then the titles a batch at a time, each title
+ * with its items, entries, and volumes in one transaction. A failure rolls back its own batch,
+ * and a run stopped between batches leaves every title it had not reached whole, so a second
+ * purge of the scope finishes it. A purge of named titles, as Remove Empty Titles, Remove Albums
+ * Without Audio or Video, and Keep as One Title make, runs in one transaction. The deletion
+ * order follows the foreign keys: regenerable data, then per-run task bookkeeping, then
+ * media_files, then the ref-counted orphaned identity rows from items through entries and
  * volumes to titles.
  *
  * Foreign keys are enforced and no satellite table cascades, so a table that points at a
- * purged row and is not cleared first aborts the whole transaction and reverts the purge after
- * it did all its work, rather than leaving a stale row. Each such table has one owner on this
+ * purged row and is not cleared first aborts its transaction and reverts the batch after it
+ * did its work, rather than leaving a stale row. Each such table has one owner on this
  * path: the per-file tables mediainfo_*, mediamanager_files and mediaserver_files in
  * {@see RegenerableFileDataCleaner}, media_file_events, media_file_snapshots,
  * task_processed_files and task_track_reverts in step 3 of {@see purgeFileIds()}, and the
@@ -96,6 +105,9 @@ class LibraryDataPurger
         private readonly LibraryFirstScans               $libraryFirstScans,
         private readonly ResultHandler                   $resultHandler,
         private readonly LoggerInterface                 $logger,
+        private readonly PurgeWorkTables                 $workTables,
+        private readonly int                             $fileBatch = SettingsRegistry::PURGE_FILE_BATCH,
+        private readonly int                             $titleBatch = SettingsRegistry::PURGE_TITLE_BATCH,
     ) {}
 
     /**
@@ -116,7 +128,7 @@ class LibraryDataPurger
      *     people_deleted: int
      * }>
      */
-    public function purgeByPath(string $path): Result
+    public function purgeByPath(string $path, ?\Closure $progress = null): Result
     {
         // A configured path inside this one is another library path's scope, and the person
         // confirmed this path alone. A failed read purges nothing, because without the list
@@ -136,24 +148,19 @@ class LibraryDataPurger
             ), LogCategory::forClass(self::class));
         }
 
-        $idsResult = $this->mediaFileRemovalRepository->collectFileIdsUnderPath($path, $keptPaths);
-        $this->resultHandler->log($idsResult, __METHOD__);
-        if ($idsResult->isFailure()) {
-            return $idsResult;
-        }
-
-        $titleIdsResult = $this->mediaIdentityPurgeRepository->collectTitleIdsUnderPath($path, $keptPaths);
-        $this->resultHandler->log($titleIdsResult, __METHOD__);
-        if ($titleIdsResult->isFailure()) {
-            return $titleIdsResult;
-        }
-
-        return $this->purgeFileIds(
-            $idsResult->getValue(),
+        return $this->purgeStaged(
             'path="' . $path . '"',
-            $idsResult->getValue(),
-            $titleIdsResult->getValue(),
-            forgetFirstScans: fn(): Result => $this->libraryFirstScans->forgetPath($path, $keptPaths),
+            function () use ($path, $keptPaths): Result {
+                $files = $this->mediaFileRemovalRepository->stageFilesUnderPath($path, $keptPaths);
+                if ($files->isFailure()) {
+                    return $files;
+                }
+                $titles = $this->mediaIdentityPurgeRepository->stageTitlesUnderPath($path, $keptPaths);
+
+                return $titles->isFailure() ? $titles : $this->workTables->stageItemsOfStagedFiles();
+            },
+            fn(): Result => $this->libraryFirstScans->forgetPath($path, $keptPaths),
+            $progress,
         );
     }
 
@@ -175,26 +182,21 @@ class LibraryDataPurger
      *     people_deleted: int
      * }>
      */
-    public function purgeByLibrary(int $libraryId): Result
+    public function purgeByLibrary(int $libraryId, ?\Closure $progress = null): Result
     {
-        $idsResult = $this->mediaFileRemovalRepository->collectFileIdsForLibrary($libraryId);
-        $this->resultHandler->log($idsResult, __METHOD__);
-        if ($idsResult->isFailure()) {
-            return $idsResult;
-        }
-
-        $titleIdsResult = $this->mediaIdentityPurgeRepository->collectTitleIdsForLibrary($libraryId);
-        $this->resultHandler->log($titleIdsResult, __METHOD__);
-        if ($titleIdsResult->isFailure()) {
-            return $titleIdsResult;
-        }
-
-        return $this->purgeFileIds(
-            $idsResult->getValue(),
+        return $this->purgeStaged(
             'library_id=' . $libraryId,
-            $idsResult->getValue(),
-            $titleIdsResult->getValue(),
-            forgetFirstScans: fn(): Result => $this->libraryFirstScans->forgetLibrary($libraryId),
+            function () use ($libraryId): Result {
+                $files = $this->mediaFileRemovalRepository->stageFilesForLibrary($libraryId);
+                if ($files->isFailure()) {
+                    return $files;
+                }
+                $titles = $this->mediaIdentityPurgeRepository->stageTitlesForLibrary($libraryId);
+
+                return $titles->isFailure() ? $titles : $this->workTables->stageItemsOfStagedFiles();
+            },
+            fn(): Result => $this->libraryFirstScans->forgetLibrary($libraryId),
+            $progress,
         );
     }
 
@@ -509,36 +511,33 @@ class LibraryDataPurger
      *     people_deleted: int
      * }>
      */
-    public function purgeOrphanedFiles(): Result
+    public function purgeOrphanedFiles(?\Closure $progress = null): Result
     {
-        $idsResult = $this->mediaFileRemovalRepository->collectOrphanedFileIds();
-        $this->resultHandler->log($idsResult, __METHOD__);
-        if ($idsResult->isFailure()) {
-            return $idsResult;
-        }
-        if ($idsResult->getMessage() !== '') {
-            return $this->purgeFileIds([], 'orphaned files', [], [], $idsResult->getMessage());
-        }
+        $refusal = '';
 
-        $titleIdsResult = $this->mediaIdentityPurgeRepository->collectMisfiledTitleIds();
-        $this->resultHandler->log($titleIdsResult, __METHOD__);
-        if ($titleIdsResult->isFailure()) {
-            return $titleIdsResult;
-        }
-        $misfiledTitleIds = $titleIdsResult->getValue();
-
-        $misfiledFilesResult = $this->mediaFileRemovalRepository->collectFileIdsForTitles($misfiledTitleIds);
-        $this->resultHandler->log($misfiledFilesResult, __METHOD__);
-        if ($misfiledFilesResult->isFailure()) {
-            return $misfiledFilesResult;
-        }
-        $misfiledFileIds = $misfiledFilesResult->getValue();
-
-        return $this->purgeFileIds(
-            array_values(array_unique([...$idsResult->getValue(), ...$misfiledFileIds])),
+        return $this->purgeStaged(
             'orphaned files',
-            $misfiledFileIds,
-            $misfiledTitleIds,
+            function () use (&$refusal): Result {
+                $orphans = $this->mediaFileRemovalRepository->stageOrphanedFiles();
+                if ($orphans->isFailure()) {
+                    return $orphans;
+                }
+                if ($orphans->getMessage() === MediaFileRemovalRepository::NO_ORPHAN_SCOPE) {
+                    // An install with no library path has no scope to measure orphans against,
+                    // and its misfiled titles stay too.
+                    $refusal = $orphans->getMessage();
+
+                    return $orphans;
+                }
+                $titles = $this->mediaIdentityPurgeRepository->stageMisfiledTitles();
+
+                return $titles->isFailure() ? $titles : $this->workTables->stageFilesOfStagedTitles();
+            },
+            null,
+            $progress,
+            static function () use (&$refusal): string {
+                return $refusal;
+            },
         );
     }
 
@@ -640,41 +639,425 @@ class LibraryDataPurger
     }
 
     /**
+     * The counts of a purge that removed nothing, which every purge starts from.
+     *
+     * @return array{files_deleted: int, mediainfo: int, mediamanager: int, mediaserver: int, events: int, last_run: int, job_files: int, items_deleted: int, entries_deleted: int, volumes_deleted: int, titles_deleted: int, people_deleted: int}
+     */
+    private static function noCounts(): array
+    {
+        return [
+            'files_deleted'   => 0,
+            'mediainfo'       => 0,
+            'mediamanager'    => 0,
+            'mediaserver'     => 0,
+            'events'          => 0,
+            'last_run'        => 0,
+            'job_files'       => 0,
+            'items_deleted'   => 0,
+            'entries_deleted' => 0,
+            'volumes_deleted' => 0,
+            'titles_deleted'  => 0,
+            'people_deleted'  => 0,
+        ];
+    }
+
+    /**
+     * Purges a library, a library path, or the orphaned files from the TEMP tables of
+     * {@see PurgeWorkTables}, a batch at a time, so its memory stays the size of one batch
+     * whatever the size of the scope.
+     *
+     * `$stage` fills the tables in SQLite before anything is deleted: the files, the items of the
+     * files whose identity goes with them, and the titles. Then each batch of
+     * {@see SettingsRegistry::PURGE_FILE_BATCH} files is deleted with every row that hangs off
+     * them in one transaction, and after the files each batch of
+     * {@see SettingsRegistry::PURGE_TITLE_BATCH} titles with its items, entries, volumes and
+     * their rows in one transaction, so a purge that stops between two batches leaves each title
+     * whole or gone. The uncredited people go last, in a transaction of their own.
+     *
+     * A purge that stops partway leaves titles that hold no file, which identity allows, and a
+     * second purge of the same scope finds them by their folder and finishes them. The first
+     * scans of the scope are forgotten before the first file goes, so the next scan reads every
+     * file of the scope anew.
+     *
+     * `$progress` hears the files and the titles done after each batch, and the purge stops
+     * after the batch when it answers false.
+     *
+     * @param \Closure(): Result<mixed> $stage
+     * @param (\Closure(): Result<int>)|null $forgetFirstScans
+     * @param (\Closure(string, int, int): bool)|null $progress The step, `files` or `titles`, how many of
+     *        it are done, and how many there are.
+     * @param (\Closure(): string)|null $nothingToPurge Why there was nothing to purge, when the stage knows a
+     *        reason worth telling the person.
+     * @return Result<array{files_deleted: int, mediainfo: int, mediamanager: int, mediaserver: int, events: int, last_run: int, job_files: int, items_deleted: int, entries_deleted: int, volumes_deleted: int, titles_deleted: int, people_deleted: int}>
+     */
+    private function purgeStaged(string $scopeLabel, \Closure $stage, ?\Closure $forgetFirstScans, ?\Closure $progress, ?\Closure $nothingToPurge = null): Result
+    {
+        $reset = $this->workTables->reset();
+        $this->resultHandler->log($reset, __METHOD__);
+        if ($reset->isFailure()) {
+            return $reset;
+        }
+        $staged = $stage();
+        $this->resultHandler->log($staged, __METHOD__);
+        if ($staged->isFailure()) {
+            $this->workTables->clear()->log($this->resultHandler, __METHOD__);
+
+            return $staged;
+        }
+        $remaining = $this->workTables->remaining();
+        $this->resultHandler->log($remaining, __METHOD__);
+        if ($remaining->isFailure()) {
+            return $remaining;
+        }
+        ['files' => $fileTotal, 'titles' => $titleTotal] = $remaining->getValue();
+
+        if ($forgetFirstScans !== null) {
+            $forgotten = $this->mediaWriteTransaction->run(fn(): Result => $this->forgetFirstScans($forgetFirstScans));
+            if (!$forgotten instanceof Result || $forgotten->isFailure()) {
+                $this->workTables->clear()->log($this->resultHandler, __METHOD__);
+
+                return $forgotten instanceof Result ? $forgotten : $this->transactionFailed($scopeLabel);
+            }
+        }
+        if ($fileTotal === 0 && $titleTotal === 0) {
+            $this->logger->debug(LogText::name($scopeLabel) . ' — nothing to purge.', LogCategory::forClass(self::class));
+
+            return Result::successWithArray(self::noCounts(), $nothingToPurge === null ? '' : $nothingToPurge(), LogLevel::Debug);
+        }
+
+        $searchRowsBefore = $this->searchIndexRowCounts();
+        $counts = self::noCounts();
+        $batches = $this->purgeStagedFiles($scopeLabel, $fileTotal, $counts, $progress);
+        if ($batches->isSuccess()) {
+            $batches = $this->purgeStagedTitles($scopeLabel, $titleTotal, $counts, $progress);
+        }
+        if ($batches->isSuccess() && $counts['titles_deleted'] + $counts['entries_deleted'] + $counts['volumes_deleted'] > 0) {
+            // The credits died with their titles and entries, so the people they named are
+            // unreferenced scanned data. The sweep is global, because a person spans titles and
+            // a surviving credit anywhere keeps them.
+            $people = $this->mediaWriteTransaction->run(fn(): Result => $this->peopleRepository->deleteUnreferencedPeople()) ?? $this->transactionFailed($scopeLabel);
+            $this->resultHandler->log($people, __METHOD__);
+            if ($people->isFailure()) {
+                $batches = $people;
+            } else {
+                $counts['people_deleted'] = Cast::toInt($people->getValue());
+            }
+        }
+        $this->workTables->clear()->log($this->resultHandler, __METHOD__);
+
+        if ($counts['files_deleted'] + $counts['titles_deleted'] + $counts['entries_deleted'] > 0) {
+            // Deleting identity rows fires the FTS triggers, and each writes a delete marker
+            // that grows the index. See SearchIndexCompactor. It runs after the batches, because
+            // compaction is maintenance and must not widen the window the purge holds the write
+            // lock, and because its failure must not undo a purge that succeeded. It runs after
+            // a purge that stopped or failed partway too, for the batches it committed. It is
+            // logged rather than returned.
+            $this->searchIndexCompactor->compactAfterRemoving($searchRowsBefore)->log($this->resultHandler, __METHOD__);
+        }
+        $this->logPurged($scopeLabel, $counts);
+        if ($batches->isFailure()) {
+            return $batches;
+        }
+
+        return Result::successWithArray($counts);
+    }
+
+    /**
+     * Deletes the staged files a batch at a time, adding what each batch deleted to `$counts`.
+     *
+     * @param array{files_deleted: int, mediainfo: int, mediamanager: int, mediaserver: int, events: int, last_run: int, job_files: int, items_deleted: int, entries_deleted: int, volumes_deleted: int, titles_deleted: int, people_deleted: int} $counts
+     * @param (\Closure(string, int, int): bool)|null $progress
+     * @return Result<null> a success when every batch went or the purge was stopped
+     */
+    private function purgeStagedFiles(string $scopeLabel, int $total, array &$counts, ?\Closure $progress): Result
+    {
+        $done = 0;
+        while (true) {
+            $next = $this->workTables->nextFiles($this->fileBatch);
+            $this->resultHandler->log($next, __METHOD__);
+            if ($next->isFailure()) {
+                return $next;
+            }
+            $fileIds = $next->getValue();
+            if ($fileIds === []) {
+                return Result::success('Every staged file was purged.', LogLevel::Debug);
+            }
+            $batch = $this->mediaWriteTransaction->run(function () use ($fileIds): Result {
+                $deleted = $this->deleteFileRows($fileIds);
+                if ($deleted->isFailure()) {
+                    return $deleted;
+                }
+                $taken = $this->workTables->doneFiles($fileIds);
+
+                return $taken->isFailure() ? $taken : $deleted;
+            });
+            $batch ??= $this->transactionFailed($scopeLabel);
+            if ($batch->isFailure()) {
+                return $batch;
+            }
+            foreach ($batch->getValue() as $key => $value) {
+                $counts[$key] += $value;
+            }
+            $done += count($fileIds);
+            if ($progress !== null && !$progress('files', min($done, $total), $total)) {
+                return Result::success('The purge was stopped during the files.', LogLevel::Debug);
+            }
+        }
+    }
+
+    /**
+     * Deletes the identity of the staged titles a batch at a time, each batch in one
+     * transaction, adding what each batch deleted to `$counts`. A purge stopped during the files
+     * deletes no title.
+     *
+     * @param array{files_deleted: int, mediainfo: int, mediamanager: int, mediaserver: int, events: int, last_run: int, job_files: int, items_deleted: int, entries_deleted: int, volumes_deleted: int, titles_deleted: int, people_deleted: int} $counts
+     * @param (\Closure(string, int, int): bool)|null $progress
+     * @return Result<null> a success when every batch went or the purge was stopped
+     */
+    private function purgeStagedTitles(string $scopeLabel, int $total, array &$counts, ?\Closure $progress): Result
+    {
+        $left = $this->workTables->remaining();
+        $this->resultHandler->log($left, __METHOD__);
+        if ($left->isFailure()) {
+            return $left;
+        }
+        if ($left->getValue()['files'] > 0) {
+            return Result::success('The purge stopped before the titles.', LogLevel::Debug);
+        }
+
+        $done = 0;
+        while (true) {
+            $next = $this->workTables->nextTitles($this->titleBatch);
+            $this->resultHandler->log($next, __METHOD__);
+            if ($next->isFailure()) {
+                return $next;
+            }
+            $titleIds = $next->getValue();
+            if ($titleIds === []) {
+                return Result::success('Every staged title was purged.', LogLevel::Debug);
+            }
+            $batch = $this->mediaWriteTransaction->run(function () use ($titleIds): Result {
+                // The entries the purge's own files reached, read before their items take the
+                // links with them.
+                $entries = $this->workTables->entriesOfStagedItems($titleIds);
+                $this->resultHandler->log($entries, __METHOD__);
+                if ($entries->isFailure()) {
+                    return $entries;
+                }
+                $volumes = $this->mediaIdentityPurgeRepository->getDistinctVolumeIdsForEntries($entries->getValue());
+                $this->resultHandler->log($volumes, __METHOD__);
+                if ($volumes->isFailure()) {
+                    return $volumes;
+                }
+                $deleted = $this->deleteIdentity($titleIds, [], $entries->getValue(), $volumes->getValue());
+                if ($deleted->isFailure()) {
+                    return $deleted;
+                }
+                $taken = $this->workTables->doneTitles($titleIds);
+
+                return $taken->isFailure() ? $taken : $deleted;
+            });
+            $batch ??= $this->transactionFailed($scopeLabel);
+            if ($batch->isFailure()) {
+                return $batch;
+            }
+            foreach ($batch->getValue() as $key => $value) {
+                $counts[$key] += $value;
+            }
+            $done += count($titleIds);
+            if ($progress !== null && !$progress('titles', min($done, $total), $total)) {
+                return Result::success('The purge was stopped during the titles.', LogLevel::Debug);
+            }
+        }
+    }
+
+    /**
+     * Deletes the given files with every row that hangs off them: the Tier-1 tables, the
+     * events, the MediaInfo snapshots, the processed-file memory, the run files, and the
+     * `media_files` rows. A trash entry stays, so it first takes what it reads from the rows.
+     *
+     * @param list<int> $fileIds
+     * @return Result<array{files_deleted: int, mediainfo: int, mediamanager: int, mediaserver: int, events: int, last_run: int, job_files: int}>
+     */
+    private function deleteFileRows(array $fileIds): Result
+    {
+        // The Tier-1 tables mediainfo_*, mediamanager_files and mediaserver_files.
+        $tier1Result = $this->regenerableCleaner->purgeForDeletedRows($fileIds);
+        $this->resultHandler->log($tier1Result, __METHOD__);
+        if ($tier1Result->isFailure()) {
+            return $tier1Result;
+        }
+        /** @var array{mediainfo: int, mediamanager: int, mediaserver: int} $tier1Counts */
+        $tier1Counts = $tier1Result->getValue();
+
+        // Durable per-file bookkeeping tied to these exact file ids. A trash entry stays, so it
+        // first takes what it reads from the rows this purge deletes.
+        $carried = $this->mediaFileRemovalRepository->carryTrashRecordFacts($fileIds);
+        $this->resultHandler->log($carried, __METHOD__);
+        if ($carried->isFailure()) {
+            return $carried;
+        }
+
+        $eventsResult = $this->mediaFileEventRepository->deleteByMediaFileIds($fileIds);
+        $this->resultHandler->log($eventsResult, __METHOD__);
+        if ($eventsResult->isFailure()) {
+            return $eventsResult;
+        }
+
+        $snapshotsResult = $this->mediaInfoSnapshots->deleteByMediaFileIds($fileIds);
+        $this->resultHandler->log($snapshotsResult, __METHOD__);
+        if ($snapshotsResult->isFailure()) {
+            return $snapshotsResult;
+        }
+
+        $lastRunResult = $this->taskFileHistory->deleteLastRunByMediaFileIds($fileIds);
+        $this->resultHandler->log($lastRunResult, __METHOD__);
+        if ($lastRunResult->isFailure()) {
+            return $lastRunResult;
+        }
+
+        $jobFilesResult = $this->taskFileHistory->deleteJobFilesByMediaFileIds($fileIds);
+        $this->resultHandler->log($jobFilesResult, __METHOD__);
+        if ($jobFilesResult->isFailure()) {
+            return $jobFilesResult;
+        }
+
+        $filesDeletedResult = $this->mediaFileRemovalRepository->deleteFilesByIds($fileIds);
+        $this->resultHandler->log($filesDeletedResult, __METHOD__);
+        if ($filesDeletedResult->isFailure()) {
+            return $filesDeletedResult;
+        }
+
+        return Result::successWithArray([
+            'files_deleted' => $filesDeletedResult->getValue(),
+            'mediainfo'     => $tier1Counts['mediainfo'],
+            'mediamanager'  => $tier1Counts['mediamanager'],
+            'mediaserver'   => $tier1Counts['mediaserver'],
+            'events'        => $eventsResult->getValue(),
+            'last_run'      => $lastRunResult->getValue(),
+            'job_files'     => $jobFilesResult->getValue(),
+        ]);
+    }
+
+    /**
+     * The ref-counted delete of the orphaned identity rows of `$titleIds`, items first, then
+     * entries, volumes and titles.
+     *
+     * The item candidates widen to every item the titles own, so a stray that was already
+     * file-less is reaped too. Otherwise it keeps its title alive on the media_items guard and
+     * no later purge revisits it, because no surviving file names it. With the items gone, a
+     * title that kept none of them is a title this scope owned outright. Its entries and volumes
+     * are swept whole, including the ones no file ever matched, which are invisible to the
+     * media_entry_items walk and are what left a purged library holding its Servarr and
+     * media-server skeleton. A title that kept an item belongs to a library that was not purged
+     * and is skipped.
+     *
+     * @param list<int> $titleIds
+     * @param list<int> $itemIds Items of the purged files, which the widening adds to.
+     * @param list<int> $entryIds Entries the purged files' items were linked to.
+     * @param list<int> $volumeIds Volumes of those entries.
+     * @return Result<array{items_deleted: int, entries_deleted: int, volumes_deleted: int, titles_deleted: int}>
+     */
+    private function deleteIdentity(array $titleIds, array $itemIds, array $entryIds, array $volumeIds): Result
+    {
+        $allItemIdsResult = $this->mediaIdentityPurgeRepository->getAllItemIdsForTitles($titleIds);
+        $this->resultHandler->log($allItemIdsResult, __METHOD__);
+        if ($allItemIdsResult->isFailure()) {
+            return $allItemIdsResult;
+        }
+        $itemIds = array_values(array_unique([...$itemIds, ...$allItemIdsResult->getValue()]));
+
+        $itemsDeletedResult = $this->mediaIdentityPurgeRepository->deleteOrphanedMediaItems($itemIds);
+        $this->resultHandler->log($itemsDeletedResult, __METHOD__);
+        if ($itemsDeletedResult->isFailure()) {
+            return $itemsDeletedResult;
+        }
+
+        $itemlessResult = $this->mediaIdentityPurgeRepository->getEntryAndVolumeIdsForItemlessTitles($titleIds);
+        $this->resultHandler->log($itemlessResult, __METHOD__);
+        if ($itemlessResult->isFailure()) {
+            return $itemlessResult;
+        }
+        $itemless = $itemlessResult->getValue();
+        $entryIds = array_values(array_unique([...$entryIds, ...$itemless['entry_ids']]));
+        $volumeIds = array_values(array_unique([...$volumeIds, ...$itemless['volume_ids']]));
+
+        $entriesDeletedResult = $this->mediaIdentityPurgeRepository->deleteOrphanedMediaEntries($entryIds);
+        $this->resultHandler->log($entriesDeletedResult, __METHOD__);
+        if ($entriesDeletedResult->isFailure()) {
+            return $entriesDeletedResult;
+        }
+
+        $volumesDeletedResult = $this->mediaIdentityPurgeRepository->deleteOrphanedMediaVolumes($volumeIds);
+        $this->resultHandler->log($volumesDeletedResult, __METHOD__);
+        if ($volumesDeletedResult->isFailure()) {
+            return $volumesDeletedResult;
+        }
+
+        $titlesDeletedResult = $this->mediaIdentityPurgeRepository->deleteOrphanedMediaTitles($titleIds);
+        $this->resultHandler->log($titlesDeletedResult, __METHOD__);
+        if ($titlesDeletedResult->isFailure()) {
+            return $titlesDeletedResult;
+        }
+
+        return Result::successWithArray([
+            'items_deleted'   => $itemsDeletedResult->getValue(),
+            'entries_deleted' => $entriesDeletedResult->getValue(),
+            'volumes_deleted' => $volumesDeletedResult->getValue(),
+            'titles_deleted'  => $titlesDeletedResult->getValue(),
+        ]);
+    }
+
+    /**
+     * @param array{files_deleted: int, mediainfo: int, mediamanager: int, mediaserver: int, events: int, last_run: int, job_files: int, items_deleted: int, entries_deleted: int, volumes_deleted: int, titles_deleted: int, people_deleted: int} $counts
+     */
+    private function logPurged(string $scopeLabel, array $counts): void
+    {
+        $this->logger->info(sprintf(
+            '%s purge complete. Removed %d files and %d titles from the library.',
+            LogText::name($scopeLabel),
+            $counts['files_deleted'],
+            $counts['titles_deleted'],
+        ), LogCategory::forClass(self::class));
+        $this->logger->debug(sprintf(
+            '%s purge also removed %d items, %d entries, %d volumes, %d people, %d events, %d last-run rows and %d job file rows.',
+            LogText::name($scopeLabel),
+            $counts['items_deleted'],
+            $counts['entries_deleted'],
+            $counts['volumes_deleted'],
+            $counts['people_deleted'],
+            $counts['events'],
+            $counts['last_run'],
+            $counts['job_files'],
+        ), LogCategory::forClass(self::class));
+    }
+
+    /** @return Result<never> */
+    private function transactionFailed(string $scopeLabel): Result
+    {
+        return Result::databaseFailure(LogText::name($scopeLabel) . ': purge transaction returned null.')->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Purges chosen files and titles in one transaction, for the purges a person chooses titles
+     * for, whose own checks run inside it.
+     *
      * @param list<int> $fileIds Every media_files row to hard-delete.
      * @param list<int> $identityFileIds The rows among $fileIds whose items, entries, volumes
      *                            and titles are candidates for the ref-counted identity
      *                            delete. The other rows keep their identity, as an orphan does.
      * @param list<int> $scopeTitleIds Titles the scope owns, independent of which files
-     *                            survive. Supplying these is what lets a re-run finish a
-     *                            scope whose files an earlier under-deleting purge
-     *                            already removed. Without them the empty-file guard
-     *                            below returns all zeros and cleans nothing. The identity
-     *                            delete runs when this or $identityFileIds is not empty.
+     *                            survive. The identity delete runs when this or
+     *                            $identityFileIds is not empty.
      * @param string $nothingToPurgeMessage Why there was nothing to purge, when the caller
      *                            knows a reason worth telling the user. Carried on the
      *                            all-zeros result so the run's outcome can state it.
-     * @param (\Closure(): Result<int>)|null $forgetFirstScans Clears the first-scan stamps of
-     *                            the purged library paths, inside the purge's transaction,
-     *                            and also when the scope held nothing to purge.
      * @param (\Closure(): Result<mixed>)|null $before Runs first inside the transaction, before
      *                            the candidates are read.
      * @param (\Closure(): Result<mixed>)|null $after Runs last inside the transaction, after
      *                            the identity delete.
      * @param bool $compactSearchIndex Merges or rebuilds the search indexes after a purge that succeeded.
-     * @return Result<array{
-     *     files_deleted: int,
-     *     mediainfo: int,
-     *     mediamanager: int,
-     *     mediaserver: int,
-     *     events: int,
-     *     last_run: int,
-     *     job_files: int,
-     *     items_deleted: int,
-     *     entries_deleted: int,
-     *     volumes_deleted: int,
-     *     titles_deleted: int,
-     *     people_deleted: int
-     * }>
+     * @return Result<array{files_deleted: int, mediainfo: int, mediamanager: int, mediaserver: int, events: int, last_run: int, job_files: int, items_deleted: int, entries_deleted: int, volumes_deleted: int, titles_deleted: int, people_deleted: int}>
      */
     private function purgeFileIds(
         array  $fileIds,
@@ -682,7 +1065,6 @@ class LibraryDataPurger
         array  $identityFileIds,
         array  $scopeTitleIds,
         string $nothingToPurgeMessage = '',
-        ?\Closure $forgetFirstScans = null,
         ?\Closure $before = null,
         ?\Closure $after = null,
         bool $compactSearchIndex = true,
@@ -691,30 +1073,13 @@ class LibraryDataPurger
 
         if ($fileIds === [] && $scopeTitleIds === []) {
             $this->logger->debug(LogText::name($scopeLabel) . ' — nothing to purge.', LogCategory::forClass(self::class));
-            $forgotten = $forgetFirstScans === null ? null : $this->forgetFirstScans($forgetFirstScans);
-            if ($forgotten !== null && $forgotten->isFailure()) {
-                return $forgotten;
-            }
 
-            return Result::successWithArray([
-                'files_deleted'   => 0,
-                'mediainfo'       => 0,
-                'mediamanager'    => 0,
-                'mediaserver'     => 0,
-                'events'          => 0,
-                'last_run'        => 0,
-                'job_files'       => 0,
-                'items_deleted'   => 0,
-                'entries_deleted' => 0,
-                'volumes_deleted' => 0,
-                'titles_deleted'  => 0,
-                'people_deleted'  => 0,
-            ], $nothingToPurgeMessage, LogLevel::Debug);
+            return Result::successWithArray(self::noCounts(), $nothingToPurgeMessage, LogLevel::Debug);
         }
 
         $searchRowsBefore = $compactSearchIndex ? $this->searchIndexRowCounts() : [];
 
-        $result = $this->mediaWriteTransaction->run(function () use ($fileIds, $scopeLabel, $purgeIdentity, $identityFileIds, $scopeTitleIds, $forgetFirstScans, $before, $after): Result {
+        $result = $this->mediaWriteTransaction->run(function () use ($fileIds, $scopeLabel, $purgeIdentity, $identityFileIds, $scopeTitleIds, $before, $after): Result {
             if ($before !== null) {
                 $began = $before();
                 $this->resultHandler->log($began, __METHOD__);
@@ -746,9 +1111,7 @@ class LibraryDataPurger
                     return $entryTitleResult;
                 }
                 $entryTitleIds = $entryTitleResult->getValue();
-                // Titles the scope owns by path, whether or not a file survived to name
-                // them, which is what lets a re-run finish a scope an earlier purge already
-                // stripped of files.
+                // Titles the scope owns, whether or not a file survived to name them.
                 $entryTitleIds['title_ids'] = array_values(array_unique([...$entryTitleIds['title_ids'], ...$scopeTitleIds]));
 
                 $volumeIdsResult = $this->mediaIdentityPurgeRepository->getDistinctVolumeIdsForEntries($entryTitleIds['entry_ids']);
@@ -759,128 +1122,21 @@ class LibraryDataPurger
                 $volumeIds = $volumeIdsResult->getValue();
             }
 
-            // 2. Purge the Tier-1 tables mediainfo_*, mediamanager_files and mediaserver_files.
-            $tier1Result = $this->regenerableCleaner->purgeForDeletedRows($fileIds);
-            $this->resultHandler->log($tier1Result, __METHOD__);
-            if ($tier1Result->isFailure()) {
-                return $tier1Result;
+            // 2. The files with every row that hangs off them.
+            $filesResult = $this->deleteFileRows($fileIds);
+            if ($filesResult->isFailure()) {
+                return $filesResult;
             }
-            /** @var array{mediainfo: int, mediamanager: int, mediaserver: int} $tier1Counts */
-            $tier1Counts = $tier1Result->getValue();
+            $counts = [...self::noCounts(), ...$filesResult->getValue()];
 
-            // 3. Durable per-file bookkeeping tied to these exact file ids. A trash entry stays,
-            //    so it first takes what it reads from the rows this purge deletes.
-            $carried = $this->mediaFileRemovalRepository->carryTrashRecordFacts($fileIds);
-            $this->resultHandler->log($carried, __METHOD__);
-            if ($carried->isFailure()) {
-                return $carried;
-            }
-
-            $eventsResult = $this->mediaFileEventRepository->deleteByMediaFileIds($fileIds);
-            $this->resultHandler->log($eventsResult, __METHOD__);
-            if ($eventsResult->isFailure()) {
-                return $eventsResult;
-            }
-            $eventsDeleted = $eventsResult->getValue();
-
-            $snapshotsResult = $this->mediaInfoSnapshots->deleteByMediaFileIds($fileIds);
-            $this->resultHandler->log($snapshotsResult, __METHOD__);
-            if ($snapshotsResult->isFailure()) {
-                return $snapshotsResult;
-            }
-
-            $lastRunResult = $this->taskFileHistory->deleteLastRunByMediaFileIds($fileIds);
-            $this->resultHandler->log($lastRunResult, __METHOD__);
-            if ($lastRunResult->isFailure()) {
-                return $lastRunResult;
-            }
-            $lastRunDeleted = $lastRunResult->getValue();
-
-            $jobFilesResult = $this->taskFileHistory->deleteJobFilesByMediaFileIds($fileIds);
-            $this->resultHandler->log($jobFilesResult, __METHOD__);
-            if ($jobFilesResult->isFailure()) {
-                return $jobFilesResult;
-            }
-            $jobFilesDeleted = $jobFilesResult->getValue();
-
-            // 4. Hard-delete the media_files rows themselves, and forget the first scans of
-            //    the paths they came from, because the next scan reads every file anew.
-            $filesDeletedResult = $this->mediaFileRemovalRepository->deleteFilesByIds($fileIds);
-            $this->resultHandler->log($filesDeletedResult, __METHOD__);
-            if ($filesDeletedResult->isFailure()) {
-                return $filesDeletedResult;
-            }
-            $filesDeleted = $filesDeletedResult->getValue();
-            if ($forgetFirstScans !== null) {
-                $forgotten = $this->forgetFirstScans($forgetFirstScans);
-                if ($forgotten->isFailure()) {
-                    return $forgotten;
-                }
-            }
-
-            // 5. Ref-counted delete of the orphaned identity rows, items first, then
-            //    entries, volumes and titles. A scope with no identity candidates skips it
-            //    and keeps identity durable.
-            $itemsDeleted = 0;
-            $entriesDeleted = 0;
-            $volumesDeleted = 0;
-            $titlesDeleted = 0;
-            $peopleDeleted = 0;
-
+            // 3. The ref-counted delete of the orphaned identity rows. A scope with no identity
+            //    candidates skips it and keeps identity durable.
             if ($purgeIdentity) {
-                // Widen the item candidates to everything these titles own, so a stray that
-                // was already file-less before this purge started is reaped too. Otherwise it
-                // keeps its title alive on the media_items guard and no later purge revisits
-                // it, because no surviving file names it.
-                $allItemIdsResult = $this->mediaIdentityPurgeRepository->getAllItemIdsForTitles($entryTitleIds['title_ids']);
-                $this->resultHandler->log($allItemIdsResult, __METHOD__);
-                if ($allItemIdsResult->isFailure()) {
-                    return $allItemIdsResult;
+                $identityResult = $this->deleteIdentity($entryTitleIds['title_ids'], $itemIds, $entryTitleIds['entry_ids'], $volumeIds);
+                if ($identityResult->isFailure()) {
+                    return $identityResult;
                 }
-                $itemIds = array_values(array_unique([...$itemIds, ...$allItemIdsResult->getValue()]));
-
-                $itemsDeletedResult = $this->mediaIdentityPurgeRepository->deleteOrphanedMediaItems($itemIds);
-                $this->resultHandler->log($itemsDeletedResult, __METHOD__);
-                if ($itemsDeletedResult->isFailure()) {
-                    return $itemsDeletedResult;
-                }
-                $itemsDeleted = $itemsDeletedResult->getValue();
-
-                // With the items gone, a title that kept none of them is a title this scope
-                // owned outright. Its entries and volumes are swept whole, including the ones
-                // no file ever matched, which are invisible to the media_entry_items walk
-                // above and are what left a purged library holding its Servarr and
-                // media-server skeleton. A title that kept an item belongs to a library that
-                // was not purged and is skipped.
-                $itemlessResult = $this->mediaIdentityPurgeRepository->getEntryAndVolumeIdsForItemlessTitles($entryTitleIds['title_ids']);
-                $this->resultHandler->log($itemlessResult, __METHOD__);
-                if ($itemlessResult->isFailure()) {
-                    return $itemlessResult;
-                }
-                $itemless = $itemlessResult->getValue();
-                $entryTitleIds['entry_ids'] = array_values(array_unique([...$entryTitleIds['entry_ids'], ...$itemless['entry_ids']]));
-                $volumeIds = array_values(array_unique([...$volumeIds, ...$itemless['volume_ids']]));
-
-                $entriesDeletedResult = $this->mediaIdentityPurgeRepository->deleteOrphanedMediaEntries($entryTitleIds['entry_ids']);
-                $this->resultHandler->log($entriesDeletedResult, __METHOD__);
-                if ($entriesDeletedResult->isFailure()) {
-                    return $entriesDeletedResult;
-                }
-                $entriesDeleted = $entriesDeletedResult->getValue();
-
-                $volumesDeletedResult = $this->mediaIdentityPurgeRepository->deleteOrphanedMediaVolumes($volumeIds);
-                $this->resultHandler->log($volumesDeletedResult, __METHOD__);
-                if ($volumesDeletedResult->isFailure()) {
-                    return $volumesDeletedResult;
-                }
-                $volumesDeleted = $volumesDeletedResult->getValue();
-
-                $titlesDeletedResult = $this->mediaIdentityPurgeRepository->deleteOrphanedMediaTitles($entryTitleIds['title_ids']);
-                $this->resultHandler->log($titlesDeletedResult, __METHOD__);
-                if ($titlesDeletedResult->isFailure()) {
-                    return $titlesDeletedResult;
-                }
-                $titlesDeleted = $titlesDeletedResult->getValue();
+                $counts = [...$counts, ...$identityResult->getValue()];
 
                 // The credits died with their titles and entries above, so the people they
                 // named are unreferenced scanned data. The sweep is global, because a person
@@ -890,7 +1146,7 @@ class LibraryDataPurger
                 if ($peopleDeletedResult->isFailure()) {
                     return $peopleDeletedResult;
                 }
-                $peopleDeleted = $peopleDeletedResult->getValue();
+                $counts['people_deleted'] = $peopleDeletedResult->getValue();
             }
 
             if ($after !== null) {
@@ -901,38 +1157,9 @@ class LibraryDataPurger
                 }
             }
 
-            $this->logger->info(sprintf(
-                '%s purge complete. Removed %d files and %d titles from the library.',
-                LogText::name($scopeLabel),
-                $filesDeleted,
-                $titlesDeleted,
-            ), LogCategory::forClass(self::class));
-            $this->logger->debug(sprintf(
-                '%s purge also removed %d items, %d entries, %d volumes, %d people, %d events, %d last-run rows and %d job file rows.',
-                LogText::name($scopeLabel),
-                $itemsDeleted,
-                $entriesDeleted,
-                $volumesDeleted,
-                $peopleDeleted,
-                $eventsDeleted,
-                $lastRunDeleted,
-                $jobFilesDeleted,
-            ), LogCategory::forClass(self::class));
+            $this->logPurged($scopeLabel, $counts);
 
-            return Result::successWithArray([
-                'files_deleted'   => $filesDeleted,
-                'mediainfo'       => $tier1Counts['mediainfo'],
-                'mediamanager'    => $tier1Counts['mediamanager'],
-                'mediaserver'     => $tier1Counts['mediaserver'],
-                'events'          => $eventsDeleted,
-                'last_run'        => $lastRunDeleted,
-                'job_files'       => $jobFilesDeleted,
-                'items_deleted'   => $itemsDeleted,
-                'entries_deleted' => $entriesDeleted,
-                'volumes_deleted' => $volumesDeleted,
-                'titles_deleted'  => $titlesDeleted,
-                'people_deleted'  => $peopleDeleted,
-            ]);
+            return Result::successWithArray($counts);
         });
 
         if ($compactSearchIndex && $result !== null && $result->isSuccess()) {
@@ -944,6 +1171,6 @@ class LibraryDataPurger
             $this->searchIndexCompactor->compactAfterRemoving($searchRowsBefore)->log($this->resultHandler, __METHOD__);
         }
 
-        return $result ?? Result::databaseFailure(LogText::name($scopeLabel) . ': purge transaction returned null.')->withCategory(LogCategory::forClass(self::class));
+        return $result ?? $this->transactionFailed($scopeLabel);
     }
 }

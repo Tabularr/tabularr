@@ -1359,6 +1359,23 @@
     margin-top: var(--space-6);
 }
 
+/* The progress of a job the dialog queued and follows, with its latest message above a bar.
+   See the `followJob` task option in confirm.js. */
+.confirm-dialog__progress {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin-top: var(--space-6);
+}
+
+.confirm-dialog__progress[hidden] {
+    display: none;
+}
+
+.confirm-dialog__progress-line {
+    margin: 0;
+}
+
 /* FontAwesome's `.fa-solid` and its siblings set `display: inline-block` at the same
    specificity as the browser's default `[hidden] { display: none }`, and FontAwesome's
    stylesheet loads after the user agent stylesheet, so it wins the tie and `hidden`
