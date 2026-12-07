@@ -249,6 +249,28 @@ final class TaskMonitorSidePanelTest extends TestCase
         }
     }
 
+    /**
+     * A purge's settings read as words: the titles it purges by their name, the titles a person
+     * checked as a count rather than thousands of IDs, and no library as None.
+     */
+    public function testAPurgeShowsItsChoicesAsWordsAndItsCheckedTitlesAsACount(): void
+    {
+        $references = ReferenceDirectories::index([RowReference::Library->value => [['id' => 1, 'key' => 'movies', 'name' => 'Movies']]]);
+        $purge = TaskKeys::of(\App\Tasks\System\PurgeScannedDataSystemTask::class);
+        $albums = self::namedRows($references, $purge, ['purge_titles' => 'albums-without-media', 'purge_title_ids' => implode(',', range(1, 6000))]);
+
+        self::assertSame(
+            ['None', 'Albums Without Audio or Video', '6,000 titles', 'None'],
+            [$albums['Library to Purge']['value'], $albums['Titles to Purge']['value'], $albums['Titles Checked']['value'], $albums['Remove After the Purge']['value']],
+        );
+        self::assertSame('1 title', self::namedRows($references, $purge, ['purge_titles' => 'empty-titles', 'purge_title_ids' => '7'])['Titles Checked']['value']);
+        self::assertSame('Empty Titles', self::namedRows($references, $purge, ['purge_titles' => 'empty-titles'])['Titles to Purge']['value']);
+
+        $library = self::namedRows($references, $purge, ['purge_library_id' => 1, 'then_remove' => 'library', 'remove_key' => 'movies']);
+        self::assertSame(['Movies', 'The Library'], [$library['Library to Purge']['value'], $library['Remove After the Purge']['value']]);
+        self::assertSame('The Work Folder', self::namedRows($references, $purge, ['purge_path' => '/w', 'then_remove' => 'work-folder'])['Remove After the Purge']['value']);
+    }
+
     /** A run's settings show what an option names, and the default it replaced. */
     public function testARunShowsTheNamesOfItsLibrariesAndConnections(): void
     {

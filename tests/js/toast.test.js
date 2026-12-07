@@ -21,7 +21,11 @@ beforeEach(() => {
     vi.useFakeTimers();
 });
 
+// A dialog strip still showing follows its dialog out of the page into the stack, so the next
+// test's fresh page would inherit it.
 afterEach(() => {
+    document.querySelectorAll(".toast").forEach((element) => dismissToast(/** @type {HTMLElement} */ (element)));
+    vi.advanceTimersByTime(300);
     vi.useRealTimers();
 });
 
@@ -950,6 +954,90 @@ describe("a toast that finds its own host", () => {
         toast.info("Updated.");
 
         expect(scoped()[0].parentElement).toBe(footer());
+    });
+
+    describe("when its footer or its dialog is replaced while it shows", () => {
+        /**
+         * The Task Monitor's footer is sent again by the server about once a second while a
+         * run works, which replaces the element the strip lives in. The answer to a press in
+         * that footer has to outlast the swap, or the reader never gets to read it.
+         */
+        function replaceFooter() {
+            const fresh = document.createElement("div");
+            fresh.className = "modal-footer";
+            fresh.innerHTML = '<button id="save">Save</button>';
+            footer().replaceWith(fresh);
+            return fresh;
+        }
+
+        it("moves into the footer the server sent in its place, with its clock and its message", async () => {
+            dialog();
+            press(document.getElementById("save"));
+            const element = toast.error("Task #12 cannot run: Library Access is read only.");
+
+            vi.advanceTimersByTime(1000);
+            const fresh = replaceFooter();
+            await Promise.resolve();
+
+            expect(element.isConnected).toBe(true);
+            expect(element.parentElement).toBe(fresh);
+            expect(fresh.classList.contains("toast-host")).toBe(true);
+            expect(element.querySelector(".toast__msg").textContent).toBe("Task #12 cannot run: Library Access is read only.");
+            expect(element.classList.contains("toast--leaving")).toBe(false);
+        });
+
+        it("survives a footer replaced again and again, as a working run's footer is", async () => {
+            dialog();
+            press(document.getElementById("save"));
+            const element = toast.success("Retrying 3 files as task #13.");
+
+            for (let swap = 0; swap < 5; swap++) {
+                vi.advanceTimersByTime(500);
+                replaceFooter();
+                await Promise.resolve();
+            }
+
+            expect(element.parentElement).toBe(footer());
+            expect(scoped()).toHaveLength(1);
+        });
+
+        it("still leaves when its time is up after the footer was replaced", async () => {
+            dialog();
+            press(document.getElementById("save"));
+            const element = toast.success("Saved.");
+
+            replaceFooter();
+            await Promise.resolve();
+            vi.advanceTimersByTime(3000);
+
+            expect(element.classList.contains("toast--leaving")).toBe(true);
+        });
+
+        it("moves to the shared stack when its dialog closes while it shows", async () => {
+            const host = dialog();
+            press(document.getElementById("save"));
+            const element = toast.success("Dry run #4 stopped, and task #5 runs it for real.");
+
+            host.remove();
+            await Promise.resolve();
+
+            expect(element.parentElement).toBe(stack());
+            expect(element.classList.contains("toast--scoped")).toBe(false);
+            expect(element.classList.contains("toast--leaving")).toBe(false);
+        });
+
+        it("leaves a strip that was dismissed with its dialog where it went", async () => {
+            const host = dialog();
+            press(document.getElementById("save"));
+            const element = toast.success("Saved.");
+
+            dismissToastsWithin(host);
+            host.remove();
+            await Promise.resolve();
+
+            expect(element.parentElement).not.toBe(stack());
+            expect(stack()).toBeNull();
+        });
     });
 
     it("forces the shared stack when the caller asked for it", () => {

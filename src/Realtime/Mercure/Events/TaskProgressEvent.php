@@ -55,11 +55,12 @@ final readonly class TaskProgressEvent implements MercureEvent
 
     /**
      * Minimal progress event for job-queued notifications, and for a cancel, which carries
-     * the percent the run reached.
+     * the percent the run reached and the last line it wrote, so the Task Monitor keeps saying
+     * how far it got. A null message says the status.
      */
-    public static function queued(int $jobId, string $taskKey, string $status, int $percent = 0): self
+    public static function queued(int $jobId, string $taskKey, string $status, int $percent = 0, ?string $message = null): self
     {
-        return new self($jobId, $status, max(0, min(100, $percent)), 'Job ' . $status . '.', null, $taskKey, [], null, '');
+        return new self($jobId, $status, max(0, min(100, $percent)), $message ?? 'Job ' . $status . '.', null, $taskKey, [], null, '');
     }
 
     /** The task's key, which may be empty for an operation that is not a task run. */

@@ -431,8 +431,25 @@ describe('Remove Empty Titles and Remove Albums follow the purge job', () => {
         const result = await askArgs.task.submit('req-2', {toggles: {'3': true, '4': true}});
 
         const postCall = globalThis.fetch.mock.calls.find((call) => String(call[0]) === '/ui/libraries/purge-albums-without-media');
-        expect(postCall[1].body.getAll('title_ids[]')).toEqual(['3', '4']);
+        expect(postCall[1].method).toBe('POST');
+        expect(JSON.parse(postCall[1].body)).toEqual({title_ids: [3, 4]});
         expect(result).toEqual({ok: true, jobId: '61'});
+    });
+
+    // PHP keeps only the first 1,000 fields of a form, so a form of one field per album would
+    // remove a third of 3,000 checked albums. The albums go as one JSON body, as a selection does.
+    it('Remove Albums sends every one of 3,000 checked albums in one JSON body', async () => {
+        answerWithJob();
+        mod.initDatabasePage();
+        await clickButton('purge-albums-without-media-btn');
+
+        const askArgs = confirmMock.confirmAsk.mock.calls[0][0];
+        const toggles = Object.fromEntries(Array.from({length: 3000}, (_, i) => [String(i + 1), true]));
+        await askArgs.task.submit('req-3', {toggles});
+
+        const postCall = globalThis.fetch.mock.calls.find((call) => String(call[0]) === '/ui/libraries/purge-albums-without-media');
+        expect(new Headers(postCall[1].headers).get('Content-Type')).toBe('application/json');
+        expect(JSON.parse(postCall[1].body).title_ids).toHaveLength(3000);
     });
 
     it('hands a removal still running when its dialog closes to the page banner', async () => {

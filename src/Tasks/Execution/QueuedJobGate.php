@@ -37,9 +37,10 @@ use App\Tasks\Jobs\TaskQueueRepository;
  *     blocks other tasks on files under it.
  *
  * The claim is an atomic `UPDATE ... WHERE status = 'queued'`, so two workers cannot claim
- * the same job. A transient overshoot of a parallelLimit is possible when two workers pass
- * the count check for different jobs at the same instant, which matches the system-task
- * behavior and self-corrects as jobs finish.
+ * the same job, and it checks the task itself among its conflicts when the task allows one run
+ * at a time, so two workers cannot start two of its runs either. A transient overshoot of a
+ * larger parallelLimit is possible when two workers pass the count check for different jobs at
+ * the same instant, and it self-corrects as jobs finish.
  */
 class QueuedJobGate
 {
@@ -146,10 +147,11 @@ class QueuedJobGate
                 // orphaned runs. The mark is read once per drain, because on macOS it costs a
                 // subprocess.
                 $launcher ??= ProcessIdentity::current();
+                $claimChecks = self::claimChecks($job->taskKey, $definition, $conflictingTaskKeys);
                 $claimResult = $definition->mutatesFiles()
-                    ? $this->taskQueueRepository->claimQueuedJobWithPathLocks($job->id, $workerPid, $job->targetPaths, $conflictingTaskKeys, $launcher)
+                    ? $this->taskQueueRepository->claimQueuedJobWithPathLocks($job->id, $workerPid, $job->targetPaths, $claimChecks, $launcher)
                         ->log($this->resultHandler, __METHOD__)
-                    : $this->taskQueueRepository->claimQueuedJob($job->id, $workerPid, $conflictingTaskKeys, $launcher)
+                    : $this->taskQueueRepository->claimQueuedJob($job->id, $workerPid, $claimChecks, $launcher)
                         ->log($this->resultHandler, __METHOD__);
                 if ($claimResult->isFailure() || !$claimResult->getValue()) {
                     // The race went to another worker, or a live mutating job holds the file by
@@ -177,6 +179,29 @@ class QueuedJobGate
         }
 
         return null;
+    }
+
+    /**
+     * The tasks whose starting or running runs the atomic claim checks: the task's conflicts, and
+     * the task itself when it allows one run at a time.
+     *
+     * The running counts the sweep reads come a moment before the claim, so two launches of such
+     * a task at the same instant both read none of its runs and both passed the parallel limit,
+     * and two purges of one library ran at once, each taking half of it. In the claim the check
+     * is one statement with the update, which SQLite runs one writer at a time, so the second
+     * launch finds the first run starting and waits. A task that allows several runs at once is
+     * left to the count, which can let one run too many start in such a moment.
+     *
+     * @param list<string> $conflictingTaskKeys
+     * @return list<string>
+     */
+    private static function claimChecks(string $taskKey, TaskDefinition $definition, array $conflictingTaskKeys): array
+    {
+        if ($definition->allowDuplicateWhileRunning() && $definition->getParallelLimit() > 1) {
+            return $conflictingTaskKeys;
+        }
+
+        return array_values(array_unique([...$conflictingTaskKeys, $taskKey]));
     }
 
     /**

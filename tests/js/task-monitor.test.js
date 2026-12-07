@@ -1210,8 +1210,21 @@ describe('a Run for Real', () => {
 
         handleRunForRealResponse({detail: {successful: false, xhr: {responseText: JSON.stringify({ok: false, error: {message: 'Rename Files cannot run: Library Access is read only.'}})}}});
 
-        expect(error).toHaveBeenCalledWith('Rename Files cannot run: Library Access is read only.', {placement: 'stack'});
+        expect(error).toHaveBeenCalledWith('Rename Files cannot run: Library Access is read only.');
         expect(window.htmx.ajax).not.toHaveBeenCalled();
+    });
+
+    // A second tab, or a second press, finds the dry run already run for real, so the footer is
+    // drawn again and offers Open Task for that run in place of a Run for Real that cannot start.
+    it('redraws the footer after a refusal, so it offers the real run another tab started', () => {
+        buildModalFixture('42');
+        document.querySelector('.task-monitor-content').insertAdjacentHTML('beforeend', '<div class="modal-footer" id="task-monitor-footer"></div>');
+        const refresh = vi.fn();
+        document.getElementById('task-monitor-footer').addEventListener('task-monitor-footer-refresh', refresh);
+
+        handleRunForRealResponse({detail: {successful: false, xhr: {responseText: JSON.stringify({ok: false, error: {message: 'Task #2257 already runs dry run #42 for real.'}})}}});
+
+        expect(refresh).toHaveBeenCalledTimes(1);
     });
 });
 

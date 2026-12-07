@@ -88,6 +88,8 @@ final class TasksControllerTest extends TestCase
         $this->taskHandler = $this->createMock(TaskHandler::class);
         $this->jobRepo = self::createStub(TaskJobRepository::class);
         $this->jobRepo->method('setReviewed')->willReturn(Result::successWithInt(0));
+        // No dry run here has a real run yet, so Run for Real launches one.
+        $this->jobRepo->method('realRunIdsOf')->willReturn(Result::successWithArray([]));
         $this->lifecycleRepo = $this->createMock(TaskJobLifecycleRepository::class);
         $this->csrf = self::createStub(CsrfService::class);
     }

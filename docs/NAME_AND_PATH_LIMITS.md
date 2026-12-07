@@ -184,7 +184,9 @@ template and a person never chose how far they may be cut.
   `seriesShowTitle` is the show's title Shorten Long Paths for Windows decided for every episode of
   a season folder before the run renames any file. A name whose show's title is a longer form of
   the same words starts from that one, so every episode of the folder carries the same show's
-  title and its episode title is cut only as far as its own path still needs.
+  title and its episode title is cut only as far as its own path still needs. That show's title is
+  never cut further for one episode, so an episode it does not fit fails as too long rather than
+  carry a show's title, cut inside a word, that no other episode of the folder has.
   `WholeWordCut` counts the characters as graphemes. The character minimums in `SettingsRegistry`
   do not apply, because the task's own floors replace them.
 - A sidecar and a name that is not UTF-8 are never cut.

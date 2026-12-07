@@ -518,7 +518,7 @@ class TaskWorkerService
         // or leak.
 
         // The status names the task alone. The monitor's Scope card lists the paths.
-        $taskProgressReporter->emit('running', 5, 'Worker started for ' . LogText::name($definition->getLabel()) . '.', $jobPrimaryPath, 'debug');
+        $taskProgressReporter->started($definition->getLabel(), $jobPrimaryPath);
         // A line of the run's log, which the person reads in the task monitor. The progress row
         // would not keep it, because the next line replaces it.
         $retries = $this->taskJobLifecycleRepository->launchRetriesOf($jobId)->log($this->resultHandler, __METHOD__);

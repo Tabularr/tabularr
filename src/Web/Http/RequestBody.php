@@ -27,6 +27,8 @@ final class RequestBody
 
     private bool $unreadableJson = false;
 
+    private bool $cutShort = false;
+
     /**
      * @param array<string, mixed> $fields
      * @param string|null $raw The undecoded bytes, or null when the fields are already known.
@@ -67,6 +69,15 @@ final class RequestBody
         return new self([], null, SettingsRegistry::REQUEST_BODY_MAX_BYTES + 1, '');
     }
 
+    /** A form PHP parsed that holds as many values as `max_input_vars` allows, so it may have lost some. */
+    public static function cutShort(): self
+    {
+        $body = new self([], null, 0, '');
+        $body->cutShort = true;
+
+        return $body;
+    }
+
     /** Lets the body be decoded up to the full limit, for a caller that proved who it is. */
     public function accept(): void
     {
@@ -90,6 +101,9 @@ final class RequestBody
     {
         if ($this->isOversized()) {
             return RequestBodyRefusal::TooLarge;
+        }
+        if ($this->cutShort) {
+            return RequestBodyRefusal::TooManyFields;
         }
         if (!$this->accepted && $this->bytes > SettingsRegistry::REQUEST_BODY_SIGNED_OUT_MAX_BYTES) {
             return RequestBodyRefusal::TooLargeSignedOut;

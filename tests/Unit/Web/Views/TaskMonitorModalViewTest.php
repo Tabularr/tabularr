@@ -93,6 +93,21 @@ final class TaskMonitorModalViewTest extends TestCase
         self::assertStringContainsString('aria-label="8 of 10 files done"', $html);
     }
 
+    /**
+     * A deferred file is settled for this run, as the bar's segment and the finished run's count
+     * say, so a working run whose files were all deferred so far does not read "0 of" its total.
+     */
+    public function testADeferredFileCountsAsDoneWhileTheRunWorks(): void
+    {
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/task-monitor-progress.php', [
+            'jobId' => 42,
+            'job' => $this->job('running'),
+            'tabCounts' => ['all' => 10, 'unchanged' => 2, 'deferred' => 5],
+        ]);
+
+        self::assertStringContainsString('aria-label="7 of 10 files done"', $html);
+    }
+
     public function testSystemTasksUseTheNarrowMonitorWidth(): void
     {
         $html = $this->render('completed', false, ['label' => 'Scan library', 'scope' => 'system']);

@@ -26,7 +26,7 @@
 import {requestJson} from "app/json-request";
 import {beginRecheck} from "app/recheck-button";
 import {setCalloutText} from "app/callout";
-import {APP_NAME, extractErrorMessage, pathHtml} from "app/core";
+import {APP_NAME, extractErrorMessage, isolate, pathHtml} from "app/core";
 import {countText, formatCount} from "app/count-formatter";
 import {badgeHtml} from "app/badge";
 import {closeModal, normalizeConnectionFromServer, openModal, setModalMessageEl, showFolderState, wireModalBackdropClose} from "app/settings-editor-core";
@@ -1888,7 +1888,26 @@ async function saveUnreachablePathAnyway(path) {
     saveBtn.click();
 }
 
-async function purgeScope(scope, libId, pathId) {
+/**
+ * The library or the path a dialog acts on, by its name, such as the library "Movies", so a
+ * person who chose it from one of many rows can confirm it is the one meant.
+ * @param {string} scopeLabel "library" or "path"
+ * @param {string} name the library's name or the path, or "" when it is not known
+ * @returns {string}
+ */
+function namedScope(scopeLabel, name) {
+    // Isolated, so a name in a right-to-left script or with a direction override turns nothing
+    // around it.
+    return name.trim() === "" ? "this " + scopeLabel : "the " + scopeLabel + " \"" + isolate(name.trim()) + "\"";
+}
+
+/**
+ * @param {string} scope
+ * @param {string} libId
+ * @param {string} pathId
+ * @param {string} name the library's name or the path, which the question names
+ */
+async function purgeScope(scope, libId, pathId, name) {
     const scopeLabel = scope === "path" ? "path" : "library";
 
     // The menu item, this dialog and its button all name the one action, and all three say
@@ -1900,7 +1919,7 @@ async function purgeScope(scope, libId, pathId) {
         variant: "danger",
         okLabel: "Purge Scanned Data",
         okVariant: "danger",
-        message: "This permanently removes all scanned data for this " + scopeLabel + ". The " + scopeLabel + ", its settings, the files on disk, and the copies in the trash are kept. It starts empty until the next scan.",
+        message: "This permanently removes all scanned data of " + namedScope(scopeLabel, name) + ". The " + scopeLabel + ", its settings, the files on disk, and the copies in the trash are kept. It starts empty until the next scan.",
         detail: [{text: "This cannot be undone.", variant: "danger"}],
         listLabel: "What will be deleted:",
         list: confirmLines("purge"),
@@ -2232,9 +2251,10 @@ function markUnreachableLibraries() {
  * @param {Record<string, string>} values  POST body. The server keys on the
  *        library's config key (+ the original path string for a path), never on
  *        a render position. LibraryController::deleteLibrary and deletePath own that.
+ * @param {string} name the library's name or the path, which the question names
  * @returns {Promise<void>}
  */
-async function deleteScope(scope, values) {
+async function deleteScope(scope, values, name) {
     const isPath = scope === "path";
     const scopeLabel = isPath ? "path" : "library";
     let swapHtml = "";
@@ -2245,8 +2265,8 @@ async function deleteScope(scope, values) {
         okLabel: "Delete",
         okVariant: "warning",
         message: isPath
-            ? "This removes the path from its library. The files on disk stay."
-            : "This removes the library and all its paths. The files on disk stay.",
+            ? "This removes " + namedScope("path", name) + " from its library. The files on disk stay."
+            : "This removes " + namedScope("library", name) + " and all its paths. The files on disk stay.",
         detail: "Titles, file history, and tags stay unless their scanned data is deleted too, and the files join them again when the path is added back and scanned.",
         listLabel: "What goes away:",
         list: confirmLines("remove"),
@@ -2417,7 +2437,7 @@ async function handleLibDropdownAction(libId, action, comboId, containerEl) {
             if (configKey === "") {
                 return;
             }
-            await deleteScope("library", {_prev_id: configKey});
+            await deleteScope("library", {_prev_id: configKey}, nameEl?.dataset.libName || "");
             return;
         }
         case "scan":
@@ -2446,7 +2466,7 @@ async function handleLibDropdownAction(libId, action, comboId, containerEl) {
         }
         case "purge": {
             resetCombo();
-            await purgeScope("library", libId, "");
+            await purgeScope("library", libId, "", nameEl?.dataset.libName || "");
             return;
         }
         default:
@@ -2741,7 +2761,7 @@ async function handlePathDropdownAction(pathId, libId, rowEl, action, comboId) {
             if (pCb3) {
                 pCb3.setValue("", true);
             }
-            await purgeScope("path", libId, pathId);
+            await purgeScope("path", libId, pathId, rowEl.dataset.pathPath || "");
             return;
         }
         case "delete": {
@@ -2757,7 +2777,7 @@ async function handlePathDropdownAction(pathId, libId, rowEl, action, comboId) {
             if (libraryKey === "" || origPath === "") {
                 return;
             }
-            await deleteScope("path", {library_config_key: libraryKey, orig_path: origPath});
+            await deleteScope("path", {library_config_key: libraryKey, orig_path: origPath}, origPath);
             return;
         }
         default:

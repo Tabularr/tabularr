@@ -172,6 +172,18 @@ class TaskLifecycleService
             return Result::invalidArgumentFailure('Only a dry run that waits, works, or completed can run for real.', LogLevel::Notice)
                 ->withCategory(LogCategory::forClass(self::class));
         }
+        // A dry run is run for real once, so a second press or a second tab answers with the
+        // real run it already has. The job's insert refuses a second one too, for two presses
+        // that both pass this read at once.
+        $realRuns = $this->taskJobRepository->realRunIdsOf($jobId)->log($this->resultHandler, __METHOD__);
+        if ($realRuns->isFailure()) {
+            return $realRuns;
+        }
+        $realRunIds = $realRuns->getValue();
+        if ($realRunIds !== []) {
+            return Result::invalidArgumentFailure(TaskJobLifecycleRepository::alreadyRunForReal(Cast::toInt(reset($realRunIds)), $jobId), LogLevel::Notice)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
 
         $launch = $this->taskHandler->launch([
             'preset_ids' => [],
@@ -514,7 +526,7 @@ class TaskLifecycleService
                     $this->recordStoppedRun($job);
                 }
             }
-            $this->mercurePublisher->publishJobQueued($jobId, $job->taskKey, 'canceled', $this->storedPercent($jobId, $job))
+            $this->mercurePublisher->publishJobQueued($jobId, $job->taskKey, 'canceled', $this->storedPercent($jobId, $job), trim((string) $job->latestLogLine))
                 ->log($this->resultHandler, __METHOD__);
             return Result::successWithArray([
                 'status' => 'canceled',
@@ -561,8 +573,11 @@ class TaskLifecycleService
 
         $cancelStatus = 'cancel_requested';
         $isGhostLikeState = in_array($currentStatus, ['starting', 'running'], true) && !$workerIsAlive;
+        // The run as its worker left it, read after the worker is gone, because the lines it wrote
+        // between the first read and the stop say how far it got.
+        $stopped = $isGhostLikeState ? $this->reread($jobId, $job) : $job;
         if ($isGhostLikeState || $currentStatus === 'queued') {
-            $reason = $isGhostLikeState ? $this->terminatedReason($jobId, $job) : 'Canceled before execution.';
+            $reason = $isGhostLikeState ? self::terminatedReason($stopped) : 'Canceled before execution.';
             $this->logger->verbose('Finalizing the cancellation of job #' . $jobId . '. ' . $reason, LogCategory::forClass(self::class));
             $finalized = $this->taskJobLifecycleRepository->forceCancelFinalize($jobId, $reason)
                 ->log($this->resultHandler, __METHOD__);
@@ -581,7 +596,9 @@ class TaskLifecycleService
             $cancelStatus = 'canceled';
         }
 
-        $this->mercurePublisher->publishJobQueued($jobId, $job->taskKey, $cancelStatus, $this->storedPercent($jobId, $job))
+        // A canceled run's event carries the last line it wrote, such as how many files a purge
+        // removed, so the Task Monitor keeps saying how far it got.
+        $this->mercurePublisher->publishJobQueued($jobId, $job->taskKey, $cancelStatus, $this->storedPercent($jobId, $job), $cancelStatus === 'canceled' ? trim((string) $stopped->latestLogLine) : null)
             ->log($this->resultHandler, __METHOD__);
 
         return Result::successWithArray([
@@ -617,14 +634,20 @@ class TaskLifecycleService
         return $this->taskJobLifecycleRepository->storedPercent($jobId) ?? max(0, min(100, $before->percent));
     }
 
+    /** The job as its row holds it now, or as it was before when the row cannot be read. */
+    private function reread(int $jobId, TaskJob $before): TaskJob
+    {
+        $after = $this->taskJobRepository->getById($jobId)->log($this->resultHandler, __METHOD__);
+
+        return $after->isSuccess() ? $after->getValue() : $before;
+    }
+
     /**
      * The closing message of a run whose worker Stop ended, which says how far it got: its
      * percent and the last progress line it wrote, read after the worker is gone.
      */
-    private function terminatedReason(int $jobId, TaskJob $before): string
+    private static function terminatedReason(TaskJob $job): string
     {
-        $after = $this->taskJobRepository->getById($jobId)->log($this->resultHandler, __METHOD__);
-        $job = $after->isSuccess() ? $after->getValue() : $before;
         $reason = sprintf('Canceled (worker process terminated) at %d%%.', $job->percent);
         $lastLine = trim((string) $job->latestLogLine);
 

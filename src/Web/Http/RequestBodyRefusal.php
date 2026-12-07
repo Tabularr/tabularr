@@ -18,4 +18,7 @@ enum RequestBodyRefusal
 
     /** One of its objects, or the form it is, has more members than {@see \App\Config\SettingsRegistry::REQUEST_BODY_MAX_OBJECT_MEMBERS}. */
     case TooManyMembers;
+
+    /** A form PHP parsed that holds as many values as `max_input_vars` allows, so PHP may have left some out. */
+    case TooManyFields;
 }

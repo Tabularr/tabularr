@@ -7,6 +7,7 @@ namespace App\Tasks\Execution\Support;
 use App\Config\SettingsRegistry;
 use App\Core\Events\EventFlusher;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Progress\StageSnapshot;
@@ -51,6 +52,9 @@ class TaskProgressReporter
      * cadence says. That is one forced flush per run rather than a cadence change.
      */
     private bool $forceNextFlush = false;
+
+    /** Whether the next line states committed work, so it is written and waits for the database. */
+    private bool $mustWriteNext = false;
 
     /**
      * Builds this run's stage checklist on demand, or null for a task that has none.
@@ -110,7 +114,8 @@ class TaskProgressReporter
         if ((JobLifecycle::tryFrom($normalizedStatus)?->isTerminal() ?? false) && !JobLifecycle::statusEndsAtFullPercent($normalizedStatus)) {
             $percent = $this->lastWrittenPercent;
         }
-        $mustWrite = $this->isMilestone($normalizedStatus, $percent);
+        $mustWrite = $this->isMilestone($normalizedStatus, $percent) || $this->mustWriteNext;
+        $this->mustWriteNext = false;
         $isMilestone = $mustWrite || $this->forceNextFlush;
 
         // Coalesce here: a non-milestone tick inside the cadence window is dropped
@@ -249,6 +254,33 @@ class TaskProgressReporter
     public function setResultCounts(TaskRunSummary $counts): void
     {
         $this->resultCounts = $counts;
+    }
+
+    /**
+     * Writes the worker's start line for the task named `$label`, and makes the task's own first
+     * line after it a write too.
+     *
+     * The task says what it does at once, such as "Removing 5,000 empty titles.", which falls in
+     * the cadence window this line opens and was dropped, so a task of one long step showed the
+     * start line for its whole run. The one flush it arms is spent on the next line, and the lines
+     * after that are paced as before.
+     */
+    public function started(string $label, ?string $currentFile): void
+    {
+        $this->emit('running', 5, 'Worker started for ' . LogText::name($label) . '.', $currentFile, 'debug');
+        $this->forceNextFlush = true;
+    }
+
+    /**
+     * Makes the next line a write that waits for the database, inside the cadence window too.
+     *
+     * It is for a line that states work already committed, such as a purge's count after each
+     * batch. Cancel Task stops the worker without a closing line, so the monitor keeps the last
+     * line written, and a dropped line would say fewer rows were removed than were.
+     */
+    public function writeNextLine(): void
+    {
+        $this->mustWriteNext = true;
     }
 
     /** Publishes the next stage transition even inside the normal progress interval. */

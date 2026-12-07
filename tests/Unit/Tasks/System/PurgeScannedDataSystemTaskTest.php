@@ -63,17 +63,24 @@ final class PurgeScannedDataSystemTaskTest extends TestCase
                 return Result::successWithArray(['files_deleted' => 2000, 'titles_deleted' => 100]);
             });
         $messages = [];
-        $this->reporter->method('emit')->willReturnCallback(static function (string $status, int $percent, string $message) use (&$messages): void {
-            $messages[] = [$percent, $message];
+        $armed = false;
+        // Each batch's line states rows already committed, so it is marked to be written, because a
+        // cancel stops the worker before it can say more and the monitor keeps the last line written.
+        $this->reporter->method('writeNextLine')->willReturnCallback(static function () use (&$armed): void {
+            $armed = true;
+        });
+        $this->reporter->method('emit')->willReturnCallback(static function (string $status, int $percent, string $message) use (&$messages, &$armed): void {
+            $messages[] = [$percent, $message, $armed];
+            $armed = false;
         });
         $this->removal->expects(self::once())->method('removeLibrary')->with('movies')->willReturn(Result::success());
 
         $outcome = $this->outcome(['purge_library_id' => 7, 'then_remove' => 'library', 'remove_key' => 'movies']);
 
         self::assertSame([
-            [1, 'Finding the scanned data of Movies.'],
-            [42, 'Removed 1,000 of 2,000 files.'],
-            [92, 'Removed 50 of 100 titles.'],
+            [5, 'Finding the scanned data of Movies.', false],
+            [42, 'Removed 1,000 of 2,000 files.', true],
+            [92, 'Removed 50 of 100 titles.', true],
         ], $messages);
         self::assertSame('Purged the scanned data of Movies: 2,000 files and 100 titles. The library was removed.', $outcome);
     }
@@ -159,7 +166,7 @@ final class PurgeScannedDataSystemTaskTest extends TestCase
 
         $outcome = $this->outcome(['purge_titles' => PurgeScannedDataSystemTask::PURGE_EMPTY_TITLES, 'purge_title_ids' => '7,9']);
 
-        self::assertSame([[1, 'Removing the empty titles.']], $messages);
+        self::assertSame([[6, 'Removing the empty titles.']], $messages);
         self::assertSame('Removed 3 empty titles.', $outcome);
     }
 
