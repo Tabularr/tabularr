@@ -94,7 +94,7 @@ A Plex connection that has been read since the series was added, with *Allow Loc
 
 The lock applies to the seasons and to the series itself as well as their episodes, for the fields *Lock Titles* and *Lock Summaries* choose. It locks only the seasons that hold the chosen episodes. A movie has no seasons, so the option changes nothing of a movie.
 
-### Skip Media Server: Wrong Episodes
+### Skip *Media Server: Wrong Episodes*
 
 A lock keeps what Plex shows, so a wrong title would stay wrong. [Episode orders](/manual/media-table/episode-orders) says how Tabularr knows that a file shows as another episode. The result lists the episodes it skipped.
 

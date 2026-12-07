@@ -20,11 +20,6 @@ declare(strict_types=1);
  */
 return [
     [
-        'name' => 'Decide',
-        'sentence' => 'Potential Match',
-        'why' => 'Potential Match is the view of Review Matches that the link opens, and its last word is not the Decide badge of a subtitle step.',
-    ],
-    [
         'name' => 'Server',
         'sentence' => 'kept on each computer that runs Tabularr Desktop, not on the Server.',
         'why' => 'The Server is Tabularr Server, a part of Tabularr, which a text names as it names Tabularr, and not the Server option of a select.',
@@ -392,6 +387,16 @@ return [
     [
         'name' => 'TVDB ID',
         'sentence' => 'has no TVDB ID',
+        'why' => 'The words name the ID a title has on TVDB, as TMDB ID and IMDb ID name the IDs on TMDB and IMDb, and not the TVDB ID row of the detail panel.',
+    ],
+    [
+        'name' => 'TVDB ID',
+        'sentence' => 'its TVDB ID when it has no TMDB match',
+        'why' => 'The words name the ID a title has on TVDB, as TMDB ID and IMDb ID name the IDs on TMDB and IMDb, and not the TVDB ID row of the detail panel.',
+    ],
+    [
+        'name' => 'TVDB ID',
+        'sentence' => 'TMDB ID or TVDB ID is that number',
         'why' => 'The words name the ID a title has on TVDB, as TMDB ID and IMDb ID name the IDs on TMDB and IMDb, and not the TVDB ID row of the detail panel.',
     ],
     [

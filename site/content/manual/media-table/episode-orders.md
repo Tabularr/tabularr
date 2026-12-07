@@ -60,15 +60,15 @@ Each series with files is in one group, and each group shows how many series it 
 | *Episode: Order Found* | A TMDB order has every file at the same episode number, and Plex isn't using it yet. *Set in Plex…* sets the series to that order where Plex offers it |
 | *Episode: No Match* | Every TMDB order numbers some of the files differently, so a media server that numbers the series by TMDB shows some of its files as the wrong episode. Each row lists the ways out in the order to try them |
 | *Episode: Kept on TVDB* | The series has ended, TVDB's order has its files at the same episode number, Plex shows it correctly today and isn't using a TMDB order for it, and every TMDB order numbers some of its files differently. Nothing new will air, so nothing has to change. *Pin to TVDB…* sets TVDB's order on the series itself, so changing the library's default doesn't affect it |
-| *Episode: Missing TMDB* | No TMDB series is matched to it yet. Match it under Title: Missing TMDB in the *Title Matching* area of [Metadata Matches](metadata-matches.md), or add the series on TMDB if it is not there |
-| *Episode: Not Fetched* | It is matched, but a scan hasn't fetched its TMDB episodes yet. If the last fetch failed, the row says why. If the matched ID is wrong, choose another under Title: Missing TMDB |
+| *Episode: Missing TMDB* | No TMDB series is matched to it yet. Match it under *Title: Missing TMDB* in the *Title Matching* area of [Metadata Matches](metadata-matches.md), or add the series on TMDB if it is not there |
+| *Episode: Not Fetched* | It is matched, but a scan hasn't fetched its TMDB episodes yet. If the last fetch failed, the row says why. If the matched ID is wrong, choose another under *Title: Missing TMDB* |
 | *Episode: No Episodes* | TMDB's page of the series lists no episodes, or you marked the series as not on TMDB. Add the episodes on TMDB, or choose *Clear Decision* on the series' *Overview* tab |
 | *Episode: Matched* | Every file shows as the right episode in the order its media server uses. Nothing to do |
 | *Episode: Hidden* | The series you hid. *Unhide* puts a series back in its group |
 | *Episode: Set by You* | The series whose episode order you set in Tabularr, the newest first, with the order and when you set it. *Undo* hands the series back to the order Tabularr chooses itself |
 | *Episode: Set in Plex* | Tabularr set the series' order in Plex. *Undo…* puts back the order it had before |
 
-![The Episode: Order Found group of Episode Matching, with Slam Dunk, an anime that one TMDB order has at the same episode numbers](shot:episode-orders "Episode: Order Found. For each order the series shows how many of its files are at the same episode number, whether Plex offers it, how many episodes it holds in each season, and the ways out in the order to try them.")
+![The *Episode: Order Found* group of Episode Matching, with Slam Dunk, an anime that one TMDB order has at the same episode numbers](shot:episode-orders "*Episode: Order Found*. For each order the series shows how many of its files are at the same episode number, whether Plex offers it, how many episodes it holds in each season, and the ways out in the order to try them.")
 
 *Episode: Missing TMDB*, *Episode: Not Fetched*, *Episode: Hidden*, *Episode: Set by You*, and *Episode: Set in Plex* only show when they have a series in them. A series under *Episode: Set by You* or *Episode: Set in Plex* is in its own group too.
 

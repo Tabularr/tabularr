@@ -10,6 +10,7 @@ use App\Web\Presenters\MatchesArea;
 use App\Web\Presenters\MatchesViewName;
 use App\Web\Presenters\ReviewMatchesQuery;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * A view of Metadata Matches named anywhere outside the Matches list carries its area's short name
@@ -24,6 +25,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class MatchesViewNamesCarryTheirAreaTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     private const string REPOSITORY = __DIR__ . '/../../../..';
 
     /** The folders whose strings a person reads. */
@@ -49,18 +52,11 @@ final class MatchesViewNamesCarryTheirAreaTest extends TestCase
     /** The check finds a bare name and lets a name with its area pass. */
     public function testTheCheckTellsABareNameFromANamedOne(): void
     {
-        $root = sys_get_temp_dir() . '/matches-view-names-' . getmypid();
-        @mkdir($root . '/src/Web/Views', 0o777, true);
+        $root = $this->createTemporaryDirectory('matches-view-names');
+        mkdir($root . '/src/Web/Views', 0o777, true);
         file_put_contents($root . '/src/Web/Views/a.php', "<?php\n// Potential Match in a comment is no text a person reads.\necho 'Choose it on Potential Match.';\necho 'Choose it on Title: Potential Match.';\n?>\n<p>Open Order Found</p>\n");
-        try {
-            self::assertSame(['src/Web/Views/a.php:3 names Potential Match', 'src/Web/Views/a.php:6 names Order Found'], self::bareNames($root));
-        } finally {
-            unlink($root . '/src/Web/Views/a.php');
-            @rmdir($root . '/src/Web/Views');
-            @rmdir($root . '/src/Web');
-            @rmdir($root . '/src');
-            @rmdir($root);
-        }
+
+        self::assertSame(['src/Web/Views/a.php:3 names Potential Match', 'src/Web/Views/a.php:6 names Order Found'], self::bareNames($root));
     }
 
     /**

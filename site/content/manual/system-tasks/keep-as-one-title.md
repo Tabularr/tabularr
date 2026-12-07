@@ -82,7 +82,7 @@ A scan of every library can take hours, and the run waits for it, even when the 
 
 A show moved from `ANIME` to `ANIME-DUB` while a scan of `ANIME-DUB` ran.
 
-| Moment | Title: Moved | Tasks page |
+| Moment | *Title: Moved* | Tasks page |
 |---|---|---|
 | You choose *Keep as One Title* | "Keep as One Title waits for Scan & Update to finish, then runs." | The run is queued |
 | The scan ends | The pair is gone after a reload | The run closes with "Kept as one title at /media/Series/ANIME-DUB/Show (2020). Scan & Update reads it again next." |
