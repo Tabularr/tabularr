@@ -750,8 +750,10 @@ kept mask of the row and gives a row with none kept Not Read, plus Video Changed
 `reason_kind` is not `new`, because the reason is known without a read. The list, its count, the
 status counts, Select All Shown, Move to Trash, and the arrivals line all go through `where()`, so
 they all follow the kind. `NewSubtitlesPage::alertMenu()` lists All with every row's count, then
-each kind whose count is above zero, and the chosen kind even when no row holds it any more, so
-the button keeps its name.
+every kind with its count, and the partial draws a kind whose count is 0 muted with
+`combobox-option--muted`, still a choice, as the Subtitle Manager's kind chips draw theirs, so no
+check seems to be gone while no row holds its kind. A failed count offers All and the chosen kind
+alone, because counts of 0 would say no row holds a kind when nobody knows.
 
 | Kind | Facts |
 |---|---|
@@ -928,7 +930,7 @@ lost row is read again.
 | `SubtitleContentFactsService::readMissing($pathsByHash)` | Reads at most 40 files of the hashes without facts, in a request of the page's own after it drew, and answers the facts of every hash it now knows. A file whose content no longer has the row's hash changed since it was listed, so nothing is kept for it. A row listed from a whole library carries the edge key until a mark reads its content, so its facts are kept under the edge key and the content hash. A file another program rewrote in place carries a version key of its listed hash and its size and time, and storing a new version removes the facts and the timing comparisons of the file's other versions, so a subtitle rewritten again and again keeps one version's rows. |
 | `SubtitleContentFactsService::remember($hash, $bytes, $extension)` | Works out and keeps the facts of bytes a caller already holds. |
 | `SubtitleContentFactsService::keep($hash, $facts)` | Keeps facts a caller read itself, such as the cues of a track inside a video, under the row's subtitle hash. |
-| `SubtitleRowFacts::describe($facts, $videoMs, $videoFps, $wholeVideo, $comparison, $language)->facts()` | The row's facts in the order it shows them, from kept facts and the video's MediaInfo. `$wholeVideo` is false for a subtitle of some lines, as `SubtitleLineCoverage` reads it. `$language` is the `SubtitleTextLanguage` that `NewSubtitleRows` makes with `LanguageTagChecker::checkDetection()` from the kept detection and the row's language, so the page judges the tag with the same certainty rule as Check Actual Subtitle Language. A `Mislabeled` verdict becomes the warning "Reads as French", an `Untagged` verdict becomes the same label as a note, which asks for no look, and the other verdicts say nothing, so the page says something of every subtitle the task lists. |
+| `SubtitleRowFacts::describe($facts, $videoMs, $videoFps, $wholeVideo, $comparison, $language)->facts()` | The row's facts in the order it shows them, from kept facts and the video's MediaInfo. `$wholeVideo` is false for a subtitle of some lines, as `SubtitleLineCoverage` reads it. `$language` is the `SubtitleTextLanguage` that `NewSubtitleRows` makes with `LanguageTagChecker::checkDetection()` from the kept detection and the row's language, so the page judges the tag with the same certainty rule as Check Actual Subtitle Language. A `Mislabeled` verdict becomes the warning "Reads as French", an `Untagged` verdict becomes the note "French, no tag", which asks for no look and never wears the label of the rows Reads as Another Language holds, and the other verdicts say nothing, so the page says something of every subtitle the task lists. |
 
 Each fact has a `label`, a few words the row shows, such as "Ends 41 min late" or
 "Ads found", and a `sentence`, the whole sentence with its count and an example, which the
@@ -1128,7 +1130,7 @@ fixes it. `NewSubtitleAlertsTest` holds the step of every alert the page shows.
 |---|---|
 | Ads found (`clean`) | Clean |
 | Long lines, Text errors (`check:long_lines`, `check:text_errors`) | Fix |
-| Reads as French, as a warning or a note (`language`) | Label |
+| Reads as French as a warning, or French, no tag as a note (`language`) | Label |
 | Ends late, Starts after video, Stops early, a timing comparison that found a change, Video changed, Video cut, Timing changed | Basic Sync |
 | Not read yet, No cues, Cues unreadable, Video not measured, a comparison that waits or is not sure, File replaced | None |
 

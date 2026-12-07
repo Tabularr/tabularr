@@ -56,14 +56,15 @@ final readonly class SubtitleTextLanguage
     }
 
     /**
-     * The row's short label, such as "Reads as Spanish". A language whose name leaves the label
-     * past the three words and 20 characters of CODING_STANDARDS "Alert labels", such as Scottish
-     * Gaelic, reads Wrong language, or No language tag for a subtitle with no tag, and the
-     * sentence names it.
+     * The row's short label: "Reads as Spanish" for a subtitle tagged with another language, and
+     * "Spanish, no tag" for a subtitle with no tag, so a row with no tag never wears the label of
+     * the rows Reads as Another Language holds. A language whose name leaves the label past the
+     * three words and 20 characters of CODING_STANDARDS "Alert labels", such as Scottish Gaelic,
+     * reads Wrong language, or No language tag for a subtitle with no tag, and the sentence names it.
      */
     public function label(): string
     {
-        $label = 'Reads as ' . $this->readsAs;
+        $label = $this->notes() ? $this->readsAs . ', no tag' : 'Reads as ' . $this->readsAs;
         if ($this->readsAs !== '' && mb_strlen($label) <= 20 && !str_contains($this->readsAs, ' ')) {
             return $label;
         }

@@ -378,7 +378,7 @@ describe('sourceGroupsForReferences()', () => {
         updateBuilderSourceWarning('column', groups, ['plex_title']);
         const warning = document.getElementById('column-builder-source-warning');
         expect(warning.hidden).toBe(false);
-        expect(warning.textContent).toBe('Plex fields stay empty until a Plex connection is added.');
+        expect(warning.textContent).toBe('This preset uses fields from Plex, so the columns that show those fields stay empty until a Plex connection is added in Settings\u00A0→\u00A0Connections.');
 
         updateBuilderSourceWarning('column', groups, ['file']);
         expect(warning.hidden).toBe(true);
@@ -390,7 +390,7 @@ describe('sourceGroupsForReferences()', () => {
         updateBuilderSourceWarning('filter', groups, ['plex_title', 'mediamanager_title']);
 
         expect(document.getElementById('filter-builder-source-warning').textContent)
-            .toBe('Filter rules from Plex and Servarr match nothing until those connections are added.');
+            .toBe('This preset uses fields from Plex and Servarr, so the filter rules that use those fields match nothing until those connections are added in Settings\u00A0→\u00A0Connections.');
     });
 
     it('says that a comparison with an unavailable source stops the whole filter', () => {
@@ -401,7 +401,7 @@ describe('sourceGroupsForReferences()', () => {
         expect(text()).toContain('keeps the whole filter from being applied');
 
         updateBuilderSourceWarning('filter', groups, ['file', 'plex_title'], ['file']);
-        expect(text()).toBe('Plex filter rules match nothing until a Plex connection is added.');
+        expect(text()).toBe('This preset uses fields from Plex, so the filter rules that use those fields match nothing until a Plex connection is added in Settings\u00A0→\u00A0Connections.');
     });
 
     it('names the setting that brings a Details group, by the group name, for a preset that names it', () => {
@@ -418,9 +418,9 @@ describe('sourceGroupsForReferences()', () => {
             disabled: true, badge: 'Unavailable', title: details.unavailable_title,
         });
         updateBuilderSourceWarning('style', [details], ['themoviedb_details']);
-        expect(text()).toBe('TMDB Details styles stay inactive until Details to Keep is set to Detailed in the settings of a TMDB connection.');
+        expect(text()).toBe('This preset uses fields from TMDB Details, so the styles that use those fields stay inactive until Details to Keep is set to Detailed in the settings of a TMDB connection.');
         updateBuilderSourceWarning('style', [details, ...groups], ['themoviedb_details', 'plex_title']);
-        expect(text()).toBe('Styles from TMDB Details and Plex stay inactive until those sources are set up.');
+        expect(text()).toBe('This preset uses fields from TMDB Details and Plex, so the styles that use those fields stay inactive until Details to Keep is set to Detailed in the settings of a TMDB connection and a Plex connection is added in Settings\u00A0→\u00A0Connections.');
     });
 
     it('asks for a library path where NFO files are missing', () => {
@@ -429,10 +429,20 @@ describe('sourceGroupsForReferences()', () => {
         const text = () => document.getElementById('filter-builder-source-warning').textContent;
 
         updateBuilderSourceWarning('filter', [nfo], ['nfo_file']);
-        expect(text()).toBe('NFO Files filter rules match nothing until Read NFO Files is turned on for a library path in Settings\u00A0→\u00A0Libraries.');
+        expect(text()).toBe('This preset uses fields from NFO Files, so the filter rules that use those fields match nothing until Read NFO Files is turned on for a library path in Settings\u00A0→\u00A0Libraries.');
         updateBuilderSourceWarning('filter', [...groups, nfo], ['nfo_file', 'plex_title']);
-        expect(text()).toBe('Filter rules from Plex and NFO Files match nothing until those sources are set up.');
+        expect(text()).toBe('This preset uses fields from Plex and NFO Files, so the filter rules that use those fields match nothing until a Plex connection is added in Settings\u00A0→\u00A0Connections and Read NFO Files is turned on for a library path in Settings\u00A0→\u00A0Libraries.');
         expect(sourceGroupsForReferences([nfo], ['nfo_file'])[0].title).toBe('Check Read NFO Files on a library path to use this source.');
+    });
+
+    it('says how to set up each of three sources, connections together', () => {
+        document.body.innerHTML = '<div id="column-builder-source-warning" hidden></div>';
+        const nfo = {group: 'nfo_file', label: 'NFO File', available: false, required_connection: 'NFO Files', needs_nfo_path: true};
+
+        updateBuilderSourceWarning('column', [...groups, nfo], ['plex_title', 'nfo_file', 'mediamanager_title']);
+
+        expect(document.getElementById('column-builder-source-warning').textContent)
+            .toBe('This preset uses fields from Plex, Servarr, and NFO Files, so the columns that show those fields stay empty until Plex and Servarr connections are added in Settings\u00A0→\u00A0Connections and Read NFO Files is turned on for a library path in Settings\u00A0→\u00A0Libraries.');
     });
 
     it('takes the article a connection name needs', () => {
@@ -440,6 +450,6 @@ describe('sourceGroupsForReferences()', () => {
         updateBuilderSourceWarning('style', [{group: 'emby_title', available: false, required_connection: 'Emby'}], ['emby_title']);
 
         expect(document.getElementById('style-builder-source-warning').textContent)
-            .toBe('Emby styles stay inactive until an Emby connection is added.');
+            .toBe('This preset uses fields from Emby, so the styles that use those fields stay inactive until an Emby connection is added in Settings\u00A0→\u00A0Connections.');
     });
 });

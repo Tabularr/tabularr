@@ -90,8 +90,10 @@ final class SubtitleTextLanguageTest extends TestCase
 
     /**
      * A subtitle with no language tag whose text reads clearly as one language, which the task lists
-     * as having no language tag, has a note on its row that names the language, in the color of a
-     * note, because a missing tag asks for no look as a wrong one does.
+     * as having no language tag, has a note on its row that says it has no tag and names the
+     * language, in the color of a note, because a missing tag asks for no look as a wrong one does.
+     * Its label is not the "Reads as French" of a subtitle tagged with another language, so the row
+     * never looks like one that Reads as Another Language holds.
      */
     public function testAnUntaggedSubtitleNotesTheLanguageItReadsAs(): void
     {
@@ -105,7 +107,7 @@ final class SubtitleTextLanguageTest extends TestCase
 
             $language = array_values(array_filter($facts->facts(), static fn(array $fact): bool => $fact['kind'] === SubtitleRowFacts::LANGUAGE_KIND));
             self::assertCount(1, $language, 'tagged "' . $tag . '"');
-            self::assertSame('Reads as French', $language[0]['label']);
+            self::assertSame('French, no tag', $language[0]['label']);
             self::assertSame('This subtitle has no language tag, and its text reads as French.', $language[0]['sentence']);
             self::assertFalse($language[0]['warns']);
             self::assertTrue($language[0]['notes']);
@@ -148,5 +150,19 @@ final class SubtitleTextLanguageTest extends TestCase
         [$preview] = SubtitleCleanerFactory::pipeline($config, self::createStub(DisplayUtils::class));
 
         return new SubtitleContentFactsReader(CueListLoaderFactory::real(), $preview, TextLanguageDetectorFactory::real(), new SubtitleFixChecks((new FixPreviewFactory($config, self::createStub(DisplayUtils::class)))->preview), $config);
+    }
+
+    /**
+     * A language whose name leaves the label of an untagged subtitle past the limits of an alert
+     * label, such as one of two words, reads No language tag, and a mislabeled one Wrong language,
+     * and the sentence names the language.
+     */
+    public function testALongLanguageNameFallsBackToTheKindOfTheAlert(): void
+    {
+        self::assertSame('Azerbaijani, no tag', (new SubtitleTextLanguage(LanguageTagVerdict::Untagged, '', 'Azerbaijani'))->label());
+        self::assertSame('No language tag', (new SubtitleTextLanguage(LanguageTagVerdict::Untagged, '', 'Luxembourgish'))->label());
+        self::assertSame('No language tag', (new SubtitleTextLanguage(LanguageTagVerdict::Untagged, '', 'Scottish Gaelic'))->label());
+        self::assertSame('Reads as Romanian', (new SubtitleTextLanguage(LanguageTagVerdict::Mislabeled, 'English', 'Romanian'))->label());
+        self::assertSame('Wrong language', (new SubtitleTextLanguage(LanguageTagVerdict::Mislabeled, 'English', 'Scottish Gaelic'))->label());
     }
 }

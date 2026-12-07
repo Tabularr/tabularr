@@ -105,21 +105,23 @@ readonly class NewSubtitlesPage
 
     /**
      * The items of the Alerts menu: All, with every row of the status and the other filters, and
-     * then each kind of alert those rows show, in the order of {@see NewSubtitleAlertKind}, with
-     * its count. A kind no row shows is left out, unless it is the kind chosen, so the menu still
-     * names the choice. A failed count is logged and offers All alone.
+     * then every kind of alert, in the order of {@see NewSubtitleAlertKind}, with the count of
+     * those rows that show it. A kind no row shows stays in the menu with its 0 and is drawn
+     * muted, as the Subtitle Manager's kind chips draw theirs, so a check such as Reads as Another
+     * Language never seems to be gone when no subtitle reads as another language. A failed count
+     * is logged and offers All and the kind chosen, because counts of 0 would say that no row holds
+     * a kind when nobody knows.
      *
      * @return list<array{value: string, label: string, count: int, title: string}>
      */
     public function alertMenu(NewSubtitlesQuery $query): array
     {
         $read = $this->store->alertCounts($query)->log($this->resultHandler, __METHOD__);
-        $counts = $read->isSuccess() ? $read->getValue() : [];
+        $counts = $read->isSuccess() ? $read->getValue() : null;
         $items = [['value' => '', 'label' => 'All', 'count' => $counts['all'] ?? 0, 'title' => 'Every subtitle, whatever its alerts say.']];
         foreach (NewSubtitleAlertKind::cases() as $kind) {
-            $count = $counts[$kind->value] ?? 0;
-            if ($count > 0 || $query->alert === $kind->value) {
-                $items[] = ['value' => $kind->value, 'label' => $kind->label(), 'count' => $count, 'title' => $kind->description()];
+            if ($counts !== null || $query->alert === $kind->value) {
+                $items[] = ['value' => $kind->value, 'label' => $kind->label(), 'count' => $counts[$kind->value] ?? 0, 'title' => $kind->description()];
             }
         }
 

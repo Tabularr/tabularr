@@ -293,7 +293,15 @@ export function uniquePresetDraftName(name, presets) {
 }
 
 /**
- * Updates a builder's persistent unavailable source message.
+ * Updates the note a builder shows while its preset uses fields of a source that is not set up.
+ * The note says first that this preset uses fields from that source, because a shipped preset
+ * such as Tabularr Default holds fields of sources a person may never have set up, then what
+ * stays empty, matches nothing, or stays inactive, and then what sets each source up, so one
+ * note names every source and every step. The Style Preset Builder passes only the sources of a
+ * style that reads no column of a source that is set up, so a style such as one over Rating
+ * IMDb and its other columns raises no note for it. A filter rule that compares two fields
+ * still names its source that is not set up, because that comparison keeps the whole filter
+ * from being applied, which the note's last sentence says.
  *
  * @param {"column"|"filter"|"style"} type
  * @param {SourceGroup[]} groups
@@ -315,37 +323,49 @@ export function updateBuilderSourceWarning(type, groups, referencedSources, comp
     // connection may already exist.
     /** @param {SourceGroup} group */
     const nameOf = (group) => String(group.unavailable_until ? (group.label || group.group || group.key) : (group.required_connection || "the required"));
-    const connections = Array.from(new Set(missing.map(nameOf)));
-    if (connections.length === 0) {
+    const sources = Array.from(new Set(missing.map(nameOf)));
+    if (sources.length === 0) {
         setCalloutText(warning, "");
         warning.hidden = true;
         return;
     }
 
-    if (connections.length === 1) {
-        const until = missing[0].unavailable_until
-            ? missing[0].unavailable_until + "."
-            : missing[0].needs_nfo_path
-                ? "Read NFO Files is turned on for a library path in " + settingsPath("Libraries") + "."
-                : withArticle(connections[0]) + " connection is added.";
-        if (type === "column") {
-            setCalloutText(warning, connections[0] + " fields stay empty until " + until);
-        } else if (type === "filter") {
-            setCalloutText(warning, connections[0] + " filter rules match nothing until " + until);
-        } else {
-            setCalloutText(warning, connections[0] + " styles stay inactive until " + until);
-        }
-    } else {
-        const names = joinedList(connections);
-        const come = missing.some((group) => group.needs_nfo_path || group.unavailable_until) ? "sources are set up." : "connections are added.";
-        if (type === "column") {
-            setCalloutText(warning, "Fields from " + names + " stay empty until those " + come);
-        } else if (type === "filter") {
-            setCalloutText(warning, "Filter rules from " + names + " match nothing until those " + come);
-        } else {
-            setCalloutText(warning, "Styles from " + names + " stay inactive until those " + come);
+    // What sets each source up, in the order the sources are named, with every source a
+    // connection brings in one clause, because they are all added on the same page. When
+    // connections are all the note asks for, the clause says "those connections", because the
+    // note has just named them.
+    /** @type {string[]} */
+    const steps = [];
+    /** @type {string[]} */
+    const connections = [];
+    for (const group of missing) {
+        const name = nameOf(group);
+        const step = group.unavailable_until
+            ? String(group.unavailable_until)
+            : group.needs_nfo_path
+                ? "Read NFO Files is turned on for a library path in " + settingsPath("Libraries")
+                : "";
+        if (step === "") {
+            if (connections.length === 0) {
+                steps.push("");
+            }
+            if (!connections.includes(name)) {
+                connections.push(name);
+            }
+        } else if (!steps.includes(step)) {
+            steps.push(step);
         }
     }
+    const added = (connections.length === 1
+        ? withArticle(connections[0]) + " connection is added"
+        : (steps.length === 1 ? "those" : joinedList(connections)) + " connections are added") + " in " + settingsPath("Connections");
+    const until = joinedList(steps.map((step) => step === "" ? added : step));
+    const effect = type === "column"
+        ? "the columns that show those fields stay empty"
+        : type === "filter"
+            ? "the filter rules that use those fields match nothing"
+            : "the styles that use those fields stay inactive";
+    setCalloutText(warning, "This preset uses fields from " + joinedList(sources) + ", so " + effect + " until " + until + ".");
     if (Array.from(comparedSources).some((source) => !sourceIsAvailable(groups, String(source)))) {
         setCalloutText(warning, (warning.textContent || "").trim()
             + " Until then, a comparison of two fields that reads one of them keeps the whole filter from being applied.");

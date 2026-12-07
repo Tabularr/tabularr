@@ -219,6 +219,13 @@
     opacity: 0.65;
 }
 
+/* A choice that holds nothing for now, such as a kind of alert no subtitle shows. It stays
+   selectable and keeps its count, in the muted text color a muted chip uses, without the
+   empty-field hint's extra fade, so it still reads in the dark theme. */
+.combobox-option--muted .menu-item-label {
+    color: var(--text-muted);
+}
+
 /* The "no data" marker floats to the right edge instead of preceding the label,
    so an empty option's text stays left-aligned with the populated options above
    and below it (the icon is a trailing hint, not a leading glyph). */
