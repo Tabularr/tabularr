@@ -297,8 +297,8 @@ All notable changes to this project are documented here. The format follows
   as the episodes of a season arrive no longer bring a task every few minutes. Reads that fall due
   within 2 minutes of each other run as one task, where the window was 30 seconds. After the third
   read the file waits for the server's next scan of its library, and Get Recent Changes from
-  Managers and Servers reads it once the server lists it. A file an earlier version left waiting
-  for a fourth or later read waits for the library scan from the next read of any file on.
+  Managers and Servers reads it once the server lists it. A file that an earlier version left
+  waiting for a fourth or later read gets none and waits for the library scan instead.
 - **UI — New Subtitles tells a subtitle with no language apart from one with the wrong language.**
   A subtitle whose name gives no language, and whose text reads as French, now shows French, no tag
   beside the green check, where it showed Reads as French, the alert of a subtitle whose name gives
