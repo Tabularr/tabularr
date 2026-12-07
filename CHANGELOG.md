@@ -1518,6 +1518,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A Linux folder name with a backslash stays one name when Sonarr or Radarr renames it.**
+  Rename Title Folders to Match Media Manager and Rename Files in Media Manager read a
+  backslash in a suggested name as a folder separator on every system, so a series folder such as
+  AC\DC on Linux was cut in two and refused. A backslash now separates folders only when Sonarr,
+  Radarr, or Tabularr runs on Windows.
 - **UI — Run for Real moves the Task Monitor to the real run every time.** Now and then the monitor
   stayed on the stopped dry run with no message, because the footer that held the button was drawn
   again while the request ran and the answer was handed to no part of the page.

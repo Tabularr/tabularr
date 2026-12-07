@@ -126,4 +126,26 @@ final class ServarrContextTest extends TestCase
         );
         $this->assertNull($ctx->getDbId());
     }
+
+    /**
+     * SERVARR-RENAME-PATH-SPLITS-BACKSLASH: the remote side of a path mapping says the media
+     * manager's system, a drive or a share for Windows, and a connection with no mapping runs
+     * where this host's paths are named the same, so it is read as this host's system.
+     */
+    public function testUsesWindowsPathsFollowsTheRemoteSideOfThePathMappings(): void
+    {
+        $with = static fn(array $mappings): ServarrContext => new ServarrContext(
+            /* @phpstan-ignore argument.type */
+            meta        : ServarrTypeMeta::forType('sonarr'),
+            titlePath   : '/Shows/MyShow',
+            baseUrl     : 'http://localhost:8989',
+            apiKey      : 'abc123',
+            pathMappings: $mappings,
+        );
+
+        $this->assertTrue($with([['remote' => 'D:\\TV', 'local' => '/tv']])->usesWindowsPaths());
+        $this->assertTrue($with([['remote' => '\\\\nas\\tv', 'local' => '/tv']])->usesWindowsPaths());
+        $this->assertFalse($with([['remote' => '/data/tv', 'local' => 'T:/tv']])->usesWindowsPaths());
+        $this->assertSame(PHP_OS_FAMILY === 'Windows', $with([])->usesWindowsPaths());
+    }
 }

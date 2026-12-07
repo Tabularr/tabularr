@@ -16,16 +16,18 @@ final class ServarrRenamePath
 
     /**
      * The suggested path with its parts joined by `/`, or null when it does not stay inside
-     * the title folder. Either slash separates a part, so a suggestion from a media manager on
-     * another system reads the same. An absolute path, a drive, an empty part, `.`, `..` and a
-     * control character each refuse it.
+     * the title folder. `$windows` says whether the path belongs to a Windows system, where either
+     * slash separates a part. On any other system only `/` does, because a backslash is a
+     * character a name there may hold, so a folder such as `AC\DC` stays one name. An absolute
+     * path, a Windows drive or share, an empty part, `.`, `..` and a control character each
+     * refuse it.
      */
-    public static function insideTitleFolder(string $suggested): ?string
+    public static function insideTitleFolder(string $suggested, bool $windows): ?string
     {
-        if ($suggested === '' || preg_match('#^(?:[\\\\/]|[A-Za-z]:)#', $suggested) === 1) {
+        if ($suggested === '' || preg_match($windows ? '#^(?:[\\\\/]|[A-Za-z]:)#' : '#^/#', $suggested) === 1) {
             return null;
         }
-        $parts = preg_split('#[\\\\/]#', $suggested);
+        $parts = $windows ? preg_split('#[\\\\/]#', $suggested) : explode('/', $suggested);
         if ($parts === false) {
             return null;
         }
@@ -38,10 +40,13 @@ final class ServarrRenamePath
         return implode('/', $parts);
     }
 
-    /** Whether a suggested title folder is one folder name that stays beside the current one. */
-    public static function isPlainFolderName(string $folder): bool
+    /**
+     * Whether a suggested title folder is one folder name that stays beside the current one, read
+     * as {@see insideTitleFolder()} reads a path of a Windows system or of another one.
+     */
+    public static function isPlainFolderName(string $folder, bool $windows): bool
     {
-        return !str_contains($folder, '/') && self::insideTitleFolder($folder) === $folder;
+        return !str_contains($folder, '/') && self::insideTitleFolder($folder, $windows) === $folder;
     }
 
     /**

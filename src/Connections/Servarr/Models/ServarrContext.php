@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Connections\Servarr\Models;
 
 use App\Connections\Registry\ScanRequests;
+use App\Core\Platform\HostPlatform;
+use App\Core\Utils\PathNormalizer;
 
 /**
  * A resolved Servarr connection scoped to a specific title path.
@@ -126,6 +128,23 @@ readonly class ServarrContext
     public function getPathMappings(): array
     {
         return $this->pathMappings;
+    }
+
+    /**
+     * Whether the media manager runs on Windows, which the remote side of its path mappings says
+     * by a drive or a share. A connection with no mapping names the paths Tabularr names, so the
+     * media manager runs on a system like this host's.
+     */
+    public function usesWindowsPaths(): bool
+    {
+        foreach ($this->pathMappings as $mapping) {
+            $remote = PathNormalizer::normalize($mapping['remote']);
+            if ($remote !== '') {
+                return PathNormalizer::isWindowsPath($remote);
+            }
+        }
+
+        return HostPlatform::current()->isWindows();
     }
 
     /** Whether this connection accepts requests for this app's changes. */

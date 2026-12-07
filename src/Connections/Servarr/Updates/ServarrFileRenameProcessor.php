@@ -108,7 +108,7 @@ class ServarrFileRenameProcessor
 
             // A suggestion is a path inside the title folder. Anything else is never followed,
             // because the app would move the file there itself.
-            $relative = ServarrRenamePath::insideTitleFolder($written);
+            $relative = ServarrRenamePath::insideTitleFolder($written, $context->usesWindowsPaths());
             if ($relative === null) {
                 $plan[$realPath] = MediaManagerFileRename::leavesTitleFolder($suggestion['id'], $realPath, sprintf(
                     '%s suggests "%s" for "%s", which is not a path inside the title folder, so the file keeps its name.',

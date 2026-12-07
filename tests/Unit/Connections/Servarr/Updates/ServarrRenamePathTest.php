@@ -96,41 +96,61 @@ final class ServarrRenamePathTest extends TestCase
 
     public function testAPathInsideTheTitleFolderIsJoinedWithForwardSlashes(): void
     {
-        self::assertSame('Season 01/E01.mkv', ServarrRenamePath::insideTitleFolder('Season 01/E01.mkv'));
-        self::assertSame('Season 01/E01.mkv', ServarrRenamePath::insideTitleFolder('Season 01\\E01.mkv'));
-        self::assertSame('Movie (2020)...mkv', ServarrRenamePath::insideTitleFolder('Movie (2020)...mkv'));
-        self::assertSame('E01: Pilot.mkv', ServarrRenamePath::insideTitleFolder('E01: Pilot.mkv'));
+        foreach ([true, false] as $windows) {
+            self::assertSame('Season 01/E01.mkv', ServarrRenamePath::insideTitleFolder('Season 01/E01.mkv', $windows));
+            self::assertSame('Movie (2020)...mkv', ServarrRenamePath::insideTitleFolder('Movie (2020)...mkv', $windows));
+            self::assertSame('E01: Pilot.mkv', ServarrRenamePath::insideTitleFolder('E01: Pilot.mkv', $windows));
+        }
+        self::assertSame('Season 01/E01.mkv', ServarrRenamePath::insideTitleFolder('Season 01\\E01.mkv', true));
     }
 
-    /** @return iterable<string, array{string}> */
+    /**
+     * SERVARR-RENAME-PATH-SPLITS-BACKSLASH: a backslash separates the parts of a path only on
+     * Windows. On Linux it is a character a file or folder name may hold, so a suggestion from a
+     * media manager on Linux keeps such a name whole rather than cut it in two.
+     */
+    public function testABackslashSeparatesPartsOnlyInAWindowsPath(): void
+    {
+        self::assertSame('AC\\DC (1975)/Season 01/E01.mkv', ServarrRenamePath::insideTitleFolder('AC\\DC (1975)/Season 01/E01.mkv', false));
+        self::assertSame('AC/DC (1975)/Season 01/E01.mkv', ServarrRenamePath::insideTitleFolder('AC\\DC (1975)\\Season 01\\E01.mkv', true));
+        self::assertTrue(ServarrRenamePath::isPlainFolderName('AC\\DC (1975)', false));
+        self::assertFalse(ServarrRenamePath::isPlainFolderName('AC\\DC (1975)', true));
+    }
+
+    /** @return iterable<string, array{string, bool}> */
     public static function pathsOutsideTheTitleFolder(): iterable
     {
-        yield 'a climb' => ['../../../outside/film.mkv'];
-        yield 'a climb in backslashes' => ['..\\..\\..\\outside\\film.mkv'];
-        yield 'a climb in the middle' => ['Season 01/../../film.mkv'];
-        yield 'an absolute path' => ['/outside/film.mkv'];
-        yield 'a drive' => ['C:\\outside\\film.mkv'];
-        yield 'a drive-relative name' => ['C:film.mkv'];
-        yield 'a share' => ['\\\\host\\share\\film.mkv'];
-        yield 'a dot part' => ['./film.mkv'];
-        yield 'an empty part' => ['Season 01//film.mkv'];
-        yield 'a control character' => ["film\nname.mkv"];
-        yield 'nothing' => [''];
+        foreach ([true, false] as $windows) {
+            $system = $windows ? ' on Windows' : ' on Linux';
+            yield 'a climb' . $system => ['../../../outside/film.mkv', $windows];
+            yield 'a climb in the middle' . $system => ['Season 01/../../film.mkv', $windows];
+            yield 'an absolute path' . $system => ['/outside/film.mkv', $windows];
+            yield 'a dot part' . $system => ['./film.mkv', $windows];
+            yield 'an empty part' . $system => ['Season 01//film.mkv', $windows];
+            yield 'a control character' . $system => ["film\nname.mkv", $windows];
+            yield 'nothing' . $system => ['', $windows];
+        }
+        yield 'a climb in backslashes' => ['..\\..\\..\\outside\\film.mkv', true];
+        yield 'a drive' => ['C:\\outside\\film.mkv', true];
+        yield 'a drive-relative name' => ['C:film.mkv', true];
+        yield 'a share' => ['\\\\host\\share\\film.mkv', true];
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('pathsOutsideTheTitleFolder')]
-    public function testAPathThatLeavesTheTitleFolderIsRefused(string $suggested): void
+    public function testAPathThatLeavesTheTitleFolderIsRefused(string $suggested, bool $windows): void
     {
-        self::assertNull(ServarrRenamePath::insideTitleFolder($suggested));
+        self::assertNull(ServarrRenamePath::insideTitleFolder($suggested, $windows));
     }
 
     public function testAPlainFolderNameIsOneNameWithNoSeparator(): void
     {
-        self::assertTrue(ServarrRenamePath::isPlainFolderName('Moone Boy (2012) {tvdb-473779}'));
-        self::assertFalse(ServarrRenamePath::isPlainFolderName('../Moone Boy (2012)'));
-        self::assertFalse(ServarrRenamePath::isPlainFolderName('Shows/Moone Boy (2012)'));
-        self::assertFalse(ServarrRenamePath::isPlainFolderName('Shows\\Moone Boy (2012)'));
-        self::assertFalse(ServarrRenamePath::isPlainFolderName('..'));
-        self::assertFalse(ServarrRenamePath::isPlainFolderName(''));
+        foreach ([true, false] as $windows) {
+            self::assertTrue(ServarrRenamePath::isPlainFolderName('Moone Boy (2012) {tvdb-473779}', $windows));
+            self::assertFalse(ServarrRenamePath::isPlainFolderName('../Moone Boy (2012)', $windows));
+            self::assertFalse(ServarrRenamePath::isPlainFolderName('Shows/Moone Boy (2012)', $windows));
+            self::assertFalse(ServarrRenamePath::isPlainFolderName('..', $windows));
+            self::assertFalse(ServarrRenamePath::isPlainFolderName('', $windows));
+        }
+        self::assertFalse(ServarrRenamePath::isPlainFolderName('Shows\\Moone Boy (2012)', true));
     }
 }
