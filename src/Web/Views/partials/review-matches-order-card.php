@@ -63,7 +63,6 @@ $cardKey = $card === null ? '' : $row->cardOrderOf($card);
 $panels = $card === null ? [] : $row->reaches($card, $cardDates);
 $compared = $cardLine ?? $row->best();
 $finding = $row->finding();
-$switchReason = $row->switchReason($cardDates);
 $nextEpisode = $row->nextEpisodeWarning($cardDates);
 // A button that changes the series: htmx disables it and marks the card busy until the answer arrives.
 $busy = ' hx-disabled-elt="this" hx-indicator="closest [data-match-target]"';
@@ -179,6 +178,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                         } ?></span>
                         <span class="pm-reach__name"><?= ViewEscape::name($panel->name) ?></span>
                     </p>
+                    <?php if ($panel->warn !== ''): ?><p class="pm-reach__warn"><?= Icon::StatusWarning->html() ?> <?= ViewEscape::escape($panel->warn) ?></p><?php endif; ?>
                     <div class="pm-reach__state">
                         <?php if ($panel->state === EpisodeOrderReach::DONE): ?>
                             <span class="pm-reach__done"><?= Icon::StatusCompleted->html() ?> Done</span>
@@ -213,33 +213,14 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                         <?php endif; ?>
                         <?php if (in_array($panel->action, [EpisodeOrderWayAction::WritePlexmatch, EpisodeOrderWayAction::Rename], true)): ?><span class="pm-reach__status"></span><?php endif; ?>
                     </div>
+                    <?php if ($panel->fact !== '' && $panel->factWrong): ?>
+                        <p class="pm-reach__fact"><a class="pm-reach__wrong" href="<?= ViewEscape::escape((new ReviewMatchesQuery($wrongView, titleId: $row->titleId))->url()) ?>" data-tooltip="List these files under <?= ViewEscape::escape($wrongName) ?>"><?= ViewEscape::escape($panel->fact) ?></a></p>
+                    <?php elseif ($panel->fact !== ''): ?>
+                        <p class="pm-reach__fact"><?= ViewEscape::escape($panel->fact) ?></p>
+                    <?php endif; ?>
                     <?php if ($panel->why !== ''): ?><p class="pm-reach__why"><?= ViewEscape::escape($panel->why) ?></p><?php endif; ?>
                 </li>
             <?php endforeach; ?>
         </ul>
-    <?php endif; ?>
-    <h3 class="pm-ways-head">What Each Media Server Shows</h3>
-    <?php if ($row->servers === []): ?>
-        <p class="pm-server-note">No media server shows this series.</p>
-    <?php else: ?>
-        <ul class="pm-shows">
-            <?php foreach ($row->servers as $server): ?>
-                <li>
-                    <b><?= ViewEscape::name($server->name) ?></b>
-                    <?php if ($server->wrong() === 0): ?>
-                        <span class="pm-shows__right"><?= Icon::StatusCompleted->html('pm-shows__check') ?> <?= ViewEscape::escape($server->sentence()) ?></span>
-                    <?php else: ?>
-                        <a class="pm-shows__wrong" href="<?= ViewEscape::escape((new ReviewMatchesQuery($wrongView, titleId: $row->titleId))->url()) ?>" data-tooltip="List these files under <?= ViewEscape::escape($wrongName) ?>"><?= Icon::StatusWarning->html() ?> <?= ViewEscape::escape($server->sentence()) ?></a>
-                    <?php endif; ?>
-                </li>
-            <?php endforeach; ?>
-        </ul>
-    <?php endif; ?>
-    <?php if ($switchReason !== ''): ?>
-        <p class="pm-server-note"><?= ViewEscape::escape($switchReason) ?></p>
-    <?php endif; ?>
-    <?php // An open card's Jellyfin panel says where to choose the order, so only a closed card adds the note.?>
-    <?php if ($cardLine === null && $row->serverNote() !== ''): ?>
-        <p class="pm-server-note"><?= ViewEscape::escape($row->serverNote()) ?></p>
     <?php endif; ?>
 </article>

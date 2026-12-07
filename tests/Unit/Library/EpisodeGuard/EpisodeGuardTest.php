@@ -273,6 +273,22 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         self::assertSame([], $repository->seriesOnServers([], ShownEpisodeKind::cases())->getValue());
     }
 
+    /**
+     * A special a server holds is left out of its files, because the season table of Episode
+     * Matching counts the files on disk without the specials, and a server's panel names the same
+     * count.
+     */
+    public function testAServerOfASeriesLeavesItsSpecialsOutOfItsFiles(): void
+    {
+        $this->check();
+        $now = self::NOW;
+        $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (10, 1, 0, '{$now}', '{$now}')");
+        $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (105, 10, 1, 1, '{$now}', '{$now}')");
+        $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, created_at, updated_at) VALUES (105, 2, 'plex', '8', 'p105', '{$now}', '{$now}')");
+
+        self::assertSame(3, $this->repository()->seriesOnServers([1], ShownEpisodeKind::cases())->getValue()[1][0]['files']);
+    }
+
     /** A search keeps and counts the files of the series whose name, year, or folder name holds its text. */
     public function testASearchKeepsTheFilesOfTheSeriesThatHoldItsText(): void
     {

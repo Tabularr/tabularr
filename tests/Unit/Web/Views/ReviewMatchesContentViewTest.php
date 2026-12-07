@@ -128,21 +128,24 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
-     * A media server that shows files of a series wrong links to the view of Media Server Matching
-     * that lists them, which is Order Pending for a series of a group that waits and Shown
-     * Wrong for any other.
+     * A media server that shows files of a series wrong says so in its panel of an open card, which
+     * links to the view of Media Server Matching that lists them: Order Pending for a series of a
+     * group that waits and Shown Wrong for any other. Nothing about the series stands under the
+     * panels (OWNER-ORDER-CARD-ONE-ORDER 4).
      */
     public function testAServerThatShowsFilesWrongLinksToTheViewThatListsThem(): void
     {
         $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
         $plex = new EpisodeServerShows(4, 'Plex Main', 'plex', 10, 3, 0, true, 'Plex');
-        $row = static fn(int $id, EpisodeOrderGroup $group): EpisodeOrderReviewRow => new EpisodeOrderReviewRow($id, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', $group, [1 => 2], [$line], '', '', '', false, true, null, servers: [$plex]);
+        $user = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TMDB Seasons.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0], true);
+        $row = static fn(int $id, EpisodeOrderGroup $group): EpisodeOrderReviewRow => new EpisodeOrderReviewRow($id, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', $group, [1 => 2], [$line], '', '', '', false, true, null, servers: [$plex], tmdbService: 'themoviedb', usedBy: [$user]);
+        $card = fn(EpisodeOrderReviewRow $one): string => (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $one, 'cardOrder' => 'themoviedb|alternate:g1']);
 
-        $needs = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Needs->value, providers: self::PROVIDERS), [$row(5, EpisodeOrderGroup::Needs)], ['needs' => 1]);
-        $fits = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Fits->value, providers: self::PROVIDERS), [$row(6, EpisodeOrderGroup::Fits)], ['fits' => 1]);
-
-        self::assertStringContainsString('href="/metadata-matches/servers?view=wrong-waiting&amp;title=5" data-tooltip="List these files under Media Server: Order Pending"', $needs);
-        self::assertStringContainsString('href="/metadata-matches/servers?view=wrong&amp;title=6" data-tooltip="List these files under Media Server: Wrong Episodes"', $fits);
+        $needs = $card($row(5, EpisodeOrderGroup::Needs));
+        self::assertStringContainsString('<p class="pm-reach__fact"><a class="pm-reach__wrong" href="/metadata-matches/servers?view=wrong-waiting&amp;title=5" data-tooltip="List these files under Media Server: Order Pending">Plex Main shows 3 files as the wrong episode.</a></p>', $needs);
+        self::assertStringContainsString('href="/metadata-matches/servers?view=wrong&amp;title=6" data-tooltip="List these files under Media Server: Wrong Episodes"', $card($row(6, EpisodeOrderGroup::Fits)));
+        self::assertStringNotContainsString('What Each Media Server Shows', $needs);
+        self::assertStringNotContainsString('pm-reach__fact', (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row(5, EpisodeOrderGroup::Needs), 'cardOrder' => '']), 'A closed card says nothing of the servers.');
     }
 
     /**
@@ -210,7 +213,9 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('<span class="pm-seasons__label"><bdi>On Disk</bdi></span>', $html, 'On Disk is no order to choose.');
         self::assertStringNotContainsString('pm-season-marks', $html, 'The card draws no chips under its header, because its table shows what they said.');
         self::assertStringNotContainsString('class="pm-badges"', $html);
-        self::assertStringContainsString('<span class="pm-shows__right">' . Icon::StatusCompleted->html('pm-shows__check') . ' ', $html);
+        self::assertStringNotContainsString('What Each Media Server Shows', $html, 'Nothing about the series stands outside the panels.');
+        self::assertStringNotContainsString('while Plex still shows every file', $html, 'The reason to switch now stands in the Plex panel.');
+        self::assertStringContainsString('<tr class="pm-seasons__disk"', $html, 'On Disk is the row every order is compared to.');
     }
 
     /**

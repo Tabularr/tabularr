@@ -12,8 +12,6 @@ use App\MetadataProvider\NextEpisode\NextEpisode;
 /** One series on Metadata Matches' Episode Matching area. */
 final readonly class EpisodeOrderReviewRow
 {
-    /** The name Jellyfin's connection type shows, whose servers get a note on where to choose a display order. */
-    private const string JELLYFIN = 'Jellyfin';
 
     /** The value of TMDB's aired order, which the comparison picker names TMDB Aired. */
     public const string TMDB_AIRED = 'aired:';
@@ -380,21 +378,6 @@ final readonly class EpisodeOrderReviewRow
     }
 
     /**
-     * Why a series ready to switch should switch when every Plex server shows each of its files
-     * as the right episode, which leaves a person asking why the card asks anything, or ''. Plex
-     * stopped offering TVDB's orders on {@see EpisodeOrderLine::OFFERED_UNTIL_DAY}.
-     */
-    public function switchReason(DateFormatter $dates): string
-    {
-        $plex = array_filter($this->servers, static fn(EpisodeServerShows $server): bool => $server->readsHints);
-        if ($this->group !== EpisodeOrderGroup::Switch || $plex === [] || array_any($plex, static fn(EpisodeServerShows $server): bool => $server->wrong() > 0)) {
-            return '';
-        }
-
-        return 'Plex stopped offering TVDB\'s orders ' . $dates->onDay(EpisodeOrderLine::OFFERED_UNTIL_DAY) . ', so set this series to a TMDB order while Plex still shows every file as the right episode.';
-    }
-
-    /**
      * The order Set Episode Order in Plex opens with to set a line's order, '' where the series is
      * in no Plex that offers orders or Plex does not list the order for it.
      */
@@ -435,21 +418,6 @@ final readonly class EpisodeOrderReviewRow
     public function episodeGroupsUrl(): string
     {
         return $this->tmdbId === '' ? '' : 'https://www.themoviedb.org/tv/' . rawurlencode($this->tmdbId) . '/edit?active_nav_item=episode_groups';
-    }
-
-    /**
-     * The line under what each media server shows, which says where a person chooses the order
-     * a server numbers the series by, when a server Tabularr cannot set shows files wrong, or ''.
-     * Jellyfin's metadata editor names the field Display order and its menu item Edit metadata,
-     * as jellyfin-web's strings do, and Tabularr reads no such field, so it says where to look.
-     */
-    public function serverNote(): string
-    {
-        $jellyfin = array_any($this->servers, static fn(EpisodeServerShows $server): bool => $server->typeLabel === self::JELLYFIN && $server->wrong() > 0);
-
-        return $jellyfin
-            ? 'Jellyfin numbers the episodes of a series by the display order of the series. To change it, open the series in Jellyfin, choose Edit metadata in its menu, and choose the order under Display order.'
-            : '';
     }
 
     /**

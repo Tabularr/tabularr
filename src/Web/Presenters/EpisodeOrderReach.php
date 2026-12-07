@@ -52,6 +52,12 @@ final readonly class EpisodeOrderReach
      * @param string $wish The order Set Episode Order in Plex opens with, for {@see EpisodeOrderWayAction::SetInPlex}.
      * @param string $url The page a link opens, for {@see EpisodeOrderWayAction::CorrectOnSite}.
      * @param string $linkLabel The link's words.
+     * @param string $fact What a media server shows of the series now, such as "Plex shows all 100
+     *                     files as the right episode.", under the panel's state, '' for any other place.
+     * @param bool $factWrong Whether the server shows some files wrong, which links the fact to
+     *                        the files it shows wrong.
+     * @param string $warn A sentence that stands before the panel's button, which says what pressing
+     *                     it would make worse, '' for none.
      */
     public function __construct(
         public string $place,
@@ -63,7 +69,22 @@ final readonly class EpisodeOrderReach
         public string $wish = '',
         public string $url = '',
         public string $linkLabel = '',
+        public string $fact = '',
+        public bool $factWrong = false,
+        public string $warn = '',
     ) {}
+
+    /** The same panel with what its media server shows of the series now. */
+    public function withFact(string $fact, bool $wrong): self
+    {
+        return clone($this, ['fact' => $fact, 'factWrong' => $wrong]);
+    }
+
+    /** The same panel with a sentence before its button. */
+    public function withWarn(string $warn): self
+    {
+        return clone($this, ['warn' => $warn]);
+    }
 
     /** The words of the panel's state, which stand where a button would. */
     public function stateWords(): string

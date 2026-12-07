@@ -211,8 +211,6 @@
 }
 
 .pm-seasons {
-    --pm-card-order-wash: color-mix(in oklab, var(--accent-highlight) 12%, transparent);
-
     width: max-content;
     border-collapse: collapse;
     table-layout: fixed;
@@ -276,7 +274,10 @@
     color: var(--text-muted);
 }
 
-.pm-seasons tbody tr:first-child .pm-seasons__name {
+/* On Disk is the row every order is compared to, so it alone is bold in the table's body, its
+   name and every count. A count of an order with every file at its own number stays plain, because
+   bold teal counts read as chosen orders, and the wash and the Used By icons say which is which. */
+.pm-seasons tr.pm-seasons__disk > :is(th, td) {
     color: var(--text-emphasis);
     font-weight: 600;
 }
@@ -300,18 +301,18 @@
 
 /* The row of the order an Episode Matching card is open on is washed in the accent highlight
    across every cell, its name, its counts, and its Used By icons alike, so a person sees at once
-   which order the panels under the table are about. No row is bold. The wash is a lighter step of
-   --accent-highlight-bg-emphasis, which on the dark theme left the In Plex words and the counts
-   under 4.5 to 1, and the muted parts of the row, its Closest tag and its None cells, take the
+   which order the panels under the table are about. The wash is --accent-highlight-bg, the lighter
+   step of --accent-highlight-bg-emphasis, which on the dark theme left the In Plex words and the
+   counts under 4.5 to 1, and the muted parts of the row, its Closest tag and its None cells, take the
    text color on it, because muted text falls to 2.8 to 1 on any wash. The sticky name cell lays
    the wash over the card's own background, which it keeps so the seasons that pass under it stay
    hidden. */
 .pm-seasons tr.is-card-order > :is(th, td) {
-    background: var(--pm-card-order-wash);
+    background: var(--accent-highlight-bg);
 }
 
 .pm-seasons tr.is-card-order > .pm-seasons__name {
-    background: linear-gradient(var(--pm-card-order-wash), var(--pm-card-order-wash)), var(--bg-elevated);
+    background: linear-gradient(var(--accent-highlight-bg), var(--accent-highlight-bg)), var(--bg-elevated);
 }
 
 .pm-seasons tr.is-card-order > td.is-none,
@@ -504,10 +505,6 @@
     align-items: center;
 }
 
-.pm-seasons td.pm-seasons__fit.is-all {
-    color: var(--accent-text);
-    font-weight: 600;
-}
 
 /* What Use or its Undo did, over the card it drew again, with the Undo beside it. */
 .pm-done {
@@ -783,46 +780,31 @@
     font-size: var(--text-sm);
 }
 
-/* What each media server shows of a series. Orange marks the one thing to worry about, a server
-   that shows files as the wrong episode. */
-.pm-shows {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3) var(--space-8);
+/* What a media server shows of the series now, under its panel's state, and the warning that
+   stands before a button that would show fewer files right. Orange marks the one thing to worry
+   about, a server that shows files as the wrong episode, whose fact lists them. */
+.pm-reach__fact {
     margin: 0;
-    padding: 0;
-    list-style: none;
+    color: var(--text);
     font-size: var(--text-sm);
 }
 
-.pm-shows li {
-    display: inline-flex;
-    align-items: baseline;
-    gap: var(--space-3);
-}
-
-.pm-shows__wrong {
+.pm-reach__wrong {
     color: var(--warning-text);
     font-weight: 600;
     text-decoration: none;
 }
 
-.pm-shows__wrong:hover {
+.pm-reach__wrong:hover {
     text-decoration: underline;
 }
 
-.pm-shows__right {
-    color: var(--text-muted);
-}
-
-/* The check of a server that shows every file right is the color of a good result. */
-.pm-shows__check {
-    color: var(--success-icon);
-}
-
-.pm-server-note {
+.pm-reach__warn {
+    display: flex;
+    gap: var(--space-2);
+    align-items: baseline;
     margin: 0;
-    color: var(--text-muted);
+    color: var(--warning-text);
     font-size: var(--text-sm);
 }
 

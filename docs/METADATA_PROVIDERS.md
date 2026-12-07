@@ -1309,9 +1309,13 @@ The Episode Matching area of Metadata Matches puts each series with files in one
   `washCardOrder()` in `app/review-matches-seasons` moves the moment the name is clicked.
 - Under the table, the open card shows what its order would do in each place it reaches, which
   `EpisodeOrderReaches::of()` builds from the row alone as `EpisodeOrderReach` panels, in this
-  order: Tabularr, each media server, `.plexmatch` files when a Plex server holds the series, the
-  files on disk, and the order's provider. Each panel is Done, Working, a button, Not needed, or Not
-  possible with its reason, and names no other order. The `.plexmatch` panel asks
+  order: Tabularr, each Plex server, each Jellyfin and Emby server, `.plexmatch` files when a Plex
+  server holds the series, the files on disk, and the order's provider, so the media servers stand
+  together. Each panel is Done, Working, a button, Not needed, or Not possible with its reason, and
+  names no other order, and a panel with a button says what pressing it would do, from the score
+  of the order's `EpisodeOrderLine`. Nothing about the series stands outside the panels: each media
+  server's panel carries what the server shows now as its fact, and a Plex panel warns when the
+  order would show fewer files right than Plex shows now. The `.plexmatch` panel asks
   `PlexmatchRule::refusal()`, the rule `PlexmatchDecider` writes by, over the facts
   `EpisodeOrderReaches::plexmatchFacts()` reads from the stored lists of each Plex server, so the
   button stands only where the task would write a file. The files panel is Not possible while a
@@ -1323,9 +1327,10 @@ The Episode Matching area of Metadata Matches puts each series with files in one
   `EpisodeOrderChoices::undoUse()` puts back. `EpisodeOrderReview::rowFor()` reads the one row, so
   the card stays in its place even when the series now belongs to another group, and it moves there
   when the list is loaded again. A card pressed on while closed puts its Undo over the card.
-- Each row says what each media server shows of the series, which
-  `ShownEpisodeRepository::seriesOnServers()` counts per connection with the same judged servers
-  and kinds as Media Server Matching, so the two never disagree.
+- What each media server shows of the series is
+  `ShownEpisodeRepository::seriesOnServers()`, counted per connection with the same judged servers
+  and kinds as Media Server Matching, so the two never disagree on a wrong file. It leaves the
+  specials out of the files, as the season table does, so a panel's count is the table's.
 - The season table of each row has a row for On Disk, each counted TMDB order, and TheTVDB Aired, and
   each row names the keys of the comparison picker it answers to. Beside the seasons it says how many
   files each order has at the same episode number and whether Plex offers it. The name of each order is
@@ -1344,8 +1349,12 @@ The Episode Matching area of Metadata Matches puts each series with files in one
   `EpisodeOrderReviewRepository::appOrders()` reads from the winning media manager row, and each
   media server in use on the order it shows the series in. Plex shows the order its show is set to
   or else its library's, each named by the ID `ServerShow::orderIdOf()` gives a provider's order,
-  and Jellyfin and Emby show the display order the series sets, a kind alone, whose icon stands on
-  the first row of that kind, TMDB's before TheTVDB's, or the aired order when it sets none. Each
+  and Jellyfin and Emby show the display order the series sets, a kind alone, from the provider the
+  server reads the series' episodes from. `appOrders()` reads that provider as `reads_from`, TMDB when
+  any of the server's episodes of the series carries a TMDB ID and else TheTVDB when one carries a
+  TheTVDB ID, and the icon stands on that provider's row of the kind, or the aired order when the
+  series sets none. A server that names neither provider stands on the first row of the kind,
+  TMDB's before TheTVDB's. Each
   app keeps one slot on every row, Tabularr, then the media manager, then the servers by name, so
   the icons of apps that agree stand in one row, and an app whose order has no row is listed under
   the table with its icon. Tabularr's tooltip

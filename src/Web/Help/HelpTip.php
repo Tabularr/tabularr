@@ -50,9 +50,6 @@ enum HelpTip: string
     /** How to start a task from Sonarr, Radarr, or another app, on Settings → Tasks. */
     case TasksTriggers = 'tasks.triggers';
 
-    /** That an order's name in an Episode Matching card opens what can be done with the order, on Metadata Matches. */
-    case EpisodeOrderNames = 'review-matches.order-names';
-
     /** That schedules run only while someone is signed in to Windows, above the schedule lists of the Desktop install. */
     case SchedulesDesktopSignedIn = 'schedules.desktop-signed-in';
 
@@ -89,7 +86,6 @@ enum HelpTip: string
             self::BulkRenameTokens,
             self::HelpPageButtons,
             self::TasksTriggers,
-            self::EpisodeOrderNames,
             self::SchedulesDesktopSignedIn,
             self::TrashFolderDrive,
             self::ToolsPlatformCopies,

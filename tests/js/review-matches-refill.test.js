@@ -193,6 +193,23 @@ describe("review-matches-refill", () => {
         expect(document.querySelectorAll("#review-matches article")).toHaveLength(2);
     });
 
+    it("closes every open Episode Matching card when the browser shows the page again from its back-forward cache", () => {
+        document.body.innerHTML = `
+            <div class="pm-view" id="review-matches">
+                <article data-match-target data-match-title="7" data-episode-card hx-vals='{"card_order":"themoviedb|aired:"}'></article>
+                <article data-match-target data-match-title="8" data-episode-card hx-vals='{"card_order":""}'></article>
+            </div>`;
+        /** @type {Array<string>} */
+        const urls = [];
+        /** @type {{htmx?: unknown}} */ (/** @type {unknown} */ (window)).htmx = {ajax: (_verb, url) => (urls.push(url), Promise.resolve())};
+
+        window.dispatchEvent(new PageTransitionEvent("pageshow", {persisted: false}));
+        expect(urls).toEqual([], "A page the browser loads afresh draws every card closed itself.");
+
+        window.dispatchEvent(new PageTransitionEvent("pageshow", {persisted: true}));
+        expect(urls).toEqual(["/partials/title/7/episode-order-card?card_order="], "Only the open card is drawn again, closed.");
+    });
+
     it("draws a view without Episode Matching cards again in place when Set Episode Order in Plex ends", () => {
         page("/partials/metadata-matches/refresh?view=wrong", "/metadata-matches/media-server-episodes?view=wrong");
         const htmx = fakeHtmx(`<article>Two</article>`);

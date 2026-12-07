@@ -25,6 +25,10 @@
  * holds as `card_order`. The page keeps its scroll position and every other card stays where it
  * is, and a card moves to the view it now belongs to only when the list is loaded again. A view
  * with no Episode Matching card, such as Wrong Episodes, is drawn again in place instead.
+ *
+ * Nothing remembers the order a card was open on, so every load of the list draws each card
+ * closed. A browser that shows the page again from its back-forward cache shows it as it was left,
+ * so on that `pageshow` each open card is drawn again closed.
  */
 
 /** The body event that draws the Episode Matching cards of the titles it names again in place, which Set Episode Order in Plex raises when its run ends. */
@@ -119,6 +123,20 @@ export function redrawCard(htmx, card) {
             scroller.scrollTop = top;
         }
     });
+}
+
+/**
+ * Draws every open Episode Matching card on the page again closed.
+ *
+ * @param {HtmxAjax} htmx
+ */
+export function closeOpenCards(htmx) {
+    for (const card of episodeCards()) {
+        if (cardOrderOf(card) !== "") {
+            card.setAttribute("hx-vals", JSON.stringify({card_order: ""}));
+            void redrawCard(htmx, card);
+        }
+    }
 }
 
 /**
@@ -237,6 +255,13 @@ document.addEventListener(CARDS_EVENT, (event) => {
     const titleIds = event instanceof CustomEvent && Array.isArray(event.detail?.titleIds) ? event.detail.titleIds : [];
     if (htmx) {
         redrawTitles(htmx, titleIds);
+    }
+});
+
+window.addEventListener("pageshow", (event) => {
+    const htmx = /** @type {{htmx?: HtmxAjax}} */ (/** @type {unknown} */ (window)).htmx;
+    if (htmx && event instanceof PageTransitionEvent && event.persisted) {
+        closeOpenCards(htmx);
     }
 });
 

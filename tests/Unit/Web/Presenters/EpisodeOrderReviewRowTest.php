@@ -225,21 +225,6 @@ final class EpisodeOrderReviewRowTest extends TestCase
     }
 
     /**
-     * A series ready to switch that Plex shows right today says why it should switch anyway: Plex
-     * stopped offering TVDB's orders, so a person who sees no wrong episode is not left asking.
-     */
-    public function testASeriesPlexShowsRightSaysWhyToSwitch(): void
-    {
-        $dates = new DateFormatter();
-        $right = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex')];
-        $row = self::row(EpisodeOrderGroup::Switch, [1 => 10], [self::line('DVD', 'dvd:', [1 => 10], new EpisodeOrderScore(10, 0, 0, 0, null), best: true, offered: EpisodeOrderLine::OFFERED), self::tvdb([1 => 10])], $right);
-
-        self::assertSame('Plex stopped offering TVDB\'s orders ' . $dates->onDay(EpisodeOrderLine::OFFERED_UNTIL_DAY) . ', so set this series to a TMDB order while Plex still shows every file as the right episode.', $row->switchReason($dates));
-        self::assertSame('', self::row(EpisodeOrderGroup::Switch, [1 => 10], $row->lines, [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 3, 0, true, 'Plex')])->switchReason($dates), 'A Plex that shows files wrong is reason enough.');
-        self::assertSame('', self::row(EpisodeOrderGroup::Needs, [1 => 10], $row->lines, $right)->switchReason($dates), 'Only a series ready to switch says it.');
-    }
-
-    /**
      * Each order of the season table that Plex can set opens Set Episode Order in Plex with that
      * order chosen, so a person can pick an order other than the best fit. On Disk, an order Plex
      * does not list, and every order of a series no Plex offers orders for open nothing.
@@ -257,16 +242,13 @@ final class EpisodeOrderReviewRowTest extends TestCase
         self::assertSame(['', '', '', '', ''], array_column(self::row(EpisodeOrderGroup::Switch, [1 => 10], $lines, serverOrder: '')->seasonTable()['rows'], 'wish'));
     }
 
-    /** A server that shows files wrong says how many, by kind, and Jellyfin's says where its display order is chosen. */
-    public function testEachServerSaysWhatItShowsAndJellyfinSaysWhereToChooseItsOrder(): void
+    /** A server that shows files wrong says how many, by kind. */
+    public function testEachServerSaysWhatItShows(): void
     {
         self::assertSame('shows all 187 files as the right episode', self::server('Plex', 0, 0)->sentence());
         self::assertSame('shows 6 files as the wrong episode', self::server('Plex', 6, 0)->sentence());
         self::assertSame('shows 1 file as no episode', self::server('Plex', 0, 1)->sentence());
         self::assertSame('shows 16 files as the wrong episode and 74 files as no episode', self::server('Jellyfin', 16, 74)->sentence());
-
-        self::assertSame('Jellyfin numbers the episodes of a series by the display order of the series. To change it, open the series in Jellyfin, choose Edit metadata in its menu, and choose the order under Display order.', self::hours()->serverNote());
-        self::assertSame('', self::fitting(EpisodeOrderLine::OFFERED)->serverNote(), 'Jellyfin shows every file right.');
     }
 
     private static function server(string $type, int $another, int $unmatched): EpisodeServerShows

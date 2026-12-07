@@ -657,6 +657,8 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringContainsString('compare" hx-get="/partials/title/1/episode-compare?service=themoviedb&amp;order=aired%3A"', $open, 'Compare Episodes compares the card\'s order.');
         self::assertStringNotContainsString('pm-finding', $open);
         self::assertStringNotContainsString('role="menu"', $open, 'No order has a menu.');
+        self::assertStringNotContainsString('What Each Media Server Shows', $open);
+        self::assertMatchesRegularExpression('~data-reach="tabularr".*?data-reach="files".*?data-reach="provider"~s', $open, 'Tabularr first, the files on disk, then TMDB.');
 
         self::assertStringNotContainsString('data-card-panels', $view('themoviedb|gone:'), 'An order the series no longer has draws a closed card.');
     }

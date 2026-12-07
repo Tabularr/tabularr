@@ -51,6 +51,11 @@ final readonly class EpisodeOrderUser
      * @param bool $listsRead Whether the Plex server has listed its orders for the series, which it
      *                        does only after it refreshes the series.
      * @param bool $readsNfo Whether the library that holds the series reads NFO files.
+     * @param bool $orderUnread Whether Tabularr has not read the order a Plex server shows the
+     *                          series in yet, which leaves its line null.
+     * @param string $readsFrom The provider a Jellyfin or Emby server reads the series' episodes
+     *                          from, TVDB or TMDB, which the IDs on its episodes say, or '' where
+     *                          they say neither.
      */
     public function __construct(
         public string $logo,
@@ -64,6 +69,8 @@ final readonly class EpisodeOrderUser
         public array $lists = [],
         public bool $listsRead = false,
         public bool $readsNfo = false,
+        public bool $orderUnread = false,
+        public string $readsFrom = '',
     ) {}
 
     /**

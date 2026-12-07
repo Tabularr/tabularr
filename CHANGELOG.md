@@ -313,7 +313,16 @@ All notable changes to this project are documented here. The format follows
   offering the button that does it. Clicking the name again closes them. Compare Episodes compares
   that order. This replaces the list of ways out, which mixed several orders under one card, and
   the menus on the names of the orders. The order Tabularr uses is no longer in bold, because its
-  icon in Used By marks it.
+  icon in Used By marks it, and the On Disk row is the only bold row of the table, because every
+  order is compared with it.
+- **UI — Each media server's panel on an Episode Matching card says what the server shows.** What
+  Each Media Server Shows under the card and the line about Plex no longer offering TVDB's orders
+  are gone, and each server's panel says how many of the files it shows as the right episode, with
+  the media servers' panels together after Tabularr's. Set in Plex says how many files Plex would
+  show as the right episode in the order, and warns first when that is fewer than Plex shows now. A
+  Jellyfin or Emby server that reads a series' episodes from TVDB says that its display orders are
+  TVDB's and where to change it, and the .plexmatch Files panel says when Tabularr has not read the
+  order Plex shows the series in yet.
 - **UI — Episode Matching offers Write .plexmatch Files only where the task would write a file.**
   The card offered it where the task then wrote nothing, such as for an order Plex does not show
   the series in or when Plex lists an order that has every file at its own episode number. The
@@ -1543,7 +1552,16 @@ All notable changes to this project are documented here. The format follows
   that follows it loaded the whole list again, so the card could leave the page or jump while you
   read it. The card is now drawn again in its own place, open on the order it was open on, with the
   page's scroll and every other card kept, and a series moves to the group it now belongs to when
-  you load the list again. Hide and Unhide still take a card off the page.
+  you load the list again. Hide and Unhide still take a card off the page. A card left open and
+  shown again with the browser's Back or Forward button opens with no order chosen, as on any load.
+- **UI — A Jellyfin or Emby icon in Used By stands on the order the server shows.** A server that
+  reads a series' episodes from TVDB stood on TMDB's order of the same kind, because the first row
+  of the kind was taken, so on Aikatsu Stars! it marked TMDB Aired, which has 50 of the 100 files at
+  their numbers, while the server shows all 100 right in TVDB's order. The icon now stands on the
+  order of the provider the server reads the episodes from.
+- **UI — A media server's count on an Episode Matching card leaves the specials out, as the table
+  does.** A series with a special said that the server shows all 61 files, under a table that counts
+  60 files on disk.
 - **UI — The Rename dialog shows a safety policy's refusal as the policy's own words.** A name
   that a safety policy refuses was reported as a name that is not allowed, and the dialog now says
   which policy refused it and why.

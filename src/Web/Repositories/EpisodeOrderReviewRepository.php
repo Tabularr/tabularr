@@ -323,7 +323,9 @@ class EpisodeOrderReviewRepository
      * of a season table marks: the episode order and its name that the winning media manager row
      * stores, and for each media server in use that holds a series, the order its show sets, its
      * name and kind, the order of its library, the orders the server lists for the show, whether its
-     * library reads NFO files, and the newest Set Episode Order run that sets it there. A server that holds a series in two libraries
+     * library reads NFO files, the provider it reads the show's episodes from, TMDB when one of its
+     * episodes carries a TMDB ID, else TVDB when one carries a TheTVDB ID, else '', and the newest
+     * Set Episode Order run that sets it there. A server that holds a series in two libraries
      * answers once, for its first row. `tabularr` holds when a person last set the series' TMDB order
      * and when its TMDB rows last changed, which tells a fetch that failed from one that waits. A
      * series no app holds is left out.
@@ -331,7 +333,7 @@ class EpisodeOrderReviewRepository
      * @param non-empty-list<int> $titleIds
      * @param string $tmdb The provider type of TMDB.
      * @param string $setOrderTask The task key of Set Episode Order in Plex.
-     * @return Result<array<int, array{manager?: array{service: string, order: string, name: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo: bool, run?: array{status: string, wish: string, error: string}}>, tabularr?: array{chosenAt: string, changedAt: string}}>>
+     * @return Result<array<int, array{manager?: array{service: string, order: string, name: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo: bool, readsFrom: string, run?: array{status: string, wish: string, error: string}}>, tabularr?: array{chosenAt: string, changedAt: string}}>>
      */
     public function appOrders(array $titleIds, string $tmdb, string $setOrderTask): Result
     {
@@ -354,7 +356,10 @@ class EpisodeOrderReviewRepository
         $servers = $this->runner->fetchAll(
             'SELECT s.media_title_id, s.connection_id, c.name, s.service, s.episode_order, s.remote_episode_order, s.remote_episode_order_name, s.remote_episode_orders_json,
                     (SELECT l.episode_order FROM mediaserver_libraries l WHERE l.connection_id = s.connection_id AND l.remote_library_id = s.remote_library_id) AS library_order,
-                    (SELECT l.reads_nfo FROM mediaserver_libraries l WHERE l.connection_id = s.connection_id AND l.remote_library_id = s.remote_library_id) AS reads_nfo
+                    (SELECT l.reads_nfo FROM mediaserver_libraries l WHERE l.connection_id = s.connection_id AND l.remote_library_id = s.remote_library_id) AS reads_nfo,
+                    CASE WHEN EXISTS (SELECT 1 FROM media_entries me JOIN mediaserver_entries e ON e.media_entry_id = me.id AND e.connection_id = s.connection_id WHERE me.media_title_id = s.media_title_id AND e.tmdb_id IS NOT NULL) THEN \'TMDB\'
+                         WHEN EXISTS (SELECT 1 FROM media_entries me JOIN mediaserver_entries e ON e.media_entry_id = me.id AND e.connection_id = s.connection_id WHERE me.media_title_id = s.media_title_id AND e.tvdb_id IS NOT NULL) THEN \'TVDB\'
+                         ELSE \'\' END AS reads_from
                FROM mediaserver_titles s
                JOIN connections c ON c.id = s.connection_id
               WHERE ' . $of->sql . ' AND s.matched_another_work = 0' . MediaServerWinningRow::inUsePredicate('s') . '
@@ -416,6 +421,7 @@ class EpisodeOrderReviewRepository
                 'library'      => RowCast::string($row['library_order'] ?? null),
                 'list'         => RowCast::string($row['remote_episode_orders_json'] ?? null),
                 'readsNfo'     => RowCast::int($row['reads_nfo'] ?? null) === 1,
+                'readsFrom'    => RowCast::string($row['reads_from'] ?? null),
             ] + (isset($runs->getValue()[$titleId][$connectionId]) ? ['run' => $runs->getValue()[$titleId][$connectionId]] : []);
         }
 

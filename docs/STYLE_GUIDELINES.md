@@ -807,7 +807,7 @@ A meaning takes one tone on every page. The element decides the tone from this t
 | An informational notice outside a callout, such as an info toast | `info` | `--info-text`, `--info-icon`, `--info-bg` |
 | A task that is running, queued, or canceled | `running`, `queued`, `canceled` | `--{tone}-text`, and the solid tone for a mark |
 | Something inactive or not applicable, a neutral fill such as a progress track | `neutral` | `--neutral-text`, `--neutral-icon`, `--neutral-bg` |
-| A value an edit changed, a search match | `accent-highlight`, under the placement rules in [Color roles](#color-roles) | `--accent-highlight-text`, `--accent-highlight-bg-emphasis` |
+| A value an edit changed, a search match, and the row of the order an Episode Matching card is open on | `accent-highlight`, under the placement rules in [Color roles](#color-roles) | `--accent-highlight-text`, `--accent-highlight-bg-emphasis`, and `--accent-highlight-bg` for a wash across a table row |
 | A system task and a user task | Neither, a categorical pair outside the tones | `--task-system`, `--task-user` |
 | A track kind or a library type, such as an audio track or a music library | `accent` | `--accent-icon` |
 | A file | Neither, its extension's color, as [File and track icons](#file-and-track-icons) says | `FileIcon`, `--file-*` |

@@ -88,7 +88,7 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                 $pick = $picks && ($line['service'] ?? '') !== '' ? ($seasonCardOrders[$lineIndex] ?? '') : '';
                 $isCard = $picks && $seasonCardLine !== null && $lineIndex === $seasonCardLine;
                 ?>
-                <tr<?= $isCard ? ' class="is-card-order"' : '' ?> data-season-row="<?= ViewEscape::escape(implode(' ', $line['keys'])) ?>" data-season-name="<?= ViewEscape::escape($line['label']) ?>">
+                <tr<?= $isCard ? ' class="is-card-order"' : ($rowIndex === 0 ? ' class="pm-seasons__disk"' : '') ?> data-season-row="<?= ViewEscape::escape(implode(' ', $line['keys'])) ?>" data-season-name="<?= ViewEscape::escape($line['label']) ?>">
                     <th scope="row" class="pm-seasons__name">
                         <?php if ($pick !== ''): ?>
                             <button type="button" class="pm-seasons__label pm-seasons__pick pm-seasons__pick--card" aria-pressed="<?= $isCard ? 'true' : 'false' ?>" hx-get="/partials/title/<?= (int) $seasonTitleId ?>/episode-order-card" hx-vals="<?= ViewEscape::escape(Json::encodeValue(['card_order' => $isCard ? '' : $pick]) ?? '{}') ?>"

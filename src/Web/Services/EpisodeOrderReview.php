@@ -828,7 +828,7 @@ class EpisodeOrderReview
      * @param string $managedBy The media manager that names the series' files, '' for none.
      * @param array{episode: NextEpisode, servers: list<string>}|null $nextEpisode The next episode to warn of, or null.
      * @param list<string> $withoutEpisodeNumber The paths of the series' files whose names hold no episode number.
-     * @param array{manager?: array{service: string, order: string, name: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool}>} $apps
+     * @param array{manager?: array{service: string, order: string, name: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string}>} $apps
      *        The orders the media manager and the media servers number or show the series in.
      * @param ResolvedEpisodeOrder|null $wanted The TMDB order Tabularr is to number the series by now, or null where it is not known.
      */
@@ -890,7 +890,7 @@ class EpisodeOrderReview
      *
      * @param array<string, mixed> $row
      * @param list<EpisodeOrderLine> $lines
-     * @param array{manager?: array{service: string, order: string, name: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, run?: array{status: string, wish: string, error: string}}>, tabularr?: array{chosenAt: string, changedAt: string}} $apps
+     * @param array{manager?: array{service: string, order: string, name: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string, run?: array{status: string, wish: string, error: string}}>, tabularr?: array{chosenAt: string, changedAt: string}} $apps
      * @param string $source Where Tabularr's order came from, in {@see EpisodeOrderSource::tag()}'s words, or ''.
      * @param ResolvedEpisodeOrder|null $wanted The TMDB order Tabularr is to number the series by now.
      * @param string $managedBy The media manager that names the series' files, '' for none.
@@ -1004,7 +1004,7 @@ class EpisodeOrderReview
      * provider's order. A library whose order Tabularr
      * has not read yet leaves the order unknown, which the line under the table says.
      *
-     * @param array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool} $server
+     * @param array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string} $server
      * @param list<EpisodeOrderLine> $lines
      */
     private function plexUser(array $server, string $name, string $logo, array $lines): EpisodeOrderUser
@@ -1022,7 +1022,7 @@ class EpisodeOrderReview
             return $moved;
         }
         if ($shown === '') {
-            return new EpisodeOrderUser($logo, $name, $name . ' shows this series in its library\'s default order, which Tabularr has not read yet.', null);
+            return new EpisodeOrderUser($logo, $name, $name . ' shows this series in its library\'s default order, which Tabularr has not read yet.', null, orderUnread: true);
         }
         $why = $server['own'] !== '' ? ', the order the series is set to' : ', its library\'s default, because the series sets no order of its own';
 
@@ -1034,7 +1034,7 @@ class EpisodeOrderReview
      * of the orders it lists for the series, null for one the table has no row for, whether it has
      * listed them yet, and whether its library reads NFO files.
      *
-     * @param array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool} $server
+     * @param array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string} $server
      * @param list<EpisodeOrderLine> $lines
      */
     private function asPlex(EpisodeOrderUser $user, array $server, array $lines): EpisodeOrderUser
@@ -1059,7 +1059,7 @@ class EpisodeOrderReview
      * knows before it reads Plex, so its spinner stands on the order Plex shows now. Null when no
      * run moves the server.
      *
-     * @param array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, run?: array{status: string, wish: string, error: string}} $server
+     * @param array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string, run?: array{status: string, wish: string, error: string}} $server
      * @param list<EpisodeOrderLine> $lines
      * @param string $shown The id of the order Plex shows now, '' where it is not known.
      * @param int|null $index The row of that order.
@@ -1115,21 +1115,25 @@ class EpisodeOrderReview
     /**
      * A Jellyfin or Emby server, which shows the series in the display order the series sets, or in
      * the aired order when it sets none. A display order names only a kind of order, so its icon
-     * stands on the first row of that kind, TMDB's before TheTVDB's, and an alternate display order,
-     * such as Story Arc, has no row.
+     * stands on the row of that kind from the provider the server reads the series' episodes from,
+     * which the IDs on its episodes say, or on the first row of that kind, TMDB's before TheTVDB's,
+     * when they say neither. An alternate display order, such as Story Arc, has no row.
      *
-     * @param array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool} $server
+     * @param array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string} $server
      * @param list<EpisodeOrderLine> $lines
      */
     private static function displayOrderUser(array $server, string $name, string $logo, array $lines): EpisodeOrderUser
     {
         $set = EpisodeOrder::tryFrom($server['kind']);
         $kind = $set ?? EpisodeOrder::Aired;
-        $index = $kind === EpisodeOrder::Alternate ? null : array_find_key($lines, static fn(EpisodeOrderLine $line): bool => $line->value === $kind->value . ':');
+        $from = $server['readsFrom'] ?? '';
+        $kinds = array_filter($lines, static fn(EpisodeOrderLine $line): bool => $line->value === $kind->value . ':');
+        $index = $kind === EpisodeOrder::Alternate ? null : array_find_key($kinds, static fn(EpisodeOrderLine $line): bool => $from === '' || $line->provider === $from);
         $order = $set === null ? 'the aired order' : 'its ' . ($server['ownName'] !== '' ? $server['ownName'] : $kind->label()) . ' order';
         $why = $set === null ? ', its default, because the series sets no display order of its own' : ', the display order the series sets';
+        $reads = $from === '' ? '' : ', and ' . $name . ' reads its episodes from ' . $from;
 
-        return new EpisodeOrderUser($logo, $name, $name . ' shows this series in ' . $order . $why . self::rowless($index) . '.', $index);
+        return new EpisodeOrderUser($logo, $name, $name . ' shows this series in ' . $order . $why . $reads . self::rowless($index) . '.', $index, readsFrom: $from);
     }
 
     /**

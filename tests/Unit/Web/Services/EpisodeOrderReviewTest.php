@@ -17,6 +17,7 @@ use App\Core\Database\Migration\Steps\V282EpisodeOrderGroups;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\TitleSearch;
 use App\Core\Models\Result;
+use App\Core\Utils\DateFormatter;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
@@ -54,6 +55,7 @@ use App\MetadataProvider\Repositories\MetadataProviderTitleRepository;
 use App\Web\Presenters\EpisodeCompareRow;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderLine;
+use App\Web\Presenters\EpisodeOrderReach;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeOrderUser;
 use App\Web\Repositories\EpisodeOrderReviewRepository;
@@ -575,7 +577,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertTrue($row->lines[1]->inUse);
         self::assertSame(['Order Found', 'Plex does not offer TMDB g1'], [$row->label(), $row->detail()]);
         self::assertSame('', $row->note(), 'The way out says what Plex cannot do.');
-        self::assertStringContainsString('does not list this order', $row->ways()[0]->why());
+        self::assertStringContainsString('does not list this order', array_find($row->reaches(0, new DateFormatter()), static fn(EpisodeOrderReach $panel): bool => $panel->name === 'Plex')?->why ?? '');
         self::assertSame([1, 2], $row->seasonTable()['seasons']);
         self::assertSame([1, 1], $row->seasonTable()['rows'][0]['cells']);
         self::assertSame([['disk'], ['best'], ['tmdb'], ['tvdb']], array_column($row->seasonTable()['rows'], 'keys'), 'Every TMDB order is a row, and TVDB is the last.');
@@ -677,6 +679,14 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             ['plex', null, 'Plex shows this series in its library\'s default order, which Tabularr has not read yet.'],
         ], $users());
 
+        // OWNER-ORDER-CARD-ONE-ORDER 5: a server whose episodes of the series carry TheTVDB's IDs and
+        // no TMDB ID reads them from TheTVDB, so its aired order is TheTVDB's, not TMDB's.
+        $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, tvdb_id, created_at, updated_at) VALUES (1101, 5, 'jellyfin', 'j', 'je1', 7, '{$now}', '{$now}')");
+        self::assertSame([2, 'Jellyfin shows this series in the aired order, its default, because the series sets no display order of its own, and Jellyfin reads its episodes from TVDB.'], array_slice($users()[2], 1));
+        $this->exec("UPDATE mediaserver_entries SET tmdb_id = 9 WHERE connection_id = 5");
+        self::assertSame([1, 'Jellyfin shows this series in the aired order, its default, because the series sets no display order of its own, and Jellyfin reads its episodes from TMDB.'], array_slice($users()[2], 1));
+        $this->exec("DELETE FROM mediaserver_entries WHERE connection_id = 5");
+
         $this->exec("UPDATE mediaserver_titles SET remote_episode_order = 'tmdbGroup-g1', episode_order_group = 'g1' WHERE connection_id = 2");
         self::assertSame([0, 'Plex shows this series in TMDB g1, the order the series is set to.'], array_slice($users()[3], 1));
 
@@ -705,19 +715,16 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->order(1, '', same: 1, other: 1);
         $this->exec("UPDATE metadataprovider_titles SET episode_order_source = 'default' WHERE service = 'themoviedb'");
         $tabularr = fn(): ?array => $this->userOf(EpisodeOrderUser::TABULARR);
-        $bold = fn(): array => array_values(array_map(static fn(array $row): string => $row['label'], array_filter($this->card(1)->seasonTable()['rows'], static fn(array $row): bool => $row['used'])));
 
         self::assertSame([1, '', 'Tabularr numbers this series by TMDB Aired (the default).'], $tabularr());
 
         $this->exec("INSERT INTO metadataprovider_title_choices (media_title_id, service, episode_order, episode_order_group, episode_order_name, episode_order_chosen_at)
             VALUES (1, 'themoviedb', 'alternate', 'g1', 'g1', '2026-11-24 12:05:00')");
         self::assertSame([0, EpisodeOrderUser::WAITING, 'Tabularr fetches the episodes of this series in TMDB g1 (your choice), and numbers the series by that order once the fetch has finished.'], $tabularr(), 'The icon moves to the chosen order the moment the choice is saved.');
-        self::assertSame(['TMDB g1'], $bold(), 'The bold row follows the icon.');
 
         $this->exec("UPDATE metadataprovider_titles SET episode_order = NULL, episode_order_name = NULL, episode_order_request = NULL, episode_order_source = 'user',
                 episodes_failure = 'TMDB did not answer.', updated_at = '2026-11-24 12:06:00' WHERE service = 'themoviedb'");
         self::assertSame([0, EpisodeOrderUser::FAILED, 'Tabularr could not fetch the episodes of this series in TMDB g1: TMDB did not answer.'], $tabularr());
-        self::assertSame([], $bold(), 'Tabularr numbers the series by no order of this table while the fetch has failed.');
 
         $this->exec("UPDATE metadataprovider_title_choices SET episode_order_chosen_at = '2026-11-24 12:07:00'");
         self::assertSame(EpisodeOrderUser::WAITING, $this->userOf(EpisodeOrderUser::TABULARR)[1] ?? null, 'A choice saved again after the failure waits for its own fetch.');
@@ -727,7 +734,6 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
         $this->exec('DELETE FROM metadataprovider_title_choices');
         self::assertSame([1, EpisodeOrderUser::WAITING, 'Tabularr fetches the episodes of this series in TMDB Aired (the default), and numbers the series by that order once the fetch has finished.'], $tabularr(), 'Undo waits on the order it goes back to.');
-        self::assertSame(['TMDB Aired'], $bold());
     }
 
     /**
@@ -1115,7 +1121,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->exec("UPDATE media_files SET deleted_at = '" . self::NOW . "' WHERE id = 1201");
 
         $row = $this->review()->page(EpisodeOrderGroup::Fits, 20, 0)->getValue()[0];
-        self::assertSame(['Only specials on disk', []], [$row->detail(), $row->ways()]);
+        self::assertSame('Only specials on disk', $row->detail());
         self::assertSame('Only specials on disk', $this->review()->linesFor(1)->getValue()[0]->sentence());
     }
 

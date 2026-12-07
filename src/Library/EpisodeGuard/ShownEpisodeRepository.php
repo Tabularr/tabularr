@@ -589,7 +589,9 @@ class ShownEpisodeRepository
     /**
      * What each media server that is judged now shows of each of these series: how many of the
      * series' episodes it holds, and how many of them it shows as another episode or as none,
-     * hidden ones left out and only the kinds a person turned on counted. Each episode counts once
+     * hidden ones left out and only the kinds a person turned on counted. The specials are left out,
+     * because the season table of Episode Matching counts the files on disk without them and a
+     * server's panel there names the same count. Each episode counts once
      * for a server that holds the series in two libraries. A series no such server holds is left
      * out. Episodes' rows read it for the series of one page, through the index on
      * `media_entry_id`, so it reads only the episodes of those series.
@@ -614,6 +616,7 @@ class ShownEpisodeRepository
                FROM media_entries me
               CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id
                JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED . '
+               JOIN media_volumes mv ON mv.id = me.media_volume_id AND mv.number <> 0
               WHERE ' . $in->sql . '
               GROUP BY me.media_title_id, c.id, c.name, c.type
               ORDER BY me.media_title_id, c.name COLLATE NOCASE, c.id',

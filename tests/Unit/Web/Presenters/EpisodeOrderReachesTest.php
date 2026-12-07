@@ -99,12 +99,88 @@ final class EpisodeOrderReachesTest extends TestCase
         self::assertSame(EpisodeOrderReach::ACTION, $panel(self::plex(1, [0, 1, 2]), 2, self::BEFORE_TVDB_STOP)->state, 'Before the day Plex still offers TVDB\'s orders.');
     }
 
+    /**
+     * OWNER-ORDER-CARD-ONE-ORDER 4: nothing about the series stands under the panels, so what each
+     * server shows of the series stands in that server's panel.
+     */
+    public function testEachServerPanelSaysWhatTheServerShows(): void
+    {
+        $servers = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex'), new EpisodeServerShows(7, 'Jellyfin', 'jellyfin', 10, 3, 0, false, 'Jellyfin')];
+        $panels = self::row([self::dvd(), self::aired(), self::tvdb()], [self::tabularr(1), self::plex(0, [0, 1]), self::jellyfin(1)], $servers)->reaches(0, new DateFormatter());
+
+        self::assertSame(['Plex Main shows all 10 files as the right episode.', false], [self::named($panels, 'Plex Main')->fact, self::named($panels, 'Plex Main')->factWrong]);
+        self::assertSame(['Jellyfin shows 3 files as the wrong episode.', true], [self::named($panels, 'Jellyfin')->fact, self::named($panels, 'Jellyfin')->factWrong]);
+        self::assertSame('', self::named($panels, 'Tabularr')->fact, 'Only a server has a fact.');
+    }
+
+    /**
+     * OWNER-ORDER-CARD-ONE-ORDER 5: Set in Plex says what Plex would show in the card's order,
+     * counted as the table counts it, and says before the button when that is fewer files than
+     * Plex shows right now. Where Plex shows TheTVDB's order and the card's order has every file,
+     * the panel says why to set it now, which a line under the panels said before.
+     */
+    public function testSetInPlexSaysWhatPlexWouldShowAndWarnsWhenItIsFewer(): void
+    {
+        $lines = [self::dvd(), self::aired(), self::tvdb()];
+        $right = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex')];
+
+        $fewer = self::named(self::row($lines, [self::tabularr(1), self::plex(0, [0, 1])], $right)->reaches(1, new DateFormatter()), 'Plex Main');
+        self::assertSame([EpisodeOrderReach::ACTION, 'Plex Main would show 7 of the 10 files as the right episode.'], [$fewer->state, $fewer->why]);
+        self::assertSame('Plex Main would show fewer files as the right episode in this order than it shows now.', $fewer->warn);
+
+        $switch = self::named(self::row($lines, [self::tabularr(1), self::plex(2, [0, 1, 2])], $right)->reaches(0, new DateFormatter(), self::AFTER_TVDB_STOP), 'Plex Main');
+        self::assertSame('Plex Main would show all 10 files as the right episode. Plex stopped offering TVDB\'s orders on December 3, 2026, so set this order while Plex still shows every file as the right episode.', $switch->why);
+        self::assertSame('', $switch->warn);
+
+        $wrongNow = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 4, 0, true, 'Plex')];
+        $better = self::named(self::row($lines, [self::tabularr(1), self::plex(1, [0, 1])], $wrongNow)->reaches(0, new DateFormatter()), 'Plex Main');
+        self::assertSame(['Plex Main would show all 10 files as the right episode.', ''], [$better->why, $better->warn]);
+    }
+
+    /** OWNER-ORDER-CARD-ONE-ORDER 5: Set in Tabularr says what it does for the card's order. */
+    public function testSetInTabularrSaysWhatTheOrderWouldDo(): void
+    {
+        $lines = [self::dvd(), self::aired(), self::tvdb()];
+
+        self::assertSame('Tabularr would number this series by this order, which has all 10 files at the same episode number.', self::row($lines, [self::tabularr(1)])->reaches(0, new DateFormatter())[0]->why);
+        self::assertSame('Tabularr would number this series by this order, which has 7 of the 10 files at the same episode number.', self::row($lines, [self::tabularr(0)])->reaches(1, new DateFormatter())[0]->why);
+        self::assertSame('Tabularr numbers this series by this order, which has 7 of the 10 files at the same episode number.', self::row($lines, [self::tabularr(1)])->reaches(1, new DateFormatter())[0]->why, 'Done says how good the order is for the series too.');
+    }
+
+    /**
+     * OWNER-ORDER-CARD-ONE-ORDER 3: while Tabularr has not read the order Plex shows the series in,
+     * the .plexmatch panel says so rather than calling it another order.
+     */
+    public function testThePlexmatchPanelSaysWhenTabularrHasNotReadThePlexOrder(): void
+    {
+        $unread = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in its library\'s default order, which Tabularr has not read yet.', null, orderUnread: true))->asServer(EpisodeOrderUser::SHOW_ORDER, 2, 'Plex', [0, 1], true);
+        $panel = self::named(self::row([self::dvd(), self::aired(), self::tvdb()], [self::tabularr(1), $unread])->reaches(1, new DateFormatter()), '.plexmatch Files');
+
+        self::assertSame([EpisodeOrderReach::NOT_POSSIBLE, null], [$panel->state, $panel->action]);
+        self::assertSame('Tabularr has not read the order Plex shows this series in yet, so it cannot tell whether hints would help. Get Latest from Plex reads it.', $panel->why);
+    }
+
+    /**
+     * OWNER-ORDER-CARD-ONE-ORDER 5: a Jellyfin or Emby server that reads the series' episodes from
+     * TheTVDB offers none of TMDB's orders under Display order, so its panel says where the choice is.
+     */
+    public function testADisplayOrderServerThatReadsAnotherProviderSaysSo(): void
+    {
+        $lines = [self::dvd(), self::aired(), self::tvdb()];
+        $row = self::row($lines, [self::tabularr(1), self::jellyfin(2, 'TVDB')]);
+
+        $tmdb = self::named($row->reaches(1, new DateFormatter()), 'Jellyfin');
+        self::assertSame(EpisodeOrderReach::NOT_POSSIBLE, $tmdb->state);
+        self::assertSame('Jellyfin reads the episodes of this series from TVDB, so its display orders are TVDB\'s. To show it in a TMDB order, put TheMovieDb first among the episode metadata downloaders of its library in Jellyfin, and refresh the series.', $tmdb->why);
+        self::assertSame(EpisodeOrderReach::DONE, self::named($row->reaches(2, new DateFormatter(), self::AFTER_TVDB_STOP), 'Jellyfin')->state);
+    }
+
     public function testJellyfinIsDoneOnItsDisplayOrderAndSaysWhereToChooseAnother(): void
     {
         $lines = [self::dvd(), self::aired()];
 
-        self::assertSame(EpisodeOrderReach::DONE, self::row($lines, [self::jellyfin(0)])->reaches(0, new DateFormatter())[1]->state);
-        $other = self::row($lines, [self::jellyfin(1)])->reaches(0, new DateFormatter())[1];
+        self::assertSame(EpisodeOrderReach::DONE, self::named(self::row($lines, [self::jellyfin(0)])->reaches(0, new DateFormatter()), 'Jellyfin')->state);
+        $other = self::named(self::row($lines, [self::jellyfin(1)])->reaches(0, new DateFormatter()), 'Jellyfin');
         self::assertSame(EpisodeOrderReach::NOT_POSSIBLE, $other->state);
         self::assertSame('Tabularr cannot set the order Jellyfin shows. Open the series in Jellyfin, choose Edit metadata in its menu, and choose this order under Display order.', $other->why);
     }
@@ -196,7 +272,7 @@ final class EpisodeOrderReachesTest extends TestCase
             foreach ($row->reaches($card, new DateFormatter(), self::AFTER_TVDB_STOP) as $panel) {
                 foreach ($lines as $index => $line) {
                     if ($index !== $card) {
-                        self::assertStringNotContainsString($line->name(), $panel->why, $panel->name . ' on ' . $lines[$card]->name());
+                        self::assertStringNotContainsString($line->name(), $panel->why . ' ' . $panel->warn . ' ' . $panel->fact, $panel->name . ' on ' . $lines[$card]->name());
                     }
                 }
             }
@@ -271,9 +347,9 @@ final class EpisodeOrderReachesTest extends TestCase
         return (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series.', $line, $state))->asServer(EpisodeOrderUser::SHOW_ORDER, 2, 'Plex', $lists, $listsRead, $readsNfo);
     }
 
-    private static function jellyfin(int $line): EpisodeOrderUser
+    private static function jellyfin(int $line, string $readsFrom = ''): EpisodeOrderUser
     {
-        return (new EpisodeOrderUser('jellyfin', 'Jellyfin', 'Jellyfin shows this series.', $line))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 7, 'Jellyfin');
+        return (new EpisodeOrderUser('jellyfin', 'Jellyfin', 'Jellyfin shows this series.', $line, readsFrom: $readsFrom))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 7, 'Jellyfin');
     }
 
     /**
