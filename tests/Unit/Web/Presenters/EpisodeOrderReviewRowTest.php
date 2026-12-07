@@ -78,7 +78,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
     }
 
     /**
-     * OWNER-SAME-NUMBER-AS-ON-DISK: On Disk's cell under Same Number as on Disk says how many files
+     * OWNER-MATCHES-ON-DISK: On Disk's cell under Matches on Disk says how many files
      * on disk each order's count is out of, as "1 file" for one, and nothing while no order is counted.
      */
     public function testOnDiskSaysHowManyFilesEachOrdersCountIsOutOf(): void
@@ -149,9 +149,10 @@ final class EpisodeOrderReviewRowTest extends TestCase
 
     /**
      * OWNER-ORDER-USED-BY-ICONS: In Plex says only whether Plex offers an order, because the Plex
-     * icon in Used By says which order Plex shows the series in, and each app's icon keeps one slot
-     * on every row, so the icons of apps that agree stand in one row. An app whose order has no row
-     * keeps no slot and is listed apart, and the row Tabularr numbers the series by is the used one.
+     * icon in Used By says which order Plex shows the series in. OWNER-USED-BY-NO-BLANK-SLOTS: each
+     * row lists only the apps that use its order, side by side in the order of the apps, Tabularr,
+     * then the media manager, then the media servers, so no row keeps a gap for an app that uses
+     * another order. An app whose order has no row is listed apart.
      */
     public function testTheSeasonTableSaysWhichOrderPlexShowsAndWhichTabularrUses(): void
     {
@@ -167,13 +168,13 @@ final class EpisodeOrderReviewRowTest extends TestCase
         $table = self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines, usedBy: [$tabularr, $sonarr, $jellyfin, $plex])->seasonTable();
 
         self::assertSame(['', 'Offered', 'Offered', ''], array_column($table['rows'], 'inPlex'), 'Current and Library Default are the Plex icon\'s.');
-        self::assertSame([[null, null, null], [null, null, $plex], [$tabularr, null, null], [null, $sonarr, null]], array_column($table['rows'], 'usedBy'));
+        self::assertSame([[], [$plex], [$tabularr], [$sonarr]], array_column($table['rows'], 'usedBy'), 'A row lists only the apps that use its order, with no gap kept for the others.');
         self::assertSame([$jellyfin], $table['elsewhere']);
         self::assertArrayNotHasKey('used', $table['rows'][2], 'No row is bold: the washed row is the order a card is open on.');
 
         $all = self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines, usedBy: [new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', '', 2), new EpisodeOrderUser('sonarr', 'Sonarr', '', 2)])->seasonTable();
-        self::assertSame([[false, false], [false, false], [false, false], [true, true]], array_map(static fn(array $slots): array => array_map(static fn(?EpisodeOrderUser $user): bool => $user !== null, $slots), array_column($all['rows'], 'usedBy')), 'Apps that agree stand in one row.');
-        self::assertSame([], self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines)->seasonTable()['rows'][1]['usedBy'], 'A series no app uses an order of has no slots.');
+        self::assertSame([[], [], [], ['Tabularr', 'Sonarr']], array_map(static fn(array $users): array => array_map(static fn(EpisodeOrderUser $user): string => $user->name, $users), array_column($all['rows'], 'usedBy')), 'Apps that agree stand side by side on one row, Tabularr first.');
+        self::assertSame([[], [], [], []], array_column(self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines)->seasonTable()['rows'], 'usedBy'), 'A series no app uses an order of has no icons.');
 
         // The facts leave out what the table shows: the order Plex shows, the order Tabularr uses, and who manages the files.
         $row = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', EpisodeOrderGroup::Switch, [1 => 3], $lines, "Plex: the library's default, The Movie Database (Aired)", '', '', false, true, managedBy: 'Sonarr', orderSource: 'matches Sonarr');

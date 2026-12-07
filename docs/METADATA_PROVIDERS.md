@@ -1354,10 +1354,12 @@ The Episode Matching area of Metadata Matches puts each series with files in one
   any of the server's episodes of the series carries a TMDB ID and else TheTVDB when one carries a
   TheTVDB ID, and the icon stands on that provider's row of the kind, or the aired order when the
   series sets none. A server that names neither provider stands on the first row of the kind,
-  TMDB's before TheTVDB's. Each
-  app keeps one slot on every row, Tabularr, then the media manager, then the servers by name, so
-  the icons of apps that agree stand in one row, and an app whose order has no row is listed under
-  the table with its icon. Tabularr's tooltip
+  TMDB's before TheTVDB's. A
+  row lists only the apps that use its order, centered side by side in the order Tabularr, then the
+  media manager, then the servers by name, so the icons of apps that agree stand in one row and no
+  row keeps a gap for an app that uses another order. The table's `--pm-users-icons` is the count of
+  its row with the most apps, which sizes the column so that row stays clear of the next column, and
+  an app whose order has no row is listed under the table with its icon. Tabularr's tooltip
   says where its order came from in parentheses, which `EpisodeOrderReview::orderSource()` reads
   from `metadataprovider_titles.episode_order_source` in the words of `EpisodeOrderSource::tag()`.
   A media manager, a media server, or an NFO file that named only a kind of order, such as Sonarr's
@@ -1388,8 +1390,9 @@ The Episode Matching area of Metadata Matches puts each series with files in one
 - The result of a Set in Tabularr is a toast beside the Undo in the Tabularr panel rather than a
   line on the card. In Plex says only whether Plex offers the
   order, Offered or Not offered, and TheTVDB's row says No longer offered from the day Plex stopped
-  offering TheTVDB's orders, because the Plex icon in Used By says which order Plex shows. Same
-  Number as on Disk gives each row's count of files at their own numbers, TheTVDB's included.
+  offering TheTVDB's orders, because the Plex icon in Used By says which order Plex shows. Matches
+  on Disk gives each row's count of files at their own numbers, TheTVDB's included, and its heading's
+  tooltip says it counts the files on disk with the same season and episode number in that order.
 - The group of each series is stored, as [Stored groups](#stored-groups) says, so the counts, each
   page, and its search read an index and never sort the library. A page reads the rows of its own
   25 series alone, and Export Table as CSV reads the rows of its group 500 series at a time. A page

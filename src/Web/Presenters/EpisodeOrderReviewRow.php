@@ -296,15 +296,15 @@ final readonly class EpisodeOrderReviewRow
      * that is every file as `fits`, and whether Plex offers it as `inPlex`: Offered, Not
      * offered, After a refresh, or '' where no Plex offers orders for the series and for
      * TheTVDB's orders, whose words the view gives from the day Plex stopped offering them.
-     * `usedBy` holds one slot for each app that uses an order of the series, in the order of
-     * {@see $usedBy}, with the app's icon where it uses the row's order and null where it does not,
-     * so the icons line up across the rows, and `elsewhere` lists the apps whose order has no row.
+     * `usedBy` lists the apps that use the row's order, in the order of {@see $usedBy}, Tabularr,
+     * then the media manager, then the media servers, with no place kept for an app that uses
+     * another order, and `elsewhere` lists the apps whose order has no row.
      * `service` and `value` name the order for a click on its name and Compare Episodes, `inUse`
      * says Tabularr follows it, and `tvdb` marks TheTVDB's own row. `label` is the order's whole name, such as "TMDB Aired", and `provider` and
      * `own` are its two parts, "TMDB" and "Aired", which a card's table shows apart so a long name
      * in a right-to-left script is cut at its own end.
      *
-     * @return array{seasons: list<int>, rows: list<array{label: string, provider: string, own: string, keys: list<string>, best: bool, cells: list<int>, wish: string, fit: string, fits: bool, inPlex: string, plexNow: string, usedBy: list<EpisodeOrderUser|null>, tvdb: bool, inUse: bool, service: string, value: string}>, elsewhere: list<EpisodeOrderUser>}
+     * @return array{seasons: list<int>, rows: list<array{label: string, provider: string, own: string, keys: list<string>, best: bool, cells: list<int>, wish: string, fit: string, fits: bool, inPlex: string, plexNow: string, usedBy: list<EpisodeOrderUser>, tvdb: bool, inUse: bool, service: string, value: string}>, elsewhere: list<EpisodeOrderUser>}
      */
     public function seasonTable(): array
     {
@@ -314,9 +314,7 @@ final readonly class EpisodeOrderReviewRow
         }
         $seasons = array_values(array_unique($seasons));
         sort($seasons);
-        // An app whose order has no row keeps no slot, because no row could show its icon.
-        $slots = array_values(array_filter($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->line !== null));
-        $usedBy = static fn(?int $index): array => array_map(static fn(EpisodeOrderUser $user): ?EpisodeOrderUser => $index !== null && $user->line === $index ? $user : null, $slots);
+        $usedBy = fn(?int $index): array => $index === null ? [] : array_values(array_filter($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->line === $index));
         $rows = [['label' => 'On Disk', 'provider' => '', 'own' => 'On Disk', 'keys' => ['disk'], 'best' => false, 'cells' => self::cells($this->onDisk, $seasons), 'wish' => '', 'fit' => '', 'fits' => false, 'inPlex' => '', 'plexNow' => '', 'usedBy' => $usedBy(null), 'tvdb' => false, 'inUse' => false, 'service' => '', 'value' => '']];
         foreach ($this->lines as $index => $line) {
             $keys = [];
@@ -351,7 +349,7 @@ final readonly class EpisodeOrderReviewRow
                 'value'   => $line->value,
             ];
         }
-        // On Disk's cell under Same Number as on Disk says how many files the counts below it are
+        // On Disk's cell under Matches on Disk says how many files the counts below it are
         // out of, which every order counts against the same files on disk, so TheTVDB's counts
         // answer while no TMDB order is counted.
         $counted = array_find($this->lines, fn(EpisodeOrderLine $line): bool => $line->best && $line !== $this->tvdbLine() && $line->score !== null)

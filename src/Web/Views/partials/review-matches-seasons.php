@@ -26,9 +26,9 @@ use App\Web\Presenters\ViewEscape;
  * may run right to left. Three columns after the names say which apps use each order, how many
  * files each order holds at their own numbers, TheTVDB's row included, and whether Plex offers it,
  * so a person sees why the best one wins. Used By puts the icon of each app on the row of the
- * order it uses, Tabularr's, Sonarr's, and each media server's, each in a slot of its own that
- * keeps its place on every row, so icons in one row mean the apps agree, and its tooltip says why
- * the app uses that order. The apps whose order has no row are named in a line under the table.
+ * order it uses, Tabularr's, Sonarr's, and each media server's, side by side and centered in the
+ * column in that order with no gap kept for an app that uses another order, so icons in one row
+ * mean the apps agree, and each icon's tooltip says why the app uses that order. The apps whose order has no row are named in a line under the table.
  * The card's table draws no marks above it, because its columns and the blue cells say what they
  * would.
  *
@@ -38,7 +38,7 @@ use App\Web\Presenters\ViewEscape;
  * Matches is where a person chooses an order. No comparison is marked in it, because the tab has
  * no comparison picker.
  *
- * @var array{seasons: list<int>, rows: list<array{label: string, provider?: string, own?: string, keys: list<string>, best: bool, cells: list<int>, wish?: string, fit?: string, fits?: bool, inPlex?: string, plexNow?: string, usedBy?: list<EpisodeOrderUser|null>, tvdb?: bool, inUse?: bool, service?: string, value?: string}>, elsewhere?: list<EpisodeOrderUser>} $seasonTable
+ * @var array{seasons: list<int>, rows: list<array{label: string, provider?: string, own?: string, keys: list<string>, best: bool, cells: list<int>, wish?: string, fit?: string, fits?: bool, inPlex?: string, plexNow?: string, usedBy?: list<EpisodeOrderUser>, tvdb?: bool, inUse?: bool, service?: string, value?: string}>, elsewhere?: list<EpisodeOrderUser>} $seasonTable
  * @var int $seasonTitleId The series the orders belong to, which a row that names an order opens the dialog for.
  * @var bool $seasonPicks Whether each order's name opens the card on it and the order columns show.
  * @var int|null $seasonCardLine The line of the order the card is open on, whose row is washed, or null for a closed card.
@@ -54,7 +54,9 @@ $picks = $seasonPicks && $seasonTitleId > 0 && !$seasonInfo;
 // The columns of the card, which the Order tab shows too.
 $columns = $picks || $seasonInfo;
 $plexColumn = $columns && array_any($seasonTable['rows'], static fn(array $line): bool => ($line['inPlex'] ?? '') !== '');
-$usersColumn = $columns && ($seasonTable['rows'][0]['usedBy'] ?? []) !== [];
+// Used By is as wide as its widest row, the row with the most apps, so no row's icons reach the next column.
+$usersIcons = max(array_map(static fn(array $line): int => count($line['usedBy'] ?? []), $seasonTable['rows']));
+$usersColumn = $columns && $usersIcons > 0;
 $elsewhere = $columns ? $seasonTable['elsewhere'] ?? [] : [];
 $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dateFormatter : new DateFormatter();
 ?>
@@ -63,14 +65,13 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
         <p class="pm-season-marks" data-season-marks></p>
     <?php endif; ?>
     <div class="pm-seasons-box">
-        <table class="pm-seasons<?= $columns ? ' pm-seasons--orders' : '' ?>">
+        <table class="pm-seasons<?= $columns ? ' pm-seasons--orders' : '' ?>"<?= $usersColumn ? ' style="--pm-users-icons: ' . $usersIcons . '"' : '' ?>>
             <thead>
             <tr>
                 <th scope="col" class="pm-seasons__name">Episodes in Each Season</th>
                 <?php if ($columns): ?>
                     <?php if ($usersColumn): ?><th scope="col" class="pm-seasons__users">Used By</th><?php endif; ?>
-                    <?php // "as on Disk" stays together, so the heading breaks after "Same Number" in its narrow column.?>
-                    <th scope="col" class="pm-seasons__fit">Same Number as&nbsp;on&nbsp;Disk</th>
+                    <th scope="col" class="pm-seasons__fit" data-tooltip="How many files on disk have the same season and episode number in this order">Matches on Disk</th>
                     <?php if ($plexColumn): ?><th scope="col" class="pm-seasons__plex">In Plex</th><?php endif; ?>
                 <?php endif; ?>
                 <?php foreach ($seasonTable['seasons'] as $season): ?>
@@ -103,7 +104,7 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                     </th>
                     <?php if ($columns): ?>
                         <?php if ($usersColumn): ?>
-                            <td class="pm-seasons__users"><span class="pm-users"><?php foreach ($line['usedBy'] ?? [] as $user): ?><span class="pm-users__slot"<?= $user === null ? '' : ' data-tooltip="' . ViewEscape::escape($user->why) . '"' ?>><?= $user === null ? '' : $user->appIconHtml() ?></span><?php endforeach; ?></span></td>
+                            <td class="pm-seasons__users"><span class="pm-users"><?php foreach ($line['usedBy'] ?? [] as $user): ?><span class="pm-users__app" data-tooltip="<?= ViewEscape::escape($user->why) ?>"><?= $user->appIconHtml() ?></span><?php endforeach; ?></span></td>
                         <?php endif; ?>
                         <td class="pm-seasons__fit<?= ($line['fits'] ?? false) ? ' is-all' : '' ?>"><?= ViewEscape::escape($line['fit'] ?? '') ?></td>
                         <?php if ($plexColumn): ?>

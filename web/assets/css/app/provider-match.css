@@ -421,12 +421,20 @@
     white-space: normal;
 }
 
-/* Used By: a slot for each app that uses an order of the series, in one order on every row, so
-   the icons of apps that agree stand in one row and a slot with no icon keeps its place. Each icon
-   is the app's logo at the size of the caption text's line. */
+/* Used By: the icons of the apps that use a row's order, side by side in one order, Tabularr, the
+   media manager, then the media servers, with no gap kept for an app that uses another order. The
+   heading and the icons are centered, and the column is as wide as the icons of its widest row,
+   which the table's --pm-users-icons counts, with padding on both sides, so even a row with every
+   app at once stays clear of the next column's text. Each icon is the app's logo at the size of
+   the caption text's line. */
 .pm-seasons .pm-seasons__users {
-    width: auto;
-    white-space: nowrap;
+    --pm-users-width: max(4.5rem, calc(var(--pm-users-icons, 1) * 16px + (var(--pm-users-icons, 1) - 1) * var(--space-3) + 2 * var(--space-4)));
+
+    width: var(--pm-users-width);
+    min-width: var(--pm-users-width);
+    max-width: var(--pm-users-width);
+    padding-inline: var(--space-4);
+    text-align: center;
 }
 
 .pm-users {
@@ -436,7 +444,7 @@
     vertical-align: middle;
 }
 
-.pm-users__slot {
+.pm-users__app {
     display: inline-flex;
     width: 16px;
     height: 16px;

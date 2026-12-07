@@ -293,11 +293,35 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
 
-        self::assertMatchesRegularExpression('~<tr data-season-row="best"[^>]*>.*?<small data-tooltip="The TMDB order with the most files at the same episode number">Closest</small> <small class="pm-seasons__tag" data-season-tag></small>\s*</th>\s*<td class="pm-seasons__users"><span class="pm-users"><span class="pm-users__slot" data-tooltip="Tabularr numbers this series by TMDB Seasons \(matches Sonarr\).">~s', $html);
+        self::assertMatchesRegularExpression('~<tr data-season-row="best"[^>]*>.*?<small data-tooltip="The TMDB order with the most files at the same episode number">Closest</small> <small class="pm-seasons__tag" data-season-tag></small>\s*</th>\s*<td class="pm-seasons__users"><span class="pm-users"><span class="pm-users__app" data-tooltip="Tabularr numbers this series by TMDB Seasons \(matches Sonarr\).">~s', $html);
         self::assertSame(1, preg_match('~<p class="pm-row-facts">(.*?)</p>~s', $html, $facts));
         self::assertStringNotContainsString('Plex:', $facts[1] ?? '');
         self::assertStringNotContainsString('manages it', $facts[1] ?? '');
         self::assertStringNotContainsString('Tabularr:', $facts[1] ?? '');
+    }
+
+    /**
+     * OWNER-USED-BY-NO-BLANK-SLOTS: a row lists its apps side by side in the order Tabularr, the
+     * media manager, then the media servers, and the table tells Used By how many icons its widest
+     * row holds, so the column is wide enough for every app on one order and no row's icons reach
+     * the next column.
+     */
+    public function testUsedByIsAsWideAsTheRowWithTheMostApps(): void
+    {
+        $seasons = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), true, EpisodeOrderLine::OFFERED, true);
+        $aired = new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(1, 1, 0, 0, null), false, EpisodeOrderLine::OFFERED);
+        $users = [];
+        foreach ([[EpisodeOrderUser::TABULARR, 'Tabularr'], ['sonarr', 'Sonarr'], ['plex', 'Plex'], ['jellyfin', 'Jellyfin'], ['emby', 'Emby']] as [$logo, $name]) {
+            $users[] = new EpisodeOrderUser($logo, $name, $name . ' uses TMDB Seasons.', 0);
+        }
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$seasons, $aired], 'Plex: the library\'s default order', '', '', false, true, null, tmdbService: 'themoviedb', usedBy: $users);
+
+        $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
+
+        self::assertStringContainsString('<table class="pm-seasons pm-seasons--orders" style="--pm-users-icons: 5">', $html);
+        self::assertSame(1, preg_match('~<tr data-season-row="best"[^>]*>.*?<td class="pm-seasons__users">(.*?)</td>~s', $html, $cell));
+        self::assertSame(['Tabularr', 'Sonarr', 'Plex', 'Jellyfin', 'Emby'], preg_match_all('~data-tooltip="(\w+) uses TMDB Seasons\."~', $cell[1], $names) > 0 ? $names[1] : []);
+        self::assertMatchesRegularExpression('~<tr data-season-row="tmdb"[^>]*>.*?<td class="pm-seasons__users"><span class="pm-users"></span></td>~s', $html, 'A row no app uses keeps no place for the apps.');
     }
 
     /**

@@ -54,20 +54,21 @@ final class EpisodeOrderControllerTest extends TestCase
 
         $body = $this->controller($orders, $wrong)->tab($this->get())->getBody();
 
-        self::assertStringContainsString('<table class="pm-seasons pm-seasons--orders">', $body);
+        self::assertStringContainsString('<table class="pm-seasons pm-seasons--orders" style="--pm-users-icons: 1">', $body);
         self::assertStringContainsString('<th scope="col" class="pm-seasons__plex">In Plex</th>', $body);
         self::assertMatchesRegularExpression('~<th scope="row" class="pm-seasons__name">\s*<span class="pm-seasons__label"><bdi>On Disk</bdi></span>~', $body);
         self::assertMatchesRegularExpression('~<span class="pm-seasons__label"><bdi>TMDB Seasons &lt;i&gt;</bdi></span>\s*<small[^>]*>Closest</small>~', $body, 'Anyone on TMDB names a group, so its name is escaped and isolated.');
-        // OWNER-ORDER-USED-BY-ICONS: each app's icon stands on the order it uses, in one slot per app, with its reason as its tooltip.
+        // OWNER-ORDER-USED-BY-ICONS: each app's icon stands on the order it uses, with its reason as its tooltip, and OWNER-USED-BY-NO-BLANK-SLOTS: a row keeps no place for an app that uses another order.
         self::assertStringContainsString('<th scope="col" class="pm-seasons__users">Used By</th>', $body);
-        self::assertMatchesRegularExpression('~<tr data-season-row="tmdb"[^>]*>.*?<td class="pm-seasons__users"><span class="pm-users"><span class="pm-users__slot" data-tooltip="Tabularr numbers this series by TMDB Aired \(matches Sonarr\)."><span class="pm-users__logo pm-users__logo--tabularr" role="img" aria-label="Tabularr numbers this series by TMDB Aired \(matches Sonarr\)."><span class="logo" aria-hidden="true"></span></span></span><span class="pm-users__slot"></span><span class="pm-users__slot"></span></span></td>~s', $body);
-        self::assertMatchesRegularExpression('~data-season-row="tvdb".*?<span class="pm-users__slot"></span><span class="pm-users__slot" data-tooltip="Sonarr numbers[^"]*"><span class="pm-users__logo" role="img" aria-label="Sonarr numbers[^"]*"><span class="logo" data-logo="sonarr"~s', $body);
+        self::assertMatchesRegularExpression('~<tr data-season-row="tmdb"[^>]*>.*?<td class="pm-seasons__users"><span class="pm-users"><span class="pm-users__app" data-tooltip="Tabularr numbers this series by TMDB Aired \(matches Sonarr\)."><span class="pm-users__logo pm-users__logo--tabularr" role="img" aria-label="Tabularr numbers this series by TMDB Aired \(matches Sonarr\)."><span class="logo" aria-hidden="true"></span></span></span></span></td>~s', $body, 'A row lists only the apps that use its order, with no empty place for the others.');
+        self::assertMatchesRegularExpression('~data-season-row="tvdb".*?<td class="pm-seasons__users"><span class="pm-users"><span class="pm-users__app" data-tooltip="Sonarr numbers[^"]*"><span class="pm-users__logo" role="img" aria-label="Sonarr numbers[^"]*"><span class="logo" data-logo="sonarr"~s', $body);
         self::assertStringContainsString('<li class="pm-users-elsewhere__item"><span class="pm-users__logo" role="img" aria-label="Jellyfin shows this series in its Story Arc order, the display order the series sets, which this table has no row for."><span class="logo" data-logo="jellyfin" aria-hidden="true"></span></span><span>Jellyfin shows this series in its Story Arc order, the display order the series sets, which this table has no row for.</span></li>', $body);
         self::assertStringNotContainsString('Used in Tabularr', $body);
         self::assertStringContainsString('<td class="pm-seasons__fit is-all">2 of 2</td>', $body);
-        // OWNER-SAME-NUMBER-AS-ON-DISK: the column says it counts against the files on disk, and On Disk's cell says how many there are.
-        self::assertStringContainsString('<th scope="col" class="pm-seasons__fit">Same Number as&nbsp;on&nbsp;Disk</th>', $body);
-        self::assertMatchesRegularExpression('~<bdi>On Disk</bdi></span>.*?</th>\s*<td class="pm-seasons__users"><span class="pm-users">(<span class="pm-users__slot"></span>){3}</span></td>\s*<td class="pm-seasons__fit">2 files</td>~s', $body, 'On Disk keeps a place for every slot and shows no icon.');
+        // OWNER-MATCHES-ON-DISK: the column says it counts the files on disk an order matches, its tooltip says what a match is, and On Disk's cell says how many files there are.
+        self::assertStringContainsString('<th scope="col" class="pm-seasons__fit" data-tooltip="How many files on disk have the same season and episode number in this order">Matches on Disk</th>', $body);
+        self::assertStringNotContainsString('Same Number', $body);
+        self::assertMatchesRegularExpression('~<bdi>On Disk</bdi></span>.*?</th>\s*<td class="pm-seasons__users"><span class="pm-users"></span></td>\s*<td class="pm-seasons__fit">2 files</td>~s', $body, 'On Disk shows no icon.');
         self::assertStringNotContainsString('At the Same Episode Number', $body);
         self::assertStringNotContainsString('(Current)', $body, 'The Plex icon says which order Plex shows, so In Plex says only Offered.');
         self::assertStringContainsString('Plex shows the wrong episode for 2 files.', $body);
@@ -130,7 +131,7 @@ final class EpisodeOrderControllerTest extends TestCase
 
         $tab = $controller->tab($this->get())->getBody();
         self::assertStringContainsString('<div class="eo-block" id="episode-orders-1" hx-get="/partials/title/1/episode-orders" hx-trigger="task-run-ended from:body" hx-swap="outerHTML">', $tab);
-        self::assertMatchesRegularExpression('~<tr data-season-row="best"[^>]*>.*?<span class="pm-users__slot" data-tooltip="Tabularr fetches the episodes of this series in TMDB Seasons \(your choice\)[^"]*"><span class="pm-users__logo pm-users__logo--waiting" role="img" aria-label="[^"]*" data-order-waiting><i class="[^"]*fa-spin spinner"~s', $tab, 'The spinner stands in Tabularr\'s place on the chosen order\'s row.');
+        self::assertMatchesRegularExpression('~<tr data-season-row="best"[^>]*>.*?<span class="pm-users__app" data-tooltip="Tabularr fetches the episodes of this series in TMDB Seasons \(your choice\)[^"]*"><span class="pm-users__logo pm-users__logo--waiting" role="img" aria-label="[^"]*" data-order-waiting><i class="[^"]*fa-spin spinner"~s', $tab, 'The spinner stands in Tabularr\'s place on the chosen order\'s row.');
 
         self::assertStringContainsString('<div class="eo-block" id="episode-orders-1">', $controller->tab($this->get())->getBody(), 'A tab that waits for nothing draws itself again for nothing.');
     }

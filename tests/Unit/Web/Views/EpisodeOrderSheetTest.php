@@ -27,7 +27,7 @@ final class EpisodeOrderSheetTest extends TestCase
 
         $warning = strpos($html, 'Plex shows the wrong episode for 2 files.');
         $line = strpos($html, '<p class="eo-standing eo-standing--needs">');
-        $table = strpos($html, '<table class="pm-seasons pm-seasons--orders">');
+        $table = strpos($html, '<table class="pm-seasons pm-seasons--orders"');
         self::assertNotFalse($warning);
         self::assertNotFalse($line);
         self::assertNotFalse($table);

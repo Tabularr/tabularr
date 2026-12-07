@@ -367,10 +367,11 @@ All notable changes to this project are documented here. The format follows
   out, *Write .plexmatch Files*, the Order tab, *Compare Episodes*, and *Set Episode Order in Plex*,
   is drawn at a medium weight, so it no longer blends into the words around it. The names in the
   season table stay as they were.
-- **UI — The season table heads its counts Same Number as on Disk.** The season table on an Episode
-  Matching card and on the Order tab heads the column of counts *Same Number as on Disk*, which breaks
-  after "Same Number" in its narrow column, and On Disk's cell in that column says how many files on
-  disk every order is counted against, such as 60 files.
+- **UI — The season table heads its counts Matches on Disk.** The season table on an Episode
+  Matching card and on the Order tab heads the column of counts *Matches on Disk*, whose tooltip says
+  it counts the files on disk that have the same season and episode number in the row's order, and
+  On Disk's cell in that column says how many files on disk every order is counted against, such as
+  60 files.
 - **UI — A movie's Video cell on New Subtitles tells two videos apart by their codec and their file
   name.** When two videos of a movie show the same release group, each adds its video codec after
   the group, such as Bluray-1080p NCmt x265. A video that nothing gives a quality or a resolution
@@ -1544,8 +1545,14 @@ All notable changes to this project are documented here. The format follows
   Sonarr named only a kind of order: Tabularr's tooltip says "matches Sonarr", and "from Plex" only
   when Plex named the TMDB order itself, as the Episode Order column and Metadata Choices now do.
   In Plex says only Offered, Not offered, or No longer offered.
-- **UI — TVDB Aired says how many files it has at their own episode numbers.** Its Same Number as
-  on Disk cell was always empty, and now gives TheTVDB's own count, such as "100 of 100", in teal
+- **UI — The Used By icons no longer run into the next column.** At a narrow width, the season
+  table's Used By icons ran into the Matches on Disk counts beside them. Each row now shows only the
+  apps that use its order, side by side in the middle of the column, Tabularr first, then the media
+  manager, then the media servers, with no empty place kept for an app that uses another order, and
+  the column is as wide as its row with the most apps, so even a row with every app at once stays
+  clear of the next column.
+- **UI — TVDB Aired says how many files it has at their own episode numbers.** Its Matches on Disk
+  cell was always empty, and now gives TheTVDB's own count, such as "100 of 100", in teal
   when that is every file.
 - **UI — Set in Tabularr and Set in Plex move the marks of the order in use at once.** The icons
   followed only after the fetch or the change in Plex, and now move when the choice is saved, with
