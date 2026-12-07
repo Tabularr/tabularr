@@ -1192,14 +1192,8 @@ enum Icon: string
     /** The episode order a series follows in a media server. */
     case EpisodeOrder = 'episode-order';
 
-    /** Setting an episode order, which no panel of an Episode Matching card draws now and the icon catalog keeps. */
-    case EpisodeWayUseOrder = 'episode-way-use-order';
-
     /** The .plexmatch Files panel of an Episode Matching card, which writes .plexmatch files beside a series' episodes. */
     case EpisodeWayPlexmatch = 'episode-way-plexmatch';
-
-    /** Adding an episode group on TMDB, which no panel of an Episode Matching card draws now and the icon catalog keeps. */
-    case EpisodeWayAddOrder = 'episode-way-add-order';
 
     /** The Files on Disk panel of an Episode Matching card, and a file with no episode number on it, which a rename gives the order's numbers. */
     case EpisodeWayRename = 'episode-way-rename';
@@ -1792,9 +1786,7 @@ enum Icon: string
             self::MatchConfirm      => 'fa-check',
             self::MatchNotOnProvider => 'fa-link-slash',
             self::EpisodeOrder => 'fa-list-ol',
-            self::EpisodeWayUseOrder => 'fa-list-check',
             self::EpisodeWayPlexmatch => 'fa-file-code',
-            self::EpisodeWayAddOrder => 'fa-circle-plus',
             self::EpisodeWayRename => 'fa-i-cursor',
             self::MetadataFieldOrder => 'fa-arrow-down-1-9',
             self::MetadataProviderSettings => 'fa-language',
