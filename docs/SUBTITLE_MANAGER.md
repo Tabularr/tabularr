@@ -1343,7 +1343,26 @@ and 935 anime films.
 | [Fix Embedded Subtitles](../site/content/manual/subtitle-tasks/fix-embedded-subtitles.md) on the 20.2 GB film, one track | 10.24 min: 131 s to demux the track, 8 min 2 s to remux and verify, 1.3 s to install |
 | Fix Embedded Subtitles on a 1 GB MP4 episode, one track | 45.9 s |
 
-<!-- MEASUREMENTS:read-new-subtitles -->
+Read New Subtitles was measured on 2026-12-07 on a Debian 13 lab guest with 2 cores and 4 GB, running
+the `.deb` in FrankenPHP worker mode, reading the lab's TV shows and anime films over NFS, 2,130
+files, with Bazarr 1.6.2 and Sonarr on a second guest. The episodes carry text tracks, so most rows
+wait for their video's tracks to be extracted for the timing comparison, two extractions at a time.
+
+| Case | Time until every row's alerts are known |
+|---|---|
+| A season of 24 subtitles Bazarr wrote, listed by the folder scan its hook starts | The run started 0.03 seconds after the scan listed them, and the last alert was known 97.5 seconds after the listing |
+| 2,418 subtitles one library scan listed at once, from cold, with no facts, comparisons, or extracted tracks kept | 6 minutes 48 seconds |
+
+| Measure | Value |
+|---|---|
+| Peak memory of the run's worker process, VmHWM, the FrankenPHP runtime included | 161 MB for the season and 181 MB for the 2,418 rows |
+| The run's own PHP memory, in `ReadNewSubtitlesMemoryTest` | 21,400 bytes for 2,000 rows and for 30,000 rows |
+| The web worker's answer to the New Subtitles list | A median of 10 ms with no run and 11 ms with a run, 21 ms at the 95th percentile |
+| A library scan that starts while a run reads | It starts at once and never waits for the run. The run ends 2 seconds later, between two batches, and the next run starts 5 seconds after the scan |
+
+On a copy of a large library's database, 451,143 rows of New Subtitles, the page with the Alerts
+menu takes 1.65 seconds, of which the menu's counts take 0.37 seconds, and a filtered page takes
+1.7 to 2.4 seconds, the most for No Alerts, which matches half the rows.
 
 A filter change was measured on 2026-11-24 on a Windows machine under `php -S`, in a 1400 px
 window, on a season of 24 files with 41 subtitles each. Each figure is the median of ten, layout
