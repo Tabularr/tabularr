@@ -17,6 +17,7 @@ use App\Tasks\SubtitleApply\UploadSubtitlesPreflight;
 use App\Web\Http\ApiResponder;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
+use App\Web\Services\SubtitleManager\SubtitleTrashWaits;
 
 /**
  * The Apply of Edit Subtitles step 2, split by file kind into one task each.
@@ -25,7 +26,9 @@ use App\Web\Http\Response;
  * which sources no task processes, with the reason. `POST /ui/subtitles/apply/{action}`
  * launches them. Name, Clean and Fix take a {@see SubtitleApplyRequest} body; Upload takes
  * the received file plan, which {@see UploadSubtitlesPreflight} checks against this
- * browser session. `AuthGuard` and the kernel's CSRF check cover both routes.
+ * browser session. `GET /ui/subtitles/trash/waited` answers, once a Move to Trash run the
+ * dialog started has ended, the sentence about the files it left because a program wrote them
+ * too recently. `AuthGuard` and the kernel's CSRF check cover every route.
  */
 final readonly class SubtitleApplyController
 {
@@ -36,7 +39,25 @@ final readonly class SubtitleApplyController
         private UploadSubtitlesPreflight $uploadPreflight,
         private ResultHandler            $resultHandler,
         private LoggerInterface          $logger,
+        private SubtitleTrashWaits       $trashWaits,
     ) {}
+
+    /** GET /ui/subtitles/trash/waited?job=ID: `sentence`, empty when the run left no file it waited for. */
+    public function trashWaited(Request $request): Response
+    {
+        $jobId = $request->getIntQuery('job');
+        if ($jobId < 1) {
+            $this->logger->notice('The files Move to Trash left were asked for without a run.', LogCategory::forClass(self::CATEGORY));
+            return ApiResponder::error('A run is needed.', 400, 'validation_error');
+        }
+        $sentence = $this->trashWaits->sentence($jobId, time())->log($this->resultHandler, __METHOD__);
+        if ($sentence->isFailure()) {
+            $this->logger->error('Could not read the files Move to Trash left in run ' . $jobId . ': ' . $sentence->getMessage(), LogCategory::forClass(self::CATEGORY));
+            return ApiResponder::error('The files Move to Trash left could not be read.', 500, 'read_failed');
+        }
+
+        return ApiResponder::ok(['sentence' => $sentence->getValue()]);
+    }
 
     /** POST /ui/subtitles/apply/{action}/check */
     public function check(Request $request): Response

@@ -307,6 +307,12 @@ const pendingJobs = new Set();
 
 let watchingJobs = false;
 
+/** The Move to Trash runs an Apply started, which may leave files a program wrote too recently. @type {Set<string>} */
+const trashJobs = new Set();
+
+/** The Move to Trash runs that have ended since the list was last refreshed. @type {string[]} */
+const endedTrashJobs = [];
+
 /**
  * Opens step 2 of `action` on the checked subtitles, with `options` set over the defaults.
  *
@@ -570,6 +576,9 @@ async function applyStep(button) {
     if (action !== "upload") {
         started.filter((route) => action !== "trash" || route.kind === "embedded").forEach((route) => queueAffectedRowsForTask(String(route.task_key || ""), [], route.target_paths || [], String(route.job?.job_id || "")));
     }
+    if (action === "trash") {
+        started.filter((route) => route.kind !== "embedded").forEach((route) => trashJobs.add(String(route.job?.job_id ?? "")));
+    }
     closeStep();
     const failed = routes.filter((route) => !route?.job);
     const refused = Array.isArray(payload?.data?.refused) ? payload.data.refused.length : 0;
@@ -625,21 +634,51 @@ function watchJobs(ids) {
         if (!pendingJobs.has(id) || !TERMINAL_STATUSES.includes(String(payload?.status ?? ""))) {
             return;
         }
-        pendingJobs.delete(id);
-        if (pendingJobs.size === 0) {
-            void refreshTree();
-        }
+        jobEnded(id);
     });
     // A task that ended while live updates were down sent its end to nobody, so each one still
     // waited on is read once.
     document.body.addEventListener("live-updates-opened", () => {
-        [...pendingJobs].forEach((id) => followJob(id, () => {
-            pendingJobs.delete(id);
-            if (pendingJobs.size === 0) {
-                void refreshTree();
-            }
-        }));
+        [...pendingJobs].forEach((id) => followJob(id, () => jobEnded(id)));
     });
+}
+
+/**
+ * Forgets a job that has ended and, once none the dialog started still runs, refreshes the list
+ * and says which files a Move to Trash run left because a program wrote them too recently.
+ *
+ * @param {string} id
+ */
+function jobEnded(id) {
+    if (!pendingJobs.delete(id)) {
+        return;
+    }
+    if (trashJobs.delete(id)) {
+        endedTrashJobs.push(id);
+    }
+    if (pendingJobs.size === 0) {
+        void refreshTree().then(() => reportTrashWaits());
+    }
+}
+
+/**
+ * Shows, as a warning in the note, what the ended Move to Trash runs say about the files they
+ * left where they were because a program wrote them less than two minutes before, with the time
+ * each can move. A run that left none says nothing, and the note stays as the refresh left it.
+ */
+async function reportTrashWaits() {
+    const ids = endedTrashJobs.splice(0);
+    const sentences = [];
+    for (const id of ids) {
+        const response = await requestJson(`/ui/subtitles/trash/waited?job=${encodeURIComponent(id)}`, {cache: "no-store"});
+        const sentence = response.ok ? String(response.data?.data?.sentence ?? "") : "";
+        if (sentence !== "") {
+            sentences.push(sentence);
+        }
+    }
+    if (sentences.length > 0) {
+        setNote(sentences.join(" "), true);
+    }
 }
 
 /** Whether a task the dialog started still runs, which keeps the note in its running place. */

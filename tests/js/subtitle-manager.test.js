@@ -519,6 +519,49 @@ describe('the Edit Subtitles modal', () => {
         expect(note.classList.contains('is-running')).toBe(false);
     });
 
+    it('says which files Move to Trash left because they were written too recently, once the run has ended', async () => {
+        const step = `<div data-step-part="header"></div><div data-step-part="body"></div>
+            <div data-step-part="footer"><span class="sm-foot-note"><span data-step-note></span></span><button data-action="subtitles.apply">Apply to 1 file</button></div>`;
+        const sentence = 'Move to Trash left episode.en.srt where it is, because a program wrote it less than 2 minutes before.';
+        post.mockImplementation((url) => Promise.resolve(url === '/ui/subtitles/apply/trash'
+            ? new Response(JSON.stringify({ok: true, data: {routes: [{task_label: 'Move to Trash', kind: 'external', job: {job_id: 73}}], refused: [], unchanged: []}}))
+            : (String(url).startsWith('/ui/subtitles/trash/waited')
+                ? new Response(JSON.stringify({ok: true, data: {sentence}}))
+                : new Response(step))));
+        const modal = mountModal();
+        chip('1-a').click();
+        /** @type {HTMLElement} */ (document.querySelector('[data-subtitle-action="trash"]')).click();
+        await vi.waitFor(() => expect(modal.querySelector('[data-step-slot="body"]').hidden).toBe(false));
+        modal.querySelector('[data-action="subtitles.apply"]').click();
+        await vi.waitFor(() => expect(modal.querySelector('[data-subtitle-body]').hidden).toBe(false));
+
+        window.dispatchEvent(new CustomEvent('task-progress-event', {detail: JSON.stringify({task_job_id: 73, status: 'completed'})}));
+
+        await vi.waitFor(() => expect(document.querySelector('[data-subtitle-note-text]').textContent).toBe(sentence));
+        expect(post).toHaveBeenCalledWith('/ui/subtitles/trash/waited?job=73', expect.anything());
+        expect(modal.querySelector('[data-subtitle-note]').classList.contains('is-warning')).toBe(true);
+        expect(modal.querySelector('[data-subtitle-note]').hidden).toBe(false);
+    });
+
+    it('asks nothing about waiting files after a run that was not Move to Trash', async () => {
+        const step = `<div data-step-part="header"></div><div data-step-part="body"></div>
+            <div data-step-part="footer"><span class="sm-foot-note"><span data-step-note></span></span><button data-action="subtitles.apply">Apply to 1 file</button></div>`;
+        post.mockImplementation((url) => Promise.resolve(url === '/ui/subtitles/apply/name'
+            ? new Response(JSON.stringify({ok: true, data: {routes: [{task_label: 'Rename Subtitle Files', job: {job_id: 74}}], refused: [], unchanged: []}}))
+            : new Response(step)));
+        const modal = mountModal();
+        chip('1-a').click();
+        button('name').click();
+        await vi.waitFor(() => expect(modal.querySelector('[data-step-slot="body"]').hidden).toBe(false));
+        modal.querySelector('[data-action="subtitles.apply"]').click();
+        await vi.waitFor(() => expect(modal.querySelector('[data-subtitle-body]').hidden).toBe(false));
+
+        window.dispatchEvent(new CustomEvent('task-progress-event', {detail: JSON.stringify({task_job_id: 74, status: 'completed'})}));
+        await vi.waitFor(() => expect(document.querySelector('[data-subtitle-note-text]').textContent).toBe('Nothing is written until you apply an action.'));
+
+        expect(post).not.toHaveBeenCalledWith(expect.stringContaining('/ui/subtitles/trash/waited'), expect.anything());
+    });
+
     it('loads the focused subtitle\'s preview and draws the New Subtitles strip again when the tree refreshes after a step', async () => {
         const step = `<div data-step-part="header"></div><div data-step-part="body"></div>
             <div data-step-part="footer"><span class="sm-foot-note"><span data-step-note></span></span><button data-action="subtitles.apply">Apply to 1 file</button></div>`;
