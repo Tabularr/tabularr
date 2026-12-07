@@ -941,6 +941,17 @@ describe("new-subtitles", () => {
             expect(ajax).toHaveBeenCalledTimes(2, "A read of a row this page does not show asks for nothing.");
         });
 
+        it("draws again the rows Read New Subtitles read, so each shows its alerts without a reload", async () => {
+            draw(3);
+            document.dispatchEvent(new Event("htmx:afterSettle"));
+            await answer();
+            expect(ajax).toHaveBeenCalledTimes(1);
+
+            document.body.dispatchEvent(new CustomEvent("new-subtitles-read", {bubbles: true, detail: {rows: [101, 999]}}));
+            expect(ajax).toHaveBeenCalledTimes(2);
+            expect(ajax.mock.calls[1][2].values["ids[]"]).toEqual(["101"]);
+        });
+
         it("asks for a row read while a request is on its way once that request has ended", async () => {
             draw(1);
             document.dispatchEvent(new Event("htmx:afterSettle"));

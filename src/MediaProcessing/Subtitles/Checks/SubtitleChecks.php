@@ -1112,6 +1112,17 @@ class SubtitleChecks
     }
 
     /**
+     * How many rows the filter matches show each kind of alert, whatever kind it names, as
+     * {@see SubtitleCheckRepository::alertCounts()} says.
+     *
+     * @return Result<array<string, int>>
+     */
+    public function alertCounts(NewSubtitleFilter $filter): Result
+    {
+        return $this->repository->alertCounts($this->settings(), $filter);
+    }
+
+    /**
      * How many subtitle files and tracks a selection holds, for the bar of a selection.
      *
      * @return Result<NewSubtitleSelectionCounts>

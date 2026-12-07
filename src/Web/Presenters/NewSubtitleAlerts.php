@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertKind;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleReason;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
 use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
@@ -34,12 +35,14 @@ final readonly class NewSubtitleAlerts
      * @param string $measured What was measured, the check's tooltip when no alert is shown.
      * @param bool $read Whether the subtitle's cues were read, which a row that says Not read yet was not.
      * @param string $reason The whole sentence of why the row waits again, or empty for a new subtitle.
+     * @param int $kinds The kinds of alert the row shows, as the bits {@see NewSubtitleAlertKind::maskOf()} gives, which the Alerts filter finds the row by.
      */
     private function __construct(
         public array $alerts,
         public string $measured,
         public bool $read,
         public string $reason = '',
+        public int $kinds = 0,
     ) {}
 
     public static function of(NewSubtitleReason $reason, SubtitleRowFacts $facts): self
@@ -70,7 +73,7 @@ final readonly class NewSubtitleAlerts
             }
         }
 
-        return new self(self::withLinedUp($alerts, $linedUp, $reasonSentence !== ''), implode(' ', $sentences), $facts->read, $reasonSentence);
+        return new self(self::withLinedUp($alerts, $linedUp, $reasonSentence !== ''), implode(' ', $sentences), $facts->read, $reasonSentence, NewSubtitleAlertKind::maskOf($reason, $facts));
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Presenters;
 
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagVerdict;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertKind;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleReason;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
@@ -162,6 +163,25 @@ final class NewSubtitleAlertsTest extends TestCase
 
         self::assertCount(1, $shown, 'The row shows ' . $label . ' among ' . implode(', ', array_map(static fn(NewSubtitleAlert $alert): string => $alert->label, $alerts->alerts)) . '.');
         self::assertSame($step, $shown[0]->step);
+    }
+
+    /**
+     * The row's alert kinds, which the Alerts filter finds it by, hold No Alerts exactly when the
+     * column draws the green check, so the filter's No Alerts lists the rows a person sees checked.
+     */
+    #[DataProvider('everyAlertProvider')]
+    public function testTheNoAlertsKindIsTheGreenCheck(NewSubtitleReason $reason, SubtitleRowFacts $facts, string $label, ?SubtitleAction $step): void
+    {
+        self::assertNotSame('', $label . ($step->value ?? ''));
+        $alerts = NewSubtitleAlerts::of($reason, $facts);
+
+        self::assertSame($alerts->isQuiet(), in_array(NewSubtitleAlertKind::NoAlerts, NewSubtitleAlertKind::fromMask($alerts->kinds), true));
+        self::assertSame(NewSubtitleAlertKind::maskOf($reason, $facts), $alerts->kinds);
+    }
+
+    public function testAQuietRowIsUnderNoAlerts(): void
+    {
+        self::assertSame([NewSubtitleAlertKind::NoAlerts], NewSubtitleAlertKind::fromMask(NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(2_522_000, 0))->kinds));
     }
 
     /** @return array<string, array{NewSubtitleReason, SubtitleRowFacts, string, SubtitleAction|null}> */

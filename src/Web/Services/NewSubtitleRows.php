@@ -9,7 +9,10 @@ use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\Library\Extensions\ExtensionGroupService;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagChecker;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertRepository;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertRow;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleListing;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleReads;
 use App\MediaProcessing\Subtitles\Cues\CueListLoader;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadReader;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadRecord;
@@ -75,7 +78,7 @@ use App\Web\Repositories\NewSubtitleDetailsRepository;
  *
  * @phpstan-type Context array{rows: array<int, array{hash: string, videoId: int|null, path: string, stamp: string, contentKey: string}>, videos: array<int, array{fileName: string, lengthMs: int|null, fps: float|null, size: int|null, mtime: int|null, edition: string|null, quality: string|null, resolution: int|null}>, episodes: array<int, list<array{season: int|null, episode: int, name: string}>>, tracks: array<int, list<SubtitleSource>>, trackReadings: array<int, array<int, array{lengthMs: int|null, cues: int|null}>>}
  */
-readonly class NewSubtitleRows
+readonly class NewSubtitleRows implements NewSubtitleReads
 {
     public function __construct(
         private NewSubtitleDetailsRepository $details,
@@ -94,6 +97,7 @@ readonly class NewSubtitleRows
         private SubtitleManagerRequestRepository $requests,
         private WritePolicy $writePolicy,
         private LanguageTagChecker $languageTags,
+        private NewSubtitleAlertRepository $alertKinds,
     ) {}
 
     /**
@@ -192,6 +196,11 @@ readonly class NewSubtitleRows
      * the extraction is published, so the page asks again then. A track that cannot be read is
      * measured from MediaInfo, as before.
      *
+     * The kinds of alert of each row it read are kept, which the Alerts filter finds the row by
+     * and which tell Read New Subtitles that the row is read. A row that waits for an extraction is
+     * not kept, so Read New Subtitles reads it once the extraction ends, also when no page is open
+     * then.
+     *
      * @param list<NewSubtitleListing> $listings
      * @param array<int, string> $ignoredAt
      * @return list<NewSubtitlePageRow>
@@ -253,8 +262,49 @@ readonly class NewSubtitleRows
                 $compared[$request->key()] = $comparison;
             }
         }
+        $rows = $this->rows($listings, $ignoredAt, $trackReads, $compared);
+        $this->keepAlertKinds($rows, $context);
 
-        return $this->rows($listings, $ignoredAt, $trackReads, $compared);
+        return $rows;
+    }
+
+    /**
+     * Reads these rows as {@see self::readMissing()} does, for Read New Subtitles, and answers
+     * the ids of the rows that wait for the tracks of a video to be extracted.
+     *
+     * @param list<NewSubtitleListing> $listings
+     * @return list<int>
+     */
+    public function readRows(array $listings): array
+    {
+        $waiting = [];
+        foreach ($this->readMissing($listings) as $row) {
+            if ($row->factsWaitVideo !== null) {
+                $waiting[] = $row->listing->id;
+            }
+        }
+
+        return $waiting;
+    }
+
+    /**
+     * Keeps the kinds of alert of each row, with the subtitle hash and the time it was listed
+     * that the row was read with, leaving out a row that waits for an extraction.
+     *
+     * @param list<NewSubtitlePageRow> $rows
+     * @param Context $context
+     */
+    private function keepAlertKinds(array $rows, array $context): void
+    {
+        $kept = [];
+        foreach ($rows as $row) {
+            $hash = $context['rows'][$row->listing->id]['hash'] ?? '';
+            if ($hash === '' || $row->factsWaitVideo !== null) {
+                continue;
+            }
+            $kept[] = new NewSubtitleAlertRow($row->listing->id, $hash, $row->listing->listedAt, $row->alerts->kinds);
+        }
+        $this->alertKinds->save($kept, $this->facts->rulesKey())->log($this->resultHandler, __METHOD__);
     }
 
     /**

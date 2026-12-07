@@ -23,6 +23,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Processing — New Subtitles works out each subtitle's alerts in the background.** Once a
+  subtitle is listed on New Subtitles, whether a scan, the folder watcher, Bazarr, a task, or List
+  Existing Subtitles listed it, the system task Read New Subtitles reads it, ten at a time and the
+  newest first, so the page already shows its alerts when you open it. An open page draws each row
+  again as soon as the task has read it. The task never runs while a library scan runs, and it
+  does not count toward the most tasks that run at once.
+- **UI — New Subtitles has an Alerts filter.** A menu after Language narrows the list to one kind
+  of alert, such as Reads as Another Language, Ads Found, Timing, or No Alerts, each with how many
+  subtitles show it, so you can deal with all the subtitles of one kind at once. Select All Shown
+  then takes every subtitle of that kind on every page, so Move to Trash deletes them all. A
+  subtitle Tabularr has not read yet is under Not Read. The address holds your choice, but the page
+  does not remember it for your next visit.
 - **Tasks — Run for Real works while a dry run waits or works.** When the first results of a dry
   run already look right, *Run for Real* in the task monitor no longer waits for the dry run to
   finish. Its question says that the dry run stops first and that the real run takes every file the

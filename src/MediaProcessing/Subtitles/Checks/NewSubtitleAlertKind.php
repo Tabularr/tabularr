@@ -1,0 +1,142 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaProcessing\Subtitles\Checks;
+
+use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
+use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
+use App\MediaProcessing\Subtitles\Facts\SubtitleTimingKind;
+
+/**
+ * A kind of alert a row of New Subtitles can show, which the page's Alerts filter chooses, so a
+ * person can deal with every subtitle of one kind at once, such as every subtitle whose text
+ * reads as another language than its tag.
+ *
+ * A row can show alerts of several kinds, so {@see maskOf()} gives each row a set of kinds as
+ * the bits of one integer, which `runtime.cache_new_subtitle_alerts` keeps and the filter tests
+ * in SQL. No Alerts is the row that shows the green check, because nothing on it asks for a
+ * look, and a note such as No Language Tag can show beside that check. Not Read is every row
+ * whose subtitle Tabularr has not measured, which is also every row nobody has read yet.
+ */
+enum NewSubtitleAlertKind: string
+{
+    /** The text reads as another language than the subtitle's tag, as "Reads as Romanian". */
+    case ReadsAsAnotherLanguage = 'reads_as';
+
+    /** The cleaner would remove cues as advertisements. */
+    case AdsFound = 'ads';
+
+    /** Cues that hold an error no correct subtitle holds. */
+    case TextErrors = 'text_errors';
+
+    /** Cues that hold a line longer than the wrap length. */
+    case LongLines = 'long_lines';
+
+    /** The cues stop early, start after the video, end late, run late against another subtitle, or name a frame rate speed. */
+    case Timing = 'timing';
+
+    /** The subtitle names no language, and its text reads as one. */
+    case NoLanguageTag = 'no_language_tag';
+
+    /** The row waits again because its video changed or was cut, its file was replaced, or Tabularr changed its timing. */
+    case VideoChanged = 'video_changed';
+
+    /** Tabularr has not read the subtitle yet, found no cues in it, could not read its cues, or has no length for its video. */
+    case NotRead = 'not_read';
+
+    /** Nothing on the row asks for a look, so it shows the green check. */
+    case NoAlerts = 'no_alerts';
+
+    /** The name of the kind in the Alerts menu. */
+    public function label(): string
+    {
+        return match ($this) {
+            self::ReadsAsAnotherLanguage => 'Reads as Another Language',
+            self::AdsFound => 'Ads Found',
+            self::TextErrors => 'Text Errors',
+            self::LongLines => 'Long Lines',
+            self::Timing => 'Timing',
+            self::NoLanguageTag => 'No Language Tag',
+            self::VideoChanged => 'Video Changed',
+            self::NotRead => 'Not Read',
+            self::NoAlerts => 'No Alerts',
+        };
+    }
+
+    /** What the menu item's tooltip says the kind holds. */
+    public function description(): string
+    {
+        return match ($this) {
+            self::ReadsAsAnotherLanguage => 'Subtitles whose text reads as another language than the one their name or track names.',
+            self::AdsFound => 'Subtitles that hold cues the cleaner would remove as advertisements.',
+            self::TextErrors => 'Subtitles that hold a text error, such as a character a wrong encoding broke.',
+            self::LongLines => 'Subtitles that hold a line longer than the wrap length.',
+            self::Timing => 'Subtitles whose cues stop early, start after the video, end late, run late against another subtitle, or fit another frame rate.',
+            self::NoLanguageTag => 'Subtitles that name no language while their text reads as one.',
+            self::VideoChanged => 'Subtitles that wait again because their video changed or was cut, their file was replaced, or Tabularr changed their timing.',
+            self::NotRead => 'Subtitles Tabularr has not read yet, holds no cues of, cannot read the cues of, or has no video length for.',
+            self::NoAlerts => 'Subtitles with nothing that asks for a look, which show the green check.',
+        };
+    }
+
+    /** The bit of the kind in a row's set of kinds. */
+    public function bit(): int
+    {
+        return 1 << array_search($this, self::cases(), true);
+    }
+
+    /**
+     * The kinds a row shows, as bits: the reason it waits again, then each of its facts. A fact
+     * Tabularr has not measured yet, such as a timing comparison that waits for a video's tracks,
+     * is Not Read, and the row is No Alerts when it waits for no reason and no fact asks for a
+     * look, which is when the row draws the green check.
+     */
+    public static function maskOf(NewSubtitleReason $reason, SubtitleRowFacts $facts): int
+    {
+        $mask = $reason === NewSubtitleReason::New ? 0 : self::VideoChanged->bit();
+        $quiet = $reason === NewSubtitleReason::New;
+        foreach ($facts->facts() as $fact) {
+            if ($fact['warns'] || $fact['pending']) {
+                $quiet = false;
+            }
+            $kind = $fact['pending'] ? self::NotRead : self::ofFact($fact['kind'], $fact['warns'], $fact['notes']);
+            if ($kind !== null) {
+                $mask |= $kind->bit();
+            }
+        }
+
+        return $quiet ? $mask | self::NoAlerts->bit() : $mask;
+    }
+
+    /**
+     * The kind of one fact a row shows, or null for a fact that raises no alert, such as a
+     * subtitle that ends with its video.
+     */
+    private static function ofFact(string $kind, bool $warns, bool $notes): ?self
+    {
+        return match (true) {
+            $kind === SubtitleRowFacts::NOT_READ_KIND,
+            $kind === SubtitleTimingKind::NoCues->value,
+            $kind === SubtitleTimingKind::Unreadable->value,
+            $kind === SubtitleTimingKind::NoVideoLength->value => self::NotRead,
+            $kind === SubtitleRowFacts::LANGUAGE_KIND => $warns ? self::ReadsAsAnotherLanguage : ($notes ? self::NoLanguageTag : null),
+            !$warns => null,
+            $kind === SubtitleRowFacts::CLEAN_KIND => self::AdsFound,
+            $kind === SubtitleRowFacts::CHECK_KIND_PREFIX . SubtitleContentCheck::LongLines->value => self::LongLines,
+            $kind === SubtitleRowFacts::CHECK_KIND_PREFIX . SubtitleContentCheck::TextErrors->value => self::TextErrors,
+            $kind === SubtitleRowFacts::COMPARE_KIND, SubtitleTimingKind::tryFrom($kind) !== null => self::Timing,
+            default => null,
+        };
+    }
+
+    /**
+     * The kinds a set of bits holds, in the order of the menu.
+     *
+     * @return list<self>
+     */
+    public static function fromMask(int $mask): array
+    {
+        return array_values(array_filter(self::cases(), static fn(self $kind): bool => ($mask & $kind->bit()) !== 0));
+    }
+}

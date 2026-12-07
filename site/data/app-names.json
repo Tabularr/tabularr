@@ -2112,6 +2112,11 @@
             "description": "Music credits are rebuilt from stored tags for albums with conflicting artist IDs and titles linked to repaired people.",
             "icon": "fa-users"
         },
+        "ea79ef4f": {
+            "label": "Read New Subtitles",
+            "description": "Each subtitle listed on the New Subtitles page is read once, newest first, so the page shows its alerts as soon as it is opened and its Alerts filter finds it. The run pauses while a library scan runs.",
+            "icon": "fa-closed-captioning"
+        },
         "ea85805a": {
             "label": "Rebuild Title Metadata",
             "description": "Every title takes its details again from the sources Tabularr already holds, in the order of Metadata Priority on the Settings → Metadata page. Tabularr asks no media manager or media server, and no sync is needed.",

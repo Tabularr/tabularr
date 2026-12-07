@@ -1,0 +1,180 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\SubtitleChecks;
+
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertRepository;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleSettings;
+use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
+use App\MediaProcessing\Subtitles\Facts\SubtitleContentFactsService;
+use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Jobs\ActiveLibraryScans;
+use App\Tasks\Jobs\TaskJobRepository;
+use App\Tasks\SubtitleChecks\ReadNewSubtitlesDuty;
+use App\Tasks\System\ReadNewSubtitlesSystemTask;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Tasks\TaskKeys;
+
+/**
+ * The duty starts Read New Subtitles once a row of New Subtitles is owed a read, never beside a
+ * run of it or a library scan, asks whether a row is owed only when a subtitle was listed or a
+ * while after its last look, and does not start run after run for rows no read settles.
+ */
+final class ReadNewSubtitlesDutyTest extends TestCase
+{
+    private SettableMonotonicClock $clock;
+    private string $latest = '2026-12-07 10:00:00';
+    private bool $owed = true;
+    private bool $scanning = false;
+    private int $active = 0;
+    private int $looks = 0;
+    private bool $listing = true;
+    /** @var list<array<array-key, mixed>> */
+    private array $launched = [];
+
+    protected function setUp(): void
+    {
+        $this->clock = new SettableMonotonicClock();
+    }
+
+    public function testAnOwedRowStartsTheTask(): void
+    {
+        $duty = $this->duty();
+
+        self::assertTrue($duty->tick()->isSuccess());
+        self::assertSame([['task_key' => TaskKeys::of(ReadNewSubtitlesSystemTask::class), 'trigger_source' => 'auto']], $this->launched);
+    }
+
+    public function testALibraryScanHoldsTheRunUntilItEnds(): void
+    {
+        $this->scanning = true;
+        $duty = $this->duty();
+
+        self::assertTrue($duty->tick()->isNoOp());
+        self::assertSame(0, $this->looks, 'Nothing is asked while the scan runs.');
+
+        $this->scanning = false;
+        $this->clock->advance(5);
+        $this->tick($duty);
+        self::assertCount(1, $this->launched);
+    }
+
+    /** While New Subtitles lists nothing, the page is hidden, so nothing is read for it. */
+    public function testNothingStartsWhileNewSubtitlesIsOff(): void
+    {
+        $this->listing = false;
+
+        self::assertTrue($this->duty()->tick()->isNoOp());
+        self::assertSame([], $this->launched);
+        self::assertSame(0, $this->looks);
+    }
+
+    public function testAnUnfinishedRunHoldsTheNext(): void
+    {
+        $this->active = 1;
+
+        self::assertTrue($this->duty()->tick()->isNoOp());
+        self::assertSame([], $this->launched);
+    }
+
+    /** After a look that found nothing owed, the next look waits for a listing or for five minutes. */
+    public function testNothingIsAskedAgainUntilASubtitleIsListed(): void
+    {
+        $this->owed = false;
+        $duty = $this->duty();
+        $this->tick($duty);
+        self::assertSame(1, $this->looks);
+
+        $this->clock->advance(5);
+        $this->tick($duty);
+        self::assertSame(1, $this->looks, 'Nothing was listed, so nothing is asked.');
+
+        $this->owed = true;
+        $this->latest = '2026-12-07 10:00:07';
+        $this->clock->advance(5);
+        $this->tick($duty);
+        self::assertSame(2, $this->looks);
+        self::assertCount(1, $this->launched);
+    }
+
+    public function testALookFindsAFewMinutesLaterWhatNoListingAnnounced(): void
+    {
+        $this->owed = false;
+        $duty = $this->duty();
+        $this->tick($duty);
+
+        $this->owed = true;
+        $this->clock->advance(300);
+        $this->tick($duty);
+
+        self::assertCount(1, $this->launched);
+    }
+
+    /** A run that left rows owed with nothing listed since is followed after a minute, then two, and so on. */
+    public function testRowsNoRunSettlesWaitLongerEachTime(): void
+    {
+        $duty = $this->duty();
+        $this->tick($duty);
+        self::assertCount(1, $this->launched);
+
+        $this->clock->advance(30);
+        $this->tick($duty);
+        self::assertCount(1, $this->launched, 'The first wait is a minute.');
+
+        $this->clock->advance(30);
+        $this->tick($duty);
+        self::assertCount(2, $this->launched);
+
+        $this->clock->advance(65);
+        $this->tick($duty);
+        self::assertCount(2, $this->launched, 'The second wait is two minutes.');
+
+        $this->clock->advance(60);
+        $this->tick($duty);
+        self::assertCount(3, $this->launched);
+
+        $this->latest = '2026-12-07 10:05:00';
+        $this->clock->advance(5);
+        $this->tick($duty);
+        self::assertCount(4, $this->launched, 'A new listing starts a run at once.');
+    }
+
+    /** Runs one pass of the duty, whose answer each test reads from what it launched. */
+    private function tick(ReadNewSubtitlesDuty $duty): void
+    {
+        self::assertFalse($duty->tick()->isFailure());
+    }
+
+    private function duty(): ReadNewSubtitlesDuty
+    {
+        $alerts = $this->createStub(NewSubtitleAlertRepository::class);
+        $alerts->method('latestListing')->willReturnCallback(fn(): Result => Result::successWithString($this->latest));
+        $alerts->method('anyOwed')->willReturnCallback(function (): Result {
+            $this->looks++;
+
+            return Result::successWithBool($this->owed);
+        });
+        $checks = $this->createStub(SubtitleChecks::class);
+        $checks->method('settings')->willReturnCallback(fn(): NewSubtitleSettings => new NewSubtitleSettings($this->listing, ['EN'], true, false));
+        $facts = $this->createStub(SubtitleContentFactsService::class);
+        $facts->method('rulesKey')->willReturn('rules');
+        $scans = $this->createStub(ActiveLibraryScans::class);
+        $scans->method('any')->willReturnCallback(fn(): Result => Result::successWithBool($this->scanning));
+        $jobs = $this->createStub(TaskJobRepository::class);
+        $jobs->method('countActiveByTaskKey')->willReturnCallback(fn(): Result => Result::successWithInt($this->active));
+        $handler = $this->createStub(TaskHandler::class);
+        $handler->method('launch')->willReturnCallback(function (array $options): Result {
+            $this->launched[] = $options;
+
+            return Result::successWithArray(['job_id' => count($this->launched), 'status' => 'starting']);
+        });
+
+        return new ReadNewSubtitlesDuty($alerts, $checks, $facts, $scans, $handler, new TaskRegistry(), $jobs, $this->clock, new ResultHandler($this->createStub(LoggerInterface::class)));
+    }
+}

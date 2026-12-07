@@ -659,6 +659,41 @@ class SubtitleCheckRepository
     }
 
     /**
+     * How many rows the settings keep and the filter matches show each kind of alert, whatever
+     * kind the filter names, by {@see NewSubtitleAlertKind} value, with `all` for every row. One
+     * read of the kinds of each row, through a join, serves every count.
+     *
+     * @return Result<array<string, int>>
+     */
+    public function alertCounts(NewSubtitleSettings $settings, NewSubtitleFilter $filter): Result
+    {
+        $where = self::where($settings, $filter, true, true, false);
+        $bindings = [...$where->bindings, ...NewSubtitleAlertRepository::alertKindBindings()];
+        $sums = ['COUNT(*) AS "all"'];
+        foreach (NewSubtitleAlertKind::cases() as $kind) {
+            $sums[] = 'COALESCE(SUM((kinds & ' . $kind->bit() . ') <> 0), 0) AS "' . $kind->value . '"';
+        }
+        $row = $this->runner->fetchOne(
+            /* sql-identifier: the sums name only the kinds' own values and bits */
+            'SELECT ' . implode(', ', $sums) . ' FROM (SELECT ' . NewSubtitleAlertRepository::JOINED_ALERT_KINDS . ' AS kinds ' . self::PAGE_ROWS . '
+               ' . NewSubtitleAlertRepository::KEPT_KINDS_JOIN . ' WHERE ' . $where->sql . ')',
+            $bindings,
+            'Count the kinds of alert of the new subtitles',
+            self::category(),
+        );
+        if ($row->isFailure()) {
+            return $row;
+        }
+        $found = $row->getValue() ?? [];
+        $counts = ['all' => RowCast::int($found['all'] ?? null)];
+        foreach (NewSubtitleAlertKind::cases() as $kind) {
+            $counts[$kind->value] = RowCast::int($found[$kind->value] ?? null);
+        }
+
+        return Result::successWithArray($counts, 'Counted the kinds of alert of the new subtitles.', LogLevel::Debug);
+    }
+
+    /**
      * The ids of the rows a selection holds among the rows the settings keep, in id order. A
      * selection by filter is read now, so it holds the rows that match at this moment.
      *
@@ -1040,7 +1075,7 @@ class SubtitleCheckRepository
      * Subtitles is no part of it, because it decides which tracks arrive, and a track that
      * arrives while it is off, such as one whose timing Tabularr changed, belongs on the page.
      */
-    private static function scope(NewSubtitleSettings $settings): SqlFragment
+    public static function scope(NewSubtitleSettings $settings): SqlFragment
     {
         return new SqlFragment(
             '((n.language IS NULL AND :scope_no_language = 1) OR n.language IN (SELECT value FROM json_each(:scope_languages)))',
@@ -1053,10 +1088,12 @@ class SubtitleCheckRepository
 
     /**
      * The condition of the rows the settings keep and the filter matches, over
-     * {@see self::PAGE_ROWS}, with the filter's status and its languages when asked.
+     * {@see self::PAGE_ROWS}, with the filter's status and its languages when asked, and its kind
+     * of alert unless `$withAlert` is false. A row's kinds are those
+     * {@see NewSubtitleAlertRepository::ALERT_KINDS} reads, so a row not read yet is Not Read.
      *
      */
-    private static function where(NewSubtitleSettings $settings, NewSubtitleFilter $filter, bool $withStatus, bool $withLanguages): SqlFragment
+    private static function where(NewSubtitleSettings $settings, NewSubtitleFilter $filter, bool $withStatus, bool $withLanguages, bool $withAlert = true): SqlFragment
     {
         $scope = self::scope($settings);
         $where = $scope->sql;
@@ -1087,6 +1124,11 @@ class SubtitleCheckRepository
         if ($filter->search !== '') {
             $where .= " AND (t.title LIKE :search ESCAPE '!' OR mf.file_path LIKE :search ESCAPE '!')";
             $bindings[':search'] = ['%' . strtr($filter->search, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%', SQLITE3_TEXT];
+        }
+        if ($withAlert && $filter->alert !== null) {
+            $where .= ' AND (' . NewSubtitleAlertRepository::ALERT_KINDS . ' & :filter_alert) <> 0';
+            $bindings = [...$bindings, ...NewSubtitleAlertRepository::alertKindBindings()];
+            $bindings[':filter_alert'] = [$filter->alert->bit(), SQLITE3_INTEGER];
         }
 
         return new SqlFragment($where, $bindings);

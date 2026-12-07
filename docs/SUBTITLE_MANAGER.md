@@ -13,6 +13,8 @@ covers:
   - src/MediaProcessing/Subtitles/Embedding
   - src/MediaProcessing/Subtitles/Received
   - src/MediaProcessing/Subtitles/Checks
+  - src/Tasks/SubtitleChecks/ReadNewSubtitlesDuty.php
+  - src/Tasks/System/ReadNewSubtitlesSystemTask.php
   - src/Tasks/Execution/Models/SubtitleCleaningTaskOption.php
   - src/Tasks/SubtitleApply
   - src/Tasks/User/Subtitles
@@ -608,7 +610,7 @@ with their states when the language is added again.
 ### The page's reads and actions
 
 The New Subtitles page names its rows with a `NewSubtitleFilter`, which `fromInput()` reads from
-the query keys `status`, `show`, `origin`, `languages[]`, and `q`, and an action takes a
+the query keys `status`, `show`, `origin`, `languages[]`, `alert`, and `q`, and an action takes a
 `NewSubtitleSelection`, either the IDs a person checked or every row a filter matches on every
 page, which Select All Shown makes and which is read again when the action runs. Select All Shown
 names the rows that wait whatever status the list shows, because only a row that waits has a box,
@@ -619,6 +621,7 @@ so on All it leaves the checked and ignored rows alone, and on Checked or Ignore
 | `listings($filter, $limit, $offset)` and `count($filter)` | One page of rows, grouped by title and season, and the pager's total |
 | `statusCounts($filter)` | The counts in the status menu, whatever status the filter names |
 | `languageCounts($filter)` | The languages of the list, most rows first, whatever languages the filter names |
+| `alertCounts($filter)` | How many rows show each `NewSubtitleAlertKind`, and `all` for every row, whatever kind the filter names, which the Alerts menu lists |
 | `selectionCounts($selection)` | How many files and tracks the bar of a selection names |
 | `markSelectionChecked($selection, $kind, $progress)`, `ignore($selection)`, `stopIgnoring($selection)` | Mark as Checked, Ignore, and Stop Ignoring. With `$progress`, as Mark New Subtitles as Checked passes it, the rows are marked a thousand at a time, each thousand in its own transaction, and the callback can stop the marking between two of them |
 | `trashFileIds($selection)` | The `media_files` IDs of the subtitle files of a selection, never a track, which the page hands to Tabularr's own Delete dialog |
@@ -681,6 +684,78 @@ after that event and after each action of the page itself, because the event's n
 count of every subtitle that waits and names neither the filters nor Checked and Ignored. A scan never calls the notifier, because the alerts and the page also follow
 the `scan-state-changed` event a finished scan raises, so a scan that lists a thousand subtitles
 sends no event for each.
+
+### Reading the rows in the background
+
+Read New Subtitles, a system task, reads every row whose alerts are not known, so the page draws
+each row's alerts before a person opens it and the Alerts filter finds every row by them. A row's
+alerts are known when `runtime.cache_new_subtitle_alerts`, runtime step R104, keeps a row of its
+`new_subtitle_id` with the row's `subtitle_hash` and `listed_at` and the current rules key of
+`SubtitleContentFactsService::rulesKey()`. The kept row holds `alert_kinds`, a bit mask of
+`NewSubtitleAlertKind`, which `NewSubtitleAlertKind::maskOf()` works out from the same
+`SubtitleRowFacts` the row draws. A row listed again, such as a checked subtitle that waits again,
+changes its `listed_at`, and a subtitle rewritten in place changes its hash, so its kept kinds no
+longer count, and an update that changes the rules key reads every row again.
+
+`ReadNewSubtitlesDuty`, a duty of the background runner, starts the task, whatever listed the
+subtitle: a scan, the folder watcher, a subtitle manager, a task, or List Existing Subtitles. Every
+5 seconds it reads the newest `listed_at` of the rows that are not checked, which
+`idx_media_new_subtitles_waiting` answers at once, and asks `NewSubtitleAlertRepository::anyOwed()`,
+which reads every row of the page when none is owed, only when that time, the rules key, or the
+settings that decide which rows the page shows changed, or 5 minutes after its last look. It
+starts nothing while New Subtitles is off, while a run is unfinished, or while a library scan runs
+or waits. A run that leaves rows owed with nothing listed since, such as tracks whose video cannot
+be read, makes the next run wait a minute, then twice as long each time up to an hour.
+
+The task reads the rows that wait first and then the checked and the ignored ones, each newest
+first, `SettingsRegistry::NEW_SUBTITLES_READ_BATCH` rows, 10, at a time. Each batch is read from
+the database by keyset when its turn comes, `NewSubtitleAlertRepository::owedIds()` with
+`n.id < :before`, so a run holds one batch whatever the number of rows, which
+`ReadNewSubtitlesMemoryTest` holds. The batch goes through `NewSubtitleReads`, a port of the
+domain that `NewSubtitleRows` implements, so the task and the page's own request read a row the
+same way, and `NewSubtitleRows::readMissing()` keeps the kinds of every row it read, the page's
+request included. A row whose video's tracks are being extracted, for its own cues or for the
+comparison with another subtitle of the video, is not kept, so it stays owed. The task waits for
+those extractions at its end and reads each row as its extraction ends, looking every 5 seconds,
+for as long as one ends at least every `NEW_SUBTITLES_READ_EXTRACTION_WAIT_SECONDS`, 300, because
+the first rows of a library can wait on hundreds of videos, which took about four seconds each to
+extract over NFS on a lab guest. A row still waiting then stays owed, and the duty's wait between
+runs keeps it from starting run after run for it. It tracks at most 1,000 waiting rows, and the
+next run reads the rest. The extractions themselves run in the extraction workers the read
+started, which a library scan does not stop. Before each batch the
+task ends if a library scan runs or waits, as Read Detailed MediaInfo does, and the duty starts it
+again after the scan. It runs beside every task, as `TaskRegistry::keysBesideEveryTask()` names it.
+
+After each batch `NewSubtitlesNotifier::subtitlesRead($ids)` publishes `subtitles.new.read` with
+the rows it read. mercure.js raises `new-subtitles-read`, and the page asks for the rows of the
+event that it shows again, as it does for `subtitles.downloads.read`, so an open page draws each
+row's alerts with no request of its own. The page's own read of unread rows stays for the rows the
+task has not reached yet. The top bar's count is the count of rows that wait, which the alerts do
+not change, so a run changes nothing there.
+
+### The Alerts filter
+
+The Alerts menu of the toolbar narrows the list to one `NewSubtitleAlertKind`, which
+`NewSubtitleFilter::$alert` holds and the query key `alert` carries, so it goes in the page's
+address but not in the remembered view. `SubtitleCheckRepository` filters it in the database with
+`(ALERT_KINDS & :filter_alert) <> 0`, where `NewSubtitleAlertRepository::ALERT_KINDS` reads the
+kept mask of the row and gives a row with none kept Not Read, plus Video Changed when its
+`reason_kind` is not `new`, because the reason is known without a read. The list, its count, the
+status counts, Select All Shown, Move to Trash, and the arrivals line all go through `where()`, so
+they all follow the kind. `NewSubtitlesPage::alertMenu()` lists All with every row's count, then
+each kind whose count is above zero, and the chosen kind even when no row holds it any more, so
+the button keeps its name.
+
+| Kind | Facts |
+|---|---|
+| `reads_as` | The `language` fact as a warning |
+| `ads` | The `clean` fact as a warning |
+| `text_errors`, `long_lines` | The `check:` fact of that check as a warning |
+| `timing` | The `compare` fact, or a `SubtitleTimingKind`, as a warning |
+| `no_language_tag` | The `language` fact as a note |
+| `video_changed` | A `reason_kind` that is not `new` |
+| `not_read` | A pending fact, `not_read`, `no_cues`, `unreadable`, or `no_video_length`, and a row whose kinds are not kept |
+| `no_alerts` | A row of `NewSubtitleAlerts::isQuiet()`, the green check |
 
 ### Mark as Checked of a large selection
 
@@ -1267,6 +1342,27 @@ and 935 anime films.
 | Fix preview of a 734-cue sidecar | 137 ms |
 | [Fix Embedded Subtitles](../site/content/manual/subtitle-tasks/fix-embedded-subtitles.md) on the 20.2 GB film, one track | 10.24 min: 131 s to demux the track, 8 min 2 s to remux and verify, 1.3 s to install |
 | Fix Embedded Subtitles on a 1 GB MP4 episode, one track | 45.9 s |
+
+Read New Subtitles was measured on 2026-12-07 on a Debian 13 lab guest with 2 cores and 4 GB, running
+the `.deb` in FrankenPHP worker mode, reading the lab's TV shows and anime films over NFS, 2,130
+files, with Bazarr 1.6.2 and Sonarr on a second guest. The episodes carry text tracks, so most rows
+wait for their video's tracks to be extracted for the timing comparison, two extractions at a time.
+
+| Case | Time until every row's alerts are known |
+|---|---|
+| A season of 24 subtitles Bazarr wrote, listed by the folder scan its hook starts | The run started 0.03 seconds after the scan listed them, and the last alert was known 97.5 seconds after the listing |
+| 2,418 subtitles one library scan listed at once, from cold, with no facts, comparisons, or extracted tracks kept | 6 minutes 48 seconds |
+
+| Measure | Value |
+|---|---|
+| Peak memory of the run's worker process, VmHWM, the FrankenPHP runtime included | 161 MB for the season and 181 MB for the 2,418 rows |
+| The run's own PHP memory, in `ReadNewSubtitlesMemoryTest` | 21,400 bytes for 2,000 rows and for 30,000 rows |
+| The web worker's answer to the New Subtitles list | A median of 10 ms with no run and 11 ms with a run, 21 ms at the 95th percentile |
+| A library scan that starts while a run reads | It starts at once and never waits for the run. The run ends 2 seconds later, between two batches, and the next run starts 5 seconds after the scan |
+
+On a copy of a large library's database, 451,143 rows of New Subtitles, the page with the Alerts
+menu takes 1.65 seconds, of which the menu's counts take 0.37 seconds, and a filtered page takes
+1.7 to 2.4 seconds, the most for No Alerts, which matches half the rows.
 
 A filter change was measured on 2026-11-24 on a Windows machine under `php -S`, in a 1400 px
 window, on a season of 24 files with 41 subtitles each. Each figure is the median of ten, layout

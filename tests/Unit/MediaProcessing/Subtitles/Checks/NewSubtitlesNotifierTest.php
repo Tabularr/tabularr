@@ -15,6 +15,7 @@ use App\MediaProcessing\Subtitles\Checks\NewSubtitlesNotifier;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\Realtime\Mercure\Events\NewSubtitlesChangedEvent;
+use App\Realtime\Mercure\Events\NewSubtitlesReadEvent;
 use App\Realtime\Mercure\Events\SubtitleArrivedEvent;
 use App\Realtime\Mercure\Events\SubtitleRequestFailedEvent;
 use App\Realtime\Mercure\MercureEvent;
@@ -53,6 +54,19 @@ final class NewSubtitlesNotifierTest extends TestCase
         $notifier->bazarrDownloaded(7);
 
         self::assertNotSame($this->published[0][1]->toArray()['id'], $this->published[1][1]->toArray()['id']);
+    }
+
+    /** The rows Read New Subtitles read are named to the open pages, and an empty batch tells nobody. */
+    public function testTheRowsReadNewSubtitlesReadAreNamed(): void
+    {
+        $notifier = $this->notifier([]);
+        $notifier->subtitlesRead([]);
+        $notifier->subtitlesRead([4, 9]);
+
+        self::assertCount(1, $this->published);
+        self::assertSame(MercureTopics::tasks(), $this->published[0][0]);
+        self::assertInstanceOf(NewSubtitlesReadEvent::class, $this->published[0][1]);
+        self::assertSame([4, 9], $this->published[0][1]->toArray()['rows']);
     }
 
     public function testARowThatIsGoneRaisesNoToast(): void

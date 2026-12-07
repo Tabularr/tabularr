@@ -87,6 +87,15 @@ class SubtitleContentFactsService
     }
 
     /**
+     * The key of the rules the facts are worked out by, the facts' version and the hash of the
+     * cleaner's shipped patterns, under which what a read of a subtitle found is kept.
+     */
+    public function rulesKey(): string
+    {
+        return $this->reader->rulesKey();
+    }
+
+    /**
      * The key of a subtitle file that another program rewrote in place, so its size or modified
      * time, `$stamp`, is not what the library holds, while its row still holds the hash of its old
      * content until the next scan. Each version of the file gets a key of its own, so what the

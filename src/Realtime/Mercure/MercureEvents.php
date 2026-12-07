@@ -77,6 +77,9 @@ final class MercureEvents
     /** The background read a subtitle manager's history for rows of the New Subtitles page, which draw again. */
     public const string SUBTITLE_DOWNLOADS_READ = 'subtitles.downloads.read';
 
+    /** Read New Subtitles read the subtitles of rows of the New Subtitles page and kept their alerts, so the rows draw again. */
+    public const string NEW_SUBTITLES_READ = 'subtitles.new.read';
+
     /** A feature switch changed which pages the top bar and its Pages menu show, so each open page fetches its bar again. */
     public const string TOPBAR_PAGES_CHANGED = 'topbar.pages.changed';
 

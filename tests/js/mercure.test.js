@@ -226,6 +226,22 @@ describe('subtitles.new.changed and subtitle.arrived → the New Subtitles link,
         expect(seen[0].rows).toEqual([7, 9]);
     });
 
+    it('raises new-subtitles-read on the body with the rows Read New Subtitles read', () => {
+        window.mediaUiBootstrap.mercure.events.NEW_SUBTITLES_READ = 'subtitles.new.read';
+        initMercureHook();
+        const seen = [];
+        const record = (event) => seen.push(/** @type {CustomEvent} */ (event).detail);
+        document.body.addEventListener('new-subtitles-read', record);
+        try {
+            lastPort().deliver('subtitles.new.read', '{"version":1,"event_type":"subtitles.new.read","rows":[4,8]}');
+        } finally {
+            document.body.removeEventListener('new-subtitles-read', record);
+        }
+
+        expect(seen).toHaveLength(1);
+        expect(seen[0].rows).toEqual([4, 8]);
+    });
+
     it('raises subtitle-request-failed on the body with why a request to the subtitle manager failed', () => {
         initMercureHook();
         const seen = [];

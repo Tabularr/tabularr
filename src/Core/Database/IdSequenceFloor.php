@@ -63,6 +63,7 @@ final class IdSequenceFloor
             'scan_owed_handovers' => ['from_item_id', 'to_item_id'],
         ],
         'media_new_subtitles' => [
+            'cache_new_subtitle_alerts'    => ['new_subtitle_id'],
             'media_subtitle_requests'      => ['new_subtitle_id'],
             'media_subtitle_download_asks' => ['new_subtitle_id'],
         ],

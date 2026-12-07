@@ -535,10 +535,12 @@ export function readUnreadRows() {
 
 /**
  * Draws again the rows of this page whose subtitle manager's history the background has now
- * read, which the event names by their ids, so each says where its subtitle came from without a
- * reload.
+ * read, or whose subtitles Read New Subtitles has read, which the event names by their ids, so
+ * each says where its subtitle came from and shows its alerts without a reload. Such a row is
+ * asked for again only while it still says it was not read, so a row the page read itself is
+ * left as it is.
  *
- * @param {CustomEvent} event `subtitle-downloads-read`
+ * @param {CustomEvent} event `subtitle-downloads-read` or `new-subtitles-read`
  */
 export function followDownloadReads(event) {
     const read = new Set((Array.isArray(event.detail?.rows) ? event.detail.rows : []).map(String));
@@ -1231,6 +1233,7 @@ document.addEventListener("live-updates-opened", () => {
     }
 });
 document.addEventListener("subtitle-downloads-read", (event) => followDownloadReads(/** @type {CustomEvent} */ (event)));
+document.addEventListener("new-subtitles-read", (event) => followDownloadReads(/** @type {CustomEvent} */ (event)));
 document.addEventListener("scan-state-changed", (event) => followScan(/** @type {CustomEvent} */ (event)));
 
 /**
