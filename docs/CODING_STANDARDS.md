@@ -1706,7 +1706,11 @@ name changes, so no link breaks.
 Enforced: `MatchesViewNamesCarryTheirAreaTest` reads the strings of the views, presenters,
 services, controllers, and scripts and fails on a view's name of two or more words written without
 its area, outside the files that define the names and the few that name a state rather than a view,
-each listed with why.
+each listed with why. `RetiredMatchesNamesTest` fails on a name a view or an area no longer has, such
+as Moved Titles or Media Server Episodes, in a page or a template of the website, in the names and
+tasks the release build exports, and in the strings of the app's code and scripts, because the site's
+label check accepts any whole string the app still holds elsewhere. A retired name is added to its
+list, with the name that replaced it, when a view or an area is renamed.
 
 ### Alert labels
 

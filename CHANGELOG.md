@@ -1458,6 +1458,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Docs — The website calls each view of Metadata Matches by the name the app gives it.** The
+  manual still said Not Found where the app says Title: No Match, the home page named the Media
+  Server Episodes step, which is Media Server Matching, Compare Providers named an Open Missing
+  Titles button, which is Open Compare: Only on TVDB, and the manual of Keep as One Title and of
+  the two .plexmatch tasks still said the Moved Titles view and an order that fits every file. A
+  test now fails on each name a view or an area no longer has, in the website and in the app's
+  own text.
+- **Docs — The website names what the app shows on a page and in a picture.** The Bazarr guide
+  names the From Bazarr line of a subtitle's row, the caption of Setup's Add Library picture names
+  the Libraries step, and the home page describes its pictures as they are: The Office under
+  Title: Potential Match, four of nine new subtitles with a green check, and Slam Dunk's Episode
+  Matching card. The guide to adding a library says that Purge Scanned Data runs as a task on the
+  Tasks page, Shorten Long Paths for Windows names the Folder View of the Media Table, and the two
+  Media Server Matching rows of the Metadata settings page end their first sentence before saying
+  that they start on.
 - **UI — An episode order's name with no spaces stays inside its card.** A long order name with no
   spaces in the heading of a way out on an Episode Matching card ran under the way's buttons and past
   the card. It now breaks where it meets the card's edge.

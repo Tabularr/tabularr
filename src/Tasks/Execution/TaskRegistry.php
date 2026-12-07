@@ -1351,7 +1351,7 @@ class TaskRegistry implements TaskLabels
             1,
             TaskDefinition::SCOPE_SYSTEM,
             [
-                ['key' => 'moved_title_pair_id', 'type' => 'number', RowReference::KEY => RowReference::Record, 'label' => 'Title Pair to Join', 'description' => 'This pair, from the Moved Titles view of the Metadata Matches page, becomes one title.', 'min' => 1, 'showInTaskPicker' => false],
+                ['key' => 'moved_title_pair_id', 'type' => 'number', RowReference::KEY => RowReference::Record, 'label' => 'Title Pair to Join', 'description' => 'This pair, from the Title: Moved view of Metadata Matches, becomes one title.', 'min' => 1, 'showInTaskPicker' => false],
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             [
