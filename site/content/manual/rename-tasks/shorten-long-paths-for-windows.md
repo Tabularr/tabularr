@@ -132,7 +132,7 @@ In a show whose own title is long, the folder and the file name both carry that 
 
 ### The show's title is cut the same in every episode of a folder
 
-The episodes of a season folder sort by name, in a file browser and in the Folder view of the *Media* table, so a show's title that is cut in one episode and whole in the next moves the episode number to another place in each name, and an episode whose show's title is shorter sorts before or after the others rather than in its place. With *Shorten the Show's Title* on, the task therefore decides the show's title once for each season folder in the run, before it renames any file:
+The episodes of a season folder sort by name, in a file browser and in the *Folder View* of the *Media* table, so a show's title that is cut in one episode and whole in the next moves the episode number to another place in each name, and an episode whose show's title is shorter sorts before or after the others rather than in its place. With *Shorten the Show's Title* on, the task therefore decides the show's title once for each season folder in the run, before it renames any file:
 
 - When every episode of the folder in the run needs its show's title cut, each gets the same cut, as short as the episode that needs the most, and each episode title is then cut only as far as its own path still needs.
 - When only some episodes need it, those fail and keep their names, because their show's title would no longer match the other episodes. The result says which cut the file would need and how to make room for the whole show's title: turn on *Shorten the Title Folder*, or give the series a shorter folder name in Sonarr. An episode that fits is never renamed only to match the others.
