@@ -618,7 +618,8 @@ to files a person keeps outside the app.
 
 Identity rows are removed only by user-confirmed purges in `LibraryDataPurger`. The
 "Purge Scanned Data" action, `purgeByPath`, and `purgeByLibrary`, is gated behind a confirm
-modal warning that history links will be deleted. "Remove Empty Titles", "Remove Albums
+modal warning that history links will be deleted, and runs as the Purge Scanned Data system
+task once the person confirms it. "Remove Empty Titles", "Remove Albums
 Without Audio or Video", "Purge Orphaned Files", and Metadata Matches' "Keep as One Title"
 remove the narrower sets described under
 [The one destructive path](#the-one-destructive-path-ref-counted-purge-scanned-data).
@@ -771,7 +772,7 @@ The purge order runs from child to parent: junction links, then items, then entr
 volumes, then titles. At each layer the rows hanging off a genuinely orphaned candidate,
 meaning credits, tag assignments, the `nfo_*` rows, and the `servarr_*` and `mediaserver_*` satellites, are
 deleted immediately before their parent. Foreign keys are enforced with no cascades, so a
-dependent left behind would abort the whole purge transaction rather than leak. The result
+dependent left behind would abort the purge's transaction rather than leak. The result
 counts are reported as `entries_deleted` and `volumes_deleted`.
 
 The per-file rows go before the files, in step 3 of `purgeFileIds()`: the events, the
@@ -780,6 +781,36 @@ records in `task_track_reverts`, which have nothing left to write back to. The t
 stay. They carry their own paths and no foreign key, and the copies sit in the trash until Empty
 or retention removes them. The step first copies what Settings, Trash reads from the file row
 onto its `media_file_trash_entries` row.
+
+#### A scope purge runs as a job, a batch at a time
+
+`purgeByPath`, `purgeByLibrary`, and `purgeOrphanedFiles` never run inside a web request. Every
+page that starts one queues `PurgeScannedDataSystemTask` through `PurgeScannedDataLauncher` and
+follows the job, because the purge of a library of 300,000 files takes minutes. The task
+conflicts with every scan and every task that writes a connection's rows, so no scan of the
+library adds a file while its purge runs. Delete Library, Delete Path, and a work folder's
+Remove ask the same task to remove the library, the path, or the work folder once the purge
+succeeds, because the purge finds a library's files through the library's own paths.
+
+The purge's memory stays the size of a batch, whatever the size of the scope.
+`PurgeWorkTables` keeps the scope in three TEMP tables of the purge's connection, the files,
+their items, and their titles, which the stage methods of `MediaFileRemovalRepository` and
+`MediaIdentityPurgeRepository` fill with `INSERT ... SELECT`, so no list of IDs passes through
+PHP. The purge then takes `SettingsRegistry::PURGE_FILE_BATCH` files at a time, each batch in
+its own transaction, and `SettingsRegistry::PURGE_TITLE_BATCH` titles at a time, each title
+with its items, entries, and volumes in one transaction. `LibraryDataPurgerMemoryTest` holds
+the bound: a purge of 30,000 files grows the peak memory by less than a megabyte more than a
+purge of 1,000.
+
+A purge stopped partway leaves every identity row whole. The file batches go first, and a file
+row's deletion takes nothing from the identity chain, because an item without a live file is
+the state a missing file leaves. The titles go only after every file is gone, and a title
+batch deletes each title with all of its items, entries, and volumes, so a title is either
+whole or gone. A run stopped between batches, by a person or by a stop of Tabularr, reports
+what it removed, and a second purge of the same scope finds the rest.
+
+The narrower purges in the table above name their titles up front and keep one transaction,
+because each is a few titles and the cleaner that starts it checks them again inside it.
 
 #### The candidate set is the scope, not just what the files pointed at
 
@@ -796,8 +827,8 @@ Those leftovers are not inert. A later plain scan re-links the surviving entries
 get their `mediamanager_files` back and Servarr columns stay blank until a forced pass. Plex,
 Jellyfin, and Emby self-heal here, and Servarr does not.
 
-`purgeFileIds()` therefore widens the candidate set twice before deleting, and reaps once
-after:
+`purgeFileIds()`, and a scope purge's title batches, therefore widen the candidate set twice
+before deleting, and reap once after:
 
 1. Every `media_items` row of a candidate title, which catches strays already file-less,
    and which the `NOT EXISTS media_files` guard still protects if shared.

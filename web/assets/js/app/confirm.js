@@ -26,6 +26,13 @@
  * `submit()`'s own return value. A submit posts through `postForm()` rather than a bare `fetch()`, because every
  * `/ui/*` endpoint validates CSRF.
  *
+ * `followJob` makes the dialog wait for a job the request queued, for work that runs longer than
+ * a request may, such as a purge. `submit` answers the job's ID as `jobId`, and the dialog shows
+ * the job's progress under its text until the job ends. Close then leaves the job running, and
+ * the result carries the job's ID with no `jobEnd`, so the caller follows the job itself. A
+ * submit that answers no job ID closes the dialog as a plain task does, for a dialog that queues
+ * a job for one of its choices only, as Delete Library does when its purge is checked.
+ *
  * `signal` lets the caller take the question down. Aborting it resolves an open dialog as a
  * cancel, and a signal that has already aborted opens nothing.
  */
@@ -38,6 +45,8 @@ import {randomIllustration} from "app/illustrations";
 import {iconClasses, iconGlyph} from "app/icons";
 import {inlineStatusHtml, setInlineStatus} from "app/inline-status";
 import {modalHelpHtml} from "app/modal-chrome";
+import {progressHtml, setProgress} from "app/progress";
+import {followJob, followJobProgress} from "app/restore-job";
 
 // Variant recipe.
 
@@ -106,12 +115,16 @@ import {modalHelpHtml} from "app/modal-chrome";
  * }} ConfirmInput
  *
  * `submit` receives the dialog's live field state with the request id, because it runs
- * before `confirmAsk` resolves and cannot read `res.checkboxChecked`.
+ * before `confirmAsk` resolves and cannot read `res.checkboxChecked`. With `followJob` it answers
+ * the queued job's ID, and `jobStarting` is the line the dialog shows until the job's first
+ * progress arrives.
  *
  * @typedef {{
- *   submit: (requestId: string, state: {checkboxChecked: boolean, toggles: Record<string, boolean>, inputValue: string, choice: "ok"|"alt"}) => Promise<{ok?: boolean, error?: string} | null | undefined>,
+ *   submit: (requestId: string, state: {checkboxChecked: boolean, toggles: Record<string, boolean>, inputValue: string, choice: "ok"|"alt"}) => Promise<{ok?: boolean, error?: string, jobId?: string} | null | undefined>,
  *   requestId?: string,
  *   waitForExternal?: boolean,
+ *   followJob?: boolean,
+ *   jobStarting?: string,
  *   eventName?: string,
  *   parse?: (detail: unknown) => any,
  *   match?: (payload: any, requestId: string) => boolean,
@@ -154,12 +167,17 @@ import {modalHelpHtml} from "app/modal-chrome";
  *   signal?: AbortSignal | null,
  * }} ConfirmOptions
  *
+ * `jobId` and `jobEnd` come from a task with `followJob`: the job the dialog followed, and how it
+ * ended, or null when the person closed the dialog while the job ran.
+ *
  * @typedef {{
  *   confirmed: boolean,
  *   choice: "ok"|"alt"|"cancel",
  *   checkboxChecked: boolean,
  *   toggles: Record<string, boolean>,
  *   inputValue: string,
+ *   jobId?: string,
+ *   jobEnd?: {status: string, message: string} | null,
  * }} ConfirmResult
  *
  * A second action button, for a question with two answers where neither is "no". A dropped
@@ -357,6 +375,12 @@ export function confirmAsk(options) {
             + (opts.confirmText ? '<p class="confirm-dialog__confirm-text"></p>' : "")
             + optionsHtml
             + inputHtml
+            + (opts.task?.followJob
+                ? '<div class="confirm-dialog__progress" role="status" aria-live="polite" hidden>'
+                    + inlineStatusHtml("", {extra: "confirm-dialog__progress-line", tag: "p"})
+                    + progressHtml(0)
+                    + "</div>"
+                : "")
             + (opts.task ? inlineStatusHtml("", {extra: "confirm-dialog__error", role: "alert", tag: "p"}) : "");
 
         // The title is the dialog's label. Without one the message is, and it takes the
@@ -439,6 +463,7 @@ export function confirmAsk(options) {
         const okLabelEl = /** @type {HTMLElement} */ (content.querySelector(".confirm-dialog__ok-label"));
         const okSpinnerEl = /** @type {HTMLElement} */ (content.querySelector(".confirm-dialog__ok-spinner"));
         const errorEl = /** @type {HTMLElement | null} */ (content.querySelector(".confirm-dialog__error"));
+        const progressEl = /** @type {HTMLElement | null} */ (content.querySelector(".confirm-dialog__progress"));
         const altBtn = /** @type {HTMLButtonElement | null} */ (content.querySelector(".confirm-dialog__alt"));
         const altSpinnerEl = /** @type {HTMLElement | null} */ (content.querySelector(".confirm-dialog__alt-spinner"));
         cancelBtn.textContent = opts.cancelLabel;
@@ -620,11 +645,21 @@ export function confirmAsk(options) {
         let taskEventHandler = null;
         /** @type {number | null} */
         let taskTimeoutHandle = null;
+        /** The job a `followJob` task queued, while the dialog follows it. */
+        let followedJobId = "";
+        /** @type {{jobId: string, end: {status: string, message: string}} | null} A followed job that ended without completing. */
+        let failedJob = null;
+        /** @type {(() => void) | null} Stops following the job's progress. */
+        let stopJobProgress = null;
 
         function clearTaskWatchers() {
             if (taskEventHandler) {
                 window.removeEventListener(opts.task ? (opts.task.eventName || "task-progress-event") : "task-progress-event", taskEventHandler);
                 taskEventHandler = null;
+            }
+            if (stopJobProgress) {
+                stopJobProgress();
+                stopJobProgress = null;
             }
             if (taskTimeoutHandle !== null) {
                 window.clearTimeout(taskTimeoutHandle);
@@ -635,6 +670,10 @@ export function confirmAsk(options) {
         /** @param {string} message */
         function showTaskError(message) {
             busy = false;
+            followedJobId = "";
+            if (progressEl) {
+                progressEl.hidden = true;
+            }
             if (busySpinnerTimer !== null) {
                 window.clearTimeout(busySpinnerTimer);
                 busySpinnerTimer = null;
@@ -718,10 +757,65 @@ export function confirmAsk(options) {
         }
 
         function cancel() {
+            if (followedJobId !== "") {
+                // Close leaves the job running, and the caller follows it from here.
+                const jobId = followedJobId;
+                followedJobId = "";
+                done({...resultFor("ok"), jobId, jobEnd: null});
+                return;
+            }
+            if (failedJob !== null) {
+                // The job ended without completing, and the caller still refreshes what it changed.
+                done({...resultFor("ok"), jobId: failedJob.jobId, jobEnd: failedJob.end});
+                return;
+            }
             if (busy) {
                 return;
             }
             done(resultFor("cancel"));
+        }
+
+        /**
+         * Shows the queued job's progress under the dialog's text, and settles the dialog when
+         * the job ends. Close stays open, because the job goes on without the dialog.
+         *
+         * @param {string} jobId
+         * @param {"ok"|"alt"} choice
+         */
+        function followQueuedJob(jobId, choice) {
+            const task = /** @type {ConfirmTask} */ (opts.task);
+            followedJobId = jobId;
+            busy = false;
+            okBtn.hidden = true;
+            okSpinnerEl.hidden = true;
+            if (altBtn) {
+                altBtn.hidden = true;
+            }
+            cancelBtn.disabled = false;
+            cancelBtn.textContent = "Close";
+            const line = progressEl?.querySelector(".confirm-dialog__progress-line") || null;
+            const bar = progressEl?.querySelector(".progress") || null;
+            if (progressEl) {
+                progressEl.hidden = false;
+            }
+            setInlineStatus(line, task.jobStarting || "Waiting for the job to start.", {busy: true});
+            stopJobProgress = followJobProgress(jobId, ({percent, message}) => {
+                setInlineStatus(line, message, {busy: true});
+                setProgress(bar, percent);
+            });
+            followJob(jobId, (end) => {
+                if (followedJobId !== jobId) {
+                    return;
+                }
+                clearTaskWatchers();
+                if (end.status === "completed") {
+                    followedJobId = "";
+                    done({...resultFor(choice), jobId, jobEnd: end});
+                    return;
+                }
+                showTaskError(end.message || "The job did not finish.");
+                failedJob = {jobId, end};
+            });
         }
 
         /** Confirms a dialog with no task, resolving at once. */
@@ -801,6 +895,26 @@ export function confirmAsk(options) {
                 inputValue: inputEl ? inputEl.value : "",
                 choice,
             };
+
+            if (task.followJob) {
+                Promise.resolve(task.submit(requestId, submitState)).then(function (result) {
+                    const jobId = String(result?.jobId || "");
+                    if (!result || result.ok === false) {
+                        showTaskError(extractErrorMessage(result, "This action failed."));
+                        return;
+                    }
+                    if (!/^[1-9]\d*$/.test(jobId)) {
+                        // The action finished in the request, as a delete without its purge does.
+                        done(resultFor(choice));
+                        return;
+                    }
+                    followQueuedJob(jobId, choice);
+                }).catch(function (/** @type {*} */ error) {
+                    clearTaskWatchers();
+                    showTaskError(error instanceof Error ? error.message : String(error || "This action failed."));
+                });
+                return;
+            }
 
             Promise.resolve(task.submit(requestId, submitState)).then(function (result) {
                 // A refused request is shown at once and its timeout is stopped, because a

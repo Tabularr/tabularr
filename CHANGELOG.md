@@ -1395,6 +1395,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Performance — A purge runs in the background, so a large library's purge no longer stops the
+  page.** *Purge Scanned Data*, *Delete Library* and *Delete Path* with their purge, a work
+  folder's *Remove*, and *Purge Orphaned Files* ran the whole purge inside the page's request, which
+  kept the page waiting for minutes and held every file of the library in memory, nearly 200 MB of
+  the web worker's 256 MB for a library of 535,000 files. Each now runs as the *Purge Scanned Data* task, which deletes a batch at a time with the
+  same memory for any size of library, shows its progress in its dialog and on the *Tasks* page,
+  and waits for a scan of the library that is running. A purge stopped partway keeps every title
+  it had not reached whole, and leaves the library or the path in place to purge again.
+- **Performance — The event at the end of a run reads only the files it names.** A run's end
+  event, which a webhook or a script receives, read the output of every file the run wrote to
+  find the few it sends, so the end of a run over a whole library read hundreds of thousands of
+  rows. It reads the outputs of the files it names and sends the same event as before.
 - **UI — The status beside Choose Task reads on the selection band in every theme.** The line on
   the Media table's selection band that says how a task launch went, such as "Renaming 12 files...",
   took the page's dark text and tone colors in the light theme, which could not be read on the

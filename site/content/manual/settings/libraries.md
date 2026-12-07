@@ -197,9 +197,11 @@ In a music path only an audio or video file makes an album. A picture, an NFO fi
 
 *Purge Scanned Data* removes everything the scans recorded about the library, including its titles and their tags, and keeps the library and its paths, which fill up again at the next scan. After a purge of a whole library no scheduled scan and no change starts that scan, so press *Start First Scan* in the notice above the list, or *Scan Libraries*. Until that scan finishes, a task on the library warns as it did before the [first scan](../system-tasks/library-scan.md#tasks-warn-until-a-librarys-first-scan-finishes). *Delete Library* removes the library and its paths from Tabularr, marks its files removed, and deletes their MediaInfo, media manager, and media server data. Both list what will be removed before they ask, and neither touches a file on disk. [Remove a library](../../guides/your-library/add-a-library.md#remove-a-library) says what stays.
 
+A purge runs in the background as {task:b4631100}, because the purge of a large library takes minutes. Its dialog shows how far it is until it ends, and when you close the dialog, the purge goes on and {page:Tasks} shows its progress. It waits for a scan of the library that is running, and no scan starts while it runs. When you check *Also permanently delete all scanned data for this library* in *Delete Library*, or *Also permanently delete all scanned data for this path* in *Delete Path*, the purge runs first and removes the library or the path once it is done, so a purge that stops partway leaves the library or the path in place, and you can purge it again to remove the rest.
+
 ## Work folders
 
-A folder outside every library that a task ran on shows here, with its file count, when it was last used, a link to its files, and *Remove*. This section only appears while {setting:tasks_outside_libraries} on {page:Settings.General} is *Allowed*, or while an earlier work folder is still here.
+A folder outside every library that a task ran on shows here, with its file count, when it was last used, a link to its files, and *Remove*. *Remove* purges the work folder's scanned data with {task:b4631100} and then removes the work folder, and its dialog shows the purge's progress. The files on disk stay. This section only appears while {setting:tasks_outside_libraries} on {page:Settings.General} is *Allowed*, or while an earlier work folder is still here.
 
 ## Pitfalls
 

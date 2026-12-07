@@ -15,7 +15,6 @@ use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\LibraryDataPurger;
-use App\Library\Files\MediaFileRemovalRepository;
 use App\Library\Libraries\LibraryAffinityRefresh;
 use App\Library\Libraries\LibraryRepository;
 use App\Library\OwedRefreshes\OwedRefreshSettler;
@@ -24,9 +23,7 @@ use App\Library\Services\FilmPartRenumberer;
 use App\Library\Services\UnparsedNameRereader;
 use App\Library\Statistics\LibraryStatisticsCache;
 use App\MediaServer\Notify\RescanConnections;
-use App\Realtime\Mercure\MercureEvent;
 use App\Realtime\Mercure\MercurePublisher;
-use App\Realtime\Mercure\MercureTopics;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\System\RereadMediaInfoSystemTask;
@@ -136,6 +133,7 @@ final class LibraryMaintenanceControllerTest extends TestCase
                 $this->dataPurger,
                 $this->resultHandler,
             ),
+            new \App\Tasks\System\PurgeScannedDataLauncher($this->taskHandler, new TaskRegistry(), $this->resultHandler),
         );
     }
 
@@ -249,7 +247,6 @@ final class LibraryMaintenanceControllerTest extends TestCase
             'forceJellyfin' => $this->controller->forceMediaServer(self::naming($request, 'jellyfin')),
             'forceEmby' => $this->controller->forceMediaServer(self::naming($request, 'emby')),
             'rereadNames' => $this->controller->rereadNames($request),
-            'purgeOrphaned' => $this->controller->purgeOrphaned($request),
             'purgeTitlesEmptiedByMoves' => $this->controller->purgeTitlesEmptiedByMoves($request),
             'purgeTitlesEmptiedByMovesPreview' => $this->controller->purgeTitlesEmptiedByMovesPreview(),
             default => self::fail('Unknown controller action: ' . $action),
@@ -481,9 +478,9 @@ final class LibraryMaintenanceControllerTest extends TestCase
     public static function purgeOutcomes(): \Generator
     {
         foreach (['purgeTitlesEmptiedByMoves' => 'purgeTitlesEmptiedByMoves',
-            'purgeTitlesEmptiedByMovesPreview' => 'previewTitlesEmptiedByMoves', 'purgeOrphaned' => 'purgeOrphanedFiles'] as $action => $service) {
+            'purgeTitlesEmptiedByMovesPreview' => 'previewTitlesEmptiedByMoves'] as $action => $service) {
             yield $action . ' failure' => [$action, $service, 'failure', ''];
-            yield $action . ' success' => [$action, $service, 'success', $action === 'purgeOrphaned' ? 'Purge complete.' : 'The empty titles were removed.'];
+            yield $action . ' success' => [$action, $service, 'success', 'The empty titles were removed.'];
             if (!str_ends_with($action, 'Preview')) {
                 yield $action . ' message' => [$action, $service, 'message', 'Removed four titles.'];
             }
@@ -508,14 +505,19 @@ final class LibraryMaintenanceControllerTest extends TestCase
             'deleted' => ['deleted', 404, 'Path not found.'], 'failure' => ['failure', 400, ReaderMessage::DATABASE_ERROR]];
     }
 
-    /** A path purge returns the removed file count. */
-    public function testPurgeDataReturnsThePathPurgeCounts(): void
+    /** A path purge is queued as a job on the path's stored spelling, and the answer is its ID. */
+    public function testPurgeDataQueuesThePathPurgeAndAnswersItsJob(): void
     {
         $this->stubPathRow();
-        $this->dataPurger->method('purgeByPath')->willReturn(Result::successWithArray(['media_files' => 4]));
+        $this->dataPurger->expects($this->never())->method('purgeByPath');
+        $this->taskHandler->expects($this->once())->method('launch')
+            ->with($this->callback(static fn(array $launch): bool => $launch['task_key'] === (new TaskRegistry())->keyFor(\App\Tasks\System\PurgeScannedDataSystemTask::class)
+                && $launch['options'] === ['purge_path' => '/media/movies/anime']
+                && $launch['trigger_source'] === 'manual'))
+            ->willReturn(Result::successWithArray(['job_id' => 55, 'queued_only' => true]));
         $response = $this->controller->purgeData($this->request(['path_id' => 10, 'library_id' => 99]));
 
-        $this->assertResponse($response, 200, ['ok' => true, 'message' => 'Purge complete.', 'data' => ['media_files' => 4]]);
+        $this->assertResponse($response, 200, ['ok' => true, 'message' => 'Purge Scanned Data queued.', 'data' => ['job_id' => 55]]);
     }
 
     /** Scan actions preserve the failure response from the scan service. */
@@ -985,103 +987,48 @@ final class LibraryMaintenanceControllerTest extends TestCase
         $this->assertStringContainsString(ReaderMessage::DATABASE_ERROR, $response->getBody());
     }
 
-    // purgeData
+    // purgeData and purgeOrphaned
 
-    // The "Purge Scanned Data" confirm modal submits a client-generated request_id
-    // and then waits for a Mercure event correlated by that id, not the raw
-    // fetch response, before closing. These tests assert the controller side of
-    // that contract: a completed/failed TaskProgressEvent carrying the same
-    // request_id is published to MercureTopics::tasks() on every purge outcome.
+    // A purge runs as a Purge Scanned Data job rather than in the request, because a library's
+    // purge takes minutes. The request queues it and answers the job's ID, which the dialog
+    // follows, so it purges nothing itself and publishes no outcome of its own.
 
-    public function testPurgeDataByLibraryPublishesCompletedMercureEvent(): void
+    public function testPurgeDataQueuesTheLibraryPurgeNamedForTheLibrary(): void
     {
-        $this->dataPurger->expects($this->atLeastOnce())->method('purgeByLibrary')->with(1)
-            ->willReturn(Result::successWithArray(['media_files' => 3]));
+        $this->libraryRepo->method('loadNameMap')->willReturn([1 => 'Movies']);
+        $this->dataPurger->expects($this->never())->method('purgeByLibrary');
+        $this->mercurePublisher->expects($this->never())->method('publishEvent');
+        $this->taskHandler->expects($this->once())->method('launch')
+            ->with($this->callback(static fn(array $launch): bool => $launch['options'] === ['purge_library_id' => 1]
+                && $launch['target_summary'] === 'Movies'))
+            ->willReturn(Result::successWithArray(['job_id' => 56]));
 
-        /** @var array<string, mixed>|null $published */
-        $published = null;
-        $this->mercurePublisher->expects($this->once())->method('publishEvent')
-            ->with(MercureTopics::tasks(), $this->callback(function (MercureEvent $event) use (&$published) {
-                $published = $event->toArray();
-                return true;
-            }))
-            ->willReturn(Result::success('published.', LogLevel::Debug)->withCategory('test'));
-
-        $response = $this->controller->purgeData($this->mockRequest([
-            'library_id' => '1', 'request_id' => 'req-abc',
-        ]));
+        $response = $this->controller->purgeData($this->mockRequest(['library_id' => '1']));
 
         $this->assertSame(200, $response->getStatusCode());
-        $this->assertNotNull($published);
-        $this->assertSame('completed', $published['status']);
-        $this->assertSame('req-abc', $published['request_id']);
+        $this->assertStringContainsString('"job_id":56', $response->getBody());
     }
 
-    public function testPurgeDataByPathPublishesFailedMercureEventOnFailure(): void
+    public function testAPurgeThatCouldNotBeQueuedSaysWhy(): void
     {
-        $this->libraryRepo->expects($this->atLeastOnce())->method('getPathById')->with(10)
-            ->willReturn(Result::successWithArray(['id' => 10, 'library_id' => 1, 'path' => '/media/movies']));
-        $this->dataPurger->expects($this->atLeastOnce())->method('purgeByPath')->with('/media/movies')
-            ->willReturn(Result::databaseFailure('boom'));
+        $this->libraryRepo->method('loadNameMap')->willReturn([]);
+        $this->taskHandler->method('launch')->willReturn(Result::databaseFailure('queue unavailable'));
 
-        /** @var array<string, mixed>|null $published */
-        $published = null;
-        $this->mercurePublisher->expects($this->once())->method('publishEvent')
-            ->with(MercureTopics::tasks(), $this->callback(function (MercureEvent $event) use (&$published) {
-                $published = $event->toArray();
-                return true;
-            }))
-            ->willReturn(Result::success('published.', LogLevel::Debug)->withCategory('test'));
+        $response = $this->controller->purgeData($this->mockRequest(['library_id' => '1']));
 
-        $response = $this->controller->purgeData($this->mockRequest([
-            'path_id' => '10', 'request_id' => 'req-xyz',
-        ]));
-
-        $this->assertSame(500, $response->getStatusCode());
-        $this->assertNotNull($published);
-        $this->assertSame('failed', $published['status']);
-        $this->assertSame('req-xyz', $published['request_id']);
+        $this->assertResponse($response, 500, ['ok' => false, 'error' => ReaderMessage::DATABASE_ERROR]);
     }
 
-    // purgeOrphaned and its preview
-
-    /**
-     * A refusal is a success with a sentence, not a failure, and both the response and
-     * the Mercure outcome carry it. Reporting the generic "Purge complete." there would
-     * tell the user their library had nothing to clean up on the one occasion it was
-     * about to be offered for deletion.
-     */
-    public function testPurgeOrphanedReportsWhyNothingWasPurged(): void
+    public function testPurgeOrphanedQueuesTheOrphanedFilesPurge(): void
     {
-        $this->dataPurger->expects($this->once())->method('purgeOrphanedFiles')
-            ->willReturn(Result::successWithArray(['files_deleted' => 0], MediaFileRemovalRepository::NO_ORPHAN_SCOPE));
+        $this->dataPurger->expects($this->never())->method('purgeOrphanedFiles');
+        $this->taskHandler->expects($this->once())->method('launch')
+            ->with($this->callback(static fn(array $launch): bool => $launch['options'] === ['purge_orphaned_files' => true]))
+            ->willReturn(Result::successWithArray(['job_id' => 57]));
 
-        /** @var array<string, mixed>|null $published */
-        $published = null;
-        $this->mercurePublisher->expects($this->once())->method('publishEvent')
-            ->with(MercureTopics::tasks(), $this->callback(function (MercureEvent $event) use (&$published) {
-                $published = $event->toArray();
-                return true;
-            }))
-            ->willReturn(Result::success('published.', LogLevel::Debug)->withCategory('test'));
+        $response = $this->controller->purgeOrphaned($this->request());
 
-        $response = $this->controller->purgeOrphaned($this->mockRequest(['request_id' => 'req-scope']));
-
-        $this->assertSame(200, $response->getStatusCode());
-        $this->assertStringContainsString('No library paths are configured', $response->getBody());
-        $this->assertNotNull($published);
-        $this->assertSame(MediaFileRemovalRepository::NO_ORPHAN_SCOPE, $published['message']);
-    }
-
-    public function testPurgeOrphanedReportsTheOrdinaryOutcomeWhenThereIsNothingToExplain(): void
-    {
-        $this->dataPurger->expects($this->once())->method('purgeOrphanedFiles')
-            ->willReturn(Result::successWithArray(['files_deleted' => 4]));
-
-        $response = $this->controller->purgeOrphaned($this->mockRequest([]));
-
-        $this->assertSame(200, $response->getStatusCode());
-        $this->assertStringContainsString('Purge complete.', $response->getBody());
+        $this->assertResponse($response, 200, ['ok' => true, 'message' => 'Purge Scanned Data queued.', 'data' => ['job_id' => 57]]);
     }
 
     public function testThePreviewHandsTheDialogTheNumbersItStates(): void
@@ -1110,12 +1057,4 @@ final class LibraryMaintenanceControllerTest extends TestCase
         $this->assertStringContainsString(ReaderMessage::DATABASE_ERROR, $response->getBody());
     }
 
-    public function testPurgeDataSkipsMercurePublishWhenNoRequestIdGiven(): void
-    {
-        $this->dataPurger->method('purgeByLibrary')->willReturn(Result::successWithArray([]));
-        $this->mercurePublisher->expects($this->never())->method('publishEvent');
-
-        $response = $this->controller->purgeData($this->mockRequest(['library_id' => '1']));
-        $this->assertSame(200, $response->getStatusCode());
-    }
 }

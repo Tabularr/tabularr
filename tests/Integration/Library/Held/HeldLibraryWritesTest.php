@@ -58,13 +58,16 @@ final class HeldLibraryWritesTest extends HeldLibrariesTestCase
         self::assertSame(['mine', 'mine-work'], $this->configIds());
     }
 
-    /** A refused removal of a work folder purges none of its rows first. */
+    /**
+     * A removal of a work folder is refused before its purge is queued, because the path the
+     * purge needs is refused while a removal is held, so none of its rows are purged.
+     */
     public function testARefusedRemovalOfAWorkFolderPurgesNothing(): void
     {
         $this->holdTheRemoval();
         $this->seedFile(90, 1, $this->folder('MineWork') . '/title/file.mkv');
 
-        self::assertTrue($this->service(WorkFolderService::class)->remove('mine-work')->isFailure());
+        self::assertTrue($this->service(WorkFolderService::class)->removalPath('mine-work')->isFailure());
 
         self::assertSame(3, $this->liveFiles());
     }
@@ -76,7 +79,7 @@ final class HeldLibraryWritesTest extends HeldLibrariesTestCase
 
         return match ($write) {
             'a work folder' => $this->service(WorkFolderService::class)->create([$this->folder('Work')]),
-            'a removed work folder' => $this->service(WorkFolderService::class)->remove('mine-work'),
+            'a removed work folder' => $this->service(WorkFolderService::class)->forget('mine-work'),
             'libraries of guided setup' => $this->service(SetupLibraryCreation::class)->create([['name' => 'New', 'paths' => [['key' => 'new', 'folder' => $this->folder('New'), 'local' => $this->folder('New'), 'media_type' => 'movie']]]], []),
             'a media server on paths' => $sync->addMediaServerToPaths('plex', [$this->root . '/Mine']),
             'monitoring of guided setup' => $this->service(SetupSchedules::class)->save(['watch_folders' => '1']),

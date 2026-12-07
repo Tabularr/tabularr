@@ -450,9 +450,6 @@ final class HxSwapModesArePinnedTest extends TestCase
         'partials/settings/libraries/title-folder-exceptions-list.php' => [
             ['hx-target=#path-title-exceptions-list', 'innerHTML'],
         ],
-        'partials/settings/libraries/work-folders.php' => [
-            ['hx-target=#work-folders', 'outerHTML'],
-        ],
         'partials/settings/logs/section-log-files.php' => [
             ['id=logs-file-scope', 'innerHTML'],
             ['id=logs-file-search', 'innerHTML'],

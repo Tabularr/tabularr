@@ -116,6 +116,7 @@ final class TaskScheduleInventoryTest extends TestCase
         'Move to Trash'                                => Schedulable::RemovesPickedFiles,
         'Optimize Databases'                           => Schedulable::Yes,
         'Prune History and Logs'                       => Schedulable::Yes,
+        'Purge Scanned Data'                           => Schedulable::NeedsItsDialog,
         'Re-read Absolute Numbers'                     => Schedulable::RepairAfterAChange,
         'Re-read MediaInfo'                            => Schedulable::RepairAfterAChange,
         'Re-read Release Facts'                        => Schedulable::RepairAfterAChange,

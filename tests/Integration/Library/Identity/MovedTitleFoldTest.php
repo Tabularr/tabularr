@@ -20,6 +20,7 @@ use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Library\Cleanup\BulkDeletionGuard;
 use App\Library\Cleanup\LibraryDataPurger;
+use App\Library\Cleanup\PurgeWorkTables;
 use App\Library\Cleanup\RegenerableFileDataCleaner;
 use App\Library\Cleanup\SearchIndexCompactor;
 use App\Library\Cleanup\TaskFileHistoryPurge;
@@ -1040,6 +1041,7 @@ final class MovedTitleFoldTest extends TestCase
             new LibraryFirstScans($main, $factory, $logger, ProbeGuardFactory::probesEverything()),
             new ResultHandler($logger),
             $logger,
+            new PurgeWorkTables($main, $factory, $logger),
         );
     }
 

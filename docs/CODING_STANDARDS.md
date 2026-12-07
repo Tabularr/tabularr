@@ -2478,6 +2478,7 @@ not added, and the task takes the listed one.
 | Move | Moves files into another folder or the trash |
 | Optimize | Compacts the databases |
 | Prune | Deletes history past its retention |
+| Purge | Deletes for good what the scans recorded about a library, a path, or the files no library claims |
 | Re-read | Reads what the library already holds again, from scratch |
 | Read | Reads what the library lacks |
 | Rebuild | Works out stored statistics or metadata again from their source |

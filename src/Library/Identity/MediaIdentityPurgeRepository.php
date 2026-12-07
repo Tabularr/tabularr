@@ -20,6 +20,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
+use App\Library\Cleanup\PurgeWorkTables;
 use App\Library\Files\DeleteReason;
 use App\Library\Files\MediaFileRemovalRepository;
 use App\Library\Libraries\LibraryPathAffinitySql;
@@ -65,23 +66,81 @@ class MediaIdentityPurgeRepository
      */
     public function collectTitleIdsUnderPath(string $path, array $keptPaths = []): Result
     {
-        if (PathNormalizer::isBlank($path)) {
-            return Result::invalidArgumentFailure(
-                'collectTitleIdsUnderPath requires a non-empty path.',
-                LogLevel::Error,
-            )->withCategory(LogCategory::forClass(self::class));
+        $scopes = $this->titlesUnderPathScopes($path, $keptPaths, 'collectTitleIdsUnderPath');
+        if ($scopes->isFailure()) {
+            return $scopes;
         }
 
-        $chunks = PathScopeCondition::chunks(
-            [str_replace('\\', '/', $path)],
-            [],
-            PathScopeColumn::TitlePath,
-        );
+        $titleIds = [];
+        foreach ($scopes->getValue() as $scope) {
+            /* sql-identifier: the index hint is a class constant and the scope is PathScopeCondition fragments */
+            $fetchResult = $this->sqliteStatementRunner->fetchColumnList(
+                'SELECT id FROM media_titles' . PathScopeCondition::TITLE_SCOPE_INDEX_HINT . ' WHERE ' . $scope->sql,
+                $scope->bindings,
+                'collectTitleIdsUnderPath',
+                LogCategory::forClass(self::class),
+            );
+            if ($fetchResult->isFailure()) {
+                return $fetchResult;
+            }
+            foreach ($fetchResult->getValue() as $id) {
+                $titleIds[] = $id;
+            }
+        }
+
+        return Result::successWithArray(array_values(array_unique($titleIds)));
+    }
+
+    /**
+     * Adds every media_title whose own directory sits under $path to the purge's titles, as
+     * {@see collectTitleIdsUnderPath()} reads them, without a row reaching PHP.
+     *
+     * @param list<string> $keptPaths Configured paths inside $path, whose titles are left out.
+     * @return Result<int> the titles added
+     */
+    public function stageTitlesUnderPath(string $path, array $keptPaths = []): Result
+    {
+        $scopes = $this->titlesUnderPathScopes($path, $keptPaths, 'stageTitlesUnderPath');
+        if ($scopes->isFailure()) {
+            return $scopes;
+        }
+
+        $added = 0;
+        foreach ($scopes->getValue() as $scope) {
+            /* sql-identifier: the TEMP table and the index hint are class constants and the scope is PathScopeCondition fragments */
+            $staged = $this->sqliteStatementRunner->execute(
+                'INSERT OR IGNORE INTO temp.' . PurgeWorkTables::TITLES . ' (id) SELECT id FROM media_titles'
+                . PathScopeCondition::TITLE_SCOPE_INDEX_HINT . ' WHERE ' . $scope->sql,
+                $scope->bindings,
+                'stageTitlesUnderPath',
+                LogCategory::forClass(self::class),
+            );
+            if ($staged->isFailure()) {
+                return $staged;
+            }
+            $added += $staged->getValue();
+        }
+
+        return Result::successWithInt($added);
+    }
+
+    /**
+     * The conditions on `media_titles` that name every title under `$path` and none under a
+     * kept path, one per chunk of the path scope, refused for an empty path.
+     *
+     * @param list<string> $keptPaths
+     * @return Result<list<SqlFragment>>
+     */
+    private function titlesUnderPathScopes(string $path, array $keptPaths, string $context): Result
+    {
+        $refusal = Result::invalidArgumentFailure($context . ' requires a non-empty path.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+        if (PathNormalizer::isBlank($path)) {
+            return $refusal;
+        }
+
+        $chunks = PathScopeCondition::chunks([str_replace('\\', '/', $path)], [], PathScopeColumn::TitlePath);
         if ($chunks === []) {
-            return Result::invalidArgumentFailure(
-                'collectTitleIdsUnderPath requires a non-empty path.',
-                LogLevel::Error,
-            )->withCategory(LogCategory::forClass(self::class));
+            return $refusal;
         }
 
         // The kept paths take a prefix of their own, because a chunk's allocator starts at `:v1`.
@@ -96,25 +155,10 @@ class MediaIdentityPurgeRepository
             }
         }
 
-        $titleIds = [];
-        foreach ($chunks as $scope) {
-            /* sql-identifier: the index hint is a class constant and both scopes are PathScopeCondition fragments */
-            $fetchResult = $this->sqliteStatementRunner->fetchColumnList(
-                'SELECT id FROM media_titles' . PathScopeCondition::TITLE_SCOPE_INDEX_HINT
-                . ' WHERE (' . $scope->sql . ')' . $keptSql,
-                $scope->bindings + $keptBindings,
-                'collectTitleIdsUnderPath',
-                LogCategory::forClass(self::class),
-            );
-            if ($fetchResult->isFailure()) {
-                return $fetchResult;
-            }
-            foreach ($fetchResult->getValue() as $id) {
-                $titleIds[] = $id;
-            }
-        }
-
-        return Result::successWithArray(array_values(array_unique($titleIds)));
+        return Result::successWithArray(array_map(
+            static fn(SqlFragment $scope): SqlFragment => new SqlFragment('(' . $scope->sql . ')' . $keptSql, $scope->bindings + $keptBindings),
+            array_values($chunks),
+        ), '', LogLevel::Debug);
     }
 
     /**
@@ -133,10 +177,7 @@ class MediaIdentityPurgeRepository
     public function collectTitleIdsForLibrary(int $libraryId): Result
     {
         if ($libraryId <= 0) {
-            return Result::invalidArgumentFailure(
-                'collectTitleIdsForLibrary requires a library ID > 0.',
-                LogLevel::Error,
-            )->withCategory(LogCategory::forClass(self::class));
+            return $this->noLibrary('collectTitleIdsForLibrary');
         }
 
         $resolvedLibraryId = LibraryPathAffinitySql::resolvedLibraryIdSubquery('mt.title_path');
@@ -152,6 +193,34 @@ class MediaIdentityPurgeRepository
         }
 
         return Result::successWithArray($fetchResult->getValue());
+    }
+
+    /**
+     * Adds every media_title whose directory resolves to $libraryId to the purge's titles, as
+     * {@see collectTitleIdsForLibrary()} reads them, without a row reaching PHP.
+     *
+     * @return Result<int> the titles added
+     */
+    public function stageTitlesForLibrary(int $libraryId): Result
+    {
+        if ($libraryId <= 0) {
+            return $this->noLibrary('stageTitlesForLibrary');
+        }
+
+        $resolvedLibraryId = LibraryPathAffinitySql::resolvedLibraryIdSubquery('mt.title_path');
+        /* sql-identifier: the TEMP table is a class constant and the subquery is built by LibraryPathAffinitySql from the literal column */
+        return $this->sqliteStatementRunner->execute(
+            'INSERT OR IGNORE INTO temp.' . PurgeWorkTables::TITLES . " (id) SELECT id FROM media_titles mt WHERE {$resolvedLibraryId} = :library_id",
+            [':library_id' => [$libraryId, SQLITE3_INTEGER]],
+            'stageTitlesForLibrary',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /** @return Result<never> */
+    private function noLibrary(string $context): Result
+    {
+        return Result::invalidArgumentFailure($context . ' requires a library ID > 0.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -504,6 +573,23 @@ class MediaIdentityPurgeRepository
         }
 
         return Result::successWithArray($fetchResult->getValue());
+    }
+
+    /**
+     * Adds every title whose `title_path` is empty to the purge's titles, as
+     * {@see collectMisfiledTitleIds()} reads them.
+     *
+     * @return Result<int> the titles added
+     */
+    public function stageMisfiledTitles(): Result
+    {
+        /* sql-identifier: the TEMP table is a class constant */
+        return $this->sqliteStatementRunner->execute(
+            'INSERT OR IGNORE INTO temp.' . PurgeWorkTables::TITLES . " (id) SELECT id FROM media_titles WHERE title_path = ''",
+            [],
+            'stageMisfiledTitles',
+            LogCategory::forClass(self::class),
+        );
     }
 
     /**

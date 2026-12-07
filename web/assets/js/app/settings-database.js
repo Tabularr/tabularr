@@ -12,6 +12,7 @@ import {countText, formatCount} from "app/count-formatter";
 import {joinedList} from "app/list-words";
 import {confirmAsk} from "app/confirm";
 import {confirmLines} from "app/confirm-lines";
+import {queuedJobAnswer} from "app/restore-job";
 import {appState} from "app/state";
 import {closeModal, openModal, setModalMessageEl, wireModalBackdropClose} from "app/settings-editor-core";
 import {getCombobox} from "app/combobox";
@@ -655,10 +656,11 @@ function orphanPurgeBreakdown(preview) {
 }
 
 /**
- * Purges every media_files row whose path no longer belongs to a configured library path.
+ * Queues the purge of every media_files row whose path no longer belongs to a configured
+ * library path, as a Purge Scanned Data job.
  *
- * The confirmation dialog and the page banner both resolve from the same Mercure event,
- * correlated by request id, where push is available.
+ * The dialog shows the job's progress until it ends and the page banner says how it ended. A
+ * dialog closed while the job runs hands the job to the banner, which follows it by its ID.
  *
  * The dialog opens once the scope has been measured. An install with no library path has no
  * basis for calling anything orphaned and is told so rather than offered its whole library,
@@ -671,7 +673,6 @@ async function purgeOrphanedFiles() {
     if (!(button instanceof HTMLElement)) {
         return;
     }
-    const mercureAvailable = Boolean(appState.mercureUrl) && !appState.debugDisableMercure;
 
     setActionButtonsBusy(true);
     renderStatus("maintenance-actions-status", "purge", "running", "Measuring orphaned files...");
@@ -719,7 +720,7 @@ async function purgeOrphanedFiles() {
         + (misfiled > 0 ? ", except for the misfiled titles" : "")
         + ". The removed data cannot be recovered.";
 
-    await confirmAsk({
+    const res = await confirmAsk({
         title: "Purge Orphaned Files",
         variant: "danger",
         okLabel: "Purge Orphaned Files",
@@ -734,28 +735,38 @@ async function purgeOrphanedFiles() {
             required: true,
         },
         task: {
-            waitForExternal: mercureAvailable,
-            submit: async function (requestId) {
-                beginAction(button, requestId);
-                const response = await requestJson("/ui/libraries/purge-orphaned", {form: {request_id: requestId}});
-                const json = response.data;
-                if (!json) {
-                    finishActiveAction(false, lostAnswer("purge"));
-                    return {ok: false, error: lostAnswer("purge")};
-                }
-                if (!mercureAvailable) {
-                    finishActiveAction(Boolean(json?.ok), extractErrorMessage(json, ""));
-                }
-                return {ok: Boolean(json?.ok), error: extractErrorMessage(json, "Purge failed.")};
+            followJob: true,
+            jobStarting: "The purge is queued, and it starts as soon as no scan is running.",
+            submit: async function () {
+                const response = await requestJson("/ui/libraries/purge-orphaned", {form: {}});
+                return queuedJobAnswer(response.data, "Tabularr did not answer, so the purge may not be queued. The Tasks page shows whether it runs.");
             },
         },
     });
+    if (!res.confirmed || !res.jobId) {
+        return;
+    }
+    if (res.jobEnd === null || res.jobEnd === undefined) {
+        // The dialog was closed while the purge ran, so the banner follows the job from here.
+        beginAction(button, "");
+        if (activeAction) {
+            activeAction.jobId = res.jobId;
+            activeAction.phase = "running";
+            renderStatus("maintenance-actions-status", "purge", "running", ACTIONS.purge.running);
+        }
+        void rereadDatabaseActions();
+        return;
+    }
+    const completed = res.jobEnd.status === "completed";
+    renderStatus("maintenance-actions-status", "purge", completed ? "success" : "error",
+        res.jobEnd.message || (completed ? ACTIONS.purge.complete : ACTIONS.purge.failed));
+    document.getElementById("database-size-card")?.dispatchEvent(new Event("refresh"));
 }
 
 /**
- * What a purge or a removal says when its request got no answer. The work runs inside the
- * request, so a lost answer says nothing about whether it finished, and the page's counts do.
- * @param {string} work What ran, such as "purge" or "removal".
+ * What a removal says when its request got no answer. The work runs inside the request, so a
+ * lost answer says nothing about whether it finished, and the page's counts do.
+ * @param {string} work What ran, such as "removal".
  * @returns {string}
  */
 function lostAnswer(work) {

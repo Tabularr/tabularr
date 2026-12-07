@@ -1,7 +1,8 @@
 /**
  * Follows a job a button on the Trash page queued, and reports how it ended. A Restore File Version or
  * Restore Backup Copy job ends in a restore, and an Empty Trash job in its closing sentence. The New
- * Subtitles page follows Mark New Subtitles as Checked through {@link followJob} as well.
+ * Subtitles page follows Mark New Subtitles as Checked through {@link followJob} as well, and the
+ * confirm dialog follows a purge it queued, so its progress shows where the person started it.
  *
  * `/ui/files/{id}/restore` answers the queued job's id, and the restore runs in a task worker
  * because a restore from a trash on another filesystem copies the whole file. The job's
@@ -145,4 +146,85 @@ export function resetRestoreJobsForTests() {
     progressOf.clear();
     window.clearInterval(fallbackTimer);
     fallbackTimer = 0;
+}
+
+/**
+ * Calls `onProgress` with the job's latest progress while it runs, from its task events, and from
+ * a read of the job every five seconds while the event stream is down, as {@link followJob} does
+ * for the job's end. It answers the function that stops following.
+ *
+ * @param {string} jobId
+ * @param {(progress: {percent: number, message: string}) => void} onProgress
+ * @returns {() => void}
+ */
+export function followJobProgress(jobId, onProgress) {
+    /** @param {*} status @param {*} percent @param {*} message */
+    const report = (status, percent, message) => {
+        const text = String(message || "").trim();
+        if (String(status || "") === "running" && text !== "") {
+            onProgress({percent: Number(percent || 0), message: text});
+        }
+    };
+    /** @param {Event} event */
+    const listener = (event) => {
+        const payload = parsePayload(/** @type {CustomEvent} */ (event).detail, {objectOnly: true});
+        if (payload !== null && String(payload.task_job_id || "") === jobId) {
+            report(payload.status, payload.percent, payload.message);
+        }
+    };
+    window.addEventListener("task-progress-event", listener);
+    const timer = window.setInterval(() => {
+        if (isMercureLive()) {
+            return;
+        }
+        void requestJson("/ui/tasks/" + encodeURIComponent(jobId), {cache: "no-store"}).then((response) => {
+            const job = response.ok ? response.data?.data?.job : null;
+            if (job) {
+                report(job.status, job.percent, job.latestLogLine);
+            }
+        });
+    }, FALLBACK_INTERVAL_MS);
+
+    return () => {
+        window.removeEventListener("task-progress-event", listener);
+        window.clearInterval(timer);
+    };
+}
+
+/**
+ * The answer a confirm dialog's `followJob` task gives for a request that queued a job: the
+ * job's ID from `data.job_id`, or the error the request answered.
+ *
+ * @param {*} json the request's JSON body, or null when it answered none
+ * @param {string} lostAnswer the error to show when the request answered nothing
+ * @returns {{ok: boolean, error?: string, jobId?: string}}
+ */
+export function queuedJobAnswer(json, lostAnswer) {
+    if (!json || typeof json !== "object") {
+        return {ok: false, error: lostAnswer};
+    }
+    if (!json.ok) {
+        return {ok: false, error: String(json.error || json.message || lostAnswer)};
+    }
+    const jobId = String(json.data?.job_id ?? "");
+    return /^[1-9]\d*$/.test(jobId) ? {ok: true, jobId} : {ok: true};
+}
+
+/**
+ * Calls `then` once the job a confirm dialog followed has ended. A dialog closed while its job
+ * ran resolves before the job ends, so the job is followed on from here, and `closedEarly` runs
+ * at once, for the caller to say where the job's progress shows. A dialog that queued no job
+ * calls `then` at once.
+ *
+ * @param {{jobId?: string, jobEnd?: JobEnd | null}} res the dialog's result
+ * @param {() => void} then
+ * @param {() => void} [closedEarly]
+ */
+export function whenFollowedJobEnds(res, then, closedEarly) {
+    if (res.jobId && res.jobEnd === null) {
+        closedEarly?.();
+        followJob(res.jobId, () => then());
+        return;
+    }
+    then();
 }

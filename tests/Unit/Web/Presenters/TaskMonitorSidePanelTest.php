@@ -109,7 +109,7 @@ final class TaskMonitorSidePanelTest extends TestCase
     /** Every number option of every task has a unit, aside from the ones that hold a row's id. */
     public function testEveryNumberOptionHasAUnit(): void
     {
-        $ids = ['undo_of_run', 'library_id', 'rescore_run', 'restored_media_file_id', 'moved_title_pair_id', 'restore_media_file_id', 'restore_copy_id'];
+        $ids = ['undo_of_run', 'library_id', 'rescore_run', 'restored_media_file_id', 'moved_title_pair_id', 'restore_media_file_id', 'restore_copy_id', 'purge_library_id'];
         $without = [];
         $checked = 0;
         foreach ((new TaskRegistry())->builtIn() as $definition) {

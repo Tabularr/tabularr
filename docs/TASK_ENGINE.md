@@ -1657,6 +1657,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Measure Folder Sizes](../site/content/manual/system-tasks/measure-folder-sizes.md) | `measure-folder-sizes` | `82ba9f5d` | `MeasureFolderSizesSystemTask` |
 | [Optimize Databases](../site/content/manual/system-tasks/optimize-databases.md) | `optimize-databases` | `a5f0a296` | `DatabaseOptimizeSystemTask` |
 | [Prune History and Logs](../site/content/manual/system-tasks/prune-history-and-logs.md) | `prune-history-and-logs` | `748b6b6d` | `PruneHistoryAndLogsSystemTask` |
+| [Purge Scanned Data](../site/content/manual/system-tasks/purge-scanned-data.md) | `purge-scanned-data` | `b4631100` | `PurgeScannedDataSystemTask` |
 | [Re-read Absolute Numbers](../site/content/manual/system-tasks/re-read-absolute-numbers.md) | `re-read-absolute-numbers` | `0f412423` | `LibraryScanSystemTask` |
 | [Re-read MediaInfo](../site/content/manual/system-tasks/re-read-mediainfo.md) | `re-read-mediainfo` | `3dd385ff` | `RereadMediaInfoSystemTask` |
 | [Re-read Release Facts](../site/content/manual/system-tasks/re-read-release-facts.md) | `re-read-release-facts` | `05b7ea32` | `RereadReleaseFactsSystemTask` |

@@ -1,5 +1,6 @@
 /**
- * A job a button on the Trash page queued: Restore File Version, Restore Backup Copy or Empty Trash.
+ * A job a button on the Trash page queued: Restore File Version, Restore Backup Copy or Empty Trash,
+ * and the purge a confirm dialog queues and follows.
  *
  * Mirrors: web/assets/js/app/restore-job.js
  */
@@ -11,7 +12,7 @@ vi.mock("app/mercure-stream", () => ({isMercureLive: vi.fn(() => true), onMercur
 
 import {requestJson} from "app/json-request";
 import {isMercureLive} from "app/mercure-stream";
-import {followJob, followRestoreJob, resetRestoreJobsForTests, restoreJobId} from "app/restore-job";
+import {followJob, followJobProgress, followRestoreJob, queuedJobAnswer, resetRestoreJobsForTests, restoreJobId, whenFollowedJobEnds} from "app/restore-job";
 
 /** @param {object} payload */
 function taskEvent(payload) {
@@ -84,7 +85,7 @@ describe("restore-job", () => {
     });
 
     it("reads the job while the event stream is down", async () => {
-        isMercureLive.mockReturnValue(false);
+        isMercureLive.mockReturnValueOnce(false);
         const done = vi.fn();
         followRestoreJob("7", done);
         await vi.waitFor(() => expect(requestJson).toHaveBeenCalledWith("/ui/tasks/7", {cache: "no-store"}));
@@ -106,7 +107,7 @@ describe("restore-job", () => {
     });
 
     it("reads a finished job's closing sentence from its last log line while the stream is down", async () => {
-        isMercureLive.mockReturnValue(false);
+        isMercureLive.mockReturnValueOnce(false);
         requestJson.mockResolvedValue(jobRead("completed", null, "Deleted 3 files from the trash."));
         const done = vi.fn();
         followJob("7", done);
@@ -120,5 +121,61 @@ describe("restore-job", () => {
         followJob("7", done);
 
         await vi.waitFor(() => expect(done).toHaveBeenCalledExactlyOnceWith({status: "failed", message: "The job is gone."}));
+    });
+
+    it("reads the queued job from a purge request's answer", () => {
+        expect(queuedJobAnswer({ok: true, data: {job_id: 31}}, "lost")).toEqual({ok: true, jobId: "31"});
+        expect(queuedJobAnswer({ok: true}, "lost")).toEqual({ok: true});
+        expect(queuedJobAnswer({ok: false, error: "A removal of libraries is held."}, "lost")).toEqual({ok: false, error: "A removal of libraries is held."});
+        expect(queuedJobAnswer(null, "lost")).toEqual({ok: false, error: "lost"});
+    });
+
+    it("waits for a job whose dialog closed before it ended, and says where it shows", async () => {
+        const then = vi.fn();
+        const closedEarly = vi.fn();
+
+        whenFollowedJobEnds({jobId: "31", jobEnd: null}, then, closedEarly);
+        expect(closedEarly).toHaveBeenCalledOnce();
+        expect(then).not.toHaveBeenCalled();
+
+        taskEvent({task_job_id: "31", status: "completed", message: "Purged."});
+        await vi.waitFor(() => expect(then).toHaveBeenCalledOnce());
+    });
+
+    it("goes on at once when the dialog saw the job end or queued none", () => {
+        const then = vi.fn();
+        const closedEarly = vi.fn();
+
+        whenFollowedJobEnds({jobId: "32", jobEnd: {status: "completed", message: ""}}, then, closedEarly);
+        whenFollowedJobEnds({}, then, closedEarly);
+
+        expect(then).toHaveBeenCalledTimes(2);
+        expect(closedEarly).not.toHaveBeenCalled();
+    });
+
+    it("follows a running job's progress from its task events", () => {
+        const onProgress = vi.fn();
+        const stop = followJobProgress("41", onProgress);
+
+        taskEvent({task_job_id: "41", status: "running", percent: 40, message: "Removed 800 of 2,000 files."});
+        taskEvent({task_job_id: "42", status: "running", percent: 90, message: "Another job."});
+        taskEvent({task_job_id: "41", status: "completed", percent: 100, message: "Purged."});
+        stop();
+        taskEvent({task_job_id: "41", status: "running", percent: 50, message: "After the stop."});
+
+        expect(onProgress.mock.calls).toEqual([[{percent: 40, message: "Removed 800 of 2,000 files."}]]);
+    });
+
+    it("reads a running job's progress while the event stream is down", async () => {
+        isMercureLive.mockReturnValueOnce(false);
+        requestJson.mockResolvedValue({ok: true, status: 200, data: {ok: true, data: {job: {id: 41, status: "running", percent: 61, latestLogLine: "Removed 436,000 of 600,000 files."}}}});
+        const onProgress = vi.fn();
+        const stop = followJobProgress("41", onProgress);
+
+        await vi.advanceTimersByTimeAsync(5000);
+        stop();
+
+        expect(requestJson).toHaveBeenCalledWith("/ui/tasks/41", {cache: "no-store"});
+        expect(onProgress).toHaveBeenCalledWith({percent: 61, message: "Removed 436,000 of 600,000 files."});
     });
 });

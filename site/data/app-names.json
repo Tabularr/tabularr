@@ -1957,6 +1957,11 @@
             "description": "Every cue of the SRT tracks inside a video moves by an offset, and their timing can be stretched to another frame rate.",
             "icon": "fa-stopwatch"
         },
+        "b4631100": {
+            "label": "Purge Scanned Data",
+            "description": "The scanned data of one library, one library path, a work folder, or the files no library claims is deleted for good, a batch at a time. The libraries, their settings, the files on disk, and the copies in the trash stay. It starts once you confirm a purge on the Settings → Libraries page or the Settings → Database page.",
+            "icon": "fa-eraser"
+        },
         "b5c1ca5e": {
             "label": "Rename Temporary Episode Names",
             "description": "Episodes whose names hold a placeholder title, such as TBA, are renamed to the name Sonarr now suggests.",
@@ -3459,7 +3464,6 @@
         "Previous preset",
         "Pull Radarr",
         "Pull Sonarr",
-        "Purge Orphaned Files",
         "Purge Scanned Data",
         "Quit",
         "Quit Anyway",
@@ -3836,6 +3840,7 @@
         "Matcher Calibration",
         "Metadata Matches",
         "Outputs",
+        "Purge Orphaned Files",
         "Record in Trash",
         "Remove",
         "Rename",

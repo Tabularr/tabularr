@@ -220,6 +220,7 @@ final class MediaServerUpdateExtensibilityTest extends TestCase
                 self::createStub(LibraryDataPurger::class),
                 $results,
             ),
+            new \App\Tasks\System\PurgeScannedDataLauncher($tasks, new TaskRegistry(), $results),
         );
 
         $router = new Router();

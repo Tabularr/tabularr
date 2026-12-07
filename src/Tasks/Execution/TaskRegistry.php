@@ -1361,6 +1361,42 @@ class TaskRegistry implements TaskLabels
             conflictsWith: self::scanFamilyKeys($definitions),
         );
 
+        // Purge Scanned Data deletes the files and titles of a library a batch at a time, so it
+        // conflicts with every task that writes the rows of a scan or a connection, and no scan
+        // of the library runs while its purge does.
+        $definitions[] = new TaskDefinition(
+            'b4631100',
+            \App\Tasks\System\PurgeScannedDataSystemTask::class,
+            'Purge Scanned Data',
+            'The scanned data of one library, one library path, a work folder, or the files no library claims is deleted for good, a batch at a time. The libraries, their settings, the files on disk, and the copies in the trash stay. It starts once you confirm a purge on the ' . SettingsPath::Libraries->value . ' page or the ' . SettingsPath::Database->value . ' page.',
+            false,
+            false,
+            1,
+            TaskDefinition::SCOPE_SYSTEM,
+            [
+                ['key' => 'purge_library_id', 'type' => 'number', RowReference::KEY => RowReference::Library, 'label' => 'Library to Purge', 'description' => 'The scanned data of this library is purged. 0 names no library.', 'min' => 0, 'showInTaskPicker' => false],
+                ['key' => 'purge_path', 'type' => 'text', 'label' => 'Path to Purge', 'description' => 'The scanned data of the files under this library path or work folder is purged. Empty names no path.', 'showInTaskPicker' => false],
+                ['key' => 'purge_orphaned_files', 'type' => 'checkbox', 'label' => 'Purge Orphaned Files', 'description' => 'The scanned data of the files no library claims, and the titles that name no folder, is purged.', 'showInTaskPicker' => false],
+                ['key' => 'then_remove', 'type' => 'text', 'label' => 'Remove After the Purge', 'description' => 'What the purge removes from the settings once it succeeds: library, path, or work-folder. Empty removes nothing.', 'showInTaskPicker' => false],
+                ['key' => 'remove_key', 'type' => 'text', 'label' => 'Key of What Is Removed', 'description' => 'The key of the library that is removed or that holds the path, or the ID of the work folder.', 'showInTaskPicker' => false],
+                ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
+            ],
+            [
+                'purge_library_id'       => SettingsRegistry::SYSTEM_PURGE_SCANNED_DATA_LIBRARY_ID,
+                'purge_path'             => SettingsRegistry::SYSTEM_PURGE_SCANNED_DATA_PATH,
+                'purge_orphaned_files'   => SettingsRegistry::SYSTEM_PURGE_SCANNED_DATA_ORPHANED_FILES,
+                'then_remove'            => SettingsRegistry::SYSTEM_PURGE_SCANNED_DATA_THEN_REMOVE,
+                'remove_key'             => SettingsRegistry::SYSTEM_PURGE_SCANNED_DATA_REMOVE_KEY,
+                'run_time_limit_seconds' => SettingsRegistry::SYSTEM_PURGE_SCANNED_DATA_RUN_TIME_LIMIT_SECONDS,
+            ],
+            'fa-eraser',
+            'system',
+            showInTaskPicker: false,
+            writesFiles: false,
+            schedulable: Schedulable::NeedsItsDialog,
+            conflictsWith: self::connectionRowWriterKeys($definitions),
+        );
+
         // Mark as Checked of the New Subtitles page, for a selection too large to mark inside the
         // request. Its target is the page's filters, which the launch carries in `filter`, so it
         // never shows in Run Task.

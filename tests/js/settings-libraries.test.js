@@ -1539,6 +1539,18 @@ describe('Delete action', () => {
         expect(body.get('_prev_id')).toBe('lib1');
     });
 
+    it('follows the purge job a delete with its purge queues', async () => {
+        checkTheEscalation();
+        globalThis.fetch = vi.fn(() => Promise.resolve({ok: true, status: 200, text: () => Promise.resolve('{"ok":true,"data":{"job_id":91}}')}));
+        mod.initLibrariesPage();
+
+        await getLibOnChange()('delete');
+
+        const askArgs = confirmMock.confirmAsk.mock.calls[0][0];
+        expect(askArgs.task.followJob).toBe(true);
+        expect(await askArgs.task.submit('req', {checkboxChecked: true})).toEqual({ok: true, jobId: '91'});
+    });
+
     it('sends purge=1 for a path delete too', async () => {
         checkTheEscalation();
         mod.initLibrariesPage();
@@ -1815,9 +1827,9 @@ describe('Purge action', () => {
         expect(globalThis.fetch).not.toHaveBeenCalled();
     });
 
-    // The purge runs inside the request, so an answer lost on the way says nothing about
-    // whether the purge finished, and the reader is sent to the page's counts.
-    it('says that a purge whose answer was lost may still be running', async () => {
+    // The request only queues the purge, so an answer lost on the way leaves it unknown
+    // whether the job exists, and the reader is sent to the Tasks page.
+    it('says that a purge whose answer was lost may not be queued', async () => {
         globalThis.fetch = vi.fn(() => Promise.reject(new Error('network unavailable')));
         mod.initLibrariesPage();
 
@@ -1826,8 +1838,19 @@ describe('Purge action', () => {
         const result = await confirmMock.confirmAsk.mock.calls[0][0].task.submit('req-lost');
         expect(result).toEqual({
             ok: false,
-            error: 'Tabularr did not answer, but the purge may still be running, so reload the page in a minute to see whether it finished.',
+            error: 'Tabularr did not answer, so the purge may not be queued. The Tasks page shows whether it runs.',
         });
+    });
+
+    it('follows the purge job the request queues', async () => {
+        globalThis.fetch = vi.fn(() => Promise.resolve({ok: true, status: 200, json: () => Promise.resolve({ok: true, data: {job_id: 77}})}));
+        mod.initLibrariesPage();
+
+        await getLibOnChange()('purge');
+
+        const askArgs = confirmMock.confirmAsk.mock.calls[0][0];
+        expect(askArgs.task.followJob).toBe(true);
+        expect(await askArgs.task.submit('req')).toEqual({ok: true, jobId: '77'});
     });
 });
 

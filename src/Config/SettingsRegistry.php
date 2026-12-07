@@ -2478,6 +2478,41 @@ final class SettingsRegistry
     public const int SYSTEM_KEEP_AS_ONE_TITLE_RUN_TIME_LIMIT_SECONDS = 300;
     /** Zero leaves Keep as One Title without a pair to fold and fails validation. */
     public const int SYSTEM_KEEP_AS_ONE_TITLE_PAIR_ID = 0;
+    /** Purge Scanned Data has no limit, because a large library takes minutes and a stop leaves the rest for the next run. */
+    public const int SYSTEM_PURGE_SCANNED_DATA_RUN_TIME_LIMIT_SECONDS = 0;
+    /** Zero names no library, so a run purges a path or the orphaned files instead. */
+    public const int SYSTEM_PURGE_SCANNED_DATA_LIBRARY_ID = 0;
+    /** Empty names no path, so a run purges a library or the orphaned files instead. */
+    public const string SYSTEM_PURGE_SCANNED_DATA_PATH = '';
+    /** Off, so a run purges a library or a path unless its launch asks for the orphaned files. */
+    public const bool SYSTEM_PURGE_SCANNED_DATA_ORPHANED_FILES = false;
+    /** Empty removes nothing after the purge. */
+    public const string SYSTEM_PURGE_SCANNED_DATA_THEN_REMOVE = '';
+    /** Empty names nothing to remove after the purge. */
+    public const string SYSTEM_PURGE_SCANNED_DATA_REMOVE_KEY = '';
+
+    /**
+     * How many files one transaction of a purge deletes, with every row that hangs off them.
+     *
+     * Each commit writes the pages its batch changed and passes the WAL's checkpoint threshold,
+     * so a commit costs about as much as the deletes before it when batches are small. On a copy
+     * of a library of 317,117 files, batches of 2,000 took 132 seconds for the files, and
+     * batches of 10,000 took 65 seconds, holding the write lock about 2 seconds each, far under
+     * the 30 seconds {@see self::SQLITE_BUSY_TIMEOUT_MS} lets another writer wait. A batch keeps
+     * about 10,000 ids in memory, whatever the size of the library.
+     */
+    public const int PURGE_FILE_BATCH = 10_000;
+
+    /**
+     * How many titles one transaction of a purge deletes, with their items, entries, volumes and
+     * every row that hangs off them, so a purge that stops between two leaves each title whole.
+     *
+     * The same copy's 22,852 titles took 72 seconds in batches of 200 and 47 seconds in batches
+     * of 1,000, each holding the write lock about 2 seconds.
+     */
+    public const int PURGE_TITLE_BATCH = 1_000;
+
+
     /** How many trash copies with no recorded volume one Clean Up Tabularr Data pass asks about. */
     public const int TRASH_VOLUME_RECORD_BATCH = 5000;
     /** How many events one read of the trash copy adoption holds in memory. */

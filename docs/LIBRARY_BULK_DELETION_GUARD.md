@@ -251,8 +251,8 @@ Every other write of the libraries is refused until then with `HeldLibraries::RE
 | A restore's libraries, and the two answers | neither | Allowed, because each writes both stores on purpose |
 
 A write that starts from config.json is measured even when no start has met the file, so a config.json
-replaced while the app runs is held there as a start holds it. A route that purges before it saves
-asks before the purge. A hold that config.json no longer makes refuses nothing, and the next start
+replaced while the app runs is held there as a start holds it. A route that queues a purge with a
+removal asks before it queues the purge, and the purge's job asks again before its removal. A hold that config.json no longer makes refuses nothing, and the next start
 retires its record. `HeldLibraryWritesTest` runs each refused write, and `HeldRemovalSettlementTest`
 each answer.
 
@@ -286,12 +286,12 @@ empty `library_paths` makes the whole table orphaned by the same arithmetic that
 genuine leftover orphaned, and an empty `library_paths` is what the accident above leaves
 behind.
 
-`MediaFileRemovalRepository::collectOrphanedFileIds()` therefore asks whether any active library
-path exists before it asks which rows are orphaned. With none, it collects nothing and
-returns `NO_ORPHAN_SCOPE` as its message, because there is no basis for calling anything
-orphaned and nothing is offered. The dialog shows that sentence in place of the
-confirmation, and a run that reached the server anyway reports it as its outcome rather than
-the generic "Purge complete." A read that fails is not permission either, and the failure
+`MediaFileRemovalRepository::stageOrphanedFiles()` and `collectOrphanedFileIds()` therefore
+ask whether any active library path exists before they ask which rows are orphaned. With
+none, they collect nothing and return `NO_ORPHAN_SCOPE` as their message, because there is no
+basis for calling anything orphaned and nothing is offered. The dialog shows that sentence in
+place of the confirmation, and a Purge Scanned Data run that was queued anyway closes with it
+rather than with a count of nothing purged. A read that fails is not permission either, and the failure
 travels to the caller, which is the rule the four pre-flights follow.
 
 The purge is not stopped by the threshold. The user is present, and a person may remove any
