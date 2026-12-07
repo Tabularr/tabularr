@@ -83,6 +83,7 @@ final class MatchesViewName
             MatchesArea::Episodes => [
                 EpisodeOrderGroup::Switch->label()     => 'A TMDB order matches every file of the series at its episode number, and it is not set yet.',
                 EpisodeOrderGroup::Needs->label()      => 'No TMDB order matches every file of the series at its episode number.',
+                EpisodeOrderGroup::NoEpisodeNumber->label() => 'A file of the series has no episode number in its name, so no episode is matched to it.',
                 EpisodeOrderGroup::Ended->label()      => 'The series has ended, and Plex shows its files as the right episodes in TVDB\'s order.',
                 EpisodeOrderGroup::NotMatched->label() => 'The series has no TMDB match yet.',
                 EpisodeOrderGroup::NotFetched->label() => 'The series\' episodes have not been fetched from TMDB yet.',

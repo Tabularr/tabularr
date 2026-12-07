@@ -55,6 +55,14 @@ final class DirectOrderSetTest extends TestCase
         self::assertSame('Tabularr cannot tell how Plex would show 1 file in TMDB Aired, so Set Episode Order in Plex lists the files that change before you set it.', $decided->sentence);
     }
 
+    /** OWNER-ORDER-NAMES-WEIGHT: the sentence keeps the order's name apart, so the page draws it as its own element. */
+    public function testTheSentenceKeepsTheOrdersNameApartForThePage(): void
+    {
+        $decided = DirectOrderSet::of(self::preview([self::planned('1', 'A', 'A', 'A'), self::planned('2', 'B', 'B', null)]), 'TMDB <Aired>');
+
+        self::assertSame('Plex would not show 1 file as the right episode in <span class="order-name">TMDB &lt;Aired&gt;</span>, so Set Episode Order in Plex lists the files that change before you set it.', $decided->text->namedHtml());
+    }
+
     public function testNothingIsSetWhenPlexShowsTheOrderAlreadyOrCannotBeRead(): void
     {
         $same = new EpisodeOrderPlan(1, [self::show(order: 'tvdbDvd')], 'tvdbDvd', []);

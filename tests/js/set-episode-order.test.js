@@ -753,7 +753,7 @@ describe("set-episode-order", () => {
      */
     it("opens from Compare Episodes with the changes shown, the reason, and a way back", async () => {
         const {openEpisodeOrder} = await import("../../web/assets/js/app/set-episode-order.js");
-        void openEpisodeOrder({titles: [9], wish: "order:a", connection: "plex-1", filter: "change", note: "Setting A can move watch marks.", back: "/partials/title/9/episode-compare?service=tmdb&order=aired"});
+        void openEpisodeOrder({titles: [9], wish: "order:a", connection: "plex-1", filter: "change", note: "Setting <span class=\"order-name\">A</span> can move watch marks.", back: "/partials/title/9/episode-compare?service=tmdb&order=aired"});
         const root = one(9, {wish: "order:a"});
         root.insertAdjacentHTML("afterbegin", `<div class="callout" data-set-order-why hidden><svg></svg><span></span></div>`);
         root.querySelector(".modal-footer").insertAdjacentHTML("afterbegin", `<button data-action="set-episode-order.to-compare" data-set-order-to-compare hidden>Back</button>`);
@@ -764,6 +764,8 @@ describe("set-episode-order", () => {
 
         const why = root.querySelector("[data-set-order-why]");
         expect([why.hidden, why.lastElementChild.textContent]).toEqual([false, "Setting A can move watch marks."]);
+        // OWNER-ORDER-NAMES-WEIGHT: the order's name in the note is its own element.
+        expect(why.querySelector(".order-name")?.textContent).toBe("A");
         expect(root.querySelector("[data-set-order-filter='change']").getAttribute("aria-pressed")).toBe("true");
         expect([...root.querySelectorAll("tr[data-set-order-change]")].map((row) => row.hidden)).toEqual([false, true]);
         const back = root.querySelector("[data-set-order-to-compare]");

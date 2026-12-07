@@ -332,6 +332,13 @@
     color: var(--accent-icon);
 }
 
+/* A destructive step, such as Move to Trash, draws its icon in red in the stepper and over its list,
+   as its row in the More menu and its apply button are. */
+.sm-stepper-now--danger > i,
+.sm-act-head--danger h3 > i {
+    color: var(--danger-icon);
+}
+
 .sm-act-desc {
     flex: 1 1 14rem;
     color: var(--text);

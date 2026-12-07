@@ -62,6 +62,15 @@ enum SubtitleAction: string
     }
 
     /**
+     * Whether the action removes what it works on, which the More menu's row, the step's icon, and
+     * its apply button mark in red. Move to Trash is one, though the trash gives the files back.
+     */
+    public function isDestructive(): bool
+    {
+        return $this === self::Trash;
+    }
+
+    /**
      * Whether the action's step 2 exists. An action without one has a button that says it is
      * not available yet.
      */

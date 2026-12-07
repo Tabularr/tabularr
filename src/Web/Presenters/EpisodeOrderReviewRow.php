@@ -25,7 +25,7 @@ final readonly class EpisodeOrderReviewRow
      * @param bool|null $newestFits Whether the newest episode fits the order in use, null when not counted.
      * @param string $fetchFailure Why the last fetch failed, '' when it did not.
      * @param bool $declined Whether a person marked the series as not on TMDB.
-     * @param list<string> $orderFailures Why orders of the series could not be fetched.
+     * @param list<string|OrderNamedText> $orderFailures Why orders of the series could not be fetched.
      * @param bool $orderRandomized Whether TheTVDB marks the aired order the series uses as randomized,
      *     which sends every match of that order to review, as `EpisodeMapTitle::$orderDoubted` does.
      * @param string $tmdbService The service of TMDB's lines, which parts them from TheTVDB's.
@@ -42,6 +42,7 @@ final readonly class EpisodeOrderReviewRow
      *                             never fetched or one failed, which Fetch Other TMDB Orders asks for.
      * @param NextEpisode|null $nextEpisode The next episode a media server will not match by its number, or null.
      * @param list<string> $nextEpisodeServers The names of the media server types that show the series, which the warning names.
+     * @param list<string> $withoutEpisodeNumber The paths of the series' files whose names hold no episode number, which the card lists.
      */
     public function __construct(
         public int $titleId,
@@ -73,7 +74,31 @@ final readonly class EpisodeOrderReviewRow
         public bool $canFetchOrders = false,
         public ?NextEpisode $nextEpisode = null,
         public array $nextEpisodeServers = [],
+        public array $withoutEpisodeNumber = [],
     ) {}
+
+    /**
+     * The series' files whose names hold no episode number, each with its path inside the series'
+     * folder, such as `Season 01/The Lonely Pride.mkv`, which the card shows, and its whole path,
+     * which the tooltip shows. A path outside the folder is shown whole.
+     *
+     * @return list<array{shown: string, path: string}>
+     */
+    public function filesWithoutEpisodeNumber(): array
+    {
+        $folder = rtrim($this->folder, '/') . '/';
+
+        return array_map(static fn(string $path): array => [
+            'shown' => $folder !== '/' && str_starts_with($path, $folder) ? substr($path, strlen($folder)) : $path,
+            'path' => $path,
+        ], $this->withoutEpisodeNumber);
+    }
+
+    /** The sentence under each file whose name holds no episode number, which says what to do. */
+    public static function withoutEpisodeNumberSentence(): string
+    {
+        return 'Its name has no episode number, so rename it with its season and episode, such as S01E03, and Tabularr places it at the next scan.';
+    }
 
     /**
      * The sentence that warns of the next episode, where a media server will not match it by the
@@ -113,20 +138,26 @@ final readonly class EpisodeOrderReviewRow
      */
     public function detail(): string
     {
+        return (string) $this->detailText();
+    }
+
+    /** {@see detail()}, with the name of the order it names kept apart for the view. */
+    public function detailText(): OrderNamedText
+    {
         $best = $this->best();
 
-        return match (true) {
+        return OrderNamedText::of(match (true) {
             $this->group === EpisodeOrderGroup::Hidden, $this->group === EpisodeOrderGroup::NotMatched => '',
             $this->group === EpisodeOrderGroup::NotOnTmdb => $this->declined ? 'You marked it as not on TMDB' : '',
             $this->group === EpisodeOrderGroup::NotFetched => $this->fetchFailure !== '' ? 'The last fetch from TMDB failed' : '',
             $best?->score === null => 'Not counted yet',
             $best->total() === 0 => 'Only specials on disk',
-            $this->group === EpisodeOrderGroup::Switch => $best->offered === EpisodeOrderLine::NOT_OFFERED ? 'Plex does not offer ' . $best->name() : '',
+            $this->group === EpisodeOrderGroup::Switch => $best->offered === EpisodeOrderLine::NOT_OFFERED ? OrderNamedText::of('Plex does not offer ', OrderNamedText::name($best->name())) : '',
             $this->group !== EpisodeOrderGroup::Needs => '',
             !$this->ordersFetched => 'The next scan fetches the other TMDB orders',
-            EpisodeOrderWays::fits($best) => $best->name() . ' matches every file once ' . ($best->score->toReview() === 1 ? 'one file is checked' : CountFormatter::format($best->score->toReview()) . ' files are checked'),
+            EpisodeOrderWays::fits($best) => OrderNamedText::of(OrderNamedText::name($best->name()), ' matches every file once ' . ($best->score->toReview() === 1 ? 'one file is checked' : CountFormatter::format($best->score->toReview()) . ' files are checked')),
             default => '',
-        };
+        });
     }
 
     /**
@@ -190,14 +221,24 @@ final readonly class EpisodeOrderReviewRow
      */
     public function facts(): array
     {
+        return array_map(strval(...), $this->factTexts());
+    }
+
+    /**
+     * {@see facts()}, each with the name of an order it names kept apart for the view.
+     *
+     * @return list<OrderNamedText>
+     */
+    public function factTexts(): array
+    {
         $seasons = count(array_filter(array_keys($this->onDisk), static fn(int $season): bool => $season >= 1));
         $episodes = array_sum($this->onDisk);
 
         return array_values(array_filter([
-            $this->detail(),
-            ucfirst($this->status),
-            CountFormatter::withNoun($seasons, 'season', 'seasons') . ', ' . CountFormatter::withNoun($episodes, 'episode', 'episodes'),
-        ], static fn(string $fact): bool => $fact !== ''));
+            $this->detailText(),
+            OrderNamedText::of(ucfirst($this->status)),
+            OrderNamedText::of(CountFormatter::withNoun($seasons, 'season', 'seasons') . ', ' . CountFormatter::withNoun($episodes, 'episode', 'episodes')),
+        ], static fn(OrderNamedText $fact): bool => (string) $fact !== ''));
     }
 
     /**
@@ -207,15 +248,21 @@ final readonly class EpisodeOrderReviewRow
      */
     public function note(): string
     {
+        return (string) $this->noteText();
+    }
+
+    /** {@see note()}, with the name of each order it names kept apart for the view. */
+    public function noteText(): OrderNamedText
+    {
         if ($this->group === EpisodeOrderGroup::NotFetched) {
-            return $this->fetchFailure;
+            return OrderNamedText::of($this->fetchFailure);
         }
         $sentences = $this->orderFailures !== [] && $this->group === EpisodeOrderGroup::Needs ? $this->orderFailures : [];
         if ($this->newestDoesNotFit) {
             $sentences[] = 'The newest episode of this series has another episode number in the episode order Tabularr uses.';
         }
 
-        return implode(' ', $sentences);
+        return OrderNamedText::joined(...$sentences);
     }
 
     /** The name of a season over its column: Specials for season 0, else its number. */
@@ -233,17 +280,20 @@ final readonly class EpisodeOrderReviewRow
      * Episode Order in Plex opens with, so a click on its name chooses it there, and every other
      * row carries ''.
      *
-     * Each order row also says how many files it holds at their own numbers as `fit`, `3 of 3`,
-     * whether that is every file as `fits`, and whether Plex offers it as `inPlex`: Offered, Not
+     * On Disk's `fit` says how many files on disk the orders' counts are out of, `3 files`, or ''
+     * while no TMDB order is counted. Each order row also says how many files it holds at their own
+     * numbers as `fit`, `3 of 3`, whether that is every file as `fits`, and whether Plex offers it as `inPlex`: Offered, Not
      * offered, After a refresh, or '' where no Plex offers orders for the series and for
      * TheTVDB's orders, whose last day the view says. The order Plex shows the series in now adds
      * "(Current)" when the series is set to it, or "(Library Default)" when the series follows its
      * library, as `plexNow` says for TheTVDB's row. `service` and `value` name the order for Use
      * and Compare Episodes, `inUse` says Tabularr follows it, `used` says the row is the TMDB order
      * Tabularr numbers the series by, which the table tags Used in Tabularr, and `tvdb` marks
-     * TheTVDB's own row.
+     * TheTVDB's own row. `label` is the order's whole name, such as "TMDB Aired", and `provider` and
+     * `own` are its two parts, "TMDB" and "Aired", which a card's table shows apart so a long name
+     * in a right-to-left script is cut at its own end.
      *
-     * @return array{seasons: list<int>, rows: list<array{label: string, keys: list<string>, best: bool, cells: list<int>, wish: string, fit: string, fits: bool, inPlex: string, plexNow: string, tvdb: bool, inUse: bool, used: bool, service: string, value: string}>}
+     * @return array{seasons: list<int>, rows: list<array{label: string, provider: string, own: string, keys: list<string>, best: bool, cells: list<int>, wish: string, fit: string, fits: bool, inPlex: string, plexNow: string, tvdb: bool, inUse: bool, used: bool, service: string, value: string}>}
      */
     public function seasonTable(): array
     {
@@ -253,7 +303,7 @@ final readonly class EpisodeOrderReviewRow
         }
         $seasons = array_values(array_unique($seasons));
         sort($seasons);
-        $rows = [['label' => 'On Disk', 'keys' => ['disk'], 'best' => false, 'cells' => self::cells($this->onDisk, $seasons), 'wish' => '', 'fit' => '', 'fits' => false, 'inPlex' => '', 'plexNow' => '', 'tvdb' => false, 'inUse' => false, 'used' => false, 'service' => '', 'value' => '']];
+        $rows = [['label' => 'On Disk', 'provider' => '', 'own' => 'On Disk', 'keys' => ['disk'], 'best' => false, 'cells' => self::cells($this->onDisk, $seasons), 'wish' => '', 'fit' => '', 'fits' => false, 'inPlex' => '', 'plexNow' => '', 'tvdb' => false, 'inUse' => false, 'used' => false, 'service' => '', 'value' => '']];
         foreach ($this->lines as $line) {
             $keys = [];
             if ($line === $this->tvdbLine()) {
@@ -270,6 +320,8 @@ final readonly class EpisodeOrderReviewRow
             $fitting = $line->score?->fitting() ?? 0;
             $rows[] = [
                 'label'   => $line->name(),
+                'provider' => $line->provider,
+                'own'     => $line->label,
                 'keys'    => $keys,
                 'best'    => $line->best && !$tvdb,
                 'cells'   => self::cells($line->seasons, $seasons),
@@ -285,6 +337,11 @@ final readonly class EpisodeOrderReviewRow
                 'value'   => $line->value,
             ];
         }
+        // On Disk's cell under Same Number as on Disk says how many files the counts below it are
+        // out of, which every TMDB order counts against the same files on disk.
+        $counted = array_find($this->lines, fn(EpisodeOrderLine $line): bool => $line->best && $line !== $this->tvdbLine() && $line->score !== null)
+            ?? array_find($this->lines, fn(EpisodeOrderLine $line): bool => $line !== $this->tvdbLine() && $line->score !== null);
+        $rows[0]['fit'] = $counted === null ? '' : CountFormatter::withNoun($counted->total(), 'file', 'files');
 
         return ['seasons' => $seasons, 'rows' => $rows];
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Repositories;
 
+use App\Config\Model\MediaKind;
 use App\Core\Database\Changes\SharedCounts;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlFragment;
@@ -19,6 +20,8 @@ use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\RowCast;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
+use App\Library\Extensions\FileTypeService;
+use App\Library\Identity\MediaItemKind;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderGrouping;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupSnapshot;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupStore;
@@ -123,8 +126,31 @@ class EpisodeOrderReviewRepository
         if ($ids->isFailure()) {
             return $ids;
         }
+        $read = $this->rowsOf($ids->getValue(), $tmdb, $tvdb);
+        if ($read->isFailure()) {
+            return $read;
+        }
         $page = [];
-        foreach (array_chunk($ids->getValue(), 500) as $shown) {
+        foreach ($read->getValue() as $row) {
+            if (!$snapshot->complete || RowCast::string($row['grp'] ?? null) === $group->value) {
+                $page[] = $row;
+            }
+        }
+
+        return Result::successWithArray($page, 'Episode order group page read.', LogLevel::Debug);
+    }
+
+    /**
+     * The rows of these series in the order given, each with the group it is in now, 500 series a
+     * statement. A title that is no series with files is left out.
+     *
+     * @param list<int> $titleIds
+     * @return Result<list<array<string, mixed>>>
+     */
+    public function rowsOf(array $titleIds, string $tmdb, string $tvdb): Result
+    {
+        $page = [];
+        foreach (array_chunk($titleIds, 500) as $shown) {
             $in = SqlFragment::inList('mt.id', $shown, new SqlPlaceholderAllocator());
             /* sql-identifier: EpisodeOrderGrouping::sql() is literal SQL, and the id list is bound */
             $read = $this->runner->fetchAll(
@@ -141,13 +167,79 @@ class EpisodeOrderReviewRepository
                 $rows[RowCast::int($row['id'] ?? null)] = $row;
             }
             foreach ($shown as $id) {
-                if (isset($rows[$id]) && (!$snapshot->complete || RowCast::string($rows[$id]['grp'] ?? null) === $group->value)) {
+                if (isset($rows[$id])) {
                     $page[] = $rows[$id];
                 }
             }
         }
 
-        return Result::successWithArray($page, 'Episode order group page read.', LogLevel::Debug);
+        return Result::successWithArray($page, 'Episode order rows read.', LogLevel::Debug);
+    }
+
+    /**
+     * Every live video or audio file of a series that a scan gave an item of its own, because it
+     * read no episode from the file's name, with the series' ID and the file's path, the series in
+     * the order of their names. A file whose name holds a number that names no episode, such as
+     * S08E00, is among them, so {@see \App\Web\Services\EpisodeOrderReview::filesWithoutEpisodeNumber()}
+     * reads each name again and keeps those that hold no episode number. The list is kept until a
+     * table it read changes, because the Matches list and the top bar read it on every page, and a
+     * library holds few such files.
+     *
+     * @return Result<list<array{title: int, id: int, path: string}>>
+     */
+    public function unplacedSeriesFiles(): Result
+    {
+        $extensions = SqlFragment::inList('lower(mf.file_extension)', FileTypeService::primaryMediaExtensions(), new SqlPlaceholderAllocator());
+        $read = $this->kept->remember('series-unplaced-files', fn(): Result => $this->runner->fetchAll(
+            /* sql-identifier: the kind constants are literal, and the extension list is bound */
+            "SELECT /* bulk-read-allow: one row per series file a scan placed on no episode, one on the reference library */ mt.id AS title, mf.id, mf.file_path AS path
+               FROM media_titles mt
+               JOIN media_items mi ON mi.media_title_id = mt.id AND mi.kind = '" . MediaItemKind::DEDICATED . "'
+               JOIN media_files mf ON mf.media_item_id = mi.id AND mf.deleted_at IS NULL
+              WHERE mt.kind = '" . MediaKind::Series->titleKind() . "'
+                AND (mf.file_extension = '' OR " . $extensions->sql . ")
+                AND NOT EXISTS (SELECT 1 FROM media_entry_items mei WHERE mei.media_item_id = mi.id)
+                AND NOT (mt.title_path <> '' AND mt.title_path = mf.file_path)
+              ORDER BY mt.title COLLATE NOCASE, mt.id, mf.file_path",
+            $extensions->bindings,
+            'series files on no episode',
+            LogCategory::forClass(self::class),
+        ));
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $files = [];
+        foreach ($read->getValue() as $row) {
+            $files[] = ['title' => RowCast::int($row['title'] ?? null), 'id' => RowCast::int($row['id'] ?? null), 'path' => RowCast::string($row['path'] ?? null)];
+        }
+
+        return Result::successWithArray($files, 'Series files on no episode read.', LogLevel::Debug);
+    }
+
+    /**
+     * The series among these that a search finds by name, year, folder, or ID, in the order of
+     * their names. A negative limit reads them all.
+     *
+     * @param list<int> $titleIds
+     * @return Result<list<int>>
+     */
+    public function seriesAmong(array $titleIds, int $limit, int $offset, ?TitleSearch $search = null): Result
+    {
+        if ($titleIds === []) {
+            return Result::successWithArray([], 'No series to look among.', LogLevel::Debug);
+        }
+        $in = SqlFragment::inList('mt.id', $titleIds, new SqlPlaceholderAllocator());
+        $searched = $search?->condition('mt', ':search');
+        /* sql-identifier: the id list and the search are bound */
+        $read = $this->runner->fetchColumnList(
+            'SELECT mt.id FROM media_titles mt WHERE ' . $in->sql . ($searched === null ? '' : ' AND ' . $searched->sql)
+                . ' ORDER BY mt.title COLLATE NOCASE, mt.id LIMIT :limit OFFSET :offset',
+            $in->bindings + ($searched === null ? [] : $searched->bindings) + [':limit' => [$limit < 0 ? -1 : $limit, SQLITE3_INTEGER], ':offset' => [max(0, $offset), SQLITE3_INTEGER]],
+            'series among',
+            LogCategory::forClass(self::class),
+        );
+
+        return $read->isFailure() ? $read : Result::successWithArray(array_map(RowCast::int(...), $read->getValue()), 'Series among read.', LogLevel::Debug);
     }
 
     /**

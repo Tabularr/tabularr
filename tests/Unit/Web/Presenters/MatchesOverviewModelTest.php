@@ -114,6 +114,7 @@ final class MatchesOverviewModelTest extends TestCase
             'o-no-server: Titles still first' => [self::with(...['serversOn' => false, 'servers' => [], 'wrongShown' => 0, 'wrongWaiting' => 0]), MatchesArea::Titles, 28, 'Metadata Matches, 28 titles wait under Title Matching'],
             'o-tmdb-off: the wrong files are suggested' => [self::with(...['episodesOn' => false, 'toDecide' => 0, 'notFound' => [], 'orderGroups' => [], 'wrongShown' => 8231, 'wrongWaiting' => 0, 'lacking' => 0, 'missing' => [['service' => 'thetvdb', 'label' => 'TheTVDB', 'count' => 2738, 'needed' => 0, 'unneeded' => ['movie' => 2738], 'fetchFailed' => 0]]]), MatchesArea::Servers, 8231, 'Metadata Matches, 8,231 files wait under Media Server Matching'],
             'one title reads in the singular' => [self::with(...['toDecide' => 1, 'notFound' => ['TMDB' => 0]]), MatchesArea::Titles, 1, 'Metadata Matches, 1 title waits under Title Matching'],
+            'a series with a file without an episode number waits under Episode Matching' => [self::with(...$titlesDone + ['orderGroups' => ['fits' => 10389, 'unnumbered' => 1]]), MatchesArea::Episodes, 1, 'Metadata Matches, 1 series waits under Episode Matching'],
             'a moved title waits under Title Matching' => [self::with(...$titlesDone + ['moved' => 2]), MatchesArea::Titles, 2, 'Metadata Matches, 2 titles wait under Title Matching'],
         ];
     }

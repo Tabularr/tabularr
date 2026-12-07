@@ -33,7 +33,7 @@ $headingIconHtml = $stepAction?->iconHtml() ?? '';
 $optionsLabel = $panel['action'] === 'embed' ? 'Embed Options' : 'Extract Options';
 $outcomeLabel = $panel['action'] === 'extract' ? 'Saved as' : ($panel['action'] === 'embed' ? 'Becomes' : 'Result');
 ?>
-<div class="sm-act-head">
+<div class="sm-act-head<?= $stepAction?->isDestructive() === true ? ' sm-act-head--danger' : '' ?>">
     <h3><?= $headingIconHtml ?> <?= ViewEscape::escape($panel['heading']) ?></h3>
     <span class="sm-act-desc"><?= ViewEscape::escape($panel['description']) ?></span>
     <?php if ($options !== null): ?>

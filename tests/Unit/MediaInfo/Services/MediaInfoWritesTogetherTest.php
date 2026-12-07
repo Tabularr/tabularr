@@ -210,8 +210,26 @@ final class MediaInfoWritesTogetherTest extends TestCase
         );
     }
 
+    /**
+     * Each transaction that stores reads tells an open New Subtitles page the IDs of the files it
+     * stored, once per transaction, so a row that names its video by the file's name is drawn
+     * again with the resolution MediaInfo measured.
+     */
+    public function testEachWriteAnnouncesTheFilesItStored(): void
+    {
+        $ids = $this->seedFiles(60);
+        $publisher = new \Tests\Support\Realtime\RecordingMercurePublisher();
+
+        $this->service(new SettableMonotonicClock(), $publisher)->populateForMediaFileIds($ids);
+
+        self::assertCount(2, $publisher->mediaInfoRead, 'One announcement a transaction.');
+        $announced = array_merge(...$publisher->mediaInfoRead);
+        sort($announced);
+        self::assertSame($ids, $announced);
+    }
+
     /** A service with two reads at once and a stand-in mediainfo that answers at once. */
-    private function service(MonotonicClock $clock): MediaInfoService
+    private function service(MonotonicClock $clock, ?\Tests\Support\Realtime\RecordingMercurePublisher $publisher = null): MediaInfoService
     {
         $logger = self::createStub(LoggerInterface::class);
         $config = self::createStub(Config::class);
@@ -236,6 +254,7 @@ final class MediaInfoWritesTogetherTest extends TestCase
             $exclusions,
             new PathAnswerWait(new InProcessPathAnswerProbe(), $logger),
             new FixedHeldFileProbe(),
+            $publisher ?? new \Tests\Support\Realtime\RecordingMercurePublisher(),
         );
     }
 

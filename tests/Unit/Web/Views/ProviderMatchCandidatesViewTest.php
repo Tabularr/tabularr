@@ -88,6 +88,21 @@ final class ProviderMatchCandidatesViewTest extends TestCase
     }
 
     /**
+     * A movie has no seasons, so its candidates leave the Seasons signal out of their row of signals,
+     * where it could only ever read "Seasons unknown", and a series keeps it.
+     */
+    public function testAMoviesCandidateNamesNoSeasonsSignal(): void
+    {
+        $movie = $this->candidates([self::candidate('949', 'Heat')]);
+        $series = $this->candidates([self::candidate('40075', 'Gravity Falls')], kind: MediaKind::Series);
+
+        self::assertStringContainsString('<li class="pm-signal">Title 100%</li>', $movie);
+        self::assertStringContainsString('<li class="pm-signal is-unknown">Runtime unknown</li>', $movie);
+        self::assertStringNotContainsString('Seasons', $movie);
+        self::assertStringContainsString('<li class="pm-signal is-unknown">Seasons unknown</li>', $series);
+    }
+
+    /**
      * Search Match offers each other name Tabularr has for the title under its field, as buttons
      * that fill the field and search at once.
      */

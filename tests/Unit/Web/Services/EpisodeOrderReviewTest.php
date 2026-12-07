@@ -119,7 +119,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->exec("INSERT INTO metadataprovider_title_choices (media_title_id, service, not_on_provider_at, not_on_provider_folder) VALUES (13, 'themoviedb', '" . self::NOW . "', 'Series 13')");
 
         self::assertSame(
-            ['switch' => 1, 'needs' => 3, 'ended' => 1, 'unmatched' => 1, 'unfetched' => 1, 'not' => 2, 'fits' => 2, 'hidden' => 1, 'chosen' => 0, 'changed' => 0],
+            ['switch' => 1, 'needs' => 3, 'unnumbered' => 0, 'ended' => 1, 'unmatched' => 1, 'unfetched' => 1, 'not' => 2, 'fits' => 2, 'hidden' => 1, 'chosen' => 0, 'changed' => 0],
             $this->review()->counts()->getValue(),
             'Series 8 is not counted yet, so it is in none.',
         );
@@ -922,12 +922,13 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
         self::assertTrue($this->review()->fetchOrders(1)->isSuccess());
         self::assertSame(['aired:'], array_map(static fn(EpisodeOrderLine $line): string => $line->value, $this->review()->linesFor(1)->getValue()));
-        self::assertSame(['TMDB Seasons could not be fetched: The fake provider answered BadAnswer. A scan asks again after a wait.'], $this->card(1)->orderFailures);
+        self::assertSame(['TMDB Seasons could not be fetched: The fake provider answered BadAnswer. A scan asks again after a wait.'], array_map(strval(...), $this->card(1)->orderFailures));
+        self::assertStringStartsWith('<span class="order-name">TMDB Seasons</span> could not be fetched:', $this->card(1)->noteText()->namedHtml(), 'The order it names is its own element.');
         self::assertTrue($this->card(1)->canFetchOrders, 'A person can ask again.');
         self::assertStringContainsString('TMDB Seasons could not be fetched', $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0]->note());
 
         $this->exec("UPDATE metadataprovider_episode_orders SET failures = 4, next_try_at = '2199-01-01 00:00:00' WHERE failure IS NOT NULL");
-        self::assertSame(['TMDB Seasons could not be fetched: The fake provider answered BadAnswer. It failed 4 times, so a scan no longer asks for it. Scan & Update and Fetch Other TMDB Orders do.'], $this->card(1)->orderFailures);
+        self::assertSame(['TMDB Seasons could not be fetched: The fake provider answered BadAnswer. It failed 4 times, so a scan no longer asks for it. Scan & Update and Fetch Other TMDB Orders do.'], array_map(strval(...), $this->card(1)->orderFailures));
         unset($this->episodes->failures['10|alternate|g1']);
         $this->episodes->episodes['10|alternate|g1'] = [FakeMetadataProviderEpisodes::episode(1, 1, 'The Amber Gate')];
         self::assertTrue($this->review()->fetchOrders(1)->isSuccess());
@@ -1097,6 +1098,40 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertSame($line, $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0]->orderDoubt(), 'An order that is not set is the aired order.');
     }
 
+    /**
+     * A file a scan placed on no episode, because its name holds no episode number, is listed on
+     * its series' card with its path, and the series under No Episode Number while it stays in its
+     * own group too. A file whose name holds a number that names no episode is not, because its
+     * name has a number. Renamed with its episode, the file leaves the list.
+     */
+    public function testAFileWithNoEpisodeNumberInItsNameIsListedOnItsSeriesCard(): void
+    {
+        $this->series(1, fits: 1);
+        $this->series(2, fits: 1);
+        $this->series(3, fits: 1);
+        $this->unplaced(1, 'Season 01/The Lonely Pride.mkv');
+        $this->unplaced(2, 'Season 08/Series 2 - S08E00 - Season 8 Special.mkv');
+        $this->settled();
+
+        self::assertSame(1, $this->review()->counts()->getValue()[EpisodeOrderGroup::NoEpisodeNumber->value] ?? null, 'Only the name without a number counts.');
+        self::assertSame(1, $this->review()->counts(whatWasSet: false)->getValue()[EpisodeOrderGroup::NoEpisodeNumber->value] ?? null, 'The top bar counts it, because it waits for a person.');
+        self::assertSame([1], $this->titles(EpisodeOrderGroup::NoEpisodeNumber));
+        self::assertSame([1], $this->review()->titleIds(EpisodeOrderGroup::NoEpisodeNumber)->getValue());
+        self::assertSame(1, $this->review()->searchedCount(EpisodeOrderGroup::NoEpisodeNumber, TitleSearch::of('Series 1') ?? self::fail('No search.'))->getValue());
+        self::assertSame(0, $this->review()->searchedCount(EpisodeOrderGroup::NoEpisodeNumber, TitleSearch::of('Series 3') ?? self::fail('No search.'))->getValue());
+        self::assertSame([1, 2, 3], $this->titles(EpisodeOrderGroup::Fits), 'Each series stays in its own group.');
+        $card = $this->card(1);
+        self::assertSame('Matched', $card->label());
+        self::assertSame([['shown' => 'Season 01/The Lonely Pride.mkv', 'path' => '/tv/Series 1/Season 01/The Lonely Pride.mkv']], $card->filesWithoutEpisodeNumber());
+        self::assertSame([], $this->card(2)->filesWithoutEpisodeNumber());
+
+        $this->exec("UPDATE media_files SET file_path = '/tv/Series 1/Season 01/S01E03.mkv', filename = 'S01E03.mkv' WHERE id = 1900");
+        $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (1103, 1100, 1, 3, '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (1103, 1900, 1, 1, '" . self::NOW . "')");
+        self::assertSame(0, $this->review()->counts()->getValue()[EpisodeOrderGroup::NoEpisodeNumber->value] ?? null, 'A file placed on its episode leaves the list.');
+        self::assertSame([], $this->card(1)->filesWithoutEpisodeNumber());
+    }
+
     private function series(int $id, ?int $fits, string $status = 'continuing', bool $matched = true): void
     {
         $now = self::NOW;
@@ -1131,6 +1166,16 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         if ($name !== '') {
             $this->exec("INSERT INTO mediamanager_entries (media_entry_id, connection_id, service, title, release_date, created_at, updated_at) VALUES ({$entry}, 1, 'sonarr', '{$name}', '{$date}', '{$now}', '{$now}')");
         }
+    }
+
+    /** A video of the series that a scan gave an item of its own, because it read no episode from the name. */
+    private function unplaced(int $title, string $relative): void
+    {
+        $now = self::NOW;
+        $id = $title * 1000 + 900;
+        $path = "/tv/Series {$title}/{$relative}";
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$id}, {$title}, 'dedicated', '{$now}', '{$now}')");
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ({$id}, {$id}, '{$path}', '" . basename($relative) . "', 'mkv', 1, 1, '{$now}')");
     }
 
     private function order(int $title, string $group, int $same, int $other = 0, int $review = 0): void
@@ -1219,6 +1264,13 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             new \App\MetadataProvider\Repositories\MetadataProviderTitleChoiceRepository($this->main, $this->logger, $this->factory),
             self::noNextEpisode(),
             new \App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch($orders, $lists, $upkeep, $providers, $episodes, $availability, $connections, $choices),
+            new \App\Library\Scanner\MediaKindEntryParsers(new \App\Library\Scanner\SeriesEntryParser(
+                new \App\Library\Factories\EpisodeParserFactory($this->logger),
+                self::createStub(\App\Library\Factories\LibraryOptionsFactory::class),
+                self::createStub(\App\Config\Registry\LibraryRegistry::class),
+                self::createStub(\App\Library\Paths\TitlePathResolver::class),
+                $this->logger,
+            )),
         );
     }
 

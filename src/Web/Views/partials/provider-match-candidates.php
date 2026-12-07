@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
@@ -60,6 +61,11 @@ $details = ($details ?? null) instanceof ReviewMatchDetails ? $details : null;
 $detailsOpen = $details !== null && ($detailsOpen ?? false) === true;
 $percent = static fn(?float $value): string => $value === null ? 'unknown' : (int) round($value * 100) . '%';
 $providerLabel = ConnectionTypes::find($service)->label ?? $service;
+// A movie has no seasons, so its candidates leave out the Seasons signal, which could only read unknown.
+$signals = array_values(array_filter(
+    MatchSignal::cases(),
+    static fn(MatchSignal $signal): bool => $signal !== MatchSignal::Seasons || $titleKind !== MediaKind::Movie->value,
+));
 ?>
 <?php if ($candidates === []): ?>
     <?= EmptyState::line($empty, Icon::SearchMatch) ?>
@@ -92,7 +98,7 @@ $providerLabel = ConnectionTypes::find($service)->label ?? $service;
                         <span><?= SiteIdLink::html($providerLabel, $candidate->providerId, $providerPage) ?></span>
                     </p>
                     <ul class="pm-signals" aria-label="Signals">
-                        <?php foreach (MatchSignal::cases() as $signal): ?>
+                        <?php foreach ($signals as $signal): ?>
                             <?php $value = $candidate->signal($signal); ?>
                             <li class="pm-signal<?= $value === null ? ' is-unknown' : '' ?>"><?= ViewEscape::escape(ucfirst($signal->value)) ?> <?= ViewEscape::escape($percent($value)) ?></li>
                         <?php endforeach; ?>

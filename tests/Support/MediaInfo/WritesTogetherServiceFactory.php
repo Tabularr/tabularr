@@ -87,6 +87,7 @@ final class WritesTogetherServiceFactory
             $exclusions,
             new PathAnswerWait(new InProcessPathAnswerProbe(), $logger),
             new FixedHeldFileProbe(),
+            new \Tests\Support\Realtime\RecordingMercurePublisher(),
         );
     }
 

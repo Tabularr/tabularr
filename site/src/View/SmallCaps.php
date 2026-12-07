@@ -24,6 +24,7 @@ final class SmallCaps
         '/^Version \d[\d.]*(?: beta)?$/D',
         '/^Auto Tagging$/D',
         '/^Media Table$/D',
+        '/^New Subtitles$/D',
     ];
 
     /**

@@ -1176,6 +1176,7 @@ foreach ($mods as $m) {
             SCRIPT_TASKS_UPDATED: <?= ViewEscape::jsonScript(MercureEvents::SCRIPT_TASKS_UPDATED) ?>,
             SETUP_WEBHOOKS_UPDATED: <?= ViewEscape::jsonScript(MercureEvents::SETUP_WEBHOOKS_UPDATED) ?>,
             EMBEDDED_TEXT_EXTRACTED: <?= ViewEscape::jsonScript(MercureEvents::EMBEDDED_TEXT_EXTRACTED) ?>,
+            MEDIAINFO_READ: <?= ViewEscape::jsonScript(MercureEvents::MEDIAINFO_READ) ?>,
             NOTIFICATION_DELIVERED: <?= ViewEscape::jsonScript(MercureEvents::NOTIFICATION_DELIVERED) ?>,
         },
         topics: {

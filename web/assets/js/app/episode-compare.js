@@ -12,7 +12,7 @@
  * comes back here on the same order.
  */
 import {registerActions} from "app/actions";
-import {extractErrorMessage} from "app/core";
+import {escapeHtml, extractErrorMessage, orderNameHtml} from "app/core";
 import {setInlineStatus} from "app/inline-status";
 import {requestJson} from "app/json-request";
 import {followRun, openEpisodeOrder} from "app/set-episode-order";
@@ -241,15 +241,15 @@ export async function setInPlex(button) {
     if (typeof data.review === "string") {
         working(button, false, label);
         setInlineStatus(status, "");
-        void openEpisodeOrder({titles: [title], wish, connection: String(data.connection ?? ""), filter: "change", note: data.review, back, into: layerOf(button)});
+        void openEpisodeOrder({titles: [title], wish, connection: String(data.connection ?? ""), filter: "change", note: String(data.review_html ?? escapeHtml(data.review)), back, into: layerOf(button)});
         return;
     }
     if (typeof data.nothing === "string") {
         working(button, false, label);
-        setInlineStatus(status, data.nothing);
+        setInlineStatus(status, String(data.nothing_html ?? escapeHtml(data.nothing)), {markup: true});
         return;
     }
-    setInlineStatus(status, "Setting " + name + " in Plex…", {busy: true});
+    setInlineStatus(status, "Setting " + orderNameHtml(name) + " in Plex…", {busy: true, markup: true});
     followRun(String(data.job_id ?? ""), title, wish, (ended, message) => {
         if (!button.isConnected) {
             return;
@@ -259,7 +259,7 @@ export async function setInPlex(button) {
             setInlineStatus(status, message || "Set Episode Order in Plex failed.", {tone: "error"});
             return;
         }
-        setInlineStatus(status, name + " is set in Plex.", {tone: "success"});
+        setInlineStatus(status, orderNameHtml(name) + " is set in Plex.", {tone: "success", markup: true});
         button.replaceWith(undoButton(title));
     });
 }

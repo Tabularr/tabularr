@@ -6,14 +6,16 @@ namespace App\Web\Presenters;
 
 /**
  * The groups of Metadata Matches' Episode Matching area, in the order the Matches list shows them: first the
- * two that wait for a person, the one a click finishes before the one that needs a choice, then
- * the series that need nothing now, and last Hidden, Set in Tabularr, and Set in Plex. A series
- * in Set in Tabularr or Set in Plex is in its other group too.
+ * three that wait for a person, the one a click finishes before the one that needs a choice and the
+ * one that needs a file renamed, then the series that need nothing now, and last Hidden, Set by You,
+ * and Set in Plex. A series in No Episode Number, Set by You, or Set in Plex is in its other group
+ * too, because each of those lists something about a series rather than the state of its order.
  */
 enum EpisodeOrderGroup: string
 {
     case Switch = 'switch';
     case Needs = 'needs';
+    case NoEpisodeNumber = 'unnumbered';
     case Ended = 'ended';
     case NotMatched = 'unmatched';
     case NotFetched = 'unfetched';
@@ -26,7 +28,17 @@ enum EpisodeOrderGroup: string
     /** Whether the view lists the group only while it holds a series. */
     public function whileFilled(): bool
     {
-        return $this === self::NotMatched || $this === self::NotFetched || $this === self::Hidden || $this === self::Chosen || $this === self::Changed;
+        return $this === self::NotMatched || $this === self::NotFetched || $this === self::NoEpisodeNumber || $this === self::Hidden || $this === self::Chosen || $this === self::Changed;
+    }
+
+    /**
+     * Whether each series of the group is in the group the stored grouping gives it, which counts
+     * it once among all series. No Episode Number, Set by You, and Set in Plex list series that are
+     * each in a stored group too, so a sum over the groups leaves them out.
+     */
+    public function isStored(): bool
+    {
+        return !$this->listsWhatWasSet() && $this !== self::NoEpisodeNumber;
     }
 
     /**
@@ -51,8 +63,9 @@ enum EpisodeOrderGroup: string
     }
 
     /**
-     * The groups that wait for a person, which the view's count adds up. The app fetches the
-     * episodes of the ones it left out, and Missing TMDB lists a series whose fetch failed.
+     * The stored groups that wait for a person, which the view's count adds up. The app fetches the
+     * episodes of the ones it left out, and Missing TMDB lists a series whose fetch failed. No
+     * Episode Number waits for a person too, but its series are each in a stored group as well.
      *
      * @return list<self>
      */
@@ -66,6 +79,7 @@ enum EpisodeOrderGroup: string
         return match ($this) {
             self::Switch     => 'Order Found',
             self::Needs      => 'No Match',
+            self::NoEpisodeNumber => 'No Episode Number',
             self::Ended      => 'Kept on TVDB',
             self::NotMatched => 'Missing TMDB',
             self::NotFetched => 'Not Fetched',
@@ -82,6 +96,7 @@ enum EpisodeOrderGroup: string
         return match ($this) {
             self::Switch     => 'Each series listed here has a TMDB order with every file at the same episode number. Set in Plex… sets that order in Plex where Plex offers it.',
             self::Needs      => 'Each series listed here has some files at another episode number in every TMDB order. A media server that numbers it by TMDB shows some of its files as the wrong episode. Each row lists the ways out in the order to try them.',
+            self::NoEpisodeNumber => 'Each series listed here has a file whose name has no episode number, so Tabularr matches the file to no episode. Its card lists each such file with its path. Rename the file with its season and episode, such as S01E03, and Tabularr places it at the next scan.',
             self::Ended      => 'Each series listed here has ended, and Plex shows its files as the right episodes under TVDB\'s order. Every TMDB order numbers some of its files differently, and nothing new will air, so it can stay on TVDB\'s order. Pin to TVDB… sets that order on each series, so a change to the library\'s default order does not reach it.',
             self::NotMatched => 'Each series listed here waits for its TMDB match under Title Matching. Choose its match on Title: Missing TMDB, or add the series on TMDB if it is not there.',
             self::NotFetched => 'Each series listed here is matched to a TMDB series whose episodes are not fetched yet, and a scan fetches them. When the last fetch failed, the row says why, and Title: Missing TMDB lists the series so you can choose another match.',
