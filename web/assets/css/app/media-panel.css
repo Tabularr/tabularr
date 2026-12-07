@@ -25,9 +25,9 @@
 /* Media panel frame, a flush card that lets the library band's peek and the band's menus
    render outside it.
 
-   Its height is the band's, Full at 122px, or 140px below the Narrow breakpoint, or Slim at
-   44px as the shell's `data-band` says, for the library, detail, and selection views alike, so
-   the table stays where it is when the selection changes. The 220px sheet adds to it while the shell's `data-sheet` is open: the
+   Its height is the band's, Full at 122px or Slim at 44px as the shell's `data-band` says, at
+   every width, for the library, detail, and selection views alike, so the table stays where it
+   is when the selection changes. The 220px sheet adds to it while the shell's `data-sheet` is open: the
    tabs' panes under the detail and selection bands and the drawer under the library band, and
    a slim band opens only the drawer. The sheet always adds the same height, so the table moves
    by one amount, and only when the user opens or closes it, whichever band and tab it opens
@@ -55,15 +55,6 @@
 
 .media-panel-shell[data-band="slim"] .media-panel-frame {
     --media-panel-band: 44px;
-}
-
-/* Below the Narrow breakpoint the full band is one caption line taller, which holds the line of
-   sources a title band puts over its tabs. Every band takes the same height, so the table moves
-   only when the sheet opens or closes. */
-@media (width < 960px) {
-    .media-panel-shell[data-band="full"] .media-panel-frame {
-        --media-panel-band: 140px;
-    }
 }
 
 @media (prefers-reduced-motion: reduce) {

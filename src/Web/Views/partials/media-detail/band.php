@@ -10,7 +10,6 @@ use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\LineParts;
 use App\Web\Presenters\MetadataSourcesLine;
-use App\Web\Presenters\ProviderCredit;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
@@ -34,6 +33,7 @@ use App\Web\Presenters\ViewEscape;
  * @var list<array{label: string, value: string, logo: string}> $ratings
  * @var int $mediaTitleId
  * @var string $titleTagLaneHtml
+ * @var list<array{key: string, name: string, url: string, tooltip: string}> $metadataNames
  * @var string $code
  * @var string $libraryName
  * @var list<string> $libraryFolders
@@ -273,19 +273,10 @@ use App\Web\Presenters\ViewEscape;
                 </button>
             <?php endforeach; ?>
         </div>
-        <?php
-        // The sources the title's details came from, at the band's bottom right beside the tabs.
-        // Each name is a part that never wraps inside, so the line breaks only between names.
-        $metadataNames = MetadataSourcesLine::names($metadataSources, $metadataPages);
-        ?>
         <?php if ($metadataNames !== []): ?>
+            <?php // The sources the title's details came from, at the band's bottom right beside the tabs.?>
             <div class="media-detail__metadata">
-                <p class="media-detail__metadata-line">
-                    <?php foreach ($metadataNames as $metadataIndex => $metadataSource): ?>
-                        <?php $joiners = MetadataSourcesLine::joiners($metadataIndex, count($metadataNames)); ?>
-                        <span class="media-detail__metadata-part"><?php if ($metadataIndex === 0): ?><span class="media-detail__metadata-word" data-tooltip="<?= ViewEscape::escape(MetadataSourcesLine::TOOLTIP) ?>">Metadata</span> from <?php endif; ?><?= ViewEscape::escape($joiners['before']) ?><?php if ($metadataSource['url'] !== ''): ?><?= ProviderCredit::link($metadataSource['name'], $metadataSource['url'], $metadataSource['tooltip']) ?><?php else: ?><span class="media-detail__metadata-name" data-tooltip="<?= ViewEscape::escape($metadataSource['tooltip']) ?>"><?= ViewEscape::name($metadataSource['name']) ?></span><?php endif; ?><?= ViewEscape::escape($joiners['after']) ?></span>
-                    <?php endforeach; ?>
-                </p>
+                <p class="media-detail__metadata-line"><?= MetadataSourcesLine::partsHtml($metadataNames) ?></p>
             </div>
         <?php endif; ?>
     </div>

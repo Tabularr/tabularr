@@ -532,6 +532,14 @@ file in work is finished and no other is started, and the files that were not re
 recorded as "Not reached before the run was canceled". The job's row is read at most once a
 second, because a run over a whole library asks between every two of its files.
 
+`TaskLifecycleService::runForReal()` takes a dry run that waits or works as well as one that
+finished, and refuses one whose stop was already asked. For a dry run that has not finished it
+launches the real run first, with the dry run's whole scope, plan and options and
+`real_run_of_job_id` naming it, and then calls `cancel()`, so a launch the task is refused, such
+as one while Library Access is read only, leaves the dry run running. The real run of a file the
+dry run still holds queues behind it until the stop lands. The dry run ends `canceled`, and its
+monitor opens the real run through `TaskJobRepository::realRunIdsOf()`.
+
 A worker drains the queue on one process, so neither Stop nor `JobDeadlineDuty` may signal a
 worker that has moved on to another run. Each stores a stop request with a write that changes
 the row only while the run is still going, `requestCancel()` for Stop and

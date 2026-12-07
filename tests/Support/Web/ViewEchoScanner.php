@@ -258,6 +258,9 @@ final class ViewEchoScanner
         // The OR line escapes the name and the value of every attribute it is given, and the
         // rest is fixed.
         'OrDivider::html' => \App\Web\Presenters\OrDivider::class,
+        // The Metadata line escapes each source's name and tooltip, draws a linked name through
+        // ProviderCredit::link(), which escapes its words and its address, and the rest is fixed.
+        'MetadataSourcesLine::partsHtml' => \App\Web\Presenters\MetadataSourcesLine::class,
         // A growth chart's switch escapes its label, its group, and each choice and its name.
         'GrowthChart::switchHtml' => \App\Web\Presenters\GrowthChart::class,
         'StyleCascade::importRule' => \App\Web\Presenters\StyleCascade::class,

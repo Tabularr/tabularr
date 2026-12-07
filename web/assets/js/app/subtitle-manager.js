@@ -243,7 +243,7 @@ function emptyPreview() {
     const body = document.getElementById("subtitle-preview");
     const empty = managerRoot()?.querySelector("template[data-subtitle-preview-empty]");
     if (body && empty instanceof HTMLTemplateElement) {
-        body.replaceChildren(empty.content.cloneNode(true));
+        body.replaceChildren(...empty.content.cloneNode(true).childNodes);
     }
 }
 

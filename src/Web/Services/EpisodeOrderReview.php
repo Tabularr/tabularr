@@ -599,9 +599,10 @@ class EpisodeOrderReview
      * `setInPlex` says whether a media server offers episode orders for the series, so Compare
      * Episodes opens Set Episode Order in Plex for it, and `wish` is the order compared as that
      * dialog names it, or '' where Plex does not list it, so the dialog opens in the order Plex
-     * shows.
+     * shows. `plexReadAt` is when Tabularr last read the order Plex shows the series in, null
+     * where it has not, which Compare Episodes says and never asks Plex for.
      *
-     * @return Result<array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, rows: list<EpisodeCompareRow>, free: list<array{value: string, label: string}>, held: list<array{value: string, label: string}>, answered: bool, setInPlex: bool, wish: string}>
+     * @return Result<array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, rows: list<EpisodeCompareRow>, free: list<array{value: string, label: string}>, held: list<array{value: string, label: string}>, answered: bool, setInPlex: bool, wish: string, plexReadAt: string|null}>
      */
     public function compare(int $titleId, string $service, string $value): Result
     {
@@ -637,6 +638,7 @@ class EpisodeOrderReview
             'answered'  => array_any($rows, static fn(EpisodeCompareRow $compared): bool => $compared->state === EpisodeMatchState::Person),
             'setInPlex' => array_any($lines->getValue(), static fn(EpisodeOrderLine $one): bool => $one->offered !== ''),
             'wish'      => $line->offered === EpisodeOrderLine::OFFERED ? $line->plexWish($line->service === $this->service(ExternalIdScheme::Tvdb) ? ExternalIdScheme::Tvdb : ExternalIdScheme::Tmdb) : '',
+            'plexReadAt' => RowCast::nullableString($row['episode_order_read_at'] ?? null),
         ], 'Episodes compared.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 

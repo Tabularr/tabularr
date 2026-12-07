@@ -100,7 +100,7 @@ final class TaskMonitorModalViewTest extends TestCase
         self::assertStringContainsString('modal-size--wide', $this->render('completed'));
     }
 
-    public function testRealLaunchIsOfferedOnlyOnceTheDryRunCompletes(): void
+    public function testRealLaunchIsOfferedWhileTheDryRunWaitsOrWorksAndOnceItCompletes(): void
     {
         $completed = $this->render('completed', true);
         self::assertStringContainsString('hx-post="/ui/tasks/42/run-for-real"', $completed);
@@ -110,7 +110,10 @@ final class TaskMonitorModalViewTest extends TestCase
         self::assertStringContainsString('Dry run in progress', $this->render('running', true));
         self::assertStringContainsString('Dry run failed', $this->render('failed', true));
         self::assertStringContainsString('Dry run canceled', $this->render('canceled', true));
-        foreach (['running', 'queued', 'failed', 'canceled'] as $status) {
+        foreach (['running', 'queued'] as $status) {
+            self::assertStringContainsString('/run-for-real', $this->render($status, true));
+        }
+        foreach (['cancel_requested', 'failed', 'canceled'] as $status) {
             self::assertStringNotContainsString('/run-for-real', $this->render($status, true));
         }
         self::assertStringNotContainsString('/run-for-real', $this->render('completed'));

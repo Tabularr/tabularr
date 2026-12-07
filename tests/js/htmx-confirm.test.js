@@ -203,6 +203,81 @@ describe('global hx-confirm interceptor', () => {
         region.remove();
     });
 
+    it('keeps the shield up until the request ends for an element that holds it, so a refresh cannot detach it while the answer is on its way', async () => {
+        // Run for Real on a dry run that still works stops the dry run inside its own request,
+        // and the stop refreshes the footer the button sits in. A detached button never hears
+        // its answer, so its monitor never opened and htmx painted the answer into the footer.
+        const region = document.createElement('div');
+        const btn = document.createElement('button');
+        btn.setAttribute('hx-swap', 'none');
+        btn.setAttribute('data-confirm-hold', '');
+        region.appendChild(btn);
+        document.body.appendChild(region);
+        const issueRequest = vi.fn();
+
+        document.body.dispatchEvent(makeConfirmEvent({ question: 'Run for real?', elt: btn, issueRequest }));
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(issueRequest).toHaveBeenCalledWith(true);
+
+        const during = new Event('htmx:beforeSwap', { bubbles: true });
+        /** @type {any} */ (during).detail = { target: region, shouldSwap: true };
+        region.dispatchEvent(during);
+        expect(/** @type {any} */ (during).detail.shouldSwap).toBe(false);
+
+        btn.dispatchEvent(new Event('htmx:afterRequest', { bubbles: true }));
+        const after = new Event('htmx:beforeSwap', { bubbles: true });
+        /** @type {any} */ (after).detail = { target: region, shouldSwap: true };
+        region.dispatchEvent(after);
+        expect(/** @type {any} */ (after).detail.shouldSwap).toBe(true);
+        region.remove();
+    });
+
+    it('cancels an out-of-band swap that would delete the element while it holds the shield', async () => {
+        // The task monitor's file list re-sends the footer out of band with every pull, and
+        // htmx announces such a swap as htmx:oobBeforeSwap rather than htmx:beforeSwap.
+        const region = document.createElement('div');
+        const btn = document.createElement('button');
+        btn.setAttribute('data-confirm-hold', '');
+        region.appendChild(btn);
+        document.body.appendChild(region);
+
+        document.body.dispatchEvent(makeConfirmEvent({ question: 'Run for real?', elt: btn, issueRequest: vi.fn() }));
+        await Promise.resolve();
+        await Promise.resolve();
+
+        const oob = new Event('htmx:oobBeforeSwap', { bubbles: true });
+        /** @type {any} */ (oob).detail = { target: region, shouldSwap: true };
+        region.dispatchEvent(oob);
+        expect(/** @type {any} */ (oob).detail.shouldSwap).toBe(false);
+
+        btn.dispatchEvent(new Event('htmx:afterRequest', { bubbles: true }));
+        const later = new Event('htmx:oobBeforeSwap', { bubbles: true });
+        /** @type {any} */ (later).detail = { target: region, shouldSwap: true };
+        region.dispatchEvent(later);
+        expect(/** @type {any} */ (later).detail.shouldSwap).toBe(true);
+        region.remove();
+    });
+
+    it('lifts the shield once a dismissed question of an element that holds it closes', async () => {
+        const region = document.createElement('div');
+        const btn = document.createElement('button');
+        btn.setAttribute('data-confirm-hold', '');
+        region.appendChild(btn);
+        document.body.appendChild(region);
+        confirmMock.confirmDialog.mockReturnValueOnce(Promise.resolve(false));
+
+        document.body.dispatchEvent(makeConfirmEvent({ question: 'Run for real?', elt: btn, issueRequest: vi.fn() }));
+        await Promise.resolve();
+        await Promise.resolve();
+
+        const swap = new Event('htmx:beforeSwap', { bubbles: true });
+        /** @type {any} */ (swap).detail = { target: region, shouldSwap: true };
+        region.dispatchEvent(swap);
+        expect(/** @type {any} */ (swap).detail.shouldSwap).toBe(true);
+        region.remove();
+    });
+
     it('puts a detached element back in the document before issuing the request', async () => {
         // The half the swap shield cannot cover: a plain .remove(). Closing the task
         // monitor while its Restore confirmation is on screen detaches the very button

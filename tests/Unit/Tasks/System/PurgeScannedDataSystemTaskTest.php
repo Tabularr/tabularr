@@ -7,8 +7,11 @@ namespace Tests\Unit\Tasks\System;
 use App\Config\Cli\RunOptions;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\Library\Cleanup\AlbumsWithoutMediaCleaner;
 use App\Library\Cleanup\LibraryDataPurger;
+use App\Library\Extensions\AudioVideoExtensions;
 use App\Library\Extensions\ExtensionGroupService;
+use App\Library\Identity\MediaIdentityPurgeRepository;
 use App\Library\Libraries\LibraryRemoval;
 use App\Library\Libraries\LibraryRepository;
 use App\Library\Services\WorkFolderService;
@@ -19,6 +22,7 @@ use App\Tasks\Execution\Support\TaskOptionApplier;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\System\PurgeScannedDataSystemTask;
+use App\Web\PresetPreview\ShippedExtensionGroups;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -36,6 +40,7 @@ final class PurgeScannedDataSystemTaskTest extends TestCase
     private LibraryRemoval&MockObject $removal;
     private WorkFolderService&MockObject $workFolders;
     private TaskProgressReporter&MockObject $reporter;
+    private MediaIdentityPurgeRepository&MockObject $titles;
     private bool $dryRun = false;
 
     protected function setUp(): void
@@ -44,6 +49,7 @@ final class PurgeScannedDataSystemTaskTest extends TestCase
         $this->removal = $this->createMock(LibraryRemoval::class);
         $this->workFolders = $this->createMock(WorkFolderService::class);
         $this->reporter = $this->createMock(TaskProgressReporter::class);
+        $this->titles = $this->createMock(MediaIdentityPurgeRepository::class);
     }
 
     public function testALibraryPurgeReportsItsProgressAndRemovesTheLibraryAfterIt(): void
@@ -138,6 +144,55 @@ final class PurgeScannedDataSystemTaskTest extends TestCase
         self::assertTrue($result->isNoOp());
     }
 
+    /**
+     * Remove Empty Titles on Settings, Database runs here, with the titles the person checked
+     * among those that hold their tags or choices.
+     */
+    public function testTheEmptyTitlesArePurgedWithTheTitlesThePersonChecked(): void
+    {
+        $this->purger->expects(self::once())->method('purgeTitlesEmptiedByMoves')->with([7, 9])
+            ->willReturn(Result::successWithArray(['files_deleted' => 4, 'titles_deleted' => 3]));
+        $messages = [];
+        $this->reporter->method('emit')->willReturnCallback(static function (string $status, int $percent, string $message) use (&$messages): void {
+            $messages[] = [$percent, $message];
+        });
+
+        $outcome = $this->outcome(['purge_titles' => PurgeScannedDataSystemTask::PURGE_EMPTY_TITLES, 'purge_title_ids' => '7,9']);
+
+        self::assertSame([[1, 'Removing the empty titles.']], $messages);
+        self::assertSame('Removed 3 empty titles.', $outcome);
+    }
+
+    public function testRemoveEmptyTitlesSaysWhyItRemovedNothing(): void
+    {
+        $this->purger->expects(self::once())->method('purgeTitlesEmptiedByMoves')->with([])
+            ->willReturn(Result::successWithArray(['files_deleted' => 0, 'titles_deleted' => 0], 'There is no empty title to remove.'));
+
+        self::assertSame('There is no empty title to remove.', $this->outcome(['purge_titles' => PurgeScannedDataSystemTask::PURGE_EMPTY_TITLES]));
+    }
+
+    /** Remove Albums runs here with the albums the person chose, and checks them again in the purge. */
+    public function testTheChosenAlbumsArePurged(): void
+    {
+        $album = ['id' => 3, 'title' => 'A', 'artist' => 'B', 'title_path' => '/m/B/A', 'files' => ['/m/B/A/cover.jpg']];
+        $this->titles->method('listAlbumsWithoutMedia')->willReturn(Result::successWithArray([$album, ['id' => 4] + $album]));
+        $this->purger->expects(self::once())->method('purgeTitles')->with([3, 4], 'albums without audio or video')
+            ->willReturn(Result::successWithArray(['files_deleted' => 2, 'titles_deleted' => 2]));
+
+        self::assertSame('2 albums removed.', $this->outcome(['purge_titles' => PurgeScannedDataSystemTask::PURGE_ALBUMS_WITHOUT_MEDIA, 'purge_title_ids' => '3,4']));
+    }
+
+    public function testAnAlbumThatChangedSinceTheListStopsThePurge(): void
+    {
+        $this->titles->method('listAlbumsWithoutMedia')->willReturn(Result::successWithArray([]));
+        $this->purger->expects(self::never())->method('purgeTitles');
+
+        $result = $this->task()->execute($this->context(['purge_titles' => PurgeScannedDataSystemTask::PURGE_ALBUMS_WITHOUT_MEDIA, 'purge_title_ids' => '3']), $this->reporter);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame(AlbumsWithoutMediaCleaner::CHANGED, $result->getMessage());
+    }
+
     /** @param array<string, mixed> $options */
     #[DataProvider('refusedLaunches')]
     public function testALaunchThatNamesNoOneScopeOrAMismatchedRemovalIsRefused(array $options): void
@@ -156,6 +211,10 @@ final class PurgeScannedDataSystemTaskTest extends TestCase
             'a library removed by a path' => [['purge_path' => '/media/old', 'then_remove' => 'library', 'remove_key' => 'movies']],
             'a removal with no key'       => [['purge_library_id' => 7, 'then_remove' => 'library']],
             'an unknown removal'          => [['purge_library_id' => 7, 'then_remove' => 'everything', 'remove_key' => 'movies']],
+            'titles with a library'       => [['purge_library_id' => 7, 'purge_titles' => 'empty-titles']],
+            'unknown titles'              => [['purge_titles' => 'every-title']],
+            'albums with none chosen'     => [['purge_titles' => 'albums-without-media']],
+            'titles with a removal'       => [['purge_titles' => 'empty-titles', 'then_remove' => 'library', 'remove_key' => 'movies']],
         ];
     }
 
@@ -189,6 +248,7 @@ final class PurgeScannedDataSystemTaskTest extends TestCase
             $this->purger,
             $this->removal,
             $this->workFolders,
+            new AlbumsWithoutMediaCleaner($this->titles, new AudioVideoExtensions(new ShippedExtensionGroups()), $this->purger, self::createStub(ResultHandler::class)),
             $libraries,
             $statistics,
             $runOptions,

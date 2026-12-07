@@ -199,6 +199,10 @@ class MediaIdentityPurgeRepository
      * Adds every media_title whose directory resolves to $libraryId to the purge's titles, as
      * {@see collectTitleIdsForLibrary()} reads them, without a row reaching PHP.
      *
+     * It reads only the titles under the paths the library's paths lie in and between the active
+     * paths, through {@see LibraryPathAffinitySql::libraryRowIdsSql()}, rather than resolving
+     * every title of the database.
+     *
      * @return Result<int> the titles added
      */
     public function stageTitlesForLibrary(int $libraryId): Result
@@ -207,10 +211,10 @@ class MediaIdentityPurgeRepository
             return $this->noLibrary('stageTitlesForLibrary');
         }
 
-        $resolvedLibraryId = LibraryPathAffinitySql::resolvedLibraryIdSubquery('mt.title_path');
-        /* sql-identifier: the TEMP table is a class constant and the subquery is built by LibraryPathAffinitySql from the literal column */
+        $libraryTitles = LibraryPathAffinitySql::libraryRowIdsSql('media_titles', 'title_path', 'idx_media_titles_title_path');
+        /* sql-identifier: the TEMP table is a class constant and the read is built by LibraryPathAffinitySql from literal names */
         return $this->sqliteStatementRunner->execute(
-            'INSERT OR IGNORE INTO temp.' . PurgeWorkTables::TITLES . " (id) SELECT id FROM media_titles mt WHERE {$resolvedLibraryId} = :library_id",
+            'INSERT OR IGNORE INTO temp.' . PurgeWorkTables::TITLES . ' (id) ' . $libraryTitles,
             [':library_id' => [$libraryId, SQLITE3_INTEGER]],
             'stageTitlesForLibrary',
             LogCategory::forClass(self::class),

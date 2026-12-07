@@ -2490,6 +2490,10 @@ final class SettingsRegistry
     public const string SYSTEM_PURGE_SCANNED_DATA_THEN_REMOVE = '';
     /** Empty names nothing to remove after the purge. */
     public const string SYSTEM_PURGE_SCANNED_DATA_REMOVE_KEY = '';
+    /** Empty purges a library, a path, or the orphaned files rather than the empty titles or the albums without audio or video. */
+    public const string SYSTEM_PURGE_SCANNED_DATA_TITLES = '';
+    /** Empty names no checked title, so Remove Empty Titles keeps every title that holds a person's tags or choices. */
+    public const string SYSTEM_PURGE_SCANNED_DATA_TITLE_IDS = '';
 
     /**
      * How many files one transaction of a purge deletes, with every row that hangs off them.
@@ -4843,6 +4847,14 @@ final class SettingsRegistry
      * ({@see \App\Notifications\NotificationOutbox}). Past it a raise is dropped and counted.
      */
     public const int NOTIFICATIONS_OUTBOX_LIMIT = 1000;
+
+    /**
+     * How many changed files of a run the notification flusher holds before it reads their title
+     * for the summary a chat or push target receives at the run's end
+     * ({@see \App\Notifications\NotificationFlusher}). It keeps only the titles found, so a run
+     * of any size holds at most this many file ids.
+     */
+    public const int NOTIFICATION_SUMMARY_TITLE_BATCH = 1000;
 
     /** How many deliveries may wait for one target. A flush drops and counts the rest. */
     public const int NOTIFICATIONS_PENDING_PER_TARGET_LIMIT = 1000;

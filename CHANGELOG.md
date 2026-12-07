@@ -32,6 +32,14 @@ All notable changes to this project are documented here. The format follows
   page shows Set Episode Order in Plex with each file beside the episode Plex shows now and the one it
   will show, and a New Subtitles section shows the list's alerts beside *Fix* in Edit Subtitles
   repairing broken music notes and removing advertisements.
+- **Tasks — Run for Real works while a dry run waits or works.** When the first results of a dry
+  run already look right, *Run for Real* in the task monitor no longer waits for the dry run to
+  finish. Its question says that the dry run stops first and that the real run takes every file the
+  dry run was given, including the files it has not reached yet. The dry run then ends as canceled,
+  and its monitor has a button that opens the real run. A task that cannot run for real, such as one
+  while Library Access is read only, says why and leaves the dry run working. A series that the
+  stopped dry run of Lock Titles and Summaries in Plex never reached is locked as Plex shows it then.
+
 - **UI — Metadata Matches' search finds a title by its ID.** The search field of every view of
   Metadata Matches finds a title by its TMDB, TVDB, or IMDb ID, such as `tmdb-85940`,
   `tvdb-356032`, or `tt9348718`, and a series by the ID of a TMDB episode group Tabularr fetched for
@@ -1434,6 +1442,53 @@ All notable changes to this project are documented here. The format follows
 - **UI — A movie's possible matches no longer list a Seasons signal.** Each possible match of a movie
   on Metadata Matches and on the movie's own page listed *Seasons unknown* among its signals, though
   a movie has no seasons. The signal is now left out for a movie.
+- **Performance — Remove Empty Titles and Remove Albums Without Audio or Video run in the
+  background too.** On the *Settings → Database* page, both removed their titles inside the
+  page's request while every other purge ran as a task. Each now runs as the *Purge Scanned Data*
+  task with the titles you checked in its dialog, and shows its progress in the dialog and on the
+  *Tasks* page as the other purges do. A dialog closed while the removal runs leaves the page's
+  banner following it.
+- **Performance — The message at the end of a run takes the same memory for any number of
+  files.** A Discord, ntfy, or Apprise target receives one message for the files a run changed,
+  and to name the title they all belong to, Tabularr kept the ID of every changed file until the
+  run ended, which for a run over a whole library was hundreds of thousands of IDs. It now reads
+  the title of each thousand files as they change and keeps only the titles it found, and the
+  message says what it said before.
+- **Performance — Metadata Matches finds a title by its ID as fast as by its name.** A search of
+  Metadata Matches by a TMDB, TVDB, or IMDb ID read every provider record Tabularr keeps, so on a
+  library of 90,000 records it took 52 to 57 ms where a search by name took 20 ms. The records are
+  now indexed by the IDs they name, and an ID search takes 19 to 21 ms. Updating adds the indexes
+  in a fraction of a second.
+- **UI — The slim selection band shows a task's message beside Choose Task.** With the media
+  panel's band set to Slim, the message a task launch writes beside *Choose Task...*, such as
+  "Queued Rename Files for 2 files.", was hidden, and no toast said it either. It shows on the
+  slim band as on the full one, in the band's own colors in every tone, and a message too long
+  for the band ends in an ellipsis.
+- **Connections — Set in Plex reads the order Plex shows a series in when you press it.** In
+  *Compare Episodes*, Set in Plex stayed disabled while the last sync said Plex already showed
+  the series in that order, so an order changed in Plex itself since then kept it off. Opening
+  *Compare Episodes* asks Plex nothing, Set in Plex is pressable wherever Plex can be set to the
+  order, and pressing it reads the order from Plex first and acts on what Plex shows. The footer
+  says when Tabularr last read the series' order from Plex, and a sync or Set in Plex keeps that
+  time. Updating adds the column that holds it.
+- **Performance — Purging a library's scanned data starts at once, however large the
+  library.** Before *Purge Scanned Data* removed anything, it listed the files and titles to
+  remove by reading every file Tabularr keeps, which took about 20 seconds on a library of a
+  million files whichever library it purged. It now reads only the files and titles under the
+  library's own folders, which takes under a quarter of a second for 535,000 files. The purge of
+  TV Shows took 62.7 and 75.2 seconds against the 72.2 and 72.7 seconds the purge inside the
+  page took before it ran in the background, and Music 64.5 seconds twice against 62.1 and 65.6,
+  while the purge's memory stayed near 100 MB.
+- **UI — The detail band's Metadata line gives way at narrow widths, and Links keeps its columns
+  apart.** The "Metadata from Sonarr, Plex, TheTVDB, and TMDB" line beside the tabs wrapped
+  upward toward the IDs from 960 pixels to 1,450 pixels wide, and below 960 pixels it took a line
+  of its own over the tabs. It now takes two lines at most beside the tabs, and where it needs
+  more it moves under the tabs to the top of the open sheet as one line, so the band keeps the
+  same layout and height at every width. It is a touch fainter, in the band's muted text color.
+  On the *Links* tab, an ID longer than 10 characters, such as a Jellyfin item's, shows its first
+  10 and an ellipsis, with the whole ID in its tooltip and its copy button, and *Connections*
+  takes the room *Sites* does not need, so no column runs over another and the library names
+  stay readable at 960 and 720 pixels.
 - **Performance — A purge runs in the background, so a large library's purge no longer stops the
   page.** *Purge Scanned Data*, *Delete Library* and *Delete Path* with their purge, a work
   folder's *Remove*, and *Purge Orphaned Files* ran the whole purge inside the page's request, which

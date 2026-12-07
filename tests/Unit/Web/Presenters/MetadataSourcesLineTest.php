@@ -71,4 +71,20 @@ final class MetadataSourcesLineTest extends TestCase
         self::assertSame('N1, N2, and N3', $sentence(3));
         self::assertSame('N1, N2, N3, N4, and N5', $sentence(5));
     }
+
+    /** The parts lead with "Metadata from", link a name that has a page, and keep each name in a part of its own. */
+    public function testThePartsLeadWithMetadataFromAndLinkANameThatHasAPage(): void
+    {
+        $html = MetadataSourcesLine::partsHtml([
+            ['key' => 'sonarr', 'name' => 'Sonarr', 'url' => 'http://sonarr.test/series/1', 'tooltip' => "Sonarr gave 4 of this title's details."],
+            ['key' => 'nfo', 'name' => 'NFO Files', 'url' => '', 'tooltip' => "NFO Files gave 1 of this title's details."],
+        ]);
+
+        self::assertSame(2, substr_count($html, '<span class="media-detail__metadata-part">'));
+        self::assertStringStartsWith('<span class="media-detail__metadata-part"><span class="media-detail__metadata-word" data-tooltip="', $html);
+        self::assertStringContainsString('href="http://sonarr.test/series/1"', $html);
+        self::assertStringContainsString('and <span class="media-detail__metadata-name" data-tooltip="NFO Files gave 1 of this title&#039;s details."><bdi>NFO Files</bdi></span></span>', $html);
+        self::assertSame('Metadata from Sonarr and NFO Files', strip_tags($html));
+        self::assertSame('', MetadataSourcesLine::partsHtml([]));
+    }
 }

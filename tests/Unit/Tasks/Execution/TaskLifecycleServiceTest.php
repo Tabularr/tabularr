@@ -480,21 +480,117 @@ final class TaskLifecycleServiceTest extends TestCase
         self::assertTrue($this->service()->runForReal(7)->isSuccess());
     }
 
-    public function testRealRunRejectsUnfinishedOrNonDryJobsWithoutLaunching(): void
+    /**
+     * A run that is no dry run, a dry run that failed or was canceled, and a dry run already
+     * asked to stop run nothing for real.
+     */
+    public function testRealRunRejectsEndedOrStoppingOrNonDryJobsWithoutLaunching(): void
     {
         $this->jobRepo->method('getById')->willReturnOnConsecutiveCalls(
-            Result::successWithObject($this->job(status: 'running', options: ['dry_run' => true])),
             Result::successWithObject($this->job(status: 'completed', options: ['dry_run' => false])),
+            Result::successWithObject($this->job(status: 'running', options: ['dry_run' => false])),
             Result::successWithObject($this->job(status: 'failed', options: ['dry_run' => true])),
             Result::successWithObject($this->job(status: 'canceled', options: ['dry_run' => true])),
+            Result::successWithObject($this->job(status: 'running', options: ['dry_run' => true], cancelRequestedAt: '2026-12-07T00:00:00Z')),
         );
         $this->taskHandler->method('launch')->willReturnCallback(static function (): Result {
             self::fail('An ineligible job must not launch.');
         });
+        $this->lifecycleRepo->expects(self::never())->method('requestCancel');
 
-        for ($i = 0; $i < 4; $i++) {
+        for ($i = 0; $i < 5; $i++) {
             self::assertTrue($this->service()->runForReal(7)->isInvalidArgumentFailure());
         }
+    }
+
+    /**
+     * Run for Real on a dry run that still works launches the real run over the dry run's whole
+     * scope and plan, the files it has not reached included, and then stops the dry run as
+     * Cancel Task does. The launch comes first, so a refused launch leaves the dry run running.
+     */
+    public function testRealRunOfAWorkingDryRunTakesItsWholeScopeAndThenStopsIt(): void
+    {
+        $plan = ['entries' => [['path' => '/library/Show/Season 01/E01.mkv'], ['path' => '/library/Show/Season 01/E02.mkv'], ['path' => '/library/Show/Season 01/E03.mkv']]];
+        $job = $this->job(
+            status: 'running',
+            percent: 33,
+            targetPaths: ['/library/Show/Season 01'],
+            resultTotal: 3,
+            resultEvaluated: 1,
+            options: ['dry_run' => true, 'update_version_tag' => 0],
+            plan: $plan,
+        );
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($job));
+        $steps = [];
+        $captured = [];
+        $this->taskHandler->method('launch')->willReturnCallback(static function (array $input) use (&$captured, &$steps): Result {
+            $captured = $input;
+            $steps[] = 'launch';
+            return Result::successWithArray(['job_id' => 99, 'status' => 'queued']);
+        });
+        $this->lifecycleRepo->expects(self::once())->method('requestCancel')->with(7)
+            ->willReturnCallback(static function () use (&$steps): Result {
+                $steps[] = 'stop';
+                return Result::successWithInt(1);
+            });
+        $this->lifecycleRepo->method('forceCancelFinalize')->willReturn(Result::successWithInt(1));
+
+        $result = $this->service()->runForReal(7);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame(['launch', 'stop'], $steps, 'The real run launches before the dry run stops.');
+        self::assertSame(['/library/Show/Season 01'], $captured['target_paths']);
+        self::assertSame($plan, $captured['plan'], 'The real run takes every file of the plan, not only the one the dry run reached.');
+        self::assertSame(['dry_run' => false, 'update_version_tag' => 0], $captured['options']);
+        self::assertSame(7, $captured['real_run_of_job_id']);
+        $answer = $result->getValue();
+        self::assertIsArray($answer);
+        self::assertSame(99, $answer['job_id'] ?? null);
+        self::assertTrue($answer['stopped_dry_run'] ?? null, 'The answer says the dry run was stopped.');
+    }
+
+    /** A dry run that waits in the queue is canceled before it starts, as Cancel Task cancels it. */
+    public function testRealRunOfAWaitingDryRunCancelsItBeforeItStarts(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(status: 'queued', options: ['dry_run' => true])));
+        $this->taskHandler->method('launch')->willReturn(Result::successWithArray(['job_id' => 99]));
+        $this->lifecycleRepo->expects(self::once())->method('requestCancel')->with(7)->willReturn(Result::successWithInt(1));
+        $this->lifecycleRepo->expects(self::once())->method('forceCancelFinalize')
+            ->with(7, self::stringContains('before execution'))
+            ->willReturn(Result::successWithInt(1));
+
+        self::assertTrue($this->service()->runForReal(7)->isSuccess());
+    }
+
+    /**
+     * A launch the real run is refused, such as one while Library Access is read only, answers
+     * with the launch's own sentence and leaves the dry run running.
+     */
+    public function testARefusedRealRunLeavesTheWorkingDryRunRunning(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(status: 'running', options: ['dry_run' => true])));
+        $refusal = Result::invalidArgumentFailure('Convert to MKV cannot run: Library Access is read only.', LogLevel::Warning);
+        $this->taskHandler->method('launch')->willReturn($refusal);
+        $this->lifecycleRepo->expects(self::never())->method('requestCancel');
+        $this->lifecycleRepo->expects(self::never())->method('forceCancelFinalize');
+
+        $result = $this->service()->runForReal(7);
+
+        self::assertTrue($result->isInvalidArgumentFailure());
+        self::assertSame('Convert to MKV cannot run: Library Access is read only.', $result->getMessage());
+    }
+
+    /** A finished dry run is not stopped, so its Run for Real asks nothing of Cancel Task. */
+    public function testRealRunOfAFinishedDryRunStopsNothing(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(status: 'completed', options: ['dry_run' => true])));
+        $this->taskHandler->method('launch')->willReturn(Result::successWithArray(['job_id' => 99]));
+        $this->lifecycleRepo->expects(self::never())->method('requestCancel');
+
+        $result = $this->service()->runForReal(7);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame(['job_id' => 99], $result->getValue());
     }
 
     public function testRealRunPropagatesLookupFailure(): void

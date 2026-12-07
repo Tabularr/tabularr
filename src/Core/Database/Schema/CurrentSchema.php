@@ -1532,6 +1532,13 @@ final class CurrentSchema
         $this->ddl->addColumnIfMissing('media_title_folder_choices', 'reason', self::FOLDER_CHOICE_REASON);
         /* sql-identifier: mediaFileShortenedNamesDdl() returns only literal DDL */
         $this->db->exec(self::mediaFileShortenedNamesDdl());
+        // The provider records by the IDs they name, which a search of Metadata Matches by an ID reads. See V308ProviderIdSearchIndexes.
+        foreach (self::PROVIDER_ID_SEARCH_INDEXES as $sql) {
+            /* sql-identifier: PROVIDER_ID_SEARCH_INDEXES holds only literal DDL */
+            $this->db->exec($sql);
+        }
+        // When Tabularr last read the episode order each show is in. See V309EpisodeOrderReadAt.
+        $this->ddl->addColumnIfMissing('mediaserver_titles', 'episode_order_read_at', self::MEDIASERVER_TITLE_EPISODE_ORDER_READ_AT);
     }
 
     /**
@@ -3101,6 +3108,12 @@ SQL;
     public const string MEDIASERVER_LIBRARY_EPISODE_ORDER = 'TEXT';
 
     /**
+     * The type of `mediaserver_titles.episode_order_read_at`, when Tabularr last read the episode
+     * order the server shows the show in, as a UTC date and time, null where it has not read it.
+     */
+    public const string MEDIASERVER_TITLE_EPISODE_ORDER_READ_AT = 'TEXT';
+
+    /**
      * The MediaInfo fields common enough to leave `misc_json` for a column of their own, by
      * table. A column stores the value alone, where `misc_json` repeats the key on every row.
      * The audio encoder settings hold a {@see SharedStrings} id, as the video track's do.
@@ -3553,6 +3566,24 @@ END',
      */
     public const string MATCHES_FETCHED_INDEX = 'CREATE INDEX IF NOT EXISTS idx_metadataprovider_titles_fetched
         ON metadataprovider_titles(connection_id, media_title_id, provider_id, tvdb_id, tmdb_id) WHERE fetched = 1';
+
+    /**
+     * The provider records of `metadataprovider_titles` by each ID a record names, its TMDB, TheTVDB,
+     * and IMDb ID, each with its title, so a search of Metadata Matches by an ID finds the titles
+     * whose records name it in the indexes rather than by reading every record of the table, which
+     * took about 55 ms on a library of 90,000 records. Each is partial, because most records name
+     * only some of the three. See V308ProviderIdSearchIndexes.
+     *
+     * @var list<string>
+     */
+    public const array PROVIDER_ID_SEARCH_INDEXES = [
+        'CREATE INDEX IF NOT EXISTS idx_metadataprovider_titles_tmdb_id
+        ON metadataprovider_titles(tmdb_id, media_title_id) WHERE tmdb_id IS NOT NULL',
+        'CREATE INDEX IF NOT EXISTS idx_metadataprovider_titles_tvdb_id
+        ON metadataprovider_titles(tvdb_id, media_title_id) WHERE tvdb_id IS NOT NULL',
+        'CREATE INDEX IF NOT EXISTS idx_metadataprovider_titles_imdb_id
+        ON metadataprovider_titles(imdb_id, media_title_id) WHERE imdb_id IS NOT NULL',
+    ];
 
     /**
      * The live files by their media item, with the column that makes them live, so the statement

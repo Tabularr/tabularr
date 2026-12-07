@@ -369,6 +369,30 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertSame([], $this->launched);
     }
 
+    /**
+     * PURGE-AND-ORDER-LEFTOVERS item 5: Set in Plex reads the order Plex shows the series in when it
+     * is pressed, never a read kept from an earlier open or the last sync, and keeps what it read
+     * as the order Plex shows, with the time it read it, so an order changed in Plex itself never
+     * keeps Set in Plex off or makes it act on what Plex no longer shows.
+     */
+    public function testSetInPlexFromCompareReadsTheOrderPlexShowsNowAndKeepsIt(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders];
+        $this->drawRows('1=order:tmdbAiring', kept: false);
+        // Since that read, a person set the series to TMDB Aired in Plex itself.
+        $this->orders->order = 'tmdbAiring';
+        $this->orders->reads = [];
+
+        $data = self::decoded($this->controller()->direct(self::routed('POST', [], ['wish' => 'order:tmdbAiring', 'name' => 'TMDB Aired']))->getBody())['data'] ?? null;
+
+        self::assertIsArray($data);
+        self::assertSame('Plex shows this series in TMDB Aired already.', $data['nothing'] ?? null);
+        self::assertContains('shows', $this->orders->reads, 'Plex was asked rather than the kept read.');
+        $row = $this->db->querySingle("SELECT remote_episode_order || '|' || remote_episode_order_name || '|' || (episode_order_read_at IS NOT NULL) FROM mediaserver_titles WHERE remote_id = '900'");
+        self::assertSame('tmdbAiring|The Movie Database (Aired)|1', $row);
+        self::assertSame([], $this->launched);
+    }
+
     /** Without an order Plex offers, nothing is read or set, because the dialog would open on Choose. */
     public function testSetInPlexFromCompareNeedsAnOrder(): void
     {

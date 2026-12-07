@@ -169,6 +169,9 @@ the rule that no session outlives the dialog.
   `JellyfinFamilyApiClient` names it in a listing of series alone, because naming it in every
   listing would change the URL of every recorded request. Emby answers `Aired` for a series that sets
   no order, so `JellyfinFamilyItemMapper::episodeOrder()` stores an Emby `Aired` as no order.
+  `episode_order_read_at` says when Tabularr last read these columns from the server, which a sync
+  stamps apart from the row's values and Set in Plex stamps through
+  `MediaServerTitleRepository::recordShownOrder()` when it reads the show on being pressed.
 - `mediaserver_libraries.episode_order` holds the ID of the order a library's shows follow when they
   set none, which a Plex library's own settings hold as `tmdbAiring` or `aired`, and an empty string
   for a library that has no such setting. Plex's list of sections carries no `showOrdering`, so each
@@ -1277,7 +1280,9 @@ series or movie a row. `MediaServerMetadataLocks` is the port, and Plex implemen
 
 - An item is locked only while its page is an episode or a movie with the GUID the sync read and holds the
   chosen file. A run that carries out a dry run also needs the GUID, title, and summary the dry run showed.
-  The dry run keeps a signature of each item in its run's results.
+  The dry run keeps a signature of each item in its run's results, and a mark on each series or movie it
+  reached, so a series that a dry run stopped by Run for Real never reached is locked as a run with no dry
+  run locks it.
 - A movie is one item, which is its own series in the record: `show_remote_id` is the movie's own ID, so
   Unlock and Undo Lock find its locks as they find a series'. It has no seasons, so Lock Seasons and Series
   and Unlock Seasons and Series change nothing of it.

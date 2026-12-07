@@ -970,6 +970,7 @@ class TaskPartialsController
             'undoLocks'        => $jobActions->undoLocks($id),
             'staysOpen'        => $definition?->getClassName() === LockMetadataInPlex::class ? LockMetadataInPlex::STAYS_OPEN : '',
             'retryIds'         => $this->retryIdsOf($id),
+            'realRunIds'       => $this->realRunIdsOf($job),
             'detailedWaits'    => $jobActions->detailedMediaInfoWaits($id),
             'scanSources'      => $job !== null ? ($this->scanSourcesOf([$job])[$job->id] ?? '') : '',
             'exportDownloadUrl' => $this->exportedViewFiles->downloadUrl($id),
@@ -1089,6 +1090,7 @@ class TaskPartialsController
             'undoLocks'     => $jobActions->undoLocks($id),
             'sideStages'    => $sideStages,
             'retryIds'      => $this->retryIdsOf($id),
+            'realRunIds'    => $this->realRunIdsOf($job),
             'detailedWaits' => $jobActions->detailedMediaInfoWaits($id),
             'scanSources'   => $this->scanSourcesOf([$job])[$job->id] ?? '',
             'noopsClearedDays' => $noopsClearedDays,
@@ -1179,6 +1181,22 @@ class TaskPartialsController
         $result = $this->taskJobRepository->retryIdsFor([$jobId])->log($this->resultHandler, __METHOD__);
 
         return $result->isSuccess() ? ($result->getValue()[$jobId] ?? []) : [];
+    }
+
+    /**
+     * The real runs of a dry run that Run for Real stopped, newest first, which its footer opens.
+     * Any other run, and a failed read, list none, so no other monitor pays for the read.
+     *
+     * @return list<int>
+     */
+    private function realRunIdsOf(?TaskJob $job): array
+    {
+        if ($job === null || !$job->isDryRun() || $job->status !== 'canceled') {
+            return [];
+        }
+        $result = $this->taskJobRepository->realRunIdsOf($job->id)->log($this->resultHandler, __METHOD__);
+
+        return $result->isSuccess() ? $result->getValue() : [];
     }
 
     /**

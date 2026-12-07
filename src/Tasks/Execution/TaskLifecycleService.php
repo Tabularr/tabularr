@@ -141,10 +141,15 @@ class TaskLifecycleService
     }
 
     /**
-     * Launches a completed dry run's scope and options with dry run disabled. The new run
-     * names the dry run it carries out, and its banner says which File List Source it kept. A
-     * launch that folded into a job already queued names the dry run on that job, as a
-     * retry does.
+     * Launches a dry run's scope and options with dry run disabled. The new run names the dry
+     * run it carries out, and its banner says which File List Source it kept. A launch that
+     * folded into a job already queued names the dry run on that job, as a retry does.
+     *
+     * A dry run that still waits or works is stopped as {@see cancel()} stops it, once the real
+     * run has launched, so a launch the task is refused leaves the dry run running. The real run
+     * takes the dry run's whole scope and plan, so it changes the files the dry run had not
+     * reached yet too, and the answer says the dry run was stopped with `stopped_dry_run`. A
+     * dry run already asked to stop runs nothing for real.
      *
      * @return Result<mixed>
      */
@@ -159,8 +164,12 @@ class TaskLifecycleService
             return $jobResult;
         }
         $job = $jobResult->getValue();
-        if (!$job->isDryRun() || !in_array($job->status, ['completed', 'completed_with_errors'], true)) {
-            return Result::invalidArgumentFailure('Only a completed dry run can run for real.', LogLevel::Notice)
+        $finished = in_array($job->status, ['completed', 'completed_with_errors'], true);
+        $working = JobLifecycle::isUnfinishedStatus($job->status)
+            && $job->status !== JobLifecycle::CancelRequested->value
+            && $job->cancelRequestedAt === null;
+        if (!$job->isDryRun() || (!$finished && !$working)) {
+            return Result::invalidArgumentFailure('Only a dry run that waits, works, or completed can run for real.', LogLevel::Notice)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -186,8 +195,17 @@ class TaskLifecycleService
             $this->taskJobLifecycleRepository->recordRealRunOrigin($realJobId, $jobId)
                 ->log($this->resultHandler, __METHOD__);
         }
+        if ($finished) {
+            return $launch;
+        }
 
-        return $launch;
+        // The real run stands whether or not the stop goes through, because a dry run left
+        // running changes no file, and the stop's own failure is logged where it happens.
+        $this->cancel($jobId)->log($this->resultHandler, __METHOD__);
+        $payload['stopped_dry_run'] = true;
+
+        return Result::successWithArray($payload, 'Stopped dry run #' . $jobId . ' and launched its real run.')
+            ->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

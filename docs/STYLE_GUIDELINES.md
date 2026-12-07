@@ -1629,6 +1629,9 @@ All modals share this anatomy. Reuse `.modal-backdrop`, `.modal-content`, `.moda
   `initialFocus: "cancel"`, so a key meant for the page confirms nothing. Such a dialog goes on from
   its OK button alone, so Enter on a checked box confirms nothing either. An `hx-confirm` asks for it
   with `data-confirm-focus="cancel"`, and for a box that has to be checked with `data-confirm-check`.
+  An `hx-confirm` whose request changes the region its button sits in, as Run for Real does when it
+  stops a dry run, carries `data-confirm-hold`, so no refresh of that region removes the button
+  before its answer arrives.
   Every confirmation is a `confirmAsk()`, and no view or script draws one of its own.
   `ConfirmsGoThroughTheConfirmScriptTest` fails a dialog whose red or amber button submits it,
   unless it lists the dialog with the reason it is not a yes-or-no question.
@@ -2883,10 +2886,15 @@ detail band's Metadata line uses for each source it names.
 ```
 
 The detail band's Metadata line, "Metadata from Radarr, TMDB, and Plex", sits at the band's
-bottom right in the band's own text color and at the caption size, and
-`App\Web\Presenters\MetadataSourcesLine` draws it. Each name is a part that never wraps inside, the
-first holding "Metadata from", so a narrow band breaks the line only between names and every line
-ends at the right edge. The word Metadata and each name carry the app's tooltip, with no underline
+bottom right beside the tabs, at the caption size, and `App\Web\Presenters\MetadataSourcesLine`
+draws it. It is secondary text that a person reads last, so it takes `--header-text-muted` and
+casts `--header-text-shade` close around its letters, which holds it at the band's right end,
+where the shade over the picture is lightest. Each name is a part that never wraps inside, the
+first holding "Metadata from", so the line breaks only between names and every line ends at the
+right edge. Beside the tabs it takes two lines at most, centered in the tab row, so it never
+pushes the tabs, the IDs, or the path. Where it would take more, `app/media-panel-sheet` hides it
+on the band and the sheet shows it under the tabs as one line, which a shut sheet sheds with the
+band's other details. The word Metadata and each name carry the app's tooltip, with no underline
 until a link is under the pointer.
 
 ### Chip
@@ -3400,9 +3408,8 @@ take their widths from `breakdown-num` and `breakdown-pct` under `--fixed`.
 Stylesheet `media-panel.css`. The band above the media table, which shows one view at a time:
 `media-panel-view--idle` for the library band, `media-panel-view--details` for a loaded title
 or file, and `media-panel-view--selection` for the selection band. `app/panel-layout` writes the
-view onto the frame as `data-view`. The frame's height is the band's, Full at 122px, or 140px
-below the Narrow breakpoint, where a title band puts its line of sources over its tabs, or Slim
-at 44px as the panel shell's `data-band` says, the same for all three views, so the table stays
+view onto the frame as `data-view`. The frame's height is the band's, Full at 122px at every
+width or Slim at 44px as the panel shell's `data-band` says, the same for all three views, so the table stays
 where it is when the selection changes, and the slim library band is one line with the
 library's name, its figures, its recent count, and Explore Library. The 220px sheet adds to it
 while the shell's `data-sheet` is `open`: the tabs' panes under the detail and selection bands
