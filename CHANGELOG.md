@@ -23,6 +23,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Run for Real works while a dry run waits or works.** When the first results of a dry
+  run already look right, *Run for Real* in the task monitor no longer waits for the dry run to
+  finish. Its question says that the dry run stops first and that the real run takes every file the
+  dry run was given, including the files it has not reached yet. The dry run then ends as canceled,
+  and its monitor has a button that opens the real run. A task that cannot run for real, such as one
+  while Library Access is read only, says why and leaves the dry run working. A series that the
+  stopped dry run of Lock Titles and Summaries in Plex never reached is locked as Plex shows it then.
+
 - **UI — Metadata Matches' search finds a title by its ID.** The search field of every view of
   Metadata Matches finds a title by its TMDB, TVDB, or IMDb ID, such as `tmdb-85940`,
   `tvdb-356032`, or `tt9348718`, and a series by the ID of a TMDB episode group Tabularr fetched for

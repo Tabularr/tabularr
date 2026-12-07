@@ -55,7 +55,7 @@ function attr(elt, name) {
  * only by beating the next tick.
  *
  * While a dialog is pending, a swap that would delete the element the answer is sent from is
- * canceled. Nothing is lost, because the canceled swap is a background refresh and the next
+ * canceled, whether the region comes as the response's target or out of band. Nothing is lost, because the canceled swap is a background refresh and the next
  * one repaints. Only a swap that would destroy the pending element is touched.
  *
  * @param {HTMLElement | null} elt
@@ -76,11 +76,15 @@ function shieldFromSwaps(elt) {
         }
     };
 
-    // The capture phase, so a handler in between cannot hide the swap from this.
+    // The capture phase, so a handler in between cannot hide the swap from this. A region a
+    // response sends out of band is announced as htmx:oobBeforeSwap instead, with the same
+    // detail, as the task monitor's file list sends its footer with every pull.
     document.body.addEventListener("htmx:beforeSwap", shield, true);
+    document.body.addEventListener("htmx:oobBeforeSwap", shield, true);
 
     return function () {
         document.body.removeEventListener("htmx:beforeSwap", shield, true);
+        document.body.removeEventListener("htmx:oobBeforeSwap", shield, true);
     };
 }
 
@@ -239,8 +243,16 @@ export function initHtmxConfirm() {
         void answer.then(function (ok) {
             // Lifted before the request rather than after, because the confirmed request's
             // own response may swap the region the button sits in and a shield still up would
-            // eat the update that was asked for.
-            unshield();
+            // eat the update that was asked for. An element with `data-confirm-hold` keeps it
+            // until its request ends instead, because its request changes what the region
+            // around it shows, as Run for Real does when it stops a dry run, and a refresh
+            // that arrives before the answer would detach it so that it never hears the answer.
+            const holds = ok && elt !== null && elt.hasAttribute("data-confirm-hold");
+            if (holds) {
+                elt.addEventListener("htmx:afterRequest", unshield, {once: true});
+            } else {
+                unshield();
+            }
             if (!ok) {
                 return;
             }

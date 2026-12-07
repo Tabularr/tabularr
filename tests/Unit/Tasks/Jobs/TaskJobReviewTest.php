@@ -251,6 +251,18 @@ final class TaskJobReviewTest extends TestCase
         self::assertSame([], self::assertSucceeded($this->jobs->retryIdsFor([])));
     }
 
+    /** The real runs of a dry run are listed newest first, which a stopped dry run's monitor opens. */
+    public function testRealRunsAreListedNewestFirstForTheDryRunTheyCarryOut(): void
+    {
+        $this->db->exec("INSERT INTO jobs (id, task_key, status, real_run_of_job_id, retry_of_job_id) VALUES
+            (10, 'rename', 'completed', 1, NULL), (11, 'rename', 'queued', 1, NULL),
+            (12, 'rename', 'queued', 5, NULL), (13, 'rename', 'queued', NULL, 1)");
+
+        self::assertSame([11, 10], self::assertSucceeded($this->jobs->realRunIdsOf(1)));
+        self::assertSame([], self::assertSucceeded($this->jobs->realRunIdsOf(2)));
+        self::assertSame([], self::assertSucceeded($this->jobs->realRunIdsOf(0)));
+    }
+
     public function testALaterCleanRunOfTheSameTaskAndPathsIsFoundForEachUnreviewedError(): void
     {
         $this->db->exec('DELETE FROM jobs');

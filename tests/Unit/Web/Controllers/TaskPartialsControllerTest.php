@@ -94,6 +94,10 @@ final class TaskPartialsControllerTest extends TestCase
     {
         $this->taskJobRepository = $this->createMock(TaskJobRepository::class);
         $this->taskJobRepository->method('retryIdsFor')->willReturn(Result::successWithArray([]));
+        // Run 5 is a dry run that Run for Real stopped, and run 61 carries it out.
+        $this->taskJobRepository->method('realRunIdsOf')->willReturnCallback(
+            static fn(int $id): Result => Result::successWithArray($id === 5 ? [61] : []),
+        );
         $this->taskJobRepository->method('laterSuccessesFor')->willReturn(Result::successWithArray([]));
         $this->taskJobRepository->method('listJobsEndedSince')->willReturn(Result::successWithArray([]));
         $this->taskFileHistoryRepository = $this->createMock(TaskFileHistoryRepository::class);
@@ -1307,6 +1311,27 @@ final class TaskPartialsControllerTest extends TestCase
         self::assertSame('partials/task-monitor-modal.php', $this->renderedTemplate);
         self::assertSame(TaskMonitorMode::Files, $data['mode']);
         self::assertSame(3, $this->row($data, 'tabCounts')['all'], 'The shell paints the tab counts before its first pull.');
+    }
+
+    /** A dry run that Run for Real stopped hands its real runs to the footer of both monitor bodies. */
+    public function testAStoppedDryRunHandsItsRealRunToTheFooter(): void
+    {
+        $this->fileTableJob($this->job(5, TaskKeys::of(ConvertToMkv::class), 'canceled', options: ['dry_run' => true]));
+        $this->taskRegistry->method('get')->willReturn($this->definition('Convert to MKV', 'convert'));
+        $this->taskFileHistoryRepository->method('jobIdsWithFileHistory')->willReturn(Result::successWithArray([5]));
+        $this->taskLogRepository->method('jobIdsWithLogs')->willReturn(Result::successWithArray([]));
+        $this->taskJobRepository->method('progressStages')->willReturn(Result::successWithObject(StageSnapshot::empty()));
+        $this->taskFileHistoryRepository->method('getFileHistoryPageForJob')->willReturn(Result::successWithArray(['rows' => []]));
+
+        $shell = $this->renderOf(fn() => $this->controller->taskMonitorPartial(
+            new Request('GET', '/partials/task-monitor/5', routeParams: ['id' => '5']),
+        ));
+        self::assertSame([61], $shell['realRunIds'] ?? null);
+
+        $files = $this->renderOf(fn() => $this->controller->taskMonitorFilesPartial(
+            new Request('GET', '/partials/task-monitor/5/files', routeParams: ['id' => '5']),
+        ));
+        self::assertSame([61], $files['realRunIds'] ?? null);
     }
 
     // Task monitor file table

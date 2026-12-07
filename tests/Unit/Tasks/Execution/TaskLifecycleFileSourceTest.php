@@ -83,8 +83,12 @@ final class TaskLifecycleFileSourceTest extends TestCase
     {
         foreach (self::ORIGINS as $start => $origin) {
             foreach ([null, 'automatic', 'disk', 'database'] as $fileSource) {
-                foreach (['retry', 'runForReal'] as $repeat) {
-                    $label = sprintf('%s of a run %s started%s', $repeat === 'retry' ? 'Retry' : 'Run for real', $start, $fileSource === null ? '' : ' with File List Source ' . $fileSource);
+                foreach (['retry', 'runForReal', 'runForRealWhileWorking'] as $repeat) {
+                    $label = sprintf('%s of a run %s started%s', match ($repeat) {
+                        'retry' => 'Retry',
+                        'runForReal' => 'Run for real',
+                        default => 'Run for real while the dry run works',
+                    }, $start, $fileSource === null ? '' : ' with File List Source ' . $fileSource);
                     yield $label => [$origin, $fileSource, $repeat];
                 }
             }
@@ -100,7 +104,7 @@ final class TaskLifecycleFileSourceTest extends TestCase
     public function testTheNewRunFindsItsFilesWhereTheOriginalDid(string $origin, ?string $fileSource, string $repeat): void
     {
         $options = ['dry_run' => true] + ($fileSource === null ? [] : ['file_source' => $fileSource]);
-        $original = $this->job($origin, $options);
+        $original = $this->job($origin, $options, $repeat === 'runForRealWhileWorking' ? 'running' : 'completed');
 
         $launch = $this->repeat($original, $repeat);
 
@@ -240,10 +244,10 @@ final class TaskLifecycleFileSourceTest extends TestCase
     }
 
     /** @param array<string, mixed> $options */
-    private function job(string $origin, array $options): TaskJob
+    private function job(string $origin, array $options, string $status = 'completed'): TaskJob
     {
         return self::assertSucceeded(TaskJob::fromRow([
-            'id' => 7, 'task_key' => TaskKeys::of(ConvertToMkv::class), 'status' => 'completed',
+            'id' => 7, 'task_key' => TaskKeys::of(ConvertToMkv::class), 'status' => $status,
             'trigger_source' => $origin === 'external' ? 'manual' : $origin, 'origin' => $origin,
             'target_paths_json' => json_encode([self::FOLDER]), 'options_json' => json_encode($options),
         ]));
@@ -261,11 +265,17 @@ final class TaskLifecycleFileSourceTest extends TestCase
 
             return Result::successWithArray(['job_id' => 99]);
         });
+        // A dry run that still works is stopped once its real run launched.
+        $lifecycle = self::createStub(TaskJobLifecycleRepository::class);
+        $lifecycle->method('requestCancel')->willReturn(Result::successWithInt(1));
+        $lifecycle->method('forceCancelFinalize')->willReturn(Result::successWithInt(1));
+        $mercure = self::createStub(MercurePublisher::class);
+        $mercure->method('publishJobQueued')->willReturn(Result::success());
         $service = new TaskLifecycleService(
             $handler,
             $jobs,
-            self::createStub(TaskJobLifecycleRepository::class),
-            self::createStub(MercurePublisher::class),
+            $lifecycle,
+            $mercure,
             self::createStub(ResultHandler::class),
             self::createStub(LoggerInterface::class),
             self::createStub(TaskFileHistoryRepository::class),

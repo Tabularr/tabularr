@@ -1280,7 +1280,9 @@ series or movie a row. `MediaServerMetadataLocks` is the port, and Plex implemen
 
 - An item is locked only while its page is an episode or a movie with the GUID the sync read and holds the
   chosen file. A run that carries out a dry run also needs the GUID, title, and summary the dry run showed.
-  The dry run keeps a signature of each item in its run's results.
+  The dry run keeps a signature of each item in its run's results, and a mark on each series or movie it
+  reached, so a series that a dry run stopped by Run for Real never reached is locked as a run with no dry
+  run locks it.
 - A movie is one item, which is its own series in the record: `show_remote_id` is the movie's own ID, so
   Unlock and Undo Lock find its locks as they find a series'. It has no seasons, so Lock Seasons and Series
   and Unlock Seasons and Series change nothing of it.

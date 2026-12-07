@@ -1560,6 +1560,33 @@ class TaskJobRepository
     }
 
     /**
+     * The runs that carry out the dry run `$jobId` for real, newest first. A dry run that Run
+     * for Real stopped opens the newest one from its monitor, over `idx_jobs_real_run_of`.
+     *
+     * @return Result<list<int>>
+     */
+    public function realRunIdsOf(int $jobId): Result
+    {
+        if ($jobId < 1) {
+            return Result::successWithArray([], 'realRunIdsOf: no job ID.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $rows = $this->sqliteStatementRunner->fetchAll(
+            'SELECT id FROM "jobs" WHERE real_run_of_job_id = :id ORDER BY id DESC',
+            [':id' => [$jobId, SQLITE3_INTEGER]],
+            'realRunIdsOf',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+
+        $ids = array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $rows->getValue());
+
+        return Result::successWithArray($ids, 'Real runs read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * The first clean later run of each given unreviewed error run, keyed by that run.
      *
      * A clean later run has the same task and target paths, a larger id, the status

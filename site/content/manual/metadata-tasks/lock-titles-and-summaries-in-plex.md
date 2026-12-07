@@ -55,7 +55,7 @@ It writes no text of its own, and it changes none of your files.
 
    An item that changed since step 3 is left.
 
-The dry run does the first five and shows what of each series or movie would be locked, counted by kind, such as "The titles and summaries of 1 series and 13 episodes would be locked." Where a field would not be locked of every item, because it is locked already or empty, the result counts each field, such as "14 titles and 13 summaries of 1 series and 13 episodes would be locked." *Run for Real* then locks an item only while it is the same item with the same text as the dry run showed.
+The dry run does the first five and shows what of each series or movie would be locked, counted by kind, such as "The titles and summaries of 1 series and 13 episodes would be locked." Where a field would not be locked of every item, because it is locked already or empty, the result counts each field, such as "14 titles and 13 summaries of 1 series and 13 episodes would be locked." *Run for Real* then locks an item only while it is the same item with the same text as the dry run showed. When *Run for Real* stopped the dry run before it reached a series or movie, the real run locks that series or movie as Plex shows it then, as a run without a dry run does.
 
 ### What a lock holds, and what stays open
 
