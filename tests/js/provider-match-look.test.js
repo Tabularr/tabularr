@@ -105,7 +105,7 @@ function remWidths(property) {
     return widths;
 }
 
-describe("The table of Media Server Episodes", () => {
+describe("The table of Media Server Matching", () => {
     // The table's card measured 1,008 pixels wide in a window of 1280 pixels, with the sidebar,
     // in Chrome on Windows, whose scrollbars take room where a browser with overlay scrollbars
     // leaves the card wider.
@@ -164,8 +164,8 @@ describe("The table of Media Server Episodes", () => {
         }
     });
 
-    // A series' name has the size of a title on To Decide, so the two areas read alike.
-    it("names each series at the size of a title on To Decide", () => {
+    // A series' name has the size of a title on Potential Match, so the two areas read alike.
+    it("names each series at the size of a title on Potential Match", () => {
         expect(rule(".pm-wrong-head__name")?.["font-size"]).toBe(rule(".pm-row-title")?.["font-size"]);
     });
 

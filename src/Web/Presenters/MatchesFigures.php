@@ -22,9 +22,9 @@ final readonly class MatchesFigures
      * @param bool $serversOn Whether a media server that holds series is on and read.
      * @param int $serversConnected The media server connections that are turned on, read or not, so
      *        a server whose series Tabularr has not read yet is told from no server at all.
-     * @param int $toDecide The titles To Decide lists.
-     * @param array<string, int> $notFound The titles Not Found lists, keyed by the provider's label.
-     * @param int $moved The pairs Moved Titles lists.
+     * @param int $toDecide The titles Potential Match lists.
+     * @param array<string, int> $notFound The titles No Match lists, keyed by the provider's label.
+     * @param int $moved The pairs Moved lists.
      * @param int $hidden The titles and the files Hidden lists.
      * @param list<array{service: string, label: string, count: int, needed: int, unneeded: array<string, int>, fetchFailed: int}> $missing
      *        Each usable provider: the titles its Missing view lists, how many of them are of a kind
@@ -38,7 +38,7 @@ final readonly class MatchesFigures
      * @param list<array{name: string, shown: int, wrong: int}> $servers Each media server, with the episodes it shows and the files it shows wrong.
      * @param CompareFigures|null $compare The counts of Compare Providers, or null while TMDB or TheTVDB is off.
      * @param list<array{service: string, label: string, count: int}> $matched Each usable provider with the movies and series its Matched view lists.
-     * @param int $yours The title matches a person decided, which Your Matches lists.
+     * @param int $yours The title matches a person decided, which Set by You lists.
      */
     public function __construct(
         public bool $matchingOn = true,

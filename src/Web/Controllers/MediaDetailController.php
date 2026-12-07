@@ -30,7 +30,6 @@ use App\Web\Config\Icon;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Presenters\EmptyState;
-use App\Web\Presenters\EpisodeOrderPanel;
 use App\Web\Presenters\GrowthMeasures;
 use App\Web\Presenters\LibraryPeekCard;
 use App\Web\Presenters\MediaComparisonTable;
@@ -55,7 +54,6 @@ use App\Web\Repositories\MediaFolderFile;
 use App\Web\Repositories\MediaTitleCommandsRepository;
 use App\Web\Repositories\TitleCastRepository;
 use App\Web\Repositories\TitleDetailsRepository;
-use App\Web\Services\EpisodeOrderChoices;
 use App\Web\Services\MediaDetailTextLists;
 use App\Web\Services\MediaTableService;
 use App\Web\Services\MetadataChoicePanels;
@@ -92,7 +90,6 @@ class MediaDetailController
         private readonly MediaTitleCommandsRepository $titleCommands,
         private readonly LibraryRegistry $libraryRegistry,
         private readonly UnreachableRootGuard $rootGuard,
-        private readonly EpisodeOrderChoices $episodeOrders,
         private readonly SetEpisodeOrderPreview $orderPreview,
         private readonly FolderEventsRepository $folderEventsRepository,
         private readonly MetadataChoicePanels $metadataChoicePanels,
@@ -452,51 +449,6 @@ class MediaDetailController
         }
 
         return $this->titleTagStrip->groupsResponse($titleId);
-    }
-
-    /**
-     * A series' episode order for each metadata provider that serves its episodes, which the
-     * Order pane fetches on its first open. Any other title answers nothing.
-     */
-    public function titleEpisodeOrderPanel(Request $request): Response
-    {
-        $titleId = $request->getRouteId();
-        if ($titleId === null) {
-            return Response::html(self::errorLine('Invalid title ID.'), 400);
-        }
-        $panels = $this->episodeOrders->panels($titleId)->log($this->resultHandler, __METHOD__);
-        if ($panels->isFailure()) {
-            return Response::html(self::errorLine('The episode order could not be read.'));
-        }
-
-        return Response::html($this->viewRenderer->render('partials/media-detail/episode-order.php', ['titleId' => $titleId, 'panels' => $panels->getValue()]));
-    }
-
-    /**
-     * POST /ui/title/{id}/episode-order records a person's episode order for one metadata
-     * provider, or Automatic, queues the series' refetch, and answers the choices again.
-     */
-    public function chooseEpisodeOrder(Request $request): Response
-    {
-        $titleId = $request->getRouteId();
-        if ($titleId === null) {
-            return Response::html(self::errorLine('Invalid title ID.'), 400);
-        }
-        $chosen = $this->episodeOrders->choose($titleId, $request->getStringInput('service'), $request->getStringInput('order'))
-            ->log($this->resultHandler, __METHOD__);
-        if ($chosen->isFailure()) {
-            return Response::html(self::errorLine(ReaderMessage::of($chosen)), $chosen->isInvalidArgumentFailure() ? 400 : 500);
-        }
-
-        // The choice changes its own panel alone, and a list that cannot be read leaves the others out.
-        $panels = $this->episodeOrders->panels($titleId)->log($this->resultHandler, __METHOD__);
-        $shown = array_map(
-            static fn(EpisodeOrderPanel $panel): EpisodeOrderPanel => $panel->service === $chosen->getValue()->service ? $chosen->getValue() : $panel,
-            $panels->isSuccess() ? $panels->getValue() : [$chosen->getValue()],
-        );
-        $response = Response::html($this->viewRenderer->render('partials/media-detail/episode-order.php', ['titleId' => $titleId, 'panels' => $shown]));
-
-        return $chosen->getValue()->undo === null ? $response : MetadataChoicesController::announceOrder($response, $titleId, $this->logger);
     }
 
     public function titleByPath(Request $request): Response

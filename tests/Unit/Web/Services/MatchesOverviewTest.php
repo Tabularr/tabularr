@@ -63,7 +63,7 @@ final class MatchesOverviewTest extends TestCase
 
         self::assertSame([11, 4, [['name' => 'Plex Main', 'shown' => 500, 'wrong' => 15]]], [$figures->wrongShown, $figures->wrongWaiting, $figures->servers]);
         self::assertSame(6, $figures->hidden, 'Hidden counts the files a person hid beside the titles.');
-        self::assertSame(['count' => 11, 'name' => 'Metadata Matches, 11 files wait under Media Server Episodes'], $overview->waiting());
+        self::assertSame(['count' => 11, 'name' => 'Metadata Matches, 11 files wait under Media Server Matching'], $overview->waiting());
     }
 
     /**
@@ -154,7 +154,7 @@ final class MatchesOverviewTest extends TestCase
 
     /**
      * Past Title Matching, the top bar reads only the counts that can wait: the few counts of Title Matching,
-     * one snapshot of the stored Episodes groups, and Media Server Episodes. It never reads Compare
+     * one snapshot of the stored Episodes groups, and Media Server Matching. It never reads Compare
      * Providers or the counts of the titles that need nothing, and it counts what the whole
      * figures count.
      */

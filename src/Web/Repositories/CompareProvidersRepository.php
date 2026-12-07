@@ -32,9 +32,9 @@ use App\Web\Presenters\CompareSide;
  * because a provider type has one connection in practice. Each query takes that connection of
  * each site, and the side says which of the two has the thing listed and which lacks it.
  *
- * - Missing Titles: a movie or series the having site holds a fetched record of, and the lacking
+ * - Only on TVDB or TMDB: a movie or series the having site holds a fetched record of, and the lacking
  *   site holds no record of, because the lacking site's last search found nothing for it or a
- *   person marked it as not on that site. A title that waits under To Decide for the lacking site
+ *   person marked it as not on that site. A title that waits under Potential Match for the lacking site
  *   is counted apart, because a search found candidates for it.
  * - Unlinked Records: a title both sites hold a fetched record of, whose record on the lacking
  *   site names no record of the having site, or names another one.
@@ -44,8 +44,8 @@ use App\Web\Presenters\CompareSide;
  *   episodes are split. On the TheTVDB side a series is listed only when no TMDB order Tabularr
  *   keeps splits it as TheTVDB does, because such an order already gives a person what they need.
  *
- * A search keeps the titles whose name, year, or folder holds its text, and a search of digits
- * also keeps the titles whose id on either site is that number.
+ * A search keeps the titles it finds by name, year, folder, or ID, and a search of digits also
+ * keeps the titles whose record on either site has that number as its ID.
  */
 class CompareProvidersRepository
 {
@@ -57,7 +57,7 @@ class CompareProvidersRepository
     }
 
     /**
-     * One page of Missing Titles, the best known first by the having site's count of votes, which
+     * One page of Only on TVDB or TMDB, the best known first by the having site's count of votes, which
      * only TMDB keeps, then by title. Each row names the media manager in use that names the
      * title's id on the lacking site, if one does, with the id, the manager's connection, and the
      * word the manager names the title by in its addresses, which its link to the title needs,
@@ -109,8 +109,8 @@ class CompareProvidersRepository
     }
 
     /**
-     * How many titles Missing Titles lists, and with `$state` Review, how many titles the having
-     * site holds that wait under To Decide for the lacking site instead.
+     * How many titles Only on TVDB or TMDB lists, and with `$state` Review, how many titles the having
+     * site holds that wait under Potential Match for the lacking site instead.
      *
      * @return Result<int>
      */
@@ -372,7 +372,7 @@ class CompareProvidersRepository
     }
 
     /**
-     * The FROM and WHERE of Missing Titles from `media_titles mt`: the title's record on the
+     * The FROM and WHERE of Only on TVDB or TMDB from `media_titles mt`: the title's record on the
      * having site as `h`, the lacking site's attempt as `a`, and the person's choices for it as `c`.
      */
     private function missing(CompareSide $side, CompareSites $sites, ?TitleSearch $search, MetadataProviderMatchState $state): SqlFragment

@@ -239,19 +239,6 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=#logs-file-inventory', 'innerHTML'],
             ['hx-target=#logs-file-inventory', 'innerHTML'],
         ],
-        'partials/media-detail/episode-order.php' => [
-            // Use on an order draws the choices again, and so does a choice.
-            ['hx-target=this', 'outerHTML'],
-            ['id=(php)', 'outerHTML'],
-        ],
-        'partials/media-detail/episode-orders.php' => [
-            // Compare opens its dialog, and each action draws the block again.
-            ['hx-target=closest .eo-block', 'outerHTML'],
-            ['hx-target=closest .eo-block', 'outerHTML'],
-            ['hx-target=closest .eo-block', 'outerHTML'],
-            ['hx-target=#task-log-modal-anchor', 'innerHTML'],
-            ['hx-target=closest .eo-block', 'outerHTML'],
-        ],
         'partials/media-detail/metadata-locks.php' => [
             // Unlock draws the lines again.
             ['hx-target=closest .media-detail__locks', 'outerHTML'],
@@ -331,6 +318,9 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/review-matches-order-card.php' => [
             ['hx-target=#task-log-modal-anchor', 'innerHTML'],
+            // Fetch Other TMDB Orders and the next episode's Hide for This Series draw the card again.
+            ['hx-target=closest [data-match-target]', 'outerHTML'],
+            ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],

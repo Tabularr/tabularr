@@ -344,7 +344,7 @@ class MetadataProviderMatchRepository
      * lists only titles of the kinds it names. See {@see self::reviewCount()} for which titles wait.
      *
      * @param array<int, list<MediaKind>> $kindsByConnection
-     * @param TitleSearch|null $search Keeps only the titles whose name, year, or folder holds its text.
+     * @param TitleSearch|null $search Keeps only the titles the search finds by name, year, folder, or ID.
      * @return Result<list<array{connectionId: int, mediaTitleId: int, kind: ?MediaKind, title: string, titlePath: string, year: ?int, ids: array<string, string>, attemptedAt: string}>>
      */
     public function reviewPage(array $kindsByConnection, int $limit, int $offset, ?TitleSearch $search = null): Result
@@ -396,7 +396,7 @@ class MetadataProviderMatchRepository
      * anchors, does not wait. A title the person hid for the connection's provider does not wait.
      *
      * @param array<int, list<MediaKind>> $kindsByConnection
-     * @param TitleSearch|null $search Counts only the titles whose name, year, or folder holds its text.
+     * @param TitleSearch|null $search Counts only the titles the search finds by name, year, folder, or ID.
      * @return Result<int>
      */
     public function reviewCount(array $kindsByConnection, ?TitleSearch $search = null): Result
@@ -426,7 +426,7 @@ class MetadataProviderMatchRepository
      *
      * @param non-empty-list<int> $connectionIds The provider type's usable connections, lowest first.
      * @param list<MediaKind> $kinds
-     * @param TitleSearch|null $search Keeps only the titles whose name, year, or folder holds its text.
+     * @param TitleSearch|null $search Keeps only the titles the search finds by name, year, folder, or ID.
      * @param array<string, string> $ownSchemes Each provider type's own id scheme, such as `tmdb`, so a match a person confirmed whose record the provider no longer holds is listed too.
      * @return Result<list<MissingTitleRow>>
      */
@@ -444,7 +444,7 @@ class MetadataProviderMatchRepository
      * provider, so the list holds what still waits for a person and nothing a decision settled.
      *
      * @param array<string, array{0: non-empty-list<int>, 1: list<MediaKind>}> $scope Each provider type's usable connections, lowest first, and the kinds asked about.
-     * @param TitleSearch|null $search Keeps only the titles whose name, year, or folder holds its text.
+     * @param TitleSearch|null $search Keeps only the titles the search finds by name, year, folder, or ID.
      * @return Result<list<MissingTitleRow>>
      */
     public function notFoundPage(array $scope, int $limit, int $offset, ?TitleSearch $search = null): Result
@@ -458,7 +458,7 @@ class MetadataProviderMatchRepository
      * whose fetch failed and that no person decided for {@see self::ONLY_FETCH_FAILED}.
      *
      * @param array<string, array{0: non-empty-list<int>, 1: list<MediaKind>}> $scope
-     * @param TitleSearch|null $search Counts only the titles whose name, year, or folder holds its text.
+     * @param TitleSearch|null $search Counts only the titles the search finds by name, year, folder, or ID.
      * @return Result<array<string, int>>
      */
     public function missingCounts(array $scope, string $only, ?TitleSearch $search = null): Result
@@ -522,7 +522,7 @@ class MetadataProviderMatchRepository
      *
      * @param non-empty-list<int> $connectionIds
      * @param list<MediaKind> $kinds
-     * @param TitleSearch|null $search Counts only the titles whose name, year, or folder holds its text.
+     * @param TitleSearch|null $search Counts only the titles the search finds by name, year, folder, or ID.
      * @param array<string, string> $ownSchemes Each provider type's own id scheme, such as `tmdb`, so a match a person confirmed whose record the provider no longer holds is listed too.
      * @return Result<int>
      */
@@ -540,7 +540,7 @@ class MetadataProviderMatchRepository
      *
      * @param non-empty-list<int> $connectionIds The provider type's usable connections, lowest first.
      * @param list<MediaKind> $kinds
-     * @param TitleSearch|null $search Keeps only the titles whose name, year, or folder holds its text.
+     * @param TitleSearch|null $search Keeps only the titles the search finds by name, year, folder, or ID.
      * @param array<string, string> $ownSchemes Each provider type's own id scheme, such as `tmdb`, so a confirmed match whose record is gone is left out.
      * @return Result<list<MissingTitleRow>>
      */
@@ -554,7 +554,7 @@ class MetadataProviderMatchRepository
      *
      * @param non-empty-list<int> $connectionIds
      * @param list<MediaKind> $kinds
-     * @param TitleSearch|null $search Counts only the titles whose name, year, or folder holds its text.
+     * @param TitleSearch|null $search Counts only the titles the search finds by name, year, folder, or ID.
      * @param array<string, string> $ownSchemes Each provider type's own id scheme, such as `tmdb`, so a confirmed match whose record is gone is left out.
      * @return Result<int>
      */
@@ -569,7 +569,7 @@ class MetadataProviderMatchRepository
      *
      * @param array<string, non-empty-list<int>> $connectionsByService
      * @param list<MediaKind> $kinds
-     * @param TitleSearch|null $search Keeps only the titles whose name, year, or folder holds its text.
+     * @param TitleSearch|null $search Keeps only the titles the search finds by name, year, folder, or ID.
      * @param array<string, string> $ownSchemes Each provider type's own id scheme, such as `tmdb`, so a match a person confirmed whose record the provider no longer holds is listed too.
      * @return Result<list<MissingTitleRow>>
      */
@@ -583,7 +583,7 @@ class MetadataProviderMatchRepository
      *
      * @param array<string, non-empty-list<int>> $connectionsByService
      * @param list<MediaKind> $kinds
-     * @param TitleSearch|null $search Counts only the titles whose name, year, or folder holds its text.
+     * @param TitleSearch|null $search Counts only the titles the search finds by name, year, folder, or ID.
      * @param array<string, string> $ownSchemes Each provider type's own id scheme, such as `tmdb`, so a match a person confirmed whose record the provider no longer holds is listed too.
      * @return Result<int>
      */
@@ -727,8 +727,8 @@ class MetadataProviderMatchRepository
 
     /**
      * The condition on attempt `a` and title `mt` of a title waiting in Metadata Matches, or null
-     * when no connection names a kind. A search keeps only the titles whose name, year, or folder
-     * holds its text.
+     * when no connection names a kind. A search keeps only the titles it finds by name, year,
+     * folder, or ID.
      *
      * @param array<int, list<MediaKind>> $kindsByConnection
      */
@@ -772,7 +772,7 @@ class MetadataProviderMatchRepository
      * hides a few titles of many. Checking every title for a hidden choice would scan all of
      * `media_titles`, about 7 ms over 14,000 titles against 0.9 ms this way.
      *
-     * A search keeps only the titles whose name, year, or folder holds its text, and `$only`
+     * A search keeps only the titles the search finds by name, year, folder, or ID, and `$only`
      * keeps only the missing titles of one reason, as {@see self::onlyWhere()} says.
      *
      * @param non-empty-list<int> $connectionIds
@@ -1028,7 +1028,7 @@ class MetadataProviderMatchRepository
     }
 
     /**
-     * The name, folder, year, kind, and IDs of each of these titles, for the rows of Missing Titles
+     * The name, folder, year, kind, and IDs of each of these titles, for the rows of Only on TVDB or TMDB
      * on Compare Providers, which draw each title as Title Matching does. A title that is gone is
      * left out.
      *

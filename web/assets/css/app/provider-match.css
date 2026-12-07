@@ -174,8 +174,8 @@
 
 /* The search field of the toolbar, wider than a toolbar's own field so its placeholder fits whole. */
 .pm-toolbar .search-field.pm-search {
-    flex-basis: 280px;
-    width: 280px;
+    flex-basis: 300px;
+    width: 300px;
     max-width: 100%;
 }
 
@@ -257,6 +257,17 @@
    not scrolled draws no line. */
 .pm-seasons-box.is-scrolled .pm-seasons__name {
     box-shadow: inset -1px 0 0 var(--border-emphasis);
+}
+
+/* The season table on a series' Order tab stands on the detail panel rather than on a card, whose
+   top fades from the header's color, so its names show the panel through them, and take the
+   panel's background only while the seasons pass under them. */
+.pm-season-block--info .pm-seasons__name {
+    background: transparent;
+}
+
+.pm-season-block--info .pm-seasons-box.is-scrolled .pm-seasons__name {
+    background: var(--bg-surface);
 }
 
 .pm-seasons thead .pm-seasons__name {
@@ -642,7 +653,7 @@
     overflow-x: auto;
 }
 
-/* The files of Media Server Episodes and of Hidden, as a list of episodes under their series.
+/* The files of Media Server Matching and of Hidden, as a list of episodes under their series.
    The table is a fixed one, and every column keeps a set width but On Disk, which takes the room
    the others leave, so the file's name has about 39rem at 1280 pixels and is nearly always whole.
    Every value stays on one line, cut with an ellipsis and whole in its tooltip, so every row is the
@@ -675,7 +686,7 @@
     color: var(--text-emphasis);
 }
 
-/* The heading row of a series: its name at the size of a title on To Decide, how many files of it
+/* The heading row of a series: its name at the size of a title on Potential Match, how many files of it
    the view holds, and Hide All at the right edge, in line with the Hide of each row under it. */
 .data-table .pm-wrong-head > th {
     height: 52px;
@@ -819,6 +830,14 @@
     display: flex;
     align-items: center;
     gap: var(--space-4);
+}
+
+/* The warning of the next episode, with Hide for This Series after its sentence. */
+.pm-next-episode {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2) var(--space-6);
 }
 
 /*
@@ -1834,7 +1853,7 @@ col.pm-w--grow {
     background: var(--bg-surface);
 }
 
-/* What Tabularr knows of why a site lacks a title, on a card of Missing Titles, under the title's facts. */
+/* What Tabularr knows of why a site lacks a title, on a card of Only on TVDB or TMDB, under the title's facts. */
 .pm-row-knows {
     margin: 0;
     color: var(--text);

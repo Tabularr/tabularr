@@ -436,17 +436,14 @@ $factsHtml = static function (array $rows) use ($rowValueHtml, $eventHtml): stri
     <?php endif; ?>
 
     <?php if (isset($tabs['order'])): ?>
-        <?php // Order: how a series' files fit each episode order, then the order each metadata provider follows.?>
+        <?php // Order: where a series stands in its episode orders, as its card on Episode Matching shows it.?>
         <div class="media-detail__pane" id="media-detail-pane-order" role="tabpanel" aria-labelledby="media-detail-tab-order" data-pane="order" hidden>
             <div class="media-detail__order">
-                <div class="media-detail__order-fit">
-                    <?php // What the app's .plexmatch tells Plex, nothing where the app wrote none.?>
-                    <div class="media-detail__lazy" data-pane-src="/partials/title/<?= $mediaTitleId ?>/plexmatch"></div>
-                    <div class="media-detail__lazy" data-pane-src="/partials/title/<?= $mediaTitleId ?>/episode-orders">
-                        <?= EmptyState::loading('Loading the episode orders…') ?>
-                    </div>
+                <?php // What the app's .plexmatch tells Plex, nothing where the app wrote none.?>
+                <div class="media-detail__lazy" data-pane-src="/partials/title/<?= $mediaTitleId ?>/plexmatch"></div>
+                <div class="media-detail__lazy" data-pane-src="/partials/title/<?= $mediaTitleId ?>/episode-orders">
+                    <?= EmptyState::loading('Loading the episode orders…') ?>
                 </div>
-                <div class="media-detail__lazy media-detail__order-source" data-pane-src="/partials/title/<?= $mediaTitleId ?>/episode-order"></div>
             </div>
         </div>
     <?php endif; ?>

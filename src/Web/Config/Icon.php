@@ -1158,7 +1158,7 @@ enum Icon: string
     case MatchesSuggested = 'matches-suggested';
 
     /**
-     * A title of Title Matching that waits for a person to weigh its candidates, on To Decide's
+     * A title of Title Matching that waits for a person to weigh its candidates, on Potential Match's
      * heading and on each of its titles: a person with a check mark, because a person decides these
      * titles. It is not a magnifying glass, which means Search Match, and not a crosshair, which
      * looks like Suggested's arrow.

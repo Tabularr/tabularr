@@ -68,8 +68,6 @@ final class MediaRoutes
         $router->get('/partials/title/{id}/peek', fn(Request $request): Response => $mediaDetailController->titlePeekCard($request));
         $router->get('/partials/title/{id}/files', fn(Request $request): Response => $mediaDetailController->titleFilesPanel($request));
         $router->get('/partials/title/{id}/tag-groups', fn(Request $request): Response => $mediaDetailController->titleTagGroupsPanel($request));
-        $router->get('/partials/title/{id}/episode-order', fn(Request $request): Response => $mediaDetailController->titleEpisodeOrderPanel($request));
-        $router->post('/ui/title/{id}/episode-order', fn(Request $request): Response => $mediaDetailController->chooseEpisodeOrder($request));
         $router->get('/ui/title-by-path', fn(Request $request): Response => $mediaDetailController->titleByPath($request));
         $router->get('/partials/style-deco-preview', fn(Request $request): Response => $controller->styleDecoPreview($request));
 

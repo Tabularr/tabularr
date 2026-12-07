@@ -14,6 +14,8 @@ use App\Library\EpisodeGuard\ShownEpisodeSeries;
 use App\MetadataProvider\EpisodeMap\EpisodeMatchState;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFit;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
+use App\MetadataProvider\NextEpisode\NextEpisode;
+use App\MetadataProvider\NextEpisode\NextEpisodeFit;
 use App\Realtime\Mercure\Events\ProviderMatchesChangedEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureTopics;
@@ -37,18 +39,31 @@ use Tests\Support\Web\CheckedViewRenderer;
 /** The episode order actions over their real views: what each answers with and the event it raises. */
 final class EpisodeOrderControllerTest extends TestCase
 {
-    public function testTheTabDrawsEachOrderAndTheGuardsNotice(): void
+    /**
+     * The tab draws the season table of the series' card from the same partial, with the In Plex
+     * column, the Closest mark, and the Used in Tabularr tag, and the warning of what a media server
+     * shows wrong, and offers no menu, no choice, and no button that changes anything.
+     */
+    public function testTheTabShowsTheCardsSeasonTableAndChangesNothing(): void
     {
         $orders = self::createStub(EpisodeOrderReview::class);
-        $orders->method('linesFor')->willReturn(Result::successWithArray([self::line()]));
+        $orders->method('rowFor')->willReturn(Result::successWithNullableObject(self::card(group: EpisodeOrderGroup::Fits), EpisodeOrderReviewRow::class, ''));
         $wrong = self::createStub(WrongEpisodeReview::class);
         $wrong->method('noticeFor')->willReturn(Result::successWithString('Plex shows the wrong episode for 2 files.'));
 
         $body = $this->controller($orders, $wrong)->tab($this->get())->getBody();
 
-        self::assertStringContainsString('1 of 2 at the same episode number', $body);
-        self::assertStringContainsString('Seasons &lt;i&gt;', $body, 'Anyone on TMDB names a group, so its name is escaped.');
+        self::assertStringContainsString('<table class="pm-seasons pm-seasons--orders">', $body);
+        self::assertStringContainsString('<th scope="col" class="pm-seasons__plex">In Plex</th>', $body);
+        self::assertMatchesRegularExpression('~<th scope="row" class="pm-seasons__name">\s*<span class="pm-seasons__label"><bdi>On Disk</bdi></span>~', $body);
+        self::assertMatchesRegularExpression('~<span class="pm-seasons__label"><bdi>TMDB Seasons &lt;i&gt;</bdi></span>\s*<small[^>]*>Closest</small>~', $body, 'Anyone on TMDB names a group, so its name is escaped and isolated.');
+        self::assertStringContainsString('<small class="pm-seasons__used">Used in Tabularr (<bdi>from Sonarr</bdi>)</small>', $body);
+        self::assertStringContainsString('<td class="pm-seasons__fit is-all">2 of 2</td>', $body);
+        self::assertStringContainsString('Offered (Current)', $body);
         self::assertStringContainsString('Plex shows the wrong episode for 2 files.', $body);
+        foreach (['<button', 'hx-post', 'hx-get', 'data-action=', 'role="menu"', 'combobox', 'Compare', 'In Use', 'Set in Tabularr', 'Set in Plex', 'Fetch Other TMDB Orders', 'Automatic'] as $control) {
+            self::assertStringNotContainsString($control, $body, 'The tab changes nothing: ' . $control);
+        }
     }
 
     /**
@@ -58,13 +73,13 @@ final class EpisodeOrderControllerTest extends TestCase
     public function testListedSaysWhereTheSeriesAreListedNow(): void
     {
         $orders = $this->createMock(EpisodeOrderReview::class);
-        $orders->expects(self::once())->method('listedNow')->with([7, 12])->willReturn(Result::successWithString('They are listed under Shows Right and Set in Plex now.'));
+        $orders->expects(self::once())->method('listedNow')->with([7, 12])->willReturn(Result::successWithString('They are listed under Matched and Set in Plex now.'));
         $controller = $this->controller($orders);
 
         $answer = $controller->listed(new Request('GET', '/ui/episode-orders/listed', ['titles' => '7,12,7,x']));
 
         self::assertSame(200, $answer->getStatusCode());
-        self::assertSame(['sentence' => 'They are listed under Shows Right and Set in Plex now.'], \App\Core\Utils\Json::decodeArrayOrEmpty($answer->getBody())['data'] ?? null);
+        self::assertSame(['sentence' => 'They are listed under Matched and Set in Plex now.'], \App\Core\Utils\Json::decodeArrayOrEmpty($answer->getBody())['data'] ?? null);
         self::assertSame(400, $controller->listed(new Request('GET', '/ui/episode-orders/listed', ['titles' => '']))->getStatusCode());
     }
 
@@ -85,89 +100,92 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringContainsString('review-matches-refill', $answer->getHeaders()['HX-Trigger'] ?? '');
     }
 
-    /** The counts leave the specials out, and the tab says how many, which the Episodes tab counts. */
-    public function testTheTabSaysHowManySpecialsItDoesNotCount(): void
+    /**
+     * The tab warns of the next episode without a button, and the series' card on Episode Matching
+     * warns of it with Hide for This Series, which draws the card again without it.
+     */
+    public function testTheNextEpisodeIsHiddenFromTheCardAndTheTabOnlyWarnsOfIt(): void
     {
+        $warned = self::card(nextEpisode: new NextEpisode('S02E13 <b>', '2026-12-05', NextEpisodeFit::Other, 'S03E01', 'TMDB Aired'));
         $orders = self::createStub(EpisodeOrderReview::class);
-        $orders->method('linesFor')->willReturn(Result::successWithArray([self::line()]));
-        $orders->method('specials')->willReturnOnConsecutiveCalls(3, 0);
-        $controller = $this->controller($orders);
-
-        self::assertStringContainsString('3 specials are not counted.', $controller->tab($this->get())->getBody());
-        self::assertStringNotContainsString('not counted', $controller->tab($this->get())->getBody());
-    }
-
-    public function testTheTabWarnsOfTheNextEpisodeUntilItIsHidden(): void
-    {
-        $orders = self::createStub(EpisodeOrderReview::class);
-        $orders->method('linesFor')->willReturn(Result::successWithArray([]));
+        $orders->method('rowFor')->willReturnOnConsecutiveCalls(
+            Result::successWithNullableObject($warned, EpisodeOrderReviewRow::class, ''),
+            Result::successWithNullableObject(self::card(), EpisodeOrderReviewRow::class, ''),
+        );
         $next = $this->createMock(NextEpisodeWarning::class);
-        $next->method('for')->willReturnOnConsecutiveCalls(Result::successWithString('The next episode airs on December 5 as S02E13 <b>.'), Result::successWithString(''));
         $next->expects(self::once())->method('hide')->with(1)->willReturn(Result::successWithInt(1));
         $controller = $this->controller($orders, next: $next);
 
-        $body = $controller->tab($this->get())->getBody();
-        self::assertStringContainsString('as S02E13 &lt;b&gt;.', $body);
-        self::assertStringContainsString('hx-post="/ui/title/1/next-episode/hide"', $body);
-        self::assertStringNotContainsString('set-episode-order.open-dialog', $body, 'Plex offers no order.');
-        self::assertStringNotContainsString('next-episode', $controller->hideNextEpisode($this->post([]))->getBody());
+        $tab = $controller->tab($this->get())->getBody();
+        self::assertStringContainsString('The next episode airs', $tab);
+        self::assertStringContainsString('as S02E13 &lt;b&gt;. TMDB Aired has it at S03E01, so Plex will not match it by that number.', $tab);
+        self::assertStringNotContainsString('next-episode/hide', $tab);
+
+        $card = $this->render('partials/review-matches-order-card.php', ['row' => $warned]);
+        self::assertMatchesRegularExpression('~<div class="pm-next-episode">.*?as S02E13 &lt;b&gt;\..*?<button[^>]*hx-post="/ui/title/1/next-episode/hide"[^>]*hx-target="closest \[data-match-target\]"[^>]*>.*?Hide for This Series</button>~s', $card);
+
+        $hidden = $controller->hideNextEpisode($this->post([]))->getBody();
+        self::assertStringContainsString('<article class="card card--sm pm-row pm-row--episodes" data-match-target data-match-title="1">', $hidden, 'The card draws itself again.');
+        self::assertStringNotContainsString('pm-next-episode', $hidden);
+        self::assertStringContainsString('data-done-notice="The warning of the next episode is hidden for this series."', $hidden);
     }
 
-    /** The day Plex stopped offering TheTVDB's orders follows the date format of Settings, as the tab's other dates do. */
-    public function testThePlexOffersItColumnNamesTheLastDayOfTheTvdbsOrdersInTheDateFormat(): void
+    /** TheTVDB's row says the last day Plex offered TheTVDB's orders in the date format of Settings, as the card's does. */
+    public function testTheInPlexColumnNamesTheLastDayOfTheTvdbsOrdersInTheDateFormat(): void
     {
-        $tvdb = new EpisodeOrderLine('thetvdb', 'TheTVDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), true);
         $orders = self::createStub(EpisodeOrderReview::class);
-        $orders->method('linesFor')->willReturn(Result::successWithArray([self::line(), $tvdb]));
+        $orders->method('rowFor')->willReturn(Result::successWithNullableObject(self::card(), EpisodeOrderReviewRow::class, ''));
 
         $body = $this->controller($orders)->tab($this->get())->getBody();
 
-        self::assertStringContainsString('<td>Plex stopped offering it on 2026-12-03</td>', $body);
+        self::assertStringContainsString('2026-12-03', $body);
         self::assertStringNotContainsString('December 3', $body);
     }
 
-    /** The warning opens the orders Plex offers, beside the link under the table that does. */
-    public function testTheWarningOffersTheOrdersOfPlex(): void
+    /**
+     * The tab's one button opens the place on Metadata Matches that lists the series, with the
+     * series found by its TMDB ID, else its TVDB ID: Order Found or No Match while it waits
+     * there, else the view of Media Server Matching that lists its wrong files, and nothing while
+     * the series needs nothing there. Orders that could not be fetched say why.
+     */
+    public function testTheTabsOneButtonOpensThePlaceOnMetadataMatchesThatListsTheSeries(): void
     {
-        $offered = new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'official:', [], new EpisodeOrderScore(1, 1, 0, 0, null), false, 'Offered', false);
-        $orders = self::createStub(EpisodeOrderReview::class);
-        $orders->method('linesFor')->willReturn(Result::successWithArray([$offered]));
-        $next = self::createStub(NextEpisodeWarning::class);
-        $next->method('for')->willReturnOnConsecutiveCalls(Result::successWithString('It airs as S02E13.'), Result::successWithString(''));
-        $controller = $this->controller($orders, next: $next);
+        $tab = function (EpisodeOrderReviewRow $row, string $wrongNotice = ''): string {
+            $orders = self::createStub(EpisodeOrderReview::class);
+            $orders->method('rowFor')->willReturn(Result::successWithNullableObject($row, EpisodeOrderReviewRow::class, ''));
+            $wrong = self::createStub(WrongEpisodeReview::class);
+            $wrong->method('noticeFor')->willReturn(Result::successWithString($wrongNotice));
 
-        self::assertSame(2, substr_count($controller->tab($this->get())->getBody(), 'data-action="set-episode-order.open-dialog"'));
-        self::assertSame(1, substr_count($controller->tab($this->get())->getBody(), 'data-action="set-episode-order.open-dialog"'));
+            return $this->controller($orders, $wrong)->tab($this->get())->getBody();
+        };
+
+        self::assertMatchesRegularExpression('~<a class="btn btn--sm" href="/metadata-matches/episodes\?view=orders&amp;group=switch&amp;q=tmdb-7"[^>]*>Open Episode: Order Found</a>~', $tab(self::card()));
+        self::assertMatchesRegularExpression('~href="/metadata-matches/episodes\?view=orders&amp;group=needs&amp;q=tvdb-81189"[^>]*>Open Episode: No Match</a>~', $tab(self::card(group: EpisodeOrderGroup::Needs, tmdbId: '', tvdbId: '81189')));
+        self::assertMatchesRegularExpression('~href="/metadata-matches/servers\?view=wrong&amp;q=tmdb-7"[^>]*>Open Media Server: Wrong Episodes</a>~', $tab(self::card(group: EpisodeOrderGroup::Fits), 'Plex shows the wrong episode for 2 files.'));
+        self::assertMatchesRegularExpression('~href="/metadata-matches/servers\?view=wrong-waiting&amp;q=tmdb-7"[^>]*>Open Media Server: Order Pending</a>~', $tab(self::card(group: EpisodeOrderGroup::Ended), 'Plex shows the wrong episode for 2 files.'));
+        self::assertMatchesRegularExpression('~href="/metadata-matches/servers\?view=wrong&amp;title=1"[^>]*>Open Media Server: Wrong Episodes</a>~', $tab(self::card(group: EpisodeOrderGroup::Fits, tmdbId: ''), 'Plex shows the wrong episode for 2 files.'), 'A series with no ID is named by its title id.');
+        self::assertStringNotContainsString('btn btn--sm', $tab(self::card(group: EpisodeOrderGroup::Fits)), 'A series that needs nothing there has no button.');
+        self::assertStringContainsString('TMDB Seasons could not be fetched: TMDB answered 500.', $tab(self::card(failures: ['TMDB Seasons could not be fetched: TMDB answered 500.'])));
     }
 
-    public function testTheMarkOfTheBestFitNamesTheProviderAndNeedsTwoOfItsOrders(): void
+    /** A title with no episode files, a series with no order compared yet, and a series no Plex shows each get a sentence. */
+    public function testTheTabSaysWhyItShowsNoOrderOrNoPlexColumn(): void
     {
-        $line = static fn(string $service, string $provider, string $label, bool $best, int $same): EpisodeOrderLine => new EpisodeOrderLine($service, $provider, $label, strtolower($label) . ':', [], new EpisodeOrderScore($same, 2 - $same, 0, 0, null), !$best, '', $best);
-        $tvdb = $line('thetvdb', 'TheTVDB', 'Aired', false, 2);
-        $body = function (EpisodeOrderLine ...$lines): string {
+        $tab = function (?EpisodeOrderReviewRow $row): string {
             $orders = self::createStub(EpisodeOrderReview::class);
-            $orders->method('linesFor')->willReturn(Result::successWithArray(array_values($lines)));
+            $orders->method('rowFor')->willReturn(Result::successWithNullableObject($row, EpisodeOrderReviewRow::class, ''));
 
             return $this->controller($orders)->tab($this->get())->getBody();
         };
 
-        self::assertStringContainsString('Closest', $body($line('themoviedb', 'TMDB', 'Aired', true, 1), $line('themoviedb', 'TMDB', 'Absolute', false, 0), $tvdb));
-        self::assertStringNotContainsString(' TMDB fit', $body($line('themoviedb', 'TMDB', 'Aired', true, 1), $tvdb), 'One order is the best of none.');
-        self::assertStringNotContainsString(' TMDB fit', $body($line('themoviedb', 'TMDB', 'Aired', true, 0), $line('themoviedb', 'TMDB', 'Absolute', false, 0), $tvdb), 'No file fits it.');
-    }
-
-    public function testShowFilesOpensTheSeriesAloneAndAFailedOrderSaysWhy(): void
-    {
-        $orders = self::createStub(EpisodeOrderReview::class);
-        $orders->method('linesFor')->willReturn(Result::successWithArray([self::line()]));
-        $orders->method('failures')->willReturn(['TMDB Seasons could not be fetched: TMDB answered 500.']);
-        $wrong = self::createStub(WrongEpisodeReview::class);
-        $wrong->method('noticeFor')->willReturn(Result::successWithString('Plex shows the wrong episode for 2 files.'));
-
-        $body = $this->controller($orders, $wrong)->tab($this->get())->getBody();
-
-        self::assertStringContainsString('href="/metadata-matches/servers?view=wrong&amp;title=1"', $body);
-        self::assertStringContainsString('TMDB Seasons could not be fetched: TMDB answered 500.', $body);
+        self::assertStringContainsString('Episode orders are shown for a series with episode files, and this title has none.', $tab(null));
+        $uncompared = $tab(self::card(lines: []));
+        self::assertStringContainsString('No episode order has been compared with the files of this series yet.', $uncompared);
+        self::assertStringNotContainsString('<table', $uncompared);
+        $noPlex = $tab(self::card(serverOrder: ''));
+        self::assertStringContainsString('No Plex server shows this series, so the table does not say which order Plex shows it in.', $noPlex);
+        self::assertStringNotContainsString('pm-seasons__plex', $noPlex);
+        self::assertStringNotContainsString('No Plex server shows', $tab(self::card()));
     }
 
     public function testTheWrongEpisodesCsvKeepsToTheSeries(): void
@@ -232,32 +250,35 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertSame(400, $controller->answer($this->post(['entry_id' => '0', 'service' => 'themoviedb']))->getStatusCode());
     }
 
-    public function testHidingOnReviewMatchesReplacesTheRowAndOnTheTabDrawsItAgain(): void
+    public function testHidingOnReviewMatchesReplacesTheRow(): void
     {
         $orders = self::createStub(EpisodeOrderReview::class);
         $orders->method('setHidden')->willReturn(Result::successWithString('Hidden. It stays under Hidden until you unhide it.', '', LogLevel::Info));
-        $orders->method('linesFor')->willReturn(Result::successWithArray([self::line()]));
         $controller = $this->controller($orders);
 
-        $row = $controller->hide($this->post([]));
+        $row = $controller->hide($this->post(['from' => 'review']));
         self::assertSame(ProviderMatchController::CHANGED_EVENT, $row->getHeaders()['HX-Trigger'] ?? null);
         self::assertStringContainsString('It stays under Hidden', $row->getBody());
-        self::assertStringNotContainsString('1 of 2 at the same episode number', $row->getBody());
-
-        $tab = $controller->unhide($this->post(['from' => 'tab']));
-        self::assertStringContainsString('1 of 2 at the same episode number', $tab->getBody());
     }
 
-    public function testTmdbsOrdersAreFetchedOnlyWhenAskedFor(): void
+    /**
+     * Fetch Other TMDB Orders stands on the series' card on Episode Matching while TMDB's other
+     * orders were never fetched or one failed, never on the Order tab, and draws the card again
+     * with what the fetch did.
+     */
+    public function testTmdbsOrdersAreFetchedFromTheCardOnlyWhenAskedFor(): void
     {
         $orders = $this->createMock(EpisodeOrderReview::class);
-        $orders->method('linesFor')->willReturn(Result::successWithArray([self::line()]));
-        $orders->method('canFetch')->willReturn(true);
+        $orders->method('rowFor')->willReturn(Result::successWithNullableObject(self::card(canFetchOrders: true), EpisodeOrderReviewRow::class, ''));
         $orders->expects(self::once())->method('fetchOrders')->willReturn(Result::dependencyFailure('TMDB did not answer.'));
         $controller = $this->controller($orders);
 
-        self::assertStringContainsString('/episode-orders/fetch', $controller->tab($this->get())->getBody());
-        self::assertStringContainsString('TMDB did not answer.', $controller->fetchOrders($this->post([]))->getBody());
+        self::assertStringNotContainsString('/episode-orders/fetch', $controller->tab($this->get())->getBody());
+        self::assertMatchesRegularExpression('~<div class="pm-row-actions">.*?<button[^>]*hx-post="/ui/title/1/episode-orders/fetch"[^>]*>.*?Fetch Other TMDB Orders</button>~s', $this->render('partials/review-matches-order-card.php', ['row' => self::card(canFetchOrders: true)]));
+        self::assertStringNotContainsString('/episode-orders/fetch', $this->render('partials/review-matches-order-card.php', ['row' => self::card()]));
+        $fetched = $controller->fetchOrders($this->post([]))->getBody();
+        self::assertStringContainsString('<article class="card card--sm pm-row pm-row--episodes" data-match-target data-match-title="1">', $fetched);
+        self::assertStringContainsString('data-done-notice="TMDB did not answer." data-done-tone="error"', $fetched);
     }
 
     public function testAHiddenFileTakesItsRowAway(): void
@@ -271,7 +292,7 @@ final class EpisodeOrderControllerTest extends TestCase
     }
 
     /**
-     * Hide All on the table of Media Server Episodes hides the files of the series of the kind its
+     * Hide All on the table of Media Server Matching hides the files of the series of the kind its
      * view lists, or of every kind on All, and answers with nothing, after which the view draws its
      * page again in place without the series' rows, where the series' Order tab gets the tab drawn again.
      */
@@ -337,7 +358,7 @@ final class EpisodeOrderControllerTest extends TestCase
     }
 
     /**
-     * The CSV file of each view of Media Server Episodes holds the files that view lists: Waiting
+     * The CSV file of each view of Media Server Matching holds the files that view lists: Waiting
      * for Episodes the files of the series that wait under Episode Matching, and Wrong Episodes the rest.
      */
     public function testTheWrongEpisodesCsvKeepsToTheSeriesOfItsView(): void
@@ -387,7 +408,7 @@ final class EpisodeOrderControllerTest extends TestCase
 ", '', $whole))), 'A blank search narrows nothing, and this stand-in group is empty without one.');
     }
 
-    /** The CSV file of Media Server Episodes holds the files the page shows, so it reads them with the page's search. */
+    /** The CSV file of Media Server Matching holds the files the page shows, so it reads them with the page's search. */
     public function testTheWrongEpisodesCsvKeepsTheSearch(): void
     {
         $wrong = $this->createMock(WrongEpisodeReview::class);
@@ -416,58 +437,19 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertSame(['Yes', 'No', ''], array_map(static fn(string $line): string => substr($line, (int) strrpos($line, ',') + 1), array_slice($lines, 1)));
     }
 
+    /** Set in Tabularr on a series that has no card now says what it did in a line, in the error tone when its fetch was not queued. */
     public function testAnOrderSavedWithoutItsFetchIsAnError(): void
     {
         $choices = self::createStub(EpisodeOrderChoices::class);
+        $choices->method('chosenValue')->willReturn(Result::successWithString('auto'));
         $panel = static fn(bool $error): EpisodeOrderPanel => new EpisodeOrderPanel(1, 'themoviedb', 'TMDB', [], 'auto', [], $error ? 'Saved, but the refetch could not be queued: Busy.' : 'Saved.', $error);
         $choices->method('choose')->willReturnOnConsecutiveCalls(Result::successWithObject($panel(true)), Result::successWithObject($panel(false)));
         $controller = $this->controller(choices: $choices);
 
-        $failed = $controller->useOrder($this->post(['service' => 'themoviedb', 'order' => 'aired:']))->getBody();
+        $failed = $controller->useOrder($this->post(['from' => 'review', 'service' => 'themoviedb', 'order' => 'aired:']))->getBody();
         self::assertStringContainsString('inline-status--error', $failed);
         self::assertStringContainsString('could not be queued: Busy.', $failed);
-        self::assertStringContainsString('inline-status--success', $controller->useOrder($this->post(['service' => 'themoviedb', 'order' => 'aired:']))->getBody());
-    }
-
-    public function testAnOrderThatMovedTheFirstSourceOffersToTakeItBack(): void
-    {
-        $orders = self::createStub(EpisodeOrderReview::class);
-        $orders->method('linesFor')->willReturn(Result::successWithArray([self::line()]));
-        $choices = self::createStub(EpisodeOrderChoices::class);
-        $choices->method('choose')->willReturnOnConsecutiveCalls(
-            Result::successWithObject(new EpisodeOrderPanel(1, 'themoviedb', 'TMDB', [], 'auto', [], 'Saved.', undo: '')),
-            Result::successWithObject(new EpisodeOrderPanel(1, 'themoviedb', 'TMDB', [], 'auto', [], 'Saved.')),
-        );
-        $controller = $this->controller($orders, choices: $choices);
-        $post = $this->post(['from' => 'tab', 'service' => 'themoviedb', 'order' => 'aired:']);
-
-        $moved = $controller->useOrder($post);
-        self::assertStringContainsString('Undo First Source', $moved->getBody());
-        self::assertStringContainsString('&quot;first_source&quot;:&quot;&quot;', $moved->getBody());
-        self::assertStringContainsString('"quiet":true', $moved->getHeaders()['HX-Trigger-After-Settle'] ?? '');
-
-        $stayed = $controller->useOrder($post);
-        self::assertStringNotContainsString('Undo First Source', $stayed->getBody());
-        self::assertArrayNotHasKey('HX-Trigger-After-Settle', $stayed->getHeaders());
-    }
-
-    /** A row of Metadata Matches becomes a line with the same Undo as the Order tab. */
-    public function testARowOfReviewMatchesOffersToTakeTheFirstSourceBackToo(): void
-    {
-        $choices = self::createStub(EpisodeOrderChoices::class);
-        $choices->method('choose')->willReturnOnConsecutiveCalls(
-            Result::successWithObject(new EpisodeOrderPanel(1, 'themoviedb', 'TMDB', [], 'auto', [], 'Saved.', undo: 'plex')),
-            Result::successWithObject(new EpisodeOrderPanel(1, 'themoviedb', 'TMDB', [], 'auto', [], 'Saved.')),
-        );
-        $controller = $this->controller(choices: $choices);
-        $post = $this->post(['service' => 'themoviedb', 'order' => 'aired:']);
-
-        $moved = $controller->useOrder($post);
-        self::assertStringContainsString('Undo First Source', $moved->getBody());
-        self::assertStringContainsString('&quot;first_source&quot;:&quot;plex&quot;', $moved->getBody());
-        self::assertStringContainsString('"quiet":true', $moved->getHeaders()['HX-Trigger-After-Settle'] ?? '');
-
-        self::assertStringNotContainsString('Undo First Source', $controller->useOrder($post)->getBody());
+        self::assertStringContainsString('inline-status--success', $controller->useOrder($this->post(['from' => 'review', 'service' => 'themoviedb', 'order' => 'aired:']))->getBody());
     }
 
     /**
@@ -617,12 +599,23 @@ final class EpisodeOrderControllerTest extends TestCase
     }
 
     /** A series ready to switch whose best order Plex offers, as a card draws it. */
-    private static function card(): EpisodeOrderReviewRow
+    /**
+     * @param list<EpisodeOrderLine>|null $lines The orders, or null for TMDB Seasons, which fits and Plex shows, TMDB Aired in use, and TheTVDB's Aired.
+     * @param list<string> $failures
+     */
+    private static function card(EpisodeOrderGroup $group = EpisodeOrderGroup::Switch, string $tmdbId = '7', string $tvdbId = '', ?array $lines = null, string $serverOrder = 'Plex: the library\'s default order', array $failures = [], bool $canFetchOrders = false, ?NextEpisode $nextEpisode = null): EpisodeOrderReviewRow
     {
-        return new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [
-            new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true),
+        return new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', $group, [1 => 2], $lines ?? [
+            (new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons <i>', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true))->withInPlexNow(EpisodeOrderLine::PLEX_CURRENT),
+            new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 1, 2 => 1], new EpisodeOrderScore(1, 1, 0, 0, null), true, EpisodeOrderLine::OFFERED, false),
             new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], null, true),
-        ], 'Plex: the library\'s default order', '', '', false, true, tmdbService: 'themoviedb', tmdbId: '7');
+        ], $serverOrder, '', '', false, true, orderFailures: $failures, tmdbService: 'themoviedb', tmdbId: $tmdbId, tvdbId: $tvdbId, orderSource: 'from Sonarr', canFetchOrders: $canFetchOrders, nextEpisode: $nextEpisode, nextEpisodeServers: ['Plex']);
+    }
+
+    /** @param array<string, mixed> $vars */
+    private function render(string $view, array $vars): string
+    {
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render($view, $vars);
     }
 
     private function controller(?EpisodeOrderReview $orders = null, ?WrongEpisodeReview $wrong = null, ?EpisodeOrderChoices $choices = null, ?NextEpisodeWarning $next = null, ?ProviderMatchesNotifier $notifier = null): EpisodeOrderController
@@ -636,6 +629,7 @@ final class EpisodeOrderControllerTest extends TestCase
         if ($orders === null) {
             $orders = self::createStub(EpisodeOrderReview::class);
             $orders->method('wrongViewSeries')->willReturn(Result::successWithNullableObject(null, ShownEpisodeSeries::class, ''));
+            $orders->method('rowFor')->willReturn(Result::successWithNullableObject(null, EpisodeOrderReviewRow::class, ''));
         }
         if ($next === null) {
             $next = self::createStub(NextEpisodeWarning::class);

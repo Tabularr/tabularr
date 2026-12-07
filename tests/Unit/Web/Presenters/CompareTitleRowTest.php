@@ -9,7 +9,7 @@ use App\Web\Presenters\CompareTitleRow;
 use PHPUnit\Framework\TestCase;
 
 /**
- * What a card of Missing Titles says when the ID a media manager names is gone from the site. A
+ * What a card of Only on TVDB or Only on TMDB says when the ID a media manager names is gone from the site. A
  * media manager lists a series under its TVDB ID and a movie under its TMDB ID and cannot change
  * that ID, so only a gone ID of that kind leaves the person something to do in the manager.
  */

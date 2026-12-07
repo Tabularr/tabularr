@@ -28,8 +28,22 @@ enum MatchesArea: string
         return match ($this) {
             self::Titles   => 'Title Matching',
             self::Episodes => 'Episode Matching',
-            self::Servers  => 'Media Server Episodes',
+            self::Servers  => 'Media Server Matching',
             self::Compare  => 'Compare Providers',
+        };
+    }
+
+    /**
+     * The area's short name, which leads the name of one of its views anywhere outside the Matches
+     * list, such as "Title: Missing TVDB", as {@see MatchesViewName::qualified()} writes it.
+     */
+    public function shortName(): string
+    {
+        return match ($this) {
+            self::Titles   => 'Title',
+            self::Episodes => 'Episode',
+            self::Servers  => 'Media Server',
+            self::Compare  => 'Compare',
         };
     }
 

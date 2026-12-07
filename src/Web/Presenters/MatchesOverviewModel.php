@@ -13,7 +13,7 @@ use App\Web\Config\AppDestination;
  * and the top bar's count and name.
  *
  * The Suggested rule: the overview suggests the first area, in the order Title Matching, Episode Matching, and
- * Media Server Episodes, that has something waiting, because work on an earlier area often clears
+ * Media Server Matching, that has something waiting, because work on an earlier area often clears
  * work on a later one. Every area stays open whatever is suggested. The top bar counts what waits
  * in the Suggested area alone and says which area that is, and it counts nothing while nothing
  * waits anywhere.
@@ -80,7 +80,7 @@ final readonly class MatchesOverviewModel
         $answers = [];
         foreach ($figures->missing as $missing) {
             if (!$figures->matchingOn) {
-                // No search fills To Decide or Not Found while matching is off, so a title that lacks a match it needs waits on Missing.
+                // No search fills Potential Match or No Match while matching is off, so a title that lacks a match it needs waits on Missing.
                 $counts[] = new MatchesCount($missing['needed'], 'title has no ' . $missing['label'] . ' match.', 'titles have no ' . $missing['label'] . ' match.', MatchesTone::Wait);
                 $ordered[] = [$missing['needed'], ['Choose a match for the title that has no ' . $missing['label'] . ' match.', 'Choose a match for the ' . CountFormatter::format($missing['needed']) . ' titles that have no ' . $missing['label'] . ' match.'], [ReviewMatchesQuery::MISSING_PREFIX . $missing['service'], '']];
             }
@@ -168,7 +168,7 @@ final readonly class MatchesOverviewModel
             : [new MatchesCount($figures->wrongShown, 'file shows the wrong episode.', 'files show the wrong episode.', MatchesTone::Worry)];
         $shown = array_sum(array_column($figures->servers, 'shown'));
         $right = max(0, $shown - $figures->wrongShown - $figures->wrongWaiting);
-        [$suggestion, $opens] = self::firstSuggestion([[$figures->wrongShown, ['Look at the file in Wrong Episodes that a media server shows as the wrong episode or has not matched.', 'Look at the ' . CountFormatter::format($figures->wrongShown) . ' files in Wrong Episodes that a media server shows as the wrong episode or has not matched.'], [ReviewMatchesQuery::WRONG, '']]]);
+        [$suggestion, $opens] = self::firstSuggestion([[$figures->wrongShown, ['Look at the file that a media server shows as the wrong episode or has not matched.', 'Look at the ' . CountFormatter::format($figures->wrongShown) . ' files that a media server shows as the wrong episode or has not matched.'], [ReviewMatchesQuery::WRONG, '']]]);
 
         return new MatchesStep(
             MatchesArea::Servers,

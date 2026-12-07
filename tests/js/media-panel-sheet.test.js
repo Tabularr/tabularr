@@ -723,18 +723,6 @@ describe("the comparison panes", () => {
         expect(menu.querySelector(".media-panel-options__why")).toBeNull();
     });
 
-    it("leads from the line over the orders to the choices", () => {
-        pane("members").insertAdjacentHTML("beforeend", `<div data-pane="order"><button type="button" data-action="media-panel.order-choices">Now</button>
-            <div class="media-detail__order-set"><input class="combobox-input"></div></div>`);
-        const set = /** @type {HTMLElement} */ (document.querySelector(".media-detail__order-set"));
-        set.scrollIntoView = vi.fn();
-
-        /** @type {HTMLElement} */ (document.querySelector('[data-action="media-panel.order-choices"]')).click();
-
-        expect(set.scrollIntoView).toHaveBeenCalled();
-        expect(document.activeElement).toBe(set.querySelector("input"));
-    });
-
     it("asks for a row's file from anywhere on the row, its title included", () => {
         const asked = [];
         const record = (event) => asked.push(event.detail);

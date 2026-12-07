@@ -63,8 +63,8 @@ final class EpisodeOrderPanelTest extends TestCase
         self::assertSame("TMDB offers no Alternate order named 2009 Series, so its Aired order is used.", $panel->status[1]);
     }
 
-    /** A group set in the media server leads, and one the provider lacks says which order is used in its place. */
-    public function testAGroupOfTheMediaServerIsNamedByTheDescriptionAndItsFallbackByTheStatus(): void
+    /** A group set in the media server that the provider lacks says which order is used in its place. */
+    public function testTheFallbackOfAGroupOfTheMediaServerIsNamedByTheStatus(): void
     {
         $rest = new ResolvedEpisodeOrder(EpisodeOrder::Dvd, EpisodeOrderSource::MediaManager);
         $automatic = new ResolvedEpisodeOrder(EpisodeOrder::Alternate, EpisodeOrderSource::MediaServer, 'Seasons', 'g-gone', $rest);
@@ -72,30 +72,6 @@ final class EpisodeOrderPanelTest extends TestCase
         $panel = EpisodeOrderPanel::build(7, 'themoviedb', 'TMDB', $this->state('dvd', 'DVD Order', 'media_server', fellBack: true), $automatic, null);
 
         self::assertSame('TMDB offers no Alternate order named Seasons, so its DVD order is used.', $panel->status[1]);
-        self::assertSame('Automatic follows the episode group the series is set to in the media server.', $panel->withNotice('Saved.')->automatic());
-        self::assertSame('', $this->panel($this->state('aired', 'Aired', 'default'), null)->automatic(), 'The sentence over every choice says what it follows.');
-    }
-
-    /** The line over the orders says the choice and the order the episodes are in, once where both are one. */
-    public function testTheLineOverTheOrdersSaysWhatIsChosen(): void
-    {
-        $chosen = new ResolvedEpisodeOrder(EpisodeOrder::Dvd, EpisodeOrderSource::User, 'USA Blu-ray', 'g-usa');
-
-        self::assertSame('TMDB: Automatic, Aired', $this->panel($this->state('aired', 'Aired', 'media_manager'), null)->now());
-        self::assertSame('TMDB: USA Blu-ray', $this->panel($this->state('dvd', 'USA Blu-ray', 'user'), $chosen)->withNotice('Saved.')->now());
-        self::assertSame('TMDB: USA Blu-ray, Aired', $this->panel($this->state('aired', 'Aired', 'default'), $chosen)->now());
-        self::assertSame('TMDB: Automatic', $this->panel($this->state('', '', ''), null)->now());
-    }
-
-    public function testTheComboboxPutsTheOrdersUnderTheirHeadings(): void
-    {
-        $combobox = $this->panel($this->state('aired', 'Aired', 'media_manager'), null)->combobox();
-
-        self::assertSame(['order', 'auto'], [$combobox['name'], $combobox['value']]);
-        self::assertSame(
-            [['auto', ''], ['aired:', ''], ['absolute:', ''], ['dvd:g-usa', 'DVD'], ['alternate:g-arc', 'Alternate']],
-            array_map(static fn(array $option): array => [$option['value'], $option['group'] ?? ''], $combobox['options']),
-        );
     }
 
     public function testEpisodesNeverFetchedSayItYet(): void

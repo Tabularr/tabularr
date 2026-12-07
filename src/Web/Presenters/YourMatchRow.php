@@ -10,7 +10,7 @@ use App\Core\Utils\TitleYear;
 use App\MetadataProvider\Models\PersonDecision;
 
 /**
- * One row of Your Matches on Metadata Matches: a title match a person decided on one provider,
+ * One row of Set by You on Metadata Matches: a title match a person decided on one provider,
  * the record they confirmed or that the provider does not hold the title, and when.
  */
 final readonly class YourMatchRow

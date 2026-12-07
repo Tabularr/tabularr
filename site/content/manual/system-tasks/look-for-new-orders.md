@@ -17,7 +17,7 @@ It is the task behind the *Look for New Orders* button of the [Set Episode Order
 
 ## What it does
 
-For each series, Tabularr fetches the episode orders TMDB offers again, as *Fetch Other TMDB Orders* on a series' *Order* tab does, and asks Plex to refresh the series, which is when Plex adds an order that TMDB offers. It also forgets what the dialog read of the series, so the dialog reads it from Plex again when the task ends. No file on your disks changes, and the order a series follows in Plex stays as it is.
+For each series, Tabularr fetches the episode orders TMDB offers again, as *Fetch Other TMDB Orders* on a series' card under *Episode Matching* does, and asks Plex to refresh the series, which is when Plex adds an order that TMDB offers. It also forgets what the dialog read of the series, so the dialog reads it from Plex again when the task ends. No file on your disks changes, and the order a series follows in Plex stays as it is.
 
 ## How it works
 

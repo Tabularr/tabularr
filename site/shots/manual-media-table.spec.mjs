@@ -237,7 +237,7 @@ shot("metadata-choices", {viewport: {width: 1440, height: 1100}}, async (page) =
 // that holds them. A showcase without them has no TMDB connection, and each shot says so.
 
 /**
- * Opens Metadata Matches on one group of its Episode Orders view, such as `needs` for Needs You,
+ * Opens Metadata Matches on one group of Episode Matching, such as `needs` for Episode: No Match,
  * and returns its series.
  *
  * @param {import("@playwright/test").Page} page
@@ -253,7 +253,7 @@ async function openOrders(page, group) {
     return rows;
 }
 
-// Episode Orders: Slam Dunk under Ready to Switch, an anime whose files carry TheTVDB's four seasons,
+// Episode Matching: Slam Dunk under Episode: Order Found, an anime whose files carry TheTVDB's four seasons,
 // which TMDB's Saga Española order has at the same episode numbers while TMDB Aired and Absolute from
 // Aired hold all 101 episodes in one season, with each order's seasons side by side and the ways out.
 // Anime is where the sources number episodes most differently. The shot holds that one card,
@@ -270,7 +270,8 @@ shot("episode-orders", {viewport: {width: 1440, height: 1100}}, async (page) => 
 
 // The side by side list of Batman: The Brave and the Bold, whose files TMDB Aired holds at the same episode
 // numbers but for three, which the State column marks, so the picture shows at a glance what Compare Episodes
-// finds. The series waits under Ready to Switch or Needs You, whichever its other TMDB orders put it in.
+// finds. The series waits under Episode: Order Found or Episode: No Match, whichever its other TMDB orders put
+// it in.
 shot("compare-episodes", {viewport: {width: 1600, height: 1400}}, async (page) => {
     let series = null;
     for (const group of ["switch", "needs"]) {
@@ -298,7 +299,7 @@ shot("compare-episodes", {viewport: {width: 1600, height: 1400}}, async (page) =
     return modal;
 });
 
-// Metadata Matches on Titles, To Decide, on its Series tab with Tom and Jerry (1940), whose three candidates,
+// Metadata Matches on Title: Potential Match, on its Series tab with Tom and Jerry (1940), whose three candidates,
 // The Tom and Jerry Show (2014), Tom and Jerry Tales, and The Tom and Jerry Show (1975), are close and each have
 // a description, with the first candidate's details open, so the shot shows what its score is made of. The
 // showcase copies the live copy's candidates of Tom and Jerry, and the shot finds the title by its own heading,
@@ -307,7 +308,7 @@ shot("review-matches", {viewport: {width: 1440, height: 1200}}, async (page) => 
     await open(page, "/metadata-matches/titles?view=review&type=series");
     const row = page.locator("[data-match-target]").filter({hasText: "Tom and Jerry (1940)"}).first();
     if (await row.count() === 0) {
-        throw new Error("The showcase holds no title to decide. Build it with Tom and Jerry's candidates.");
+        throw new Error("The showcase holds no title under Title: Potential Match. Build it with Tom and Jerry's candidates.");
     }
     await row.locator(".pm-candidate").first().locator("[data-action='review-matches.candidate-details']").click();
     await row.locator(".pm-candidate.is-details").first().waitFor();

@@ -87,7 +87,7 @@ A tab opens the sheet under the band on that tab's pane. Clicking the open tab, 
 | *File* | The file's name, folder, size, dates, container, and the tools that wrote it |
 | *Tracks* | Every track of the file, with its codec, language, and flags. A *Forced* flag is gold and a *Default* flag teal, so a track with both shows two flags you can tell apart. *Edit Tracks* opens the track editor on it |
 | *Episodes* or *Tracklist* | Every episode of the season, or every track of the album, side by side with their files |
-| *Order* | For a series, how many of your files each episode order has at the same episode number, and which order each metadata provider follows |
+| *Order* | For a series, how many of your files each episode order has at the same episode number, which order Tabularr uses, and which orders Plex offers |
 | *Sources* | What each media manager, media server, metadata provider, and the title's NFO files say about it, one at a time |
 | *Cast* | The title's cast, with the role each one plays |
 | *Tags* | Your title tags, and the tags each connection keeps for the title |
@@ -137,15 +137,11 @@ Clicking another row closes the sheet. The pin beside the sheet's close button k
 
 ### Episode order
 
-On a series' *Order* tab, a table shows how many of your episodes each order has at the same episode number, and *Compare* opens them side by side. [Episode orders](episode-orders.md) explains both, and the notice above the table when a media server shows the wrong episode.
+A series' *Order* tab shows the season table of the series' card under *Episode Matching* in {page:ReviewMatches}: how many of your episodes each order has at the same episode number, which order Tabularr uses and where that order came from, and whether Plex offers each order. The tab changes nothing. When the series waits for you, one button beside the line at the top opens the view of {page:ReviewMatches} that lists it, where you choose the order, set it in Plex, and compare its episodes. [Episode orders](episode-orders.md#on-the-order-tab) explains the tab, and the notices above the table when a media server shows the wrong episode or the next episode will have another number.
 
-Beside it, an episode order for each metadata provider decides which order that provider's episode names and air dates follow: one for TVDB and one for TMDB when both connections are enabled. The two choices come first, each with the lines that describe it, and the sentence that explains them follows. In a narrow window the choices are below the table, and the line above it says which orders are chosen and links to them. *Automatic* follows Sonarr, then Plex, then the NFO file, then the library path, and otherwise *Aired*. On TMDB, an episode group the series uses in Plex comes before Sonarr. The lines below say which order the provider's episodes are in, and how many of your episodes have a different number there or aren't matched to an episode. An episode with a different number still gets the provider's name, date, and image.
+An episode order of your own for one metadata provider, which decides the order that provider's episode names and air dates follow, is chosen in [Metadata Choices](metadata-choices.md). [Get Latest from TVDB](../system-tasks/get-latest-from-tvdb.md#episode-orders) covers the orders, and [Plex after TVDB](../../guides/connections/plex-after-thetvdb.md) explains how to set a show's order in Plex, and which of your shows Plex numbers by TVDB.
 
 TVDB offers its own DVD and Absolute orders and any alternate order a series has, such as a streaming service's, under the name Sonarr uses for it. TMDB offers its own *Aired* order, *Absolute from Aired*, which numbers the episodes of TMDB's aired seasons in one run, and the episode groups its community has made. When two of a series' groups have the same name, the second has a number after its name, so you can tell them apart.
-
-Choosing an order saves it and runs {task:92a9f0b3} or {task:2522e26c} on the series' folder in the background. It also makes the order's provider the series' first source, so the names come from it, and *Undo First Source* in the note takes that back. *Automatic* doesn't change the first source. [Metadata choices](metadata-choices.md) sets both in one dialog. [Get Latest from TVDB](../system-tasks/get-latest-from-tvdb.md#episode-orders) covers the orders.
-
-The choice here changes nothing in Plex. [Plex after TVDB](../../guides/connections/plex-after-thetvdb.md) explains how to set a show's order there, and which of your shows Plex numbers by TVDB.
 
 ## A folder
 

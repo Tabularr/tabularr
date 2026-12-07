@@ -86,7 +86,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     /** @var array<string, int>|null Episode Orders' group counts, or null while TMDB is not usable for it. */
     private ?array $orderGroups = null;
 
-    /** @var array<string, int> The counts of Media Server Episodes by kind over the library. */
+    /** @var array<string, int> The counts of Media Server Matching by kind over the library. */
     private array $wrongKinds = [];
 
     /** @var list<string> The provider types with a usable connection, which a test narrows to turn one off. */
@@ -143,7 +143,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     public function testEveryTableTheTitleCountsReadHasAChangeCount(): void
     {
         $review = $this->review();
-        // The first read stores Moved Titles' count for every worker, which writes the store, so
+        // The first read stores Moved' count for every worker, which writes the store, so
         // the read recorded is the one a page makes once it is stored.
         self::assertSucceeded($review->titleFigures());
         // The counts are stored for every worker, so the next read reads the store. With the
@@ -171,7 +171,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
 
     /**
      * A value an older version stored outlives an update, so figures stored in an older shape, such
-     * as those of a version without Your Matches, are counted again rather than read, and every
+     * as those of a version without Set by You, are counted again rather than read, and every
      * Metadata Matches page still finds each figure it shows.
      */
     public function testFiguresStoredInAnOlderShapeAreCountedAgain(): void
@@ -224,7 +224,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     /** @return iterable<string, array{string, string, int}> */
     public static function settings(): iterable
     {
-        // To Decide and Not Found: the default has 2 and movie 3, both for both 3 and titles 2, 3 and 7, swapped 1 and titles 2 and 7, and both for movies 3 and titles 2 and 3.
+        // Potential Match and Not Found: the default has 2 and movie 3, both for both 3 and titles 2, 3 and 7, swapped 1 and titles 2 and 7, and both for movies 3 and titles 2 and 3.
         yield 'default' => ['tmdb', 'tvdb', 3];
         yield 'both for both' => ['both', 'both', 6];
         yield 'swapped' => ['tvdb', 'tmdb', 3];
@@ -233,7 +233,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * While Match Titles by Name is off, To Decide and Not Found list and count no title, so the
+     * While Match Titles by Name is off, Potential Match and Not Found list and count no title, so the
      * top bar counts the titles that lack a match their kind needs in their place, and the other
      * views stay as they are.
      */
@@ -274,7 +274,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
 
         $hidden = $this->listed(MediaKind::Movie, MediaKind::Series)['hidden'];
         self::assertSame([[1, 'none']], $hidden, 'An expired search and a cleared decision leave the title hidden, waiting for its next search.');
-        self::assertSame(1, $this->waiting(), 'The expiry clears only what waited in To Decide, so movie 3 still waits under Not Found.');
+        self::assertSame(1, $this->waiting(), 'The expiry clears only what waited in Potential Match, so movie 3 still waits under Not Found.');
         $this->assertAgreement();
     }
 
@@ -291,7 +291,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * A pair a copy then a delete left is listed on Moved Titles under its type, counted on the
+     * A pair a copy then a delete left is listed on Moved under its type, counted on the
      * top bar, and leaves the list once its old title holds a file again.
      */
     public function testAMovedPairIsListedOnMovedTitlesAndCountedOnTheTopBar(): void
@@ -322,14 +322,14 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
 
     /**
      * Every view of every type lists as many rows as it counts, the types add up to All, and To
-     * Decide, Not Found, and Moved Titles under All are what waits under Title Matching.
+     * Decide, Not Found, and Moved under All are what waits under Title Matching.
      */
     private function assertAgreement(): void
     {
         $review = $this->review();
         $all = $this->counts(ReviewMatchesQuery::ALL);
         $figures = $review->titleFigures()->getValue();
-        // While matching is off, the titles that lack a match their kind needs wait in place of To Decide and Not Found.
+        // While matching is off, the titles that lack a match their kind needs wait in place of Potential Match and Not Found.
         $lacking = $this->matching ? 0 : array_sum(array_column($figures['missing'], 'needed'));
         self::assertSame($this->waiting(), $all[ReviewMatchesQuery::NEEDS_REVIEW] + $all[ReviewMatchesQuery::NOT_FOUND] + $all[ReviewMatchesQuery::MOVED] + $lacking);
         self::assertSame([$all[ReviewMatchesQuery::NEEDS_REVIEW], $all[ReviewMatchesQuery::NOT_FOUND], $all[ReviewMatchesQuery::MOVED], $all[ReviewMatchesQuery::HIDDEN]], [$figures['toDecide'], array_sum($figures['notFound']), $figures['moved'], $figures['hidden']], 'The overview counts what the views list.');
@@ -755,8 +755,8 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * While matching is off, no search fills To Decide or Not Found, so what waits under Title Matching is
-     * Moved Titles and the titles that lack a match their kind needs, and never what an earlier
+     * While matching is off, no search fills Potential Match or Not Found, so what waits under Title Matching is
+     * Moved and the titles that lack a match their kind needs, and never what an earlier
      * search left. With matching on, the top bar reads no Missing count, because a search fills it.
      */
     public function testWhileMatchingIsOffTheTitlesThatLackANeededMatchWaitAndToDecideNever(): void
@@ -775,7 +775,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
 
     /**
      * Not Found lists the titles a provider found nothing for that need it and are not decided,
-     * and To Decide and Not Found ask TMDB about series too while Episodes can use TMDB, because
+     * and Potential Match and Not Found ask TMDB about series too while Episodes can use TMDB, because
      * Episodes needs each series' TMDB match whatever the required provider setting says.
      */
     public function testNotFoundListsTheUndecidedTitlesAProviderFoundNothingForAndTmdbCoversSeriesForEpisodes(): void
@@ -823,7 +823,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * The files of one series are listed in one view of Media Server Episodes: Waiting for Episode Matching
+     * The files of one series are listed in one view of Media Server Matching: Order Pending
      * while the series waits under Episode Matching, and Wrong Episodes when it does not.
      */
     public function testTheFilesOfOneSeriesAreListedInTheViewItsSeriesBelongsTo(): void
@@ -835,7 +835,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * A view of Media Server Episodes narrowed to one series counts the whole view for the count
+     * A view of Media Server Matching narrowed to one series counts the whole view for the count
      * beside its name, as the Matches list does, and the series alone for its kind buttons.
      */
     public function testAViewNarrowedToOneSeriesCountsTheWholeViewForItsName(): void
@@ -850,7 +850,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * An address that names a view that is not there opens To Decide, and the page says which view
+     * An address that names a view that is not there opens Potential Match, and the page says which view
      * it named and why: the Missing or Matched view of a provider that is turned off says so, and
      * any other name is a view Metadata Matches does not have.
      */
@@ -858,10 +858,10 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     {
         $this->usable = [self::TMDB];
         $absent = fn(string $view): string => $this->review()->page(new ReviewMatchesQuery($view, providers: [self::TMDB]))->getValue()['absent'];
-        $unknown = 'The address names a view that Metadata Matches does not have, so To Decide is shown in its place.';
+        $unknown = 'The address names a view that Metadata Matches does not have, so Title: Potential Match is shown in its place.';
 
-        self::assertSame('The address names the Missing TVDB view, which is not there while TVDB is turned off, so To Decide is shown in its place.', $absent('missing-thetvdb'));
-        self::assertSame('The address names the Matched TVDB view, which is not there while TVDB is turned off, so To Decide is shown in its place.', $absent('matched-thetvdb'));
+        self::assertSame('The address names the Title: Missing TVDB view, which is not there while TVDB is turned off, so Title: Potential Match is shown in its place.', $absent('missing-thetvdb'));
+        self::assertSame('The address names the Title: Matched TVDB view, which is not there while TVDB is turned off, so Title: Potential Match is shown in its place.', $absent('matched-thetvdb'));
         self::assertSame($unknown, $absent('nothing'));
         self::assertSame($unknown, $absent('missing-plex'));
         self::assertSame($unknown, $absent('missing-nothing'));
@@ -876,7 +876,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
 
         $notice = $this->review()->setHidden(1, self::TMDB, false)->getValue();
 
-        self::assertSame('Unhidden. It is listed under To Decide, Not Found, or Missing TMDB again.', $notice);
+        self::assertSame('Unhidden. It is listed under Title: Potential Match, Title: No Match, or Title: Missing TMDB again.', $notice);
     }
 
     /** @return iterable<string, array{string}> */

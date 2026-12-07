@@ -1,0 +1,112 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Presenters;
+
+/**
+ * The names of the views of Metadata Matches, which are short terms for the state of what each view
+ * lists, defined once in each area's legend, so a name reads alone. The Matches list names a view
+ * by its term under its area's name, and every other place names it with the area's short name and
+ * a colon, such as "Title: Missing TVDB", because a term such as No Match names a view in two areas.
+ *
+ * The groups of Episode Matching take their terms from {@see EpisodeOrderGroup::label()}, and the
+ * view keys, group values, and addresses never change with a name, so no link breaks.
+ */
+final class MatchesViewName
+{
+    /**
+     * The name of a view in its own list, such as "Missing TVDB".
+     *
+     * @param string $provider The provider a Missing or Matched view names, such as "TVDB".
+     * @param CompareSide|null $side The side of Compare Providers, which names its titles view.
+     */
+    public static function label(string $view, string $group = '', string $provider = '', ?CompareSide $side = null): string
+    {
+        if (str_starts_with($view, ReviewMatchesQuery::MISSING_PREFIX)) {
+            return 'Missing ' . $provider;
+        }
+        if (str_starts_with($view, ReviewMatchesQuery::MATCHED_PREFIX)) {
+            return 'Matched ' . $provider;
+        }
+
+        return match ($view) {
+            ReviewMatchesQuery::NEEDS_REVIEW    => 'Potential Match',
+            ReviewMatchesQuery::NOT_FOUND       => 'No Match',
+            ReviewMatchesQuery::MOVED           => 'Moved',
+            ReviewMatchesQuery::YOURS           => 'Set by You',
+            ReviewMatchesQuery::HIDDEN          => 'Hidden',
+            ReviewMatchesQuery::ORDERS          => (EpisodeOrderGroup::tryFrom($group) ?? EpisodeOrderGroup::Switch)->label(),
+            ReviewMatchesQuery::WRONG           => 'Wrong Episodes',
+            ReviewMatchesQuery::WRONG_WAITING   => 'Order Pending',
+            ReviewMatchesQuery::COMPARE_TITLES  => 'Only on ' . ($side ?? CompareSide::FIRST)->hasLabel(),
+            ReviewMatchesQuery::COMPARE_RECORDS => 'Unlinked Records',
+            ReviewMatchesQuery::COMPARE_SEASONS => 'Different Seasons',
+            default                             => 'Potential Match',
+        };
+    }
+
+    /**
+     * The name of a view anywhere outside its own list, with its area's short name and a colon, such
+     * as "Episode: Order Found".
+     */
+    public static function qualified(string $view, string $group = '', string $provider = '', ?CompareSide $side = null): string
+    {
+        return MatchesArea::ofView($view)->shortName() . ': ' . self::label($view, $group, $provider, $side);
+    }
+
+    /** The name of a group of Episode Matching outside its list, such as "Episode: No Match". */
+    public static function group(EpisodeOrderGroup $group): string
+    {
+        return self::qualified(ReviewMatchesQuery::ORDERS, $group->value);
+    }
+
+    /**
+     * The terms of an area's list, each with what it means, for the legend on the area's page and the
+     * manual's map. A term the list repeats per provider or per side, such as Missing TMDB and Missing
+     * TVDB, is defined once by its first words.
+     *
+     * @return list<array{term: string, meaning: string}>
+     */
+    public static function legend(MatchesArea $area): array
+    {
+        $entries = match ($area) {
+            MatchesArea::Titles => [
+                'Potential Match' => 'A provider found more than one candidate for the title, and you choose the right one.',
+                'No Match'        => 'A provider found nothing for the title when it searched by the folder\'s name.',
+                'Missing'         => 'The provider the name ends with has no match for the title yet, whatever the reason.',
+                'Moved'           => 'The title was found again at a new folder after a move.',
+                'Matched'         => 'The provider the name ends with has a match for the title.',
+                'Set by You'      => 'You confirmed the title\'s match, or marked it as not on a provider.',
+                'Hidden'          => 'You hid the title or the file, so it waits for nothing.',
+            ],
+            MatchesArea::Episodes => [
+                EpisodeOrderGroup::Switch->label()     => 'A TMDB order matches every file of the series at its episode number, and it is not set yet.',
+                EpisodeOrderGroup::Needs->label()      => 'No TMDB order matches every file of the series at its episode number.',
+                EpisodeOrderGroup::Ended->label()      => 'The series has ended, and Plex shows its files as the right episodes in TVDB\'s order.',
+                EpisodeOrderGroup::NotMatched->label() => 'The series has no TMDB match yet.',
+                EpisodeOrderGroup::NotFetched->label() => 'The series\' episodes have not been fetched from TMDB yet.',
+                EpisodeOrderGroup::NotOnTmdb->label()  => 'TMDB lists no episodes for the series, or you marked it as not on TMDB.',
+                EpisodeOrderGroup::Fits->label()       => 'Every file of the series shows as the right episode in the order its media server uses.',
+                EpisodeOrderGroup::Hidden->label()     => 'You hid the series from its group.',
+                EpisodeOrderGroup::Chosen->label()     => 'You set the episode order Tabularr numbers the series by.',
+                EpisodeOrderGroup::Changed->label()    => 'Tabularr set the series\' episode order in Plex.',
+            ],
+            MatchesArea::Servers => [
+                'Wrong Episodes' => 'A media server shows the file as another episode, or matches it to no episode.',
+                'Order Pending'  => 'A media server shows the file wrong, and its series waits under Episode Matching, so the file often shows right once the series\' order is set.',
+            ],
+            MatchesArea::Compare => [
+                'Only on'           => 'The site the name ends with has the title, and the other site has no record of it.',
+                'Unlinked Records'  => 'A record names no record of the other site, or names another one.',
+                'Different Seasons' => 'The two sites split the series into seasons in different ways.',
+            ],
+        };
+        $legend = [];
+        foreach ($entries as $term => $meaning) {
+            $legend[] = ['term' => $term, 'meaning' => $meaning];
+        }
+
+        return $legend;
+    }
+}

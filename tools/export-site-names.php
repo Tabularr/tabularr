@@ -28,6 +28,9 @@ use App\Web\Config\SettingsDestination;
 use App\Web\Help\HelpDialog;
 use App\Web\Help\HelpSubject;
 use App\Web\Help\HelpTopic;
+use App\Web\Presenters\CompareSide;
+use App\Web\Presenters\MatchesArea;
+use App\Web\Presenters\MatchesViewName;
 use App\Web\Services\SettingsSearchIndex;
 use Site\Content\OtherControls;
 use Site\Content\UiControls;
@@ -153,7 +156,10 @@ function site_app_names(string $repository): array
  * match. Each connection role's name and its plural, such as Media managers, which names a card of
  * the trigger wizard and a group of Settings → Connections, are built that way, in sentence case and
  * in the title case a heading gives them. The tag sync dialog's Read Tags Now button names each
- * app's own noun for a tag, so Plex's reads Read Labels Now.
+ * app's own noun for a tag, so Plex's reads Read Labels Now. Outside its own list a view of
+ * Metadata Matches is named with its area's short name, such as Title: Missing TVDB, and the button
+ * that opens it says Open before that name, so each view's name is built from its area, its term,
+ * and a provider or a side.
  *
  * @return list<string>
  */
@@ -169,8 +175,39 @@ function site_built_names(): array
     foreach (ConnectionTypes::all() as $descriptor) {
         $names[] = 'Read ' . ucfirst($descriptor->tagNoun) . 's Now';
     }
+    foreach (MatchesArea::cases() as $area) {
+        foreach (MatchesViewName::legend($area) as $entry) {
+            $terms = match ($entry['term']) {
+                'Missing', 'Matched' => $area !== MatchesArea::Titles ? [$entry['term']] : [$entry['term'], ...array_map(static fn(string $provider): string => $entry['term'] . ' ' . $provider, site_provider_labels())],
+                'Only on' => array_map(static fn(CompareSide $side): string => 'Only on ' . $side->hasLabel(), CompareSide::cases()),
+                default => [$entry['term']],
+            };
+            foreach ($terms as $term) {
+                $names[] = $area->shortName() . ': ' . $term;
+                $names[] = 'Open ' . $area->shortName() . ': ' . $term;
+            }
+        }
+    }
 
     return array_values(array_unique($names));
+}
+
+/**
+ * The names of the metadata providers, such as TMDB and TVDB, which end the names of the Missing
+ * and Matched views of Title Matching.
+ *
+ * @return list<string>
+ */
+function site_provider_labels(): array
+{
+    $labels = [];
+    foreach (ConnectionTypes::all() as $descriptor) {
+        if ($descriptor->role === ConnectionRole::MetadataProvider) {
+            $labels[] = $descriptor->label;
+        }
+    }
+
+    return $labels;
 }
 
 /**

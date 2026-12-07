@@ -9,7 +9,7 @@ use App\Core\Database\SqlPlaceholderAllocator;
 
 /**
  * A set of series that narrows the files a media server shows wrong: only the files of these
- * series, or every file but theirs. Metadata Matches splits Media Server Episodes this way by whether
+ * series, or every file but theirs. Metadata Matches splits Media Server Matching this way by whether
  * a series still waits under Episode Matching, so the set is the few hundred series with files shown wrong
  * at most, and an empty set keeps nothing or leaves out nothing.
  */

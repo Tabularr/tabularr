@@ -26,7 +26,7 @@ use App\Tasks\Execution\TaskRunOptions;
 use Override;
 
 /**
- * Keep as One Title for one pair on Metadata Matches' Moved Titles view: folds the pair through
+ * Keep as One Title for one pair on Metadata Matches' Moved view: folds the pair through
  * {@see MovedTitleFold} and queues a Scan & Update of the folder.
  *
  * It runs as a job that conflicts with every scan-family task, because a scan holds the id of

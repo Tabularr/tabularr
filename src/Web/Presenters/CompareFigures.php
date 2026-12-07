@@ -8,7 +8,7 @@ use App\Core\Utils\CountFormatter;
 
 /**
  * The counts of Compare Providers for both sides, which the Matches list and the overview's card
- * draw: how many titles each side's Missing Titles, Unlinked Records, and Different Seasons list.
+ * draw: how many titles each side's Only on TVDB or TMDB, Unlinked Records, and Different Seasons list.
  * Nothing here waits for the person, so none of these counts reaches the top bar.
  */
 final readonly class CompareFigures

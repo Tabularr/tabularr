@@ -318,7 +318,7 @@ that posts nothing keeps its stored value. The save reads each name through
 underscore. `TopbarCounts::alerts()` asks `FeatureSwitches` and drops the alert page of a feature
 that is off from `AppDestination::alertPages()`, so the top bar and its More Pages menu show no link
 to it and its count is never read. Metadata Matches is the one exception, because its areas of
-Episode Matching and Media Server Episodes need a person whether Match Titles by Name is on or off, and so
+Episode Matching and Media Server Matching need a person whether Match Titles by Name is on or off, and so
 do the titles that lack a match their kind needs: while matching is off, it stays whenever any of
 its areas has something waiting. Its count is always what waits in the area its overview
 suggests, and its link always opens the overview. A
@@ -328,7 +328,7 @@ through Mercure, and its answer names the `topbar-pages-changed` body event in `
 the tab that saved refreshes its bar even while the Mercure hub is away.
 The guard and Online Presets have no page of their own, so `Feature::page()` is null for them.
 A change of Online Presets leaves the top bar alone, but the guard's two switches decide what
-Media Server Episodes holds, which the top bar counts for Metadata Matches while the overview suggests
+Media Server Matching holds, which the top bar counts for Metadata Matches while the overview suggests
 it, so `Feature::shapingTheTopBar()` lists the guard with the features that have a page, and
 `TopbarPagesNotifier::isTopbarSwitch()` and the step's save treat each of its switches as one that
 refreshes the bar. The step compares each switch rather than each feature, because one guard switch

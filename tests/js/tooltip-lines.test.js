@@ -60,8 +60,8 @@ describe("tooltip-lines", () => {
 
     it("widens just enough to take up a word that would stand alone on the last line", () => {
         // 48 characters, 288 px: 280 px leaves "again" alone, and 288 px takes it up.
-        expect(tooltipLines("List this file under Media Server Episodes again", measure, 280, 320)).toEqual({
-            lines: ["List this file under Media Server Episodes again"],
+        expect(tooltipLines("List this file under Media Server Matching again", measure, 280, 320)).toEqual({
+            lines: ["List this file under Media Server Matching again"],
             width: 288,
         });
     });

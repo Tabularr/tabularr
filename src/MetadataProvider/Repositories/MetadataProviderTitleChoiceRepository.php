@@ -73,13 +73,13 @@ class MetadataProviderTitleChoiceRepository
     /**
      * One page of the title matches a person decided on the providers given, newest first: each
      * match they confirmed, with the name of its record where a connection fetched it, and each
-     * Not on they chose. Your Matches of Metadata Matches lists them. The decisions are read from
+     * Not on they chose. Set by You of Metadata Matches lists them. The decisions are read from
      * the table itself, which holds one row for each title and provider a person decided anything
      * for, and each title and its record by their own keys, so no title is read on its own.
      *
      * @param list<string> $services
      * @param list<MediaKind> $kinds
-     * @param TitleSearch|null $search Keeps only the titles whose name, year, or folder holds its text.
+     * @param TitleSearch|null $search Keeps only the titles the search finds by name, year, folder, or ID.
      * @return Result<list<PersonDecision>>
      */
     public function decisionsPage(array $services, array $kinds, int $limit, int $offset, ?TitleSearch $search = null): Result

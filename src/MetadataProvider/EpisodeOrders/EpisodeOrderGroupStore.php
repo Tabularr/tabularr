@@ -135,7 +135,7 @@ class EpisodeOrderGroupStore
 
     /**
      * One page of a group's series by title, all of them for a negative limit, narrowed to those
-     * whose name, year, or folder holds a search's text.
+     * a search finds by name, year, folder, or ID.
      *
      * @return Result<list<int>>
      */
@@ -155,7 +155,7 @@ class EpisodeOrderGroupStore
     }
 
     /**
-     * How many series a group holds whose name, year, or folder holds a search's text.
+     * How many series of a group a search finds by name, year, folder, or ID.
      *
      * @return Result<int>
      */

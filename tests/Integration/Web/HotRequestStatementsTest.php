@@ -78,7 +78,7 @@ final class HotRequestStatementsTest extends TestCase
      * BEGIN IMMEDIATE would wait for the main database's lock too. The fixture's TMDB
      * connection makes the pages that show Title Matching read its matches and its connection, about
      * ten statements each, which the stored counts answer on every worker. The Metadata Matches
-     * pages rose by one for the count of Set in Tabularr, because their list shows that view only
+     * pages rose by one for the count of Episode: Set by You, because their list shows that view only
      * while it holds a series, and the second worker by two more, because it checks the plan of
      * that count and of the count of Set in Plex the first time it runs each, which the top bar,
      * reading only what waits, no longer does before them.

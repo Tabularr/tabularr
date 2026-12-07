@@ -23,6 +23,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — Metadata Matches' search finds a title by its ID.** The search field of every view of
+  Metadata Matches finds a title by its TMDB, TVDB, or IMDb ID, such as `tmdb-85940`,
+  `tvdb-356032`, or `tt9348718`, and a series by the ID of a TMDB episode group Tabularr fetched for
+  it, as well as by its name, year, and folder name. The field's placeholder says that IDs work, and
+  a link whose address holds a search opens the view already searched.
+- **UI — The Order tab opens the place on Metadata Matches that lists the series.** When a series
+  waits under Episode: Order Found or Episode: No Match, or a media server shows some of its files
+  as the wrong episode, its Order tab has one button, such as *Open Episode: No Match*, that opens
+  that view with the series found by its TMDB ID.
+- **Docs — The manual says what the Order tab shows and how to search by an ID.** The episode
+  orders page describes the Order tab that changes nothing, and the Metadata Matches page lists
+  each kind of ID the search field takes.
 - **Connections — A development install can send TMDB's requests to a stand-in.** While
   development mode is on, `development.tmdb_base_url` in `config.json` names the address that
   TMDB's requests and its connection test go to, so a test machine can confirm a match and watch
@@ -33,7 +45,8 @@ All notable changes to this project are documented here. The format follows
   would show every file as the list does and no watch mark can move, and otherwise opens *Set
   Episode Order in Plex* on that order with the files that change shown, the reason it opened, and
   *Back* to the comparison. An order Plex does not offer for the series leaves *Set in Plex* off,
-  with the reason beside it.
+  with the reason beside it. A *Compare Episodes* opened from the *Task Monitor* opens *Set Episode
+  Order in Plex* over it and goes *Back* there, so the *Task Monitor* stays open under both.
 - **UI — Set in Tabularr lists every series whose episode order you set.** A view of that name
   under *Episode Matching* on *Metadata Matches* lists each series whose order a person set in
   Tabularr, the newest first, with *Undo* on each, and every *Use in Tabularr* button is named *Set
@@ -247,6 +260,29 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The Order tab shows the season table of the series' card and changes nothing.** A series'
+  Order tab in the media panel draws the same season table as the series' card under Episode
+  Matching on Metadata Matches, with the On Disk row, how many files each order has at the same
+  episode number, In Plex, Closest, and the Used in Tabularr tag, and says in a sentence when no
+  order is compared yet or no Plex server shows the series. Its two Automatic choices, In Use, Set
+  in Tabularr, Set in Plex…, and Compare are gone from it, because Metadata Matches offers each of
+  them. An episode order of your own for one provider is chosen in Metadata Choices, as before.
+- **UI — Fetch Other TMDB Orders and the next episode's warning move to the series' card.** The card
+  of a series under Episode Matching offers *Fetch Other TMDB Orders* until TMDB's other orders are
+  fetched, and shows the warning that the next episode will have another number with *Hide for This
+  Series* beside it. The Order tab still shows the warning.
+- **UI — Each view of Metadata Matches is named by a short term for its state.** Title Matching's
+  views are *Potential Match*, *No Match*, *Missing TMDB* and its siblings, *Moved*, *Matched TMDB*
+  and its siblings, *Set by You*, and *Hidden*. Episode Matching's are *Order Found*, *No Match*,
+  *Kept on TVDB*, *Missing TMDB*, *Not Fetched*, *No Episodes*, *Matched*, *Hidden*, *Set by You*,
+  and *Set in Plex*. The area Media Server Episodes is *Media Server Matching*, with *Wrong
+  Episodes* and *Order Pending*, and Compare Providers' Missing Titles is *Only on TVDB* or *Only on
+  TMDB*. Each area's page has *Show What Each View's Name Means*, which lists its terms with what
+  each one means, and the manual lists them all. Outside its own list a view is named with its
+  area's short name, such as *Title: Missing TVDB* or *Episode: Order Found*, so the Suggested
+  boxes' buttons read *Open Title: Potential Match* and the like. A series' card and its Order tab
+  name its view by the same term, and a note beside it says what the term leaves out, such as that
+  Plex does not offer the order that matches. The addresses of the views are unchanged.
 - **UI — Look for New Orders runs as a task, and the dialog shows each series it is at.** *Look for
   New Orders* in *Set Episode Order in Plex* starts the task of that name, which fetches each
   series' orders from TMDB again and asks Plex to refresh it, and the line under the list says

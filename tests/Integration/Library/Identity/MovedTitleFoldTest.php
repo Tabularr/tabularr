@@ -135,7 +135,7 @@ final class MovedTitleFoldTest extends TestCase
     }
 
     /**
-     * Moved Titles counts files on both sides: the files the old title held when it emptied,
+     * Moved counts files on both sides: the files the old title held when it emptied,
      * a subtitle beside its episode included, and not a version an upgrade replaced long before.
      */
     public function testBothCountsAreFiles(): void
@@ -231,7 +231,7 @@ final class MovedTitleFoldTest extends TestCase
      * A library or a library path that is removed, with its folders added again at another
      * place, leaves each old title holding the tags and choices a person made, and the scan of
      * the new place makes new titles. The old title is gone by the removal of its library path,
-     * so the scan that finds the new folder records the pair, Moved Titles lists it with the
+     * so the scan that finds the new folder records the pair, Moved lists it with the
      * files the removal took, and Keep as One Title folds it.
      *
      * @return iterable<string, array{string}>
@@ -343,7 +343,7 @@ final class MovedTitleFoldTest extends TestCase
     /**
      * A title counts as gone by its most recently removed file, and a rename is no removal. A
      * title the user trashed after one earlier rename is not gone, so the scan records no pair,
-     * Moved Titles lists none recorded before, and a fold refuses it.
+     * Moved lists none recorded before, and a fold refuses it.
      */
     public function testATitleTrashedAfterOneEarlierRenameDoesNotPair(): void
     {
