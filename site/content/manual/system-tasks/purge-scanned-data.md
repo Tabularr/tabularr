@@ -55,7 +55,7 @@ What the run purges. A path purges the files under it, which is how a work folde
 
 ### Titles to Purge and Titles Checked
 
-The titles that *Remove Empty Titles* and *Remove Albums Without Audio or Video* purge. *Titles to Purge* names the kind, *Empty Titles* or *Albums Without Audio or Video*, and *Titles Checked* holds the titles you checked in the dialog. The *Run Info* panel of the Task Monitor shows both in words, with the checked titles as a count, such as "6,000 titles".
+The titles that *Remove Empty Titles* and *Remove Albums Without Audio or Video* purge. *Titles to Purge* names the kind, *Empty Titles* or *Albums Without Audio or Video*, and *Titles Checked* holds the titles you checked in the dialog. The *Run Info* panel of the *Task Monitor* shows both in words, with the checked titles as a count, such as "6,000 titles".
 
 ### Remove After the Purge and Key of What Is Removed
 
