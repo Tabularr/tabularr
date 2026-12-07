@@ -129,8 +129,8 @@ class MediaServerNotifyOptionsResolver
                 static fn(Connection $connection): bool => in_array($connection->id, $named, true),
             );
             if ($mediaServers === []) {
-                return 'The library path this selection is in names no configured media server '
-                    . '(' . SettingsPath::Libraries->value . ').';
+                return 'No media server that is set up in Tabularr is chosen under Media Servers in the settings of '
+                    . 'this selection\'s library path (' . SettingsPath::Libraries->value . ').';
             }
         }
 
@@ -138,13 +138,13 @@ class MediaServerNotifyOptionsResolver
         if ($usable === []) {
             return ($named === null
                     ? 'Every configured media-server connection'
-                    : 'Every media server the library path this selection is in names')
-                . ' is disabled or incomplete (' . SettingsPath::Connections->value . ').';
+                    : 'Every media server chosen under Media Servers in the settings of this selection\'s library path')
+                . ' is disabled or not set up completely (' . SettingsPath::Connections->value . ').';
         }
 
         return ($named === null
                 ? 'No media-server connection'
-                : 'No media server the library path this selection is in names')
+                : 'None of the media servers chosen under Media Servers in the settings of this selection\'s library path')
             . ' has Scan Requests set to Tabularr\'s Changes or All Changes (' . SettingsPath::Connections->value . ').';
     }
 }

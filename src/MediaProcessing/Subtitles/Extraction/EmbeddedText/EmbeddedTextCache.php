@@ -18,15 +18,41 @@ use App\Core\Utils\ResultHandler;
  * extraction runs in a detached worker, which publishes its end on
  * {@see \App\Realtime\Mercure\MercureTopics::embeddedText()}. A request that finds an
  * extraction running or just started joins it rather than starting another.
+ *
+ * An extraction started inside {@see self::inBackground()} is one nobody waits on, which a library
+ * scan holds back, and every other is one a person waits on, which runs during a scan.
  */
 final class EmbeddedTextCache
 {
+    /** Whether the extractions this cache starts now are background ones, set only for the length of {@see self::inBackground()}. */
+    private bool $background = false;
+
     public function __construct(
         private readonly EmbeddedTextStore              $store,
         private readonly EmbeddedTextExtractionLauncher $launcher,
         private readonly ResultHandler                  $resultHandler,
         private readonly LoggerInterface                $logger,
     ) {}
+
+    /**
+     * Runs `$read` with every extraction it starts queued as a background one, which waits while a
+     * library scan runs, for Read New Subtitles, whose reads nobody waits on. The cache is shared
+     * by the whole process, so the flag holds only for the length of the call.
+     *
+     * @template T
+     * @param \Closure(): T $read
+     * @return T
+     */
+    public function inBackground(\Closure $read): mixed
+    {
+        $outer = $this->background;
+        $this->background = true;
+        try {
+            return $read();
+        } finally {
+            $this->background = $outer;
+        }
+    }
 
     /** Where the video's tracks stand, starting an extraction when none is ready or running. */
     public function lookup(int $mediaFileId, string $videoPath): EmbeddedTextLookup
@@ -111,7 +137,7 @@ final class EmbeddedTextCache
             return EmbeddedTextLookup::failed($key, 'The subtitle cache cannot be written.');
         }
 
-        $launched = $this->launcher->launch($key)->log($this->resultHandler, __METHOD__);
+        $launched = $this->launcher->launch($key, $this->background)->log($this->resultHandler, __METHOD__);
         if ($launched->isFailure()) {
             $reason = 'The subtitle extraction could not start.';
             $this->store->recordFailure($key, $reason)->log($this->resultHandler, __METHOD__);

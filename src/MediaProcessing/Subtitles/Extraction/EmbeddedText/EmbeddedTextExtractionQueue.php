@@ -7,22 +7,49 @@ namespace App\MediaProcessing\Subtitles\Extraction\EmbeddedText;
 use App\Config\SettingsRegistry;
 use App\Core\Models\Result;
 
-/** Serializes queue admission and reserves a bounded pool of detached extraction workers. */
+/**
+ * Serializes queue admission and reserves a bounded pool of detached extraction workers.
+ *
+ * A request is a file in the cache root named after its entry. A request a person waits on, from
+ * Edit Subtitles or the New Subtitles page, is a `.queued-` file, and one Read New Subtitles made in
+ * the background is a `.background-` file. A worker drains a person's requests first, oldest
+ * first, and the background ones only when its caller says no library scan runs, so a scan reads
+ * its drives alone, as it does while Read New Subtitles itself waits for it. A background request
+ * stays queued through the scan, and the next run of Read New Subtitles asks for it again.
+ */
 final class EmbeddedTextExtractionQueue
 {
+    private const string QUEUED = '.queued-';
+    private const string BACKGROUND = '.background-';
+
     public function __construct(private readonly EmbeddedTextStore $store) {}
 
-    /** A reserved worker number, or null when existing workers will drain the queue.
+    /**
+     * A reserved worker number, or null when existing workers will drain the queue.
+     *
+     * A background request for a video a person already waits on changes nothing, and a person's
+     * request for a video queued in the background takes its place, so the person never waits
+     * for a scan.
+     *
      * @return Result<?int>
      */
-    public function enqueue(EmbeddedTextKey $key): Result
+    public function enqueue(EmbeddedTextKey $key, bool $background = false): Result
     {
         $mutex = $this->mutex();
         if ($mutex === null) {
             return Result::fileSystemFailure('Cannot lock the subtitle extraction queue.');
         }
         try {
-            if (@file_put_contents($this->store->root() . '/.queued-' . $key->directoryName(), '') === false) {
+            $foreground = $this->requestPath(self::QUEUED, $key);
+            if ($background && is_file($foreground)) {
+                $written = true;
+            } else {
+                $written = @file_put_contents($background ? $this->requestPath(self::BACKGROUND, $key) : $foreground, '') !== false;
+                if ($written && !$background) {
+                    @unlink($this->requestPath(self::BACKGROUND, $key));
+                }
+            }
+            if (!$written) {
                 return Result::fileSystemFailure('Cannot queue subtitle extraction.');
             }
             for ($slot = 0; $slot < SettingsRegistry::EMBEDDED_TEXT_MAX_WORKERS; $slot++) {
@@ -59,7 +86,7 @@ final class EmbeddedTextExtractionQueue
     /** Whether a queued request is waiting for an existing worker. */
     public function isQueued(EmbeddedTextKey $key): bool
     {
-        if (!is_file($this->store->root() . '/.queued-' . $key->directoryName())) {
+        if (!is_file($this->requestPath(self::QUEUED, $key)) && !is_file($this->requestPath(self::BACKGROUND, $key))) {
             return false;
         }
         for ($slot = 0; $slot < SettingsRegistry::EMBEDDED_TEXT_MAX_WORKERS; $slot++) {
@@ -94,7 +121,8 @@ final class EmbeddedTextExtractionQueue
             if (@file_get_contents($this->reservationPath($slot)) === $key->directoryName()) {
                 @unlink($this->reservationPath($slot));
             }
-            @unlink($this->store->root() . '/.queued-' . $key->directoryName());
+            @unlink($this->requestPath(self::QUEUED, $key));
+            @unlink($this->requestPath(self::BACKGROUND, $key));
         } finally {
             flock($mutex, LOCK_UN);
             fclose($mutex);
@@ -118,10 +146,14 @@ final class EmbeddedTextExtractionQueue
         return $handle;
     }
 
-    /** Releases an empty worker under the admission mutex to avoid stranding a racing enqueue.
+    /**
+     * The next entry this worker extracts: a person's oldest request, else the oldest background
+     * request when `$background` says none waits for a library scan. A worker with nothing left
+     * to take is released under the admission mutex to avoid stranding a racing enqueue.
+     *
      * @param resource $handle
      */
-    public function next(int $slot, $handle): ?string
+    public function next(int $slot, $handle, bool $background = true): ?string
     {
         $mutex = $this->mutex();
         if ($mutex === null) {
@@ -129,11 +161,9 @@ final class EmbeddedTextExtractionQueue
             return null;
         }
         try {
-            $queued = glob($this->store->root() . '/.queued-*') ?: [];
-            usort($queued, static fn(string $a, string $b): int => (@filemtime($a) ?: 0) <=> (@filemtime($b) ?: 0) ?: $a <=> $b);
-            foreach ($queued as $path) {
-                $name = substr(basename($path), strlen('.queued-'));
-                if (EmbeddedTextKey::fromDirectoryName($name) !== null && @unlink($path)) {
+            foreach ($background ? [self::QUEUED, self::BACKGROUND] : [self::QUEUED] as $prefix) {
+                $name = $this->takeOldest($prefix);
+                if ($name !== null) {
                     return $name;
                 }
             }
@@ -180,6 +210,30 @@ final class EmbeddedTextExtractionQueue
             return null;
         }
         return $handle;
+    }
+
+    /** Takes the oldest valid request of this kind off the queue and answers its entry name. */
+    private function takeOldest(string $prefix): ?string
+    {
+        $queued = glob($this->store->root() . '/' . $prefix . '*') ?: [];
+        usort($queued, static fn(string $a, string $b): int => (@filemtime($a) ?: 0) <=> (@filemtime($b) ?: 0) ?: $a <=> $b);
+        foreach ($queued as $path) {
+            $name = substr(basename($path), strlen($prefix));
+            if (EmbeddedTextKey::fromDirectoryName($name) !== null && @unlink($path)) {
+                if ($prefix === self::QUEUED) {
+                    @unlink($this->store->root() . '/' . self::BACKGROUND . $name);
+                }
+
+                return $name;
+            }
+        }
+
+        return null;
+    }
+
+    private function requestPath(string $prefix, EmbeddedTextKey $key): string
+    {
+        return $this->store->root() . '/' . $prefix . $key->directoryName();
     }
 
     private function slotPath(int $slot): string

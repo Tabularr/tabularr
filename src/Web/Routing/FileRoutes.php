@@ -79,5 +79,6 @@ final class FileRoutes
         $router->get('/ui/subtitles/cues', fn(Request $request): Response => $subtitleController->cues($request));
         $router->post('/ui/subtitles/apply/{action}/check', fn(Request $request): Response => $subtitleApplyController->check($request));
         $router->post('/ui/subtitles/apply/{action}', fn(Request $request): Response => $subtitleApplyController->apply($request));
+        $router->get('/ui/subtitles/trash/waited', fn(Request $request): Response => $subtitleApplyController->trashWaited($request));
     }
 }

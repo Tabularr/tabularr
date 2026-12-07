@@ -115,6 +115,22 @@ final class NewSubtitlesController
     }
 
     /**
+     * GET /partials/new-subtitles/alerts, the Alerts menu with the count of each kind of alert for
+     * the filters the address names, which the list asks for once it is drawn, so the list itself
+     * never waits for the counts. It changes no address.
+     */
+    public function alerts(Request $request): Response
+    {
+        $query = NewSubtitlesQuery::fromRequest($request);
+
+        return Response::html($this->viewRenderer->render('partials/new-subtitles-alerts.php', [
+            'alerts' => $this->page->alertMenu($query),
+            'query' => $query,
+            'lazy' => false,
+        ]));
+    }
+
+    /**
      * POST /ui/new-subtitles/check, Mark as Checked or Still Fits the Video for one row or a selection.
      * `kind` is `still_in_sync` for Still Fits the Video and anything else for Mark as Checked. With
      * `strip=1` it answers Edit Subtitles' strip, and otherwise the rows of the page named in

@@ -493,6 +493,13 @@ task that reads the rest, and it is not part of any scan:
   no more, and leaves the files it did not read for the next run of the schedule, so the scan
   has the drives to itself. It declares no conflict with the scans, because a conflict holds both ways and
   would make a scan wait for it.
+
+Read New Subtitles yields to a scan the same way. It ends between two batches when a library scan
+runs or waits, and the track extractions it asked for, which run in the shared extraction workers,
+are background requests that a worker leaves queued while `ActiveLibraryScans` answers that a scan
+runs or waits, as `LibraryScanActivity`. An extraction a person waits on, from Edit Subtitles or an
+open page, still runs during a scan. The worker asks before each video, so an extraction that had
+started when the scan began finishes first.
 - It runs beside every other task: `TaskRegistry::keysBesideEveryTask()` keeps it out of the
   count that `tasks.max_parallel_workers` caps, so it neither takes a worker from a task a
   person started nor waits for one.

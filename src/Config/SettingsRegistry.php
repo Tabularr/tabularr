@@ -2313,6 +2313,13 @@ final class SettingsRegistry
     public const array NEW_SUBTITLES_PAGE_SIZES = [25, 50, 100];
 
     /**
+     * The most files of one Edit Subtitles run that its Move to Trash step left where they are that
+     * the dialog's sentence reads, which is more than a person selects in Edit Subtitles, so a large
+     * run still says how many files waited without reading every one.
+     */
+    public const int SUBTITLE_TRASH_WAITS_READ_FILES = 500;
+
+    /**
      * The most subtitles Mark as Checked marks inside the request, and above which the New
      * Subtitles page runs it as Mark New Subtitles as Checked. Measured on 2026-11-29, 2,000 track
      * rows take 0.2 seconds and 40 MB in the request, and every subtitle file is also read from

@@ -40,11 +40,12 @@ readonly class NewSubtitlesPage
 
     /**
      * One page of the rows the query matches, with the status menu's counts, the languages of
-     * the list, the items of the Alerts menu, the settings that decide which filter groups the
+     * the list, the items of the Alerts menu without their counts, which
+     * {@see self::alertChoice()} says, the settings that decide which filter groups the
      * toolbar shows, and `drawnAt`, the time before the rows were read, from which
      * {@see self::arrivedSince()} counts.
      *
-     * @return array{rows: list<NewSubtitlePageRow>, counts: array{all: int, waiting: int, checked: int, ignored: int}, total: int, selectable: int, page: int, pages: int, listing: bool, showsOrigin: bool, showsLanguage: bool, languages: list<string>, moreLanguages: list<string>, languageNames: array<string, string>, alerts: list<array{value: string, label: string, count: int, title: string}>, error: string, drawnAt: string}
+     * @return array{rows: list<NewSubtitlePageRow>, counts: array{all: int, waiting: int, checked: int, ignored: int}, total: int, selectable: int, page: int, pages: int, listing: bool, showsOrigin: bool, showsLanguage: bool, languages: list<string>, moreLanguages: list<string>, languageNames: array<string, string>, alerts: list<array{value: string, label: string, count: int|null, title: string}>, error: string, drawnAt: string}
      */
     public function page(NewSubtitlesQuery $query): array
     {
@@ -75,10 +76,31 @@ readonly class NewSubtitlesPage
             'languages' => array_slice($codes, 0, self::LANGUAGE_BUTTONS),
             'moreLanguages' => array_slice($codes, self::LANGUAGE_BUTTONS),
             'languageNames' => $this->languageNames([...$codes, ...$query->languages]),
-            'alerts' => $this->alertMenu($query),
+            'alerts' => self::alertChoice($query),
             'error' => $listings->isFailure() ? ReaderMessage::of($listings) : '',
             'drawnAt' => $drawnAt,
         ];
+    }
+
+    /**
+     * The items of the Alerts menu the list draws: All, and the kind chosen, each without a count.
+     * Counting the kinds of alert reads the kinds of every row of the status, a few tenths of a
+     * second on a large library, so the list leaves it out and the menu asks for
+     * {@see self::alertMenu()} once it is drawn, which nobody waits for, and which reads every count
+     * anew, so none is stale. A kind the address names that is no kind of alert is left out, as the
+     * filter leaves it out.
+     *
+     * @return list<array{value: string, label: string, count: null, title: string}>
+     */
+    public static function alertChoice(NewSubtitlesQuery $query): array
+    {
+        $items = [['value' => '', 'label' => 'All', 'count' => null, 'title' => 'Every subtitle, whatever its alerts say.']];
+        $kind = NewSubtitleAlertKind::tryFrom($query->alert);
+        if ($kind !== null) {
+            $items[] = ['value' => $kind->value, 'label' => $kind->label(), 'count' => null, 'title' => $kind->description()];
+        }
+
+        return $items;
     }
 
     /**

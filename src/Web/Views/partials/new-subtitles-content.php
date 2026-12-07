@@ -34,12 +34,12 @@ use App\Web\Services\AutomaticIcon;
  * was, so the rows a person has not reached stay where they are. `app/new-subtitles` keeps the
  * selection, its bar, Select All Shown, the More menu, and the remembered filters.
  *
- * @param array{rows: list<NewSubtitlePageRow>, counts: array{all: int, waiting: int, checked: int, ignored: int}, total: int, selectable: int, page: int, pages: int, listing: bool, showsOrigin: bool, showsLanguage: bool, languages: list<string>, moreLanguages: list<string>, languageNames: array<string, string>, alerts: list<array{value: string, label: string, count: int, title: string}>, error: string, drawnAt: string} $subtitles
+ * @param array{rows: list<NewSubtitlePageRow>, counts: array{all: int, waiting: int, checked: int, ignored: int}, total: int, selectable: int, page: int, pages: int, listing: bool, showsOrigin: bool, showsLanguage: bool, languages: list<string>, moreLanguages: list<string>, languageNames: array<string, string>, alerts: list<array{value: string, label: string, count: int|null, title: string}>, error: string, drawnAt: string} $subtitles
  * @param NewSubtitlesQuery $query  The filters and page shown.
  * @param string            $notice An escaped status line from the action that drew the page.
  */
 
-/** @var array{rows: list<NewSubtitlePageRow>, counts: array{all: int, waiting: int, checked: int, ignored: int}, total: int, selectable: int, page: int, pages: int, listing: bool, showsOrigin: bool, showsLanguage: bool, languages: list<string>, moreLanguages: list<string>, languageNames: array<string, string>, alerts: list<array{value: string, label: string, count: int, title: string}>, error: string, drawnAt: string} $subtitles */
+/** @var array{rows: list<NewSubtitlePageRow>, counts: array{all: int, waiting: int, checked: int, ignored: int}, total: int, selectable: int, page: int, pages: int, listing: bool, showsOrigin: bool, showsLanguage: bool, languages: list<string>, moreLanguages: list<string>, languageNames: array<string, string>, alerts: list<array{value: string, label: string, count: int|null, title: string}>, error: string, drawnAt: string} $subtitles */
 /** @var NewSubtitlesQuery $query */
 $notice = is_string($notice ?? null) ? $notice : '';
 $selectable = $query->isSelectable();
@@ -79,23 +79,6 @@ $statusCombo = ViewEscape::jsonAttribute([
     'checkmark' => true,
     'ariaLabel' => 'Status',
     'registryId' => 'ns-status',
-]);
-// The Alerts menu names the kind chosen on its button, and offers All and each kind of alert the
-// rows of the status hold, each with its count. Its choice travels in the form as `alert`.
-$alertCombo = ViewEscape::jsonAttribute([
-    'name' => 'alert',
-    'options' => array_map(static fn(array $item): array => [
-        'value' => $item['value'],
-        'label' => $item['label'],
-        'badge' => CountFormatter::format($item['count']),
-        'title' => $item['title'],
-    ], $subtitles['alerts']),
-    'value' => $query->alert,
-    'className' => 'combobox--flat',
-    'neutralValue' => '',
-    'checkmark' => true,
-    'ariaLabel' => 'Alerts',
-    'registryId' => 'ns-alerts',
 ]);
 $groups = [];
 foreach ($subtitles['rows'] as $pageRow) {
@@ -173,7 +156,9 @@ foreach ($subtitles['rows'] as $pageRow) {
         <?php endif; ?>
         <div class="ns-filter" role="group" aria-label="Alerts">
             <span class="ns-filter-label">Alerts</span>
-            <div id="ns-alerts" data-combo="<?= $alertCombo ?>"></div>
+            <?php $alerts = $subtitles['alerts'];
+            $lazy = true;
+            include __DIR__ . '/new-subtitles-alerts.php'; ?>
         </div>
     </div>
     <div class="list-toolbar__end ns-search">

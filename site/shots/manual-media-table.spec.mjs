@@ -327,16 +327,16 @@ shot("set-episode-order", {viewport: {width: 1440, height: 1100}}, async (page) 
     return modal;
 });
 
-// Metadata Matches on Title: Potential Match, on its Series tab with Tom and Jerry (1940), whose three candidates,
-// The Tom and Jerry Show (2014), Tom and Jerry Tales, and The Tom and Jerry Show (1975), are close and each have
-// a description, with the first candidate's details open, so the shot shows what its score is made of. The
-// showcase copies the live copy's candidates of Tom and Jerry, and the shot finds the title by its own heading,
-// so a later run shows it too.
+// Metadata Matches on Title: Potential Match, on its Series tab with a folder named only The Office, whose three
+// candidates, The Office (2024), The Office (2005), and The Office (2001), share its name, so with no year to tell
+// them apart none leads by enough for Tabularr to choose and a person decides. The first candidate's details are
+// open, so the shot shows what its score is made of. The showcase build scores the candidates with the app's own
+// matcher, as a scan scores them, and the shot finds the title by its own heading, so a later run shows it too.
 shot("review-matches", {viewport: {width: 1440, height: 1200}}, async (page) => {
     await open(page, "/metadata-matches/titles?view=review&type=series");
-    const row = page.locator("[data-match-target]").filter({hasText: "Tom and Jerry (1940)"}).first();
+    const row = page.locator("[data-match-target]").filter({has: page.locator(".pm-row-title", {hasText: /^The Office$/})}).first();
     if (await row.count() === 0) {
-        throw new Error("The showcase holds no title under Title: Potential Match. Build it with Tom and Jerry's candidates.");
+        throw new Error("The showcase holds no title under Title: Potential Match. Build it with The Office waiting there.");
     }
     await row.locator(".pm-candidate").first().locator("[data-action='review-matches.candidate-details']").click();
     await row.locator(".pm-candidate.is-details").first().waitFor();

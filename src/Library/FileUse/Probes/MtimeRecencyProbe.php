@@ -92,7 +92,8 @@ use App\Library\FileUse\WriterHandoverRegistry;
  */
 final class MtimeRecencyProbe implements FileUseProbe
 {
-    private const string SOURCE = 'mtime';
+    /** The source a verdict of this probe names, which a deferral's report ends with in brackets. */
+    public const string SOURCE = 'mtime';
 
     public function __construct(
         private readonly MediaFileRepository     $mediaFileRepository,

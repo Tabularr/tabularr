@@ -15,6 +15,7 @@ final class NewSubtitlesRoutes
     {
         $router->get('/new-subtitles', fn(Request $request): Response => $controller->page($request));
         $router->get('/partials/new-subtitles', fn(Request $request): Response => $controller->content($request));
+        $router->get('/partials/new-subtitles/alerts', fn(Request $request): Response => $controller->alerts($request));
         $router->post('/ui/new-subtitles/check', fn(Request $request): Response => $controller->check($request));
         $router->post('/ui/new-subtitles/ignore', fn(Request $request): Response => $controller->ignore($request));
         $router->post('/ui/new-subtitles/stop-ignoring', fn(Request $request): Response => $controller->stopIgnoring($request));

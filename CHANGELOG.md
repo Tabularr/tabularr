@@ -289,6 +289,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — A library scan no longer waits on the track extractions Read New Subtitles started.**
+  While a library scan runs, the extractions of embedded subtitle tracks that Read New Subtitles asked
+  for wait, and they go on once the scan ends. An extraction that Edit Subtitles or an open page asks
+  for still runs during a scan and goes before them, because a person waits for it.
+- **Performance — New Subtitles draws its list without waiting for the Alerts menu's counts.** The
+  list is drawn first, and the Alerts menu asks for how many subtitles show each kind of alert once
+  the list is on screen, so counting a large list no longer holds the page back.
+- **UI — Edit Subtitles says which subtitles Move to Trash left where they were, and when they can
+  go.** Tabularr leaves a file that a program wrote less than 2 minutes before, in case it is still
+  being written. When Move to Trash leaves a subtitle for that reason, Edit Subtitles now names it and
+  says the time from which it can move to the trash, so you know when to apply Move to Trash again.
+- **UI — The reasons under Ask Connections to Rescan say where a library path's media servers are
+  chosen.** When no media server is asked to rescan, each reason is a whole sentence that says what is
+  missing and where to change it, under Media Servers in the settings of the library path.
 - **UI — An episode order's name stands out inside a sentence.** Every episode order's name inside a
   sentence, such as TMDB Absolute from Aired on an Episode Matching card's header line and its ways
   out, *Write .plexmatch Files*, the Order tab, *Compare Episodes*, and *Set Episode Order in Plex*,
@@ -1444,6 +1458,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — An episode order's name with no spaces stays inside its card.** A long order name with no
+  spaces in the heading of a way out on an Episode Matching card ran under the way's buttons and past
+  the card. It now breaks where it meets the card's edge.
 - **Tasks — A dry run runs for real once.** Run for Real pressed twice, from two tabs, or as the
   dry run finished could start two real runs over the same files. A dry run now runs for real
   once, a second press is refused with a sentence that says so, and the tab it came from then
