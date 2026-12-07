@@ -37,14 +37,14 @@ final class FinishMediaServerReadsDutyTest extends TestCase
 
     public function testADueBatchLaunchesTheTaskWithItsTitlesAndSummary(): void
     {
-        $this->pending->expects(self::once())->method('nextFollowUp')->willReturn(new MediaServerFollowUpPlan(['/m/One', '/m/Two'], 'Jellyfin: 2 files in 2 titles (One). Read 1 of 6.', time() - 1));
+        $this->pending->expects(self::once())->method('nextFollowUp')->willReturn(new MediaServerFollowUpPlan(['/m/One', '/m/Two'], 'Jellyfin: 2 files in 2 titles (One). Read 1 of 3.', time() - 1));
         $this->jobs->expects(self::once())->method('countActiveByTaskKey')
             ->with(TaskKeys::of(FinishMediaServerReadsSystemTask::class))->willReturn(Result::successWithInt(0));
         $this->handler->expects(self::once())->method('launch')->with([
             'task_key'       => TaskKeys::of(FinishMediaServerReadsSystemTask::class),
             'target_paths'   => ['/m/One', '/m/Two'],
             'trigger_source' => 'auto',
-            'target_summary' => 'Jellyfin: 2 files in 2 titles (One). Read 1 of 6.',
+            'target_summary' => 'Jellyfin: 2 files in 2 titles (One). Read 1 of 3.',
         ])->willReturn(Result::successWithArray(['job_id' => 7, 'status' => 'starting']));
         $this->handler->expects(self::never())->method('launchDelayed');
 
@@ -53,7 +53,7 @@ final class FinishMediaServerReadsDutyTest extends TestCase
 
     public function testABatchNotDueYetCreatesNoJob(): void
     {
-        $this->pending->expects(self::once())->method('nextFollowUp')->willReturn(new MediaServerFollowUpPlan(['/m/One'], 'Plex: 1 file in 1 title (One). Read 1 of 6.', time() + 45));
+        $this->pending->expects(self::once())->method('nextFollowUp')->willReturn(new MediaServerFollowUpPlan(['/m/One'], 'Plex: 1 file in 1 title (One). Read 1 of 3.', time() + 45));
         $this->jobs->expects(self::once())->method('countActiveByTaskKey')->willReturn(Result::successWithInt(0));
         $this->handler->expects(self::never())->method('launch');
         $this->handler->expects(self::never())->method('launchDelayed');

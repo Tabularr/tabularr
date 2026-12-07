@@ -642,6 +642,84 @@ final class MediaServerOwedReadsTest extends TestCase
         self::assertSame('', $this->connection->querySingle('SELECT remote_library_id FROM runtime.mediaserver_owed_reads'), 'the last read ties the file to a library scan');
     }
 
+    /**
+     * A file a media server has not listed is read again at most three times, 1, 5, and 15
+     * minutes after the scan, because Plex listed new files by the first read while Jellyfin and
+     * Emby had not by the second, and from 15 minutes on Get Recent Changes from Managers and
+     * Servers reads each server's change feed, which names the file once the server holds it.
+     * After the third read the file waits on its library's next scan. Six reads, at 1, 2, 5, 15,
+     * 30, and 60 minutes, brought a task of their own every few minutes for each scan the folder
+     * watcher started as the episodes of a season arrived.
+     */
+    public function testAFileIsReadAgainAtOneFiveAndFifteenMinutesAndThenWaitsOnItsLibrary(): void
+    {
+        $this->seedTitleChain(10, '/m/Movies/Ten', '/m/Movies/Ten/Ten.mkv');
+        $this->scanRequests = ScanRequests::All;
+        $this->libraryMarks = ['plex_main' => 'scan-1'];
+        $service = $this->service();
+        $service->recordMisses([$this->fileId('Ten.mkv')], [MediaServerService::from('plex')], false);
+
+        $waits = [$this->secondsToNextRead()];
+        for ($read = 1; $read <= 3; $read++) {
+            $this->makeEveryRowDue();
+            $service->settle($service->due(), self::READ);
+            if ($read < 3) {
+                $waits[] = $this->secondsToNextRead();
+            }
+        }
+
+        self::assertSame([60, 300, 900], array_map(static fn(int $wait): int => (int) (round($wait / 10) * 10), $waits), 'the three reads wait 1, 5, and 15 minutes');
+        self::assertSame('lib-plex_main', $this->connection->querySingle('SELECT remote_library_id FROM runtime.mediaserver_owed_reads'), 'after the third read the file waits on the next scan of its library');
+        $this->follow($service);
+        self::assertCount(0, $this->followUps, 'and no fourth read is planned');
+    }
+
+    /**
+     * A row an older build recorded with more timed reads than three, which has had its third
+     * read, gets no fourth: no follow-up is planned for it, and the next settle ties it to its
+     * library's next scan without a read.
+     */
+    public function testARowPastItsThirdReadGetsNoFourthAndWaitsOnItsLibraryFromTheNextSettle(): void
+    {
+        $this->seedTitleChain(10, '/m/Movies/Ten', '/m/Movies/Ten/Ten.mkv');
+        $this->seedTitleChain(11, '/m/Movies/Eleven', '/m/Movies/Eleven/Eleven.mkv');
+        $this->scanRequests = ScanRequests::All;
+        $this->libraryMarks = ['plex_main' => 'scan-1'];
+        $service = $this->service();
+        $service->recordMisses([$this->fileId('Ten.mkv'), $this->fileId('Eleven.mkv')], [MediaServerService::from('plex')], false);
+        $this->connection->exec('UPDATE runtime.mediaserver_owed_reads SET reads = 4 WHERE media_file_id = ' . $this->fileId('Ten.mkv'));
+        $this->makeEveryRowDue();
+
+        $this->follow($service);
+        self::assertSame([['/m/Movies/Eleven']], array_map(static fn(array $followUp): array => $followUp[0], $this->followUps->getArrayCopy()), 'only the row with reads left is read again');
+        $batch = $service->due();
+        self::assertSame(['plex_main' => ['/m/Movies/Eleven']], $batch->titlePathsByConnection(MediaServerService::from('plex')));
+
+        $service->settle($batch, self::READ);
+
+        self::assertSame('lib-plex_main', $this->connection->querySingle('SELECT remote_library_id FROM runtime.mediaserver_owed_reads WHERE media_file_id = ' . $this->fileId('Ten.mkv')), 'the older row waits on its library');
+        self::assertSame(1, (int) $this->connection->querySingle('SELECT reads FROM runtime.mediaserver_owed_reads WHERE media_file_id = ' . $this->fileId('Eleven.mkv')), 'the other row had its first read');
+    }
+
+    /**
+     * The reads several scans owe close together run as one task. Watch scans of the episodes
+     * of two shows, a minute and a half apart, each owe their files a read, and the follow-up
+     * that reads the first also reads the second.
+     */
+    public function testTheReadsOfTwoScansAMinuteAndAHalfApartRunAsOneTask(): void
+    {
+        $this->seedTitleChain(10, '/m/Shows/One', '/m/Shows/One/One1.mkv');
+        $this->seedTitleChain(11, '/m/Shows/Two', '/m/Shows/Two/Two1.mkv');
+        $service = $this->service();
+        $service->recordMisses([$this->fileId('One1.mkv'), $this->fileId('Two1.mkv')], [MediaServerService::from('plex')], false);
+        $this->setNextRead('One1.mkv', 60);
+        $this->setNextRead('Two1.mkv', 150);
+
+        $this->follow($service);
+
+        self::assertSame([['/m/Shows/One', '/m/Shows/Two']], array_map(static fn(array $followUp): array => $followUp[0], $this->followUps->getArrayCopy()));
+    }
+
     /** A row whose connection was turned off is ended rather than read through another server. */
     public function testARowOfADisabledConnectionIsEnded(): void
     {
@@ -668,7 +746,7 @@ final class MediaServerOwedReadsTest extends TestCase
     {
         $this->seedTitleChain(10, '/m/Movies/Ten (2020)', '/m/Movies/Ten (2020)/Ten.mkv');
         self::assertSame(2, $this->service()->recordMisses([$this->fileId('Ten.mkv')], [MediaServerService::from('plex'), MediaServerService::from('jellyfin')], false));
-        $this->connection->exec('UPDATE runtime.mediaserver_owed_reads SET reads = 5 WHERE connection_id = 1');
+        $this->connection->exec('UPDATE runtime.mediaserver_owed_reads SET reads = 2 WHERE connection_id = 1');
         $this->makeEveryRowDue();
 
         $this->servedBy = [2];
@@ -856,7 +934,7 @@ final class MediaServerOwedReadsTest extends TestCase
 
         self::assertNotNull($plan);
         self::assertCount($titles, $plan->titlePaths);
-        self::assertSame('Plex, Jellyfin: 100,000 files in 5,000 titles (A Show With A Long Title Number 0). Read 1 of 6.', $plan->summary);
+        self::assertSame('Plex, Jellyfin: 100,000 files in 5,000 titles (A Show With A Long Title Number 0). Read 1 of 3.', $plan->summary);
         self::assertLessThan(8 * 1048576, $held, sprintf('planning held %.1f MB', $held / 1048576));
     }
 
@@ -874,7 +952,7 @@ final class MediaServerOwedReadsTest extends TestCase
         $service = $this->service();
         self::assertSame(2, $service->recordMisses([$this->fileId('Ten.mkv')], MediaServerService::cases(), false));
         $this->follow($service);
-        self::assertSame('Plex, Jellyfin: 1 file in 1 title (Ten). Read 1 of 6.', ($this->followUps[0] ?? null)[2] ?? null);
+        self::assertSame('Plex, Jellyfin: 1 file in 1 title (Ten). Read 1 of 3.', ($this->followUps[0] ?? null)[2] ?? null);
     }
 
     /**
@@ -1109,7 +1187,7 @@ final class MediaServerOwedReadsTest extends TestCase
             (int) $this->connection->querySingle('SELECT reads FROM runtime.mediaserver_owed_reads WHERE connection_id = 1'),
             $this->connection->querySingle('SELECT next_read_at FROM runtime.mediaserver_owed_reads WHERE connection_id = 1'),
         ], 'the settle of a scan that left Plex out moves none of its rows');
-        self::assertSame('Plex: 1 file in 1 title (Ten). Read 1 of 6.', $service->nextFollowUp()?->summary);
+        self::assertSame('Plex: 1 file in 1 title (Ten). Read 1 of 3.', $service->nextFollowUp()?->summary);
         self::assertSame(['plex_main' => ['/m/Movies/Ten']], $service->due()->titlePathsByConnection(MediaServerService::from('plex')), 'the follow-up task reads it');
     }
 
@@ -1241,7 +1319,7 @@ final class MediaServerOwedReadsTest extends TestCase
         $this->testLogger->expects(self::never())->method('notice');
         $service = $this->service();
         self::assertSame(1, $service->recordMisses([$this->fileId('Ten.mkv')], [MediaServerService::from('plex')], false));
-        $this->connection->exec('UPDATE runtime.mediaserver_owed_reads SET reads = 5');
+        $this->connection->exec('UPDATE runtime.mediaserver_owed_reads SET reads = 2');
         $this->makeEveryRowDue();
         $service->settle($service->due(), self::READ);
 
@@ -1270,12 +1348,12 @@ final class MediaServerOwedReadsTest extends TestCase
         }
         $this->testLogger = $this->createMock(LoggerInterface::class);
         $this->testLogger->expects(self::once())->method('notice')->with(
-            'Plex did not list 12 changed files of "/m/Movies/Ten" after 6 reads. Scan & Update reads them.',
+            'Plex did not list 12 changed files of "/m/Movies/Ten" after 3 reads. Scan & Update reads them.',
             'MediaServerOwedReads',
         );
         $service = $this->service();
         self::assertSame(12, $service->recordMisses($ids, [MediaServerService::from('plex')], false));
-        $this->connection->exec('UPDATE runtime.mediaserver_owed_reads SET reads = 5');
+        $this->connection->exec('UPDATE runtime.mediaserver_owed_reads SET reads = 2');
         $this->makeEveryRowDue();
         $service->settle($service->due(), self::READ);
         self::assertSame(0, $this->rowCount());
@@ -1288,12 +1366,12 @@ final class MediaServerOwedReadsTest extends TestCase
         $this->seedTitleChain(10, '/m/Movies/Ten', '/m/Movies/Ten/One.mkv');
         $this->testLogger = $this->createMock(LoggerInterface::class);
         $this->testLogger->expects(self::once())->method('notice')->with(
-            'Plex did not list 1 changed file of "/m/Movies/Ten" after 6 reads. Scan & Update reads it.',
+            'Plex did not list 1 changed file of "/m/Movies/Ten" after 3 reads. Scan & Update reads it.',
             'MediaServerOwedReads',
         );
         $service = $this->service();
         self::assertSame(1, $service->recordMisses([$this->fileId('One.mkv')], [MediaServerService::from('plex')], false));
-        $this->connection->exec('UPDATE runtime.mediaserver_owed_reads SET reads = 5');
+        $this->connection->exec('UPDATE runtime.mediaserver_owed_reads SET reads = 2');
         $this->makeEveryRowDue();
         $service->settle($service->due(), self::READ);
         self::assertSame(0, $this->rowCount());
@@ -1471,12 +1549,13 @@ final class MediaServerOwedReadsTest extends TestCase
         $service->settle($service->due(), self::READ);
         self::assertSame(0, (int) $this->connection->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_owed_reads WHERE rescan_asked_at IS NOT NULL'), 'the first read leaves the scan its own request');
 
-        for ($read = 2; $read <= 3; $read++) {
-            $this->makeEveryRowDue();
-            $service->settle($service->due(), self::READ);
-        }
+        $this->makeEveryRowDue();
+        $service->settle($service->due(), self::READ);
+        self::assertSame(2, (int) $this->connection->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_owed_reads WHERE rescan_asked_at IS NOT NULL'), 'the second read asks');
 
-        self::assertSame(2, (int) $this->connection->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_owed_reads WHERE rescan_asked_at IS NOT NULL'));
+        // The third read, the last, asks nothing more, which the notifier's single call proves.
+        $this->makeEveryRowDue();
+        $service->settle($service->due(), self::READ);
     }
 
     /**
@@ -1556,7 +1635,7 @@ final class MediaServerOwedReadsTest extends TestCase
         $this->seedServerTitle(20, '2026-01-01 00:00:00');
         $service->settle($service->due(), self::READ);
 
-        $this->connection->exec('UPDATE runtime.mediaserver_owed_reads SET reads = 5');
+        $this->connection->exec('UPDATE runtime.mediaserver_owed_reads SET reads = 2');
         $this->makeEveryRowDue();
         $batch = $service->due();
         $this->connection->exec('DELETE FROM mediaserver_titles');
@@ -2763,6 +2842,12 @@ final class MediaServerOwedReadsTest extends TestCase
     private function setNextRead(string $filename, int $secondsFromNow): void
     {
         $this->connection->exec("UPDATE runtime.mediaserver_owed_reads SET next_read_at = '" . DbClock::fromTimestamp(time() + $secondsFromNow) . "' WHERE media_file_id = " . $this->fileId($filename));
+    }
+
+    /** How long until the one waiting row's next timed read, in seconds. */
+    private function secondsToNextRead(): int
+    {
+        return (DbClock::parse(RowCast::string($this->connection->querySingle('SELECT next_read_at FROM runtime.mediaserver_owed_reads'))) ?? 0) - time();
     }
 
     private function makeEveryRowDue(): void
