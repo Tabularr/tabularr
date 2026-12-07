@@ -501,6 +501,15 @@
        muted line --header-text-muted, and both cast --header-text-shade. */
     --header-shade: linear-gradient(90deg, color-mix(in oklab, var(--black) 88%, transparent) 0%, color-mix(in oklab, var(--black) 64%, transparent) 55%, color-mix(in oklab, var(--black) 48%, transparent) 100%);
     --header-text-muted: color-mix(in oklab, var(--header-text) 84%, transparent);
+    /* A tone's text and icon on a header's dark artwork, such as a status line on the media
+       panel's selection band: the tone's hue at a lightness that reads at 4.5 to 1 on the slate
+       in every theme, over a white picture too, where the light theme's own tone text is too
+       dark. So light a red or an amber holds little chroma inside sRGB, so those two read as
+       pale tints of their hue, and their icon beside the words carries the tone. */
+    --header-danger-text: oklch(from var(--danger) 88% 0.06 h);
+    --header-success-text: oklch(from var(--success) 86% 0.12 h);
+    --header-warning-text: oklch(from var(--warning) 88% 0.07 h);
+    --header-info-text: oklch(from var(--info) 87% 0.06 h);
     --header-text-shade: color-mix(in oklab, var(--black) 70%, transparent);
     /* The shadow behind the library header's words, a soft black in every theme, because the
        words are light on the picture in both themes and a dark cast lifts them off a bright one.

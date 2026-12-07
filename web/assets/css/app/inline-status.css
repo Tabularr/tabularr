@@ -2,7 +2,10 @@
 
    It sits beside what it reports on: under a field, in a dialog body or footer, or next
    to a Save button. A message that stands alone in a section is a `callout` instead. The
-   neutral line reads in the secondary color, and a modifier gives it a tone. */
+   neutral line reads in the secondary color, and a modifier gives it a tone. A place whose
+   ground is not the page's, such as the dark artwork of a header, hands the line its own text
+   and tones through `--inline-status-text` and the `--inline-status-<tone>-text` and
+   `--inline-status-<tone>-icon` properties, and a spinner takes the text's color. */
 
 .inline-status {
     display: flex;
@@ -10,7 +13,7 @@
     gap: var(--space-3);
     min-width: 0;
     margin: 0;
-    color: var(--text);
+    color: var(--inline-status-text, var(--text));
     font-size: var(--text-sm);
     line-height: 1.45;
     overflow-wrap: anywhere;
@@ -64,36 +67,36 @@
 }
 
 .inline-status--error {
-    color: var(--danger-text);
+    color: var(--inline-status-error-text, var(--danger-text));
 }
 
 .inline-status--error > .inline-status__icon {
-    color: var(--danger-icon);
+    color: var(--inline-status-error-icon, var(--danger-icon));
 }
 
 .inline-status--success {
-    color: var(--success-text);
+    color: var(--inline-status-success-text, var(--success-text));
 }
 
 .inline-status--success > .inline-status__icon {
-    color: var(--success-icon);
+    color: var(--inline-status-success-icon, var(--success-icon));
 }
 
 .inline-status--warning {
-    color: var(--warning-text);
+    color: var(--inline-status-warning-text, var(--warning-text));
 }
 
 .inline-status--warning > .inline-status__icon {
-    color: var(--warning-icon);
+    color: var(--inline-status-warning-icon, var(--warning-icon));
 }
 
 /* News, a person's own choice, or a limit, none of which is a fault. */
 .inline-status--info {
-    color: var(--info-text);
+    color: var(--inline-status-info-text, var(--info-text));
 }
 
 .inline-status--info > .inline-status__icon {
-    color: var(--info-icon);
+    color: var(--inline-status-info-icon, var(--info-icon));
 }
 
 @keyframes inline-status-fade {

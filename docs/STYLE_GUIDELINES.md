@@ -2586,6 +2586,14 @@ line with an empty message, in the element its row needs, as
   `StatusInfo`. An info line reports news, a person's own choice, or a limit, such as New
   Subtitles' line that says List New Subtitles is off. A neutral
   line draws no icon unless the caller passes one, such as the spinner while an action runs.
+- A line on a ground that is not the page's takes that ground's colors through
+  `--inline-status-text` and the `--inline-status-<tone>-text` and `--inline-status-<tone>-icon`
+  properties, and its spinner takes the text's color. The media panel's band, `.media-detail__band`,
+  sets them for the Media Table's actions line on the selection band, which is dark artwork in
+  every theme: the neutral and busy line take `--header-text`, and each tone takes its
+  `--header-<tone>-text`, the tone's hue light enough to read at 4.5 to 1 on the band's slate over
+  a white picture too, where the light theme's own tone text is too dark to read.
+  `tests/js/header-status-contrast.test.js` measures every tone there in every theme.
 - `inline-status--sm` is the caption size, for the tag sync footer, the memory panel, and a
   field's own error. `inline-status--fade` fades a confirmation after 3.5 s, as the settings
   pages' Saved line does.

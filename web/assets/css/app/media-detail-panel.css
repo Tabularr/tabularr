@@ -126,9 +126,21 @@
 
 /* The band: the poster spans its height, the title, its facts and the location stack from the
    top of the first row beside the links, and the tabs run along its bottom edge. */
+/* A status line on the band, such as the actions line beside Choose Task, lies on the dark
+   artwork in every theme, so it takes the header's text and tones rather than the page's,
+   which are dark in the light theme. */
 .media-detail__band {
     --copy-slot-hover: var(--header-control-bg-hover);
     --tabs-ground: var(--sheet-tab-ground);
+    --inline-status-text: var(--header-text);
+    --inline-status-error-text: var(--header-danger-text);
+    --inline-status-error-icon: var(--header-danger-text);
+    --inline-status-success-text: var(--header-success-text);
+    --inline-status-success-icon: var(--header-success-text);
+    --inline-status-warning-text: var(--header-warning-text);
+    --inline-status-warning-icon: var(--header-warning-text);
+    --inline-status-info-text: var(--header-info-text);
+    --inline-status-info-icon: var(--header-info-text);
     position: relative;
     display: grid;
     flex: none;

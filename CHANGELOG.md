@@ -1353,6 +1353,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — The status beside Choose Task reads on the selection band in every theme.** The line on
+  the Media table's selection band that says how a task launch went, such as "Renaming 12 files...",
+  took the page's dark text and tone colors in the light theme, which could not be read on the
+  band's dark artwork. It now takes the band's light text, and a light shade of each tone, with its
+  spinner and icons, in every theme.
 - **Library — Shorten Long Paths for Windows cuts the show's title the same in every episode of a
   season folder.** With *Shorten the Show's Title* on, the episodes of a season folder in the run all
   get the same show's title when each of them needs it cut, as short as the one that needs the most,

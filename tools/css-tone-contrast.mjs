@@ -211,7 +211,10 @@ export function color(value) {
         }
         const channels = {l: origin.l, c: origin.c, h: origin.h};
 
-        return {l: arithmetic(parts[1], channels), c: arithmetic(parts[2], channels), h: arithmetic(parts[3], channels), alpha: origin.alpha};
+        // A lightness may be a percentage, as tokens.css writes it, such as `88%` for 0.88.
+        const lightness = /^[\d.]+%$/u.test(parts[1]) ? parseFloat(parts[1]) / 100 : arithmetic(parts[1], channels);
+
+        return {l: lightness, c: arithmetic(parts[2], channels), h: arithmetic(parts[3], channels), alpha: origin.alpha};
     }
     if (name === "oklch") {
         const [channels, alpha] = body.split("/");
