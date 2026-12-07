@@ -533,6 +533,15 @@ i.htmx-indicator.htmx-request {
     white-space: nowrap;
 }
 
+/* The name of an episode order inside a sentence, such as "Plex does not offer TMDB Absolute from
+   Aired". A name such as "Absolute from Aired" is made of plain words, so at the sentence's own
+   weight it blends into the words around it. A medium weight sets it apart and keeps the
+   sentence's color, and it may wrap, because some names are long. A heading or a table row that
+   names an order keeps its own stronger weight. */
+.order-name {
+    font-weight: 500;
+}
+
 /* The warning icon inside a description, before the caveat it marks. The space before it keeps
    the sentences apart for a screen reader, and the margin widens that gap past one space. It is
    an inline glyph rather than Font Awesome's inline block, and no space follows it, so the line

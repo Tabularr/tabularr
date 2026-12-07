@@ -7,6 +7,7 @@ use App\Core\Utils\Json;
 use App\Web\Presenters\EpisodeCompareFooter;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\InlineStatus;
+use App\Web\Presenters\OrderNamedText;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ViewEscape;
 
@@ -37,11 +38,11 @@ $footerUndo = $footerUndo ?? null;
 $compareLine = array_find($compared['lines'], static fn(EpisodeOrderLine $line): bool => $line->service === $compared['service'] && $line->value === $compared['value']);
 $plexReadAt = ($dateFormatter ?? null) instanceof DateFormatter ? $dateFormatter->dateAndTime($compared['plexReadAt'] ?? null) : null;
 $footer = $compareLine === null ? null : EpisodeCompareFooter::of($compareLine, $compared['setInPlex'], $compared['wish'], $plexReadAt === null ? '' : 'on ' . $plexReadAt['date'] . ' at ' . $plexReadAt['time']);
-$sentence = $footerNotice !== '' ? $footerNotice : trim(($footer?->usedInTabularr === true ? $footer->tabularrTooltip() . ' ' : '') . ($footer?->plexSentence() ?? ''));
+$sentence = $footerNotice !== '' ? OrderNamedText::of($footerNotice) : OrderNamedText::joined($footer?->usedInTabularr === true ? $footer->tabularrText() : '', $footer?->plexSentenceText() ?? '');
 $orderVals = ['service' => $compared['service'], 'order' => $compared['value'], 'from' => 'compare'];
 ?>
 <div class="modal-footer" id="episode-compare-footer"<?= $footerOob ? ' hx-swap-oob="true"' : '' ?>>
-    <?= InlineStatus::html($sentence, $footerNotice === '' ? StatusTone::Neutral : ($footerFailed ? StatusTone::Error : StatusTone::Success), attributes: ['id' => 'episode-compare-footer-status', 'role' => 'status', 'data-compare-footer-status' => true]) ?>
+    <?= InlineStatus::markupHtml($sentence->namedHtml(), $footerNotice === '' ? StatusTone::Neutral : ($footerFailed ? StatusTone::Error : StatusTone::Success), attributes: ['id' => 'episode-compare-footer-status', 'role' => 'status', 'data-compare-footer-status' => true]) ?>
     <button type="button" class="btn btn--ghost" data-action="modal.remove">Close</button>
     <?php if ($footer !== null): ?>
         <?php if ($footerUndo !== null): ?>

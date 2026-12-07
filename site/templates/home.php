@@ -131,15 +131,28 @@ $releases = $view->releases;
                 <p>When more than one title could be the right match, Metadata Matches lists the candidates side by side, with how close each one is, and waits for you to choose.</p>
                 <ul>
                     <li>Title Matching, Episode Matching, and Media Server Episodes, each a step of its own</li>
-                    <li>To Decide lists the titles with close candidates</li>
-                    <li>Not Found lists the titles no source knows yet</li>
+                    <li>Title: Potential Match lists the titles with close candidates</li>
+                    <li>Title: No Match lists the titles that a search by the folder's name found nothing for</li>
                 </ul>
             </div>
-            <?= $shots->frameHtml('review-matches', 'Metadata Matches with Tom and Jerry under To Decide, its three close candidates, and what the score of the first candidate is made of') ?>
+            <?= $shots->frameHtml('review-matches', 'Metadata Matches with Tom and Jerry waiting for a person to choose between its three close candidates, and what the score of the first candidate is made of') ?>
         </div>
         <div class="row-pair">
             <div class="feat"><?= $shots->frameHtml('episode-orders', 'The Episode Orders card of Slam Dunk, an anime whose sources number its episodes differently, with how many of its files each TMDB order holds at their own numbers and whether Plex offers it') ?><h3>Episode orders side by side</h3><p>Episode Orders lists each series whose sources number its episodes differently, and how many of its episodes have another number.</p></div>
             <div class="feat"><?= $shots->frameHtml('compare-episodes', 'Compare Episodes for Batman: The Brave and the Bold, with each file beside its episode in TMDB Aired, and the three files that TMDB Aired has at a different episode number marked among the rest') ?><h3>Compare two orders</h3><p>Compare Episodes puts each episode in both orders on one row, so you see which ones move before you convert. <a href="/guides/connections/plex-after-thetvdb">Plex after TVDB</a></p></div>
+        </div>
+        <div class="row-split">
+            <div class="copy">
+                <h3>Set the episode order in Plex</h3>
+                <p>Set Episode Order in Plex lists each episode file beside the episode Plex shows for it now and the one it will show in the order you choose, so you see what changes before Plex does. No file on your disks changes.</p>
+                <ul>
+                    <li>Open it from an order's name on a series' Episode Matching card</li>
+                    <li>Each file says whether it stays right, becomes right, or becomes wrong</li>
+                    <li>It says when watch history would move to another episode</li>
+                    <li>Plex sets the order only once Allow Setting Episode Orders is on for its connection</li>
+                </ul>
+            </div>
+            <?= $shots->frameHtml('set-episode-order', 'Set Episode Order in Plex for Batman: The Brave and the Bold, with each file beside the episode Plex shows now and the one it will show in TMDB Aired') ?>
         </div>
         <div class="row-split flip wide-copy">
             <div class="copy">
@@ -153,6 +166,18 @@ $releases = $view->releases;
                 </ul>
             </div>
             <?= $shots->frameHtml('plex-provider-host', 'The Custom Metadata Provider for Plex section of the Metadata settings, with the Tabularr Metadata Provider turned on, its address, and the Add to Plex button') ?>
+        </div>
+    </section>
+
+    <section class="group">
+        <div class="group-head">
+            <div class="kicker caps">New Subtitles</div>
+            <h2>Every new subtitle checked when it arrives</h2>
+            <p>New Subtitles lists each subtitle that a scan, Bazarr, or a task adds to your library, and reads it against its video, so you know which ones need a look before anyone watches them.</p>
+        </div>
+        <div class="row-pair">
+            <div class="feat"><?= $shots->frameHtml('new-subtitles', 'New Subtitles with the nine new English subtitles of a season, most with a green check, and alerts for advertisements, text errors, a subtitle that reads as French, and one that ends 44 seconds after its video') ?><h3>What asks for a look</h3><p>A green check says nothing needs a look. An alert names what Tabularr found, and pressing it opens the step of Edit Subtitles that fixes it:</p><ul class="feat-list"><li>Advertisements, such as a subtitle site's address</li><li>Text errors, such as characters that a wrong encoding broke</li><li>Text in another language than the subtitle's name says</li><li>A last line that ends long after the video does</li></ul></div>
+            <div class="feat"><?= $shots->frameHtml('subtitle-fix', 'Fix in Edit Subtitles, with music notes that a wrong encoding broke repaired and three advertisements removed, each line beside its fixed text') ?><h3>Fixed in one step</h3><p>Fix shows each line beside what it becomes before anything is written, here with the broken music notes repaired and the advertisements removed. <a href="/manual/media-table/new-subtitles">How New Subtitles works</a></p></div>
         </div>
     </section>
 

@@ -15,7 +15,8 @@ use App\Web\Config\Icon;
 final readonly class EpisodeOrderWay
 {
     /**
-     * @param list<string> $sentences Why the way fits this series, or why it does not.
+     * @param list<string|OrderNamedText> $sentences Why the way fits this series, or why it does not, a
+     *        sentence that names an order kept as an {@see OrderNamedText}.
      * @param list<EpisodeOrderWayAction> $actions The buttons, in the order they are drawn.
      * @param string $mark The mark beside the name of a way that is out, such as Not needed or Not offered, or ''.
      * @param string $order The order the way sets, which its name ends with after a colon in the accent's text color, or ''.
@@ -30,9 +31,15 @@ final readonly class EpisodeOrderWay
         public string $order = '',
     ) {}
 
-    /** The sentences as one paragraph. */
+    /** The sentences as one paragraph, as a person reads them. */
     public function why(): string
     {
-        return implode(' ', $this->sentences);
+        return (string) $this->whyText();
+    }
+
+    /** The sentences as one paragraph, with each order's name kept apart for the view. */
+    public function whyText(): OrderNamedText
+    {
+        return OrderNamedText::joined(...$this->sentences);
     }
 }

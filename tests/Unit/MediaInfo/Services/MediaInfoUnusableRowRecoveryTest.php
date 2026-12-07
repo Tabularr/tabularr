@@ -130,6 +130,7 @@ final class MediaInfoUnusableRowRecoveryTest extends TestCase
             self::createStub(ScanExclusionPolicyFactory::class),
             new \App\Core\Files\PathAnswerWait(new \App\Core\Files\InProcessPathAnswerProbe(), self::createStub(\App\Core\Logging\LoggerInterface::class)),
             new \Tests\Support\Files\FixedHeldFileProbe(),
+            new \Tests\Support\Realtime\RecordingMercurePublisher(),
         );
 
         return [$service, $repository];

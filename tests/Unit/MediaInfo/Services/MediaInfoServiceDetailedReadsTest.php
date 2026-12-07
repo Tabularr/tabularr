@@ -510,6 +510,7 @@ final class MediaInfoServiceDetailedReadsTest extends TestCase
             self::createStub(ScanExclusionPolicyFactory::class),
             new PathAnswerWait($probe ?? new InProcessPathAnswerProbe(), self::createStub(LoggerInterface::class)),
             new FixedHeldFileProbe(),
+            new \Tests\Support\Realtime\RecordingMercurePublisher(),
         );
     }
 

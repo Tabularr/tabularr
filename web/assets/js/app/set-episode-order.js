@@ -50,7 +50,7 @@ let reading = 0;
 
 /**
  * What the next dialog opened shows first: the filter of one series' episodes once they are read,
- * the sentence that says why it opened, and the Compare Episodes it goes back to with the modal
+ * the sentence that says why it opened, as markup, and the Compare Episodes it goes back to with the modal
  * anchor that one is drawn in.
  *
  * @type {{filter: string, note: string, back: string, into: string}}
@@ -290,9 +290,10 @@ async function listedNow(titles) {
 /**
  * Opens a dialog for series or for a Metadata Matches group.
  *
- * Compare Episodes opens it on one order with `filter` "change", a `note` that says why, the
- * address of the Compare Episodes that Back goes back to, and `into`, the modal anchor Compare
- * Episodes is drawn in, so a Compare Episodes stacked over the Task Monitor leaves it open.
+ * Compare Episodes opens it on one order with `filter` "change", a `note` that says why, as markup
+ * whose order name is in its own element, the address of the Compare Episodes that Back goes back
+ * to, and `into`, the modal anchor Compare Episodes is drawn in, so a Compare Episodes stacked over
+ * the Task Monitor leaves it open.
  *
  * @param {{mode?: string, titles?: Array<number|string>, group?: string, wish?: string, connection?: string, checked?: string[], filter?: string, note?: string, back?: string, into?: string}} options
  * @returns {Promise<void>} settled once the dialog is drawn or could not be opened
@@ -835,7 +836,8 @@ export function takeOpening(root) {
     const why = root.querySelector("[data-set-order-why]");
     // The callout's last element is its text, after its icon.
     if (note !== "" && why instanceof HTMLElement && why.lastElementChild) {
-        why.lastElementChild.textContent = note;
+        // The note is markup Compare Episodes received, with each order's name in its own element.
+        why.lastElementChild.innerHTML = note;
         why.hidden = false;
     }
 }

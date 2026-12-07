@@ -35,6 +35,15 @@ All notable changes to this project are documented here. The format follows
   then takes every subtitle of that kind on every page, so Move to Trash deletes them all. A
   subtitle Tabularr has not read yet is under Not Read. The address holds your choice, but the page
   does not remember it for your next visit.
+- **UI — Episode Matching lists the files whose names hold no episode number.** A series whose files
+  carry no episode number in their names, such as `Season 01/The Lonely Pride.mkv`, waits under
+  *Episode: No Episode Number*, with each such file on the series' card beside its path and the name
+  to rename it to, and the Overview counts them. Once the file is renamed, the next scan takes the
+  series off the view.
+- **Docs — The home page shows Set Episode Order in Plex and New Subtitles.** A section of the home
+  page shows Set Episode Order in Plex with each file beside the episode Plex shows now and the one it
+  will show, and a New Subtitles section shows the list's alerts beside *Fix* in Edit Subtitles
+  repairing broken music notes and removing advertisements.
 - **Tasks — Run for Real works while a dry run waits or works.** When the first results of a dry
   run already look right, *Run for Real* in the task monitor no longer waits for the dry run to
   finish. Its question says that the dry run stops first and that the real run takes every file the
@@ -280,6 +289,26 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — An episode order's name stands out inside a sentence.** Every episode order's name inside a
+  sentence, such as TMDB Absolute from Aired on an Episode Matching card's header line and its ways
+  out, *Write .plexmatch Files*, the Order tab, *Compare Episodes*, and *Set Episode Order in Plex*,
+  is drawn at a medium weight, so it no longer blends into the words around it. The names in the
+  season table stay as they were.
+- **UI — The season table heads its counts Same Number as on Disk.** The season table on an Episode
+  Matching card and on the Order tab heads the column of counts *Same Number as on Disk*, which breaks
+  after "Same Number" in its narrow column, and On Disk's cell in that column says how many files on
+  disk every order is counted against, such as 60 files.
+- **UI — A movie's Video cell on New Subtitles tells two videos apart by their codec and their file
+  name.** When two videos of a movie show the same release group, each adds its video codec after
+  the group, such as Bluray-1080p NCmt x265. A video that nothing gives a quality or a resolution
+  shows its file name, with the whole name in its tooltip, and shows its resolution once MediaInfo
+  reads the video, without a reload.
+- **UI — Empty Trash's question says what it deletes in words.** The question says how many files it
+  deletes from the trash and their size, and that a file already gone from the disk is marked as
+  gone.
+- **UI — Edit Subtitles' Move to Trash step draws its icon in red.** The step's icon is red in the
+  stepper and over its list, as its row in the More menu and its button are, because it moves files
+  to the trash.
 - **UI — The Order tab shows the season table of the series' card and changes nothing.** A series'
   Order tab in the media panel draws the same season table as the series' card under Episode
   Matching on Metadata Matches, with the On Disk row, how many files each order has at the same
@@ -1415,6 +1444,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — A long order name in a right-to-left script keeps its first words.** The season table of an
+  Episode Matching card cut a long order name written in a right-to-left script, such as a TMDB group
+  named in Hebrew, at its start. It now cuts the name at its own end, so the name keeps its first
+  words.
+- **UI — Edit Subtitles' preview goes back to its hint after a subtitle is moved to the trash.** When
+  the refreshed list held no subtitle, the preview column still showed the cues of the trashed file.
+  It now shows its hint to click a subtitle.
+- **UI — A movie's possible matches no longer list a Seasons signal.** Each possible match of a movie
+  on Metadata Matches and on the movie's own page listed *Seasons unknown* among its signals, though
+  a movie has no seasons. The signal is now left out for a movie.
 - **Performance — Remove Empty Titles and Remove Albums Without Audio or Video run in the
   background too.** On the *Settings → Database* page, both removed their titles inside the
   page's request while every other purge ran as a task. Each now runs as the *Purge Scanned Data*

@@ -82,6 +82,9 @@ final class HotRequestStatementsTest extends TestCase
      * while it holds a series, and the second worker by two more, because it checks the plan of
      * that count and of the count of Set in Plex the first time it runs each, which the top bar,
      * reading only what waits, no longer does before them.
+     * Every page that shows the Matches count rose by two to four, the statements of one kept
+     * read, for the list of series files a scan placed on no episode, which Episode: No Episode
+     * Number counts. The kept list answers it on every worker, so nothing is counted again.
      *
      * The Folder view reads the files of each folder its block lists with one statement, prepared
      * once and run again for each folder, so its first block, which lists a hundred folders of one
@@ -90,14 +93,14 @@ final class HotRequestStatementsTest extends TestCase
      * @var array<string, array{steady: int, secondWorker: int}>
      */
     private const array BUDGETS = [
-        'media page' => ['steady' => 84, 'secondWorker' => 119],
-        'media page in folder view' => ['steady' => 210, 'secondWorker' => 213],
+        'media page' => ['steady' => 87, 'secondWorker' => 121],
+        'media page in folder view' => ['steady' => 210, 'secondWorker' => 216],
         'folder view block' => ['steady' => 130, 'secondWorker' => 130],
         'flat view block' => ['steady' => 27, 'secondWorker' => 28],
-        'top bar alerts' => ['steady' => 37, 'secondWorker' => 37],
+        'top bar alerts' => ['steady' => 40, 'secondWorker' => 40],
         'top bar health' => ['steady' => 33, 'secondWorker' => 33],
-        'metadata matches' => ['steady' => 72, 'secondWorker' => 74],
-        'metadata matches menu' => ['steady' => 40, 'secondWorker' => 40],
+        'metadata matches' => ['steady' => 76, 'secondWorker' => 78],
+        'metadata matches menu' => ['steady' => 44, 'secondWorker' => 44],
         'title page' => ['steady' => 111, 'secondWorker' => 115],
         'media panel' => ['steady' => 22, 'secondWorker' => 29],
         'search' => ['steady' => 14, 'secondWorker' => 17],

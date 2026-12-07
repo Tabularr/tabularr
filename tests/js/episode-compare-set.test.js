@@ -99,6 +99,28 @@ describe("Set in Plex in Compare Episodes", () => {
         expect(openEpisodeOrder).toHaveBeenCalledWith(expect.objectContaining({into: "#task-monitor-stack-anchor"}));
     });
 
+    /**
+     * OWNER-ORDER-NAMES-WEIGHT: the order's name in each sentence of the footer, and in the note Set
+     * Episode Order in Plex opens with, is an element of its own, drawn at a medium weight.
+     */
+    it("draws the order's name in each sentence as its own element", async () => {
+        const name = () => document.querySelector("[data-compare-footer-status] .order-name")?.textContent;
+        requestJson.mockResolvedValue({ok: true, data: {data: {job_id: 41, connection: "plex-1"}}});
+        await setInPlex(footer());
+        expect(name()).toBe("TMDB Aired");
+        followed[0].then("completed", "");
+        expect(name()).toBe("TMDB Aired");
+
+        requestJson.mockResolvedValue({ok: true, data: {data: {nothing: "Plex shows this series in TMDB Aired already.", nothing_html: "Plex shows this series in <span class=\"order-name\">TMDB Aired</span> already."}}});
+        await setInPlex(footer());
+        expect([said(), name()]).toEqual(["Plex shows this series in TMDB Aired already.", "TMDB Aired"]);
+
+        const note = "Setting <span class=\"order-name\">TMDB Aired</span> can move watch marks.";
+        requestJson.mockResolvedValue({ok: true, data: {data: {review: "Setting TMDB Aired can move watch marks.", review_html: note, connection: "plex-1"}}});
+        await setInPlex(footer());
+        expect(openEpisodeOrder).toHaveBeenCalledWith(expect.objectContaining({note}));
+    });
+
     it("says why nothing is set, and a failure leaves the button ready", async () => {
         requestJson.mockResolvedValue({ok: true, data: {data: {nothing: "Plex shows this series in TMDB Aired already."}}});
         const button = footer();

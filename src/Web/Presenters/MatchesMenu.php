@@ -63,7 +63,7 @@ final readonly class MatchesMenu
             if ($group->whileFilled() && $count === 0 && !$current) {
                 continue;
             }
-            $tone = $group === EpisodeOrderGroup::Switch || $group === EpisodeOrderGroup::Needs ? MatchesTone::Wait : MatchesTone::Quiet;
+            $tone = $group === EpisodeOrderGroup::Switch || $group === EpisodeOrderGroup::Needs || $group === EpisodeOrderGroup::NoEpisodeNumber ? MatchesTone::Wait : MatchesTone::Quiet;
             $episodes[] = self::view($group->label(), $count, $tone, ReviewMatchesQuery::ORDERS, $current, $group->value);
         }
         $servers = [

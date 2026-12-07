@@ -233,7 +233,7 @@ shot("metadata-choices", {viewport: {width: 1440, height: 1100}}, async (page) =
     return modal;
 });
 
-// The three shots below need TMDB's rows in the showcase, which a build takes from a live copy
+// The four shots below need TMDB's rows in the showcase, which a build takes from a live copy
 // that holds them. A showcase without them has no TMDB connection, and each shot says so.
 
 /**
@@ -251,6 +251,23 @@ async function openOrders(page, group) {
     }
 
     return rows;
+}
+
+/**
+ * Opens the Episode Matching card of Batman: The Brave and the Bold, which waits under Episode: Order Found or
+ * Episode: No Match, whichever its other TMDB orders put it in, and returns it. Either group may hold no series.
+ *
+ * @param {import("@playwright/test").Page} page
+ */
+async function batmanCard(page) {
+    for (const group of ["switch", "needs"]) {
+        await open(page, `/metadata-matches/episodes?view=orders&group=${group}`);
+        const card = page.locator("[data-match-target]").filter({hasText: "Batman: The Brave and the Bold"}).first();
+        if (await card.count() > 0) {
+            return card;
+        }
+    }
+    throw new Error("The showcase holds no Episode Orders card for Batman: The Brave and the Bold.");
 }
 
 // Episode Matching: Slam Dunk under Episode: Order Found, an anime whose files carry TheTVDB's four seasons,
@@ -273,18 +290,7 @@ shot("episode-orders", {viewport: {width: 1440, height: 1100}}, async (page) => 
 // finds. The series waits under Episode: Order Found or Episode: No Match, whichever its other TMDB orders put
 // it in.
 shot("compare-episodes", {viewport: {width: 1600, height: 1400}}, async (page) => {
-    let series = null;
-    for (const group of ["switch", "needs"]) {
-        const rows = await openOrders(page, group);
-        const card = rows.filter({hasText: "Batman: The Brave and the Bold"}).first();
-        if (await card.count() > 0) {
-            series = card;
-            break;
-        }
-    }
-    if (series === null) {
-        throw new Error("The showcase holds no Episode Orders card for Batman: The Brave and the Bold.");
-    }
+    const series = await batmanCard(page);
     await series.getByRole("button", {name: "Compare Episodes"}).click();
     const modal = dialog(page);
     await modal.locator("tbody tr").first().waitFor();
@@ -294,6 +300,28 @@ shot("compare-episodes", {viewport: {width: 1600, height: 1400}}, async (page) =
         throw new Error("Compare Episodes holds no file of Batman: The Brave and the Bold at another number.");
     }
     await other.evaluate((row) => row.scrollIntoView({block: "center"}));
+    await settle(page);
+
+    return modal;
+});
+
+// Set Episode Order in Plex on Batman: The Brave and the Bold, opened from TMDB Aired in the season table of its
+// Episode Matching card, with each file beside the episode Plex shows now and the one it will show. The showcase's
+// Plex connection allows setting episode orders, so Set Order is offered. The dialog opens on the read the build
+// keeps, and its check of that read asks a Plex the showcase does not reach, so the line that says the check failed
+// is taken out of the picture, as a Plex that answers never writes it.
+shot("set-episode-order", {viewport: {width: 1440, height: 1100}}, async (page) => {
+    const series = await batmanCard(page);
+    await series.locator(".pm-seasons__pick").filter({hasText: "Aired"}).first().click();
+    await page.locator('[data-action="set-episode-order.open-dialog"]:visible').first().click();
+    const modal = dialog(page);
+    await modal.locator("tbody tr").first().waitFor({timeout: 30_000});
+    const status = modal.locator("[data-set-order-status]");
+    await until(page, () => (document.querySelector("[data-set-order-status] .inline-status__text")?.textContent ?? "") !== "", null, "the check of the kept read", 30_000);
+    await status.evaluate((line) => {
+        line.hidden = true;
+    });
+    await page.mouse.move(0, 0);
     await settle(page);
 
     return modal;

@@ -75,15 +75,20 @@ final readonly class InlineStatus
      * @param StatusTone $tone        The color and the icon the line leads with.
      * @param bool       $small       The caption size.
      * @param string     $advice      What to do about it, as text, or '' for none.
+     * @param array<string, string|true> $attributes The line's own attributes, such as a role, as {@see html()} takes them.
      */
-    public static function markupHtml(string $messageHtml, StatusTone $tone = StatusTone::Neutral, bool $small = false, string $advice = ''): string
+    public static function markupHtml(string $messageHtml, StatusTone $tone = StatusTone::Neutral, bool $small = false, string $advice = '', array $attributes = []): string
     {
         if ($messageHtml === '') {
-            return self::html('', $tone, $small);
+            return self::html('', $tone, $small, attributes: $attributes);
         }
         $icon = $tone->icon();
+        $own = '';
+        foreach ($attributes as $name => $value) {
+            $own .= ' ' . ViewEscape::escape($name) . ($value === true ? '' : '="' . ViewEscape::escape($value) . '"');
+        }
 
-        return '<div class="' . ViewEscape::escape('inline-status' . ($small ? ' inline-status--sm' : '') . ($tone->modifier() === '' ? '' : ' ' . $tone->modifier())) . '">'
+        return '<div class="' . ViewEscape::escape('inline-status' . ($small ? ' inline-status--sm' : '') . ($tone->modifier() === '' ? '' : ' ' . $tone->modifier())) . '"' . $own . '>'
             . ($icon === null ? '' : $icon->html('inline-status__icon'))
             . '<span class="inline-status__text">' . $messageHtml
             . ($advice === '' ? '' : ' <span class="inline-status__advice">' . ViewEscape::escape($advice) . '</span>')

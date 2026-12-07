@@ -104,6 +104,7 @@ export function modalHtml(options = {}) {
                 <div class="sm-preview-body" id="subtitle-preview" data-preview-url="/partials/subtitles/preview">
                     <span data-subtitle-preview-message>Click a subtitle to see its cues.</span>
                 </div>
+                <template data-subtitle-preview-empty><span data-subtitle-preview-message>Click a subtitle to see its cues.</span></template>
             </section>
         </div>
         <div class="modal-body" data-step-slot="body" hidden></div>

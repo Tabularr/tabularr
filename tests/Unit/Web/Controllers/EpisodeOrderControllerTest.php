@@ -59,6 +59,10 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertMatchesRegularExpression('~<span class="pm-seasons__label"><bdi>TMDB Seasons &lt;i&gt;</bdi></span>\s*<small[^>]*>Closest</small>~', $body, 'Anyone on TMDB names a group, so its name is escaped and isolated.');
         self::assertStringContainsString('<small class="pm-seasons__used">Used in Tabularr (<bdi>from Sonarr</bdi>)</small>', $body);
         self::assertStringContainsString('<td class="pm-seasons__fit is-all">2 of 2</td>', $body);
+        // OWNER-SAME-NUMBER-AS-ON-DISK: the column says it counts against the files on disk, and On Disk's cell says how many there are.
+        self::assertStringContainsString('<th scope="col" class="pm-seasons__fit">Same Number as&nbsp;on&nbsp;Disk</th>', $body);
+        self::assertMatchesRegularExpression('~<bdi>On Disk</bdi></span>.*?</th>\s*<td class="pm-seasons__fit">2 files</td>~s', $body);
+        self::assertStringNotContainsString('At the Same Episode Number', $body);
         self::assertStringContainsString('Offered (Current)', $body);
         self::assertStringContainsString('Plex shows the wrong episode for 2 files.', $body);
         foreach (['<button', 'hx-post', 'hx-get', 'data-action=', 'role="menu"', 'combobox', 'Compare', 'In Use', 'Set in Tabularr', 'Set in Plex', 'Fetch Other TMDB Orders', 'Automatic'] as $control) {
@@ -128,6 +132,45 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringContainsString('<article class="card card--sm pm-row pm-row--episodes" data-match-target data-match-title="1">', $hidden, 'The card draws itself again.');
         self::assertStringNotContainsString('pm-next-episode', $hidden);
         self::assertStringContainsString('data-done-notice="The warning of the next episode is hidden for this series."', $hidden);
+    }
+
+    /**
+     * A series' card lists each file whose name holds no episode number with its path inside the
+     * series' folder, the whole path in its tooltip, and the sentence that says to rename it, and a
+     * card with none lists nothing.
+     */
+    public function testTheCardListsEachFileWithoutAnEpisodeNumberAndSaysToRenameIt(): void
+    {
+        $row = self::card(group: EpisodeOrderGroup::Fits, withoutEpisodeNumber: ['/tv/Star Harbor/Season 01/The Lonely <Pride>.mkv']);
+        $card = $this->render('partials/review-matches-order-card.php', ['row' => $row]);
+
+        self::assertMatchesRegularExpression('~<h3 class="pm-ways-head">Files Without an Episode Number</h3>\s*<ul class="pm-ways" data-files-without-episode-number>\s*<li class="pm-way is-best">.*?<span data-tooltip="/tv/Star Harbor/Season 01/The Lonely &lt;Pride&gt;\.mkv"><bdi>Season 01/The Lonely &lt;Pride&gt;\.mkv</bdi></span>.*?<p class="pm-way__why">Its name has no episode number, so rename it with its season and episode, such as S01E03, and Tabularr places it at the next scan\.</p>~s', $card);
+        self::assertStringNotContainsString('data-files-without-episode-number', $this->render('partials/review-matches-order-card.php', ['row' => self::card(group: EpisodeOrderGroup::Fits)]));
+    }
+
+    /**
+     * OWNER-ORDER-NAMES-WEIGHT: every order's name inside a sentence is an element of its own, so it
+     * is drawn at a medium weight and does not blend into the words around it: the card's header
+     * line, the ways out, and the Order tab's line under its standing. EpisodeOrderReviewRowTest
+     * holds Write .plexmatch Files to the same.
+     */
+    public function testEachOrderNamedInASentenceIsItsOwnElement(): void
+    {
+        $row = self::card(lines: [
+            new EpisodeOrderLine('themoviedb', 'TMDB', 'Absolute from <Aired>', 'absolute:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::NOT_OFFERED, true),
+            (new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 1, 2 => 1], new EpisodeOrderScore(1, 1, 0, 0, null), true, EpisodeOrderLine::OFFERED, false))->withInPlexNow(EpisodeOrderLine::PLEX_CURRENT),
+            new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], null, true),
+        ]);
+        $name = '<span class="order-name">TMDB Absolute from &lt;Aired&gt;</span>';
+        $card = $this->render('partials/review-matches-order-card.php', ['row' => $row]);
+
+        self::assertStringContainsString('<span>Plex does not offer ' . $name . '</span>', $card);
+        self::assertStringContainsString($name . ' has all 2 files at the same episode number.', $card);
+        self::assertStringNotContainsString('<span class="order-name"><span', $card, 'A name is escaped once.');
+
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('rowFor')->willReturn(Result::successWithNullableObject($row, EpisodeOrderReviewRow::class, ''));
+        self::assertStringContainsString('<p class="eo-detail">Plex does not offer ' . $name . '</p>', $this->controller($orders)->tab($this->get())->getBody());
     }
 
     /** TheTVDB's row says the last day Plex offered TheTVDB's orders in the date format of Settings, as the card's does. */
@@ -602,14 +645,15 @@ final class EpisodeOrderControllerTest extends TestCase
     /**
      * @param list<EpisodeOrderLine>|null $lines The orders, or null for TMDB Seasons, which fits and Plex shows, TMDB Aired in use, and TheTVDB's Aired.
      * @param list<string> $failures
+     * @param list<string> $withoutEpisodeNumber
      */
-    private static function card(EpisodeOrderGroup $group = EpisodeOrderGroup::Switch, string $tmdbId = '7', string $tvdbId = '', ?array $lines = null, string $serverOrder = 'Plex: the library\'s default order', array $failures = [], bool $canFetchOrders = false, ?NextEpisode $nextEpisode = null): EpisodeOrderReviewRow
+    private static function card(EpisodeOrderGroup $group = EpisodeOrderGroup::Switch, string $tmdbId = '7', string $tvdbId = '', ?array $lines = null, string $serverOrder = 'Plex: the library\'s default order', array $failures = [], bool $canFetchOrders = false, ?NextEpisode $nextEpisode = null, array $withoutEpisodeNumber = []): EpisodeOrderReviewRow
     {
         return new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', $group, [1 => 2], $lines ?? [
             (new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons <i>', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true))->withInPlexNow(EpisodeOrderLine::PLEX_CURRENT),
             new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 1, 2 => 1], new EpisodeOrderScore(1, 1, 0, 0, null), true, EpisodeOrderLine::OFFERED, false),
             new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], null, true),
-        ], $serverOrder, '', '', false, true, orderFailures: $failures, tmdbService: 'themoviedb', tmdbId: $tmdbId, tvdbId: $tvdbId, orderSource: 'from Sonarr', canFetchOrders: $canFetchOrders, nextEpisode: $nextEpisode, nextEpisodeServers: ['Plex']);
+        ], $serverOrder, '', '', false, true, orderFailures: $failures, tmdbService: 'themoviedb', tmdbId: $tmdbId, tvdbId: $tvdbId, orderSource: 'from Sonarr', canFetchOrders: $canFetchOrders, nextEpisode: $nextEpisode, nextEpisodeServers: ['Plex'], withoutEpisodeNumber: $withoutEpisodeNumber);
     }
 
     /** @param array<string, mixed> $vars */
