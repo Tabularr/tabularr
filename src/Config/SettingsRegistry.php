@@ -2894,9 +2894,11 @@ final class SettingsRegistry
     public const int KEPT_FOLDER_VIEW_KEEP_DAYS = 7;
 
     /**
-     * How many changed files a kept Folder view takes from the journal at once. A view further
-     * behind is built again from its filter, which reads every file once and costs about as much
-     * as applying this many changes.
+     * How many changed files a kept Folder view or a kept Flat view order takes from the journal
+     * at once, counted as files, because a row of a title or a media item stands for every file
+     * of it. A view further behind is built again from its filter, which reads every file once
+     * and costs about as much as applying this many changes. The pruning also drops a view this
+     * many rows of the journal behind, which bounds the journal's size.
      */
     public const int KEPT_FOLDER_VIEW_MAX_CHANGES = 100_000;
 

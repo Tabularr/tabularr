@@ -69,6 +69,12 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
     /** The TEMP table of the ids of the files that changed, which {@see FolderGroupQueryBuilder::buildMembershipQuery()} reads. */
     public const string CHANGED_TABLE = 'kept_folder_changed';
 
+    /** The TEMP table of the changed files the view shows now, each with its folder, see {@see move()}. */
+    private const string CHANGED_NOW = 'kept_folder_changed_now';
+
+    /** The TEMP table of the changed files that left the folder the view counted them in, see {@see move()}. */
+    private const string CHANGED_LEFT = 'kept_folder_changed_left';
+
     private const string BUILD_FILES = 'kept_folder_build_files';
 
     private const string BUILD_DIRS = 'kept_folder_build_dirs';
@@ -421,27 +427,20 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
                 return self::REBUILD;
             }
             if ($view['journal_seq'] !== $marks['journal'] || $view['file_seq'] !== $marks['files']) {
-                $pending = $this->ok($this->runner->fetchScalarInt(
-                    'SELECT COUNT(*) FROM media_changes WHERE seq > :from AND seq <= :to',
-                    [':from' => [$view['journal_seq'], SQLITE3_INTEGER], ':to' => [$marks['journal'], SQLITE3_INTEGER]],
-                    'kept folder view journal size',
-                    LogCategory::forClass(self::class),
-                ));
-                if ($pending === null) {
+                // A row of a title or a media item stands for every file of it, so the cap counts
+                // the files the rows name rather than the rows.
+                $files = $this->fillChanged($view['journal_seq'], $marks['journal'], $view['file_seq'], $marks['files']);
+                if ($files === null) {
                     return false;
                 }
-                if ($pending + $marks['files'] - $view['file_seq'] > SettingsRegistry::KEPT_FOLDER_VIEW_MAX_CHANGES) {
+                if ($files > SettingsRegistry::KEPT_FOLDER_VIEW_MAX_CHANGES) {
                     return self::REBUILD;
                 }
-                $moves = $this->changes($view, $marks, $changed);
+                $moves = $this->move($view['id'], $changed, $totals);
                 if ($moves === null) {
                     return false;
                 }
-                $moved = count($moves['removed']) + count($moves['added']);
-                $totals = $this->move($view['id'], $moves, $totals);
-                if ($totals === null) {
-                    return false;
-                }
+                ['totals' => $totals, 'moved' => $moved] = $moves;
             }
             $written = $this->ok($this->runner->execute(
                 'UPDATE "runtime"."cache_folder_views" SET journal_seq = :journal, file_seq = :files, total_files = :total_files, total_dirs = :total_dirs, read_at = :now WHERE id = :id',
@@ -477,132 +476,137 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
     /**
      * Fills the TEMP table {@see CHANGED_TABLE} with the ids of the files the journal names after
      * `$journalFrom` up to `$journalTo`, the files of the media items and titles it names, and the
-     * files above `$fileAbove` up to `$fileHighest`, or false when a statement failed. A kept Flat
-     * view order reads the same files, see {@see KeptFlatOrders}.
+     * files above `$fileAbove` up to `$fileHighest`, and gives how many it holds, or null when a
+     * statement failed. A kept Flat view order reads the same files, see {@see KeptFlatOrders}.
+     *
+     * It stops once it holds one more file than {@see SettingsRegistry::KEPT_FOLDER_VIEW_MAX_CHANGES},
+     * because the caller then builds the view again rather than read the changed files, so a
+     * journal whose rows stand for the files of a whole library costs no more than that cap. A row
+     * of a title stands for every file of the title, and the initial scan after a purge fills in
+     * thousands of new titles that stand for hundreds of thousands of files, so the rows alone say
+     * nothing about the work. Each statement adds only files the table does not hold yet, each once,
+     * so the number it adds is the number of new files, and a statement that adds as many as it was
+     * left room for has found more than the cap.
      */
-    public function fillChanged(int $journalFrom, int $journalTo, int $fileAbove, int $fileHighest): bool
+    public function fillChanged(int $journalFrom, int $journalTo, int $fileAbove, int $fileHighest): ?int
     {
         if (!$this->ensureTempTables()) {
-            return false;
-        }
-        $changedTable = 'temp.' . self::CHANGED_TABLE;
-        $range = [':from' => [$journalFrom, SQLITE3_INTEGER], ':to' => [$journalTo, SQLITE3_INTEGER]];
-        $fills = [
-            ["DELETE FROM {$changedTable}", []],
-            ["INSERT OR IGNORE INTO {$changedTable} (id) SELECT ref_id FROM media_changes WHERE seq > :from AND seq <= :to AND kind = " . MediaChangeJournal::FILE, $range],
-            ["INSERT OR IGNORE INTO {$changedTable} (id) SELECT mf.id FROM media_changes j JOIN media_files mf ON mf.media_item_id = j.ref_id WHERE j.seq > :from AND j.seq <= :to AND j.kind = " . MediaChangeJournal::ITEM, $range],
-            ["INSERT OR IGNORE INTO {$changedTable} (id) SELECT mf.id FROM media_changes j JOIN media_items mi ON mi.media_title_id = j.ref_id JOIN media_files mf ON mf.media_item_id = mi.id WHERE j.seq > :from AND j.seq <= :to AND j.kind = " . MediaChangeJournal::TITLE, $range],
-            ["INSERT OR IGNORE INTO {$changedTable} (id) SELECT id FROM media_files WHERE id > :above AND id <= :highest", [':above' => [$fileAbove, SQLITE3_INTEGER], ':highest' => [$fileHighest, SQLITE3_INTEGER]]],
-        ];
-        foreach ($fills as [$sql, $bindings]) {
-            /* sql-identifier: the TEMP table is a class constant */
-            if ($this->ok($this->runner->execute($sql, $bindings, 'kept folder view changed files', LogCategory::forClass(self::class))) === null) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * The files that left the view or moved to another folder, with the folder row they were
-     * counted in, and the files that joined it or moved, with their folder now, among the files the
-     * journal names after the view's mark and the files above the highest id it saw.
-     *
-     * @param array{id: int, journal_seq: int, file_seq: int} $view
-     * @param array{token: string, journal: int, files: int, pruned: int} $marks
-     * @return array{removed: array<int, int>, added: array<int, string>}|null
-     */
-    private function changes(array $view, array $marks, BuiltQuery $changed): ?array
-    {
-        if (!$this->fillChanged($view['journal_seq'], $marks['journal'], $view['file_seq'], $marks['files'])) {
             return null;
         }
+        $category = LogCategory::forClass(self::class);
         $changedTable = 'temp.' . self::CHANGED_TABLE;
-        $now = $this->ok($this->runner->fetchAll($changed->sql, $changed->bindings, 'kept folder view changed members', LogCategory::forClass(self::class)));
         /* sql-identifier: the TEMP table is a class constant */
-        $was = $this->ok($this->runner->fetchAll(
-            "SELECT m.file_id, m.dir_id, d.directory FROM \"runtime\".\"cache_folder_view_members\" m JOIN \"runtime\".\"cache_folder_view_dirs\" d ON d.id = m.dir_id
-             WHERE m.view_id = :view AND m.file_id IN (SELECT id FROM {$changedTable})",
-            [':view' => [$view['id'], SQLITE3_INTEGER]],
-            'kept folder view former members',
-            LogCategory::forClass(self::class),
-        ));
-        if ($now === null || $was === null) {
+        if ($this->ok($this->runner->execute("DELETE FROM {$changedTable}", [], 'kept folder view changed files cleared', $category)) === null) {
             return null;
         }
-        $directories = [];
-        foreach ($now as $row) {
-            $directories[RowCast::int($row['file_id'] ?? null)] = RowCast::string($row['directory'] ?? null);
-        }
-        $removed = [];
-        foreach ($was as $row) {
-            $fileId = RowCast::int($row['file_id'] ?? null);
-            if (($directories[$fileId] ?? null) === RowCast::string($row['directory'] ?? null)) {
-                unset($directories[$fileId]);
-                continue;
+        $range = [':from' => [$journalFrom, SQLITE3_INTEGER], ':to' => [$journalTo, SQLITE3_INTEGER]];
+        $sources = [
+            ['SELECT ref_id AS id FROM media_changes WHERE seq > :from AND seq <= :to AND kind = ' . MediaChangeJournal::FILE, $range],
+            ['SELECT mf.id AS id FROM media_changes j JOIN media_files mf ON mf.media_item_id = j.ref_id WHERE j.seq > :from AND j.seq <= :to AND j.kind = ' . MediaChangeJournal::ITEM, $range],
+            ['SELECT mf.id AS id FROM media_changes j JOIN media_items mi ON mi.media_title_id = j.ref_id JOIN media_files mf ON mf.media_item_id = mi.id WHERE j.seq > :from AND j.seq <= :to AND j.kind = ' . MediaChangeJournal::TITLE, $range],
+            ['SELECT id FROM media_files WHERE id > :above AND id <= :highest', [':above' => [$fileAbove, SQLITE3_INTEGER], ':highest' => [$fileHighest, SQLITE3_INTEGER]]],
+        ];
+        $files = 0;
+        foreach ($sources as [$source, $bindings]) {
+            $room = SettingsRegistry::KEPT_FOLDER_VIEW_MAX_CHANGES + 1 - $files;
+            /* sql-identifier: the TEMP table is a class constant and each source a literal */
+            $added = $this->ok($this->runner->execute(
+                "INSERT INTO {$changedTable} (id) SELECT DISTINCT s.id FROM ({$source}) s WHERE s.id NOT IN (SELECT id FROM {$changedTable}) LIMIT :room",
+                $bindings + [':room' => [$room, SQLITE3_INTEGER]],
+                'kept folder view changed files',
+                $category,
+            ));
+            if ($added === null) {
+                return null;
             }
-            $removed[$fileId] = RowCast::int($row['dir_id'] ?? null);
+            $files += $added;
+            if ($added >= $room) {
+                break;
+            }
         }
 
-        return ['removed' => $removed, 'added' => $directories];
+        return $files;
     }
 
     /**
-     * Takes each removed file off the folder it was counted in, drops the folders left empty, and
-     * counts each added file in its folder, and gives the view's totals after.
+     * Moves the files of {@see CHANGED_TABLE} in the kept view: each file that left the view or
+     * moved to another folder comes off the folder it was counted in, the folders left empty go,
+     * and each file that joined the view or moved is counted in its folder now. It gives the view's
+     * totals after and how many files it moved, or null when a statement failed.
      *
-     * @param array{removed: array<int, int>, added: array<int, string>} $moves
+     * Every step is one statement over TEMP tables, so the files never pass through PHP, and the
+     * memory a catch-up takes does not grow with the number of files that changed. A catch-up that
+     * read them into PHP arrays ran a web worker out of its 256 MB on 316,000 files.
+     *
      * @param array{total_files: int, total_dirs: int} $totals
-     * @return array{total_files: int, total_dirs: int}|null
+     * @return array{totals: array{total_files: int, total_dirs: int}, moved: int}|null
      */
-    private function move(int $viewId, array $moves, array $totals): ?array
+    private function move(int $viewId, BuiltQuery $changed, array $totals): ?array
     {
         $category = LogCategory::forClass(self::class);
         $view = [':view' => [$viewId, SQLITE3_INTEGER]];
-        foreach ($moves['removed'] as $fileId => $dirId) {
-            $file = [':file' => [$fileId, SQLITE3_INTEGER]];
-            $dir = [':dir' => [$dirId, SQLITE3_INTEGER]];
-            if ($this->ok($this->runner->execute('DELETE FROM "runtime"."cache_folder_view_members" WHERE view_id = :view AND file_id = :file', $view + $file, 'kept folder view file left', $category)) === null
-                || $this->ok($this->runner->execute('UPDATE "runtime"."cache_folder_view_dirs" SET files = files - 1 WHERE id = :dir', $dir, 'kept folder view folder lost a file', $category)) === null) {
+        $now = 'temp.' . self::CHANGED_NOW;
+        $left = 'temp.' . self::CHANGED_LEFT;
+        $members = '"runtime"."cache_folder_view_members"';
+        $dirs = '"runtime"."cache_folder_view_dirs"';
+        $steps = [
+            'cleared' => ["DELETE FROM {$now}", []],
+            'cleared left' => ["DELETE FROM {$left}", []],
+            // Each changed file the view shows now, with its folder.
+            'now' => ["INSERT INTO {$now} (file_id, directory) SELECT file_id, directory FROM ({$changed->sql})", $changed->bindings],
+            // Each changed file the view counted in a folder it is no longer in, with that folder.
+            'left' => ["INSERT INTO {$left} (file_id, dir_id)
+                SELECT m.file_id, m.dir_id FROM temp." . self::CHANGED_TABLE . " c CROSS JOIN {$members} m CROSS JOIN {$dirs} d
+                 WHERE m.view_id = :view AND m.file_id = c.id AND d.id = m.dir_id
+                   AND NOT EXISTS (SELECT 1 FROM {$now} n WHERE n.file_id = m.file_id AND n.directory = d.directory)", $view],
+            'members left' => ["DELETE FROM {$members} WHERE view_id = :view AND file_id IN (SELECT file_id FROM {$left})", $view],
+            'folders lost files' => ["UPDATE {$dirs} SET files = {$dirs}.files - l.lost
+                FROM (SELECT dir_id, COUNT(*) AS lost FROM {$left} GROUP BY dir_id) l WHERE {$dirs}.id = l.dir_id", []],
+            'empty folders' => ["DELETE FROM {$dirs} WHERE view_id = :view AND files <= 0", $view],
+            // What stays is the files that joined the view or moved, because a file still counted
+            // is in the folder it was counted in.
+            'unmoved' => ["DELETE FROM {$now} WHERE EXISTS (SELECT 1 FROM {$members} m WHERE m.view_id = :view AND m.file_id = {$now}.file_id)", $view],
+        ];
+        $counts = [];
+        foreach ($steps as $step => [$sql, $bindings]) {
+            /* sql-identifier: the TEMP and runtime tables are class constants and the query is the builder's */
+            $counts[$step] = $this->ok($this->runner->execute($sql, $bindings, 'kept folder view ' . $step, $category));
+            if ($counts[$step] === null) {
                 return null;
             }
-            $totals['total_files']--;
         }
-        $emptied = $this->ok($this->runner->execute('DELETE FROM "runtime"."cache_folder_view_dirs" WHERE view_id = :view AND files <= 0', $view, 'kept folder view empty folders', $category));
-        if ($emptied === null) {
+        /* sql-identifier: the TEMP and runtime tables are class constants */
+        $newDirs = $this->ok($this->runner->fetchScalarInt(
+            "SELECT COUNT(DISTINCT n.directory) FROM {$now} n WHERE NOT EXISTS (SELECT 1 FROM {$dirs} d WHERE d.view_id = :view AND d.directory = n.directory)",
+            $view,
+            'kept folder view new folders',
+            $category,
+        ));
+        if ($newDirs === null) {
             return null;
         }
-        $totals['total_dirs'] -= $emptied;
-        foreach ($moves['added'] as $fileId => $directory) {
-            $rows = $this->ok($this->runner->executeReturning(
-                'INSERT INTO "runtime"."cache_folder_view_dirs" (view_id, directory, files) VALUES (:view, :directory, 1)
-                 ON CONFLICT (view_id, directory) DO UPDATE SET files = files + 1 RETURNING id, files',
-                $view + [':directory' => [$directory, SQLITE3_TEXT]],
-                'kept folder view folder gained a file',
-                $category,
-            ));
-            $row = $rows[0] ?? null;
-            if ($row === null) {
+        $joins = [
+            'folders gained files' => ["INSERT INTO {$dirs} (view_id, directory, files) SELECT :view, directory, COUNT(*) FROM {$now} WHERE true GROUP BY directory
+                ON CONFLICT (view_id, directory) DO UPDATE SET files = files + excluded.files", $view],
+            'files joined' => ["INSERT INTO {$members} (view_id, file_id, dir_id) SELECT :view, n.file_id, d.id FROM {$now} n JOIN {$dirs} d ON d.view_id = :view AND d.directory = n.directory WHERE true
+                ON CONFLICT (view_id, file_id) DO UPDATE SET dir_id = excluded.dir_id", $view],
+            'cleared after' => ["DELETE FROM {$now}", []],
+            'cleared left after' => ["DELETE FROM {$left}", []],
+        ];
+        foreach ($joins as $step => [$sql, $bindings]) {
+            /* sql-identifier: the TEMP and runtime tables are class constants */
+            $counts[$step] = $this->ok($this->runner->execute($sql, $bindings, 'kept folder view ' . $step, $category));
+            if ($counts[$step] === null) {
                 return null;
             }
-            if (RowCast::int($row['files'] ?? null) === 1) {
-                $totals['total_dirs']++;
-            }
-            $member = $this->ok($this->runner->execute(
-                'INSERT INTO "runtime"."cache_folder_view_members" (view_id, file_id, dir_id) VALUES (:view, :file, :dir)
-                 ON CONFLICT (view_id, file_id) DO UPDATE SET dir_id = excluded.dir_id',
-                $view + [':file' => [$fileId, SQLITE3_INTEGER], ':dir' => [RowCast::int($row['id'] ?? null), SQLITE3_INTEGER]],
-                'kept folder view file joined',
-                $category,
-            ));
-            if ($member === null) {
-                return null;
-            }
-            $totals['total_files']++;
         }
+        // Every step ran and gave its count, or the method returned above.
+        $leftFiles = $counts['left'] ?? 0;
+        $joined = $counts['files joined'] ?? 0;
+        $totals['total_files'] += $joined - $leftFiles;
+        $totals['total_dirs'] += $newDirs - ($counts['empty folders'] ?? 0);
 
-        return $totals;
+        return ['totals' => $totals, 'moved' => $leftFiles + $joined];
     }
 
     /**
@@ -925,6 +929,8 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
         }
         $statements = [
             'CREATE TEMP TABLE IF NOT EXISTS ' . self::CHANGED_TABLE . ' (id INTEGER PRIMARY KEY)',
+            'CREATE TEMP TABLE IF NOT EXISTS ' . self::CHANGED_NOW . ' (file_id INTEGER PRIMARY KEY, directory TEXT NOT NULL)',
+            'CREATE TEMP TABLE IF NOT EXISTS ' . self::CHANGED_LEFT . ' (file_id INTEGER PRIMARY KEY, dir_id INTEGER NOT NULL)',
             'CREATE TEMP TABLE IF NOT EXISTS ' . self::BUILD_FILES . ' (file_id INTEGER PRIMARY KEY, directory TEXT NOT NULL)',
             'CREATE TEMP TABLE IF NOT EXISTS ' . self::BUILD_DIRS . ' (id INTEGER PRIMARY KEY, directory TEXT NOT NULL UNIQUE, files INTEGER NOT NULL)',
             'CREATE TEMP TABLE IF NOT EXISTS ' . self::BUILD_MEMBERS . ' (file_id INTEGER PRIMARY KEY, dir_id INTEGER NOT NULL)',

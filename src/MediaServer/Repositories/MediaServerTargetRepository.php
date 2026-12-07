@@ -1114,7 +1114,7 @@ class MediaServerTargetRepository
             LogCategory::forClass(self::class),
         );
         $rows = $this->sqliteStatementRunner->fetchAll(
-            'SELECT mi.media_title_id AS media_title_id, COUNT(DISTINCT f.remote_id) AS episodes
+            'SELECT /* bulk-read-allow: one row per series of one media server library */ mi.media_title_id AS media_title_id, COUNT(DISTINCT f.remote_id) AS episodes
                FROM mediaserver_files f
                JOIN media_files mf ON mf.id = f.media_file_id AND mf.deleted_at IS NULL
                JOIN media_items mi ON mi.id = mf.media_item_id
