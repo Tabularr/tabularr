@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Config\Cli\RunOptions;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
@@ -25,7 +26,6 @@ use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskOptionApplier;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskRunOptions;
-use App\Config\Cli\RunOptions;
 use Override;
 
 /**

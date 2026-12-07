@@ -1976,10 +1976,10 @@ final class LibraryDataPurgerTest extends TestCase
         // guarantee row order, only set membership.
         // One batch takes every expected id. Several batches each take some of them.
         $matchesExpectedIds = self::callback(function (array $ids) use ($sortedExpected, $expectedCalls): bool {
-            $sortedActual = $ids;
+            $sortedActual = array_map(Cast::toInt(...), $ids);
             sort($sortedActual);
             return $expectedCalls > 1
-                ? $ids !== [] && array_diff($ids, $sortedExpected) === []
+                ? $sortedActual !== [] && array_diff($sortedActual, $sortedExpected) === []
                 : $sortedActual === $sortedExpected;
         });
 

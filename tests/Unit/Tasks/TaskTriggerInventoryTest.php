@@ -113,6 +113,7 @@ final class TaskTriggerInventoryTest extends TestCase
         'Move to Trash'                                 => null,
         'Optimize Databases'                            => null,
         'Prune History and Logs'                        => null,
+        'Purge Scanned Data'                            => null,
         'Re-read Absolute Numbers'                      => Triggerable::Yes,
         'Re-read MediaInfo'                             => Triggerable::Yes,
         'Re-read Release Facts'                         => Triggerable::WorksOnAFixedTarget,
