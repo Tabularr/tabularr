@@ -93,6 +93,26 @@ final class TaskMonitorFooterViewTest extends TestCase
         self::assertSame(0, $this->countNodes($this->render('canceled', true), '//button[@data-action="task-monitor.open-task"]'), 'A dry run canceled with Cancel Task opens a real run.');
     }
 
+    /**
+     * A finished dry run that was run for real opens that real run in place of Run for Real, the
+     * same as one Run for Real stopped, because a second Run for Real would change its files
+     * again. A finished dry run with no real run still offers Run for Real.
+     */
+    public function testAFinishedDryRunThatRanForRealOpensItsRealRun(): void
+    {
+        foreach (['completed', 'completed_with_errors'] as $status) {
+            $ran = $this->render($status, true, realRunIds: [63, 61]);
+            $open = $this->element($ran, '//div[contains(@class, "modal-footer__actions")]//button[@data-action="task-monitor.open-task"]');
+            self::assertSame('63', $open->getAttribute('data-job-id'), $status);
+            self::assertSame('Open Task #63', trim($open->textContent));
+            self::assertSame(0, $this->countNodes($ran, '//button[@hx-post="/ui/tasks/42/run-for-real"]'), $status);
+        }
+
+        $notYet = $this->render('completed', true);
+        self::assertSame(1, $this->countNodes($notYet, '//button[@hx-post="/ui/tasks/42/run-for-real"]'));
+        self::assertSame(0, $this->countNodes($notYet, '//button[@data-action="task-monitor.open-task"]'));
+    }
+
     public function testFailuresAndStagedFilesOfferTheirActionsOnlyAfterTheRun(): void
     {
         $running = $this->render('running', counts: ['failed' => 3, 'staged' => 2]);

@@ -2541,6 +2541,9 @@ names nothing. It takes the first of these that applies.
 - `data-toast-host` marks a surface that has an action bar but is not a modal, such as the
   task dashboard's bulk bar and the Tracks Preset Builder. A settings row takes none, because
   the trigger anchor already lands its toast on the control.
+- A strip whose footer or dialog is drawn again while it shows, as a working run's Task Monitor
+  footer is with every update, moves into the footer the server sent in its place with its clock
+  and its message, so the answer to a footer button stays on screen for its whole reading time.
 - `data-page-head` marks a page's head, the element that holds its `<h1>` and its buttons, or the
   Media Table's toolbar. While the head is on screen the stack starts below it, and a toast that
   would rise above its trigger into it flips below the trigger, so no toast covers a button such

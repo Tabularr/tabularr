@@ -71,7 +71,7 @@ The button to the left of the view buttons hides and shows the panel. {setting:u
 
 ## The band
 
-The band is the top part of the panel, laid over the title's artwork. It starts with the title, its kind and year, its ratings, and the title tags set to show here. Below them are the episode or season code, the library, and the folder, and then the tabs.
+The band is the top part of the panel, laid over the title's artwork. It starts with the title, its kind and year, its ratings, and the title tags set to show here. Below them are the episode or season code, the library, and the folder, and then the tabs. A library name too long for the band is cut with an ellipsis, and resting the pointer on it shows the whole name.
 
 The right side has links. A chip for each media manager and media server that has the title opens it there, and the TVDB, TMDB, and IMDb chips open the title on those sites. An album's chips open the album and its artist on MusicBrainz. The TVDB and TMDB chips start with the provider's colored dot while its connection is enabled on {page:Settings.Connections}. The last buttons open the band options and the title commands, and the close button takes the panel back to the library band, as Esc does.
 

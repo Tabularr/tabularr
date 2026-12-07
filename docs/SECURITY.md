@@ -745,6 +745,11 @@ no sign-in yet.
   fields answer to the same limits.
 - PHP drops a form past `post_max_size` whole, so a form whose `Content-Length` passes it is refused
   as too large rather than handled with no fields. The refusal names the lower of the two limits.
+- PHP keeps the first `max_input_vars` fields of a form and drops the rest without a word, so a
+  form that holds as many values as that limit allows is refused with the same `413` rather than
+  acted on in part, because the app cannot tell whether any were dropped. Its answer asks the
+  person to choose fewer items. A page that can post more values than that, such as Remove
+  Albums Without Audio or Video with thousands of albums checked, posts them as one JSON body.
 - A streamed upload, `application/octet-stream`, is not covered. Its controller reads it in
   chunks of `SettingsRegistry::UPLOAD_CHUNK_BYTES`.
 - The largest body a page posts is a select all, which names every file the table matches by ID.

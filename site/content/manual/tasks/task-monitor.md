@@ -61,7 +61,7 @@ A run that works file by file lists its files. A run that works in steps, such a
 
 While a scan reads a library of Plex, Jellyfin, or Emby, the count of that step says how far the read has come, as in "149,000 of 296,000 tracks", and the sentence under the step's name says which pass and which library it reads. When the step ends, the count says what it read in all.
 
-A task that is a single step, such as a database backup, has no list. Its monitor shows what it is doing, and when it ends, what it did. A step that reads many items says how far it has come and updates as it goes, as in "Reading 3,494 titles again from Jellyfin (Movies: 1,000 of 3,347 movies)."
+A task that is a single step, such as a database backup, has no list. Its monitor shows what it is doing, and when it ends, what it did. When such a run is canceled, its monitor keeps saying how far it got, such as how many files a purge removed. A step that reads many items says how far it has come and updates as it goes, as in "Reading 3,494 titles again from Jellyfin (Movies: 1,000 of 3,347 movies)."
 
 The steps are known before the run starts, so they all show from the first second. A file list grows as the run reaches each file.
 
@@ -146,8 +146,8 @@ The status bar on the left shows the run's state and how long it has been runnin
 | *Retry Deferred* | After a finished run that skipped files another program had open | Starts a new run on those files, and marks this run reviewed |
 | *Read Detailed MediaInfo and Run Again* | After a finished run that left files out because their *Detailed MediaInfo* was not read yet | Starts a new run on those files that reads the *Detailed MediaInfo* of each file right before it works on it, and marks this run reviewed |
 | The button that opens a retry, such as "Open Task #31" | After a later run retried this one, in place of every retry button | Opens the newest retry, where any file still left can be retried again |
-| *Run for Real* | While a dry run waits or works, and after it finished | Starts the same task on the same files with the dry run off, after asking. While the dry run still waits or works, the question says that the dry run stops first and that the real run takes every file the dry run was given, including the files it has not reached yet. [Dry runs](../../guides/tasks/dry-runs.md) covers it. |
-| The button that opens the real run, such as "Open Task #32" | After *Run for Real* stopped this dry run | Opens the real run that took over from it |
+| *Run for Real* | While a dry run waits or works, and after it finished, until it has run for real once | Starts the same task on the same files with the dry run off, after asking. While the dry run still waits or works, the question says that the dry run stops first and that the real run takes every file the dry run was given, including the files it has not reached yet. When another tab ran the dry run for real first, the press is refused with a message that says so, and the footer then offers the button that opens that real run. [Dry runs](../../guides/tasks/dry-runs.md) covers it. |
+| The button that opens the real run, such as "Open Task #32" | After *Run for Real* stopped this dry run, or after this finished dry run ran for real, in place of *Run for Real* | Opens the real run, because a dry run runs for real once |
 | *View Staged Files* | After a run that staged files | Opens {page:Staged} on this run's files |
 | *View Results* | After a run of a finder, or of a task that adds its results as columns | Opens the *Media Table* on the files the run found |
 | *Download CSV* | After an [Export Table View as CSV](../export-tasks/export-table-view-as-csv.md) run finished, while its file is there | Saves the file the run wrote to your computer. If you have been signed out, it opens the sign-in page, and the download starts once you sign in. If the file has been deleted, a page says so. |

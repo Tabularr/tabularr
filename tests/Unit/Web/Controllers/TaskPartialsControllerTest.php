@@ -1334,6 +1334,22 @@ final class TaskPartialsControllerTest extends TestCase
         self::assertSame([61], $files['realRunIds'] ?? null);
     }
 
+    /** A finished dry run hands its real run to the footer too, so its footer opens it in place of Run for Real. */
+    public function testAFinishedDryRunHandsItsRealRunToTheFooter(): void
+    {
+        $this->fileTableJob($this->job(5, TaskKeys::of(ConvertToMkv::class), 'completed', options: ['dry_run' => true]));
+        $this->taskRegistry->method('get')->willReturn($this->definition('Convert to MKV', 'convert'));
+        $this->taskFileHistoryRepository->method('jobIdsWithFileHistory')->willReturn(Result::successWithArray([5]));
+        $this->taskLogRepository->method('jobIdsWithLogs')->willReturn(Result::successWithArray([]));
+        $this->taskJobRepository->method('progressStages')->willReturn(Result::successWithObject(StageSnapshot::empty()));
+        $this->taskFileHistoryRepository->method('getFileHistoryPageForJob')->willReturn(Result::successWithArray(['rows' => []]));
+
+        $files = $this->renderOf(fn() => $this->controller->taskMonitorFilesPartial(
+            new Request('GET', '/partials/task-monitor/5/files', routeParams: ['id' => '5']),
+        ));
+        self::assertSame([61], $files['realRunIds'] ?? null);
+    }
+
     // Task monitor file table
 
     public function testFileRefreshCarriesTheStoredFinishForTheFooterDuration(): void

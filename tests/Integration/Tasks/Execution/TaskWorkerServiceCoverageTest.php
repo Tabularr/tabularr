@@ -123,6 +123,11 @@ final class TaskWorkerServiceCoverageTest extends TestCase
             default => Result::successWithArray(['task' => $task]),
         });
         $reporter = self::createStub(TaskProgressReporter::class);
+        // The worker's start line, which the reporter writes as a running line of its own.
+        $reporter->method('started')->willReturnCallback(function (string $label): void {
+            $this->progress[] = 'running';
+            $this->messages[] = 'Worker started for ' . $label . '.';
+        });
         $reporter->method('emit')->willReturnCallback(function (string $status, int $percent, string $message): void {
             $this->progress[] = $status;
             $this->messages[] = $message;

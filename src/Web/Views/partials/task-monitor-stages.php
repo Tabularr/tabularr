@@ -43,9 +43,10 @@ $stageEmptyMessages = [
     'completed' => 'No detail available for this run.',
     'completed_with_errors' => 'No detail available for this run.',
 ];
-// A run with no checklist shows what it said last, which is its closing sentence once it is over.
-// A queued, stopped, or failed run says it above. The live updates carry the sentence too.
-$stageEmptyLine = in_array($stageJobStatus, ['running', 'completed', 'completed_with_errors'], true) && ($job ?? null) instanceof TaskJob
+// A run with no checklist shows what it said last, which is its closing sentence once it is over,
+// and for a canceled run how far it got, such as the files a purge removed. A queued or failed run
+// says it above. The live updates carry the sentence too.
+$stageEmptyLine = in_array($stageJobStatus, ['running', 'completed', 'completed_with_errors', 'canceled'], true) && ($job ?? null) instanceof TaskJob
     ? TaskMessageText::forDisplay($job->latestLogLine)
     : '';
 $stageEmptyAttributes = ['id' => 'tms-loading'];

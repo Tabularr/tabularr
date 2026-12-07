@@ -36,9 +36,9 @@ use App\Web\Presenters\ViewEscape;
  * Run for Real is offered while a dry run waits or works too, beside Cancel Task, and its
  * question then says the dry run stops first and the real run takes every file the dry run was
  * given. The stop refreshes this footer before the answer arrives, so the button holds its swap
- * shield until its request ends, as `data-confirm-hold` in htmx-confirm.js says. A dry run it
- * stopped ends canceled, and its footer opens the real run with Open Task, as a retried run opens
- * its retry.
+ * shield until its request ends, as `data-confirm-hold` in htmx-confirm.js says. A dry run runs
+ * for real once, so a dry run it stopped, which ends canceled, and a finished dry run that ran for
+ * real open the real run with Open Task in place of Run for Real, as a retried run opens its retry.
  */
 $jobId = Cast::toInt($jobId ?? 0);
 $job = ($job ?? null) instanceof TaskJob ? $job : null;
@@ -70,9 +70,11 @@ $footerRetryRefused = (bool) ($libraryReadOnly ?? false) && (bool) ($definition[
 $footerFailed = max($job->resultFailed ?? 0, Cast::toInt($tabCounts[TaskMonitorTab::Failed->value] ?? 0));
 $footerRetryIds = is_array($retryIds ?? null) ? $retryIds : [];
 $footerRetriedIn = Cast::toInt(reset($footerRetryIds) ?: 0);
-// The real runs of this dry run, newest first, which a stopped dry run opens.
+// The real runs of this dry run, newest first. A dry run that Run for Real stopped, and a finished
+// one that ran for real, open the newest in place of Run for Real, because a dry run runs for real once.
 $footerRealRunIds = is_array($realRunIds ?? null) ? $realRunIds : [];
-$footerRealRunIn = $dryRun && $footerStatus === 'canceled' ? Cast::toInt(reset($footerRealRunIds) ?: 0) : 0;
+$footerRealRunIn = $dryRun && in_array($footerStatus, ['canceled', 'completed', 'completed_with_errors'], true)
+    ? Cast::toInt(reset($footerRealRunIds) ?: 0) : 0;
 // A dry run that waits or works runs for real once it is stopped, and one asked to stop is left alone.
 $footerRealWhileWorking = $dryRun && $footerActive && $footerStatus !== 'cancel_requested';
 // The files the run left out because they wait for their Detailed MediaInfo.
@@ -88,7 +90,7 @@ $footerHasResults = $footerMode === TaskMonitorMode::Files
 // The buttons below draw in this order, so the step chosen first here is also the last one drawn.
 $footerNext = match (true) {
     $footerExportUrl !== ''             => 'csv',
-    $dryRun && ($footerCompleted || $footerRealWhileWorking) => 'real',
+    $dryRun && $footerRealRunIn < 1 && ($footerCompleted || $footerRealWhileWorking) => 'real',
     $footerCompleted && $footerStaged > 0 => 'staged',
     $footerHasResults                   => 'results',
     default                             => '',
@@ -169,7 +171,7 @@ $footerNext = match (true) {
         <?php if ($footerCompleted && $footerStaged > 0): ?>
             <a class="btn <?= $footerNext === 'staged' ? 'btn--primary' : 'btn--secondary' ?>" href="<?= ViewEscape::escape(AppLink::url(AppDestination::Staged, query: ['job' => $jobId])) ?>">View Staged Files</a>
         <?php endif; ?>
-        <?php if ($dryRun && ($footerCompleted || $footerRealWhileWorking)): ?>
+        <?php if ($dryRun && $footerRealRunIn < 1 && ($footerCompleted || $footerRealWhileWorking)): ?>
             <button class="btn <?= $footerNext === 'real' ? 'btn--primary' : 'btn--secondary' ?>" type="button"
                     hx-post="/ui/tasks/<?= $jobId ?>/run-for-real"
                     hx-swap="none" hx-disabled-elt="this"

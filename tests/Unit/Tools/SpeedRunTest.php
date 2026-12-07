@@ -60,6 +60,34 @@ final class SpeedRunTest extends TestCase
     }
 
     /**
+     * The title page timed is the page of the first title the Media Table lists, read from the
+     * first Flat view block in the shape `MediaGridRows` gives it, where a file's row names its
+     * title as `title_id` and a file with no title has 0 there.
+     */
+    public function testTheTitlePageTimedIsTheFirstTitleTheFlatViewBlockLists(): void
+    {
+        $block = json_encode(['ok' => true, 'data' => ['total_rows' => 3, 'page' => 1, 'rows' => [
+            ['id' => 564744, 'kind' => 'file', 'attrs' => ['title_id' => 0, 'filename' => 'notes.txt']],
+            ['id' => 564745, 'kind' => 'file', 'attrs' => ['title_id' => 31207, 'filename' => 'S01E01.mkv']],
+            ['id' => 564746, 'kind' => 'file', 'attrs' => ['title_id' => 1, 'filename' => 'track.flac']],
+        ]]], JSON_THROW_ON_ERROR);
+
+        self::assertSame('31207', \SpeedRunTitle::first($block));
+    }
+
+    /**
+     * A block that lists no title, or an answer that is no block, gives no title rather than a
+     * made-up one, because a run that timed some other title would compare with nothing.
+     */
+    public function testABlockThatListsNoTitleGivesNoTitle(): void
+    {
+        $noTitle = json_encode(['ok' => true, 'data' => ['rows' => [['id' => 7, 'kind' => 'file', 'attrs' => ['title_id' => 0]]]]], JSON_THROW_ON_ERROR);
+
+        self::assertNull(\SpeedRunTitle::first($noTitle));
+        self::assertNull(\SpeedRunTitle::first('<html>Sign in</html>'));
+    }
+
+    /**
      * A page is asked for as a browser opens it, because the app counts a Folder view before it
      * answers a request that accepts JSON, which timed the grid's count as the page's own wait.
      */

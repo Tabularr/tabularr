@@ -320,6 +320,34 @@ final class QueuedJobGateTest extends TestCase
         $this->assertInstanceOf(TaskJob::class, $claimed);
     }
 
+    /**
+     * A task that allows one run at a time, such as Purge Scanned Data, names itself among the
+     * tasks the atomic claim checks, so two launches that both read no run of it a moment before
+     * cannot both start one. A task that allows more runs at once names only its conflicts.
+     */
+    public function testATaskOfOneRunAtATimeIsInItsOwnClaimCheck(): void
+    {
+        $key = TaskKeys::of(ExtractSubtitles::class);
+        $job = self::assertSucceeded(TaskJob::fromRow(['id' => 10, 'task_key' => $key, 'status' => 'queued', 'target_paths_json' => json_encode(['/media/a.mkv'])]));
+        $this->repo->method('listQueuedJobsByTaskKeys')->willReturn(Result::successWithArray([$job]));
+        $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
+        $claimed = [];
+        $this->repo->expects(self::exactly(2))->method('claimQueuedJob')->willReturnCallback(static function (int $id, int $pid, array $conflicts) use (&$claimed): Result {
+            $claimed[] = $conflicts;
+            return Result::successWithBool(true);
+        });
+        $single = new TaskDefinition($key, 'App\Tasks\User\Subtitles\ExtractSubtitles', 'Extract Subtitles', 'desc', false, false, 1, TaskDefinition::SCOPE_USER, [], [], 'fa-bolt', 'general', true, false, [], false);
+        $several = new TaskDefinition($key, 'App\Tasks\User\Subtitles\ExtractSubtitles', 'Extract Subtitles', 'desc', true, true, 2, TaskDefinition::SCOPE_USER, [], [], 'fa-bolt', 'general', true, false, [], false);
+        $this->registry->method('get')->willReturnOnConsecutiveCalls($single, $several);
+
+        $this->gate()->claimNextEligible([$key], 99);
+        $this->gate()->claimNextEligible([$key], 99);
+
+        self::assertCount(2, $claimed);
+        self::assertContains($key, $claimed[0], 'A task of one run at a time is checked against its own runs in the claim.');
+        self::assertNotContains($key, $claimed[1], 'A task of several runs at once is not.');
+    }
+
     public function testSkipsWhenParallelLimitReached(): void
     {
         $this->registry->method('get')->willReturn($this->userDefinition(true, 2));

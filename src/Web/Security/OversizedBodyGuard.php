@@ -55,6 +55,7 @@ final readonly class OversizedBodyGuard
         return new Problem(ErrorCode::ContentTooLarge, match ($refusal) {
             RequestBodyRefusal::TooHeavy => 'The request body needs more memory to read than Tabularr has left.',
             RequestBodyRefusal::TooManyMembers => sprintf('An object in the request body has more than %s members, the most Tabularr reads in one object.', self::memberLimit()),
+            RequestBodyRefusal::TooManyFields => 'The form holds as many values as the web server reads in one form, so some may have been left out. Send the values as JSON.',
             RequestBodyRefusal::TooLarge => sprintf('The request body is larger than %s, the most Tabularr reads.', self::limitOf($refusal)),
             RequestBodyRefusal::TooLargeSignedOut => sprintf('The request body is larger than %s, the most Tabularr reads before you sign in.', self::limitOf($refusal)),
         });
@@ -72,6 +73,7 @@ final readonly class OversizedBodyGuard
                 RequestBodyRefusal::TooLargeSignedOut => 'the request body is larger than ' . self::limitOf($refusal) . ' and nobody is signed in',
                 RequestBodyRefusal::TooHeavy => 'the request body needs more memory to read than Tabularr has left',
                 RequestBodyRefusal::TooManyMembers => 'an object in the request body has more than ' . self::memberLimit() . ' members',
+                RequestBodyRefusal::TooManyFields => 'the form holds as many values as max_input_vars allows, so PHP may have left some out',
             },
         ), LogCategory::forClass(self::class));
 
@@ -80,6 +82,7 @@ final readonly class OversizedBodyGuard
             RequestBodyRefusal::TooLargeSignedOut => sprintf('What you sent is larger than %s, the most Tabularr reads before you sign in, so sign in and send it again.', self::limitOf($refusal)),
             RequestBodyRefusal::TooHeavy => 'What you sent needs more memory to read than Tabularr has left, so none of it was read. Send a smaller text or file, or try again in a moment.',
             RequestBodyRefusal::TooManyMembers => sprintf('The request names more than %s values in one object, the most Tabularr reads in one object.', self::memberLimit()),
+            RequestBodyRefusal::TooManyFields => 'What you sent holds as many values as the web server reads in one form, so the rest may have been left out and none of it was read. Choose fewer items and try again.',
         };
         if (CsrfGuard::isNavigation($request)) {
             return Response::html('<h1>413 Content Too Large</h1><p>' . ViewEscape::escape($message) . '</p>', 413)

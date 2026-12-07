@@ -1814,6 +1814,24 @@ describe('Purge action', () => {
         expect(formData.get('path_id')).toBeNull();
     });
 
+    // A purge cannot be undone, so its question names the library or the path it purges, as
+    // the delete question names what it removes.
+    it('names the library and the path that a purge or a delete removes', async () => {
+        mod.initLibrariesPage();
+
+        await getLibOnChange()('purge');
+        await getPathOnChange()('purge');
+        await getLibOnChange()('delete');
+        await getPathOnChange()('delete');
+
+        const messages = confirmMock.confirmAsk.mock.calls.map((call) => call[0].message.replace(/[⁨⁩]/g, ''));
+        expect(confirmMock.confirmAsk.mock.calls[0][0].message).toContain('"⁨Movies⁩"');
+        expect(messages[0]).toContain('of the library "Movies"');
+        expect(messages[1]).toContain('of the path "/media/Movies"');
+        expect(messages[2]).toContain('the library "Movies"');
+        expect(messages[3]).toContain('the path "/media/Movies"');
+    });
+
     it('does not POST when the user cancels the confirm dialog', async () => {
         confirmMock.confirmAsk.mockResolvedValueOnce({ confirmed: false, checkboxChecked: false, inputValue: '' });
 

@@ -119,7 +119,13 @@ final class WholeWordShortener
         if (!$shorter($atFewestTitle)) {
             [$fewestNotShorter, $titleFewest, $atFewestTitle] = [$titleFewest < $titleCount, $titleCount, $base];
         }
-        $showFewest = $rules->shortenShowTitle && $show !== null ? WholeWordCut::fewestWords($show->title, $showEnds, $rules->fewestShowTitleCharacters) : $showCount;
+        // The show's title every episode of the folder gets is the folder's decision, so it is
+        // never cut further. Its words before the three dots read as one word, which would be cut
+        // after a character, so a name it does not fit fails rather than take a show's title cut
+        // inside a word that no other episode of the folder has.
+        $showFewest = $rules->shortenShowTitle && $show !== null && $seriesShow === null
+            ? WholeWordCut::fewestWords($show->title, $showEnds, $rules->fewestShowTitleCharacters)
+            : $showCount;
         $atFewest = $show !== null && $showFewest < $showCount ? self::cutShow($show, $showEnds, $showFewest, $atFewestTitle) : $atFewestTitle;
         if ($atFewest !== $atFewestTitle && !$shorter($atFewest)) {
             [$showFewest, $atFewest] = [$showCount, $atFewestTitle];

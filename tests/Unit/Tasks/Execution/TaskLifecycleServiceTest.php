@@ -111,6 +111,8 @@ final class TaskLifecycleServiceTest extends TestCase
 
     private TaskHandler&Stub $taskHandler;
     private TaskJobRepository&Stub $jobRepo;
+    /** @var list<int> The real runs the job repository names for the dry run. */
+    private array $realRunIds = [];
     private TaskJobLifecycleRepository&MockObject $lifecycleRepo;
     private MercurePublisher&MockObject $mercure;
 
@@ -119,6 +121,7 @@ final class TaskLifecycleServiceTest extends TestCase
         $this->taskHandler = self::createStub(TaskHandler::class);
         $this->jobRepo = self::createStub(TaskJobRepository::class);
         $this->jobRepo->method('setReviewed')->willReturn(Result::successWithInt(0));
+        $this->jobRepo->method('realRunIdsOf')->willReturnCallback(fn(): Result => Result::successWithArray($this->realRunIds));
         $this->lifecycleRepo = $this->createMock(TaskJobLifecycleRepository::class);
         $this->mercure = $this->createMock(MercurePublisher::class);
         $this->mercure->method('publishJobQueued')->willReturn(Result::success());
@@ -593,6 +596,46 @@ final class TaskLifecycleServiceTest extends TestCase
         self::assertSame(['job_id' => 99], $result->getValue());
     }
 
+    /**
+     * A dry run that already has its real run answers a second Run for Real with that run's
+     * number and launches nothing, whether it finished or was stopped by the first press, so a
+     * second press or a second tab never runs its files twice.
+     */
+    public function testASecondRunForRealOfOneDryRunLaunchesNothing(): void
+    {
+        $this->jobRepo->method('getById')->willReturnOnConsecutiveCalls(
+            Result::successWithObject($this->job(status: 'completed', options: ['dry_run' => true])),
+            Result::successWithObject($this->job(status: 'running', options: ['dry_run' => true])),
+        );
+        $this->realRunIds = [12];
+        $this->taskHandler->method('launch')->willReturnCallback(static function (): Result {
+            self::fail('A dry run that has its real run must not launch another.');
+        });
+        $this->lifecycleRepo->expects(self::never())->method('requestCancel');
+
+        foreach ([1, 2] as $press) {
+            $result = $this->service()->runForReal(7);
+            self::assertTrue($result->isInvalidArgumentFailure(), 'Press ' . $press);
+            self::assertSame('Task #12 already runs dry run #7 for real.', $result->getMessage());
+        }
+    }
+
+    /**
+     * Two presses at once both find no real run before the launch, and the insert refuses the
+     * second inside its write transaction. That answer stops nothing either.
+     */
+    public function testARealRunRefusedAtTheInsertStopsNothing(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(status: 'running', options: ['dry_run' => true])));
+        $this->taskHandler->method('launch')->willReturn(Result::noOp('Task #12 already runs dry run #7 for real.'));
+        $this->lifecycleRepo->expects(self::never())->method('requestCancel');
+
+        $result = $this->service()->runForReal(7);
+
+        self::assertTrue($result->isNoOp());
+        self::assertSame('Task #12 already runs dry run #7 for real.', $result->getMessage());
+    }
+
     public function testRealRunPropagatesLookupFailure(): void
     {
         $this->jobRepo->method('getById')->willReturn(Result::databaseFailure('Database unavailable.'));
@@ -681,6 +724,24 @@ final class TaskLifecycleServiceTest extends TestCase
 
         self::assertTrue($result->isSuccess());
         self::assertSame('canceled', $result->getValue()['status']);
+    }
+
+    /**
+     * A run Cancel Task ends says how far it got, so its event carries the last line the run
+     * wrote, such as the files a purge removed, and the Task Monitor keeps showing it.
+     */
+    public function testACanceledRunsEventCarriesTheLastLineItWrote(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject(
+            $this->job(status: 'running', latestLogLine: 'Removed 190,000 of 193,044 files.', workerPid: 0),
+        ));
+        $this->lifecycleRepo->method('requestCancel')->willReturn(Result::success());
+        $this->lifecycleRepo->method('forceCancelFinalize')->willReturn(Result::success());
+        $this->mercure->expects($this->once())->method('publishJobQueued')
+            ->with(7, TaskKeys::of(ConvertToMkv::class), 'canceled', self::anything(), 'Removed 190,000 of 193,044 files.')
+            ->willReturn(Result::success());
+
+        self::assertTrue($this->service()->cancel(7)->isSuccess());
     }
 
     /**

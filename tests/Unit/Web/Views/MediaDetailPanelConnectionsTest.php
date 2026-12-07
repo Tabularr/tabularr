@@ -610,6 +610,24 @@ final class MediaDetailPanelConnectionsTest extends TestCase
         }
     }
 
+    /**
+     * A library's chip gives way on a narrow band rather than run past its edge: it may shrink
+     * and cut its name with an ellipsis, and it carries the whole name as its title. A chip that
+     * never shrank pushed a long name out of the band at every width.
+     */
+    public function testALongLibraryNameIsCutInsideTheBandAndKeptWholeInItsTitle(): void
+    {
+        $band = $this->band($this->renderDetail(self::fileWithEverything(), filePanels: self::filePanels()));
+        self::assertStringContainsString('<span class="media-detail__library" title="TV" data-title-value><bdi>TV</bdi></span>', $band);
+
+        $css = (string) file_get_contents(__DIR__ . '/../../../../web/assets/css/app/media-detail-panel.css');
+        preg_match_all('/\n\.media-detail__library \{([^}]*)\}/', $css, $rules);
+        $rule = implode('', $rules[1]);
+        foreach (['min-width: 0;', 'overflow: hidden;', 'text-overflow: ellipsis;', 'flex-shrink: 1;'] as $declaration) {
+            self::assertStringContainsString($declaration, $rule);
+        }
+    }
+
     /** A tab's count groups its thousands, as every other count does. */
     public function testATabCountGroupsItsThousands(): void
     {

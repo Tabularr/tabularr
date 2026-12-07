@@ -44,7 +44,11 @@ class ClosingRunUpdate
         if (JobLifecycle::tryFrom($run->status)?->isTerminal() !== true) {
             return;
         }
-        $message = $run->errorMessage ?? $run->latestLogLine ?? '';
+        // A canceled run says how far it got, as the cancel's own update does, because its reason
+        // names the worker process and is for the log. Any other ending says why it ended.
+        $message = $run->status === 'canceled'
+            ? $run->latestLogLine ?? ''
+            : $run->errorMessage ?? $run->latestLogLine ?? '';
         // The run's outcome is gone with its worker, so only a run a person started raises a
         // desktop notification.
         $event = TaskProgressEvent::make($run->id, $run->status, $run->percent, $message, null, $run->taskKey, DesktopNotice::extra($run->origin, null));

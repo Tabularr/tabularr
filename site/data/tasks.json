@@ -13917,10 +13917,24 @@
                 {
                     "key": "purge_titles",
                     "label": "Titles to Purge",
-                    "type": "text",
-                    "description": "empty-titles purges the titles that hold no file, and albums-without-media purges the albums whose files hold no audio or video. Empty purges a library, a path, or the orphaned files.",
+                    "type": "select",
+                    "description": "Empty Titles purges the titles that hold no file, and Albums Without Audio or Video purges the albums whose files hold no audio or video. None purges a library, a path, or the orphaned files.",
                     "default": "",
-                    "in_picker": false
+                    "names": [
+                        "Albums Without Audio or Video",
+                        "Empty Titles"
+                    ],
+                    "in_picker": false,
+                    "choices": [
+                        {
+                            "value": "empty-titles",
+                            "label": "Empty Titles"
+                        },
+                        {
+                            "value": "albums-without-media",
+                            "label": "Albums Without Audio or Video"
+                        }
+                    ]
                 },
                 {
                     "key": "purge_title_ids",
@@ -13933,10 +13947,24 @@
                 {
                     "key": "then_remove",
                     "label": "Remove After the Purge",
-                    "type": "text",
-                    "description": "What the purge removes from the settings once it succeeds: library, path, or work-folder. Empty removes nothing.",
+                    "type": "select",
+                    "description": "What the purge removes from the settings once it succeeds: the library, the library path, or the work folder. None removes nothing.",
                     "default": "",
-                    "in_picker": false
+                    "in_picker": false,
+                    "choices": [
+                        {
+                            "value": "library",
+                            "label": "The Library"
+                        },
+                        {
+                            "value": "path",
+                            "label": "The Library Path"
+                        },
+                        {
+                            "value": "work-folder",
+                            "label": "The Work Folder"
+                        }
+                    ]
                 },
                 {
                     "key": "remove_key",

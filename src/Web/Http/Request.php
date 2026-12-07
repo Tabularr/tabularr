@@ -84,8 +84,9 @@ class Request
      * @param array<mixed>|null $headers Null selects the server header fallback.
      * @param \Closure(int): (string|false) $readBody Reads at most the number of bytes it is given.
      * @param int|null $phpPostLimit PHP's `post_max_size` in bytes, 0 for none, or null to read it.
+     * @param int|null $phpFieldLimit PHP's `max_input_vars`, 0 for none, or null to read it.
      */
-    public static function fromInputs(array $server, array $query, array $post, ?array $headers, \Closure $readBody, ?int $phpPostLimit = null): self
+    public static function fromInputs(array $server, array $query, array $post, ?array $headers, \Closure $readBody, ?int $phpPostLimit = null, ?int $phpFieldLimit = null): self
     {
         $method = Cast::toString($server['REQUEST_METHOD'] ?? 'GET');
         $path = parse_url(Cast::toString($server['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/';
@@ -105,7 +106,7 @@ class Request
             $path,
             $query,
             $headers,
-            self::bodyOf($server, $post, $readBody, $phpPostLimit ?? self::phpPostLimit(ini_get('post_max_size')), 'A field of the request ' . $described),
+            self::bodyOf($server, $post, $readBody, $phpPostLimit ?? self::phpPostLimit(ini_get('post_max_size')), $phpFieldLimit ?? (int) ini_get('max_input_vars'), 'A field of the request ' . $described),
             repeatedQueryNames: self::repeatedNames(Cast::toString($server['REQUEST_URI'] ?? '')),
         );
     }
@@ -158,11 +159,17 @@ class Request
      * @param \Closure(int): (string|false) $readBody
      * @param string $whose What a refusal of a field with a NUL byte names, as {@see NulByteSweep::of()} takes it.
      */
-    private static function bodyOf(array $server, array $post, \Closure $readBody, int $phpPostLimit, string $whose): RequestBody
+    private static function bodyOf(array $server, array $post, \Closure $readBody, int $phpPostLimit, int $phpFieldLimit, string $whose): RequestBody
     {
         $declared = self::declaredLength($server);
         // PHP parsed the form before any of this code ran, bounded by `post_max_size` and
         // `max_input_vars`. A chunked one declares no length, so its values say what it weighs.
+        // PHP keeps the first `max_input_vars` values and drops the rest with only a warning,
+        // so a form that holds that many may have lost some, and acting on part of a choice
+        // could remove a third of what a person checked.
+        if ($post !== [] && $phpFieldLimit > 0 && self::valueCount($post) >= $phpFieldLimit) {
+            return RequestBody::cutShort();
+        }
         if ($post !== []) {
             return RequestBody::ofFields(self::swept($post, $whose), min($declared > 0 ? $declared : self::valueBytes($post), SettingsRegistry::REQUEST_BODY_MAX_BYTES));
         }
@@ -203,6 +210,22 @@ class Request
         });
 
         return $bytes;
+    }
+
+    /**
+     * The values of a parsed form, each value of a list counted as PHP counts it against
+     * `max_input_vars`.
+     *
+     * @param array<mixed> $fields
+     */
+    private static function valueCount(array $fields): int
+    {
+        $count = 0;
+        array_walk_recursive($fields, static function () use (&$count): void {
+            $count++;
+        });
+
+        return $count;
     }
 
     /**

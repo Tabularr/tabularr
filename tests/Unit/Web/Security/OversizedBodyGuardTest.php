@@ -61,6 +61,30 @@ final class OversizedBodyGuardTest extends TestCase
         ];
     }
 
+    /** A form PHP may have cut short is refused with a sentence that says why nothing was done. */
+    public function testAFormPhpMayHaveCutShortIsRefusedWithAReason(): void
+    {
+        $logger = new SpyLogger();
+        $request = Request::fromInputs(
+            ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/ui/libraries/purge-albums-without-media', 'CONTENT_LENGTH' => '90'],
+            [],
+            ['title_ids' => ['1', '2', '3']],
+            [],
+            static fn(int $maxBytes): string => '',
+            phpFieldLimit: 3,
+        );
+        $request->acceptBody();
+
+        $response = (new OversizedBodyGuard($logger))->refusalFor($request);
+
+        self::assertNotNull($response);
+        self::assertSame(413, $response->getStatusCode());
+        $body = json_decode($response->getBody(), true);
+        self::assertIsArray($body);
+        self::assertSame('What you sent holds as many values as the web server reads in one form, so the rest may have been left out and none of it was read. Choose fewer items and try again.', $body['error'] ?? null);
+        self::assertSame(['Refused POST /ui/libraries/purge-albums-without-media: the form holds as many values as max_input_vars allows, so PHP may have left some out.'], $logger->messagesAt(LogLevel::Notice));
+    }
+
     /** A notice, so a caller nobody signed in writes no Events row. */
     public function testTheRefusalIsLoggedAsANotice(): void
     {

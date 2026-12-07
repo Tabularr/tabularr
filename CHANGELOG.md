@@ -1461,6 +1461,40 @@ All notable changes to this project are documented here. The format follows
 - **UI — An episode order's name with no spaces stays inside its card.** A long order name with no
   spaces in the heading of a way out on an Episode Matching card ran under the way's buttons and past
   the card. It now breaks where it meets the card's edge.
+- **Tasks — A dry run runs for real once.** Run for Real pressed twice, from two tabs, or as the
+  dry run finished could start two real runs over the same files. A dry run now runs for real
+  once, a second press is refused with a sentence that says so, and the tab it came from then
+  offers Open Task for the real run. A finished dry run that ran for real offers Open Task in
+  place of Run for Real.
+- **Tasks — Two runs of a task that allows one run at a time no longer start together.** Two
+  purges of one library pressed at the same instant both started and each removed part of it.
+- **Tasks — Shorten Long Paths for Windows gives every episode of a season one show's title.** It
+  could cut the show's title of one episode inside a word, so a folder held two forms of the
+  title. That episode now fails as too long and says why.
+- **Tasks — The first line a task writes after its worker starts always shows.** Remove Empty
+  Titles and Remove Albums Without Audio or Video said only Worker started while they worked.
+- **Settings — Remove Albums Without Audio or Video removes every checked album when thousands
+  are checked.** The web server reads only the first 1,000 fields of a form, so a larger
+  selection was cut short. The dialog now sends the albums in one request, and a form the web
+  server may have cut short is refused with a message rather than acted on in part.
+- **UI — A purge's Task Monitor names its choices in words and counts the checked titles.** Run
+  Info showed the purge's settings as raw values and the checked titles as a long list of numbers.
+- **UI — A canceled run keeps saying how far it got.** A purge stopped partway lost its progress
+  line, and its monitor said it had no stages.
+- **UI — The questions of Purge Scanned Data, Delete Library, and Delete Path name the library or
+  the path they act on.**
+- **UI — A long library name in the detail band is cut with an ellipsis inside the band.** The
+  name ran past the band's edge and pushed the folder out of sight. Resting the pointer on it
+  shows the whole name.
+- **UI — A working run's Task Monitor counts its deferred files as done.** A run whose files were
+  all deferred so far read 0 of its total while it worked.
+- **UI — A message a Task Monitor footer button answers with stays on screen while the run
+  works.** The footer is drawn again with each update of a working run, which removed the message
+  before it could be read.
+- **Internal — The timed speed run times the page of the first title the Media Table lists.**
+  `tools/speed-run.php` looked for that title under a name the Flat view's rows do not use, so it
+  timed the page of title 1 in every run. It now reads the title of the first row that has one,
+  and it stops with a message when the first block lists no title rather than time another page.
 - **UI — A long order name in a right-to-left script keeps its first words.** The season table of an
   Episode Matching card cut a long order name written in a right-to-left script, such as a TMDB group
   named in Hebrew, at its start. It now cuts the name at its own end, so the name keeps its first

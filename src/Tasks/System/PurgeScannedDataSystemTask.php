@@ -57,9 +57,22 @@ final class PurgeScannedDataSystemTask implements ExecutableTask
     public const string REMOVE_PATH = 'path';
     public const string REMOVE_WORK_FOLDER = 'work-folder';
 
+    /** What the Task Monitor calls each removal, so a run's settings read as words. */
+    public const array REMOVE_CHOICES = [
+        ['value' => self::REMOVE_LIBRARY, 'label' => 'The Library'],
+        ['value' => self::REMOVE_PATH, 'label' => 'The Library Path'],
+        ['value' => self::REMOVE_WORK_FOLDER, 'label' => 'The Work Folder'],
+    ];
+
     /** Which chosen titles a launch purges, the empty titles or the albums without audio or video. */
     public const string PURGE_EMPTY_TITLES = 'empty-titles';
     public const string PURGE_ALBUMS_WITHOUT_MEDIA = 'albums-without-media';
+
+    /** What the Task Monitor calls each kind of chosen titles. */
+    public const array TITLE_CHOICES = [
+        ['value' => self::PURGE_EMPTY_TITLES, 'label' => 'Empty Titles'],
+        ['value' => self::PURGE_ALBUMS_WITHOUT_MEDIA, 'label' => 'Albums Without Audio or Video'],
+    ];
 
     /** The share of the progress bar the files take, with the titles after them. */
     private const int FILES_PERCENT = 85;
@@ -111,12 +124,15 @@ final class PurgeScannedDataSystemTask implements ExecutableTask
         $libraryId = $this->libraryId();
         $path = $this->path();
         $what = $this->scopeName($libraryId, $path);
-        $reporter->emit('running', 1, 'Finding the scanned data of ' . $what . '.', null, 'info');
+        $reporter->emit('running', 5, 'Finding the scanned data of ' . $what . '.', null, 'info');
         $stopped = false;
         $progress = static function (string $step, int $done, int $total) use ($reporter, &$stopped): bool {
             $percent = $step === 'files'
                 ? max(1, intdiv($done * self::FILES_PERCENT, max(1, $total)))
                 : self::FILES_PERCENT + intdiv($done * (99 - self::FILES_PERCENT), max(1, $total));
+            // The batch is committed, so its count is written, because a cancel stops the worker
+            // before it can say more and the monitor keeps the last line written.
+            $reporter->writeNextLine();
             $reporter->emit('running', $percent, $step === 'files'
                 ? sprintf('Removed %s of %s.', CountFormatter::format($done), CountFormatter::withNoun($total, 'file', 'files'))
                 : sprintf('Removed %s of %s.', CountFormatter::format($done), CountFormatter::withNoun($total, 'title', 'titles')), null, 'info');
@@ -167,8 +183,13 @@ final class PurgeScannedDataSystemTask implements ExecutableTask
     private function purgeChosenTitles(TaskProgressReporter $reporter): Result
     {
         $albums = $this->chosenTitles() === self::PURGE_ALBUMS_WITHOUT_MEDIA;
-        $reporter->emit('running', 1, $albums ? 'Removing the albums without audio or video.' : 'Removing the empty titles.', null, 'info');
         $titleIds = $this->titleIds();
+        // The removal is one transaction, so this line stays until it ends. The albums are the
+        // ones the person chose, so the line counts them. The empty titles are every one the
+        // purge finds plus the held ones the person checked, which only the purge counts.
+        $reporter->emit('running', 6, $albums
+            ? 'Removing ' . CountFormatter::withNoun(count($titleIds), 'album without audio or video', 'albums without audio or video') . '.'
+            : 'Removing the empty titles.', null, 'info');
         $purged = $albums ? $this->albumsWithoutMedia->remove($titleIds) : $this->purger->purgeTitlesEmptiedByMoves($titleIds);
         $purged->log($this->resultHandler, __METHOD__);
         if ($purged->isFailure()) {

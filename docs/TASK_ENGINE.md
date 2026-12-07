@@ -538,7 +538,9 @@ launches the real run first, with the dry run's whole scope, plan and options an
 `real_run_of_job_id` naming it, and then calls `cancel()`, so a launch the task is refused, such
 as one while Library Access is read only, leaves the dry run running. The real run of a file the
 dry run still holds queues behind it until the stop lands. The dry run ends `canceled`, and its
-monitor opens the real run through `TaskJobRepository::realRunIdsOf()`.
+monitor opens the real run through `TaskJobRepository::realRunIdsOf()`. A finished dry run that ran for real
+opens it the same way, in place of Run for Real, and a second press, such as one from another tab,
+is refused with a sentence, after which that tab's footer is drawn again and offers the real run.
 
 A worker drains the queue on one process, so neither Stop nor `JobDeadlineDuty` may signal a
 worker that has moved on to another run. Each stores a stop request with a write that changes
@@ -833,7 +835,10 @@ is more than twice the longest quiet stretch measured in a working run, the six-
 of Optimize Databases, while one request waits at most `HTTP_TIMEOUT_SECONDS`. The duty only
 reads, and it ends no run, which the reaping in `RunWorkerLiveness` still does. A card leaves
 Active Now only on a `task.progress` event with a terminal status, so `ClosingRunUpdate`
-publishes one with the state the row ended in for a run its worker did not end. The reaper in
+publishes one with the state the row ended in for a run its worker did not end. A canceled
+run's update carries the last line the run wrote, such as how far a purge got, because the reason
+the cancel records names the worker process and is for the log, and the cancel's own update in
+`TaskLifecycleService::cancel()` carries the same line. The reaper in
 `TaskJobLifecycleRepository::reconcileOrphanedActiveJobs()` calls it in the write that ends the
 run, so a run that no runner watched, such as one reaped by the first request after a restart,
 leaves Active Now too. Each pass of the duty calls it again for every run that ended since the

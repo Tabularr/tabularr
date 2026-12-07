@@ -146,7 +146,7 @@ use App\Web\Presenters\ViewEscape;
                 <span class="media-detail__code"><?= ViewEscape::escape($code) ?></span>
             <?php endif; ?>
             <?php if ($libraryName !== ''): ?>
-                <span class="media-detail__library"><?= ViewEscape::name($libraryName) ?></span>
+                <span class="media-detail__library"<?= ValueTitle::attribute($libraryName) ?>><?= ViewEscape::name($libraryName) ?></span>
             <?php endif; ?>
             <?php if ($locationParts !== []): ?>
                 <span class="media-detail__location media-detail__location--short" data-band-part="location-short">

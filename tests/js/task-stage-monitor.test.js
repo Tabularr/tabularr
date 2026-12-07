@@ -442,8 +442,23 @@ describe('initTaskStageMonitor()', () => {
         expect(loading.textContent).toBe('Creating database backup.');
         pushProgress({task_job_id: 42, status: 'completed', percent: 100, message: 'Backed up 2 databases.'});
         expect(loading.textContent).toBe('Backed up 2 databases.');
-        pushProgress({task_job_id: 42, status: 'canceled', percent: 20, message: 'Canceled.'});
+        pushProgress({task_job_id: 42, status: 'canceled', percent: 20, message: ''});
         expect(loading.textContent).toBe('The task was canceled before reporting any stages.');
+    });
+
+    // The cancel's event carries the last line the run wrote, such as how far a purge got.
+    it('keeps how far a run without a checklist got once it is canceled', () => {
+        const loading = document.createElement('div');
+        loading.id = 'tms-loading';
+        loading.setAttribute('data-empty-canceled', 'The task was canceled before reporting any stages.');
+        loading.innerHTML = '<i class="spinner"></i><span>Removed 140,000 of 193,044 files.</span>';
+        modal.appendChild(loading);
+        initTaskStageMonitor(42, '');
+
+        pushProgress({task_job_id: 42, status: 'canceled', percent: 83, message: 'Removed 190,000 of 193,044 files.'});
+
+        expect(loading.textContent).toBe('Removed 190,000 of 193,044 files.');
+        expect(loading.querySelector('.spinner')).toBeNull();
     });
 
     it('patches rows from a live progress event', () => {
