@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Query;
 
+use App\Config\SettingsRegistry;
 use App\Core\Cache\VersionedCache;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\Changes\ConnectionChangeProbe;
@@ -298,6 +299,61 @@ final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
         }
     }
 
+    /**
+     * FOLDER-VIEW-CATCH-UP-MEMORY 1: a row of a title stands for every file of the title, so a view
+     * whose journal holds a few title rows that stand for more files than the cap is built again
+     * rather than brought up to date. The cap once counted the rows, so the thousands of new titles
+     * the initial scan after a purge filled in passed it, and the catch-up that read their 316,000
+     * files ran the web worker out of memory on every open of the view.
+     */
+    public function testAViewWhoseTitleRowsStandForMoreFilesThanTheCapIsBuiltAgain(): void
+    {
+        $this->seedFiles(1, 1000, SettingsRegistry::KEPT_FOLDER_VIEW_MAX_CHANGES + 1);
+        $paginator = $this->paginator();
+        self::assertSame($this->fullCount([]), $this->pageCount($paginator, []));
+        $this->exec('UPDATE runtime.cache_folder_views SET built_at = 0');
+
+        $this->exec('UPDATE media_titles SET release_year = 2001 WHERE id = 1');
+        self::assertCount(1, $this->rows('SELECT seq FROM media_changes'), 'One row of the journal stands for every file of the title.');
+
+        self::assertSame($this->fullCount([]), $this->pageCount($paginator, []));
+        self::assertNotSame(0, RowCast::int($this->db->querySingle('SELECT built_at FROM runtime.cache_folder_views')), 'The view was built again.');
+    }
+
+    /**
+     * FOLDER-VIEW-CATCH-UP-MEMORY 1: a catch-up moves the files that changed in SQLite, so the
+     * memory PHP takes for it is the same for 1,000 changed files as for 40,000, each leaving the
+     * view and each joining it again. A catch-up that read them into PHP arrays grew by about 400
+     * bytes a file, which is what ran the worker out of its 256 MB.
+     */
+    public function testACatchUpTakesNoMoreMemoryForMoreChangedFiles(): void
+    {
+        $this->seedTitle(3, 'Gamma', '/media/Gamma', ['kind' => 'series']);
+        $this->seedTitle(4, 'Delta', '/media/Delta', ['kind' => 'series']);
+        $this->seedFiles(3, 10_000, 1_000);
+        $this->seedFiles(4, 20_000, 40_000);
+        $rules = [['source' => 'title', 'field' => 'kind', 'operator' => 'eq', 'values' => ['series'], 'enabled' => true]];
+        $paginator = $this->paginator();
+        $this->pageCount($paginator, $rules);
+        $this->exec('UPDATE runtime.cache_folder_views SET built_at = 0');
+
+        $growth = [];
+        foreach ([3 => 1_000, 4 => 40_000] as $titleId => $files) {
+            foreach (['movie', 'series'] as $kind) {
+                $this->exec("UPDATE media_titles SET kind = '{$kind}' WHERE id = {$titleId}");
+                gc_collect_cycles();
+                memory_reset_peak_usage();
+                $before = memory_get_usage();
+                $counted = $this->pageCount($paginator, $rules);
+                $growth[$files][] = memory_get_peak_usage() - $before;
+                self::assertSame($this->fullCount($rules), $counted, 'After title ' . $titleId . ' became a ' . $kind);
+            }
+        }
+
+        self::assertSame(0, RowCast::int($this->db->querySingle('SELECT built_at FROM runtime.cache_folder_views')), 'Each page brought the view up to date rather than built it.');
+        self::assertLessThan(1_048_576, max($growth[40_000]) - max($growth[1_000]), 'A catch-up of 40,000 files took more memory than one of 1,000.');
+    }
+
     public function testAFilterThatReadsAnotherFilesRowIsNeverKept(): void
     {
         $kept = $this->keptViews();
@@ -470,6 +526,19 @@ final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
         self::assertIsArray($row);
 
         return ['files' => RowCast::int($row['total_files'] ?? null), 'folders' => RowCast::int($row['total_dirs'] ?? null)];
+    }
+
+    /**
+     * Seeds `$count` files of the title `$titleId` from the id `$firstId`, fifty to a folder, in one
+     * statement, and empties the journal again.
+     */
+    private function seedFiles(int $titleId, int $firstId, int $count): void
+    {
+        $title = RowCast::string($this->db->querySingle('SELECT title_path FROM media_titles WHERE id = ' . $titleId));
+        $this->exec("WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < {$count} - 1)
+            INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+            SELECT {$firstId} + i, {$titleId} * 10, '{$title}/Disc ' || (i / 50) || '/t' || i || '.flac', 't' || i || '.flac', 'flac', 1024, 1, '2026-08-31 00:00:00' FROM n");
+        $this->exec('DELETE FROM media_changes');
     }
 
     /** @param list<array<string, mixed>> $rules */
