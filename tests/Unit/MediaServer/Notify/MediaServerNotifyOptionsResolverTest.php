@@ -141,10 +141,34 @@ final class MediaServerNotifyOptionsResolverTest extends TestCase
 
         self::assertSame([], $result['names']);
         self::assertSame(
-            'No media server the library path this selection is in names has Scan Requests set to '
-            . 'Tabularr\'s Changes or All Changes (' . SettingsPath::Connections->value . ').',
+            'None of the media servers chosen under Media Servers in the settings of this selection\'s library path '
+            . 'has Scan Requests set to Tabularr\'s Changes or All Changes (' . SettingsPath::Connections->value . ').',
             $result['reason'],
         );
+    }
+
+    /**
+     * Each reason about the selection's library path is a whole sentence that says where the
+     * media servers are chosen, the Media Servers field of the library path's settings, so a
+     * reader who has never seen that field finds it.
+     */
+    public function testEachReasonAboutTheLibraryPathSaysWhereItsMediaServersAreChosen(): void
+    {
+        $off = new Connection('plex-off', 'Plex', 'plex', false, 'host', 1, false, '', 'key', '', [], \App\Connections\Registry\ScanRequests::All);
+        $reasons = [
+            $this->resolver([$this->connection('emby-main', 'emby')], static fn(string $path): LibraryPath => new LibraryPath('/media', 'movie', 1, null, false, ['gone']))->resolve(['/media/Film/file.mkv'])['reason'],
+            $this->resolver([$off], static fn(string $path): LibraryPath => new LibraryPath('/media', 'movie', 1, null, false, ['plex-off']))->resolve(['/media/Film/file.mkv'])['reason'],
+        ];
+
+        self::assertSame([
+            'No media server that is set up in Tabularr is chosen under Media Servers in the settings of this selection\'s library path ('
+                . SettingsPath::Libraries->value . ').',
+            'Every media server chosen under Media Servers in the settings of this selection\'s library path is disabled or not set up completely ('
+                . SettingsPath::Connections->value . ').',
+        ], $reasons);
+        foreach ($reasons as $reason) {
+            self::assertStringNotContainsString(' names ', $reason);
+        }
     }
 
     /** A path no library covers is its own cause, and not "you have no media server". */
@@ -214,7 +238,7 @@ final class MediaServerNotifyOptionsResolverTest extends TestCase
         $disabled = new Connection('disabled', 'Disabled', 'plex', false, 'host', 1, false, '', 'key', '', [], \App\Connections\Registry\ScanRequests::All);
         $answer = $this->resolver([$disabled], static fn(string $path): LibraryPath => new LibraryPath('/media', 'movie', 1, null, false, ['disabled']))->resolve(['/media/Film/file.mkv']);
         self::assertSame([], $answer['names']);
-        self::assertStringContainsString('disabled or incomplete', $answer['reason']);
+        self::assertStringContainsString('is disabled or not set up completely', $answer['reason']);
     }
 
     /** A selection retains its file path when title resolution supplies no path. */
