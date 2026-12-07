@@ -26,6 +26,7 @@ import {
     applyViewPreferences,
     closeTaskMonitorModal,
     handleRetryResponse,
+    handleRunForRealResponse,
     handleUndoRenameResponse,
     handleUndoLockResponse,
     handleAllowAgainResponse,
@@ -1157,6 +1158,38 @@ describe('a Retry', () => {
         handleRetryResponse({detail: {successful: false, xhr: {responseText: JSON.stringify({ok: false, error: {message: 'no failed files'}})}}});
 
         expect(document.querySelector('#tm-failures [data-retried] button')).toBeNull();
+    });
+});
+
+describe('a Run for Real', () => {
+    it('says the dry run stopped when it stopped one, and opens the real run', () => {
+        buildModalFixture('42');
+        const success = vi.spyOn(toast, 'success');
+
+        handleRunForRealResponse({detail: {successful: true, xhr: {responseText: JSON.stringify({ok: true, data: {job_id: 77, stopped_dry_run: true}})}}});
+
+        expect(success).toHaveBeenCalledWith('Dry run #42 stopped, and task #77 runs it for real.');
+        expect(lastAjaxUrl()).toBe('/partials/task-monitor/77');
+    });
+
+    it('names the real run of a finished dry run as it always did', () => {
+        buildModalFixture('42');
+        const success = vi.spyOn(toast, 'success');
+
+        handleRunForRealResponse({detail: {successful: true, xhr: {responseText: JSON.stringify({ok: true, data: {job_id: 77}})}}});
+
+        expect(success).toHaveBeenCalledWith('Task #77 launched with dry run turned off.');
+    });
+
+    it('shows the refusal and opens nothing when the real run was refused', () => {
+        buildModalFixture('42');
+        const error = vi.spyOn(toast, 'error');
+        window.htmx.ajax.mockClear();
+
+        handleRunForRealResponse({detail: {successful: false, xhr: {responseText: JSON.stringify({ok: false, error: {message: 'Rename Files cannot run: Library Access is read only.'}})}}});
+
+        expect(error).toHaveBeenCalledWith('Rename Files cannot run: Library Access is read only.');
+        expect(window.htmx.ajax).not.toHaveBeenCalled();
     });
 });
 

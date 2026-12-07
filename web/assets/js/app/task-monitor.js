@@ -1607,7 +1607,8 @@ function openTaskMonitorFor(jobId) {
 }
 
 /**
- * Opens the real run after a successful launch.
+ * Opens the real run after a successful launch, and says so when Run for Real stopped the dry
+ * run this monitor shows to start it.
  * @param {{detail?: {successful?: boolean, xhr?: {responseText: string}}}} event
  */
 function handleRunForRealResponse(event) {
@@ -1624,7 +1625,10 @@ function handleRunForRealResponse(event) {
         return;
     }
     queueAffectedRowsForTask(String(body.data?.task_key || ""), [], body.data?.target_paths || [], String(newJobId));
-    toast.success("Task #" + newJobId + " launched with dry run turned off.");
+    const dryRunId = String(document.getElementById("task-monitor-modal")?.dataset.jobId || "");
+    toast.success(body.data?.stopped_dry_run === true && dryRunId !== ""
+        ? "Dry run #" + dryRunId + " stopped, and task #" + newJobId + " runs it for real."
+        : "Task #" + newJobId + " launched with dry run turned off.");
     openTaskMonitorFor(String(newJobId));
 }
 
@@ -1859,6 +1863,7 @@ export {
     applySidePanelPreference,
     applyViewPreferences,
     handleRetryResponse,
+    handleRunForRealResponse,
     handleUndoRenameResponse,
     handleUndoLockResponse,
     handleAllowAgainResponse,

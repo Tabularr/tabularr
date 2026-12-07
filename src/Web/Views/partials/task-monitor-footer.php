@@ -32,6 +32,11 @@ use App\Web\Presenters\ViewEscape;
  * Once a later task retries the run, Open Task opens the newest retry in place of every retry
  * button, so the footer never offers the same retry twice, and a file left after that retry is
  * retried from the newer run.
+ *
+ * Run for Real is offered while a dry run waits or works too, beside Cancel Task, and its
+ * question then says the dry run stops first and the real run takes every file the dry run was
+ * given. A dry run it stopped ends canceled, and its footer opens the real run with Open Task, as
+ * a retried run opens its retry.
  */
 $jobId = Cast::toInt($jobId ?? 0);
 $job = ($job ?? null) instanceof TaskJob ? $job : null;
@@ -63,6 +68,11 @@ $footerRetryRefused = (bool) ($libraryReadOnly ?? false) && (bool) ($definition[
 $footerFailed = max($job->resultFailed ?? 0, Cast::toInt($tabCounts[TaskMonitorTab::Failed->value] ?? 0));
 $footerRetryIds = is_array($retryIds ?? null) ? $retryIds : [];
 $footerRetriedIn = Cast::toInt(reset($footerRetryIds) ?: 0);
+// The real runs of this dry run, newest first, which a stopped dry run opens.
+$footerRealRunIds = is_array($realRunIds ?? null) ? $realRunIds : [];
+$footerRealRunIn = $dryRun && $footerStatus === 'canceled' ? Cast::toInt(reset($footerRealRunIds) ?: 0) : 0;
+// A dry run that waits or works runs for real once it is stopped, and one asked to stop is left alone.
+$footerRealWhileWorking = $dryRun && $footerActive && $footerStatus !== 'cancel_requested';
 // The files the run left out because they wait for their Detailed MediaInfo.
 $footerDetailedWaits = Cast::toInt($detailedWaits ?? 0);
 $footerStaged = Cast::toInt($tabCounts[TaskMonitorTab::Staged->value] ?? 0);
@@ -76,7 +86,7 @@ $footerHasResults = $footerMode === TaskMonitorMode::Files
 // The buttons below draw in this order, so the step chosen first here is also the last one drawn.
 $footerNext = match (true) {
     $footerExportUrl !== ''             => 'csv',
-    $dryRun && $footerCompleted         => 'real',
+    $dryRun && ($footerCompleted || $footerRealWhileWorking) => 'real',
     $footerCompleted && $footerStaged > 0 => 'staged',
     $footerHasResults                   => 'results',
     default                             => '',
@@ -154,12 +164,17 @@ $footerNext = match (true) {
         <?php if ($footerCompleted && $footerStaged > 0): ?>
             <a class="btn <?= $footerNext === 'staged' ? 'btn--primary' : 'btn--secondary' ?>" href="<?= ViewEscape::escape(AppLink::url(AppDestination::Staged, query: ['job' => $jobId])) ?>">View Staged Files</a>
         <?php endif; ?>
-        <?php if ($dryRun && $footerCompleted): ?>
+        <?php if ($footerRealRunIn > 0): ?>
+            <button class="btn btn--ghost" type="button" data-action="task-monitor.open-task" data-job-id="<?= $footerRealRunIn ?>">Open Task #<?= $footerRealRunIn ?></button>
+        <?php endif; ?>
+        <?php if ($dryRun && ($footerCompleted || $footerRealWhileWorking)): ?>
             <button class="btn <?= $footerNext === 'real' ? 'btn--primary' : 'btn--secondary' ?>" type="button"
                     hx-post="/ui/tasks/<?= $jobId ?>/run-for-real"
                     hx-swap="none" hx-disabled-elt="this"
-                    hx-confirm="This launches the task over the same scope with dry run turned off, so files can change."
-                    data-confirm-title="Run for Real" data-confirm-ok="Run for Real" data-confirm-cancel="Cancel"
+                    hx-confirm="<?= $footerRealWhileWorking
+                        ? 'The dry run stops first. Then the task runs for real over every file the dry run was given, including the files it has not reached yet, so those files can change.'
+                        : 'This launches the task over the same scope with dry run turned off, so files can change.' ?>"
+                    data-confirm-title="Run for Real" data-confirm-ok="Run for Real" data-confirm-cancel="<?= $footerRealWhileWorking ? 'Keep Running' : 'Cancel' ?>"
                     data-hx-after-request="task-monitor.ran-for-real">
                 <?= Icon::RunLive->html() ?> Run for Real
             </button>

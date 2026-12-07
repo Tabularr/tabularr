@@ -167,9 +167,33 @@ final class MetadataLockTasksTest extends TestCase
         $this->outcome(realRunOf: 40);
         self::assertSame([['plex:a:5101' => 'sig'], [40]], [$this->preview, $this->readRuns]);
 
+        $this->kept = ['reached' => true];
+        $this->outcome(realRunOf: 40);
+        self::assertSame([], $this->preview, 'A series the dry run reached and did not show has nothing to lock.');
+
         $this->kept = [];
         $this->outcome(realRunOf: 40);
-        self::assertSame([], $this->preview, 'A series the dry run did not show has nothing to lock.');
+        self::assertNull($this->preview, 'A series a stopped dry run never reached is locked as Plex shows it, as a run with no dry run locks it.');
+    }
+
+    /**
+     * A dry run marks every series or movie it reaches, whatever it found there, so the run that
+     * carries it out tells a series the dry run showed nothing of from one it never reached.
+     */
+    public function testADryRunMarksEverySeriesItReaches(): void
+    {
+        $this->result = new LockResult(LockResultKind::Refused, 'Every title is locked already', refusal: LockRefusal::LockedAlready);
+        $this->inBatch($this->task(dryRun: true), '/tv/A/1.mkv');
+        self::assertSame([['reached' => true]], $this->recorded);
+
+        $this->recorded = [];
+        $this->result = new LockResult(LockResultKind::Would, '2 titles would be locked', preview: ['plex:a:5101' => 'sig']);
+        $this->inBatch($this->task(dryRun: true), '/tv/A/1.mkv');
+        self::assertSame(['reached' => true, 'items' => ['plex:a:5101' => 'sig']], end($this->recorded), 'What the dry run showed is kept with the mark.');
+
+        $this->recorded = [];
+        $this->inBatch($this->task(), '/tv/A/1.mkv');
+        self::assertSame([], $this->recorded, 'A run that changes Plex marks nothing.');
     }
 
     /** A row stands for the chosen files of its series, and a retry of failed rows is given the rows alone. */

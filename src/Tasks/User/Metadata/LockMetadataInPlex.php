@@ -28,7 +28,9 @@ use App\Tasks\Execution\Models\TaskResultProfile;
  * asked, so no refresh and no change of order replaces them. It writes no text.
  *
  * A dry run keeps what it showed of each item, and the run that carries it out locks an item only
- * while it is the same.
+ * while it is the same. A dry run marks every series and movie it reaches, so a series that a dry
+ * run stopped by Run for Real never reached is locked as Plex shows it when the real run reaches
+ * it, as a run with no dry run locks it.
  */
 #[Task(
     resultProfile: TaskResultProfile::Metadata,
@@ -99,6 +101,9 @@ final class LockMetadataInPlex extends AbstractMetadataLockTask implements TaskO
     public const bool DEFAULT_PARENTS = false;
     public const bool DEFAULT_SKIP_WRONG = true;
 
+    /** The mark a dry run keeps of each series or movie it reaches. */
+    private const string KEPT_REACHED = 'reached';
+
     /** What no lock of the task holds. */
     public const string STAYS_OPEN = 'Plex still changes images, cast, directors, and IDs. An image stays only when it was uploaded to Plex by hand.';
 
@@ -123,22 +128,35 @@ final class LockMetadataInPlex extends AbstractMetadataLockTask implements TaskO
         );
         $result = $run->lock($titlePath, $paths, $options, $preview);
         if ($options->dryRun && $result->kind === LockResultKind::Would) {
-            $recorder?->recordGroup(self::groupKey($titlePath), null, [self::KEPT_ITEMS => $result->preview]);
+            $recorder?->recordGroup(self::groupKey($titlePath), null, [self::KEPT_REACHED => true, self::KEPT_ITEMS => $result->preview]);
         }
 
         return $result;
     }
 
+    /**
+     * What the dry run this run carries out showed of the series or movie, an empty list for one
+     * it reached and showed nothing of, and null for one it never reached, which a dry run that
+     * Run for Real stopped leaves. A dry run marks the series it reaches here, before it asks Plex.
+     */
     #[\Override]
     protected function preview(string $titlePath): Result
     {
+        if ($this->runOptions->isDryRun()) {
+            $this->recorder()?->recordGroup(self::groupKey($titlePath), null, [self::KEPT_REACHED => true]);
+        }
         $dryRunId = $this->runOptions->isDryRun() ? null : $this->runOptions->getRealRunOfJobId();
         if ($dryRunId === null) {
             return parent::preview($titlePath);
         }
         $kept = $this->keptBy($dryRunId, self::groupKey($titlePath));
+        if ($kept->isFailure()) {
+            return $kept;
+        }
 
-        return $kept->isFailure() ? $kept : Result::successWithArray(self::items($kept->getValue()), '', LogLevel::Debug);
+        return $kept->getValue() === []
+            ? parent::preview($titlePath)
+            : Result::successWithArray(self::items($kept->getValue()), '', LogLevel::Debug);
     }
 
     #[\Override]
