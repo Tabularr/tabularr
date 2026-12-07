@@ -250,7 +250,7 @@ final class ProviderMatchControllerTest extends TestCase
         self::assertStringContainsString('Heat (1995)', $body);
         self::assertStringContainsString('Score 91%', $body);
         self::assertStringContainsString('Title 100%', $body);
-        self::assertStringContainsString('Seasons unknown', $body);
+        self::assertStringNotContainsString('Seasons', $body, 'A movie has no seasons, so its candidates list no Seasons signal.');
         self::assertStringContainsString('src="/ui/provider-match/poster?service=themoviedb&amp;path=%2Fheat.jpg"', $body);
         self::assertStringContainsString('href="https://www.themoviedb.org/movie/949"', $body);
         self::assertStringContainsString('&quot;provider_id&quot;:&quot;949&quot;', $body);
