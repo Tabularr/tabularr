@@ -106,6 +106,7 @@ final class TaskTriggerInventoryTest extends TestCase
         'Library Scan'                                  => Triggerable::Yes,
         'List Library File History'                     => Triggerable::Yes,
         'Lock Titles and Summaries in Plex'     => Triggerable::Yes,
+        'Look for New Orders'                           => null,
         'Mark New Subtitles as Checked'                 => null,
         'Matcher Calibration'                           => null,
         'Measure Folder Sizes'                          => null,

@@ -2452,6 +2452,7 @@ not added, and the task takes the listed one.
 | Keep | Holds two folders as one title |
 | List | Lists the files the library holds or held, from its history, without judging them |
 | Lock | Holds a value on a media server against its refresh |
+| Look for | Asks a service and a media server to read a title again, so a choice they now offer shows |
 | Mark | Records a person's decision on what a page of Tabularr lists for review |
 | Measure | Records the sizes of folders |
 | Move | Moves files into another folder or the trash |

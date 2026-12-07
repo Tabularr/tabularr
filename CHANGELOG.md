@@ -247,6 +247,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Look for New Orders runs as a task, and the dialog shows each series it is at.** *Look for
+  New Orders* in *Set Episode Order in Plex* starts the task of that name, which fetches each
+  series' orders from TMDB again and asks Plex to refresh it, and the line under the list says
+  which series it is at, such as "Looking for new orders of 3 of 20 series…", so the rest of
+  Tabularr answers while it works on many series.
+- **UI — A movie's Video cell on New Subtitles names the release group when two videos look
+  alike.** When another video of the same movie shows the same edition and release, each cell adds
+  its release group, such as WEBDL-1080p TURG, so the two can be told apart.
 - **UI — Two filters and a column name the episode number they compare.** The filter *Newest
   Episode Fits* is *Newest Episode at Same Number*, and the column *Next Episode Fit* is *Next
   Episode at Same Number*. Saved presets and filters that use them keep working.
@@ -1357,6 +1365,21 @@ All notable changes to this project are documented here. The format follows
   event, which a webhook or a script receives, read the output of every file the run wrote to
   find the few it sends, so the end of a run over a whole library read hundreds of thousands of
   rows. It reads the outputs of the files it names and sends the same event as before.
+- **Docs — The home page's three preset builder pictures line up at one size.** The picture of the
+  Style Preset Builder shows the whole right side of the builder, with the preview of how each cell
+  looks and the buttons at its foot, at the same size as the Column Preset Builder and Filter Preset
+  Builder pictures beside it, and the three start at one height.
+- **Docs — The home page's pictures of Episode Matching show it as it is now.** The Episode Orders
+  picture shows the card's current words, Compare Episodes shows Batman: The Brave and the Bold with
+  its three files at another number among the rest, and the preset menu picture shows the Filter
+  Preset Builder with nothing behind it.
+- **Connections — Every TMDB episode order of a series has a name of its own.** Tabularr's own order,
+  which numbers TMDB's aired seasons in one run, is named *Absolute from Aired*, so it is no longer
+  listed beside an episode group named Absolute as if they were one order, and when two of a
+  series' episode groups have the same name, the second has a number after its name.
+- **UI — A card of Episode Matching leaves every open tab once its series is set in Plex.** After
+  *Set Episode Order in Plex* sets a series, its card leaves *Ready to Switch* in each tab that
+  shows it, not only in the tab that set it.
 - **Performance — A Folder view opened while a library scan fills in new titles no longer stops
   the page.** After a library is purged, its first scan fills in a year, its ids, and its added
   date on thousands of new titles at once, and a Folder view kept across the scan read every file

@@ -1987,6 +1987,11 @@
             "description": "Posters and other artwork are saved as image files in each title folder, where Plex, Jellyfin, Emby, and Kodi read them. Plex reads them only when Local Media Assets is turned on in the library's settings in Plex.",
             "icon": "fa-image"
         },
+        "bc2eaf70": {
+            "label": "Look for New Orders",
+            "description": "The orders of series are fetched from TMDB again, and Plex is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Plex dialog starts this task and reads the series again when it ends.",
+            "icon": "fa-list-ol"
+        },
         "bc92b037": {
             "label": "Trim Embedded Subtitles to Video Duration",
             "description": "Embedded subtitle cues that extend past the video duration in MKV files are trimmed.",

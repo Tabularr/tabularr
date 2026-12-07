@@ -503,6 +503,10 @@ section.group { padding: 104px 0 0; }
 .row-pair, .row-trio { display: grid; gap: 22px; }
 .row-pair { grid-template-columns: repeat(2, 1fr); }
 .row-trio { grid-template-columns: repeat(3, 1fr); }
+/* Each feature of a trio takes two rows of the trio's grid, its text and its picture, so the pictures of one
+   row start at one height however long the text above each one is. */
+.row-trio > .feat.top { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 0; }
+.row-trio > .feat.top > .frame { align-self: start; }
 .row-split + .row-split, .row-pair + .row-pair, .row-split + .row-pair, .row-pair + .row-split, .row-trio + .row-pair { margin-top: 56px; }
 .feat h3 { margin: 18px 0 6px; font-size: 19px; font-weight: 600; color: var(--emphasis); }
 .feat p { margin: 0; font-size: 15px; }

@@ -81,7 +81,10 @@ shot("column-builder", {}, async (page) => {
 
 // The right side of the Style Preset Builder holding Tabularr Default, a style preset every install has: each
 // style's When, its Style, and the preview of how a cell looks, from the column headings to the builder's buttons.
-// The left side holds the columns, which filter-builder shows with its column picker open.
+// The left side holds the columns, which filter-builder shows with its column picker open. The picture starts at
+// the Value heading, which makes it about 820 pixels wide, as wide as the part of column-builder and filter-builder
+// that the home page's zoom frame shows, so the home page shows it whole, without the zoom, at the scale of the two
+// pictures beside it.
 shot("style-builder", {}, async (page) => {
     await openMediaTable(page);
     const preset = await presetNamed(page, "style", "Tabularr Default");
@@ -91,12 +94,12 @@ shot("style-builder", {}, async (page) => {
     await page.mouse.move(0, 0);
     await settle(page);
     const box = await modal.boundingBox();
-    const when = await modal.locator(".sbh-when").first().boundingBox();
-    if (box === null || when === null) {
-        throw new Error("The Style Preset Builder or its When heading is not on screen.");
+    const value = await modal.locator(".sbh-value").first().boundingBox();
+    if (box === null || value === null) {
+        throw new Error("The Style Preset Builder or its Value heading is not on screen.");
     }
-    const left = when.x - 24;
-    const top = when.y - 16;
+    const left = value.x - 11;
+    const top = value.y - 16;
 
     return {clip: {x: left, y: top, width: box.x + box.width - left, height: box.y + box.height - top}};
 });
@@ -383,12 +386,13 @@ function around(boxes) {
     return {x: left, y: top, width: right - left, height: bottom - top};
 }
 
-// The Filter Preset Builder on Video Files, a filter preset every install starts with, with its preset menu
-// open on Export, Import, and Share, and the pointer on Share, which shows it hovered as a person pointing at
-// it sees it. The menu opens above the dialog, so the shot holds both.
+// The Filter Preset Builder on Japanese + English, the showcase's filter preset of three conditions, with its preset
+// menu open on Export, Import, and Share, and the pointer on Share, which shows it hovered as a person pointing at
+// it sees it. The menu opens above the dialog, so the shot holds both, and the three condition rows make the dialog
+// reach below the menu, so the dialog covers the page behind it and its shadow stays out of the picture.
 shot("share-preset-menu", {}, async (page) => {
     await openMediaTable(page);
-    const preset = await presetNamed(page, "filter", "Video Files");
+    const preset = await presetNamed(page, "filter", "Japanese + English");
     await page.evaluate((id) => window.mediaUi.openFilterBuilder(String(id)), preset);
     await settle(page);
     const modal = page.locator("#filter-builder-modal .modal-content");

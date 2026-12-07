@@ -167,6 +167,7 @@ final class TaskRegistryTest extends TestCase
             TaskKeys::of(\App\Tasks\System\WatchHistorySaveSystemTask::class) => ['connection_ids' => 'tag-input', 'accounts' => 'tag-input', 'keep' => 'number'],
             TaskKeys::of(\App\Tasks\System\WatchHistoryRestoreSystemTask::class) => ['save' => 'text', 'accounts' => 'tag-input', 'title_ids' => 'tag-input', 'clear' => 'checkbox', 'dry_run' => 'checkbox'],
             TaskKeys::of(\App\Tasks\System\SetEpisodeOrderSystemTask::class) => ['connection_ids' => 'tag-input', 'series' => 'tag-input', 'save_first' => 'checkbox', 'put_back' => 'checkbox', 'preserve' => 'tag-input', 'dry_run' => 'checkbox'],
+            TaskKeys::of(\App\Tasks\System\LookForNewOrdersSystemTask::class) => ['connection_ids' => 'tag-input', 'series' => 'tag-input'],
             TaskKeys::of(\App\Tasks\System\ExportAsCsvSystemTask::class) => ['view' => 'text', 'view_summary' => 'text'],
             TaskKeys::of(\App\Tasks\System\FindUnrecordedTrashSystemTask::class) => ['found_files' => 'select'],
             TaskKeys::of(\App\Tasks\System\TrashEmptySystemTask::class) => ['trash_search' => 'text', 'trash_source' => 'text', 'trash_task' => 'text', 'trash_selection' => 'text'],
@@ -381,6 +382,9 @@ final class TaskRegistryTest extends TestCase
             // The background runner, after a rename to an episode order. Out of pickerSystemKeys(): it
             // has work only while such a run owes watch history.
             TaskKeys::of(\App\Tasks\System\WatchPutBackSystemTask::class),
+            // Look for New Orders in the Set Episode Order dialog. Out of pickerSystemKeys(): only that
+            // dialog names the connection and the series it looks at.
+            TaskKeys::of(\App\Tasks\System\LookForNewOrdersSystemTask::class),
             // The background runner, after a run that moved files to the trash ended before it
             // recorded them. Out of pickerSystemKeys(): it has work only while such a move is owed.
             TaskKeys::of(\App\Tasks\System\RecordTrashMovesSystemTask::class),

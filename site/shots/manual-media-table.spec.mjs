@@ -254,8 +254,8 @@ async function openOrders(page, group) {
 }
 
 // Episode Orders: Slam Dunk under Ready to Switch, an anime whose files carry TheTVDB's four seasons,
-// which TMDB's Saga Española order holds at their own numbers while its Aired and Absolute orders
-// hold all 101 episodes in one season, with each order's seasons side by side and the ways out.
+// which TMDB's Saga Española order has at the same episode numbers while TMDB Aired and Absolute from
+// Aired hold all 101 episodes in one season, with each order's seasons side by side and the ways out.
 // Anime is where the sources number episodes most differently. The shot holds that one card,
 // because a picture of several cards is too tall for a person to zoom in on.
 shot("episode-orders", {viewport: {width: 1440, height: 1100}}, async (page) => {
@@ -268,19 +268,31 @@ shot("episode-orders", {viewport: {width: 1440, height: 1100}}, async (page) => 
     return card;
 });
 
-// The side by side list of The Prince of Tennis II, an anime whose files no TMDB order fits: its first season
-// holds TMDB Aired's numbers, and the files of its later seasons, which TMDB counts as specials or not at all,
-// show Different Episode Number, Needs Review, and Not in This Order in the State column. The window is tall
-// enough for the first season and the rows after it under the dialog's order and its counts.
+// The side by side list of Batman: The Brave and the Bold, whose files TMDB Aired holds at the same episode
+// numbers but for three, which the State column marks, so the picture shows at a glance what Compare Episodes
+// finds. The series waits under Ready to Switch or Needs You, whichever its other TMDB orders put it in.
 shot("compare-episodes", {viewport: {width: 1600, height: 1400}}, async (page) => {
-    const rows = await openOrders(page, "needs");
-    const series = rows.filter({hasText: "The Prince of Tennis II"}).first();
-    if (await series.count() === 0) {
-        throw new Error("The showcase holds no Episode Orders card for The Prince of Tennis II under Needs You.");
+    let series = null;
+    for (const group of ["switch", "needs"]) {
+        const rows = await openOrders(page, group);
+        const card = rows.filter({hasText: "Batman: The Brave and the Bold"}).first();
+        if (await card.count() > 0) {
+            series = card;
+            break;
+        }
+    }
+    if (series === null) {
+        throw new Error("The showcase holds no Episode Orders card for Batman: The Brave and the Bold.");
     }
     await series.getByRole("button", {name: "Compare Episodes"}).click();
     const modal = dialog(page);
     await modal.locator("tbody tr").first().waitFor();
+    // The list scrolls to the first file at another number, so the three sit among the files around them.
+    const other = modal.locator('tbody tr[data-fit]:not([data-fit="same"])').first();
+    if (await other.count() === 0) {
+        throw new Error("Compare Episodes holds no file of Batman: The Brave and the Bold at another number.");
+    }
+    await other.evaluate((row) => row.scrollIntoView({block: "center"}));
     await settle(page);
 
     return modal;

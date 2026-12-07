@@ -21,6 +21,7 @@ use App\MediaServer\EpisodeOrders\OrderWish;
 use App\MediaServer\EpisodeOrders\OrderWishKind;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\System\LookForNewOrdersSystemTask;
 use App\Tasks\System\SetEpisodeOrderSystemTask;
 use App\Web\Config\Icon;
 use App\Web\Http\ApiResponder;
@@ -220,35 +221,38 @@ final class SetEpisodeOrderController
     }
 
     /**
-     * POST /ui/title/{id}/set-episode-order/new-orders, Look for New Orders for one series: Tabularr
-     * fetches the series' orders from TMDB again, as Fetch Orders in Metadata Matches does, and asks
-     * Plex to refresh the series, which is when Plex adds an order TMDB offers. Both ask only when a
-     * person presses the button, and the series is read from Plex again afterward.
+     * POST /ui/set-episode-order/new-orders, Look for New Orders for the series named in `titles`:
+     * it starts the task that fetches each series' orders from TMDB again and asks Plex to refresh
+     * it, and answers the job's id, whose progress the dialog shows over Mercure. Both ask only
+     * when a person presses the button, and the dialog reads the series from Plex again when the
+     * job ends.
      */
     public function newOrders(Request $request): Response
     {
-        $titleId = $request->getRouteId();
         $connection = $this->preview->connection($request->getStringInput('connection'));
-        if ($titleId === null || $connection === null) {
+        $titleIds = self::titles($request);
+        if ($titleIds === [] || $connection === null) {
             $this->logger->notice('Set Episode Order in Plex did not look for new orders: the series or the connection is gone.', LogCategory::forClass(self::class));
 
             return ApiResponder::error('That series is no longer on the media server.', 422, 'invalid_argument');
         }
-        $fetched = $this->review->available() ? $this->review->fetchOrders($titleId)->log($this->resultHandler, __METHOD__) : null;
-        $refreshed = $connection->allows(ConnectionChange::EpisodeOrders)
-            ? $this->preview->refresh($connection, $titleId)->log($this->resultHandler, __METHOD__)
-            : $this->preview->forget($connection, [$titleId])->log($this->resultHandler, __METHOD__);
-        $problems = array_values(array_filter([
-            $fetched !== null && $fetched->isFailure() ? ReaderMessage::of($fetched) : '',
-            $refreshed->isFailure() ? ReaderMessage::of($refreshed) : '',
-        ]));
+        $rowId = $this->preview->rowId($connection)->log($this->resultHandler, __METHOD__);
+        $launched = $this->taskHandler->launch([
+            'task_key'       => $this->taskRegistry->keyFor(LookForNewOrdersSystemTask::class),
+            'trigger_source' => 'manual',
+            'options'        => [
+                LookForNewOrdersSystemTask::OPTION_CONNECTION => $rowId->isSuccess() ? [$rowId->getValue()] : [],
+                LookForNewOrdersSystemTask::OPTION_SERIES     => $titleIds,
+            ],
+        ])->log($this->resultHandler, __METHOD__);
+        if ($launched->isFailure()) {
+            $this->logger->notice('Look for New Orders was not started: ' . $launched->getMessage(), LogCategory::forClass(self::class));
 
-        return ApiResponder::ok([
-            'refreshed' => $refreshed->isSuccess() && $connection->allows(ConnectionChange::EpisodeOrders),
-            'allowed'   => $connection->allows(ConnectionChange::EpisodeOrders),
-            'fetched'   => $fetched?->isSuccess() ?? false,
-            'problems'  => $problems,
-        ]);
+            return ApiResponder::error(ReaderMessage::of($launched), 422, 'invalid_argument');
+        }
+        $payload = $launched->getValue();
+
+        return ApiResponder::ok(['job_id' => is_array($payload) ? Cast::toInt($payload['job_id'] ?? 0) : 0]);
     }
 
     /** @return list<int> the series a request names in `titles` */
