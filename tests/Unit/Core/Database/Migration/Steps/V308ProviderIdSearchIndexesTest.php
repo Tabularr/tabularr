@@ -191,7 +191,11 @@ final class V308ProviderIdSearchIndexesTest extends TestCase
         return $found;
     }
 
-    /** The titles the search finds, by the condition TitleSearch builds, with its words bound. */
+    /**
+     * The titles the search finds, by the condition TitleSearch builds, with its words bound.
+     *
+     * @return list<int>
+     */
     private function found(string $typed): array
     {
         $search = TitleSearch::of($typed);
@@ -212,7 +216,11 @@ final class V308ProviderIdSearchIndexesTest extends TestCase
         return $ids;
     }
 
-    /** The query plan of the search, by the condition TitleSearch builds. @return list<string> */
+    /**
+     * The query plan of the search, by the condition TitleSearch builds.
+     *
+     * @return list<string>
+     */
     private function searchPlan(string $typed): array
     {
         $search = TitleSearch::of($typed);

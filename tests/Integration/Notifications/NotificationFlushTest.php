@@ -279,11 +279,23 @@ final class NotificationFlushTest extends ControllerDatabaseTest
         $this->insert('media_files', ['id' => 5, 'media_item_id' => null, 'file_path' => $this->libraryPath . '/loose.mkv', 'filename' => 'loose.mkv', 'file_extension' => 'mkv', 'file_size' => 1, 'file_mtime' => 1, 'created_at' => '2026-08-31 00:00:00']);
         $payloads = $this->service(NotificationPayloads::class);
 
-        self::assertSame(1, $payloads->titleOf([1, 2, 3])->getValue(), 'A trashed version still names its title.');
-        self::assertSame(1, $payloads->titleOf([...range(1, 3), ...range(100, 40_100)])->getValue(), 'Ids no file has are no title.');
-        self::assertNull($payloads->titleOf([1, 4])->getValue());
-        self::assertNull($payloads->titleOf([1, 5])->getValue());
-        self::assertNull($payloads->titleOf([])->getValue());
+        self::assertSame([1], $payloads->titlesOf([1, 2, 3])->getValue(), 'A trashed version still names its title.');
+        self::assertSame([1], $payloads->titlesOf([...range(1, 3), ...range(100, 40_100)])->getValue(), 'Ids no file has are no title.');
+        self::assertSame([1, 2], self::sorted($payloads->titlesOf([1, 4])->getValue()));
+        self::assertSame([null, 1], self::sorted($payloads->titlesOf([1, 5])->getValue()));
+        self::assertSame([], $payloads->titlesOf([])->getValue());
+        self::assertCount(2, $payloads->titlesOf([1, 4, 5])->getValue(), 'Two titles are as many as a summary needs.');
+    }
+
+    /**
+     * @param list<int|null> $titles
+     * @return list<int|null>
+     */
+    private static function sorted(array $titles): array
+    {
+        sort($titles);
+
+        return $titles;
     }
 
     /** @param \App\Core\Models\Result<int> $created */

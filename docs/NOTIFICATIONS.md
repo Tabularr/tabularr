@@ -196,8 +196,12 @@ each `file.changed` such a target would receive, by target and job, and the proc
 flush, which ends the run, writes one summary per target and run ahead of that flush's other
 events. The summary is titled "Files Changed by Task" and the task, names the first three files
 and "and N more" in its sentence, and counts each change kind. When every file of the run
-belongs to one title, read in one query through `NotificationPayloads::titleOf()`, the summary
-names that title and carries its poster. A run that changed one file sends that file's own
+belongs to one title, the summary names that title and carries its poster. The flusher reads
+the titles through `NotificationPayloads::titlesOf()` a batch of
+`NOTIFICATION_SUMMARY_TITLE_BATCH` files at a time, when the batch fills and when the run ends,
+and keeps only the distinct titles it found, so a run of any size holds at most one batch of
+file ids. Once the files belong to two titles, or one belongs to none, it holds no more ids. A
+run that changed one file sends that file's own
 event, rendered when it was held, so it names what was true at the change. A webhook or script
 target still receives every `file.changed`. A process that dies mid-run loses the summary, as
 it loses the events its outbox holds.
@@ -254,6 +258,7 @@ The limits are `public const` in `SettingsRegistry`, under `NOTIFICATIONS_`.
 | Limit | Value |
 |---|---|
 | Events held in memory per process | 1,000, past which a raise is counted and dropped |
+| A run's changed files held for its summary's title | 1,000, `NOTIFICATION_SUMMARY_TITLE_BATCH`, whose titles are then read |
 | Waiting deliveries per target, and in all | 1,000 and 10,000, past which a new delivery is dropped with a warning |
 | Webhook timeouts | 5 s to connect, 15 s in all |
 | A receiver's answer | 1 MB, `NOTIFICATION_RESPONSE_MAX_BYTES`. A longer one fails the attempt, which is retried |

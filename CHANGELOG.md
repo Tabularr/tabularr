@@ -1395,6 +1395,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Performance — The message at the end of a run takes the same memory for any number of
+  files.** A Discord, ntfy, or Apprise target receives one message for the files a run changed,
+  and to name the title they all belong to, Tabularr kept the ID of every changed file until the
+  run ended, which for a run over a whole library was hundreds of thousands of IDs. It now reads
+  the title of each thousand files as they change and keeps only the titles it found, and the
+  message says what it said before.
 - **Performance — Metadata Matches finds a title by its ID as fast as by its name.** A search of
   Metadata Matches by a TMDB, TVDB, or IMDb ID read every provider record Tabularr keeps, so on a
   library of 90,000 records it took 52 to 57 ms where a search by name took 20 ms. The records are

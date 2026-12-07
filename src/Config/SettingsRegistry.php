@@ -4844,6 +4844,14 @@ final class SettingsRegistry
      */
     public const int NOTIFICATIONS_OUTBOX_LIMIT = 1000;
 
+    /**
+     * How many changed files of a run the notification flusher holds before it reads their title
+     * for the summary a chat or push target receives at the run's end
+     * ({@see \App\Notifications\NotificationFlusher}). It keeps only the titles found, so a run
+     * of any size holds at most this many file ids.
+     */
+    public const int NOTIFICATION_SUMMARY_TITLE_BATCH = 1000;
+
     /** How many deliveries may wait for one target. A flush drops and counts the rest. */
     public const int NOTIFICATIONS_PENDING_PER_TARGET_LIMIT = 1000;
 
