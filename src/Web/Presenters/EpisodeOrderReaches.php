@@ -175,12 +175,12 @@ final class EpisodeOrderReaches
                 PlexmatchRefusal::OrderFits, PlexmatchRefusal::AnotherOrderFits => $panel(EpisodeOrderReach::NOT_NEEDED, 'Plex lists an order that has every file at its own episode number, so Tabularr writes no .plexmatch file.'),
                 PlexmatchRefusal::ReadsNfo => $panel(EpisodeOrderReach::NOT_POSSIBLE, 'A Plex library that holds this series reads NFO files, which a .plexmatch file turns off.'),
                 PlexmatchRefusal::NotTmdbOrder => $panel(EpisodeOrderReach::NOT_POSSIBLE, 'The hints hold TMDB\'s numbers, and this is not one of TMDB\'s orders.'),
-                default => $panel(EpisodeOrderReach::NOT_POSSIBLE, 'The files are not counted in every order Plex lists yet, so Tabularr cannot tell whether one of them fits. Fetch Other TMDB Orders counts them.'),
+                default => $panel(EpisodeOrderReach::NOT_POSSIBLE, 'The files are not counted in every order Plex lists yet, so Tabularr cannot tell whether one of them has every file at its own episode number. Fetch Other TMDB Orders counts them.'),
             };
         }
         $score = $line->score;
         $sure = $score === null ? 0 : $score->fitting() + $score->other;
-        if ($sure === 0 || ($score->other ?? 0) === 0) {
+        if ($score === null || $sure === 0 || $score->other === 0) {
             return $panel(EpisodeOrderReach::NOT_POSSIBLE, 'Tabularr is not sure of the episode in any file at another number yet, so the hints would hold nothing. Check the files in Compare Episodes first.');
         }
         $others = array_values(array_unique(array_map(static fn(EpisodeServerShows $server): string => $server->name, array_filter($row->servers, static fn(EpisodeServerShows $server): bool => !$server->readsHints))));

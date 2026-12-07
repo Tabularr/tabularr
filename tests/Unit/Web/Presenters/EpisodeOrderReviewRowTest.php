@@ -40,7 +40,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
     public function testNeedsYouSaysWhatItListsAndThatAnOrdersNameShowsWhatItWouldDo(): void
     {
         self::assertSame(
-            'Each series listed here has some files at another episode number in every TMDB order. A media server that numbers it by TMDB shows some of its files as the wrong episode. Click an order's name on a card to see what the order would do in Tabularr, on each media server, in your files, and on TMDB.',
+            'Each series listed here has some files at another episode number in every TMDB order. A media server that numbers it by TMDB shows some of its files as the wrong episode. Click an order\'s name on a card to see what the order would do in Tabularr, on each media server, in your files, and on TMDB.',
             EpisodeOrderGroup::Needs->description(),
         );
     }

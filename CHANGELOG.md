@@ -304,6 +304,20 @@ All notable changes to this project are documented here. The format follows
 - **Docs — The website draws the default of an option the page fills in as Filled in by the
   page.** The options table of Keep as One Title showed Title Pair to Join with the default 0, a
   value the option refuses, and the restore tasks did the same.
+- **UI — An Episode Matching card shows one episode order at a time.** A card opens with one
+  sentence that says which order has every file at the same episode number, or that none has and
+  which comes closest, and whether the series already shows right in Tabularr and on every media
+  server. Clicking an order's name in its season table gives that row a highlight and shows what
+  the order would do in Tabularr, on each media server, in the .plexmatch files, in the files on
+  disk, and on TMDB or TVDB, each place saying Done, Not needed, or Not possible with its reason, or
+  offering the button that does it. Clicking the name again closes them. Compare Episodes compares
+  that order. This replaces the list of ways out, which mixed several orders under one card, and
+  the menus on the names of the orders. The order Tabularr uses is no longer in bold, because its
+  icon in Used By marks it.
+- **UI — Episode Matching offers Write .plexmatch Files only where the task would write a file.**
+  The card offered it where the task then wrote nothing, such as for an order Plex does not show
+  the series in or when Plex lists an order that has every file at its own episode number. The
+  panel and the task now ask the same rule, and the panel says why the task would not write one.
 - **UI — The .plexmatch tasks say every file is at its own episode number.** Write .plexmatch Files
   and Remove .plexmatch Files said that every file fits an order, and now say "Every file is at its
   own episode number in" the order Plex uses, and that Plex lists another order "which has every
@@ -1520,10 +1534,19 @@ All notable changes to this project are documented here. The format follows
   on Disk cell was always empty, and now gives TheTVDB's own count, such as "100 of 100", in teal
   when that is every file.
 - **UI — Set in Tabularr and Set in Plex move the marks of the order in use at once.** The icons
-  and the bold row followed only after the fetch or the change in Plex, and now move when the
-  choice is saved, with a spinner in place of the Tabularr or Plex icon until the work has
-  finished, a red mark if it failed, and the table drawn again by itself when it ends. Episode: Set
-  by You says the same of each order.
+  followed only after the fetch or the change in Plex, and now move when the choice is saved, with
+  a spinner in place of the Tabularr or Plex icon until the work has finished, a red mark if it
+  failed, and the card drawn again by itself when it ends. Episode: Set by You says the same of each
+  order.
+- **UI — An Episode Matching card stays in its place after anything you do on it.** Set in
+  Tabularr, its Undo, the end of the fetch or of Set Episode Order in Plex, and the live update
+  that follows it loaded the whole list again, so the card could leave the page or jump while you
+  read it. The card is now drawn again in its own place, open on the order it was open on, with the
+  page's scroll and every other card kept, and a series moves to the group it now belongs to when
+  you load the list again. Hide and Unhide still take a card off the page.
+- **UI — The Rename dialog shows a safety policy's refusal as the policy's own words.** A name
+  that a safety policy refuses was reported as a name that is not allowed, and the dialog now says
+  which policy refused it and why.
 - **Docs — The website calls each view of Metadata Matches by the name the app gives it.** The
   manual still said Not Found where the app says Title: No Match, the home page named the Media
   Server Episodes step, which is Media Server Matching, Compare Providers named an Open Missing

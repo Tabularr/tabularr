@@ -82,7 +82,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS, search: 'star & co'), [$row], ['switch' => 133]);
 
         self::assertStringContainsString('<h2 class="pm-view-name">Order Found <span class="pm-view-count" id="review-matches-total">133</span></h2>', $html);
-        self::assertStringContainsString('<p class="pm-view-sub" id="review-matches-view-sub">' . EpisodeOrderGroup::Switch->description(), $html);
+        self::assertStringContainsString('<p class="pm-view-sub" id="review-matches-view-sub">' . htmlspecialchars(EpisodeOrderGroup::Switch->description(), ENT_QUOTES), $html);
         $toolbar = (int) strpos($html, 'class="list-toolbar list-toolbar--pinned pm-toolbar list-toolbar--top"');
         self::assertGreaterThan($toolbar, (int) strpos($html, 'data-season-picker'), 'The picker is in the toolbar.');
         self::assertLessThan((int) strpos($html, 'id="review-matches-search"'), (int) strpos($html, 'data-season-picker'), 'The picker is on the left of the search.');

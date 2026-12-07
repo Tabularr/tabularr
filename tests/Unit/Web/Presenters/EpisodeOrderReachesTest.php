@@ -283,7 +283,27 @@ final class EpisodeOrderReachesTest extends TestCase
      */
     private static function row(array $lines, array $usedBy = [], array $servers = [], string $managedBy = ''): EpisodeOrderReviewRow
     {
-        return new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', EpisodeOrderGroup::Needs, [1 => 10], $lines, '', '', '', false, true,
-            tmdbService: 'themoviedb', tmdbId: '1396', servers: $servers, managedBy: $managedBy, tvdbUrl: 'https://thetvdb.com/series/dark', tvdbId: '121361', usedBy: $usedBy);
+        return new EpisodeOrderReviewRow(
+            1,
+            'Dark',
+            2017,
+            '/tv/Dark',
+            'ended',
+            EpisodeOrderGroup::Needs,
+            [1 => 10],
+            $lines,
+            '',
+            '',
+            '',
+            false,
+            true,
+            tmdbService: 'themoviedb',
+            tmdbId: '1396',
+            servers: $servers,
+            managedBy: $managedBy,
+            tvdbUrl: 'https://thetvdb.com/series/dark',
+            tvdbId: '121361',
+            usedBy: $usedBy,
+        );
     }
 }

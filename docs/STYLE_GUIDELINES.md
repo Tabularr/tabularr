@@ -2011,9 +2011,7 @@ is not a menu.
   with `aria-haspopup="menu"`, so a table cell holds only the button. The script opens it through
   `openMenu()`, pins it to the button with `pinPopoverToAnchor()`, and closes it once a row that is
   not disabled is chosen. A row that cannot be chosen is a `menu-item--described` div with
-  `aria-disabled="true"` and its reason as the description, so no button holds a second line. The
-  order menus of an Episode Matching row are built so, and their button's `Icon::OpensMenu` arrow
-  is the only mark that it opens a menu.
+  `aria-disabled="true"` and its reason as the description, so no button holds a second line.
 
 ```php
 <div class="menu menu--end" role="menu" hidden>
@@ -2530,10 +2528,7 @@ names nothing. It takes the first of these that applies.
   `visibility`, keeps its rect, so its toast stays where it was placed until it leaves.
 - `{anchor: element, side: "below-start"}` puts the toast under the element, from its left
   edge, flipped above when there is no room. It is for a name at the start of a card, where a
-  toast above the name that ends at its right edge would cover what stands to its left. An
-  order's name on an episode order card anchors its toast to the last of the season table and
-  the notes under it, so the toast covers neither the hint above the table, the notes under it,
-  nor the side bar.
+  toast above the name that ends at its right edge would cover what stands to its left.
 - `{placement: "stack"}` is for an event that answers no click, such as a Mercure event, and
   for a message a surface opening at the same moment repeats, such as Run Task's "Task queued",
   which the task monitor names too.

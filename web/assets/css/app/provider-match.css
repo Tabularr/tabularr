@@ -211,6 +211,8 @@
 }
 
 .pm-seasons {
+    --pm-card-order-wash: color-mix(in oklab, var(--accent-highlight) 12%, transparent);
+
     width: max-content;
     border-collapse: collapse;
     table-layout: fixed;
@@ -298,8 +300,11 @@
 
 /* The row of the order an Episode Matching card is open on is washed in the accent highlight
    across every cell, its name, its counts, and its Used By icons alike, so a person sees at once
-   which order the panels under the table are about. No row is bold. The sticky name cell lays the
-   wash over the card's own background, which it keeps so the seasons that pass under it stay
+   which order the panels under the table are about. No row is bold. The wash is a lighter step of
+   --accent-highlight-bg-emphasis, which on the dark theme left the In Plex words and the counts
+   under 4.5 to 1, and the muted parts of the row, its Closest tag and its None cells, take the
+   text color on it, because muted text falls to 2.8 to 1 on any wash. The sticky name cell lays
+   the wash over the card's own background, which it keeps so the seasons that pass under it stay
    hidden. */
 .pm-seasons tr.is-card-order > :is(th, td) {
     background: var(--pm-card-order-wash);
@@ -309,12 +314,13 @@
     background: linear-gradient(var(--pm-card-order-wash), var(--pm-card-order-wash)), var(--bg-elevated);
 }
 
-.pm-seasons {
-    --pm-card-order-wash: var(--accent-highlight-bg-emphasis);
+.pm-seasons tr.is-card-order > td.is-none,
+.is-card-order > .pm-seasons__name small:not(.pm-seasons__tag) {
+    color: var(--text);
 }
 
-/* The name of an order Plex can set, which opens Set Episode Order in Plex with it chosen. It reads
-   as the plain name until a pointer or the keyboard reaches it, which turns it the accent color. */
+/* The name of an order, which opens the card on that order or closes it again. It reads as the
+   plain name until a pointer or the keyboard reaches it, which turns it the accent color. */
 .pm-seasons__pick {
     max-width: 100%;
     padding: 0;
@@ -588,10 +594,9 @@
     color: var(--info-text);
 }
 
-/* The ways out of a series, in the order to try them, each led by its own icon in a ring. The best
-   is tinted in teal, and a way that is not needed or not offered has a dashed ring and a mark
-   beside its name that says so, in text as readable as the rest, because it explains why. A
-   heading sits closer to the part it introduces than to the part above it. */
+/* The files of a series whose names hold no episode number, each led by the rename icon in a ring
+   and tinted in teal, because each asks a person to rename it. A heading of the card sits closer
+   to the part it introduces than to the part above it. */
 .pm-row--episodes {
     gap: var(--space-8);
 }

@@ -272,15 +272,21 @@ async function batmanCard(page) {
 
 // Episode Matching: Slam Dunk under Episode: Order Found, an anime whose files carry TheTVDB's four seasons,
 // which TMDB's Saga Española order has at the same episode numbers while TMDB Aired and Absolute from
-// Aired hold all 101 episodes in one season, with each order's seasons side by side and the ways out.
-// Anime is where the sources number episodes most differently. The shot holds that one card,
-// because a picture of several cards is too tall for a person to zoom in on.
+// Aired hold all 101 episodes in one season, with each order's seasons side by side. The card is open on
+// Saga Española, whose name was clicked, so its row has the highlight and the panels under the table say
+// what that order would do in Tabularr, on each media server, in the files, and on TMDB. Anime is where
+// the sources number episodes most differently. The shot holds that one card, because a picture of
+// several cards is too tall for a person to zoom in on.
 shot("episode-orders", {viewport: {width: 1440, height: 1100}}, async (page) => {
     const rows = await openOrders(page, "switch");
-    const card = rows.filter({hasText: "Slam Dunk"}).first();
-    if (await card.count() === 0) {
+    if (await rows.filter({hasText: "Slam Dunk"}).count() === 0) {
         throw new Error("The showcase holds no Episode Orders card for Slam Dunk.");
     }
+    await rows.filter({hasText: "Slam Dunk"}).first().locator(".pm-seasons__pick").filter({hasText: "Saga Española"}).first().click();
+    const card = page.locator("[data-match-target]").filter({hasText: "Slam Dunk"}).filter({has: page.locator("[data-card-panels]")}).first();
+    await card.waitFor();
+    await page.mouse.move(0, 0);
+    await settle(page);
 
     return card;
 });
@@ -306,7 +312,8 @@ shot("compare-episodes", {viewport: {width: 1600, height: 1400}}, async (page) =
 });
 
 // Set Episode Order in Plex on Batman: The Brave and the Bold, opened from TMDB Aired in the season table of its
-// Episode Matching card, with each file beside the episode Plex shows now and the one it will show. The showcase's
+// Episode Matching card, whose name opens the order's panels, and Set in Plex… in its Plex panel opens the dialog
+// with each file beside the episode Plex shows now and the one it will show. The showcase's
 // Plex connection allows setting episode orders, so Set Order is offered. The dialog opens on the read the build
 // keeps, and its check of that read asks a Plex the showcase does not reach, so the line that says the check failed
 // is taken out of the picture, as a Plex that answers never writes it.
