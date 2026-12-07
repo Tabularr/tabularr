@@ -67,8 +67,23 @@
     gap: var(--space-6);
 }
 
-.media-panel-shell[data-band="slim"] :is(.media-selection__lead, .media-selection__info .inline-status) {
+.media-panel-shell[data-band="slim"] .media-selection__lead {
     display: none;
+}
+
+/* The status beside Choose Task, such as a task launch's message, stays on the slim band's one
+   line, and a message longer than the room left ends in an ellipsis. setActionsLine() shows it
+   whenever the band is open, so hiding it here would leave the message nowhere. The count keeps
+   its width, so the message is what gives way. */
+.media-panel-shell[data-band="slim"] .media-selection__count {
+    flex: none;
+}
+
+.media-panel-shell[data-band="slim"] .media-selection__tasks > .inline-status {
+    --inline-status-text-wrap: nowrap;
+    --inline-status-text-clip: hidden;
+    --inline-status-text-overflow: ellipsis;
+    min-width: 0;
 }
 
 /* The detail view: the band over the artwork, and the sheet under it while a tab is open.

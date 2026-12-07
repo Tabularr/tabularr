@@ -1395,6 +1395,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — The slim selection band shows a task's message beside Choose Task.** With the media
+  panel's band set to Slim, the message a task launch writes beside *Choose Task...*, such as
+  "Queued Rename Files for 2 files.", was hidden, and no toast said it either. It shows on the
+  slim band as on the full one, in the band's own colors in every tone, and a message too long
+  for the band ends in an ellipsis.
 - **Performance — A purge runs in the background, so a large library's purge no longer stops the
   page.** *Purge Scanned Data*, *Delete Library* and *Delete Path* with their purge, a work
   folder's *Remove*, and *Purge Orphaned Files* ran the whole purge inside the page's request, which
