@@ -301,6 +301,8 @@ final class GateSession
                 $sources[$path] = (string) file_get_contents($tree . '/' . $path);
             }
         }
+        $loaders = self::handLoaders($tree, $paths);
+        $loaderNames = $loaders === [] ? null : self::names($loaders);
         $counts = ['changed' => [], 'guard' => [], 'named' => []];
         foreach ($tests->files() as $file) {
             $seconds = $tests->seconds($file);
@@ -311,6 +313,7 @@ final class GateSession
                 self::readsAChangedFolder(self::declaredFolders($text), $paths) => 'guard',
                 self::readsAChangedConstant(self::declaredConstants($text), $sources) => 'guard',
                 self::listsEveryTable($paths, $text) => 'guard',
+                $loaderNames !== null && self::isNamed($loaderNames, $file, $text) => 'guard',
                 self::isNamed($names, $file, $text) => 'named',
                 default => null,
             };
@@ -353,6 +356,68 @@ final class GateSession
         }
 
         return $names;
+    }
+
+    /**
+     * The scripts directly under bin/ and web/ that require a changed path by hand, or are one.
+     *
+     * Such a script runs the files it requires with no autoloader, as bin/disk-answer.php runs
+     * ShareRootCheck.php under `php -n`, so a change to one of them, or to a file one of them
+     * requires by hand in turn, can break the script though no test names the changed file. A
+     * check runs the tests that name such a script with the guards. Only a require of a path
+     * built from `__DIR__` is followed, and a file under vendor/ is not, because the autoloader
+     * it loads is the one way a script reaches every other class.
+     *
+     * @param list<string> $paths the changed paths
+     * @return list<string> the scripts, from the repository's root
+     */
+    public static function handLoaders(string $tree, array $paths): array
+    {
+        $tree = rtrim(str_replace('\\', '/', $tree), '/');
+        $changed = array_fill_keys($paths, true);
+        $loaders = [];
+        foreach (['bin', 'web'] as $folder) {
+            foreach (glob($tree . '/' . $folder . '/*.php') ?: [] as $script) {
+                $script = $folder . '/' . basename($script);
+                if (array_any(self::loadedByHand($tree, $script), static fn(string $path): bool => isset($changed[$path]))) {
+                    $loaders[] = $script;
+                }
+            }
+        }
+
+        return $loaders;
+    }
+
+    /**
+     * A script and every file it requires by hand, and those they require in turn.
+     *
+     * @return list<string> paths from the repository's root
+     */
+    private static function loadedByHand(string $tree, string $script): array
+    {
+        $seen = [];
+        $waiting = [$script];
+        while ($waiting !== []) {
+            $path = array_pop($waiting);
+            if (isset($seen[$path]) || str_starts_with($path, 'vendor/')) {
+                continue;
+            }
+            $seen[$path] = true;
+            preg_match_all("~\b(?:require|include)(?:_once)?\s*\(?\s*__DIR__\s*\.\s*'([^']+)'~", (string) @file_get_contents($tree . '/' . $path), $found);
+            foreach ($found[1] as $relative) {
+                $parts = [];
+                foreach (explode('/', dirname($path) . '/' . ltrim($relative, '/')) as $part) {
+                    if ($part === '..') {
+                        array_pop($parts);
+                    } elseif ($part !== '.' && $part !== '') {
+                        $parts[] = $part;
+                    }
+                }
+                $waiting[] = implode('/', $parts);
+            }
+        }
+
+        return array_map(strval(...), array_keys($seen));
     }
 
     /**

@@ -2202,13 +2202,14 @@ when its first page answered. The pipeline notes the library's folders on this m
 the rest of the run, each with the newest change stamp the read had taken before the walk began.
 A later part of the same run then reads again only the titles it names outside those libraries:
 
-- A title in a walked library each of whose changes was stamped no later than that moment, or
+- A title in a walked library each of whose changes was stamped before that moment's second, or
   carries no stamp, is answered by the walk and is not read again. It counts among the titles the
   run read. A change with no stamp comes from Jellyfin or Emby, whose cursor moves no further than
   the server's clock at the read's first page, which came before the walk, so a change saved
   after it is listed again by the next read.
-- A title in a walked library with a change stamped after that moment, which the server saved
-  after the walk began, is left to the next read. Its later changes are not taken in, and the
+- A title in a walked library with a change stamped in that moment's second or after it is left
+  to the next read, because a stamp counts whole seconds, so a change in that second may have
+  been saved after the walk began and after the walk passed the item. Its later changes are not taken in, and the
   cursor's `since` moves no further than the walk's moment, which a part that is not finished keeps
   in the cursor's state under `ConnectionChangeCursor::WALKED_THROUGH`, so a run that stops before
   the read finishes keeps it too. The next read lists those changes again, and its own run walks
