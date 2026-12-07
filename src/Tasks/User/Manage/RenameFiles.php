@@ -565,7 +565,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
             $this->logger->verbose($this->skippedEditsMessage($resolved['skippedEdits'], $realPath), $logCategory);
         }
         $newName = $resolved['name'] ?? '';
-        if ($newName === '' || str_contains($newName, '/') || str_contains($newName, '\\') || $newName === '.' || $newName === '..') {
+        if ($newName === '' || PathNormalizer::holdsASeparator($newName) || $newName === '.' || $newName === '..') {
             $this->logger->warning('Invalid computed name for ' . LogText::path($realPath) . ': ' . LogText::name($newName), $logCategory);
             return ItemResult::skippedReason(TaskSkip::of(self::INVALID_NAME))->withCategory($logCategory);
         }

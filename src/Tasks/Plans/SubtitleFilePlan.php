@@ -123,7 +123,7 @@ final readonly class SubtitleFilePlan implements PlanInterface
     /** Whether `$name` is a bare file name with the extension of the file at `$path`. */
     private static function isNameBeside(string $name, string $path): bool
     {
-        return !str_contains($name, '/') && !str_contains($name, '\\')
+        return !PathNormalizer::holdsASeparator($name)
             && !str_starts_with($name, '.')
             && pathinfo($name, PATHINFO_FILENAME) !== ''
             && strcasecmp(pathinfo($name, PATHINFO_EXTENSION), pathinfo($path, PATHINFO_EXTENSION)) === 0;

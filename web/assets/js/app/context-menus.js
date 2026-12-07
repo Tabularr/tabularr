@@ -951,7 +951,8 @@ function parseDirectoryParts(directory) {
         sep = "/";
     }
 
-    const segments = rest.split(/[\\/]+/).filter((part) => part !== "");
+    // A path rooted at "/" is a Linux or macOS path, whose names may hold a backslash.
+    const segments = (root === "/" ? rest.split("/") : rest.split(/[\\/]+/)).filter((part) => part !== "");
     return {
         root, rootKey: root.toLowerCase(), sep, segments,
     };

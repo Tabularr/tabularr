@@ -177,7 +177,8 @@ function rowPaths(row) {
 }
 
 /**
- * Whether `path` is `root` or lies inside it, in the separator the server wrote the root in.
+ * Whether `path` is `root` or lies inside it, in the separator the server wrote the root in. A
+ * root that holds a slash is joined with a slash, because a Linux or macOS name may hold a backslash.
  * @param {string} path
  * @param {string} root
  */
@@ -185,7 +186,7 @@ function liesIn(path, root) {
     if (path === root) {
         return true;
     }
-    const separator = root.endsWith("/") || root.endsWith("\\") ? "" : root.includes("\\") ? "\\" : "/";
+    const separator = root.endsWith("/") || root.endsWith("\\") ? "" : root.includes("\\") && !root.includes("/") ? "\\" : "/";
     return path.startsWith(root + separator);
 }
 

@@ -66,6 +66,18 @@ final class PathNormalizer
     }
 
     /**
+     * Whether a name a person typed holds a character this host reads as a separator: a slash on
+     * every host, and a backslash on Windows, because a Linux or macOS name may hold a backslash,
+     * so a rename there may give a file or a folder a name that holds one.
+     */
+    public static function holdsASeparator(string $name, ?HostPlatform $platform = null): bool
+    {
+        $platform ??= HostPlatform::current();
+
+        return str_contains($name, '/') || ($platform === HostPlatform::Windows && str_contains($name, '\\'));
+    }
+
+    /**
      * The last name of a path, its file or folder name, split as {@see segments()} splits it, or
      * the empty string for a path that names no file or folder, such as `/`.
      */

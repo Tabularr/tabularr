@@ -143,7 +143,7 @@ final readonly class RenamePlan implements PlanInterface
                 if ($newName === '') {
                     return Result::invalidArgumentFailure('Every file needs a new name.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
                 }
-                if (str_contains($newName, '/') || str_contains($newName, '\\') || $newName === '.' || $newName === '..') {
+                if (PathNormalizer::holdsASeparator($newName) || $newName === '.' || $newName === '..') {
                     return Result::invalidArgumentFailure('A new name cannot contain a folder separator.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
                 }
             }
@@ -231,7 +231,7 @@ final readonly class RenamePlan implements PlanInterface
             if (PathNormalizer::isBlank($path) || ($folder !== dirname($entryPath) && !$inSubs)) {
                 return Result::invalidArgumentFailure('Each sidecar must be a path in its file\'s folder.', LogLevel::Notice);
             }
-            if ($newName === '' || str_contains($newName, '/') || str_contains($newName, '\\') || $newName === '.' || $newName === '..') {
+            if ($newName === '' || PathNormalizer::holdsASeparator($newName) || $newName === '.' || $newName === '..') {
                 return Result::invalidArgumentFailure('A sidecar\'s new name cannot contain a folder separator.', LogLevel::Notice);
             }
             $sidecars[] = ['path' => $path, 'new_name' => $newName, 'subfolder' => $subfolder];

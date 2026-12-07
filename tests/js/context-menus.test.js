@@ -273,6 +273,14 @@ describe('getCommonAncestorDirectory()', () => {
         expect(result).toBe('C:\\Users\\Admin\\docs');
     });
 
+    it('keeps a backslash in a Linux folder name', () => {
+        const result = getCommonAncestorDirectory([
+            '/srv/tv/Back\\Slash Show/Season 01',
+            '/srv/tv/Back\\Slash Show/Season 02',
+        ]);
+        expect(result).toBe('/srv/tv/Back\\Slash Show');
+    });
+
     it('returns empty when roots differ', () => {
         const result = getCommonAncestorDirectory([
             'C:\\data\\a',

@@ -23,6 +23,7 @@ use App\MediaServer\Notify\AskConnectionsOptionsResolver;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Plans\FileOperationNamePlanner;
+use App\Tasks\Plans\RenamePlan;
 use App\Tasks\User\Manage\CopyFiles;
 use App\Tasks\User\Manage\MoveFiles;
 use App\Tasks\User\Manage\RenameFiles;
@@ -440,7 +441,7 @@ final class PathActionController
             if ($newName === $this->planBuilder->folderBasename($folderPath)) {
                 return new Response('', 200, ['Content-Type' => 'text/html; charset=UTF-8']);
             }
-            if (str_contains($newName, '/') || str_contains($newName, '\\') || $newName === '' || $newName === '.' || $newName === '..') {
+            if (PathNormalizer::holdsASeparator($newName) || $newName === '' || $newName === '.' || $newName === '..') {
                 return $this->renderRenameDialog($kind, $fileId, $folderPath, $newName, 'New Name must be a bare folder name, with no slashes, and not "." or "..".', $askConnections, $checkFileUse);
             }
 
@@ -476,9 +477,8 @@ final class PathActionController
                 return $this->renderRenameDialog($kind, $fileId, $folderPath, $newName, 'Invalid file ID.', $askConnections, $checkFileUse);
             }
             // The empty-path check matches buildPlanEntries(), because a record with no
-            // path is not a usable target. It also keeps renameFailureMessage() honest,
-            // because with it the only invalid-argument failure the launch below returns is
-            // about the name the user typed, which is what that message assumes.
+            // path is not a usable target. It also keeps the plan's verdict below about the
+            // name alone, because with the path guarded here the plan refuses only the name.
             $read = PathActionPlanBuilder::silentWhenFailed($this->mediaFileRepository->findFileById($fileId))->log($this->resultHandler, __METHOD__);
             if ($read->isFailure()) {
                 return Response::html(InlineStatus::error(ReaderMessage::of($read)));
@@ -495,7 +495,7 @@ final class PathActionController
 
             // The run fits the name under the Long Name Handling setting, so a name it would refuse
             // is refused here, and the library shows the name it would write.
-            if (!str_contains($newName, '/') && !str_contains($newName, '\\')) {
+            if (!PathNormalizer::holdsASeparator($newName)) {
                 $fitted = $this->renamedNameFitter->fit($file->filePath, dirname($file->filePath) . '/' . $newName, false);
                 if ($fitted->isFailure()) {
                     return $this->renderRenameDialog($kind, $fileId, $folderPath, $newName, ReaderMessage::of($fitted), $askConnections, $checkFileUse);
@@ -504,20 +504,27 @@ final class PathActionController
             }
 
             // A file becomes a plan-driven async rename-files task, in explicit mode with
-            // one entry.
+            // one entry. The plan owns the name rule, so its verdict on the name is asked
+            // before the launch and read as a sentence, because its own message is written
+            // for a log. Any other refusal, such as a title tag's safety policy or a queue
+            // refusal, is shown as the launch words it, because the name was not the problem.
+            $plan = [
+                'version'        => 1,
+                'mode'           => 'explicit',
+                'ask_connections_to_rescan' => $askConnections,
+                'entries'        => [['media_file_id' => $fileId, 'path' => $file->filePath, 'new_name' => $newName]],
+            ];
+            if (RenamePlan::fromArray($plan)->isFailure()) {
+                return $this->renderRenameDialog($kind, $fileId, $folderPath, $newName, 'New Name must be a bare file name, with no slashes, and not "." or "..".', $askConnections, $checkFileUse);
+            }
             $launch = $this->taskHandler->launch([
                 'task_key'        => $this->taskRegistry->keyFor(RenameFiles::class),
-                'plan'           => [
-                    'version'        => 1,
-                    'mode'           => 'explicit',
-                    'ask_connections_to_rescan' => $askConnections,
-                    'entries'        => [['media_file_id' => $fileId, 'path' => $file->filePath, 'new_name' => $newName]],
-                ],
+                'plan'           => $plan,
                 ...($checkFileUse === null ? [] : ['options' => ['check_file_use' => $checkFileUse]]),
                 'trigger_source' => 'manual',
             ])->asAnswer()->log($this->resultHandler, __METHOD__);
             if ($launch->isFailureOrNoOp()) {
-                return $this->renderRenameDialog($kind, $fileId, $folderPath, $newName, $this->renameFailureMessage($launch), $askConnections, $checkFileUse);
+                return $this->renderRenameDialog($kind, $fileId, $folderPath, $newName, ReaderMessage::of($launch), $askConnections, $checkFileUse);
             }
         }
 
@@ -729,29 +736,6 @@ final class PathActionController
             'fileUseDefaultChecked'  => $fileUseChecked ?? $this->config->settingBool('tasks.default_check_file_use'),
         ]);
         return Response::html($html);
-    }
-
-    /**
-     * The name rule belongs to {@see \App\Tasks\Plans\RenamePlan}, which enforces it for every
-     * launch path; this owns only how its verdict READS.
-     *
-     * Restating the rule here is a second copy that drifts from the plan's. The plan's
-     * messages are written for a log, and a line saying new_name must be a bare filename
-     * with no path separators is accurate and useless in a dialog. Every invalid-argument
-     * failure this launch returns is about the name the user typed, because the id, path
-     * and mode are guarded above, so that case gets a sentence and everything else, a queue
-     * refusal or a runtime failure, is passed through, because this cannot improve on it.
-     *
-     * The folder branch above validates inline instead, and has to, because a folder rename
-     * launches move-files and RenamePlan never sees it.
-     *
-     * @param Result<mixed> $launch
-     */
-    private function renameFailureMessage(Result $launch): string
-    {
-        return $launch->isInvalidArgumentFailure()
-            ? 'New Name must be a bare file name, with no slashes, and not "." or "..".'
-            : ReaderMessage::of($launch);
     }
 
     /**

@@ -18,7 +18,6 @@ use App\Library\Exclusions\ScanExclusionPolicyFactory;
 use App\Library\Scanner\FileSearch;
 use App\Library\Scanner\ScanWalkRecord;
 use App\Library\Scanner\WalkSilenceCheck;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
@@ -855,23 +854,12 @@ final class FileSearchTest extends TestCase
         $this->assertSame([], $search->getUnreadableDirectories());
     }
 
-    #[DataProvider('backslashNames')]
-    public function testANameHoldingABackslashIsOneOnlyWhereTheSeparatorIsASlash(string $name, string $separator, bool $holds): void
-    {
-        $this->assertSame($holds, FileSearch::holdsABackslashName($name, $separator));
-    }
-
-    /** @return iterable<string, array{string, string, bool}> */
-    public static function backslashNames(): iterable
-    {
-        yield 'a backslash on Linux' => ['a\\b.mkv', '/', true];
-        yield 'a folder name on Linux' => ['Odd\\Folder', '/', true];
-        yield 'a plain name on Linux' => ['a b.mkv', '/', false];
-        yield 'any name on Windows' => ['a\\b.mkv', '\\', false];
-    }
-
-    /** A name holding a backslash is passed by and reported, and a file of the same spelling with a slash is kept. */
-    public function testTheWalkPassesByANameHoldingABackslash(): void
+    /**
+     * A name holding a backslash is one name on Linux and macOS, so the walk keeps the file under
+     * a folder of such a name and the file of such a name, each with its whole name, beside the
+     * file of the same spelling with a slash.
+     */
+    public function testTheWalkKeepsANameHoldingABackslash(): void
     {
         if (DIRECTORY_SEPARATOR === '\\') {
             self::markTestSkipped('A Windows name cannot hold a backslash.');
@@ -883,10 +871,15 @@ final class FileSearchTest extends TestCase
         $search = $this->searchOfLibrary($root, skipHidden: false, logger: $logger);
         $search->search();
 
-        $this->assertSame([$root . '/Show/ep.mkv', $root . '/Slash Film (2004)/a/b.mkv'], $search->getFiles());
-        $warnings = implode("\n", $logger->messagesAt(LogLevel::Warning));
-        $this->assertStringContainsString('Skipped ' . $root . '/Slash Film (2004)/a\\b.mkv, because its name holds a backslash', $warnings);
-        $this->assertStringContainsString('Skipped ' . $root . '/Odd\\Folder, because its name holds a backslash', $warnings);
+        $files = $search->getFiles();
+        sort($files);
+        $this->assertSame([
+            $root . '/Odd\\Folder/ep.mkv',
+            $root . '/Show/ep.mkv',
+            $root . '/Slash Film (2004)/a\\b.mkv',
+            $root . '/Slash Film (2004)/a/b.mkv',
+        ], $files);
+        $this->assertSame([], $logger->messagesAt(LogLevel::Warning));
     }
 
     /** @param list<string> $relativePaths */

@@ -279,7 +279,7 @@ final class FileDialogController
                 if ($newName === '') {
                     continue;
                 }
-                if (str_contains($newName, '/') || str_contains($newName, '\\') || str_contains($newName, "\0")
+                if (PathNormalizer::holdsASeparator($newName) || str_contains($newName, "\0")
                     || $newName === '.' || $newName === '..') {
                     return $this->renderBulkRenameError($fileIds, $rulesInput, 'Line ' . ($lineIndex + 1) . ' must contain a filename without a path.', $askConnections, $mode, $nameList, $orderedIds, $keepOriginalExtension, $numberConflicts, $editsJson);
                 }
@@ -391,7 +391,7 @@ final class FileDialogController
         foreach ($decoded as $item) {
             $id = is_array($item) ? Cast::toInt($item['id'] ?? 0) : 0;
             $name = is_array($item) ? Cast::toString($item['name'] ?? '') : '';
-            if ($id < 1 || $name === '' || str_contains($name, '/') || str_contains($name, '\\') || str_contains($name, "\0")) {
+            if ($id < 1 || $name === '' || PathNormalizer::holdsASeparator($name) || str_contains($name, "\0")) {
                 continue;
             }
             if (!isset($paths[$id])) {
@@ -1083,7 +1083,7 @@ final class FileDialogController
     private static function isOptimisticRename(string $newName, string $currentName): bool
     {
         return $newName !== '' && $newName !== $currentName
-            && !str_contains($newName, '/') && !str_contains($newName, '\\')
+            && !PathNormalizer::holdsASeparator($newName)
             && !RenameTargetName::leavesNoName($newName, $currentName);
     }
 

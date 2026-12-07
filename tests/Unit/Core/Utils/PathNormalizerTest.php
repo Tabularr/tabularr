@@ -57,6 +57,20 @@ final class PathNormalizerTest extends TestCase
         self::assertSame('', PathNormalizer::baseName('/', HostPlatform::Windows));
     }
 
+    /**
+     * A name a person types holds a separator when it holds a slash, or a backslash on Windows,
+     * because a Linux or macOS name may hold a backslash and a rename may keep it.
+     */
+    public function testANameHoldsABackslashAsASeparatorOnlyOnWindows(): void
+    {
+        self::assertFalse(PathNormalizer::holdsASeparator('Back\\Slash Show - S01E01.mkv', HostPlatform::Linux));
+        self::assertFalse(PathNormalizer::holdsASeparator('Back\\Slash Show - S01E01.mkv', HostPlatform::MacOs));
+        self::assertTrue(PathNormalizer::holdsASeparator('Back\\Slash Show - S01E01.mkv', HostPlatform::Windows));
+        self::assertTrue(PathNormalizer::holdsASeparator('Season 01/S01E01.mkv', HostPlatform::Linux));
+        self::assertTrue(PathNormalizer::holdsASeparator('Season 01/S01E01.mkv', HostPlatform::Windows));
+        self::assertFalse(PathNormalizer::holdsASeparator('S01E01.mkv', HostPlatform::Windows));
+    }
+
     /** A new name in the same folder is a rename, and any other folder is a move. */
     public function testSameFolderComparesTheFoldersOnly(): void
     {
