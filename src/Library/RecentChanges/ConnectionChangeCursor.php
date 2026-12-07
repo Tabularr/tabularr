@@ -25,6 +25,14 @@ final readonly class ConnectionChangeCursor
     public const string TAKEN_IN_PARTS = 'tabularr_taken_in_parts';
 
     /**
+     * The key of `$state` that holds the moment a read in parts may move `$since` to at most,
+     * because a library that an earlier part walked was changed again after the walk began and
+     * those changes were left to the next read. Get Recent Changes keeps it there until the read
+     * finishes and takes it out before an adapter sees the state, so no adapter reads or answers it.
+     */
+    public const string WALKED_THROUGH = 'tabularr_walked_through';
+
+    /**
      * @param int $since the newest change taken in, as Unix seconds in the service's clock
      * @param list<string> $seen the keys of the changes taken in inside the overlap before `$since`
      * @param array<string, string> $state what the adapter keeps between reads
@@ -53,6 +61,29 @@ final readonly class ConnectionChangeCursor
         unset($state[self::TIMED_OUT_READS]);
         if ($count > 0) {
             $state[self::TIMED_OUT_READS] = (string) $count;
+        }
+
+        return new self($this->since, $this->seen, $state, $this->taken);
+    }
+
+    /**
+     * The moment {@see WALKED_THROUGH} holds, or null when no part of the read left a change to
+     * the next read.
+     */
+    public function walkedThrough(): ?int
+    {
+        $moment = $this->state[self::WALKED_THROUGH] ?? '';
+
+        return ctype_digit($moment) ? (int) $moment : null;
+    }
+
+    /** The same cursor with {@see WALKED_THROUGH} set to `$moment`, where null takes it out. */
+    public function withWalkedThrough(?int $moment): self
+    {
+        $state = $this->state;
+        unset($state[self::WALKED_THROUGH]);
+        if ($moment !== null) {
+            $state[self::WALKED_THROUGH] = (string) $moment;
         }
 
         return new self($this->since, $this->seen, $state, $this->taken);

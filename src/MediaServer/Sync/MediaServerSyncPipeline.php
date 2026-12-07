@@ -1291,6 +1291,12 @@ final class MediaServerSyncPipeline
                 continue;
             }
             $walkedLibraryIds[] = $library->id;
+            // A walk that read every page saw each item the library held when its first page
+            // answered, which Get Recent Changes from Managers and Servers relies on to read a
+            // library at most once a run, see RecentChangesSync::readAndAct().
+            if ($stats->getPagesFailed() === $pagesFailedBefore) {
+                $stats->noteWalkedFolders(self::localFolders($library->locations, $run->pathMapper));
+            }
             if ($walk->watermark !== null && $stats->getPagesFailed() === $pagesFailedBefore) {
                 $state = $walk->watermark;
                 if ($walk->sweptWatermark !== null && !$sweep) {

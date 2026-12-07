@@ -95,6 +95,16 @@ final class MediaServerSyncStats
      */
     private array $readFolders = [];
 
+    /**
+     * The folders on this machine of the server libraries this run walked in full with no failed
+     * page, which Get Recent Changes from Managers and Servers keeps for the rest of its run, so a
+     * later part of the same changes does not walk the same library again. See
+     * {@see noteWalkedFolders()}.
+     *
+     * @var array<string, true>
+     */
+    private array $walkedFolders = [];
+
     /** The rows of any level this run changed, which a scan announces to the Media Table. */
     private readonly ChangedRows $changedRows;
 
@@ -268,6 +278,31 @@ final class MediaServerSyncStats
     }
 
     /**
+     * Notes the folders on this machine of a server library this run walked to its last page with
+     * no failed page, so the walk saw every item the library held when its first page answered.
+     *
+     * @param list<string> $folders
+     */
+    public function noteWalkedFolders(array $folders): void
+    {
+        foreach ($folders as $folder) {
+            if ($folder !== '') {
+                $this->walkedFolders[$folder] = true;
+            }
+        }
+    }
+
+    /**
+     * The folders {@see noteWalkedFolders()} noted.
+     *
+     * @return list<string>
+     */
+    public function walkedFolders(): array
+    {
+        return array_map(strval(...), array_keys($this->walkedFolders));
+    }
+
+    /**
      * Counts a listing that moved while a walk paged through it, which is not a failed page,
      * because the walk that saw it reads the listing once more and counts a second move as a
      * failed page itself. See {@see \App\MediaServer\Sync\MediaServerSatelliteWriter::eachPage()}.
@@ -348,6 +383,7 @@ final class MediaServerSyncStats
         $this->placedFailures += $other->placedFailures;
         $this->failedFolders += $other->failedFolders;
         $this->readFolders += $other->readFolders;
+        $this->walkedFolders += $other->walkedFolders;
         $this->listingsMoved += $other->listingsMoved;
         $this->sectionsSkipped += $other->sectionsSkipped;
         $this->sectionsFresh += $other->sectionsFresh;

@@ -1085,6 +1085,195 @@ final class RecentChangesSyncTest extends TestCase
         self::assertSame(0, $outcome->changes, 'The bulk add Plex lists again names no change.');
     }
 
+    /**
+     * A run walks a library at most once. On the owner's server on 2026-12-07 Plex saved the
+     * 21,560 movies of one library again after the library was switched to another metadata
+     * agent, and every run read the changes in parts of 1,000 titles and walked the whole library
+     * for each part, about 65 seconds, 9 times in one run and 8 in the next, until its 10 minutes
+     * ran out and the cursor stayed where the flood began. One walk answers every change of the
+     * library up to the moment it began, so the later parts read only the titles they name in
+     * other libraries, and the cursor moves past the whole flood.
+     */
+    public function testAFloodOfChangesInOneLibraryIsWalkedOnceAndTheCursorMovesPastIt(): void
+    {
+        $this->connections = [self::connection('plex_main', 'plex')];
+        $this->libraryPaths = ['/lib', '/tv'];
+        $began = self::NOW - 4_000;
+        $this->storeCursor($began, [], 'plex_main');
+        $this->holdMovies(9_000);
+        $this->db->exec("INSERT INTO media_titles VALUES (99999, '/tv/Show')");
+        $this->db->exec("INSERT INTO media_files VALUES (99999, '/tv/Show/S01E01.mkv', NULL)");
+        // Plex lists the changed movies by title, so the stamps of each part spread over the
+        // flood, and the first part holds its newest change, the moment the walk began after.
+        $walkFrom = self::NOW - 100;
+        $this->answers = self::floodParts(9, $began, $walkFrom, [4 => [new ConnectionChange('show:' . ($walkFrom - 50), $walkFrom - 50, ['/tv/Show/S01E01.mkv'])]]);
+        $passes = $this->walkingServer();
+
+        $outcome = $this->sync()->run(self::NOW, static fn(): bool => true);
+
+        self::assertCount(9, $this->queries, 'probe: the run read all nine parts');
+        self::assertSame(1, self::walksOf($passes, '/lib'), 'The library is walked once, by the first part, and not once per part.');
+        self::assertSame([['/lib/Movie 0', '...'], ['/tv/Show']], array_map(static fn(array $titles): array => count($titles) > 1 ? [$titles[0], '...'] : $titles, $passes->getArrayCopy()), 'The later parts read only the title they name in the other library.');
+        self::assertSame([['plex_main', $walkFrom, $this->cursorRows()[0][2]]], $this->cursorRows(), 'The cursor moves past the whole flood, so the next run asks only for what Plex saves after it.');
+        self::assertSame(9_001, $outcome->changes);
+        self::assertSame(9_001, $outcome->titlesRead);
+        self::assertSame([], $outcome->partial);
+        self::assertStringContainsString('Plex named 8,000 more titles in a library that Tabularr had already walked in this run, so that walk answered them and Tabularr did not walk the library again.', $outcome->sentence());
+    }
+
+    /**
+     * A movie of the walked library that Plex saved again after the walk began is not answered by
+     * the walk, so it is left to the next read rather than walked a second time: the cursor moves
+     * no further than the walk's moment and does not count the movie's change as seen, and the
+     * next run lists it again and reads it.
+     */
+    public function testAChangeAfterTheWalkBeganIsLeftToTheNextRunWithTheCursorAtTheWalk(): void
+    {
+        $this->connections = [self::connection('plex_main', 'plex')];
+        $this->libraryPaths = ['/lib'];
+        $began = self::NOW - 4_000;
+        $this->storeCursor($began, [], 'plex_main');
+        $this->holdMovies(3_000);
+        $walkFrom = self::NOW - 100;
+        $late = new ConnectionChange('late:' . ($walkFrom + 40), $walkFrom + 40, ['/lib/Movie 2500/Movie 2500.mkv']);
+        $this->answers = self::floodParts(3, $began, $walkFrom, [2 => [$late]]);
+        $passes = $this->walkingServer();
+
+        $outcome = $this->sync()->run(self::NOW, static fn(): bool => true);
+
+        self::assertSame(1, self::walksOf($passes, '/lib'), 'The library is walked once.');
+        self::assertCount(1, $passes, 'The movie saved after the walk began is not read in this run.');
+        $row = $this->cursorRows()[0];
+        self::assertSame($walkFrom, $row[1], 'The cursor moves no further than the moment the walk began after.');
+        self::assertStringNotContainsString('late:', $row[2], 'The movie\'s later change is not counted as seen.');
+        self::assertStringContainsString('the next run reads the 1 that Plex changed after the walk began', $outcome->sentence());
+
+        $this->answers = [Result::successWithObject(new ConnectionChangePage([$late], null, ['section:8' => '2:2']))];
+        $this->sync()->run(self::NOW + 900, static fn(): bool => true);
+
+        self::assertSame($walkFrom - SettingsRegistry::RECENT_CHANGES_OVERLAP_SECONDS, $this->queries[3]->since, 'The next run asks again from the walk\'s moment.');
+        self::assertSame(['/lib/Movie 2500'], $passes[1], 'and reads the movie.');
+        self::assertSame($walkFrom + 40, $this->cursorRows()[0][1]);
+    }
+
+    /**
+     * A run that its limit stops after the walk keeps the walk's moment in the cursor's state, so
+     * the run that finishes the read does not move the cursor past a change the walk left.
+     */
+    public function testTheWalksMomentOutlivesARunThatStopsBeforeTheReadFinishes(): void
+    {
+        $this->connections = [self::connection('plex_main', 'plex')];
+        $this->libraryPaths = ['/lib'];
+        $began = self::NOW - 4_000;
+        $this->storeCursor($began, [], 'plex_main');
+        $this->holdMovies(3_000);
+        $walkFrom = self::NOW - 100;
+        $late = new ConnectionChange('late:' . ($walkFrom + 40), $walkFrom + 40, ['/lib/Movie 1500/Movie 1500.mkv']);
+        $parts = self::floodParts(3, $began, $walkFrom, [1 => [$late]]);
+        $this->answers = [$parts[0], $parts[1]];
+        $passes = $this->walkingServer();
+
+        // The run stops once it has read the second part, which it still acts on and saves.
+        $outcome = $this->sync()->run(self::NOW, fn(): bool => count($this->queries) < 2);
+
+        self::assertTrue($outcome->stopped, 'probe: the run stopped after its second part');
+        $state = json_decode(RowCast::string($this->db->querySingle('SELECT state_json FROM runtime.connection_change_cursors')), true);
+        self::assertIsArray($state);
+        self::assertSame((string) $walkFrom, $state[ConnectionChangeCursor::WALKED_THROUGH] ?? null, 'The walk moment is kept with the part.');
+
+        $this->answers = [$parts[2]];
+        $this->sync()->run(self::NOW + 900, static fn(): bool => true);
+
+        self::assertSame($walkFrom, $this->cursorRows()[0][1], 'The run that finishes the read moves the cursor no further than the walk\'s moment.');
+        self::assertSame(2, self::walksOf($passes, '/lib'), 'Each run walks the library once.');
+    }
+
+    /**
+     * Holds `$count` movies, `/lib/Movie 0` on, each with one live file.
+     */
+    private function holdMovies(int $count): void
+    {
+        $this->db->exec('BEGIN');
+        for ($i = 0; $i < $count; $i++) {
+            $this->db->exec(sprintf("INSERT INTO media_titles VALUES (%d, '/lib/Movie %d')", 1000 + $i, $i));
+            $this->db->exec(sprintf("INSERT INTO media_files VALUES (%d, '/lib/Movie %d/Movie %d.mkv', NULL)", 1000 + $i, $i, $i));
+        }
+        $this->db->exec('COMMIT');
+    }
+
+    /**
+     * The answers of a Plex read of a flood in `$parts` parts of 1,000 changed movies each, every
+     * one stamped between `$began` and `$newest`, with the first part holding the change stamped
+     * `$newest`, and `$extra` adding changes to the part of its index.
+     *
+     * @param array<int, list<ConnectionChange>> $extra
+     * @return list<Result<ConnectionChangePage>>
+     */
+    private static function floodParts(int $parts, int $began, int $newest, array $extra = []): array
+    {
+        $answers = [];
+        for ($part = 0; $part < $parts; $part++) {
+            $changes = [];
+            for ($i = $part * 1000; $i < ($part + 1) * 1000; $i++) {
+                $stamp = $i === 0 ? $newest : $began + 1 + ($i * 7) % ($newest - $began - 1);
+                $changes[] = new ConnectionChange($i . ':' . $stamp, $stamp, [sprintf('/lib/Movie %d/Movie %d.mkv', $i, $i)], titleItemId: (string) $i);
+            }
+            array_push($changes, ...($extra[$part] ?? []));
+            $last = $part === $parts - 1;
+            $answers[] = Result::successWithObject(new ConnectionChangePage(
+                $changes,
+                null,
+                $last ? ['section:8' => '1:2'] : ['resume_section' => '8', 'resume_start' => (string) (($part + 1) * 1000)],
+                $last,
+            ));
+        }
+
+        return $answers;
+    }
+
+    /**
+     * A Plex whose scoped pass walks the library `/lib` for more than 100 of its titles, as the
+     * cost model does for 1,000 changed titles of a library of 21,560, and fetches fewer by id,
+     * and the titles each pass was given.
+     *
+     * @return \ArrayObject<int, list<string>>
+     */
+    private function walkingServer(): \ArrayObject
+    {
+        /** @var \ArrayObject<int, list<string>> $passes */
+        $passes = new \ArrayObject();
+        $this->mediaServers->method('syncScopedForPaths')->willReturnCallback(static function (MediaServerService $service, array $paths, MediaServerSyncRequest $request) use ($passes): array {
+            $titles = $request->pendingTitlePaths['plex_main'] ?? [];
+            $passes[] = $titles;
+            $stats = new MediaServerSyncStats();
+            if (count(array_filter($titles, static fn(string $title): bool => str_starts_with($title, '/lib/'))) > 100) {
+                $stats->noteWalkedFolders(['/lib']);
+            }
+
+            return ['plex_main' => $stats];
+        });
+
+        return $passes;
+    }
+
+    /**
+     * How many of the passes walked the library at `$folder`, which {@see walkingServer()} does
+     * for a pass given more than 100 of its titles.
+     *
+     * @param \ArrayObject<int, list<string>> $passes
+     */
+    private static function walksOf(\ArrayObject $passes, string $folder): int
+    {
+        $walks = 0;
+        foreach ($passes as $titles) {
+            if (count(array_filter($titles, static fn(string $title): bool => str_starts_with($title, $folder . '/'))) > 100) {
+                $walks++;
+            }
+        }
+
+        return $walks;
+    }
+
     /** The task's line says how far the read of a connection has come. */
     public function testTheLineSaysHowFarTheReadHasCome(): void
     {
@@ -1496,7 +1685,7 @@ final class RecentChangesSyncTest extends TestCase
         $titles = self::createStub(TitlePathResolver::class);
         $titles->method('getTitlePath')->willReturnCallback(static function (string $path): string {
             $parts = explode('/', $path);
-            return ($parts[1] ?? '') === 'lib' && isset($parts[2], $parts[3]) ? '/lib/' . $parts[2] : '';
+            return in_array($parts[1] ?? '', ['lib', 'tv'], true) && isset($parts[2], $parts[3]) ? '/' . $parts[1] . '/' . $parts[2] : '';
         });
         $libraries = self::createStub(LibraryRegistry::class);
         $libraries->method('getLibraries')->willReturnCallback(fn(): array => array_map(
