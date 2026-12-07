@@ -235,6 +235,18 @@ function loadPreview(key) {
     Promise.resolve(window.htmx.ajax("GET", url, {source: body, target: body, swap: "innerHTML"})).catch(() => previewFailed(body));
 }
 
+/**
+ * Puts the preview column back to the hint it opens with, from the dialog's template of it, when
+ * no subtitle is left to preview, as after Move to Trash took every subtitle of the list.
+ */
+function emptyPreview() {
+    const body = document.getElementById("subtitle-preview");
+    const empty = managerRoot()?.querySelector("template[data-subtitle-preview-empty]");
+    if (body && empty instanceof HTMLTemplateElement) {
+        body.replaceChildren(empty.content.cloneNode(true));
+    }
+}
+
 /** @param {HTMLElement} body */
 function previewFailed(body) {
     const message = body.querySelector("[data-subtitle-preview-message]");
@@ -716,7 +728,7 @@ function followStripRedraws() {
 /**
  * Draws the tree again from the files as they are now, keeping the check marks that still exist, and
  * then loads the preview column of the focused subtitle again, so the cue list and the player
- * show the file as a step left it. The column's player is kept for the same video, so the play
+ * show the file as a step left it, or shows the column's hint when no subtitle is left. The column's player is kept for the same video, so the play
  * position stays.
  *
  * @returns {Promise<void>} settles once the tree and the preview are drawn again
@@ -733,7 +745,16 @@ function refreshTree() {
     const values = htmxValuesOf(new URLSearchParams(String(root.dataset.scope || "")));
     return Promise.resolve(window.htmx.ajax("POST", "/partials/subtitles/tree", {source, target: region, swap: "innerHTML", values}))
         .finally(() => source.remove())
-        .then(() => loadPreview(focusedPreviewKey()))
+        .then(() => {
+            // A subtitle that is gone hands the focus to the first one shown, which loads its own
+            // preview, and when none is shown the column goes back to its hint.
+            const key = focusedPreviewKey();
+            if (key !== "") {
+                loadPreview(key);
+            } else if (root.querySelector(".sm-row-track.is-focused") === null) {
+                emptyPreview();
+            }
+        })
         .then(() => clearNote())
         // The strip of the New Subtitles row the dialog opened from is drawn again after the tree,
         // so it says what the files hold now and shows no alert a step has answered, such as Ads

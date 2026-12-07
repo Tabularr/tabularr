@@ -123,7 +123,7 @@ $collapsed = $viewState['preview_collapsed'];
                                     }
                                     $actionIconHtml = $action->iconHtml();
                                     ?>
-                                    <button type="button" class="menu-item<?= $action === SubtitleAction::Trash ? ' menu-item--danger' : '' ?>" role="menuitem" disabled
+                                    <button type="button" class="menu-item<?= $action->isDestructive() ? ' menu-item--danger' : '' ?>" role="menuitem" disabled
                                             data-subtitle-action="<?= ViewEscape::escape($action->value) ?>"
                                             data-label="<?= ViewEscape::escape($action->label()) ?>"
                                             data-verb="<?= ViewEscape::escape($action->pastParticiple()) ?>"
@@ -143,12 +143,9 @@ $collapsed = $viewState['preview_collapsed'];
                     <span class="sm-preview-rail-label">Preview</span>
                 </div>
                 <div class="sm-preview-body" id="subtitle-preview" data-preview-url="/partials/subtitles/preview">
-                    <?= EmptyState::open(small: true, fill: true, extra: 'sm-preview-placeholder') ?>
-                        <button type="button" class="btn btn--xs btn--icon btn--ghost sm-preview-hide" data-tooltip="Hide the preview" aria-label="Hide the preview"
-                                data-action="subtitles.toggle-preview"><?= Icon::ColumnHide->html() ?></button>
-                        <span data-subtitle-preview-message>Click a subtitle to see its cues.</span>
-                    <?= EmptyState::close() ?>
+                    <?php include __DIR__ . '/_subtitle-preview-empty.php'; ?>
                 </div>
+                <template data-subtitle-preview-empty><?php include __DIR__ . '/_subtitle-preview-empty.php'; ?></template>
             </section>
         </div>
         <div class="modal-body modal-body--flush sm-step-body" id="subtitle-step" data-step-slot="body" hidden></div>

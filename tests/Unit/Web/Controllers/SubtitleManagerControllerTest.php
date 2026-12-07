@@ -538,6 +538,11 @@ final class SubtitleManagerControllerTest extends TestCase
 
         self::assertMatchesRegularExpression('/<button type="button" class="btn btn--danger" data-action="subtitles\.apply"/', $html);
         self::assertStringNotContainsString('btn--primary-warning', $html);
+        // The step's own icon, in the stepper and over its list, is red too, as the More menu's row is.
+        self::assertStringContainsString('<span class="sm-stepper-now sm-stepper-now--danger">', $html);
+        self::assertStringContainsString('<div class="sm-act-head sm-act-head--danger">', $html);
+        $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/subtitle-step.css');
+        self::assertMatchesRegularExpression('/\.sm-stepper-now--danger > i,\s*\.sm-act-head--danger h3 > i \{\s*color: var\(--danger-icon\);/', $css);
     }
 
     public function testBasicSyncPreviewsEveryCueBeforeAndAfterAndNamesBothTasks(): void
