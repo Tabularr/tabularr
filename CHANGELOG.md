@@ -1395,6 +1395,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Performance — Metadata Matches finds a title by its ID as fast as by its name.** A search of
+  Metadata Matches by a TMDB, TVDB, or IMDb ID read every provider record Tabularr keeps, so on a
+  library of 90,000 records it took 52 to 57 ms where a search by name took 20 ms. The records are
+  now indexed by the IDs they name, and an ID search takes 19 to 21 ms. Updating adds the indexes
+  in a fraction of a second.
 - **UI — The slim selection band shows a task's message beside Choose Task.** With the media
   panel's band set to Slim, the message a task launch writes beside *Choose Task...*, such as
   "Queued Rename Files for 2 files.", was hidden, and no toast said it either. It shows on the
