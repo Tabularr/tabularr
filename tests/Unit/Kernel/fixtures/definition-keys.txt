@@ -278,6 +278,7 @@ App\MediaProcessing\Subtitles\Downloads\SubtitleManagerWebhookSetups
 App\MediaProcessing\Subtitles\Downloads\SubtitleRejections
 App\MediaProcessing\Subtitles\Downloads\SubtitleResyncs
 App\MediaProcessing\Subtitles\Checks\NewSubtitleLinks
+App\MediaProcessing\Subtitles\Checks\NewSubtitleReads
 App\MediaProcessing\Subtitles\Conversion\SubtitleConversionPipeline
 App\MediaProcessing\Subtitles\Conversion\SubtitleConverterFactory
 App\MediaProcessing\Subtitles\Embedding\BlankForcedSubtitleInserter

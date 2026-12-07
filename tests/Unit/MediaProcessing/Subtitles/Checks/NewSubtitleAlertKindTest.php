@@ -94,7 +94,7 @@ final class NewSubtitleAlertKindTest extends TestCase
         }
     }
 
-    /** The menu names each kind, in the order the owner listed them, with All first in the page's own markup. */
+    /** The menu names each kind, in the order the menu lists them, with All first in the page's own markup. */
     public function testTheMenuNamesTheKindsInTheirOrder(): void
     {
         self::assertSame(
