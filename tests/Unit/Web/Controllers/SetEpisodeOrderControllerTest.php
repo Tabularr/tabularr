@@ -368,6 +368,28 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     }
 
     /**
+     * EPISODE-MATCHING-WRONG-FILE-DIALOG, from REVIEW-EVERY-ORDER-AND-JELLYFIN-EMBY: the Set panel of
+     * an open card asks for its count as the card is drawn, and a card is a preview, which asks a
+     * server nothing (owner, 2026-12-06). So the panel counts only from a read the dialog already
+     * kept, says plainly when none is kept, and the read happens when the person opens the dialog.
+     */
+    public function testTheCardsSetCountComesOnlyFromAKeptReadAndAsksTheServerNothing(): void
+    {
+        $query = ['connection' => 'plex-1', 'wish' => 'order:tvdbDvd', 'server' => 'Plex'];
+
+        $none = $this->controller()->wouldShow(self::routed('GET', $query))->getBody();
+        self::assertSame([], $this->orders->reads, 'Opening a card on an order reads nothing from the server.');
+        self::assertStringContainsString('Tabularr has not read Plex&#039;s own list of this order yet, so it counts no files here. Set in Plex reads the list and shows what Plex would show.', $none);
+
+        $this->series(['wish' => 'order:tvdbDvd']);
+        $reads = $this->orders->reads;
+        self::assertNotSame([], $reads, 'The dialog reads the series and keeps what it read.');
+        $kept = $this->controller()->wouldShow(self::routed('GET', $query))->getBody();
+        self::assertSame($reads, $this->orders->reads, 'The kept read answers without asking the server again.');
+        self::assertStringContainsString('as the right episode in its own list of this order', $kept);
+    }
+
+    /**
      * EPISODE-MATCHING-WRONG-FILE-DIALOG 8.4: the Refresh in Plex of an Episode Matching card's Plex
      * panel says what reads the orders afterwards, the next sync, because no dialog stands open there.
      */

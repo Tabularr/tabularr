@@ -17,6 +17,7 @@ use App\Web\Presenters\EpisodeOrderWayAction;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\Logo;
 use App\Web\Presenters\MatchesViewName;
+use App\Web\Presenters\OrderPrediction;
 use App\Web\Presenters\RowMenu;
 use App\Web\Presenters\SiteIdLink;
 use App\Web\Presenters\Spinner;
@@ -251,8 +252,8 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                         <p class="pm-reach__fact"><?= ViewEscape::escape($panel->fact) ?></p>
                     <?php endif; ?>
                     <?php if ($panel->predicts): ?>
-                        <?php // The count from the server's own list of the order replaces the one from TMDB's or TVDB's episodes once it arrives.?>
-                        <p class="pm-reach__why" hx-get="<?= ViewEscape::escape('/partials/title/' . $row->titleId . '/set-episode-order/would-show?' . http_build_query(['connection' => $panel->connection, 'wish' => $panel->wish, 'server' => $panel->name], '', '&', PHP_QUERY_RFC3986)) ?>" hx-trigger="load" hx-swap="outerHTML"><?= ViewEscape::escape($panel->why) ?></p>
+                        <?php // A card asks a server nothing, so the count comes from the read the Set dialog kept, and until it arrives the panel says no read is kept.?>
+                        <p class="pm-reach__why" hx-get="<?= ViewEscape::escape('/partials/title/' . $row->titleId . '/set-episode-order/would-show?' . http_build_query(['connection' => $panel->connection, 'wish' => $panel->wish, 'server' => $panel->name], '', '&', PHP_QUERY_RFC3986)) ?>" hx-trigger="load" hx-swap="outerHTML"><?= ViewEscape::escape(OrderPrediction::notKept($panel->name, $panel->typeLabel)) ?></p>
                     <?php elseif ($panel->why !== ''): ?>
                         <p class="pm-reach__why"><?= ViewEscape::escape($panel->why) ?></p>
                     <?php endif; ?>

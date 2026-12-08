@@ -188,7 +188,8 @@ final class ReviewMatchesContentViewTest extends TestCase
      * OWNER-SET-ORDER-NO-WAIT: Plex shows a series as its own list of an order gives it, which can
      * differ from TMDB's episodes, so the Set in Plex panel of an open card asks for the count from
      * that list as soon as the card is drawn, and it names the files Plex would still show wrong
-     * before the press. Until it arrives the count from TMDB's episodes stands.
+     * before the press. A card asks a server nothing, so the count comes only from the read the
+     * dialog kept, and until it arrives the panel says plainly that Tabularr has not read the list.
      */
     public function testTheSetPanelAsksForTheCountFromTheServersOwnList(): void
     {
@@ -202,7 +203,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => 'themoviedb|aired:']);
 
         self::assertMatchesRegularExpression(
-            '~<p class="pm-reach__why" hx-get="/partials/title/5/set-episode-order/would-show\?connection=plex_main&amp;wish=[^"&]+&amp;server=Plex%20Main" hx-trigger="load" hx-swap="outerHTML">Plex Main would show all 2 files as the right episode\.</p>~',
+            '~<p class="pm-reach__why" hx-get="/partials/title/5/set-episode-order/would-show\?connection=plex_main&amp;wish=[^"&]+&amp;server=Plex%20Main" hx-trigger="load" hx-swap="outerHTML">Tabularr has not read Plex Main&\#039;s own list of this order yet, so it counts no files here\. Set in Plex reads the list and shows what Plex Main would show\.</p>~',
             $html,
         );
     }

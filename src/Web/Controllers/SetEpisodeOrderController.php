@@ -167,18 +167,30 @@ final class SetEpisodeOrderController
     /**
      * GET /partials/title/{id}/set-episode-order/would-show, the sentence of the Set panel of an
      * Episode Matching card, counted from the server's own list of the order the card is open on.
-     * It reads the series as the dialog does, from what the dialog kept where that holds and from
-     * the server otherwise, and keeps what it read, so the dialog shows the series at once later.
+     * A card is a preview, which asks a server nothing, so it counts only from the read the Set
+     * dialog kept, and says plainly when none is kept, because the dialog reads the list when a
+     * person opens it.
      */
     public function wouldShow(Request $request): Response
     {
-        $read = $this->read($request)->log($this->resultHandler, __METHOD__);
+        $titleId = $request->getRouteId() ?? 0;
+        $connection = $this->preview->connection($request->getStringQuery('connection'));
         $server = $request->getStringQuery('server');
-        $preview = $read->isSuccess() ? $read->getValue() : new OrderPreview($request->getRouteId() ?? 0, '', [], null, ReaderMessage::of($read), null);
+        if ($connection === null) {
+            return Response::html($this->viewRenderer->render('partials/review-matches-would-show.php', ['sentence' => 'That series is no longer on the media server.']));
+        }
+        $type = OrderServer::labelOf($connection);
+        $server = $server !== '' ? $server : $type;
+        $read = $this->preview->readMany($connection, [$titleId => OrderWish::of($request->getStringQuery('wish'))], keptOnly: true)->log($this->resultHandler, __METHOD__);
+        $one = $read->isSuccess() ? $read->getValue()[$titleId] ?? null : null;
+        $failed = $read->isFailure() ? ReaderMessage::of($read) : ($one !== null && $one->isFailure() ? ReaderMessage::of($one) : '');
+        $sentence = match (true) {
+            $failed !== '' => OrderPrediction::sentences(new OrderPreview($titleId, '', [], null, $failed, null), $server),
+            $one === null  => OrderPrediction::notKept($server, $type),
+            default        => OrderPrediction::sentences($one->getValue(), $server),
+        };
 
-        return Response::html($this->viewRenderer->render('partials/review-matches-would-show.php', [
-            'sentence' => OrderPrediction::sentences($preview, $server !== '' ? $server : $preview->server),
-        ]));
+        return Response::html($this->viewRenderer->render('partials/review-matches-would-show.php', ['sentence' => $sentence]));
     }
 
     /**
