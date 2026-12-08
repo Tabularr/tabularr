@@ -4474,7 +4474,7 @@ final class SettingsRegistry
      *
      * @var list<int>
      */
-    public const array MEDIASERVER_OWED_READ_DELAYS_SECONDS = [60, 300, 900];
+    public const array MEDIASERVER_OWED_READ_DELAYS_SECONDS = [60, 240, 600];
 
     /**
      * How many scans of its library a media server may finish without listing a waiting file
