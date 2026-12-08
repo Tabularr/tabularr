@@ -82,6 +82,10 @@ final readonly class TaskRunSummary implements TaskOutcome
         public string $closingNote = '',
         /** Whether the task queued its deferred files again by itself. */
         public bool $deferredRetried = false,
+        /** The skipped files the task monitor lists under Blocked, the read-only refusals among them. */
+        public int $blockedSkipped = 0,
+        /** The checked files the task monitor lists under Blocked rather than Unchanged. */
+        public int $blockedChecked = 0,
     ) {}
 
     /** The same counts under a sentence the task worked out for itself. */
@@ -157,6 +161,8 @@ final readonly class TaskRunSummary implements TaskOutcome
             unseenFiles: $state->getUnseenFiles(),
             closingNote: $state->getClosingNote(),
             deferredRetried: $state->deferredRetried(),
+            blockedSkipped: $state->getTotalBlockedSkipped(),
+            blockedChecked: $state->getTotalBlockedChecked(),
         );
     }
 
@@ -417,15 +423,18 @@ final readonly class TaskRunSummary implements TaskOutcome
     private function failureSentence(): string
     {
         $clauses = [sprintf('%s of %s failed', CountFormatter::format($this->failed), CountFormatter::withNoun($this->total, 'file', 'files'))];
-        if ($this->evaluated > 0) {
-            $clauses[] = CountFormatter::withNoun($this->evaluated, 'was checked', 'were checked');
+        if ($this->checked() > 0) {
+            $clauses[] = CountFormatter::withNoun($this->checked(), 'was checked', 'were checked');
         }
         foreach ($this->effectClauses() as $clause) {
             $clauses[] = $clause;
         }
-        if ($this->skipped > 0) {
+        if ($this->plainlySkipped() > 0) {
             $reasons = $this->skipReasons();
-            $clauses[] = CountFormatter::withNoun($this->skipped, 'was skipped', 'were skipped') . ($reasons === '' ? '' : ' (' . $reasons . ')');
+            $clauses[] = CountFormatter::withNoun($this->plainlySkipped(), 'was skipped', 'were skipped') . ($reasons === '' ? '' : ' (' . $reasons . ')');
+        }
+        if ($this->blocked() > 0) {
+            $clauses[] = CountFormatter::withNoun($this->blocked(), 'was blocked', 'were blocked') . $this->blockedReasons();
         }
 
         return ListWords::joined($clauses) . '.';
@@ -437,7 +446,7 @@ final readonly class TaskRunSummary implements TaskOutcome
      */
     private function describeBreakdown(): string
     {
-        $parts = [CountFormatter::format($this->evaluated) . ' checked'];
+        $parts = [CountFormatter::format($this->checked()) . ' checked'];
         if ($this->changed > 0) {
             $parts[] = CountFormatter::format($this->changed) . ' changed';
         }
@@ -447,14 +456,64 @@ final readonly class TaskRunSummary implements TaskOutcome
         if ($this->matched > 0) {
             $parts[] = CountFormatter::format($this->matched) . ' matches';
         }
-        if ($this->skipped > 0) {
+        if ($this->plainlySkipped() > 0) {
             $reasons = $this->skipReasons();
             $parts[] = $reasons === ''
-                ? CountFormatter::format($this->skipped) . ' skipped'
-                : sprintf('%s skipped (%s)', CountFormatter::format($this->skipped), $reasons);
+                ? CountFormatter::format($this->plainlySkipped()) . ' skipped'
+                : sprintf('%s skipped (%s)', CountFormatter::format($this->plainlySkipped()), $reasons);
+        }
+        if ($this->blocked() > 0) {
+            $parts[] = CountFormatter::format($this->blocked()) . ' blocked' . $this->blockedReasons();
         }
 
         return implode(', ', $parts) . ' of ' . CountFormatter::format($this->total);
+    }
+
+    /**
+     * The checked files the task monitor lists under its Changed, Unchanged, and Staged tabs,
+     * which leaves out those it lists under Blocked.
+     */
+    private function checked(): int
+    {
+        return max(0, $this->evaluated - $this->blockedChecked);
+    }
+
+    /** The skipped files the task monitor lists under Skipped and Deferred rather than Blocked. */
+    private function plainlySkipped(): int
+    {
+        return max(0, $this->skipped - $this->blockedSkipped);
+    }
+
+    /** The files the task monitor lists under Blocked. */
+    private function blocked(): int
+    {
+        return $this->blockedSkipped + $this->blockedChecked;
+    }
+
+    /**
+     * The named parts of the blocked count, as " (1 read only, 2 outside every library)", or ''.
+     * They ride inside the blocked count once the run counted its blocked files, and inside the
+     * skip count of a summary that did not.
+     */
+    private function blockedReasons(): string
+    {
+        $reasons = $this->blockedSkipped > 0 ? $this->blockedSkipReasons() : [];
+
+        return $reasons === [] ? '' : ' (' . implode(', ', $reasons) . ')';
+    }
+
+    /** @return list<string> The read-only refusals and the files outside every library, as "1 read only". */
+    private function blockedSkipReasons(): array
+    {
+        $reasons = [];
+        if ($this->readOnly > 0) {
+            $reasons[] = CountFormatter::format($this->readOnly) . ' read only';
+        }
+        if ($this->outsideLibrary > 0) {
+            $reasons[] = CountFormatter::format($this->outsideLibrary) . ' outside every library';
+        }
+
+        return $reasons;
     }
 
     /** @return list<string> What the run did to the files it checked, as "3 changed". */
@@ -486,11 +545,8 @@ final readonly class TaskRunSummary implements TaskOutcome
             $breakdown = FileUseCause::formatCounts($this->deferredCauses);
             $reasons[] = CountFormatter::format($this->deferred) . ' deferred' . ($breakdown === '' ? '' : ': ' . $breakdown);
         }
-        if ($this->readOnly > 0) {
-            $reasons[] = CountFormatter::format($this->readOnly) . ' read only';
-        }
-        if ($this->outsideLibrary > 0) {
-            $reasons[] = CountFormatter::format($this->outsideLibrary) . ' outside every library';
+        if ($this->blockedSkipped === 0) {
+            array_push($reasons, ...$this->blockedSkipReasons());
         }
         foreach ($this->protectedBy as $policy => $count) {
             $reasons[] = CountFormatter::format($count) . ' protected by "' . $policy . '"';

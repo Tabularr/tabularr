@@ -476,6 +476,25 @@ final class BatchItemProcessorOutcomeRoutingTest extends TestCase
         self::assertSame(2, $state->getTotalSkipped());
     }
 
+    /**
+     * The run counts the files whose rows the monitor's Blocked tab lists, so its closing sentence
+     * names the same number as the tab: a skip or a check whose reason blocks the task's work, and
+     * a read-only refusal, but not a skip that needed nothing or a deferral.
+     */
+    public function testTheRunCountsTheFilesItsBlockedTabLists(): void
+    {
+        $state = new ProcessState();
+        $blocked = FileReport::summary(FileReport::REASON_NOT_FOUND);
+        $this->record(ProcessOutcome::skipped()->withReport($blocked), mediaFileId: 5, buffer: $this->buffer(), state: $state);
+        $this->record(ProcessOutcome::skippedReadOnly(), mediaFileId: 5, buffer: $this->buffer(), state: $state);
+        $this->record(ProcessOutcome::evaluated()->withReport($blocked), mediaFileId: 5, buffer: $this->buffer(), state: $state);
+        $this->record(ProcessOutcome::skipped()->withReport(FileReport::summary(FileReport::REASON_PROCESSED)), mediaFileId: 5, buffer: $this->buffer(), state: $state);
+        $this->record(ProcessOutcome::deferred(reason: 'modified 2 s ago')->withReport($blocked), mediaFileId: 5, buffer: $this->buffer(), state: $state);
+
+        self::assertSame([2, 1], [$state->getTotalBlockedSkipped(), $state->getTotalBlockedChecked()]);
+        self::assertSame([4, 1], [$state->getTotalSkipped(), $state->getTotalEvaluated()]);
+    }
+
     /** The row tells a file the task could not work on from one that needed nothing, and says why. */
     public function testTheRowTellsABlockedFileFromOneThatNeededNothing(): void
     {
