@@ -138,7 +138,7 @@ final class JellyfinFamilyShowOrdersTest extends TestCase
         self::assertFalse($episodes[2]->matched());
     }
 
-    public function testTheServerListsNoOrderAndNoUpdateAndNumbersByFile(): void
+    public function testTheServerListsNoOrderAndNumbersByFile(): void
     {
         $orders = $this->orders();
         $show = new ServerShow('s1', 's1', 'Lanternfish', 2019, 'lib-1', 'Series', '', [], '', null, 3, numbersByFile: true);
@@ -146,7 +146,6 @@ final class JellyfinFamilyShowOrdersTest extends TestCase
         self::assertTrue($orders->numbersEpisodesByFile());
         self::assertSame(['jellyfin', 'emby'], $orders->types());
         self::assertFailed($orders->inOrder($this->connection('jellyfin'), self::BASE, $show, ''));
-        self::assertFailed($orders->updating($this->connection('jellyfin'), self::BASE, $show), 'A wait reads the episodes instead.');
         self::assertSame([], $this->requests);
         self::assertSame('server-1', self::assertSucceeded($orders->serverId($this->connection('jellyfin'), self::BASE)));
     }

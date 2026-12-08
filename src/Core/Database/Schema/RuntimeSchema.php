@@ -396,6 +396,11 @@ final class RuntimeSchema
             $main->exec($sql);
         }
 
+        foreach (self::orderFollowUpStatements() as $sql) {
+            /* sql-identifier: orderFollowUpStatements() returns only literal DDL */
+            $main->exec($sql);
+        }
+
         foreach (self::plexProviderRequestStatements() as $sql) {
             /* sql-identifier: plexProviderRequestStatements() returns only literal DDL */
             $main->exec($sql);
@@ -1473,6 +1478,36 @@ final class RuntimeSchema
                 episodes_json TEXT    NOT NULL,
                 PRIMARY KEY (connection_id, metadata_id, order_id)
             )',
+        ];
+    }
+
+    /**
+     * `runtime.mediaserver_order_follow_ups` holds one row for each series whose order Set Episode
+     * Order set while the server still showed some of its files as before: the server's own id, the
+     * show's GUID, the files that wait, each with the episode the server's list of the order gives it,
+     * as JSON, and the rest of the series' outcome, which Finish Media Server Reads keeps when it
+     * reads the series again at the times of {@see \App\Config\SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS}.
+     * Losing a row loses only that last check, because the series' other reads still follow it.
+     *
+     * @return list<string>
+     */
+    public static function orderFollowUpStatements(): array
+    {
+        return [
+            'CREATE TABLE IF NOT EXISTS "runtime"."mediaserver_order_follow_ups" (
+                connection_id  INTEGER NOT NULL,
+                media_title_id INTEGER NOT NULL,
+                server_id      TEXT    NOT NULL,
+                guid           TEXT    NOT NULL,
+                set_at         TEXT    NOT NULL,
+                reads          INTEGER NOT NULL DEFAULT 0,
+                next_read_at   TEXT    NOT NULL,
+                waiting_json   TEXT    NOT NULL,
+                outcome_rest   TEXT    NOT NULL DEFAULT \'\',
+                outcome_kind   TEXT    NOT NULL DEFAULT \'\',
+                PRIMARY KEY (connection_id, media_title_id)
+            ) WITHOUT ROWID',
+            'CREATE INDEX IF NOT EXISTS runtime.idx_mediaserver_order_follow_ups_next ON mediaserver_order_follow_ups(next_read_at)',
         ];
     }
 

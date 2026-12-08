@@ -139,7 +139,11 @@ final class EpisodeOrderReachesTest extends TestCase
         self::assertSame('Plex Main would show fewer files as the right episode in this order than it shows now.', $fewer->warn);
 
         $switch = self::named(self::row($lines, [self::tabularr(1), self::plex(2, [0, 1, 2])], $right)->reaches(0, new DateFormatter(), self::AFTER_TVDB_STOP), 'Plex Main');
-        self::assertSame('Plex Main would show all 10 files as the right episode. Plex stopped offering TVDB\'s orders on December 3, 2026, so set this order while Plex still shows every file as the right episode.', $switch->why);
+        self::assertSame(
+            ['Plex Main would show all 10 files as the right episode.', 'Plex stopped offering TVDB\'s orders on December 3, 2026, so set this order while Plex still shows every file as the right episode.'],
+            [$switch->why, $switch->after],
+            'The count from Plex\'s own list replaces the first sentence alone.',
+        );
         self::assertSame('', $switch->warn);
 
         $wrongNow = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 4, 0, true, 'Plex')];
@@ -356,6 +360,32 @@ final class EpisodeOrderReachesTest extends TestCase
                 }
             }
         }
+    }
+
+    /**
+     * OWNER-ORDER-FOUND-PLEX-DONE-WITH-WRONG-FILES 1: a server that shows the series in the card's
+     * order but shows some of its files as the wrong episode is not done. Its panel points to an
+     * order the server lists that has every file at its number, with that order's Set, and where the
+     * server lists none, says what a person does in the server.
+     */
+    public function testAServerThatShowsFilesWrongInTheCardsOrderIsNeverDone(): void
+    {
+        $lines = [self::line('Aired', 'aired:', new EpisodeOrderScore(10, 0, 0, 0, null)), self::tvdb()];
+        $wrong = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 2, 0, true, 'Plex')];
+
+        $plex = self::named(self::row($lines, [self::tabularr(1), self::plex(1, [0])], $wrong)->reaches(1, new DateFormatter(), self::AFTER_TVDB_STOP), 'Plex Main');
+        self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::SetInPlex], [$plex->state, $plex->action]);
+        self::assertSame($lines[0]->plexWish(\App\MetadataProvider\Models\ExternalIdScheme::Tmdb), $plex->wish, 'Its Set opens on the order that has every file.');
+        self::assertSame('Plex Main shows this series in this order, which Plex no longer offers, and shows 2 files as the wrong episode in it. Plex Main lists TMDB Aired, which has all 10 files at the same episode number, so set TMDB Aired in Plex.', $plex->why);
+
+        $none = self::named(self::row([self::tvdb()], [self::tabularr(0), self::plex(0, [])], $wrong)->reaches(0, new DateFormatter(), self::AFTER_TVDB_STOP), 'Plex Main');
+        self::assertSame([EpisodeOrderReach::CHECK, null, 'Check in Plex'], [$none->state, $none->action, $none->stateWords()]);
+        self::assertSame('Plex Main shows this series in this order, which Plex no longer offers, and shows 2 files as the wrong episode in it, and Plex Main lists no other order that has every file at its number. Choose Refresh Metadata from the series\' menu in Plex, which reads its episodes again.', $none->why);
+
+        $jellyfinWrong = [new EpisodeServerShows(7, 'Jellyfin', 'jellyfin', 10, 3, 0, false, 'Jellyfin')];
+        $jellyfin = self::named(self::row([self::dvd(), self::aired()], [self::jellyfin(0, lists: [0], wishes: [0 => 'order:dvd'])], $jellyfinWrong)->reaches(0, new DateFormatter()), 'Jellyfin');
+        self::assertSame([EpisodeOrderReach::CHECK, 'Check in Jellyfin'], [$jellyfin->state, $jellyfin->stateWords()]);
+        self::assertSame('Jellyfin shows this series in this order and shows 3 files as the wrong episode in it, and Jellyfin lists no other order that has every file at its number. Refresh the series\' metadata in Jellyfin and choose to replace all of it, which reads its episodes again.', $jellyfin->why);
     }
 
     public function testEverythingIsDoneWhereTheOrderShowsRightEverywhere(): void

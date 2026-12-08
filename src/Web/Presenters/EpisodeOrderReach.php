@@ -7,8 +7,9 @@ namespace App\Web\Presenters;
 /**
  * One panel under an Episode Matching card's season table: one place the card's order has to
  * reach, such as Tabularr, a Plex server, or the files on disk, and what that place needs. A panel
- * says only Done, a button, Not needed, or Not possible with its reason, and names no order but
- * the card's, which its sentences call "this order".
+ * says Done, a button, Not needed, Not possible, or Check in the server with its reason, and names
+ * no order but the card's, which its sentences call "this order", except a server's panel that
+ * points to another order it lists because it shows files wrong in the card's.
  */
 final readonly class EpisodeOrderReach
 {
@@ -26,6 +27,13 @@ final readonly class EpisodeOrderReach
 
     /** Tabularr cannot move the place to the card's order, which the reason says why. */
     public const string NOT_POSSIBLE = 'not-possible';
+
+    /**
+     * The server shows the series in the card's order but shows some of its files as the wrong
+     * episode, lists no other order that has every file at its number, and a person checks the
+     * series in the server, which the reason says how.
+     */
+    public const string CHECK = 'check';
 
     /** The place of Tabularr itself, which draws the brand's mark. */
     public const string TABULARR = 'tabularr';
@@ -45,7 +53,7 @@ final readonly class EpisodeOrderReach
     /**
      * @param string $place {@see TABULARR}, {@see SERVER}, {@see PLEXMATCH}, {@see FILES}, or {@see PROVIDER}.
      * @param string $name The panel's heading, such as Tabularr, the server's name, or Files on Disk.
-     * @param string $state {@see DONE}, {@see ACTION}, {@see WORKING}, {@see NOT_NEEDED}, or {@see NOT_POSSIBLE}.
+     * @param string $state {@see DONE}, {@see ACTION}, {@see WORKING}, {@see NOT_NEEDED}, {@see NOT_POSSIBLE}, or {@see CHECK}.
      * @param string $why The sentence under the state, '' for none.
      * @param EpisodeOrderWayAction|null $action The button of an {@see ACTION} panel.
      * @param string $logo The logo key of a media server's panel.
@@ -63,6 +71,10 @@ final readonly class EpisodeOrderReach
      *                           '' for the first that holds the series.
      * @param string $typeLabel The name of the media server's type, such as Jellyfin, which the
      *                          button's words name.
+     * @param bool $predicts Whether `$why` counts what the server would show from TMDB's or TVDB's
+     *                       episodes, which the card replaces with the count from the server's own
+     *                       list of the order as soon as it has read it.
+     * @param string $after A sentence after `$why` that the count from the server's list leaves standing.
      */
     public function __construct(
         public string $place,
@@ -79,6 +91,8 @@ final readonly class EpisodeOrderReach
         public string $warn = '',
         public string $connection = '',
         public string $typeLabel = '',
+        public bool $predicts = false,
+        public string $after = '',
     ) {}
 
     /**
@@ -100,6 +114,12 @@ final readonly class EpisodeOrderReach
         return clone($this, ['fact' => $fact, 'factWrong' => $wrong]);
     }
 
+    /** The same panel, whose count the card replaces with the one from the server's own list where `$predicts`. */
+    public function predicting(bool $predicts): self
+    {
+        return clone($this, ['predicts' => $predicts]);
+    }
+
     /** The same panel with a sentence before its button. */
     public function withWarn(string $warn): self
     {
@@ -113,6 +133,11 @@ final readonly class EpisodeOrderReach
             self::DONE         => 'Done',
             self::NOT_NEEDED   => 'Not needed',
             self::NOT_POSSIBLE => 'Not possible',
+            self::CHECK        => match ($this->typeLabel) {
+                'Jellyfin' => 'Check in Jellyfin',
+                'Emby'     => 'Check in Emby',
+                default    => 'Check in Plex',
+            },
             default            => '',
         };
     }

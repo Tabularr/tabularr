@@ -93,7 +93,7 @@ final class MatchesViewName
                 EpisodeOrderGroup::Changed->label()    => 'Tabularr set the order a media server shows the series in.',
             ],
             MatchesArea::Servers => [
-                'Wrong Episodes' => 'A media server shows the file as another episode, or matches it to no episode.',
+                'Wrong Episodes' => 'A media server shows the file as another episode, or matches it to no episode, and its series waits for nothing under Episode Matching. Order Pending lists the files of a series that waits there.',
                 'Order Pending'  => 'A media server shows the file wrong, and its series waits under Episode Matching, so the file often shows right once the series\' order is set.',
             ],
             MatchesArea::Compare => [

@@ -569,11 +569,28 @@ All notable changes to this project are documented here. The format follows
   Tabularr. Before the browser opens, the Plex Account row of the connection dialog, the line under
   a Plex that Setup found, and the dialog's status line say that plex.tv opens in your web browser
   and that you come back to this window once plex.tv says that you signed in.
-- **Performance — Set Episode Order in Plex ends a series as soon as Plex has applied its order.**
-  After it changes a series, Tabularr asks Plex every half second whether it is still updating
-  metadata, and reads the series once it is done, rather than reading the series every 3 seconds
-  until two reads agree. On the lab, a pin of a series in one library took 3.3 seconds instead of
-  6.8 to 7.9, and a change with the watch history saved and put back 5.4 seconds instead of 8.2.
+- **Performance — Set Episode Order in Media Servers ends a series without waiting for the server.**
+  After it sets the order of a series in Plex, Jellyfin, or Emby, Tabularr reads the series once
+  and records what the server shows, rather than waiting until the server has applied the order,
+  so a run ends in seconds. A file the server has not moved yet is reported as waiting for the
+  server and not as an error, and Finish Media Server Reads reads the series again after 1, 5, and
+  15 minutes, with the Episode Matching card following each read. Only a file the server still
+  shows otherwise after those reads is reported as wrong. A file the server's own list of the order
+  gives another episode or none is named in the result and is no error, because the order sets it
+  so. Under Episode: Set in Media Servers, the column that says what a Set did is now named Result,
+  because it says what the server showed as well as what became of the watch marks.
+- **UI — Set in Plex, Set in Jellyfin, and Set in Emby say what the server's own list of the order
+  gives.** Before you press the button, the panel on an Episode Matching card reads the order from
+  the server and says how many files the server would show as the right episode in it, and names
+  each file it would show as another episode or as none, such as S01E11.
+- **UI — A busy button keeps its look.** Search Match, Check Again, Refresh, Try Again, and Set in
+  Plex, Jellyfin, and Emby keep their color, edge, and place while they work, with a spinning icon
+  and the busy cursor, rather than looking pressed in.
+- **UI — Wrong Episodes says which series it leaves out.** Its definition under What Each View's
+  Name Means on Metadata Matches says that it lists the files of a series that waits for nothing
+  under Episode Matching, and that Order Pending lists the files of a series that waits there, so
+  an Episode Matching card can count files a media server shows wrong while Wrong Episodes counts
+  none of them.
 - **Performance — The put-back reads the accounts' watch history together.** After *Set Episode
   Order in Plex* changes a series, the watch history of several accounts is read a few at a time,
   as the save reads it, and each account's once.
@@ -1631,6 +1648,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — A media server's panel on an Episode Matching card is no longer Done while the server shows
+  files as the wrong episode.** Where the server shows the series in the card's order but shows
+  some of its files wrong, the panel points to another order the server lists that has every file
+  at its episode number, with that order's Set in Plex, Set in Jellyfin, or Set in Emby, and where
+  the server lists no such order, it says Check in Plex, Check in Jellyfin, or Check in Emby and
+  what to do there.
+- **UI — An Episode Matching card of a series Plex holds keeps its In Plex column when the card
+  lists only TheTVDB's orders.**
+- **UI — The tip that says to click an order's name stands once before the first card of the
+  page.**
+- **Connections — Get Recent Changes reads each Plex section once when it finishes a read in
+  parts.** A part no longer asks again the sections before the one the last part stopped in.
 - **Library — Choosing the episode order a series' episodes are stored in already takes effect.**
   When you chose an order in Metadata Choices, or with Set in Tabularr under Episode Matching, and
   the series' episodes were already stored in that order, for example TMDB Aired, Tabularr asked

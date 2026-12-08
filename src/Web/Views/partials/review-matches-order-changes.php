@@ -22,7 +22,7 @@ $dateFormatter = $dateFormatter ?? null;
 ?>
 <div class="so-box">
 <table class="data-table data-table--sm so-list">
-    <thead><tr><th>Series</th><th>Server</th><th>Order Before</th><th>Order Now</th><th>Changed</th><th>Watch History</th><th class="data-table__fit"></th></tr></thead>
+    <thead><tr><th>Series</th><th>Server</th><th>Order Before</th><th>Order Now</th><th>Changed</th><th>Result</th><th class="data-table__fit"></th></tr></thead>
     <tbody>
     <?php foreach ($changes as $change): ?>
         <tr<?= $change->changedSince() || $change->titleId === null ? ' class="is-disabled"' : '' ?>>
@@ -31,7 +31,7 @@ $dateFormatter = $dateFormatter ?? null;
             <td class="data-table__fit data-table__muted" data-so-label="Order Before"><?= ViewEscape::name($change->orderBeforeName) ?></td>
             <td class="data-table__fit" data-so-label="Order Now"><?= ViewEscape::name($change->orderAfterName) ?></td>
             <td class="data-table__fit data-table__muted" data-so-label="Changed"><?= $dateFormatter !== null ? $dateFormatter->eventHtml($change->changedAt) : ViewEscape::escape($change->changedAt) ?></td>
-            <td class="data-table__fit"<?= $change->outcome === '' ? '' : ' data-so-label="Watch History"' ?>><?php if ($change->outcome !== ''): ?><?= Badge::html($change->outcome, $change->outcomeKind === OrderOutcome::WARNING ? BadgeTone::Warning : BadgeTone::Success, small: true, wrap: true) ?><?php endif; ?></td>
+            <td class="data-table__fit so-result"<?= $change->outcome === '' ? '' : ' data-so-label="Result"' ?>><?php if ($change->outcome !== ''): ?><?= Badge::html($change->outcome, $change->outcomeKind === OrderOutcome::WARNING ? BadgeTone::Warning : BadgeTone::Success, small: true, wrap: true) ?><?php endif; ?></td>
             <td class="data-table__actions">
                 <?php if ($change->titleId === null): ?>
                     <?= Badge::html('No longer in the library', BadgeTone::Muted, small: true) ?>
