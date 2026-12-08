@@ -48,8 +48,11 @@ final readonly class EpisodeCompareFooter
      * @param string $wish The order as Set Episode Order in Media Servers names it, '' where Plex has no id for it.
      * @param string $readAt When Tabularr last read the series' order from Plex, as words that
      *                       follow "read", such as "on 2026-12-07 at 08:15", or '' where it is not known.
+     * @param bool $usedInTabularr Whether Tabularr numbers the series by the order compared, which
+     *                             a line's own mark does not say, because each provider's title row
+     *                             holds an order of its own.
      */
-    public static function of(EpisodeOrderLine $line, bool $plexShows, string $wish, string $readAt = ''): self
+    public static function of(EpisodeOrderLine $line, bool $plexShows, string $wish, string $readAt, bool $usedInTabularr): self
     {
         $plex = match (true) {
             !$plexShows                                         => self::PLEX_NONE,
@@ -62,7 +65,7 @@ final readonly class EpisodeCompareFooter
 
         $pressable = $plex === self::PLEX_READY || ($plex === self::PLEX_NOW && $wish !== '');
 
-        return new self($line->name(), $line->inUse, $plex, $pressable ? $wish : '', $readAt);
+        return new self($line->name(), $usedInTabularr, $plex, $pressable ? $wish : '', $readAt);
     }
 
     /** Whether Set in Plex is drawn at all. */

@@ -166,9 +166,18 @@ select.control.control--sm {
 }
 
 /* A control sized to its value, as Edit tracks' language code is so the language's name
-   reads beside it. A browser without `field-sizing` keeps the width its feature sets. */
+   reads beside it. A browser without `field-sizing` keeps the width its feature sets. The width
+   outranks a dialog body's, which gives every select and text field the whole width. */
 .control.control--fit {
     field-sizing: content;
+    width: auto;
+}
+
+/* A field is a flex column that stretches each child across it, so a control that fits its
+   value, such as Set Episode Order's Media Server select, keeps its own width there. */
+.field > .control.control--fit {
+    align-self: flex-start;
+    max-width: 100%;
 }
 
 /* A path, a list of extensions or a filename layout, which read by the character. */

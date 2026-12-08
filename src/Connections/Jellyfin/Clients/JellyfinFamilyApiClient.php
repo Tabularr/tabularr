@@ -6,6 +6,7 @@ namespace App\Connections\Jellyfin\Clients;
 
 use App\Config\SettingsRegistry;
 use App\Connections\Jellyfin\Support\JellyfinFamilyAuth;
+use App\Connections\Jellyfin\Support\JellyfinFamilyItemMapper;
 use App\Connections\Registry\ConnectionHttp;
 use App\Core\Http\HttpClient;
 use App\Core\Http\HttpDate;
@@ -1425,6 +1426,9 @@ class JellyfinFamilyApiClient
     /**
      * Every episode of a series as a user sees it, each with the IDs of its providers, its files,
      * and the day it first aired. Both servers answer `/Shows/{id}/Episodes` whole, in one page.
+     * Where the server matched two folders to the same show, Jellyfin answers either series with
+     * the episodes of both, each naming its own series, so an episode that names another series
+     * is left out.
      *
      * @return Result<list<array<array-key, mixed>>>
      */
@@ -1441,7 +1445,8 @@ class JellyfinFamilyApiClient
         }
         $episodes = [];
         foreach (Cast::toList($result->getValue()['Items'] ?? null) as $episode) {
-            if (is_array($episode)) {
+            $series = is_array($episode) ? JellyfinFamilyItemMapper::remoteId($episode['SeriesId'] ?? null) : null;
+            if (is_array($episode) && ($series === null || $series === $seriesId)) {
                 $episodes[] = $episode;
             }
         }

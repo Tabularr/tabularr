@@ -87,9 +87,13 @@ final class EpisodeOrderReaches
      * What the decider would be told of the series, from what Tabularr stored of its Plex servers:
      * how many hold it, whether one reads NFO files, which order they show it in and whether that
      * order fits, and whether an order they list fits. The .plexmatch panel offers its button only
-     * where {@see PlexmatchRule} plans a file for these facts.
+     * where {@see PlexmatchRule} plans a file for these facts. A TVDB order Plex lists counts as
+     * one that fits only before {@see EpisodeOrderLine::OFFERED_UNTIL_DAY}, as the decider counts it,
+     * because from that day on Tabularr sets none of them in Plex.
+     *
+     * @param string $today The day the card is drawn on, as `YYYY-MM-DD`.
      */
-    public static function plexmatchFacts(EpisodeOrderReviewRow $row): PlexmatchFacts
+    public static function plexmatchFacts(EpisodeOrderReviewRow $row, string $today): PlexmatchFacts
     {
         $plex = array_values(array_filter(self::servers($row), static fn(EpisodeOrderUser $user): bool => $user->kind === EpisodeOrderUser::SHOW_ORDER));
         $current = $plex[0]->line ?? null;
@@ -107,7 +111,7 @@ final class EpisodeOrderReaches
         foreach ($plex as $server) {
             foreach ($server->lists as $listed) {
                 $one = $listed === null ? null : $row->lines[$listed] ?? null;
-                $listedFits = $fits($one);
+                $listedFits = $one !== null && $row->isTvdb($one) && $today >= EpisodeOrderLine::OFFERED_UNTIL_DAY ? false : $fits($one);
                 if ($listedFits === true && $fittingListed === '' && $one !== null) {
                     $fittingListed = $one->name();
                 }
@@ -453,7 +457,7 @@ final class EpisodeOrderReaches
         if ($line->fitsEvery() && $shownWrong === 0) {
             return $panel(EpisodeOrderReach::NOT_NEEDED, 'Every file has its own episode number in this order, so Plex needs no hints for it.');
         }
-        $facts = self::plexmatchFacts($row);
+        $facts = self::plexmatchFacts($row, $today ?? $dates->today());
         if ($line->fitsEvery()) {
             return self::plexmatchShownWrong($row, $card, $facts, $shownWrong, $panel, $dates, $today);
         }

@@ -1095,6 +1095,24 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * Compare Episodes says Tabularr numbers the series by the order compared only for the order of
+     * the provider Tabularr numbers it by, because each provider's title row holds an order of its
+     * own, so TVDB's Aired order of a series Tabularr numbers by TMDB's still offers Set in Tabularr.
+     */
+    public function testCompareEpisodesSaysTabularrUsesOnlyTheOrderOfTheProviderItNumbersBy(): void
+    {
+        $this->series(1, fits: 1);
+        $this->tvdb(1, fits: 1);
+
+        $tmdb = $this->review()->compare(1, self::TMDB, 'aired:');
+        $tvdb = $this->review()->compare(1, 'thetvdb', 'aired:');
+
+        self::assertTrue($tmdb->isSuccess(), $tmdb->getMessage());
+        self::assertTrue($tvdb->isSuccess(), $tvdb->getMessage());
+        self::assertSame([true, false], [$tmdb->getValue()['usedInTabularr'], $tvdb->getValue()['usedInTabularr']]);
+    }
+
+    /**
      * Compare Episodes offers Set in Plex for a series whose Plex offers episode orders, and opens
      * it with the order compared where Plex lists that order (F331 item 1). A series no Plex offers
      * orders for has no such button.
@@ -1383,6 +1401,46 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             $this->rows('SELECT service, episode_order FROM metadataprovider_episode_orders ORDER BY service DESC, episode_order'),
         ));
         self::assertSame(['TMDB Aired', 'TVDB Aired', 'TVDB DVD'], array_map(static fn(EpisodeOrderLine $line): string => $line->name(), $this->review()->linesFor(1)->getValue()), "Every order TVDB answered is a line after TMDB's, and with as many files at their number the aired order comes first.");
+    }
+
+    /**
+     * Fetch Other Orders leaves the card of a series whose providers offer only the Aired order its
+     * files fit, because that order is not stored a second time and nothing is left to ask for.
+     */
+    public function testFetchOtherOrdersLeavesTheCardOfASeriesWhoseProvidersOfferOnlyTheAiredOrderItFits(): void
+    {
+        $this->tvdbOn = true;
+        $this->exec('UPDATE connections SET config_key = type WHERE id IN (3, 4)');
+        $this->series(1, fits: 1);
+        $this->tvdb(1, fits: 1);
+        $this->tmdb->titles['series:10'] = new MetadataProviderTitle('10', MediaKind::Series, 'Series 1', 'Series 1', 2024, 'en', episodeOrders: [new MetadataProviderEpisodeOrder(EpisodeOrder::Aired, 'Aired')], seasonNumbers: [1]);
+        $this->tvdbTitles->titles['series:11'] = new MetadataProviderTitle('11', MediaKind::Series, 'Series 1', 'Series 1', 2024, 'en', episodeOrders: [new MetadataProviderEpisodeOrder(EpisodeOrder::Aired, 'Aired')], seasonNumbers: [1]);
+        self::assertTrue($this->card(1)->canFetchOrders, 'Before the fetch, Tabularr does not hold the orders.');
+
+        $fetched = $this->review()->fetchOrders(1);
+
+        self::assertTrue($fetched->isSuccess(), $fetched->getMessage());
+        self::assertSame([], $this->rows('SELECT service, episode_order FROM metadataprovider_episode_orders'), 'An Aired order the files fit is not stored twice.');
+        self::assertFalse($this->card(1)->canFetchOrders);
+    }
+
+    /**
+     * The Aired order of a series whose files fit it is not stored a second time, so a card whose
+     * provider holds other orders still lists that Aired order first, read from the provider's title
+     * row, and the card still says the series fits it.
+     */
+    public function testTheCardListsTheAiredOrderItsFilesFitBesideTheOtherOrdersOfEachProvider(): void
+    {
+        $this->series(1, fits: 1);
+        $this->order(1, 'g1', same: 1, other: 1);
+        $this->tvdb(1, fits: 1);
+        $this->tvdbOrder(1, 'dvd', same: 1, other: 1);
+
+        $row = $this->card(1);
+
+        self::assertSame(['TMDB Aired', 'TMDB g1', 'TVDB Aired', 'TVDB dvd'], array_map(static fn(EpisodeOrderLine $line): string => $line->name(), $row->lines));
+        self::assertSame([true, false, true, false], array_map(static fn(EpisodeOrderLine $line): bool => $line->inUse, $row->lines));
+        self::assertSame('TMDB Aired', $row->best()?->name());
     }
 
     /**

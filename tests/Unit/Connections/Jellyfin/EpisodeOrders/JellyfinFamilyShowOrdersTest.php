@@ -39,6 +39,12 @@ final class JellyfinFamilyShowOrdersTest extends TestCase
     /** Whether the server keeps a value it is sent, which Emby does only for one it knows. */
     private bool $keeps = true;
 
+    /**
+     * Whether the server matched another folder to the same show, so it answers the series' episodes
+     * with that folder's episodes too, each naming its own series.
+     */
+    private bool $folded = false;
+
     public function testASeriesIsReadWithTheOrdersItsServerOffersAndItsOwnIdAsItsGuid(): void
     {
         $this->displayOrder = 'absolute';
@@ -138,6 +144,16 @@ final class JellyfinFamilyShowOrdersTest extends TestCase
         self::assertFalse($episodes[2]->matched());
     }
 
+    public function testTheEpisodesOfAnotherFolderMatchedToTheSameShowAreLeftOut(): void
+    {
+        $this->folded = true;
+        $show = new ServerShow('s1', 's1', 'Lanternfish', 2019, 'lib-1', 'Series', '', [], '', null, 3, numbersByFile: true);
+
+        $episodes = self::assertSucceeded($this->orders()->episodes($this->connection('jellyfin'), self::BASE, $show));
+
+        self::assertSame(['e1', 'e2', 'e3'], array_map(static fn(ServerEpisode $episode): string => $episode->remoteId, $episodes));
+    }
+
     public function testTheServerListsNoOrderAndNumbersByFile(): void
     {
         $orders = $this->orders();
@@ -200,6 +216,9 @@ final class JellyfinFamilyShowOrdersTest extends TestCase
                 ['Id' => 'e2', 'Name' => 'Deep Water', 'ParentIndexNumber' => 1, 'IndexNumber' => 2, 'ProviderIds' => ['Tvdb' => '702'], 'Path' => '/media/Lanternfish/S01E02.mkv',
                     'MediaSources' => [['Path' => '/media/Lanternfish/S01E02.mkv'], ['Path' => '/media/Lanternfish/S01E02 - 4K.mkv']]],
                 ['Id' => 'e3', 'Name' => 'Episode 3', 'ParentIndexNumber' => 1, 'IndexNumber' => 3, 'ProviderIds' => []],
+                ...($this->folded ? [
+                    ['Id' => 'e9', 'SeriesId' => 's2', 'Name' => 'Pilot', 'ParentIndexNumber' => 1, 'IndexNumber' => 1, 'ProviderIds' => ['Tvdb' => '701'], 'Path' => '/media/Lanternfish (2021)/S01E01.mkv'],
+                ] : []),
             ]])),
             str_starts_with($path, '/Items/s1'), str_starts_with($path, '/Users/admin/Items/s1') => self::response($whole),
             default                                   => self::response('', 404),

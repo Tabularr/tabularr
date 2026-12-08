@@ -493,6 +493,37 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         return new OrderServerFactory(new MediaServerShowOrdersRegistry(['jellyfin' => $this->jellyfin, 'plex' => $this->orders]), StubConnectionRegistry::of([$jellyfin, $this->connection()]));
     }
 
+    /**
+     * EPISODE-MATCHING-DIALOG-ROWS 2: a Jellyfin series whose order Tabularr holds no listing of, and
+     * whose other orders were never fetched, says so with the button that fetches them, the fetch
+     * Fetch Other Orders on its card makes. Opening the dialog fetches nothing, and the button's
+     * route fetches that one series' orders.
+     */
+    public function testASeriesWhoseOtherOrdersAreNotFetchedOffersToFetchThemAndOpensWithoutFetching(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders];
+        $this->jellyfin = new FakeShowOrders();
+        $this->jellyfin->numbersByFile = true;
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (3, 'jellyfin-1', 'Den', 'jellyfin')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, guid, created_at, updated_at) VALUES (1, 3, 'jellyfin', '900', 'j900', '" . self::NOW . "', '" . self::NOW . "')");
+        $open = fn(): string => $this->controller()->series(self::routed('GET', ['connection' => 'jellyfin-1', 'mode' => 'set', 'wish' => 'now']))->getBody();
+        $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [], '', '', '', false, true, tmdbService: 'themoviedb', canFetchOrders: true);
+
+        $html = $open();
+
+        self::assertSame([], $this->fetched, 'Opening the dialog fetches nothing.');
+        self::assertStringContainsString('Tabularr has not fetched the other episode orders of this series yet, so it cannot list the episodes Jellyfin shows in this order.', $html);
+        self::assertStringNotContainsString('Tabularr cannot tell which episodes', $html, 'The sentence stands in place of the problem, which says the same.');
+        self::assertMatchesRegularExpression('~<button type="button" class="btn btn--sm btn--holds-press" data-action="set-episode-order\.fetch-orders"[^>]*>.*Fetch Other Orders</button>~s', $html);
+
+        $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [], '', '', '', false, true, tmdbService: 'themoviedb');
+        self::assertStringNotContainsString('set-episode-order.fetch-orders', $open(), 'Where every order was fetched, no fetch is offered.');
+
+        $answer = $this->controller()->fetchOrders(self::routed('POST', [], ['connection' => 'jellyfin-1']));
+        self::assertSame([200, [1]], [$answer->getStatusCode(), $this->fetched]);
+        self::assertSame(422, $this->controller()->fetchOrders((new Request('POST', '/', [], [], []))->withRouteParams(['id' => 'x']))->getStatusCode());
+    }
+
     /** Without an order Plex offers, nothing is read or set, because the dialog would open on Choose. */
     public function testSetInPlexFromCompareNeedsAnOrder(): void
     {
@@ -687,7 +718,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $review->method('fetchOrders')->willReturnCallback(function (int $titleId): Result {
             $this->fetched[] = $titleId;
 
-            return Result::success();
+            return Result::successWithArray(['TMDB', 'TVDB']);
         });
         $handler = self::createStub(TaskHandler::class);
         $handler->method('launch')->willReturnCallback(function (array $launch): Result {

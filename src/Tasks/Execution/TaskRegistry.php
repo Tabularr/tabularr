@@ -1856,6 +1856,32 @@ class TaskRegistry implements TaskLabels
             changesConnectedApps: true,
         );
 
+        // Fetch Other Orders, from Run Task: the episode orders TMDB and TVDB offer for every series
+        // whose orders were never fetched, so a library scanned before every series held every
+        // order catches up once. It asks only for what Tabularr does not hold.
+        $definitions[] = new TaskDefinition(
+            '6e993606',
+            \App\Tasks\System\FetchOtherOrdersSystemTask::class,
+            'Fetch Other Orders',
+            'The episode orders TMDB and TVDB offer are fetched for every series whose orders Tabularr does not hold yet, so its Episode Matching card counts the files in each. A scan fetches them for each series it finds, so this is for a library scanned before that, and a series whose orders Tabularr holds costs no request.',
+            false,
+            false,
+            1,
+            TaskDefinition::SCOPE_SYSTEM,
+            [
+                ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long, and the next run fetches the rest. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
+            ],
+            ['run_time_limit_seconds' => SettingsRegistry::EPISODE_ORDER_RUN_TIME_LIMIT_SECONDS],
+            'fa-list-ol',
+            'system',
+            showInTaskPicker: true,
+            systemEffect: TaskEffect::LibraryData,
+            writesFiles: false,
+            schedulable: Schedulable::Yes,
+            triggerable: Triggerable::WorksOnAFixedTarget,
+            fixedTarget: 'every series of the library',
+        );
+
         // Record Trash Moves, which the background runner queues once a run that moved files to
         // the trash ended before it recorded them.
         $definitions[] = new TaskDefinition(

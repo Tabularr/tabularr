@@ -1,0 +1,80 @@
+---
+title: Fetch Other Orders
+description: Fetch Other Orders fetches the episode orders TMDB and TVDB offer, such as DVD and Absolute, for every series whose orders Tabularr does not hold yet, so each series' Episode Matching card counts your files in each of them.
+order: 61
+covers:
+  - task:6e993606
+  - src/Tasks/System/FetchOtherOrdersSystemTask.php
+  - src/MetadataProvider/EpisodeOrders/EpisodeOrderFetch.php
+  - src/MetadataProvider/EpisodeOrders/EpisodeOrderLists.php
+help:
+  - task:6e993606
+---
+
+## When to use it
+
+Run it once after you update from a version of Tabularr that fetched the other orders only for a series whose files did not fit the *Aired* order. A library scanned by such a version holds, for most series, only *Aired*, so a series' card under *Episode Matching* on {page:ReviewMatches} has no row for *DVD*, *Absolute*, or an alternate order, even when Plex, Jellyfin, or Emby shows the series in one of them. A library Tabularr scans from the start needs no run, because a scan fetches every order of each series it finds.
+
+<!-- fold What is an episode order? -->
+A metadata provider such as TMDB or TVDB can number the episodes of a series in more than one way. *Aired* is the order the episodes were first broadcast in, *DVD* is the order of the discs, and *Absolute* numbers every episode from 1 without seasons, as many anime are numbered. Your files are named in one of these orders, and your media server shows the series in one of them, so Tabularr counts your files in each to show which order fits them.
+<!-- /fold -->
+
+## What it does
+
+For every series whose orders Tabularr does not hold yet, it asks TMDB and TVDB for each order they offer that Tabularr does not hold, keeps each one that answers, and counts your files at the same episode number in it. It does the same as the *Fetch Other Orders* button on one series' card, for the whole library at once. No file on your disks changes, and no order is set anywhere.
+
+## How it works
+
+<!-- task:summary 6e993606 -->
+
+1. It goes through the series of TMDB and then of TVDB, each provider only when one of its connections is turned on, 50 series at a time.
+2. For each 50 it asks the provider for the series' records in one go and then for the orders Tabularr does not hold in another, so the requests run side by side as a scan's do.
+3. It leaves out the *Aired* order of a series whose files fit it, because the episodes of *Aired* are the provider's episodes Tabularr holds already.
+4. When it ends, its closing line says how many series it fetched the orders of, from which providers, and in how many requests.
+
+After it, a series' orders are fetched again only on a day the provider's own list of changes names the series, so an airing show's orders follow its new episodes and an ended show's orders are fetched once.
+
+### Undo
+
+There is nothing to undo, because the task changes no file and sets no order.
+
+## What it needs
+
+<!-- task:needs 6e993606 -->
+
+It needs a TMDB or TVDB connection turned on in {page:Settings.Connections}, and the series' records fetched by a scan first, so a series a scan has not matched to the provider yet waits for the next scan.
+
+## Options
+
+<!-- task:options 6e993606 -->
+
+Its one option is the time limit. A run that stops at its time limit keeps every order it fetched, and the next run fetches the rest.
+
+## What it skips
+
+<!-- task:skips 6e993606 -->
+
+It skips a series whose orders Tabularr holds already, which costs no request, and a series the provider did not answer for, which the next run asks again. An order that failed waits before it is asked again, as it does in a scan.
+
+## What overrides it
+
+<!-- task:overrides 6e993606 -->
+
+Nothing overrides it. Tabularr deletes an order it fetched more than six months ago, as it does all of a provider's data, and the next scan that fetches the series again fetches the order again.
+
+## Pitfalls and quirks
+
+### A large library takes a while
+
+A library of about 10,900 series sends TMDB and TVDB about 49,000 requests the first time, about two or three for each series on each provider, which took about 45 minutes in all and added about 22 MB to the database. The requests run side by side, but each provider limits how fast it answers, so let it run, and keep using Tabularr meanwhile. A second run asks only for the series whose orders Tabularr still does not hold, so it sends almost nothing.
+
+### A provider can end the run
+
+When a provider stops answering or asks Tabularr to slow down, the run ends early and says so in its closing line. Run it again later, and it fetches only what is still missing.
+
+## Examples
+
+| Moment | The closing line |
+|---|---|
+| A run over a library scanned by an older version | "Tabularr fetched the episode orders of 10,880 series from TMDB and TVDB, in 70,214 requests." |
+| A second run | "Every series holds the episode orders its metadata providers offer, so nothing was fetched." |

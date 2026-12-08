@@ -363,6 +363,7 @@ class MetadataProviderTitleSync
                 }
                 foreach ($changed as $titleId) {
                     $force[$titleId] = true;
+                    $context->feedChanged[$titleId] = true;
                 }
             }
             if ($context->pass->isOver()) {
@@ -653,9 +654,11 @@ class MetadataProviderTitleSync
                 $settled[] = $titleId;
                 continue;
             }
-            // A series asked about for its orders alone asks only for those it lacks, and a forced one for each.
+            // A series the change feed lists asks for each of its orders again, as a recheck does,
+            // and any other asks only for those it lacks, so a refresh and Scan & Update ask for no
+            // order again.
             if ($force[$titleId] || $current) {
-                $ordersAsk[$titleId] = $force[$titleId] ? EpisodeOrderAsk::Every : EpisodeOrderAsk::Missing;
+                $ordersAsk[$titleId] = isset($context->feedChanged[$titleId]) || $context->recheck ? EpisodeOrderAsk::Every : EpisodeOrderAsk::Missing;
             }
             self::addDue($context, $due, $titleSources, $anchor, $resolved['externalId']);
         }

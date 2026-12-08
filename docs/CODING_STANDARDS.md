@@ -2528,6 +2528,7 @@ not added, and the task takes the listed one.
 | Empty | Deletes trash copies for good |
 | Export | Writes a file to take out of the app |
 | Extract | Copies tracks out of a video into files of their own |
+| Fetch | Asks a metadata provider for what Tabularr does not hold yet |
 | Find | Lists files by what the library knows of them, and changes none |
 | Finish | Completes the work an earlier run left owed |
 | Fix | Changes a working file so a player handles it |

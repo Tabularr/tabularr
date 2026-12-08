@@ -78,7 +78,7 @@ final class PlexModule implements ConnectionModule
     ];
 
     /**
-     * Plex calls its item handle a rating key.
+     * Plex calls its item handle a rating key, and it calls its control that matches a series or a movie again Fix Match.
      * Native agent GUIDs such as `plex://movie/abc` are internal handles with no value to a reader.
      * A forced Plex walk reads every section in full, so its Get Latest action needs no full walk.
      * `PlexSyncService::optionsFor()` reads the file checks and the per-leaf detail.
@@ -101,6 +101,7 @@ final class PlexModule implements ConnectionModule
                 internalGuidSchemes: ['plex'],
                 nfoGuidPrefixes: self::NFO_GUIDS,
                 tagNoun: 'label',
+                rematchControl: 'Fix Match',
                 metadataDescription: 'Titles, release dates, content ratings, genres, studio, original titles, taglines, collections, and summaries come from Plex. It is the only server with Rotten Tomatoes audience scores.',
                 updateDescription: 'Plex data is read again in full for every Plex library in scope that overlaps a Tabularr library. No file discovery or MediaInfo runs. Nothing runs when no Plex connection is enabled.',
                 syncOptions: [MediaServerSyncOption::CheckFiles, MediaServerSyncOption::EnrichLeaves],

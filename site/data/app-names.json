@@ -1777,6 +1777,11 @@
             "description": "The configured release feed is read, and the availability of a newer Tabularr version is recorded. Nothing is downloaded or installed.",
             "icon": "fa-cloud-arrow-down"
         },
+        "6e993606": {
+            "label": "Fetch Other Orders",
+            "description": "The episode orders TMDB and TVDB offer are fetched for every series whose orders Tabularr does not hold yet, so its Episode Matching card counts the files in each. A scan fetches them for each series it finds, so this is for a library scanned before that, and a series whose orders Tabularr holds costs no request.",
+            "icon": "fa-list-ol"
+        },
         "6f3d725e": {
             "label": "Restore Watch History After Renames",
             "description": "After a rename to an episode order, or a Set Episode Order in Media Servers run that stopped partway, what people watched is put back on the files it was saved from.",
@@ -3674,6 +3679,7 @@
         "preview",
         "split",
         "trash",
+        "{} Fetch Other Orders",
         "{} More",
         "{} Write Files",
         "× No Color",
@@ -3875,7 +3881,6 @@
     ],
     "other_controls": [
         "Refresh Metadata",
-        "Fix Match",
         "Upgrade Matching",
         "Show Legacy Agent during library set up",
         "Add Provider",

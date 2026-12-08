@@ -65,6 +65,7 @@ final class TaskScheduleInventoryTest extends TestCase
         'Extract Audio'                                => Schedulable::RepeatsEveryRun,
         'Extract Subtitles'                            => Schedulable::Yes,
         'Extract Video'                                => Schedulable::RepeatsEveryRun,
+        'Fetch Other Orders'                           => Schedulable::Yes,
         'Find Abnormal Episode Bitrate'                => Schedulable::Yes,
         'Find Abnormal Episode Duration'               => Schedulable::Yes,
         'Find Abnormal Episode Size'                   => Schedulable::Yes,
