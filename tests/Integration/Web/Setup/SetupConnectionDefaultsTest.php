@@ -64,7 +64,7 @@ final class SetupConnectionDefaultsTest extends SettingsControllerFixture
         $watch = self::changeRow($rows, ConnectionChange::WatchHistory);
         self::assertSame([true, ['Plex', 'Jellyfin'], ['Plex', 'Jellyfin']], [$watch['shared'], $watch['connections'], $watch['on']]);
         $orders = self::changeRow($rows, ConnectionChange::EpisodeOrders);
-        self::assertSame([false, ['Plex'], []], [$orders['shared'], $orders['connections'], $orders['on']], 'Only Plex offers Allow Setting Episode Orders.');
+        self::assertSame([false, ['Plex', 'Jellyfin'], []], [$orders['shared'], $orders['connections'], $orders['on']], 'Plex and Jellyfin both offer Allow Setting Episode Orders, and neither has it on.');
 
         $html = $this->apps();
         self::assertStringContainsString('data-save-url="/setup/connections/every-connection"', $html);
@@ -255,7 +255,7 @@ final class SetupConnectionDefaultsTest extends SettingsControllerFixture
         $registry = $this->service(ConnectionRegistry::class);
         self::assertSame([ScanRequests::All, ScanRequests::Off], [$registry->getConnection('plex')?->scanRequests, $registry->getConnection('jellyfin')?->scanRequests]);
         self::assertSame(['watch_history', 'metadata_locks'], $registry->getConnection('plex')?->toArray()['allowed_changes'] ?? null);
-        self::assertSame([], $registry->getConnection('jellyfin')?->toArray()['allowed_changes'] ?? null, 'Jellyfin offers no Allow Locking Metadata, and its Allow Writing Watch History was not touched.');
+        self::assertSame(['metadata_locks'], $registry->getConnection('jellyfin')?->toArray()['allowed_changes'] ?? null, 'Jellyfin offers Allow Locking Metadata too, and its Allow Writing Watch History, which was off, was not touched.');
     }
 
     public function testAConnectionAddedAfterSetupTakesNothingFromTheSection(): void
