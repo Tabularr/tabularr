@@ -571,6 +571,26 @@ A worker that reads the duty's request between two files, in the moment before t
 ends its run as canceled rather than failed with its time limit, because the first terminal
 write wins.
 
+### A run that waits goes back to the queue
+
+A task whose work waits for something outside it, such as Ask Connections to Rescan for a title
+whose files are still being copied, asks `RunWait::waitUntil()` for a time to look again and the
+sentence that says why. When the task returns without a failure, `TaskWorkerService` calls
+`TaskJobLifecycleRepository::returnToQueue()`, which sets the same job back to `queued` with that
+time in `not_before` and the sentence in `latest_log_line`, clears its worker, its time limit and
+its progress, and releases its path locks. The write changes the row only while the run is
+`running` with no stop asked, so a Stop that came first ends the run as usual. The worker then
+publishes the `queued` progress event, which changes the run's row in place on every open page,
+and the run holds no worker and no place under Max Parallel Workers while it waits. The drain
+claims it again once `not_before` passes.
+
+A run claimed again keeps its first `started_at`, because `markClaimedRunning()` writes it only
+when it is empty, and `RunWait::beginRun()` tells the worker and the task that the run is looking
+again. That run records no second start on the Events page, and `BatchTaskFinalizer` adds its log
+after the log of each earlier look rather than replacing it. Its file results replace those of the
+earlier look, as every run of a job's batch does. Stop cancels a run that waits as it cancels any
+queued run.
+
 A worker ended this way writes neither its closing line nor its saved log. The closing line
 becomes "Canceled (worker process terminated) at N%." followed by the last progress line the
 worker wrote, read from the job row after the worker is gone. `StoppedRunLog` copies the

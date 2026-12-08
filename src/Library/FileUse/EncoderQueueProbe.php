@@ -98,10 +98,10 @@ abstract class EncoderQueueProbe implements FileUseProbe
             // A hit against a stale set is still a hit, because a file the encoder was
             // working on a minute ago is a file to leave alone.
             if ($inProgress->contains($path)) {
-                return $this->inUse($connection, $connection->name . ' is processing it');
+                return $this->inUse($connection, $connection->name . ' is processing it', 'is processing');
             }
             if ($scope->checksQueued() && $queued->contains($path)) {
-                return $this->inUse($connection, $connection->name . ' has it queued');
+                return $this->inUse($connection, $connection->name . ' has it queued', 'has queued');
             }
             if ($inProgress->lastRefreshFailed() || ($scope->checksQueued() && $queued->lastRefreshFailed())) {
                 $unknown ??= FileUseVerdict::unknown($connection->name, $connection->name . ' did not answer, so its queue could not be checked');
@@ -111,9 +111,9 @@ abstract class EncoderQueueProbe implements FileUseProbe
         return $unknown ?? FileUseVerdict::free(static::class);
     }
 
-    private function inUse(Connection $connection, string $reason): FileUseVerdict
+    private function inUse(Connection $connection, string $reason, string $action): FileUseVerdict
     {
-        return FileUseVerdict::inUse($connection->name, $reason, FileUseCause::ProcessingQueue, connectionType: $connection->type);
+        return FileUseVerdict::inUse($connection->name, $reason, FileUseCause::ProcessingQueue, connectionType: $connection->type, action: $action);
     }
 
     /** Logs the first failure of an outage once, rather than once per file. */

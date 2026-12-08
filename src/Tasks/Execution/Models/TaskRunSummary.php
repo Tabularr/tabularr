@@ -322,7 +322,7 @@ final readonly class TaskRunSummary implements TaskOutcome
                     : 'Nothing was processed: ' . CountFormatter::format($this->deferred) . ' files wait for their Detailed MediaInfo. The row of each file in this run says what to do.';
             }
             $them = $this->deferred === 1 ? 'it' : 'them';
-            return sprintf(
+            return $this->noted(sprintf(
                 'Nothing was processed: %s deferred %s. %s',
                 CountFormatter::withNoun($this->deferred, 'file was', 'files were'),
                 $this->deferralExplanation(),
@@ -331,7 +331,7 @@ final readonly class TaskRunSummary implements TaskOutcome
                     $this->repeatsAutomatically => 'The next scheduled run retries ' . $them . '.',
                     default => 'Retry ' . $them . ' from the task list once ' . ($this->deferred === 1 ? 'it is' : 'they are') . ' free.',
                 },
-            );
+            ));
         }
 
         // The same reasoning one branch up, for the run that was not allowed to write

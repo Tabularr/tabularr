@@ -83,6 +83,23 @@ final class TitleAppTagEditServiceTest extends TestCase
      * A tag a person gave the title in Sonarr, which a library read of Sonarr stored before any
      * pull read it, has no owner here yet. A Save that changes another tag leaves it in Sonarr.
      */
+    /**
+     * A title purged while its dialog was open answers that it is gone and writes nothing, where
+     * the save answered success because the insert takes only titles that still exist, as a save
+     * for title 999999 did on guest 1088 on 2026-12-08. An app change for it is not sent either.
+     */
+    public function testASaveForATitleThatIsGoneSaysSoAndWritesNothing(): void
+    {
+        foreach ([[], [new AppTagChange(self::SONARR, ['hdr'], [], [])]] as $changes) {
+            $saved = $this->service->save(999999, [1], $changes);
+
+            self::assertTrue($saved->isFailure());
+            self::assertSame('This title is no longer in the library.', $saved->getMessage());
+        }
+        self::assertSame([], $this->gateway->applied);
+        self::assertSame(0, RowCast::int($this->db->querySingle('SELECT COUNT(*) FROM media_title_tags WHERE media_title_id = 999999')));
+    }
+
     public function testASaveOfAnotherTagLeavesAnAppTagNoPullHasReadYet(): void
     {
         $this->link(1, self::SONARR, '33', 1, 'bidirectional');

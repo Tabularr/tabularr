@@ -202,6 +202,43 @@ final class TaskJobLifecycleRepositoryTest extends TestCase
         self::assertSame([5151, 'own', 4242], $state(45));
     }
 
+    /**
+     * A running run that waits goes back to the queue as the same run, with the time it looks
+     * again and its line, no worker, and no path lock. A run whose stop was asked, or one that is
+     * not running, stays as it is.
+     */
+    public function testARunThatWaitsGoesBackToTheQueueAsTheSameRun(): void
+    {
+        $this->db->exec("INSERT INTO jobs (id, task_key, status, percent, worker_pid, worker_start_mark, deadline_clock, started_at, cancel_requested_at) VALUES
+            (50, 'x', 'running', 40, 4242, 'mark', 99, '2026-12-08 10:00:00', NULL),
+            (51, 'x', 'running', 40, 4242, 'mark', 99, '2026-12-08 10:00:00', '2026-12-08 10:05:00'),
+            (52, 'x', 'completed', 100, NULL, '', NULL, '2026-12-08 10:00:00', NULL)");
+        $this->db->exec("INSERT INTO job_path_locks (path, job_id) VALUES ('/tv/Show', 50)");
+
+        self::assertTrue(self::assertSucceeded($this->repo->returnToQueue(50, '2026-12-08 10:12:00', 'The Show waits for S01E02.')));
+        self::assertFalse(self::assertSucceeded($this->repo->returnToQueue(51, '2026-12-08 10:12:00', 'x')));
+        self::assertFalse(self::assertSucceeded($this->repo->returnToQueue(52, '2026-12-08 10:12:00', 'x')));
+
+        self::assertSame(
+            ['queued', '2026-12-08 10:12:00', 'The Show waits for S01E02.', 0, null, '2026-12-08 10:00:00'],
+            array_values((array) $this->db->querySingle('SELECT status, not_before, latest_log_line, percent, worker_pid, started_at FROM jobs WHERE id = 50', true)),
+        );
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM job_path_locks WHERE job_id = 50'));
+        self::assertSame('running', $this->db->querySingle('SELECT status FROM jobs WHERE id = 51'));
+    }
+
+    /** A run that waited and is claimed again keeps the time it first started. */
+    public function testARunClaimedAgainKeepsItsFirstStart(): void
+    {
+        $this->db->exec("INSERT INTO jobs (id, task_key, status, started_at) VALUES (53, 'x', 'starting', '2026-12-08 10:00:00'), (54, 'x', 'starting', NULL)");
+
+        self::assertSame(1, self::assertSucceeded($this->repo->markClaimedRunning(53)));
+        self::assertSame(1, self::assertSucceeded($this->repo->markClaimedRunning(54)));
+
+        self::assertSame('2026-12-08 10:00:00', $this->db->querySingle('SELECT started_at FROM jobs WHERE id = 53'));
+        self::assertNotNull($this->db->querySingle('SELECT started_at FROM jobs WHERE id = 54'));
+    }
+
     /** The retries a run counts are read back, and a run with none reads zero. */
     public function testTheLaunchRetriesOfARunAreReadBack(): void
     {

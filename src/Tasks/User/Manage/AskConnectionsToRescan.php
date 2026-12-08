@@ -14,10 +14,12 @@ use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\DurationWords;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\Library\FileUse\FileUseVerdict;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaManager\MediaManagerCommandFailureReason;
 use App\MediaManager\MediaManagerLibraryRescans;
@@ -44,6 +46,7 @@ use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\TaskOptionValidator;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\Models\TaskResultProfile;
+use App\Tasks\Execution\RunWait;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -51,6 +54,7 @@ use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\System\MediaManagerRescanHold;
 use App\Tasks\System\MediaManagerRescanLauncher;
 use App\Tasks\System\RescanAsks;
+use App\Tasks\System\TitleWait;
 
 /**
  * Asks the connections that cover each title to look at its folder again.
@@ -60,8 +64,11 @@ use App\Tasks\System\RescanAsks;
  * the run ends one Get Latest from Media Managers run reads what it found. A connection's Scan
  * Requests choice is not read, because a person who runs this asked for the rescan.
  *
- * With Skip Files in Use on, a title holding a file in use is handed back to
- * {@see MediaManagerRescanLauncher::queueHeld()}, and one held past the launcher's limit is
+ * With Skip Files in Use on, a title holding a file in use waits, and the run says what holds
+ * it. A run whose every title waits goes back to the queue through {@see RunWait} and looks
+ * again as the same run, so one wait is one row on the task list. A run that asked about other
+ * titles hands its waiting ones to {@see MediaManagerRescanLauncher::queueHeld()}, and a title
+ * another run already waits for is left to that run. One held past the launcher's limit is
  * rescanned whatever is in use.
  *
  * A whole library path costs one request per connection and is not waited on. See
@@ -121,8 +128,11 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
     #[SkipReason(when: 'The media manager gives no answer before the wait ends. The rescan may still finish there.', blocked: true)]
     private const string RESCAN_UNFINISHED = 'The rescan did not finish';
 
-    #[SkipReason(when: 'Skip Files in Use is on and another file of the title is in use, such as a copy still arriving. The title is queued again once the file settles.')]
-    private const string TITLE_FILE_IN_USE = 'Another file of the title is in use';
+    #[SkipReason(when: 'Skip Files in Use is on and another file or folder of the title is in use, such as a copy still arriving. The sentence that follows names what holds the title, and the run looks at it again once that settles.')]
+    private const string TITLE_WAITS = 'The title waits for a file in use';
+
+    #[SkipReason(when: 'Skip Files in Use is on, a file of the title is in use, and another run already waits for the title, so this run leaves it to that one.')]
+    private const string WAITS_IN_RUN = 'Task run {run} already waits for the title';
 
     #[SkipReason(when: 'Skip Files in Use is on, a file of the title is in use, and another run sent the rescan because the title had been held for 12 hours while this run waited.')]
     private const string SENT_AT_LIMIT = 'Its rescan was sent while this run waited';
@@ -133,8 +143,14 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
     /** @var array<string, string> Rescanned title paths, keyed by their on-disk key. */
     private array $rescannedTitles = [];
 
-    /** @var array<string, array{path: string, files: list<string>}> Titles held for a path in use on disk that admission did not defer, keyed by their on-disk key. */
-    private array $heldOnDisk = [];
+    /** @var array<string, TitleWait> The titles this run waits for, keyed by their on-disk key. */
+    private array $waits = [];
+
+    /** Whether the run asked a connection about a title, or tried to, so it has a result to keep. */
+    private bool $asksSent = false;
+
+    /** @var list<string> What holds each title the run ended without, as the sentences its closing line adds. */
+    private array $waitSentences = [];
 
     /** @var array<string, MediaManagerRescanHold> The holds the run recorded, keyed by the title's on-disk key. */
     private array $holds = [];
@@ -167,6 +183,8 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
         private readonly MediaManagerRescanLauncher $rescanLauncher,
         private readonly TaskRunOptions     $taskRunOptions,
         private readonly TaskDeadline       $deadline,
+        private readonly RunWait            $runWait,
+        private readonly DateFormatterFactory $dateFormatters,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -191,7 +209,9 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
     public function prepareDiscovery(): Result
     {
         $this->rescannedTitles = [];
-        $this->heldOnDisk = [];
+        $this->waits = [];
+        $this->asksSent = false;
+        $this->waitSentences = [];
         $this->holds = [];
         $this->pastLimit = [];
 
@@ -241,7 +261,9 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
     #[\Override]
     public function closingSentence(): ?string
     {
-        return self::closingSentenceOf($this->runOptions->isDryRun(), $this->asked, $this->notAsked);
+        $sentence = self::closingSentenceOf($this->runOptions->isDryRun(), $this->asked, $this->notAsked);
+
+        return $this->waitSentences === [] ? $sentence : trim(($sentence ?? '') . ' ' . implode(' ', $this->waitSentences));
     }
 
     /**
@@ -289,10 +311,12 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
 
     /**
      * The outcome of a title that waits for a file in use, with Skip Files in Use on, or null
-     * for one that does not. A file admission deferred holds it, and so does any folder or file
-     * on disk the launcher finds in use, because a copy in progress writes files the scan has not
-     * indexed yet. A title held past the launcher's limit is rescanned now, and one whose rescan
-     * another run sent at the limit is left.
+     * for one that does not. Any folder or file below the title that the launcher finds in use
+     * holds it, because a copy in progress writes files the scan has not indexed yet, and so does
+     * a file admission deferred. Only those paths are in use: the title's other files are free,
+     * so they are skipped while the title waits and never counted as deferred. A title another
+     * run waits for is left to that run. A title held past the launcher's limit is rescanned now,
+     * and one whose rescan another run sent at the limit is left.
      */
     private function heldOutcome(string $titlePath): ?ProcessOutcome
     {
@@ -300,31 +324,77 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
             return null;
         }
         $key = PathNormalizer::onDiskKey($titlePath);
-        $deferred = $this->deferredTitles()[$key]['files'][0] ?? null;
-        $busy = $deferred ?? $this->rescanLauncher->firstInUse($titlePath);
-        if ($busy === null) {
+        $deferred = $this->deferredTitles()[$key]['files'] ?? [];
+        $wait = $this->titleWait($titlePath, $deferred);
+        if ($wait === null) {
             if (!$this->runOptions->isDryRun()) {
                 $this->rescanLauncher->endHold($titlePath);
             }
 
             return null;
         }
+        $sentence = $wait->sentence($this->askNames($titlePath));
+        $waiting = $this->runWaitingFor($titlePath);
+        if ($waiting !== null) {
+            $this->logger->info($sentence . ' Task run #' . $waiting . ' already waits for it, so this run leaves it to that run.', LogCategory::forClass(self::class));
+
+            return self::skipped(TaskSkip::of(self::WAITS_IN_RUN, run: '#' . $waiting)->withDetail(FileReportDetail::text($sentence)));
+        }
 
         $hold = $this->hold($titlePath);
         if ($hold->answered) {
             return self::skipped(TaskSkip::of(self::SENT_AT_LIMIT));
         }
-        if ($deferred === null) {
-            $this->heldOnDisk[$key] = ['path' => $titlePath, 'files' => [$busy]];
-        }
         if ($hold->pastLimit !== null) {
-            return $this->rescanPastLimit($titlePath, $busy, $hold->pastLimit);
+            $outcome = $this->rescanPastLimit($titlePath, $deferred[0] ?? $wait->firstPath(), $hold->pastLimit);
+            if ($this->pastLimit[$key] ?? false) {
+                return $outcome;
+            }
         }
-        if ($deferred === null) {
-            $this->logger->info('Held: ' . $busy . ' is in use, so the title is rescanned once it settles.', LogCategory::forClass(self::class));
+        $this->waits[$key] = $wait;
+        $this->logger->info($sentence, LogCategory::forClass(self::class));
+
+        return self::skipped(TaskSkip::of(self::TITLE_WAITS)->withDetail(FileReportDetail::text($sentence)));
+    }
+
+    /**
+     * What holds the title, from a walk of its folder. A file admission deferred that reads free
+     * by now still holds it until the run looks again, because the walk came a moment later.
+     *
+     * @param list<string> $deferred
+     */
+    private function titleWait(string $titlePath, array $deferred): ?TitleWait
+    {
+        $wait = $this->rescanLauncher->titleWait($titlePath);
+        if ($wait !== null || $deferred === []) {
+            return $wait;
         }
 
-        return ProcessOutcome::deferred()->withReport(TaskSkip::of(self::TITLE_FILE_IN_USE));
+        return new TitleWait($titlePath, array_map(
+            static fn(string $path): array => ['path' => $path, 'folder' => false, 'verdict' => FileUseVerdict::inUse('admission', 'deferred when the run reached it')],
+            $deferred,
+        ));
+    }
+
+    /** The run that already waits for the title, other than this one, or null. A dry run waits for none. */
+    private function runWaitingFor(string $titlePath): ?int
+    {
+        return $this->runOptions->isDryRun() ? null : $this->rescanLauncher->runWaitingFor($titlePath, $this->asks(), self::jobId());
+    }
+
+    /**
+     * The names of the connections the run asks about the title once it is free.
+     *
+     * @return list<string>
+     */
+    private function askNames(string $titlePath): array
+    {
+        return $this->connections->namesCovering([$titlePath], $this->asksMediaManagers(), $this->asksMediaServers());
+    }
+
+    private static function jobId(): int
+    {
+        return max(0, (int) getenv('TASK_JOB_ID'));
     }
 
     /**
@@ -351,6 +421,7 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
     /** Rescans a title held past the limit. One whose media manager did not take the rescan stays held. */
     private function rescanPastLimit(string $titlePath, string $busy, int $heldFor): ProcessOutcome
     {
+        $this->asksSent = true;
         $this->rescanLauncher->sendingPastLimit($titlePath, $this->asks());
         $outcome = $this->askAbout($titlePath);
         $done = $this->rescanSent !== false;
@@ -376,7 +447,7 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
     }
 
     /**
-     * Queues again the titles held for a file in use, or rescans one held past the limit, records
+     * Lets the titles held for a file in use wait, or rescans one held past the limit, records
      * every title the run rescanned, so a scan does not ask for it again, and queues one read of
      * the media managers over them.
      */
@@ -401,54 +472,105 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
     }
 
     /**
-     * Hands the titles held for a file in use back to the launcher, to rescan once it settles,
-     * and rescans one held past the limit instead. A title whose every file admission deferred,
-     * such as a film being played, forms no batch, so it is reached here alone. Past the run's time
-     * limit no rescan is sent, and the title is queued again.
+     * Lets the titles held for a file in use wait. A run that asked about no other title goes
+     * back to the queue through {@see RunWait} and looks at them again as the same run, when the
+     * first of them settles. A run that asked about others keeps its results and hands the
+     * waiting titles to the launcher, which a run that already waits for one of them joins. A
+     * title whose every file admission deferred, such as a film being played, forms no batch, so
+     * it is reached here alone. One held past the limit is rescanned now, and past the run's time
+     * limit no rescan is sent and the title waits.
      */
     private function queueHeldTitles(): void
     {
-        $onDisk = $this->heldOnDisk;
-        $this->heldOnDisk = [];
         if ($this->runOptions->isDryRun()) {
+            $this->closeDryRun();
+
             return;
         }
         $this->recordDeferredTitles();
-
-        // A title held on disk also lists its own files as deferred, because they share its
-        // outcome. Both lists are kept, or the path that held the title drops out of the wait.
-        $held = [];
-        foreach ([$onDisk, $this->deferredTitles()] as $titles) {
-            foreach ($titles as $title) {
-                $held[$title['path']] = array_values(array_unique([...($held[$title['path']] ?? []), ...$title['files']]));
+        foreach ($this->deferredTitles() as $key => $title) {
+            if (isset($this->waits[$key]) || isset($this->pastLimit[$key])) {
+                continue;
             }
-        }
-        foreach ($held as $titlePath => $files) {
-            $key = PathNormalizer::onDiskKey($titlePath);
+            // The run that waits for the title looks at these files again, so nobody has to.
+            if ($this->runWaitingFor($title['path']) !== null) {
+                $this->processState->markDeferredRetried();
+                continue;
+            }
             $hold = $this->holds[$key] ?? new MediaManagerRescanHold();
-            if ($hold->pastLimit !== null && !isset($this->pastLimit[$key]) && !$this->deadline->runLimitReached()) {
-                $this->rescanPastLimit($titlePath, $files[0], $hold->pastLimit);
-            }
             if ($hold->answered) {
-                $this->logger->verbose('Not held again: the rescan of ' . LogText::path($titlePath) . ' was sent while this run waited.', LogCategory::forClass(self::class));
+                $this->logger->verbose('Not held again: the rescan of ' . LogText::path($title['path']) . ' was sent while this run waited.', LogCategory::forClass(self::class));
+                continue;
             }
-            if ($hold->answered || ($this->pastLimit[$key] ?? false)) {
-                unset($held[$titlePath]);
+            $wait = $this->titleWait($title['path'], $title['files']);
+            if ($wait === null) {
+                continue;
             }
+            if ($hold->pastLimit !== null && !$this->deadline->runLimitReached()) {
+                $this->rescanPastLimit($title['path'], $title['files'][0] ?? $wait->firstPath(), $hold->pastLimit);
+                if ($this->pastLimit[$key] ?? false) {
+                    continue;
+                }
+            }
+            $this->waits[$key] = $wait;
+            $this->logger->info($wait->sentence($this->askNames($title['path'])), LogCategory::forClass(self::class));
         }
+
+        $waits = $this->waits;
+        $this->waits = [];
         $this->holds = [];
         $this->pastLimit = [];
-        if ($held === []) {
+        if ($waits === []) {
             return;
         }
+        $held = [];
+        $sentences = [];
+        foreach ($waits as $wait) {
+            $held[$wait->titlePath] = $wait->paths();
+            $sentences[] = $wait->sentence($this->askNames($wait->titlePath));
+        }
+
+        if (!$this->asksSent && !$this->deadline->runLimitReached()) {
+            $at = time() + $this->rescanLauncher->looksAgainIn($held, $this->asks());
+            $this->runWait->waitUntil($at, implode(' ', $sentences) . ' This run looks again at ' . $this->timeOfDay($at) . '.');
+
+            return;
+        }
+
         $queued = $this->rescanLauncher->queueHeld($held, options: $this->askOptions())->log($this->resultHandler, __METHOD__);
-        if ($queued->isSuccess()) {
+        if ($queued->isSuccess() || $queued->isNoOp()) {
             $this->processState->markDeferredRetried();
+            $this->waitSentences = [...$sentences, count($waits) === 1 ? 'Another run waits for it.' : 'Another run waits for them.'];
+            $this->processState->setClosingNote(implode(' ', $this->waitSentences));
             $this->logger->info(sprintf(
-                'Queued %d title(s) with a file in use again, to rescan once the file settles.',
-                count($held),
+                'Handed %s with a file in use to the run that waits for it, to rescan once the file settles.',
+                CountFormatter::withNoun(count($held), 'title', 'titles'),
             ), LogCategory::forClass(self::class));
         }
+    }
+
+    /**
+     * A dry run waits for nothing, and says what a real run would wait for, which also looks at
+     * the files in use again by itself.
+     */
+    private function closeDryRun(): void
+    {
+        $sentences = [];
+        foreach ($this->waits as $wait) {
+            $sentences[] = $wait->sentence($this->askNames($wait->titlePath));
+        }
+        $this->waits = [];
+        $this->waitSentences = $sentences;
+        if ($sentences !== []) {
+            $this->processState->markDeferredRetried();
+            $this->processState->setClosingNote(implode(' ', $sentences));
+        }
+    }
+
+    /** The time of day a person reads, as "3:42 PM", in the configured timezone. */
+    private function timeOfDay(int $at): string
+    {
+        return $this->dateFormatters->create()->dateAndTime($at)['time'] ?? date('H:i', $at);
     }
 
     /**
@@ -480,6 +602,7 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
      */
     private function askAbout(string $titlePath): ProcessOutcome
     {
+        $this->asksSent = true;
         $servers = match (true) {
             !$this->asksMediaServers() => [],
             $this->runOptions->isDryRun() => $this->connections->namesCovering([$titlePath], mediaManagers: false),

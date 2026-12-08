@@ -28,6 +28,8 @@ use App\Web\Presenters\ViewEscape;
  * @param string $parentPath Absolute path of the level being displayed; '' is the roots list.
  * @param string $level '' for a folder or the roots, and `libraries` or `library` for the levels above them.
  * @param int $libraryId The library whose paths the level shows or was opened from, or 0.
+ * @param string $errorMessage Why the level could not be listed, shown under its crumbs in place
+ *        of the rows, so the person goes back up from it, or '' for a level that was listed.
  */
 
 /** @var array<int, array{name?: string, path?: string, libraryName?: string, libraryId?: int, paths?: list<string>}> $children */
@@ -37,6 +39,7 @@ $crumbs = array_values((array) ($crumbs ?? []));
 $parentPath = Cast::toString($parentPath ?? '');
 $level = Cast::toString($level ?? '');
 $libraryId = Cast::toInt($libraryId ?? 0);
+$errorMessage = Cast::toString($errorMessage ?? '');
 $upPath = '';
 $upLevel = '';
 $upLibrary = 0;
@@ -83,7 +86,9 @@ require __DIR__ . '/_path-display.php';
 </div>
 <div class="folder-picker__rows" data-fp-rows data-parent-path="<?= ViewEscape::path($parentPath) ?>"
      data-level="<?= ViewEscape::escape($level) ?>" data-library="<?= $libraryId ?>">
-    <?php if (empty($children)): ?>
+    <?php if ($errorMessage !== ''): ?>
+        <?= EmptyState::line($errorMessage, Icon::ErrorAlert, error: true) ?>
+    <?php elseif (empty($children)): ?>
         <?= EmptyState::line($emptyText) ?>
     <?php else: ?>
         <?php if ($level === 'libraries'): ?>

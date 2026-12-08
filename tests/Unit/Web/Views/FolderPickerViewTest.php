@@ -41,6 +41,44 @@ final class FolderPickerViewTest extends TestCase
     }
 
     /**
+     * A level that could not be listed keeps its crumbs and the Up button above the error, so
+     * the person goes back up without closing the picker, and draws no row.
+     */
+    public function testAnErrorStandsUnderTheCrumbsInPlaceOfTheRows(): void
+    {
+        $html = $this->renderer->render('partials/folder-picker-rows.php', [
+            'children' => [],
+            'crumbs' => [
+                ['label' => 'Library Paths', 'path' => '', 'isCurrent' => false, 'level' => '', 'library' => 0],
+                ['label' => 'Series', 'path' => '/media/Series', 'isCurrent' => false, 'level' => '', 'library' => 0],
+                ['label' => 'Show', 'path' => '/media/Series/Show', 'isCurrent' => true, 'level' => '', 'library' => 0],
+            ],
+            'parentPath' => '',
+            'errorMessage' => 'The drive that holds this folder did not answer.',
+        ]);
+
+        self::assertMatchesRegularExpression('~data-fp-up\s+data-path="/media/Series"~', $html);
+        self::assertStringContainsString('data-fp-crumb', $html);
+        self::assertLessThan(strpos($html, 'did not answer'), strpos($html, 'data-fp-breadcrumb'));
+        self::assertMatchesRegularExpression('~<div class="folder-picker__rows" data-fp-rows data-parent-path=""[^>]*>\s*<[^>]*empty-state--error~', $html);
+        self::assertStringNotContainsString('This folder has no subfolders.', $html);
+    }
+
+    /** The shell with no root to reach draws its error the same way, under the crumbs. */
+    public function testTheShellErrorStandsUnderTheCrumbs(): void
+    {
+        $html = $this->renderer->render('partials/folder-picker.php', [
+            'multi' => true, 'name' => '', 'target' => '', 'pickerId' => '', 'scope' => 'libraries', 'selectCurrent' => false,
+            'fill' => false, 'flush' => false, 'children' => [], 'parentPath' => '', 'libraryLevel' => false, 'libraries' => [],
+            'crumbs' => [['label' => 'Library Paths', 'path' => '', 'isCurrent' => true, 'level' => '', 'library' => 0]],
+            'errorMessage' => 'No library paths are configured.',
+        ]);
+
+        self::assertStringContainsString('data-fp-level', $html);
+        self::assertLessThan(strpos($html, 'No library paths are configured.'), strpos($html, 'data-fp-breadcrumb'));
+    }
+
+    /**
      * A library row checks its paths and opens their list, a library with no path to reach says
      * so, and the crumbs and the Up button name the level they lead to.
      */

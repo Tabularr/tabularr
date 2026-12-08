@@ -563,6 +563,12 @@ final class TaskRegistryTest extends TestCase
         self::assertSame(['344efb6d', TaskKeys::of(\App\Tasks\System\ReadNewSubtitlesSystemTask::class)], $this->registry->keysBesideEveryTask());
     }
 
+    /** Ask Connections to Rescan is the one task that runs its deferred titles again itself, in the run that waits for them. */
+    public function testOnlyAskConnectionsToRescanRetriesItsDeferredFilesItself(): void
+    {
+        self::assertSame([TaskKeys::of(AskConnectionsToRescan::class)], $this->registry->keysThatRetryDeferredFiles());
+    }
+
     public function testAllReturnsMapKeyedByKey(): void
     {
         $all = $this->registry->all();
