@@ -335,6 +335,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — A badge holds a short word, and a sentence stands beside it as text.** The Result column
+  of Set in Media Servers on Metadata Matches shows Set or Warning in a small badge and the outcome
+  as ordinary text below it, which wraps at whole words, such as "Plex's list of this order puts 2
+  files at another episode or leaves them out: S06E06, S06E07." A managed tool that cannot run on
+  the Managed Tools section of Settings says Not available in its badge and names the programs
+  Tabularr cannot find in a line below it. A badge that wraps a long value, such as a path, takes a
+  small corner instead of a round end.
+- **UI — Setup's comparison of the apps' settings and the guides name Jellyfin and Emby where a rule
+  holds for every media server.** An order set for a show in Plex, Jellyfin, or Emby comes before a
+  library path's Episode Order, and the names and episode numbers guide, the Scan & Update guide,
+  and Split Multi-Episode Files say so for all three servers.
+
 - **Processing — Split Multi-Episode Files follows Allow Unconfirmed Cuts as its name reads.**
   With the option off, which is the default, a file whose cut no black screen or chapter mark
   confirms is no longer cut at the exact half and held in Staged Files. It is left as it is, and
@@ -1647,6 +1659,12 @@ All notable changes to this project are documented here. The format follows
   and the history of changes made before the first release is gone.
 
 ### Fixed
+
+- **Connections — Look for New Orders names the media server it asked to refresh, and the series
+  each problem is about.** A run on a Jellyfin or Emby connection said it asked Plex to refresh the
+  series and pointed to Read Again from Plex, and a problem such as "Jellyfin matched this series to
+  nothing" named no series. The closing sentence now names the connection's server, each problem
+  starts with its series' name, and the task's option is called Media Server Connection.
 
 - **UI — A media server's panel on an Episode Matching card is no longer Done while the server shows
   files as the wrong episode.** Where the server shows the series in the card's order but shows
