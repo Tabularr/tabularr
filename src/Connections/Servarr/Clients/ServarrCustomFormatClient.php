@@ -128,7 +128,7 @@ class ServarrCustomFormatClient
         $response = match ($method) {
             'POST' => $this->httpClient->post($url, $headers, $jsonBody ?? []),
             'PUT'  => $this->httpClient->put($url, $headers, $jsonBody ?? []),
-            default => $this->httpClient->get($url, $headers, ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]),
+            default => $this->httpClient->get($url, $headers, ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS]),
         };
 
         if ($response['status'] === 404) {
