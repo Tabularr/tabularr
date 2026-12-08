@@ -987,6 +987,22 @@ final class ScanScopeResolverTest extends TestCase
         self::assertStringContainsString('did not answer within the 2 minutes the scan waits for silent folders', $scope->unavailableDirectories[0]->reason);
     }
 
+    /**
+     * A folder refused at once because its share was already marked says so and that Tabularr
+     * scans it once the share answers, rather than naming a wait the scan never made.
+     */
+    public function testAFolderOnAMarkedShareSaysItIsScannedOnceItAnswers(): void
+    {
+        $live = $this->liveLibrary();
+        $silent = '//nas-silent/media/Films';
+
+        $scope = $this->resolver([$silent . '/Film (2010)', $live], libraryPaths: [$silent, $live])->resolve([$silent], [$silent]);
+
+        self::assertSame([$silent . '/Film (2010)'], UnreachableDirectory::paths($scope->unavailableDirectories));
+        self::assertSame(\App\Library\Scanner\LibraryRootWait::MARKED_REASON, $scope->unavailableDirectories[0]->reason);
+        self::assertStringContainsString('Tabularr scans it once the share answers again.', $scope->unavailableDirectories[0]->reason);
+    }
+
     /** A library-wide run with one library given up on scans the others and keeps that one's rows. */
     public function testALibraryWideRunGoesOnWithoutALibraryGivenUpOn(): void
     {

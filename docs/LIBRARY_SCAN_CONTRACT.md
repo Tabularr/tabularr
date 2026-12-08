@@ -2722,7 +2722,28 @@ answered someone else:
 | `TaskWorkerService`, before a task's `validate()` | the folders holding the job's targets, through `TaskTargetWait`, for every task outside the scan family | the same message and notice, and the task goes on when it answers. A scan is not held here, because it asks the same folders itself |
 | The background runner's watcher, `WatchDuty` | each watched root, at each presence check and before a due folder fires, through a `PathAnswerPoller` | left out of the watch scope with one notice, and added back with one notice when it answers. A due folder under it waits |
 | The background runner's `RefusedLibraryRecheckDuty` | each refused root, through the same poller | left for the next recheck |
+| The background runner's `RefusedShareScanDuty` | each share a scan refused while its mark held, every 30 s, through `UnreachableRootGuard` | not asked while its mark holds, asked with the guard's patience once it ends, and given one scan of every folder it is owed once it answers |
 | A scan's media info pass, `MediaInfoService` | a file's folder after a read that failed or met its deadline, and on Linux and a Mac each file and its folder before the pass stats the file, in one question per batch | waited for within the share's `SilentShareBudget`, `SCAN_SILENT_FOLDER_LIMIT_SECONDS` for the whole pass. A share still silent when it is spent is given up: its files are left unread with nothing written, and the pass names it in one warning |
+
+#### A root on a share already marked as not answering
+
+A root whose share `UnreachableRootGuard` has already marked as not answering is refused at once,
+as the folder pickers and Edit Subtitles refuse it, rather than waited for the whole limit again.
+The guard reads its marks without asking the share, from the records `SilentShares` keeps for every
+process, so a scan in a task worker sees the mark a page request made. `LibraryRootWait` puts the
+root on the job's message, "did not answer when Tabularr last asked, so the scan goes on without
+it and scans it once it answers", hands it to the resolver with the roots it gave up on, and the
+resolver refuses it unopened with `LibraryRootWait::MARKED_REASON`, keeping its rows as it keeps a
+silent root's. Measured on guest 1088 on 2026-12-08, before this rule, scan 47 waited its 2 minutes
+on an NFS share the picker had marked a minute earlier.
+
+A share that comes back is still scanned. The root wait writes each folder it refused to
+`RefusedShareScans`, one record per share under the runtime folder, and the background runner's
+`RefusedShareScanDuty` asks the guard about each recorded share every 30 s. While the mark holds,
+the share is not asked. Once it ends, the duty asks about the share's first folder with the guard's
+patience, so a share still silent costs that patience and is marked again. A share that answers
+gets one scan, with the trigger `auto`, of every folder it is owed, and its record is settled. A
+folder refused again after the duty read the record stays owed.
 
 A child that has not started within `SettingsRegistry::CHILD_START_SECONDS` asked nothing, and
 no caller blames the folder for it. A wait logs one notice and goes on, and the runner's poller

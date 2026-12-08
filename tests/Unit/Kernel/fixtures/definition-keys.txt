@@ -190,6 +190,7 @@ App\Library\Scanner\LibraryRootWait
 App\Library\Scanner\LibraryScanner
 App\Library\Scanner\Parallel\JobCancelRequests
 App\Library\Scanner\QueuedWatchScans
+App\Library\Scanner\RefusedShareScans
 App\Library\Scanner\RowUpdatePublisherFactory
 App\Library\Scanner\ScanChangeAbsorber
 App\Library\Scanner\ScanEnrichmentRunner
@@ -379,6 +380,7 @@ App\Tasks\Scripts\ScriptTaskLoader
 App\Tasks\Scripts\ScriptTaskProbeRun
 App\Tasks\Scripts\ScriptTaskWatchDuty
 App\Tasks\System\MediaServerSyncSystemTask
+App\Tasks\System\RefusedShareScanDuty
 App\Tasks\System\SyncTitleTagsSystemTask
 App\Tasks\System\ViewExport\MediaViewRows
 App\Tasks\TrackEdit\TrackEditLaunchPlanner

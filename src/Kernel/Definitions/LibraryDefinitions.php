@@ -189,7 +189,9 @@ final class LibraryDefinitions
             ),
             // The wait before the walk asks the same question of the roots that answered it.
             \App\Library\Scanner\LibraryRootWait::class => autowire()
-                ->constructorParameter('serverCheck', get(\App\Library\Scanner\WalkSilenceCheck::class)),
+                ->constructorParameter('serverCheck', get(\App\Library\Scanner\WalkSilenceCheck::class))
+                ->constructorParameter('rootGuard', get(\App\Core\Files\UnreachableRootGuard::class))
+                ->constructorParameter('refused', get(\App\Library\Scanner\RefusedShareScans::class)),
             \App\Library\Scanner\FileSearch::class => autowire()
                 ->constructorParameter('walkRecord', get(\App\Library\Scanner\ScanWalkRecord::class))
                 ->constructorParameter('clock', get(\App\Core\Utils\MonotonicClock::class))
