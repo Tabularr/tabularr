@@ -1084,9 +1084,9 @@ names the file with the reason the region holds nothing a person could lose. Suc
 element whose `hx-trigger` names an event other than the person's own input on it and the page's
 `load`, such as `refresh`, a `*-refresh` event an action fires, an event `from:body`, or a
 trigger the view builds in code, and its swapped element is the one its `hx-target` names when
-the view holds it. A list in such a region gives each row an id, so a patch pairs the rows that
+the view holds it. A list in such a region gives each row an ID, so a patch pairs the rows that
 stayed and draws again only the ones that changed, and the test fails on a row of a listed
-patched list that carries no id. A refreshed region names its own target with
+patched list that carries no ID. A refreshed region names its own target with
 `hx-target="this"` and `hx-disinherit="hx-target"`, because a region without one takes the
 target an ancestor names, and inside a settings form that sends each refresh into the form's
 save status, so the test fails on a refreshed region that names none. A live update that a script draws

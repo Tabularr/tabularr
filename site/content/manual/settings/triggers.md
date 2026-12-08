@@ -17,7 +17,7 @@ Come here to have Sonarr, Radarr, Lidarr, or Bazarr start a task on each file th
 
 ## Triggers
 
-Each trigger runs one task with its presets, and is fired by one app using its own API token. *Refresh* reloads the list.
+Each trigger runs one task with its presets, and is fired by one app using its own API token. *Refresh* reads the list again, and only what changed is redrawn, so a menu you opened stays open.
 
 | Column | Shows |
 |---|---|

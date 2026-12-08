@@ -396,7 +396,7 @@ Title Tags page's app cards, and the settings lists an action draws again, such 
 Triggers, Trash, and the Events history, opt in, and a new region that live events or an action
 refresh opts in too. The region's `hx-select` and `hx-select-oob` apply as HTMX would apply them,
 and each `hx-swap-oob` part of the answer, such as the top bar's health badge or a page's header
-line, is patched into the element of its id the same way: `true` and `outerHTML` patch the element
+line, is patched into the element of its ID the same way: `true` and `outerHTML` patch the element
 and `innerHTML` its children. An error, a refused swap, and an out-of-band part with no element or
 with another swap style are left to HTMX. A patch that takes the control holding the focus gives
 the focus to its nearest neighbor in its list, as `app/focus-place` finds it.
