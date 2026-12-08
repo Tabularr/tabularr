@@ -762,24 +762,26 @@ class PlexApiClient
     }
 
     /**
-     * GET /activities: whether Plex is updating the metadata of any item now, which it lists as a
+     * GET /activities: the updates of item metadata Plex makes now, each of which it lists as a
      * `library.update.item.metadata` activity with its progress until it is done. Plex names the
-     * item only in the activity's subtitle, such as "7th Heaven S02", so any such activity counts.
+     * item only in the activity's subtitle, such as "7th Heaven S02", and gives no key of it.
      *
-     * @return Result<bool>
+     * @return Result<list<array{id: string, title: string, subtitle: string}>>
      */
-    public function isUpdatingMetadata(string $baseUrl, #[\SensitiveParameter] string $token): Result
+    public function metadataUpdates(string $baseUrl, #[\SensitiveParameter] string $token): Result
     {
         $activities = $this->getContainer($baseUrl, $token, '/activities');
         if ($activities->isFailure()) {
             return $activities;
         }
-        $updating = array_any(
-            Cast::toList($activities->getValue()['Activity'] ?? null),
-            static fn(mixed $activity): bool => is_array($activity) && ($activity['type'] ?? null) === 'library.update.item.metadata',
-        );
+        $updates = [];
+        foreach (Cast::toList($activities->getValue()['Activity'] ?? null) as $activity) {
+            if (is_array($activity) && ($activity['type'] ?? null) === 'library.update.item.metadata') {
+                $updates[] = ['id' => Cast::toString($activity['uuid'] ?? ''), 'title' => Cast::toString($activity['title'] ?? ''), 'subtitle' => Cast::toString($activity['subtitle'] ?? '')];
+            }
+        }
 
-        return Result::successWithBool($updating, $updating ? 'Plex is updating metadata.' : 'Plex updates no metadata.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($updates, 'Plex lists ' . count($updates) . ' updates of metadata.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

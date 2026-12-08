@@ -264,13 +264,15 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('<button type="button" class="pm-seasons__label pm-seasons__pick pm-seasons__pick--card" aria-pressed="false" hx-get="/partials/title/5/episode-order-card" hx-vals="{&quot;card_order&quot;:&quot;themoviedb|alternate:g1&quot;}"', $html, 'An order\'s name opens the card on it.');
         self::assertStringContainsString('data-action="review-matches.card-order"', $html, 'The wash follows the click at once.');
         self::assertStringNotContainsString('role="menu"', $html);
-        self::assertStringNotContainsString('review-matches.order-names', $html, 'No tip stands over the table.');
+        self::assertStringContainsString('data-help-tip="review-matches.order-names"', $html, 'A tip a person can close for good says what a click on a name does.');
+        self::assertLessThan(strpos($html, 'class="pm-seasons-box"'), strpos($html, 'pm-order-tip'), 'The tip stands before the table.');
         self::assertStringNotContainsString('is-card-order', $html, 'A card in the list opens closed.');
         self::assertStringNotContainsString('is-used', $html, 'No row is bold.');
         self::assertStringContainsString('<td class="pm-seasons__fit is-all">2 of 2</td>', $html, 'The table says how many files each order holds at their own numbers.');
         self::assertStringContainsString('<td class="pm-seasons__plex">Offered</td>', $html);
         self::assertStringContainsString('<p class="pm-finding__line"><span class="order-name">TMDB Seasons</span> has all 2 files at the same episode number.</p>', $html);
-        self::assertStringContainsString('Click an order\'s name to see what it would do in Tabularr, Plex, your files, and TMDB.', $html);
+        self::assertSame(1, substr_count($html, 'Click an order\'s name to see what it would do in Tabularr, Plex, your files, and TMDB.'), 'Only the tip says it, and no line under the table.');
+        self::assertStringNotContainsString('pm-finding__hint', $html);
         self::assertStringNotContainsString('data-card-panels', $html);
         self::assertStringContainsString('<span class="pm-seasons__label"><bdi>On Disk</bdi></span>', $html, 'On Disk is no order to choose.');
         self::assertStringNotContainsString('pm-season-marks', $html, 'The card draws no chips under its header, because its table shows what they said.');
