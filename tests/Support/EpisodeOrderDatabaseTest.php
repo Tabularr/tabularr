@@ -21,6 +21,10 @@ use App\MediaServer\EpisodeOrders\OrderServerFactory;
 use App\MediaServer\EpisodeOrders\OrderTargetRepository;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
 use App\MediaServer\Notify\MediaServerNotifier;
+use App\MediaServer\Plexmatch\PlexmatchDisk;
+use App\MediaServer\Plexmatch\PlexmatchOrderChange;
+use App\MediaServer\Plexmatch\PlexmatchReaders;
+use App\MediaServer\Plexmatch\PlexmatchRepository;
 use App\MediaServer\SeriesWriters\SeriesTwins;
 use App\MediaServer\SeriesWriters\SeriesWriters;
 use App\MediaServer\Sync\MediaServerSync;
@@ -135,7 +139,21 @@ abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
             $this->writers(),
             $this->kept(),
             new ResultHandler($this->logger),
+            new PlexmatchOrderChange(
+                new PlexmatchReaders($this->plexmatch === null ? [] : ['plex' => $this->plexmatch]),
+                $this->plexmatchRecords(),
+                new PlexmatchDisk(FileTransferFactory::sameDevice()),
+                new ResultHandler($this->logger),
+            ),
         );
+    }
+
+    /** The Plex that reads the series' `.plexmatch`, or null for a test that writes none. */
+    protected ?FakePlexmatchReader $plexmatch = null;
+
+    protected function plexmatchRecords(): PlexmatchRepository
+    {
+        return new PlexmatchRepository($this->main, $this->logger, $this->factory);
     }
 
     protected function writers(): SeriesWriters

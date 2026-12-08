@@ -85,6 +85,10 @@ A rename Tabularr makes keeps its lines, because it rewrites them before Plex is
 
 When Tabularr moves or renames the whole series folder, its file goes along: the new folder gets it before the first video, and the old one is deleted after the last. Where you move only some of the episodes, the file stays with the others. Sonarr moves the whole folder, so the file goes along there too, and Tabularr knows it again. A whole library folder that you move by hand needs [Change Media Location](/manual/system-tasks/change-media-location) before the next run, or its files count as someone else's and stay as they are.
 
+### After an order change
+
+Plex keeps the episode a file's line gave it after the series' order changes in Plex, so a file Tabularr wrote for one order would show the files at the wrong episodes in another order. When [Set Episode Order in Media Servers](/manual/system-tasks/set-episode-order-in-media-servers) sets another order, it empties the file Tabularr wrote and has Plex scan the series' folder, and the next run of {task:7338df0c} deletes the empty file. A file you changed is left as it is.
+
 ## What it needs
 
 <!-- task:needs 1708a5da -->

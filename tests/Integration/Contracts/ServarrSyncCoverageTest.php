@@ -197,16 +197,23 @@ final class ServarrSyncCoverageTest extends RecordedSyncDatabaseTest
         self::assertSame([1, Cast::toString($this->item['title']), 1], [$stats->getUpdated(), $this->db->querySingle('SELECT title FROM mediamanager_titles WHERE media_title_id = 1'), $this->db->querySingle('SELECT count(*) FROM mediamanager_titles')]);
     }
 
-    /** Remote absence records a probe while preserving canonical identity and existing decoration. */
+    /**
+     * EPISODE-MATCHING-WRONG-FILE-DIALOG item 7: a title is managed by Sonarr, Radarr, or Lidarr
+     * only while that manager holds it, as its latest answer says. Once the manager answers that it
+     * lists no title in the folder, the title keeps its identity, a no match verdict is recorded,
+     * and the manager's rows of the title go, so Rename Files and every other reader of
+     * `mediamanager_titles` agree that the manager no longer holds it.
+     */
     #[DataProvider('products')]
-    public function testARemovedRemoteTitleKeepsIdentityAndRecordsANoMatchVerdict(string $product): void
+    public function testARemovedRemoteTitleKeepsIdentityRecordsANoMatchVerdictAndIsNoLongerManaged(string $product): void
     {
         $service = $this->service($product);
         $service->syncChangedTitles($product, [$this->titlePath]);
+        self::assertSame(1, $this->db->querySingle('SELECT count(*) FROM mediamanager_titles WHERE media_title_id = 1'));
         $this->removed = true;
         $stats = $service->syncForceForDirectories($product, [$this->titlePath], preferBulkPathLookup: true);
 
-        self::assertSame([1, 2, 1, 1], [$stats->getFailed(), $this->db->querySingle('SELECT count(*) FROM media_titles'), $this->db->querySingle('SELECT count(*) FROM mediamanager_titles'), $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences WHERE media_title_id = 1')]);
+        self::assertSame([1, 2, 0, 1], [$stats->getFailed(), $this->db->querySingle('SELECT count(*) FROM media_titles'), $this->db->querySingle('SELECT count(*) FROM mediamanager_titles WHERE media_title_id = 1'), $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences WHERE media_title_id = 1')]);
     }
 
     /** A successful title response cannot make a failed file response look complete. */

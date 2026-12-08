@@ -63,6 +63,34 @@ final class PlexmatchDeciderTest extends PlexmatchDatabaseTest
         self::assertSame([PlexmatchRefusal::OrderFits, 'The Movie Database (Aired)'], [$decision->refusal, $decision->orderName]);
     }
 
+    /**
+     * EPISODE-MATCHING-WRONG-FILE-DIALOG: where the order Plex shows the series in has every file at
+     * its own number and Plex still shows files of it as the wrong episode, Plex lists those episodes
+     * at other numbers than TMDB does, so no order Plex lists places them right. The series then gets
+     * lines for exactly those files, at the numbers Plex's own listing has their episodes at, as A
+     * Million Little Things got none while Plex showed two of its files swapped.
+     */
+    public function testFilesPlexShowsWrongInAnOrderThatFitsGetLinesAtPlexsOwnNumbers(): void
+    {
+        $this->exec('UPDATE metadataprovider_episode_orders SET at_number = 4, at_another = 0');
+        foreach ([201, 202] as $entry) {
+            $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_id, shown_episode, created_at, updated_at) VALUES ({$entry}, 2, 'plex', 'e{$entry}', 'another', '" . self::NOW . "', '" . self::NOW . "')");
+        }
+        $this->shownWrongPlaces = ['Season 02/S02E01.mkv' => [2, 2], 'Season 02/S02E02.mkv' => [2, 1]];
+
+        $decision = $this->decide();
+
+        self::assertNull($decision->refusal);
+        self::assertSame(['ep: S02E02: Season 02/S02E01.mkv', 'ep: S02E01: Season 02/S02E02.mkv'], self::lines($decision), 'Only the two files Plex shows wrong get a line.');
+        self::assertSame(['tmdbAiring', 2], [$decision->order, $decision->plan?->right]);
+
+        $this->shownWrongPlaces = [];
+        self::assertSame(PlexmatchRefusal::NoLines, $this->decide()->refusal, 'Where Plex lists the episodes at no number Tabularr can tell, nothing is written.');
+
+        $this->exec('DELETE FROM mediaserver_entries');
+        self::assertSame(PlexmatchRefusal::OrderFits, $this->decide()->refusal, 'Plex shows every file right, so no file is needed.');
+    }
+
     public function testASeriesThatFitsAiredNeedsNoStoredOrder(): void
     {
         $this->exec('DELETE FROM metadataprovider_episode_orders');
