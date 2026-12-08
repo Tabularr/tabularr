@@ -15,6 +15,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 use App\MediaServer\EpisodeOrders\MediaServerShowOrders;
+use App\MediaServer\EpisodeOrders\ServerActivity;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
 use App\MediaServer\EpisodeOrders\ServerShow;
 use App\MediaServer\EpisodeOrders\ShowOrder;
@@ -175,11 +176,29 @@ final class PlexShowOrders implements MediaServerShowOrders
     }
 
     #[Override]
-    public function updating(Connection $connection, string $baseUrl): Result
+    public function updating(Connection $connection, string $baseUrl, ServerShow $show): Result
     {
-        $updating = $this->plex->isUpdatingMetadata($baseUrl, $connection->apiKey);
+        $updates = $this->plex->metadataUpdates($baseUrl, $connection->apiKey);
+        if ($updates->isFailure()) {
+            return self::translate($updates);
+        }
+        $activities = array_map(
+            static fn(array $update): ServerActivity => new ServerActivity($update['id'], $update['title'], $update['subtitle'], self::names($update['subtitle'], $show->title)),
+            $updates->getValue(),
+        );
 
-        return $updating->isFailure() ? self::translate($updating) : $updating;
+        return Result::successWithArray($activities, '', LogLevel::Debug);
+    }
+
+    /**
+     * Whether an activity's subtitle names the show: its title alone, or followed by its year or the
+     * season Plex works on, as in "11eyes (2009)" and "11eyes S01", which Plex 1.43.6 lists while it
+     * refreshes that show. Two shows of one title both match, which only makes a wait for one hold
+     * while Plex updates the other.
+     */
+    private static function names(string $subtitle, string $title): bool
+    {
+        return $title !== '' && ($subtitle === $title || str_starts_with($subtitle, $title . ' '));
     }
 
     #[Override]

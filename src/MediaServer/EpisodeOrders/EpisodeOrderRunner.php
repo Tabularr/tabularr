@@ -222,12 +222,14 @@ final class EpisodeOrderRunner
             }
         }
 
+        $reading = 'Reading what each account has watched of ' . (count($series) === 1 ? 'this series' : 'these ' . count($series) . ' series') . ': ';
+
         return $this->saver->save(
             $connection,
             'Set Episode Order in Plex, before the change',
             [],
             $series,
-            static fn(string $account, int $done, int $of) => $say('Saving the watch history of ' . $account . '.', 20 + (int) floor(5 * $done / max(1, $of))),
+            static fn(string $account, int $done, int $of) => $say($reading . number_format($done) . ' of ' . number_format($of), 20 + (int) floor(5 * $done / max(1, $of))),
             $stop,
             whole: true,
             listed: $accounts,

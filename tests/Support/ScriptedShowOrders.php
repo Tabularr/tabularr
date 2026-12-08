@@ -7,6 +7,7 @@ namespace Tests\Support;
 use App\Connections\Registry\Connection;
 use App\Core\Models\Result;
 use App\MediaServer\EpisodeOrders\MediaServerShowOrders;
+use App\MediaServer\EpisodeOrders\ServerActivity;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
 use App\MediaServer\EpisodeOrders\ServerShow;
 use Override;
@@ -17,7 +18,9 @@ final class ScriptedShowOrders implements MediaServerShowOrders
     public int $reads = 0;
 
     /**
-     * @param list<bool|null> $updating Whether the server updates, null where it cannot say.
+     * @param list<bool|list<ServerActivity>|null> $updating What the server lists at each ask: true
+     *        for an update of the show, false for none, the updates themselves, or null where it
+     *        cannot say.
      * @param list<list<ServerEpisode>> $episodes
      */
     public function __construct(private array $updating, private array $episodes) {}
@@ -29,11 +32,16 @@ final class ScriptedShowOrders implements MediaServerShowOrders
     }
 
     #[Override]
-    public function updating(Connection $connection, string $baseUrl): Result
+    public function updating(Connection $connection, string $baseUrl, ServerShow $show): Result
     {
         $answer = array_shift($this->updating);
 
-        return $answer === null ? Result::runtimeFailure('No activities.') : Result::successWithBool($answer);
+        return match (true) {
+            $answer === null  => Result::runtimeFailure('No activities.'),
+            $answer === true  => Result::successWithArray([new ServerActivity('u-1', 'Updating Metadata', $show->title . ' S01', true)]),
+            $answer === false => Result::successWithArray([]),
+            default           => Result::successWithArray($answer),
+        };
     }
 
     #[Override]
