@@ -717,6 +717,8 @@ class MetadataProviderTitleSync
         $names = [];
         /** @var list<array{titleId: int, title: MetadataProviderTitle, order: ResolvedEpisodeOrder}> $episodeJobs */
         $episodeJobs = [];
+        /** @var array<int, true> $firstFetched The series this pass fetched for the first time, whose every order it fetches. */
+        $firstFetched = [];
         if ($checked !== []) {
             foreach ($checked as $titleId => $held) {
                 if (isset($context->fetchedTitles[$titleId])) {
@@ -761,6 +763,9 @@ class MetadataProviderTitleSync
                 $names[$titleId] = $title;
                 if (isset($orders[$titleId])) {
                     $episodeJobs[] = ['titleId' => $titleId, 'title' => $title, 'order' => $orders[$titleId]];
+                }
+                if (($storedRows[$titleId] ?? null)?->isFetched() !== true) {
+                    $firstFetched[$titleId] = true;
                 }
             }
         }
@@ -816,7 +821,7 @@ class MetadataProviderTitleSync
                 $failed = [...$failed, ...$fetched['badAnswers']];
                 $context->stats->noteChanged($episodesSaved->getValue());
                 $this->episodeIds->ask($context, $sliceIds);
-                $reowed = [...$reowed, ...$this->episodeLists->fetchForPass($context, $episodeService, $slice, $ordersAsk)];
+                $reowed = [...$reowed, ...$this->episodeLists->fetchForPass($context, $episodeService, $slice, $ordersAsk, $firstFetched)];
             }
         }
         $this->owed->settle($context->connectionId, array_values(array_diff($settled, $reowed)))->log($this->resultHandler, __METHOD__);

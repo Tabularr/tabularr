@@ -2855,7 +2855,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
 
         $stats = $this->sync([1]);
 
-        self::assertSame(['10|dvd|g-dvd'], $this->episodes->asked, 'The first DVD group TMDB offers.');
+        self::assertSame(['10|dvd|g-dvd', '10|absolute|', '10|dvd|g-dvd', '10|alternate|g-arc'], $this->episodes->asked, 'The first DVD group TMDB offers, then the orders of the new series but Aired.');
         self::assertSame(1, $stats->episodeTitles);
         $row = $this->row(1);
         self::assertSame(['dvd', 'DVD Order', 'dvd', 'media_manager', 0], [$row['episode_order'], $row['episode_order_name'], $row['episode_order_request'], $row['episode_order_source'], $row['episode_order_fell_back']]);
@@ -2884,7 +2884,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
             ->chooseOrder(1, FakeMetadataProviderTitles::TYPE, new MetadataProviderEpisodeOrder(EpisodeOrder::Alternate, 'Story Arcs', 'g-arc'))->isSuccess());
         $this->sync([1]);
 
-        self::assertSame(['10|aired|', '10|alternate|g-arc'], $this->episodes->asked);
+        self::assertSame(['10|aired|', '10|absolute|', '10|dvd|g-dvd', '10|alternate|g-arc', '10|alternate|g-arc'], $this->episodes->asked);
         self::assertSame(['alternate', 'Story Arcs', 'id:g-arc', 'user'], [$this->row(1)['episode_order'], $this->row(1)['episode_order_name'], $this->row(1)['episode_order_request'], $this->row(1)['episode_order_source']]);
         self::assertSame([['season_number' => 1, 'episode_number' => 1, 'name' => 'Arc One']], $this->episodeRows(), 'The aired rows are gone.');
         self::assertSame([['season_number' => 1]], $this->rows('SELECT season_number FROM metadataprovider_volumes'));
@@ -2903,7 +2903,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         self::assertTrue($choices->chooseOrder(1, FakeMetadataProviderTitles::TYPE, new MetadataProviderEpisodeOrder(EpisodeOrder::Aired, ''))->isSuccess());
         $stats = $this->sync([1]);
 
-        self::assertSame(['10|aired|'], $this->episodes->asked, 'The episodes are held in Aired already, so nothing is asked again.');
+        self::assertSame(['10|aired|', '10|absolute|', '10|dvd|g-dvd', '10|alternate|g-arc'], $this->episodes->asked, 'The episodes are held in Aired already, so nothing is asked again after the first pass.');
         self::assertSame(['series:10'], $this->provider->fetched);
         self::assertSame(['aired', 'aired', 'user'], [$this->row(1)['episode_order'], $this->row(1)['episode_order_request'], $this->row(1)['episode_order_source']], 'The row records the person as the source, which the numbering reads.');
         self::assertSame([1], $stats->writtenTitleIds(), 'The title owes its merge.');
@@ -2912,7 +2912,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         self::assertTrue($choices->chooseOrder(1, FakeMetadataProviderTitles::TYPE, null)->isSuccess());
         $this->sync([1]);
 
-        self::assertSame(['10|aired|'], $this->episodes->asked);
+        self::assertSame(['10|aired|', '10|absolute|', '10|dvd|g-dvd', '10|alternate|g-arc'], $this->episodes->asked);
         self::assertSame('default', $this->row(1)['episode_order_source'], 'Clearing the choice records the default again, still without a fetch.');
         self::assertSame([], $this->sync([1])->writtenTitleIds(), 'A row that records its source already is not written.');
     }
@@ -2927,7 +2927,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         $stats = $this->sync([1]);
         $this->sync([1]);
 
-        self::assertSame(['10|aired|'], $this->episodes->asked);
+        self::assertSame(['10|aired|', '10|absolute|', '10|dvd|g-dvd', '10|alternate|g-arc'], $this->episodes->asked);
         self::assertSame(1, $stats->episodeFellBack);
         $row = $this->row(1);
         self::assertSame(['aired', 'alternate:2009 Series', 1], [$row['episode_order'], $row['episode_order_request'], $row['episode_order_fell_back']]);
@@ -2946,7 +2946,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
 
         $this->sync([1]);
 
-        self::assertSame(['10|alternate|g-arc', '10|aired|'], $this->episodes->asked);
+        self::assertSame(['10|alternate|g-arc', '10|aired|', '10|absolute|', '10|dvd|g-dvd', '10|alternate|g-arc'], $this->episodes->asked);
         self::assertSame(['aired', 1, 'user'], [$this->row(1)['episode_order'], $this->row(1)['episode_order_fell_back'], $this->row(1)['episode_order_source']]);
         self::assertSame([['season_number' => 1, 'episode_number' => 1, 'name' => 'Aired One']], $this->episodeRows());
     }
@@ -2986,7 +2986,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         unset($this->episodes->failures['10|dvd|g-dvd']);
         $this->sync([1]);
         self::assertSame('dvd', $this->row(1)['episode_order_request']);
-        self::assertSame(['10|dvd|g-dvd', '10|dvd|g-dvd', '10|dvd|g-dvd'], $this->episodes->asked);
+        self::assertSame(['10|dvd|g-dvd', '10|absolute|', '10|dvd|g-dvd', '10|alternate|g-arc', '10|dvd|g-dvd', '10|dvd|g-dvd'], $this->episodes->asked, 'The first pass asks for the orders of the new series but Aired, and the later ones for its episodes alone.');
     }
 
     /** A group set in Plex is numbered by season as Plex numbers it, so an absolute group joins by season and number. */
@@ -2999,7 +2999,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
 
         $this->sync([1]);
 
-        self::assertSame(['10|alternate|g-dvd'], $this->episodes->asked);
+        self::assertSame(['10|alternate|g-dvd', '10|absolute|', '10|dvd|g-dvd', '10|alternate|g-arc'], $this->episodes->asked);
         $row = $this->row(1);
         self::assertSame(['alternate', 'DVD Order', 'id:g-dvd', 'media_server', 0], [$row['episode_order'], $row['episode_order_name'], $row['episode_order_request'], $row['episode_order_source'], $row['episode_order_fell_back']]);
     }
@@ -3016,7 +3016,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         $this->sync([1]);
         $this->sync([1]);
 
-        self::assertSame(['10|dvd|g-dvd'], $this->episodes->asked);
+        self::assertSame(['10|dvd|g-dvd', '10|absolute|', '10|dvd|g-dvd', '10|alternate|g-arc'], $this->episodes->asked);
         $row = $this->row(1);
         self::assertSame(['dvd', 'id:g-gone', 1], [$row['episode_order'], $row['episode_order_request'], $row['episode_order_fell_back']]);
     }
@@ -3036,6 +3036,27 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
 
         $this->sync([1]);
         self::assertCount(5, $this->episodes->asked, 'A current series asks for nothing.');
+    }
+
+    /**
+     * A new series whose files fit the Aired order has every other order fetched by the pass that
+     * finds it too, as a scan fills in everything a new item needs, and Aired is not asked again,
+     * because its episodes are the series' own list the pass stores.
+     */
+    public function testANewSeriesThatFitsAiredHasItsOtherOrdersFetchedByThePassThatFindsIt(): void
+    {
+        $this->seriesInTwoSeasons();
+        $this->episodes->episodes['10|aired|'] = [
+            new MetadataProviderEpisode(1, 1, null, '41', 'The Amber Gate', '2026-01-01', null),
+            new MetadataProviderEpisode(2, 1, null, '42', 'Salt and Copper', '2026-01-02', null),
+        ];
+
+        $this->sync([1]);
+        self::assertSame(['10|aired|', '10|absolute|', '10|dvd|g-dvd', '10|alternate|g-arc'], $this->episodes->asked);
+        self::assertSame(['alternate'], array_column($this->rows('SELECT episode_order FROM metadataprovider_episode_orders ORDER BY episode_order'), 'episode_order'), 'The orders that answered with episodes are kept, and Aired is not stored a second time.');
+
+        $this->sync([1]);
+        self::assertCount(4, $this->episodes->asked, 'A current series asks for nothing.');
     }
 
     /** A series owed its orders, as each is after the update, is fetched though its stored answer is current. */
@@ -3626,7 +3647,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         $this->episodes->episodes['10|aired|'] = [FakeMetadataProviderEpisodes::episode(1, 1, 'One')];
         $this->episodes->answers = 4;
 
-        self::assertSame(5, $this->sync([1])->requests, 'One for the title and four for its episodes.');
+        self::assertSame(8, $this->sync([1])->requests, 'One for the title, four for its episodes, and one for each of its three orders but Aired.');
     }
 
     /**
@@ -3717,10 +3738,10 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
 
         $this->sync(range(1, $count + 1));
 
-        self::assertSame([$slice, 6], $this->episodes->batches);
-        self::assertSame([0, $slice + 1], $savedBefore, 'The first slice was saved before the second was asked for.');
+        self::assertSame([$slice, 3 * ($slice + 1), 6, 18], $this->episodes->batches, 'Each slice asks for its episodes in one call and for the orders of its new titles but Aired in another.');
+        self::assertSame([0, $slice + 1, $slice + 1, $count + 1], $savedBefore, 'The first slice was saved before the second was asked for.');
         self::assertCount($count + 1, $this->episodeRows());
-        self::assertCount($count, array_unique($this->episodes->asked));
+        self::assertCount($count, array_filter($this->episodes->asked, static fn(string $asked): bool => str_ends_with($asked, '|aired|')), 'Each provider ID asks for its episodes once.');
     }
 
     private static function seriesWithOrders(string $id): MetadataProviderTitle

@@ -112,6 +112,73 @@ class EpisodeOrderRepository
     }
 
     /**
+     * Of these series, those that a media server in use shows in an order of the provider other than
+     * Aired that is not held yet for the connection, each with the orders the servers show, which a
+     * pass fetches whether or not the files fit Aired. A server item that matched another work shows
+     * nothing of the series.
+     *
+     * @param list<int> $titleIds
+     * @return Result<array<int, ShownOrders>>
+     */
+    public function shownUnheld(array $titleIds, int $connectionId, ExternalIdScheme $scheme): Result
+    {
+        if ($titleIds === []) {
+            return Result::successWithArray([], 'No series given.', LogLevel::Debug);
+        }
+        $in = SqlFragment::inList('x.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        /* sql-identifier: the in-list is placeholders, the rest literals of this class */
+        $rows = $this->runner->fetchAll(
+            "SELECT x.media_title_id, x.remote_episode_order AS shown, COALESCE(json_extract(j.value, '$.tmdb'), '') AS tmdb,
+                    COALESCE(json_extract(j.value, '$.tvdb'), '') AS tvdb, COALESCE(json_extract(j.value, '$.tmdbGroup'), '') AS tmdb_group
+               FROM mediaserver_titles x
+               LEFT JOIN json_each(x.remote_episode_orders_json) j ON json_extract(j.value, '$.id') = x.remote_episode_order
+              WHERE " . $in->sql . " AND x.matched_another_work = 0 AND COALESCE(x.remote_episode_order, '') <> ''
+                AND " . ConnectionInUseSql::predicate('x.connection_id') . '
+              ORDER BY x.media_title_id, x.connection_id',
+            $in->bindings,
+            'orders the media servers show',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        /** @var array<int, list<array{order: string, id: string|null}>> $shown */
+        $shown = [];
+        foreach ($rows->getValue() as $row) {
+            $orders = ShownOrders::ofServer($scheme, RowCast::string($row['shown'] ?? null), RowCast::string($row['tmdb'] ?? null), RowCast::string($row['tvdb'] ?? null), RowCast::string($row['tmdb_group'] ?? null));
+            if ($orders !== []) {
+                $titleId = RowCast::int($row['media_title_id'] ?? null);
+                $shown[$titleId] = [...$shown[$titleId] ?? [], ...$orders];
+            }
+        }
+        if ($shown === []) {
+            return Result::successWithArray([], 'No server shows an order of the provider.', LogLevel::Debug);
+        }
+        $held = SqlFragment::inList('o.media_title_id', array_keys($shown), new SqlPlaceholderAllocator());
+        $stored = $this->read(
+            'SELECT ' . self::COLUMNS . ' FROM metadataprovider_episode_orders o WHERE ' . $held->sql . ' AND o.connection_id = :connection_id ORDER BY o.id',
+            $held->bindings + [':connection_id' => [$connectionId, SQLITE3_INTEGER]],
+        );
+        if ($stored->isFailure()) {
+            return $stored;
+        }
+        $byTitle = [];
+        foreach ($stored->getValue() as $order) {
+            $byTitle[$order->mediaTitleId][] = $order;
+        }
+        $now = DbClock::now();
+        $unheld = [];
+        foreach ($shown as $titleId => $orders) {
+            $one = new ShownOrders($orders);
+            if ($one->lacksAny($byTitle[$titleId] ?? [], $now)) {
+                $unheld[$titleId] = $one;
+            }
+        }
+
+        return Result::successWithArray($unheld, 'Orders the servers show read.', LogLevel::Debug);
+    }
+
+    /**
      * Every series of a connection that does not fit and has an order whose wait after a failure is
      * over.
      *
@@ -238,7 +305,9 @@ class EpisodeOrderRepository
                     ],
                 ];
             }
-            if ($answers->complete) {
+            // A fetch of only the orders a media server shows leaves the others unasked, so the
+            // series' lists are not yet fetched.
+            if ($answers->complete && $answers->every) {
                 $steps[] = [
                     'UPDATE metadataprovider_titles SET episode_lists_fetched_at = :now WHERE media_title_id = :media_title_id AND connection_id = :connection_id'
                         . ($recheck ? ' AND episode_lists_fetched_at IS NULL' : ''),

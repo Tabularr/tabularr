@@ -145,6 +145,41 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
         self::assertSame([], $this->rows('SELECT media_title_id FROM "runtime"."metadataprovider_owed_fetches"'));
     }
 
+    /**
+     * A series whose files fit TVDB's Aired order still has the order a media server shows it in
+     * fetched and counted, and only that one, as Plex showed Cowboy Bebop in TheTVDB (Absolute) while
+     * the card had no row for it. The series' lists stay unfetched, because DVD was not asked.
+     */
+    public function testAPassFetchesTheOrderAServerShowsASeriesInThoughItsFilesFitAired(): void
+    {
+        $this->onTvdb();
+        $this->exec("UPDATE metadataprovider_entries SET season_number = 2, episode_number = 1 WHERE provider_id = '42'");
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'plex-5', 'Plex', 'plex')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_episode_order, remote_episode_orders_json, created_at, updated_at)
+            VALUES (1, 5, 'plex', 'tvdbAbsolute', '[{\"id\":\"tvdbAiring\",\"name\":\"TheTVDB (Aired)\",\"tmdb\":\"\"},{\"id\":\"tvdbAbsolute\",\"name\":\"TheTVDB (Absolute)\",\"tmdb\":\"\"}]', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->offered = [
+            new MetadataProviderEpisodeOrder(EpisodeOrder::Aired, 'Aired'),
+            new MetadataProviderEpisodeOrder(EpisodeOrder::Dvd, 'DVD'),
+            new MetadataProviderEpisodeOrder(EpisodeOrder::Absolute, 'Absolute'),
+        ];
+        $this->rebuild();
+        $context = new MetadataProviderSyncContext(new Connection('thetvdb-4', 'Provider', 'thetvdb', true, '', 443, true, '', '', ''), 4, new MetadataProviderLocale('en-US', 'US'), [], self::NOW);
+        $lists = new EpisodeOrderLists($this->orders(), $this->upkeep(), $this->builder(), $this->titles(), new ResultHandler($this->logger));
+
+        self::assertSame([1 => true], $lists->due($context, [1]), 'The pass asks about the series, though its stored answer is current.');
+        $this->pass(EpisodeOrderAsk::Missing);
+
+        self::assertSame(['absolute:'], $this->asked, 'Only the order Plex shows is asked for.');
+        self::assertSame(['absolute:'], array_map(static fn(StoredEpisodeOrder $order): string => $order->value(), $this->stored()));
+        self::assertNotNull($this->stored()[0]->score, 'The files are counted in it.');
+        self::assertNull($this->rows('SELECT episode_lists_fetched_at FROM metadataprovider_titles')[0]['episode_lists_fetched_at']);
+        self::assertSame([], $lists->due($context, [1]), 'A held order is not asked for again.');
+
+        $this->exec("UPDATE connections SET enabled = 0 WHERE id = 5");
+        $this->exec('DELETE FROM metadataprovider_episode_orders');
+        self::assertSame([], $lists->due($context, [1]), 'A server that is off shows nothing.');
+    }
+
     public function testAnOrderTheProviderNoLongerHoldsGoesWithTheRestKept(): void
     {
         $this->rebuild();
