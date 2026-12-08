@@ -1221,6 +1221,7 @@ gradient on a button.
 | `.btn .btn--faint`        | Text and glyph in `--text-muted` at rest and `--text` on hover and focus, for an action that matters less than the name it follows, such as Edit on TMDB on Metadata Matches. |
 | `.btn .btn--overlay`      | A quiet button on artwork, such as the media panel band's options button. The glyph takes `--header-text`, and hover and `aria-expanded="true"` take `--header-control-bg-hover` and `--header-control-border-hover`. |
 | `.btn .btn--link`         | A button that reads as a link inside text: accent, no box, the surrounding type, the stronger accent on hover. Reset All, Create it, Clear.     |
+| `.btn .btn--inline`       | A link button that wraps inside its sentence as text does, with `.btn--link`, such as a media server's line on an Episode Matching card. |
 | `.btn--sm`                | Size 28px (`--ctl-height-sm`), for a dense row, a dialog's inner controls, or a card's actions.                                                  |
 | `.btn--xs`                | Size 24px (`--ctl-height-xs`), for a panel header, a tree toolbar, a selection bar, or a preset bar. With `.btn--icon` it is a 24px square.      |
 | `.btn--icon`              | A square for a glyph alone, as tall as its size: 34px, 28px with `.btn--sm`, and 24px with `.btn--xs`.                                          |

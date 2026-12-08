@@ -94,7 +94,7 @@ $hideAllVals = Json::encodeValue(['from' => 'review', 'group' => $query->group])
                 $head = $run[0]['row'];
                 $seriesName = TitleYear::name($head->title, $head->year);
                 ?>
-                <tbody class="pm-wrong-series">
+                <tbody class="pm-wrong-series" data-morph-key="series-<?= (int) $head->titleId ?>">
                 <tr class="pm-wrong-head">
                     <th colspan="4" scope="rowgroup">
                         <div class="pm-wrong-head__in">
@@ -118,7 +118,7 @@ $hideAllVals = Json::encodeValue(['from' => 'review', 'group' => $query->group])
                         default => $row->connectionName . ' matches the file to no episode. Found ' . $found . '.',
                     };
                     ?>
-                    <tr<?= RowMenu::row('review-title', $row->title . ' ' . $row->numberLabel()) ?>>
+                    <tr<?= RowMenu::row('review-title', $row->title . ' ' . $row->numberLabel()) ?> data-morph-key="file-<?= (int) $row->rowId ?>">
                         <td><code class="code-token code-token--clip"><span class="pm-wrong-code"><?= ViewEscape::escape($row->numberLabel()) ?></span></code></td>
                         <td>
                             <div class="pm-wrong-disk">

@@ -113,11 +113,12 @@ function swapOutOfBandParts(fragment, target) {
  * Patches one `hx-swap-oob` part into its live element.
  *
  * @param {{live: Element, part: Element, inner: boolean}} pair
+ * @param {object} [options] the morph's options, the region's own when the part rides with its refresh
  */
-function patchSwapOutOfBand({live, part, inner}) {
+function patchSwapOutOfBand({live, part, inner}, options = MORPH_OPTIONS) {
     part.removeAttribute("hx-swap-oob");
     if (inner) {
-        morphChildren(live, part, MORPH_OPTIONS);
+        morphChildren(live, part, options);
         processInside(live);
         return;
     }
@@ -126,7 +127,7 @@ function patchSwapOutOfBand({live, part, inner}) {
         window.htmx?.process(part);
         return;
     }
-    morphElement(live, part, MORPH_OPTIONS);
+    morphElement(live, part, options);
     window.htmx?.process(live);
 }
 
@@ -136,9 +137,11 @@ function patchSwapOutOfBand({live, part, inner}) {
  * @param {Element} target the live region
  * @param {string} html the response markup
  * @param {string} [select] the selector that picks the region's content from the response, as `hx-select` does
+ * @param {{keep?: string}} [extra] what the patch also leaves as it is, as `app/dom-morph`'s `keep` says
  * @returns {boolean} whether the region was patched, false when the response is left to HTMX
  */
-export function patchLiveRegion(target, html, select = "") {
+export function patchLiveRegion(target, html, select = "", extra = {}) {
+    const options = {...MORPH_OPTIONS, ...extra};
     const template = document.createElement("template");
     template.innerHTML = html;
     const fragment = template.content;
@@ -166,16 +169,16 @@ export function patchLiveRegion(target, html, select = "") {
     }
 
     const held = heldFocus([target, ...swapped.map(({live}) => live), ...outOfBand.map(([live]) => live)]);
-    swapped.forEach(patchSwapOutOfBand);
-    outOfBand.forEach(([live, part]) => patchSwapOutOfBand({live, part, inner: false}));
+    swapped.forEach((pair) => patchSwapOutOfBand(pair, options));
+    outOfBand.forEach(([live, part]) => patchSwapOutOfBand({live, part, inner: false}, options));
     if (self === null) {
-        morphChildren(target, content, MORPH_OPTIONS);
+        morphChildren(target, content, options);
         processInside(target);
     } else {
         // A patch writes every attribute of the response, so the opt-in rides along with it, and
         // HTMX reads the region again only when the answer changed its attributes.
         self.setAttribute(LIVE_MORPH_ATTRIBUTE, "");
-        morphElement(target, self, MORPH_OPTIONS);
+        morphElement(target, self, options);
         window.htmx?.process(target);
     }
     keepFocusNear(held);

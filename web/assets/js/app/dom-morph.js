@@ -3,16 +3,38 @@
  *
  * A node the new markup leaves unchanged stays the same node, so a reader's text selection,
  * an element's scroll position and an opened `<details>` survive the update. Elements pair
- * by id where they carry one and by position and tag otherwise. A `<details>` keeps the open
+ * by id where they carry one, by `data-morph-key` where a list's rows carry one instead, and by
+ * position and tag otherwise. A `<details>` keeps the open
  * state the reader gave it, and so does a menu button's `aria-expanded`, because the server never
  * knows either.
  *
  * A script builds the inside of some elements, such as a combobox, so their rendered markup
  * holds only the configuration. Those match `opaque`: one whose attributes besides its class
  * are unchanged keeps its inside, and one whose attributes changed is replaced whole.
+ *
+ * A keyed element that matches `keep` and is in the new markup too stays exactly as it is, with
+ * the state a reader or a script gave it, such as a row's open Details or a card opened on an
+ * order, because the new markup draws it as a fresh page would.
  */
 
-/** @typedef {{opaque?: string}} MorphOptions */
+/** @typedef {{opaque?: string, keep?: string}} MorphOptions */
+
+/** The attribute a list's rows carry to pair by where they have no id. */
+export const MORPH_KEY_ATTRIBUTE = "data-morph-key";
+
+/**
+ * The key an element pairs by, '' for one that pairs by position.
+ *
+ * @param {Element} element
+ * @returns {string}
+ */
+function keyOf(element) {
+    if (element.id !== "") {
+        return "#" + element.id;
+    }
+    const key = element.getAttribute(MORPH_KEY_ATTRIBUTE) ?? "";
+    return key === "" ? "" : "@" + key;
+}
 
 /**
  * Makes `current` match `next` in place. Both are elements with the same tag.
@@ -46,11 +68,11 @@ export function morphChildren(current, next, options = {}) {
     /** @type {Map<string, Element>} */
     const byId = new Map();
     for (const child of Array.from(current.children)) {
-        if (child.id !== "") {
-            byId.set(child.id, child);
+        if (keyOf(child) !== "") {
+            byId.set(keyOf(child), child);
         }
     }
-    const incomingIds = new Set(Array.from(next.children).map((child) => child.id).filter((id) => id !== ""));
+    const incomingIds = new Set(Array.from(next.children).map(keyOf).filter((key) => key !== ""));
     /** @type {ChildNode | null} */
     let cursor = current.firstChild;
     for (const incoming of Array.from(next.childNodes)) {
@@ -75,6 +97,9 @@ export function morphChildren(current, next, options = {}) {
         } else {
             current.insertBefore(match, cursor);
         }
+        if (match instanceof Element && incoming instanceof Element && options.keep && keyOf(match) !== "" && match.matches(options.keep)) {
+            continue;
+        }
         if (match instanceof Element && incoming instanceof Element) {
             morphElement(match, incoming, options);
         } else if (match.nodeValue !== incoming.nodeValue) {
@@ -93,20 +118,20 @@ export function morphChildren(current, next, options = {}) {
  *
  * @param {ChildNode} incoming
  * @param {ChildNode | null} cursor The next live node not yet paired.
- * @param {Map<string, Element>} byId The live element children by id.
+ * @param {Map<string, Element>} byId The live element children by their key.
  * @returns {ChildNode | null}
  */
 function matchFor(incoming, cursor, byId) {
-    if (incoming instanceof Element && incoming.id !== "") {
-        const keyed = byId.get(incoming.id) ?? null;
-        byId.delete(incoming.id);
+    if (incoming instanceof Element && keyOf(incoming) !== "") {
+        const keyed = byId.get(keyOf(incoming)) ?? null;
+        byId.delete(keyOf(incoming));
         return keyed !== null && keyed.tagName === incoming.tagName ? keyed : null;
     }
     if (cursor === null || cursor.nodeType !== incoming.nodeType) {
         return null;
     }
     if (cursor instanceof Element) {
-        return cursor.id === "" && incoming instanceof Element && cursor.tagName === incoming.tagName ? cursor : null;
+        return keyOf(cursor) === "" && incoming instanceof Element && cursor.tagName === incoming.tagName ? cursor : null;
     }
     return cursor;
 }
@@ -124,7 +149,7 @@ function onlyLeavingBefore(cursor, match, incomingIds) {
         if (node === match) {
             return true;
         }
-        if (node instanceof Element && (node.id === "" || incomingIds.has(node.id))) {
+        if (node instanceof Element && (keyOf(node) === "" || incomingIds.has(keyOf(node)))) {
             return false;
         }
     }

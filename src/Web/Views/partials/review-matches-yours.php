@@ -36,7 +36,7 @@ $dates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dat
             $vals = Json::encodeValue(['service' => $decision->service, 'from' => 'review', 'refill' => '1']) ?? '{}';
             $record = $row->record();
             ?>
-            <article class="card card--sm pm-row pm-row--matched" data-match-target data-match-title="<?= (int) $decision->titleId ?>">
+            <article class="card card--sm pm-row pm-row--matched" data-match-target data-match-title="<?= (int) $decision->titleId ?>" data-morph-key="title-<?= (int) $decision->titleId ?>">
                 <p class="pm-row-bar"><?= $decision->notOn ? Icon::MatchNotOnProvider->html('pm-row-bar__icon') : Icon::MatchesMatched->html('pm-row-bar__icon') ?> <?= ViewEscape::escape($row->stateLabel()) ?></p>
                 <header class="pm-row-head"<?= RowMenu::row('review-title', $row->name()) ?><?= RowMenu::paths([['path' => $decision->titlePath, 'folder' => true]]) ?>>
                     <span class="media-panel-poster pm-poster">

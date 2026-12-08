@@ -319,6 +319,7 @@ final class LidarrTrackFileReuseTest extends TestCase
         });
         $repository->method('upsertFile')->willReturnCallback($this->writeFile(...));
         $titleRepository = self::createStub(MediaManagerTitleRepository::class);
+        $titleRepository->method('release')->willReturn(Result::successWithBool(false));
         $titleRepository->method('holdsTitle')->willReturn(Result::successWithBool(true));
         $titleRepository->method('markTitleSyncIncomplete')->willReturnCallback(function (int $id): Result {
             self::assertTrue($this->inTransaction);

@@ -3473,7 +3473,6 @@
         "Quit Anyway",
         "Raise the box",
         "Re-point Files",
-        "Read Again from Plex",
         "Read Again from {}",
         "Read Detailed MediaInfo and Run Again",
         "Read Every File",
@@ -3676,6 +3675,7 @@
         "split",
         "trash",
         "{} More",
+        "{} Write Files",
         "× No Color",
         "× No Icon"
     ],

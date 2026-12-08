@@ -13,7 +13,7 @@ use App\Web\Presenters\ViewEscape;
 
 /**
  * The series of the dialog for several, in three panes of which one shows at a time. Step one lists
- * the series a page at a time, each in a table part of its own that Plex's answer replaces, and a
+ * the series a page at a time, each in a table part of its own that the server's answer replaces, and a
  * person chooses each one's order there. Review at the end of a series' row opens its page, its
  * episodes in place of the list, and the page's Review moves to step two for that series. Choose
  * Several shows a box before each series, and the Review at the dialog's foot moves to step two for
@@ -25,7 +25,7 @@ use App\Web\Presenters\ViewEscape;
  *
  * A series whose read was kept from an earlier open carries what the dialog drew of it then, so the
  * filters count it and Set Order sends it while its page is not shown. `app/set-episode-order` draws
- * the shown page from the kept reads, checks them with Plex, and reads the others.
+ * the shown page from the kept reads, checks them with the server, and reads the others.
  *
  * @var string $mode One of the controller's dialogs.
  * @var list<OrderTarget> $targets
@@ -33,6 +33,7 @@ use App\Web\Presenters\ViewEscape;
  * @var array<int, KeptOrderSummary> $kept What was kept of each series in that order, by title id.
  * @var list<int> $checked The series a person checked before the dialog was drawn again. Every other series starts unchecked.
  * @var int $pageSize Series on one page.
+ * @var string $serverType The name of the server's type, such as Plex or Jellyfin, which the buttons and the waiting rows name.
  */
 $filters = [['', 'All'], ['not-right', 'Not Right'], ['mixes', 'Watch History Mixes'], ['blocked', 'Cannot Be Set'], ['unread', 'Not Read Yet']];
 $page = 1;
@@ -65,9 +66,9 @@ $orderLabel = $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New O
     <?php // The progress stands on the line of the buttons it waits on, and gives way before they do.?>
     <div class="list-toolbar__end so-toolbar__end so-toolbar__end--line">
         <span class="data-table__muted so-progress" data-set-order-progress role="status"></span>
-        <button type="button" class="btn btn--sm" data-action="set-episode-order.read-again" data-tooltip="Reads every series on this page from Plex again, whether or not it changed."><?= Icon::Rescan->html() ?> Read Again from Plex</button>
+        <button type="button" class="btn btn--sm" data-action="set-episode-order.read-again" data-tooltip="<?= ViewEscape::escape('Reads every series on this page from ' . $serverType . ' again, whether or not it changed.') ?>"><?= Icon::Rescan->html() ?> Read Again from <?= ViewEscape::escape($serverType) ?></button>
         <?php if ($mode === SetEpisodeOrderController::SET): ?>
-            <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" data-set-order-new-orders data-set-order-on-pick="several" data-tooltip="Fetches the orders of the checked series from TMDB and TVDB again, and asks Plex to refresh them."><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
+            <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" data-set-order-new-orders data-set-order-on-pick="several" data-tooltip="<?= ViewEscape::escape('Fetches the orders of the checked series from TMDB and TVDB again, and asks ' . $serverType . ' to refresh them.') ?>"><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
         <?php endif; ?>
     </div>
 </div>
@@ -92,7 +93,7 @@ $orderLabel = $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New O
                 <tr>
                     <td class="data-table__fit so-check"><input type="checkbox"<?= $isChecked ? ' checked' : '' ?> aria-label="<?= ViewEscape::escape($target->name) ?>" data-set-order-check data-action-change="set-episode-order.checked"></td>
                     <td class="so-name"><span class="so-name__text"<?= ValueTitle::attribute($target->name) ?>><?= ViewEscape::name($target->name) ?></span></td>
-                    <td colspan="4"><span class="data-table__muted" data-set-order-waiting="Reading…">Not read from Plex yet.</span></td>
+                    <td colspan="4"><span class="data-table__muted" data-set-order-waiting="Reading…">Not read from <?= ViewEscape::escape($serverType) ?> yet.</span></td>
                 </tr>
             <?php endif; ?>
         </tbody>

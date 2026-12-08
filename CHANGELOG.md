@@ -355,6 +355,28 @@ All notable changes to this project are documented here. The format follows
   Library Access page, and its link and its menu item carry the same name. The button on the
   notice that new subtitles arrived is named Open New Subtitles, because it opens the New
   Subtitles view.
+- **UI — The line that says a media server shows files as the wrong episode opens Set Episode Order
+  over the page.** On an Episode Matching card, "Plex shows 2 files as the wrong episode" and the
+  same line for Jellyfin and Emby open that server's Set Episode Order in place, on the order the
+  server shows the series in now, rather than leaving the page for Media Server Matching. The
+  dialog lists every episode with the files the server shows wrong marked in orange, scrolls to the
+  first of them, counts them at the top, and offers Shown as Wrong to list only those. Above the list
+  it says what fixes them: an order the server lists that places every one of them right, with its
+  Set, or, where none does, what to do in the server, such as Fix Match or a .plexmatch hint in
+  Plex. Closing the dialog leaves the card, the scroll, the search, and the filters as they were.
+- **UI — An Episode Matching card says why its series is in its group in a blue note under its
+  title.** It says what keeps the series out of an order that fits, by kind, such as "In the
+  closest, TVDB Aired, 5 files are at another number and 1 matches no episode", or that 4 files are
+  to review in an order that has every other file at its number, and for a series TheTVDB lists in a
+  random order, that TVDB lists it so and a person checks each file. A media server that shows files
+  wrong is named in the same note, and the note replaces the line that said it under the facts.
+- **UI — An Episode Matching card is drawn again in its own place after an action.** A Set, a Hide
+  or Unhide, a finished task, or a live update patches the one card where it stands, keeping the
+  page's scroll and the focus, and the counts in the menu follow. A card whose series now belongs
+  in another group stays where it is and says where its series moves when the page is loaded again.
+- **UI — The name column of an Episode Matching card's season table is as wide as a name of about
+  30 characters with its Closest tag.** A longer order name ends in an ellipsis and shows in full
+  when you point at it, and the tag beside it always shows whole.
 - **UI — A badge holds a short word, and a sentence stands beside it as text.** The Result column
   of Set in Media Servers on Metadata Matches shows Set or Warning in a small badge and the outcome
   as ordinary text below it, which wraps at whole words, such as "Plex's list of this order puts 2
@@ -640,9 +662,10 @@ All notable changes to this project are documented here. The format follows
   so. Under Episode: Set in Media Servers, the column that says what a Set did is now named Result,
   because it says what the server showed as well as what became of the watch marks.
 - **UI — Set in Plex, Set in Jellyfin, and Set in Emby say what the server's own list of the order
-  gives.** Before you press the button, the panel on an Episode Matching card reads the order from
-  the server and says how many files the server would show as the right episode in it, and names
-  each file it would show as another episode or as none, such as S01E11.
+  gives.** Once Set Episode Order has read the order from the server, the panel on an Episode
+  Matching card says how many files the server would show as the right episode in it, and names
+  each file it would show as another episode or as none, such as S01E11. A card asks the server
+  nothing, so until the dialog has read the order the panel says that Tabularr has not read it yet.
 - **UI — A busy button keeps its look.** Search Match, Check Again, Refresh, Try Again, and Set in
   Plex, Jellyfin, and Emby keep their color, edge, and place while they work, with a spinning icon
   and the busy cursor, rather than looking pressed in.
@@ -1720,6 +1743,51 @@ All notable changes to this project are documented here. The format follows
 - **UI — The Events history no longer refreshes into the save status of the Events settings.**
   The history draws again in its own place after an action, as do the other lists that sit inside
   a settings form.
+- **Connections — Set Episode Order in Media Servers empties the .plexmatch hints Tabularr wrote for another order.**
+  Plex keeps the episode a hint gave a file after the series' order changes, so the hints of one
+  order showed files as the wrong episode in the next one. The task now empties the .plexmatch
+  file Tabularr wrote for the series and asks Plex to scan its folder, and the Plex panel of an
+  Episode Matching card says so before *Set in Plex…*. A .plexmatch file Tabularr did not write is
+  never touched.
+
+- **Connections — Closest Order of Each Series counts the orders of the provider each server reads the series from.**
+  A Jellyfin or Emby series that its server reads from TVDB was offered a TMDB order, or none,
+  because only TMDB's orders were counted. *Set Episode Order in Media Servers* now offers the
+  TVDB order that fits such a series best, keeps TMDB's for a series read from TMDB, and when no
+  order of that provider is counted yet, it says which provider and which media server. On
+  Jellyfin and Emby the New Order menu now shows Aired where it showed Library Default, which those
+  servers do not have, and the dialog for several series names its server on *Read Again* and in its
+  tooltips rather than Plex.
+
+- **UI — Metadata Matches keeps every other row as it was after a Hide, a Hide All, or an Unhide.**
+  The rows below move up into the place of the row that left, while each other title and card
+  keeps its open Details and the order it was opened on, and the focus moves to the same button
+  of the next row, or of the row before when none follows, so one row after another can be
+  hidden from the keyboard.
+
+- **Connections — A title is managed by Sonarr, Radarr, or Lidarr only while that manager holds it.**
+  Once Sonarr answers that it no longer lists a series, Tabularr forgets Sonarr's hold on it, so an
+  Episode Matching card offers Rename Files to Episode Order and the task renames the series,
+  whether or not its folder sits under one of Sonarr's root folders. A manager that did not answer
+  changes nothing.
+- **UI — The .plexmatch Files panel on an Episode Matching card offers hints for the files Plex shows
+  as the wrong episode.** Where every file has its episode number in the order Plex shows and Plex
+  still shows some of them wrong, the panel offers Write Files with hints for exactly those files,
+  and it says Not needed only while Plex shows every file right. Where Plex lists another order that
+  has every file at its number, the panel names that order first, with its Set in Plex.
+- **UI — The panels on an Episode Matching card give no advice from counts an order does not have.**
+  An order whose files are not counted yet says so in each panel, and Tabularr's panel offers Fetch
+  Other Orders, which counts them. A series with only specials on disk says that no order counts
+  them, and no panel says "all 0 files" or advises a Set, a rename, or a correction.
+- **UI — The Files on Disk panel waits for Tabularr before it offers a rename.** While Tabularr
+  fetches the episodes of the order you set, the panel says Not yet, and that Rename Files is
+  offered once Tabularr has them, rather than to set the order in Tabularr first.
+- **UI — Rename Files to Episode Order names the media servers it would leave showing fewer files
+  right.** Before its button, the Files on Disk panel names each server that shows the series in
+  another order and would show fewer files as the right episode after the rename.
+- **UI — Plex's panel on an Episode Matching card offers Refresh in Plex.** Where Plex has not
+  listed TMDB's orders for the series yet, the panel asks Plex to refresh the series itself, and
+  says what to do in Plex only where Tabularr cannot ask.
 - **Tasks — Ask Connections to Rescan says what holds a title back, and no longer counts its free
   files as in use.** While Tdarr or a copy wrote into a series folder, each run counted every file
   of the title as deferred and in use for no reason it named. The run now skips the title once,

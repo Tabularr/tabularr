@@ -31,13 +31,14 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
     public function testTheListHasItsColumnsAndTheTwoOtherPanes(): void
     {
         $html = self::render('partials/set-episode-order/several.php', [
-            'mode'     => SetEpisodeOrderController::SET,
-            'targets'  => [new OrderTarget(7, 'Firefly', ['900']), new OrderTarget(8, 'Bleach', ['901'])],
-            'wish'     => 'best',
-            'kept'     => [],
-            'checked'  => [],
-            'pageSize' => 20,
-            'page'     => 1,
+            'mode'       => SetEpisodeOrderController::SET,
+            'targets'    => [new OrderTarget(7, 'Firefly', ['900']), new OrderTarget(8, 'Bleach', ['901'])],
+            'wish'       => 'best',
+            'kept'       => [],
+            'checked'    => [],
+            'pageSize'   => 20,
+            'page'       => 1,
+            'serverType' => 'Plex',
         ]);
 
         preg_match('~<thead>(.*?)</thead>~s', $html, $head);
@@ -50,6 +51,24 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
         self::assertStringContainsString('data-set-order-on="detail" data-set-order-detail hidden', $html);
         self::assertStringContainsString('data-set-order-confirm-rows', $html);
         self::assertMatchesRegularExpression('~data-action="set-episode-order\.back"[^>]*>[^<]*All Series~', $html);
+    }
+
+    /** The button that reads the page's series again names the server the dialog is for, and its tooltip too. */
+    public function testReadAgainNamesTheServerTheDialogIsFor(): void
+    {
+        $html = self::render('partials/set-episode-order/several.php', [
+            'mode'       => SetEpisodeOrderController::SET,
+            'targets'    => [new OrderTarget(7, 'Firefly', ['900']), new OrderTarget(8, 'Bleach', ['901'])],
+            'wish'       => 'best',
+            'kept'       => [],
+            'checked'    => [],
+            'pageSize'   => 20,
+            'page'       => 1,
+            'serverType' => 'Emby',
+        ]);
+
+        self::assertMatchesRegularExpression('~data-action="set-episode-order\.read-again" data-tooltip="Reads every series on this page from Emby again, whether or not it changed\.">.*?Read Again from Emby</button>~', $html);
+        self::assertStringNotContainsString('Plex', $html);
     }
 
     /**

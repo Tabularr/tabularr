@@ -26,7 +26,10 @@ use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\ExternalIdScheme;
 
-/** Reads what a media server calls the app's series, and which TMDB order fits each best. */
+/**
+ * Reads what a media server calls the app's series, which provider it reads each from, and which
+ * order of that provider fits each best.
+ */
 class OrderTargetRepository
 {
     private readonly SqliteStatementRunner $runner;
@@ -55,7 +58,11 @@ class OrderTargetRepository
             if ($rows->isFailure()) {
                 return $rows;
             }
-            $best = $this->best($chunk);
+            $providers = $this->providers($connection, $chunk);
+            if ($providers->isFailure()) {
+                return $providers;
+            }
+            $best = $this->best($chunk, $providers->getValue());
             if ($best->isFailure()) {
                 return $best;
             }
@@ -64,12 +71,13 @@ class OrderTargetRepository
                 $year = RowCast::int($row['release_year'] ?? null);
                 $found[$titleId]['name'] = TitleYear::name(RowCast::string($row['title'] ?? null), $year);
                 $found[$titleId]['best'] = $best->getValue()[$titleId] ?? '';
+                $found[$titleId]['from'] = $providers->getValue()[$titleId] ?? null;
                 $found[$titleId]['ids'][] = RowCast::string($row['remote_id'] ?? null);
             }
         }
         $targets = [];
         foreach ($found as $titleId => $of) {
-            $targets[] = new OrderTarget($titleId, $of['name'], array_values(array_unique($of['ids'])), $of['best']);
+            $targets[] = new OrderTarget($titleId, $of['name'], array_values(array_unique($of['ids'])), $of['best'], $of['from']);
         }
         usort($targets, static fn(OrderTarget $a, OrderTarget $b): int => strnatcasecmp($a->name, $b->name));
 
@@ -156,20 +164,20 @@ class OrderTargetRepository
         if ($order === null) {
             return Result::invalidArgumentFailure($label . ' does not offer the order.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
-        $from = $this->readsFrom($connection, $titleId);
+        $from = $this->providerOf($connection, $titleId);
         if ($from->isFailure()) {
             return $from;
         }
         $schemes = match ($from->getValue()) {
-            ExternalIdScheme::Tmdb->value => [ExternalIdScheme::Tmdb],
-            ExternalIdScheme::Tvdb->value => [ExternalIdScheme::Tvdb],
-            default                       => [ExternalIdScheme::Tmdb, ExternalIdScheme::Tvdb],
+            ExternalIdScheme::Tmdb => [ExternalIdScheme::Tmdb],
+            ExternalIdScheme::Tvdb => [ExternalIdScheme::Tvdb],
+            default                => [ExternalIdScheme::Tmdb, ExternalIdScheme::Tvdb],
         };
         // Jellyfin's DVD and Absolute show TMDB's group of that type, which is known while TMDB has one.
         $groupKind = $order->tmdb === '' ? $order->tmdbGroup : '';
         foreach ($schemes as $scheme) {
             $key = $scheme === ExternalIdScheme::Tmdb ? $order->tmdb : $order->tvdb;
-            $service = array_find($this->titles->types(), fn(string $type): bool => $this->titles->forType($type)?->idScheme() === $scheme) ?? '';
+            $service = $this->serviceOf($scheme);
             $byGroup = $scheme === ExternalIdScheme::Tmdb && $groupKind !== '';
             if (($key === '' && !$byGroup) || $service === '') {
                 continue;
@@ -198,32 +206,54 @@ class OrderTargetRepository
 
     /**
      * The provider a server reads a series' episodes from, as the IDs on the episodes it shows say:
-     * `tmdb` when one holds a TMDB ID, `tvdb` when one holds only a TheTVDB ID, and '' otherwise.
+     * TMDB when one holds a TMDB ID, TVDB when one holds only a TVDB ID, and null otherwise.
      *
-     * @return Result<string>
+     * @return Result<ExternalIdScheme|null>
      */
-    private function readsFrom(Connection $connection, int $titleId): Result
+    public function providerOf(Connection $connection, int $titleId): Result
     {
-        $row = $this->runner->fetchOne(
-            'SELECT MAX(e.tmdb_id IS NOT NULL) AS tmdb, MAX(e.tvdb_id IS NOT NULL) AS tvdb
+        $read = $this->providers($connection, [$titleId]);
+
+        return $read->isFailure() ? $read : Result::successWithNullableObject($read->getValue()[$titleId] ?? null, ExternalIdScheme::class, '', LogLevel::Debug);
+    }
+
+    /**
+     * {@see providerOf()} for each of these series, by title, leaving out a series whose episodes
+     * say neither provider.
+     *
+     * @param non-empty-list<int> $titleIds
+     * @return Result<array<int, ExternalIdScheme>>
+     */
+    private function providers(Connection $connection, array $titleIds): Result
+    {
+        $in = SqlFragment::inList('me.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        $rows = $this->runner->fetchAll(
+            'SELECT /* bulk-read-allow: one row per series of the chunk asked for */ me.media_title_id, MAX(e.tmdb_id IS NOT NULL) AS tmdb, MAX(e.tvdb_id IS NOT NULL) AS tvdb
                FROM media_entries me
                JOIN mediaserver_entries e ON e.media_entry_id = me.id
                JOIN connections c ON c.id = e.connection_id AND c.deleted_at IS NULL
-              WHERE me.media_title_id = :title_id AND c.config_key = :config_key',
-            [':title_id' => [$titleId, SQLITE3_INTEGER], ':config_key' => [$connection->id, SQLITE3_TEXT]],
+              WHERE ' . $in->sql . ' AND c.config_key = :config_key
+              GROUP BY me.media_title_id',
+            $in->bindings + [':config_key' => [$connection->id, SQLITE3_TEXT]],
             'provider a media server reads a series from',
             LogCategory::forClass(self::class),
         );
-        if ($row->isFailure()) {
-            return $row;
+        if ($rows->isFailure()) {
+            return $rows;
         }
-        $found = is_array($row->getValue()) ? $row->getValue() : [];
+        $providers = [];
+        foreach ($rows->getValue() as $row) {
+            $provider = match (true) {
+                RowCast::int($row['tmdb'] ?? null) === 1 => ExternalIdScheme::Tmdb,
+                RowCast::int($row['tvdb'] ?? null) === 1 => ExternalIdScheme::Tvdb,
+                default                                  => null,
+            };
+            if ($provider !== null) {
+                $providers[RowCast::int($row['media_title_id'] ?? null)] = $provider;
+            }
+        }
 
-        return Result::successWithString(match (true) {
-            RowCast::int($found['tmdb'] ?? null) === 1 => ExternalIdScheme::Tmdb->value,
-            RowCast::int($found['tvdb'] ?? null) === 1 => ExternalIdScheme::Tvdb->value,
-            default                                    => '',
-        }, '', LogLevel::Debug);
+        return Result::successWithArray($providers, '', LogLevel::Debug);
     }
 
     /**
@@ -283,20 +313,49 @@ class OrderTargetRepository
     }
 
     /**
+     * The order that fits each series best, of the provider the server reads it from, as
+     * {@see OrderTarget::$bestOrder} names it: the order with the most files at their own number,
+     * else the aired order where its files all fit it.
+     *
      * @param non-empty-list<int> $titleIds
-     * @return Result<array<int, string>> by title, an episode group's id or `aired`
+     * @param array<int, ExternalIdScheme> $providers By title, see {@see providers()}.
+     * @return Result<array<int, string>> by title
      */
-    private function best(array $titleIds): Result
+    private function best(array $titleIds, array $providers): Result
     {
-        $tmdb = array_find($this->titles->types(), fn(string $type): bool => $this->titles->forType($type)?->idScheme() === ExternalIdScheme::Tmdb) ?? '';
-        $stored = $this->orders->ordersOf($titleIds, $tmdb);
+        $bySchemes = [];
+        foreach ($titleIds as $titleId) {
+            $bySchemes[OrderTarget::countedFrom($providers[$titleId] ?? null)->value][] = $titleId;
+        }
+        $best = [];
+        foreach ($bySchemes as $scheme => $ids) {
+            $read = $this->bestOf(ExternalIdScheme::from($scheme), $ids);
+            if ($read->isFailure()) {
+                return $read;
+            }
+            $best += $read->getValue();
+        }
+
+        return Result::successWithArray($best, '', LogLevel::Debug);
+    }
+
+    /**
+     * {@see best()} for series read from one provider.
+     *
+     * @param non-empty-list<int> $titleIds
+     * @return Result<array<int, string>> by title
+     */
+    private function bestOf(ExternalIdScheme $scheme, array $titleIds): Result
+    {
+        $service = $this->serviceOf($scheme);
+        $stored = $this->orders->ordersOf($titleIds, $service, scheme: $scheme);
         if ($stored->isFailure()) {
             return $stored;
         }
         $in = SqlFragment::inList('media_title_id', $titleIds, new SqlPlaceholderAllocator());
         $fitting = $this->runner->fetchAll(
             'SELECT DISTINCT media_title_id FROM metadataprovider_titles WHERE ' . $in->sql . ' AND service = :service AND episode_order = :aired AND episodes_fit = 1',
-            $in->bindings + [':service' => [$tmdb, SQLITE3_TEXT], ':aired' => [EpisodeOrder::Aired->value, SQLITE3_TEXT]],
+            $in->bindings + [':service' => [$service, SQLITE3_TEXT], ':aired' => [EpisodeOrder::Aired->value, SQLITE3_TEXT]],
             'series that fit the aired order',
             LogCategory::forClass(self::class),
         );
@@ -305,12 +364,23 @@ class OrderTargetRepository
         }
         $best = [];
         foreach ($stored->getValue() as $order) {
-            $best[$order->mediaTitleId] ??= $order->orderId !== '' ? $order->orderId : ($order->order === EpisodeOrder::Aired ? EpisodeOrder::Aired->value : '');
+            // TMDB names an episode group by its id, and TVDB names each of its orders by its season type.
+            $best[$order->mediaTitleId] ??= match (true) {
+                $order->orderId !== ''                                                => $order->orderId,
+                $scheme === ExternalIdScheme::Tvdb || $order->order === EpisodeOrder::Aired => $order->order->value,
+                default                                                               => '',
+            };
         }
         foreach ($fitting->getValue() as $row) {
             $best[RowCast::int($row['media_title_id'] ?? null)] ??= EpisodeOrder::Aired->value;
         }
 
         return Result::successWithArray($best, '', LogLevel::Debug);
+    }
+
+    /** The type of the metadata provider whose IDs are of the scheme, such as `themoviedb`, or '' for none. */
+    private function serviceOf(ExternalIdScheme $scheme): string
+    {
+        return array_find($this->titles->types(), fn(string $type): bool => $this->titles->forType($type)?->idScheme() === $scheme) ?? '';
     }
 }
