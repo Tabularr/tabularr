@@ -1684,6 +1684,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Media Servers — Set Episode Order in Media Servers empties the .plexmatch hints Tabularr wrote for another order.**
+  Plex keeps the episode a hint gave a file after the series' order changes, so the hints of one
+  order showed files as the wrong episode in the next one. The task now empties the .plexmatch
+  file Tabularr wrote for the series and asks Plex to scan its folder, and the Plex panel of an
+  Episode Matching card says so before *Set in Plex…*. A .plexmatch file Tabularr did not write is
+  never touched.
+
 - **UI — Metadata Matches keeps every other row as it was after a Hide, a Hide All, or an Unhide.**
   The rows below move up into the place of the row that left, while each other title and card
   keeps its open Details and the order it was opened on, and the focus moves to the same button
