@@ -140,9 +140,9 @@ readonly class EpisodeOrderFetch
      * episodes are the provider's episodes Tabularr holds. A series whose record did not answer is
      * left for a later run.
      *
-     * @return Result<array{last: int, series: int, fetched: int, requests: int, stopped: bool}> The
-     *         last title of the page, 0 when none was left, the series the page held and those whose
-     *         orders were kept, the requests sent, and whether the provider ended the run.
+     * @return Result<array{last: int, series: int, fetched: list<int>, requests: int, stopped: bool}> The
+     *         last title of the page, 0 when none was left, how many series the page held and the
+     *         titles whose orders were kept, the requests sent, and whether the provider ended the run.
      */
     public function fetchMissingPage(ExternalIdScheme $scheme, int $after, int $limit): Result
     {
@@ -160,7 +160,7 @@ readonly class EpisodeOrderFetch
         }
         $series = $page->getValue();
         if ($series === []) {
-            return Result::successWithArray(['last' => 0, 'series' => 0, 'fetched' => 0, 'requests' => 0, 'stopped' => false]);
+            return Result::successWithArray(['last' => 0, 'series' => 0, 'fetched' => [], 'requests' => 0, 'stopped' => false]);
         }
         $titleIds = array_keys($series);
         $choices = $this->metadataChoices->forTitles($titleIds);
@@ -191,7 +191,7 @@ readonly class EpisodeOrderFetch
         return Result::successWithArray([
             'last'     => max($titleIds),
             'series'   => count($titleIds),
-            'fetched'  => count($done['fetched']) - count($done['waiting']),
+            'fetched'  => array_values(array_diff($done['fetched'], $done['waiting'])),
             'requests' => count($requests) + $done['requests'],
             'stopped'  => $pass->isOver(),
         ], 'Episode orders fetched.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));

@@ -56,14 +56,17 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
     public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
     {
         $schemes = array_values(array_filter([ExternalIdScheme::Tmdb, ExternalIdScheme::Tvdb], $this->fetch->availableFor(...)));
-        $total = array_sum(array_map($this->fetch->countMissing(...), $schemes));
+        $missing = array_map($this->fetch->countMissing(...), $schemes);
+        $total = array_sum($missing);
         $seen = 0;
-        $fetched = 0;
+        /** @var array<int, true> $fetched the series whose orders were kept, each once though both providers answered */
+        $fetched = [];
         $requests = 0;
         $providers = [];
         $problems = [];
-        foreach ($schemes as $scheme) {
+        foreach ($schemes as $index => $scheme) {
             $after = 0;
+            $seenHere = 0;
             while (true) {
                 if ($reporter->isCancelRequested() || $this->deadline->runLimitFailure() !== null) {
                     break 2;
@@ -79,12 +82,13 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
                 }
                 $after = $done['last'];
                 $seen += $done['series'];
-                $fetched += $done['fetched'];
+                $seenHere += $done['series'];
+                $fetched += array_fill_keys($done['fetched'], true);
                 $requests += $done['requests'];
-                if ($done['fetched'] > 0) {
+                if ($done['fetched'] !== []) {
                     $providers[self::providerLabel($scheme)] = true;
                 }
-                $reporter->emit('running', $total > 0 ? min(99, intdiv(100 * $seen, $total)) : 0, self::progress($seen, $total), null, 'info');
+                $reporter->emit('running', $total > 0 ? min(99, intdiv(100 * $seen, $total)) : 0, self::progress(self::providerLabel($scheme), $seenHere, $missing[$index] ?? 0), null, 'info');
                 if ($done['stopped']) {
                     $problems[] = self::providerLabel($scheme) . ' ended the run before every series was asked, so the next run fetches the rest.';
                     break;
@@ -95,21 +99,25 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
         if ($stopped !== null) {
             return $stopped;
         }
-        $message = self::sentence($fetched, $requests, array_keys($providers), $problems);
+        $message = self::sentence(count($fetched), $requests, array_keys($providers), $problems);
 
-        return Result::successWithObject(new SystemTaskOutcome($message, $fetched > 0, $problems !== []), $message)
+        return Result::successWithObject(new SystemTaskOutcome($message, $fetched !== [], $problems !== []), $message)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
-    /** The progress line, such as "Fetching the orders of 150 of 10,900 series…". */
-    public static function progress(int $at, int $of): string
+    /**
+     * The progress line, such as "Asking TVDB for the orders of 150 of 10,900 series…", which counts
+     * the series of the provider it asks now, because the run asks one provider after the other.
+     */
+    public static function progress(string $provider, int $at, int $of): string
     {
-        return 'Fetching the orders of ' . CountFormatter::format($at) . ' of ' . CountFormatter::withNoun(max($at, $of), 'series', 'series') . '…';
+        return 'Asking ' . $provider . ' for the orders of ' . CountFormatter::format($at) . ' of ' . CountFormatter::withNoun(max($at, $of), 'series', 'series') . '…';
     }
 
     /**
-     * The closing sentence: how many series got their orders and from which providers, with how
-     * many requests, or that every series holds its orders already, and each problem once.
+     * The closing sentence: how many series got their orders, each counted once though both
+     * providers answered for it, and from which providers, with how many requests, or that every
+     * series holds its orders already, and each problem once.
      *
      * @param list<string> $providers
      * @param list<string> $problems
