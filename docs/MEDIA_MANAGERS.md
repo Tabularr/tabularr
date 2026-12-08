@@ -497,8 +497,10 @@ its new path on this host too, as `RemoteRenameWait` sees it.
 A run a scan queues for a file the manager has not listed has Skip Files in Use on, as
 `tasks.default_check_file_use` says, and so does the run a trigger queues for a file the manager
 reported missing while it is on disk. A run with it on rescans no title whose files or folders on
-disk are in use and hands it to `MediaManagerRescanLauncher::queueHeld()`, which queues it again
-once they settle. A title held for 12 hours is rescanned whatever is in use.
+disk are in use. The run waits for such a title as one run, which goes back to the queue and
+looks again once they settle, and a scan's later ask for the title joins it. A run that also sent
+other rescans hands the title to `MediaManagerRescanLauncher::queueHeld()` instead. A title held
+for 12 hours is rescanned whatever is in use.
 [FILE_USE.md](FILE_USE.md#where-the-check-runs) has the rule.
 
 `ServarrCommandWaiter` waits on one command by reading its status in the task worker. This is

@@ -31,6 +31,33 @@ final class MediaManagerRescanHoldRepositoryTest extends TestCase
         $this->holds->db->close();
     }
 
+    /**
+     * The run that waits for a title is the oldest unfinished run that holds it with the same
+     * asks, that no stop was asked of, and that the rescan at the limit did not answer. The run
+     * that asks is left out.
+     */
+    public function testTheRunThatWaitsForATitleIsTheOldestUnfinishedOne(): void
+    {
+        $this->holds->job(4, 'queued');
+        $this->holds->job(5, 'running');
+        $this->holds->job(6, 'running', canceledByAPerson: true);
+        $this->holds->job(7, 'completed');
+        $this->holds->hold('/m/waits', self::NOW, 5);
+        $this->holds->hold('/m/waits', self::NOW, 4);
+        $this->holds->hold('/m/stopped', self::NOW, 6);
+        $this->holds->hold('/m/ended', self::NOW, 7);
+        $this->holds->hold('/m/both', self::NOW, 4, RescanAsks::Both);
+
+        $waiting = fn(int $except = 0): array => self::assertSucceeded($this->holds->repository->waitingRuns(['/m/waits', '/m/stopped', '/m/ended', '/m/both', '/m/none'], RescanAsks::MediaManagers, $except));
+
+        self::assertSame(['/m/waits' => 4], $waiting());
+        self::assertSame(['/m/waits' => 5], $waiting(4));
+
+        self::assertSucceeded($this->holds->repository->sending('/m/waits', RescanAsks::MediaManagers));
+        self::assertSucceeded($this->holds->repository->answer('/m/waits', RescanAsks::MediaManagers));
+        self::assertSame([], $waiting(), 'A rescan sent at the limit answers every run that waited.');
+    }
+
     /** The run that held the title queues another, which holds it again hours later. */
     public function testARequeueKeepsWhenTheTitleWasFirstHeld(): void
     {

@@ -565,6 +565,47 @@ final class TaskDashboardContentViewTest extends TestCase
     }
 
     /**
+     * A task that runs its deferred files again itself, in the run that waits for them, offers no
+     * Retry Deferred Files button, because the button would only start another run that finds the
+     * same wait.
+     */
+    public function testATaskThatRetriesItsDeferredFilesItselfOffersNoRetryDeferredFiles(): void
+    {
+        $job = self::assertSucceeded(TaskJob::fromRow(['id' => 23092, 'task_key' => 'remux', 'status' => 'completed', 'result_total' => 5, 'result_evaluated' => 3, 'result_skipped' => 2, 'result_deferred' => 2, 'updated_at' => '2026-10-16 10:00:00']));
+
+        self::assertStringContainsString('hx-post="/ui/tasks/23092/retry"', $this->retryDeferredFilesButton($this->renderHistory($job)));
+        self::assertStringNotContainsString('Retry deferred files', $this->renderHistory($job, selfRetryingTasks: ['remux']));
+    }
+
+    /**
+     * A run that went back to the queue to wait has started before, and its row says what it
+     * waits for and when it looks again above its folder, where a queued run that never started
+     * shows no line.
+     */
+    public function testARunThatWaitsInTheQueueSaysWhatItWaitsFor(): void
+    {
+        $line = 'The Voice (2011) waits for S26E13, which is still being written. Tabularr asks Sonarr to rescan it once it is done. This run looks again at 6:18 PM.';
+        $row = ['id' => 23094, 'task_key' => 'remux', 'status' => 'queued', 'not_before' => '2026-10-16 10:05:00', 'target_paths_json' => json_encode(['/tv/The Voice (2011)']), 'latest_log_line' => $line, 'updated_at' => '2026-10-16 10:00:00'];
+
+        $waiting = $this->renderHistory(self::assertSucceeded(TaskJob::fromRow([...$row, 'started_at' => '2026-10-16 09:59:00'])));
+        self::assertStringContainsString(htmlspecialchars($line, ENT_QUOTES), $waiting);
+        self::assertStringContainsString('td-path-stack', $waiting, 'Its folder follows the line.');
+
+        self::assertStringNotContainsString(htmlspecialchars($line, ENT_QUOTES), $this->renderHistory(self::assertSucceeded(TaskJob::fromRow($row))));
+    }
+
+    /** A task that looks at its busy files again by itself has not stopped short, so its run is never Nothing done. */
+    public function testATaskThatRetriesItsDeferredFilesItselfIsNeverNothingDone(): void
+    {
+        $job = self::assertSucceeded(TaskJob::fromRow(['id' => 23093, 'task_key' => 'remux', 'status' => 'completed', 'result_total' => 3, 'result_skipped' => 3, 'result_deferred' => 3, 'updated_at' => '2026-10-16 10:00:00']));
+
+        $html = $this->renderHistory($job, selfRetryingTasks: ['remux']);
+        self::assertStringNotContainsString('td-is-nothing-done', $html);
+        self::assertStringContainsString('<span class="td-row-status-text">Completed</span>', $html);
+        self::assertStringContainsString('td-is-nothing-done', $this->renderHistory($job));
+    }
+
+    /**
      * A finished run whose deferred files wait for their Detailed MediaInfo offers Read Detailed
      * MediaInfo and Run Again in its row, which its menu lists, and a run whose deferred files
      * wait for something else does not.
@@ -1007,6 +1048,7 @@ final class TaskDashboardContentViewTest extends TestCase
         self::assertStringNotContainsString('td-row-notice', $html);
     }
 
+    /** @param list<string> $selfRetryingTasks */
     private function renderHistory(
         TaskJob $job,
         string $status = '',
@@ -1016,11 +1058,13 @@ final class TaskDashboardContentViewTest extends TestCase
         ?TaskRunLinks $runLinks = null,
         ?TaskFailureReasons $failureReasons = null,
         ?TaskJobActions $jobActions = null,
+        array $selfRetryingTasks = [],
     ): string {
         $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         return $renderer->render('partials/task-dashboard-content.php', [
             ...($jobActions !== null ? ['jobActions' => $jobActions] : []),
+            'selfRetryingTasks' => $selfRetryingTasks,
             'jobs'           => [$job],
             'activeJobs'     => [],
             'summary'        => $summary ?? new TaskHistorySummary([$job->status => 1]),

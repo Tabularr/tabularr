@@ -203,17 +203,23 @@ final class TaskDashboardRowPresenter
     }
 
     /**
-     * The closing line a finished system task shows above its folders, or '' when the row
+     * The line a finished system task or a run that waits shows above its folders, or '' when the row
      * shows none there.
      *
      * A system task such as a targeted scan says how it ended only in its closing line, which
      * can read "Completed, but the Bulk Delete Guard stopped this scan", so its row shows that
      * line first and its folders after it. A file task's closing line repeats the Results
      * column, a running task's line is its progress, and a line the status or the notice
-     * already says would be said twice, so none of those is shown here.
+     * already says would be said twice, so none of those is shown here. A run of any task that
+     * went back to the queue to wait shows the line that says why and when it looks again.
      */
     public function closingLineBeforeFolders(TaskJob $job, string $statusLabel, bool $systemTask, string $notice): string
     {
+        // A run that went back to the queue to wait has started before, and its line says what
+        // it waits for and when it looks again, which its row shows whatever the task.
+        if ($job->status === JobLifecycle::Queued->value && $job->startedAt !== null) {
+            return $this->cleanLog($job->latestLogLine);
+        }
         if (!$systemTask || $job->targetPaths === [] || JobLifecycle::isUnfinishedStatus($job->status)) {
             return '';
         }

@@ -1695,6 +1695,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Ask Connections to Rescan says what holds a title back, and no longer counts its free
+  files as in use.** While Tdarr or a copy wrote into a series folder, each run counted every file
+  of the title as deferred and in use for no reason it named. The run now skips the title once,
+  with a sentence such as "The Voice (2011) waits for S26E07, which is still being copied into its
+  folder, and for 23 files Tdarr has staged to replace. Tabularr asks Sonarr to rescan it once they
+  are done.", which names each file that holds the title, why, and the program when Tabularr knows
+  it, and names a folder only when no file in it is in use. Only the files in use are deferred,
+  each with its own cause.
+- **Tasks — A title Ask Connections to Rescan waits for is one run on the Tasks page.** Each copied
+  file made a scan queue another run, and each run found the title still held and queued one more,
+  so the Tasks page filled with orange Nothing done rows. The run now waits as the same run: its
+  row goes back to Queued, says what the title waits for and when the run looks again, and shows
+  the run's result once the files settle. A scan that asks for the same title meanwhile joins that
+  run, the 12-hour limit still sends the rescan, and the row offers no Retry deferred files button,
+  because the run looks again by itself. A run of the task whose files were all in use, such as a
+  dry run during a copy, is no longer an orange Nothing done row, and its result ends with the
+  sentence that says what holds the title.
 - **Library — A file's own episode title decides which episode it holds.** Where a file's name
   names one of the provider's episodes, by the same name or one very like it, such as "The End"
   for "The End?", Tabularr matches the file to that episode, even when Sonarr, Plex, Jellyfin, or
