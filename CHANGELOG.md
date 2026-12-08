@@ -33,6 +33,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — Each TMDB and TVDB order on an Episode Matching card has its provider's mark.** In the
+  Episodes in Each Season column, a name that starts with TMDB, such as TMDB Aired, has TMDB's
+  small square logo before it, and one that starts with TVDB has TheTVDB's, so the two providers'
+  orders can be told apart at a glance. The mark fits in the line, so no row is taller.
 - **Tasks — Find Tracks Longer Than Video can compare audio or subtitles alone.** Its new
   Tracks to Compare option offers Audio and Subtitles, Audio, and Subtitles. With Audio, a long
   subtitle track never lists a file, and with Subtitles, a long audio track never does, and the
@@ -342,6 +346,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — TMDB shows its square logo everywhere, at the size of TheTVDB's.** TMDB's wide logo is
+  gone, and TMDB has a square logo for a light ground, one for a dark ground, and one in a single
+  color, as every other service has, so the dark theme shows TMDB's logo for a dark ground. Settings
+  → About, the connection cards and the Add Connection dialog, Metadata Priority, the media panel's
+  ratings and Links pane, and the website's home page and About page all show the square logo
+  beside TheTVDB's at one size.
+- **UI — Unlinked Records shows TMDB's and TheTVDB's logos at one size.** The headings of the Links
+  to TVDB and Links to TMDB columns show both providers' square logos, large enough to recognize
+  TheTVDB's, and the heading row keeps its height.
+- **UI — Title Matching's comparison shows TMDB's and TheTVDB's logos at one size.** The headings of
+  the TVDB and TMDB columns show both providers' square logos, centered on the heading's text.
+- **UI — The media panel's Metadata line has no shadow.** The line that names where a title's
+  details came from, such as "Metadata from Sonarr, Plex, and TMDB", is drawn without the dark
+  shadow around its letters.
 - **UI — Settings lists draw again only the rows an action changed.** The Notifications, Script
   Tasks, Task Presets, Triggers, Trash, Backups, Library Lists, and Watch History lists, the
   Events history, the Updates section, and the status of the tools now change only the rows that

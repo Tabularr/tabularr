@@ -17,7 +17,7 @@ final readonly class ProviderCredit
      *
      * @param string $what A noun phrase naming what came from the provider, such as `Metadata`.
      * @param string $label The provider's name, which the mark's alternative text repeats.
-     * @param string $logo The file under `web/assets/img` of the provider's mark, or '' for its name in text.
+     * @param string $logo The key of the provider's logo in `web/assets/img/logos`, or '' for its name in text.
      * @param string $extra Further classes on the credit, such as a placement hook.
      * @param string $url The provider's page the mark links to, opened in a new tab, or '' for no link.
      */
@@ -26,9 +26,10 @@ final readonly class ProviderCredit
         if ($label === '') {
             return '';
         }
-        $mark = $logo === ''
-            ? '<span class="provider-credit-name">' . ViewEscape::escape($label) . '</span>'
-            : '<img class="provider-credit-logo" src="/assets/img/' . ViewEscape::escape($logo) . '" alt="' . ViewEscape::escape($label) . '">';
+        $mark = $logo === '' ? '' : Logo::html($logo, $label, 'provider-credit-logo');
+        if ($mark === '') {
+            $mark = '<span class="provider-credit-name">' . ViewEscape::escape($label) . '</span>';
+        }
         if ($url !== '') {
             $mark = self::anchor($mark, $url, '');
         }

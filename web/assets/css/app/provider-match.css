@@ -379,6 +379,16 @@
     text-overflow: ellipsis;
 }
 
+/* The mark of the provider an order's name starts with, TMDB's or TVDB's, before the name on an
+   Episode Matching card. It is as tall as the name's line, so the row keeps its height, and it is
+   centered on the line's text. */
+.pm-seasons__mark {
+    width: 1.25em;
+    height: 1.25em;
+    margin-inline-end: 0.2em;
+    align-self: center;
+}
+
 /* A card's table and a series' Order tab name orders with their tags, so the name column is as wide
    as an order's name of about 30 characters with its Closest tag, and no wider, so Used By follows
    close after the names. */
@@ -1381,22 +1391,15 @@ a.pm-link:hover {
     padding-top: var(--space-3);
 }
 
-/* The provider's mark beside its name, smaller than Tabularr's own, as TMDB's terms ask. */
-.pm-details-logo {
-    height: 9px;
-    width: auto;
-    margin-inline-end: var(--space-3);
-    vertical-align: baseline;
-}
-
-/* A provider's own logo in the same place, TheTVDB's, which fills the middle 54% of its square's
-   height. A square of 16.6px draws it 9px tall, as tall as TMDB's logo, and lowering the square by
-   the 3.8px below the drawing sets the drawing's foot on the baseline, as the logo's is, so the two
-   columns' marks look even. */
+/* A provider's square mark in a column heading, TMDB's and TheTVDB's at one size, large enough
+   that TheTVDB's, which fills only the middle half of its square, can be recognized. The square
+   reaches 4px past the heading's line above and below, into the cell's padding, so it is centered
+   on the heading's text and the row keeps the height its text gives it. */
 .pm-details-mark {
-    width: 16.6px;
-    height: 16.6px;
-    vertical-align: -3.8px;
+    width: 24px;
+    height: 24px;
+    margin-block: -4px;
+    vertical-align: middle;
 }
 
 .pm-details tbody th {
@@ -1966,10 +1969,6 @@ col.pm-w--grow {
 
 .pm-links-pair {
     text-align: center;
-}
-
-.pm-links-site .pm-details-logo {
-    margin-inline-end: 0;
 }
 
 .pm-links-id {

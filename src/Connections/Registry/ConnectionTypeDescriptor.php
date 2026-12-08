@@ -38,7 +38,7 @@ final readonly class ConnectionTypeDescriptor
      * @param bool $autoTagRulesOnWrite Whether the tag editor applies auto tagging rules before returning.
      * @param list<ServiceVersionRefresh> $versionRefreshes The refreshes a connection owes once its service reaches a version.
      * @param string|null $fixedBaseUrl The API base URL of a service on the internet, which takes the place of the address, port and path mapping, or null for a service on the user's network.
-     * @param string|null $attributionLogo The file under `web/assets/img` of the mark a metadata provider's terms require beside its images, or null.
+     * @param string|null $attributionLogo The key of the logo in `web/assets/img/logos` that a metadata provider's terms require in its credit, or null for its name in text.
      * @param array<string, string> $titlePages A metadata provider's page for a title, keyed by title kind (`movie`, `series`), with `{id}` for the provider's id.
      * @param array<string, array<string, string>> $editPages A metadata provider's pages for editing a title, keyed as `$titlePages` and then by the kind of data each holds, named `main`, `names`, `facts`, `episode_groups`, `ids`, `ratings`, or `seasons`, with `{id}` or `{slug}`. The `main` page is the edit page itself, which opens for a kind of data that has no page of its own.
      * @param string|null $attributionUrl The page a metadata provider's terms require a direct link to wherever its data shows, or null.

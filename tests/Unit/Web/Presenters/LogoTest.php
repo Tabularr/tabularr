@@ -23,7 +23,7 @@ final class LogoTest extends TestCase
         $directory = self::web() . '/assets/img/logos';
         $expected = [];
         foreach (Logo::keys() as $key) {
-            foreach (in_array($key, Logo::PUBLISHER_FILE_ONLY_KEYS, true) ? [''] : self::VARIANTS as $variant) {
+            foreach (self::VARIANTS as $variant) {
                 $expected[] = $key . $variant . '.svg';
             }
         }
@@ -41,32 +41,12 @@ final class LogoTest extends TestCase
         $drawn = [];
         foreach ($rules as [, $key, $body]) {
             $drawn[] = $key;
-            if (in_array($key, Logo::PUBLISHER_FILE_ONLY_KEYS, true)) {
-                self::assertStringContainsString('--logo-on-light: url("../../img/logos/' . $key . '.svg");', $body, $key);
-                self::assertStringContainsString('--logo-on-dark: url("../../img/logos/' . $key . '.svg");', $body, $key);
-                self::assertStringNotContainsString('--logo-mono', $body, $key);
-                continue;
-            }
             foreach (['--logo-on-light' => '', '--logo-on-dark' => '-on-dark', '--logo-mono' => '-mono'] as $property => $variant) {
                 self::assertStringContainsString($property . ': url("../../img/logos/' . $key . $variant . '.svg");', $body, $key);
             }
         }
 
         self::assertSame(Logo::keys(), $drawn);
-    }
-
-    /** A logo whose publisher forbids a changed mark draws the publisher's file in place of the silhouette. */
-    public function testAPublisherFileOnlyLogoDrawsItsFileWhereTheSilhouetteWouldShow(): void
-    {
-        $css = (string) file_get_contents(self::web() . '/assets/css/app/logo.css');
-        foreach (Logo::PUBLISHER_FILE_ONLY_KEYS as $key) {
-            self::assertTrue(Logo::exists($key), $key);
-            $rule = '.logo--mono[data-logo="' . $key . '"]::before {';
-            self::assertStringContainsString($rule, $css, $key);
-            $body = substr($css, (int) strpos($css, $rule), 200);
-            self::assertStringContainsString('background: var(--logo-on-light)', $body, $key);
-            self::assertStringContainsString('mask: none;', $body, $key);
-        }
     }
 
     public function testEveryKeyHasItsBrandColorAndGround(): void
