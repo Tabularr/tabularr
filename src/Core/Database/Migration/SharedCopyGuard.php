@@ -198,7 +198,7 @@ final readonly class SharedCopyGuard
     private static function wayOn(): string
     {
         return 'start the preview on a private data root that holds its own copy of the database, with '
-            . '--data-root=<folder> before the -- of its launch configuration and TABULARR_DB_PATH set to the copy\'s tabularr.db, '
+            . '--data-root=<folder> before the -- of its launch configuration, '
             . 'as docs/RUNNING_LOCALLY.md "A worktree preview on the shared copy" describes.';
     }
 }
