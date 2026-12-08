@@ -335,6 +335,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Connections — A Sonarr, Radarr, or Lidarr that never answers holds a task for 30 seconds on
+  each title, not two minutes.** A read of one title or one setting, such as a series, its
+  episode files, or its tags, now waits 30 seconds for the answer, so a manager that accepts the
+  connection and never answers, as a frozen one does, costs Add Release Group Tags and every other
+  task 30 seconds for each title it asks about. A manager that is slow but working still answers
+  in time: the slowest read measured on a small machine took 3.4 seconds. A lookup the manager
+  forwards to its metadata service, a rename preview, and a command still wait two minutes,
+  because each does long work before it answers.
+- **Processing — Split Multi-Episode Files says how far apart two cuts that fall too close are.**
+  A file left whole because two cuts fall less than a minute apart now says the gap in seconds and
+  both times to the tenth of a second, such as "Two cuts fall 59.96 seconds apart, at 11:40.0 and
+  12:39.9", where it said the same time twice for cuts a fraction of a second apart.
+
 - **Processing — Split Multi-Episode Files follows Allow Unconfirmed Cuts as its name reads.**
   With the option off, which is the default, a file whose cut no black screen or chapter mark
   confirms is no longer cut at the exact half and held in Staged Files. It is left as it is, and
@@ -1651,6 +1664,28 @@ All notable changes to this project are documented here. The format follows
   and the history of changes made before the first release is gone.
 
 ### Fixed
+
+- **Library — A library scan no longer waits for a share already marked as not answering.** When
+  Tabularr has already found that a library's share does not answer, a scan of a folder there goes
+  on without it at once, says so in the scan's progress, and treats nothing indexed there as
+  deleted. Once the share answers again, Tabularr scans each folder it passed over while the share
+  was silent.
+- **Library — Norwegian Bokmål is spelled with its å everywhere.** A title's original language, or a
+  language Sonarr or Radarr lists for a file, stored as "Norwegian Bokmal" is rewritten to
+  "Norwegian Bokmål" when you update, so a filter offers the language once and New Subtitles names it the way
+  the rest of Tabularr does. The Original Language Audio style template lists it once.
+- **UI — Save Tags for a title removed while its dialog was open says the title is gone.** Saving
+  the tags of a title that a purge removed from the library while the Tags dialog was open now
+  says "This title is no longer in the library." and keeps the dialog open, where it said the tags
+  were saved, closed the dialog, and saved nothing.
+- **UI — A primary button's keyboard focus is as easy to see as any other button's.** A primary,
+  warning, or danger button reached with the keyboard now shows an outline that stands clear of
+  its fill, in light and dark, where the ring blended into the button's own color.
+- **UI — A folder picker that cannot list a folder keeps its crumbs above the error.** The path
+  you were in stays at the top of the picker with the reason below it, so you can step back to a
+  folder above, where the error replaced the whole picker. A folder on a share that stops
+  answering while the picker lists it now says that the drive or share did not answer, where it
+  said the folder had no subfolders.
 
 - **UI — A media server's panel on an Episode Matching card is no longer Done while the server shows
   files as the wrong episode.** Where the server shows the series in the card's order but shows
