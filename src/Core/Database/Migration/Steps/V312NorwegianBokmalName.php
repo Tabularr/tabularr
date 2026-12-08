@@ -14,7 +14,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * v310 to v311: every stored "Norwegian Bokmal" is spelled "Norwegian Bokmål", the name
+ * v311 to v312: every stored "Norwegian Bokmal" is spelled "Norwegian Bokmål", the name
  * `LanguageUtils` gives the language since it took its ring, so a filter's value list offers one
  * spelling and a filter on it finds every title, where a title stored before kept the old name
  * until Scan & Update fetched it again.
@@ -29,7 +29,7 @@ use App\Core\Models\Result;
  * One transaction covers it all, so a failure changes nothing, and a second run finds no old name
  * left and changes nothing.
  */
-final class V311NorwegianBokmalName implements MigrationStep
+final class V312NorwegianBokmalName implements MigrationStep
 {
     /** The name before this version. */
     public const string OLD_NAME = 'Norwegian Bokmal';
@@ -52,7 +52,7 @@ final class V311NorwegianBokmalName implements MigrationStep
 
     public function targetVersion(): int
     {
-        return 311;
+        return 312;
     }
 
     public function describe(): string

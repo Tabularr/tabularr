@@ -165,7 +165,7 @@ final class ShippedTemplateMatchTest extends TestCase
         }
         // The Norwegian Bokmål schema step spells every stored Bokmål with its ring, so the template names the
         // language once, as Tabularr names it.
-        self::assertArrayNotHasKey(\App\Core\Database\Migration\Steps\V311NorwegianBokmalName::OLD_NAME, $pairs, 'Bokmål is listed once, with its ring.');
+        self::assertArrayNotHasKey(\App\Core\Database\Migration\Steps\V312NorwegianBokmalName::OLD_NAME, $pairs, 'Bokmål is listed once, with its ring.');
     }
 
     /** A warning for an ID the kind need not have would stand on nearly every row. */

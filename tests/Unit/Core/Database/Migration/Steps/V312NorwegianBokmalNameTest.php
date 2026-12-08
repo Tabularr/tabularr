@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Database\Migration\Steps;
 
-use App\Core\Database\Migration\Steps\V311NorwegianBokmalName;
+use App\Core\Database\Migration\Steps\V312NorwegianBokmalName;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Utils\LanguageUtils;
 use Tests\Support\LibraryMutationDatabaseTest;
 
 /**
- * V311 spells every stored Norwegian Bokmal with its ring in each column that holds a language's
+ * V312 spells every stored Norwegian Bokmal with its ring in each column that holds a language's
  * name, and leaves every other language, and a name that only begins the same, as it is.
  */
-final class V311NorwegianBokmalNameTest extends LibraryMutationDatabaseTest
+final class V312NorwegianBokmalNameTest extends LibraryMutationDatabaseTest
 {
     public function testEveryStoredNameTakesTheRing(): void
     {
@@ -34,8 +34,8 @@ final class V311NorwegianBokmalNameTest extends LibraryMutationDatabaseTest
             (2, 5, 'sonarr', 'b', '[\"Norwegian Bokmalx\"]', {$now}, {$now}),
             (3, 5, 'sonarr', 'c', '[]', {$now}, {$now})");
 
-        $step = new V311NorwegianBokmalName();
-        self::assertSame([311, true], [$step->targetVersion(), $step->describe() !== '']);
+        $step = new V312NorwegianBokmalName();
+        self::assertSame([312, true], [$step->targetVersion(), $step->describe() !== '']);
         foreach ([1, 2] as $_) {
             self::assertSucceeded($step->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger));
         }
@@ -54,7 +54,7 @@ final class V311NorwegianBokmalNameTest extends LibraryMutationDatabaseTest
     /** The step writes the name Tabularr gives the language, so a later fetch leaves the row as the step wrote it. */
     public function testTheStepsNameIsTabularrsName(): void
     {
-        self::assertSame((new LanguageUtils())->getNameFromIso2('NB'), V311NorwegianBokmalName::NEW_NAME);
+        self::assertSame((new LanguageUtils())->getNameFromIso2('NB'), V312NorwegianBokmalName::NEW_NAME);
     }
 
     /** @return list<mixed> */
