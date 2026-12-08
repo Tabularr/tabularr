@@ -628,17 +628,26 @@ final class EpisodeMatchRunTest extends TestCase
 
     /**
      * Shows that Sonarr numbers as their files do, where one file's name holds the title of another
-     * episode by chance, with the file of that other episode in the library and without it.
+     * episode by chance, with the file of that other episode in the library and without it, and with
+     * a media server that shows each file as the episode of its number, as Sonarr does, and without one.
      *
-     * @return iterable<string, array{0: list<string>, 1: array<int, string>, 2: list<int>}> The episodes' names, the file names that differ from them by number, and the episodes with no file.
+     * @return iterable<string, array{0: list<string>, 1: array<int, string>, 2: list<int>, 3: bool}> The episodes' names, the file names that differ from them by number, the episodes with no file, and whether a server shows each file.
      */
     public static function chanceTitles(): iterable
     {
-        yield 'a respelled name holds the title Pilot' => [['Pilot', 'Wings', 'The Pilot Programs', 'Landing', 'Takeoff'], [3 => 'Show - S01E03 - Pilot Program.mkv'], []];
-        yield 'a shortened name holds the title Home' => [['Home', 'Wings', 'Coming Home Again', 'Landing', 'Takeoff'], [3 => 'Show - S01E03 - Coming Home.mkv'], []];
-        yield 'a name with a typing error ends in the title Phoenix' => [['Phoenix', 'Wings', 'Aftermath', 'Landing', 'Takeoff'], [4 => 'Show - S01E04 - Landng Phoenix.mkv'], []];
-        yield 'a respelled name holds the title of an episode with no file' => [['Pilot', 'Wings', 'The Pilot Programs', 'Landing', 'Takeoff'], [3 => 'Show - S01E03 - Pilot Program.mkv'], [1]];
-        yield 'a shortened name holds the title of an episode with no file' => [['Home', 'Wings', 'Coming Home Again', 'Landing', 'Takeoff'], [3 => 'Show - S01E03 - Coming Home.mkv'], [1]];
+        $shows = [
+            'a respelled name holds the title Pilot' => [['Pilot', 'Wings', 'The Pilot Programs', 'Landing', 'Takeoff'], [3 => 'Show - S01E03 - Pilot Program.mkv'], []],
+            'a shortened name holds the title Home' => [['Home', 'Wings', 'Coming Home Again', 'Landing', 'Takeoff'], [3 => 'Show - S01E03 - Coming Home.mkv'], []],
+            'a name with a typing error ends in the title Phoenix' => [['Phoenix', 'Wings', 'Aftermath', 'Landing', 'Takeoff'], [4 => 'Show - S01E04 - Landng Phoenix.mkv'], []],
+            'a respelled name holds the title of an episode with no file' => [['Pilot', 'Wings', 'The Pilot Programs', 'Landing', 'Takeoff'], [3 => 'Show - S01E03 - Pilot Program.mkv'], [1]],
+            'a shortened name holds the title of an episode with no file' => [['Home', 'Wings', 'Coming Home Again', 'Landing', 'Takeoff'], [3 => 'Show - S01E03 - Coming Home.mkv'], [1]],
+        ];
+        foreach ($shows as $label => [$names, $fileNames, $withoutFile]) {
+            yield $label => [$names, $fileNames, $withoutFile, false];
+            yield $label . ', with a server' => [$names, $fileNames, $withoutFile, true];
+        }
+        // A server that shows Sonarr's episode keeps it where the name only holds another title, however unlike Sonarr's name is.
+        yield 'a name holds the title Pilot and a word, with a server' => [['Pilot', 'Wings', 'Night Flight', 'Landing', 'Takeoff'], [3 => 'Show - S01E03 - Pilot Program.mkv'], [1], true];
     }
 
     /**
@@ -647,7 +656,7 @@ final class EpisodeMatchRunTest extends TestCase
      * @param list<int> $withoutFile
      */
     #[DataProvider('chanceTitles')]
-    public function testSonarrsEpisodeStandsWhereAFileNameHoldsAnotherTitleByChance(array $names, array $fileNames, array $withoutFile): void
+    public function testSonarrsEpisodeStandsWhereAFileNameHoldsAnotherTitleByChance(array $names, array $fileNames, array $withoutFile, bool $served): void
     {
         $files = [];
         $targets = [];
@@ -656,7 +665,7 @@ final class EpisodeMatchRunTest extends TestCase
             $date = gmdate('Y-m-d', 1577836800 + 604800 * $n);
             $targets[] = self::episode(1, $n, $name, $date);
             if (!in_array($n, $withoutFile, true)) {
-                $files[] = self::file(1, $n, $name, $date, fileName: $fileNames[$n] ?? sprintf('Show - S01E%02d - %s.mkv', $n, $name));
+                $files[] = self::file(1, $n, $name, $date, fileName: $fileNames[$n] ?? sprintf('Show - S01E%02d - %s.mkv', $n, $name), serverIds: $served ? ['1x' . $n] : []);
             }
         }
 
@@ -684,6 +693,129 @@ final class EpisodeMatchRunTest extends TestCase
             self::assertSame(['dvd-' . $name], $matches[100 + $n]->providerIds, 'S01E' . $n);
             self::assertSame($name !== $aired[$n], EpisodeProof::SonarrDiffers->in($matches[100 + $n]->proofs), 'S01E' . $n);
         }
+    }
+
+    /**
+     * Food Wars! as TMDB names it: Sonarr names S04E12 "The New Totsuki Elite Ten", as the file is
+     * titled, and TMDB names the same episode '"The Totsuki Ten" Reborn' and has a special named
+     * "Totsuki Elite Ten". The file's title is Sonarr's name, so it names Sonarr's episode, and the
+     * file stays on it with Sonarr's name and date.
+     */
+    public function testAFileTitledAsSonarrNamesItsEpisodeStaysOnItWhereTheProviderNamesItOtherwise(): void
+    {
+        $names = [1 => 'Amber Gate', 'Copper Road', '"The Totsuki Ten" Reborn', 'Silver Bell', 'Crimson Tide'];
+        $targets = [self::episode(0, 1, 'Totsuki Elite Ten', '2021-01-01')];
+        $files = [];
+        foreach ($names as $n => $name) {
+            $date = gmdate('Y-m-d', 1577836800 + 604800 * $n);
+            $targets[] = self::episode(1, $n, $name, $date);
+            $sonarr = $n === 3 ? 'The New Totsuki Elite Ten' : $name;
+            $files[] = self::file(1, $n, $sonarr, $date, fileName: sprintf('Food Wars! (2015) - S01E%02d - [WEBDL-1080p] - %s -GROUP.mkv', $n, $sonarr), serverIds: ['1x' . $n]);
+        }
+
+        $matches = self::match($files, $targets);
+
+        self::assertSame(['1x3'], $matches[103]->providerIds);
+        self::assertSame(EpisodeMatchState::Sure, $matches[103]->state);
+        self::assertFalse(EpisodeProof::SonarrDiffers->in($matches[103]->proofs), 'Sonarr names the episode as the file does.');
+    }
+
+    /**
+     * Mojo Swoptops as TMDB dates it, one episode short: Sonarr names S01E03 "Cheesy Cheesy Bang
+     * Bang", as the file is titled, and dates it a day late, on the day of TMDB's S01E04 "UFO". The
+     * title is alike to TMDB's S01E03 "Cheesy Bang Bang", so the file holds that episode and Sonarr's
+     * date is set aside.
+     */
+    public function testAFileTitledAsSonarrNamesItsEpisodeTakesTheEpisodeItsTitleNamesWhereSonarrDatesAnother(): void
+    {
+        $tmdb = [1 => ['Mojo Rocks', '2024-10-08'], ['Got Your Goat', '2024-10-09'], ['Cheesy Bang Bang', '2024-10-10'], ['UFO', '2024-10-11'], ['Ice Scream', '2024-10-14']];
+        $sonarr = [1 => ['Mojo Rocks', '2024-10-08'], ['Got Your Goat', '2024-10-09'], ['Cheesy Cheesy Bang Bang', '2024-10-11'], ['UFO', '2024-10-11'], ['Ice Scream', '2024-10-14']];
+        $targets = [];
+        $files = [];
+        foreach ($tmdb as $n => [$name, $date]) {
+            $targets[] = self::episode(1, $n, $name, $date);
+            $files[] = self::file(1, $n, $sonarr[$n][0], $sonarr[$n][1], fileName: sprintf('Mojo Swoptops (2024) - S01E%02d - [WEBDL-1080p] - %s -GROUP.mkv', $n, $sonarr[$n][0]));
+        }
+
+        $matches = self::match($files, $targets);
+
+        self::assertSame(['1x3'], $matches[103]->providerIds);
+        self::assertSame(['1x4'], $matches[104]->providerIds);
+        self::assertSame(EpisodeMatchState::Sure, $matches[103]->state);
+        self::assertTrue(EpisodeProof::SonarrDiffers->in($matches[103]->proofs), "Sonarr's date is of another episode.");
+    }
+
+    /**
+     * Scare Tactics as TMDB names it: each episode holds several pranks, Sonarr names an episode by
+     * all of them, as the files are titled, and TMDB by one. TMDB holds S01E02 and S01E03 in the other
+     * order on Sonarr's dates, so each file's title holds the name TMDB gives the other number, and
+     * each file goes to the episode its title holds although it is titled as Sonarr names it.
+     */
+    public function testTwoFilesTitledAsSonarrNamesThemTakeTheEpisodesTheirTitlesHoldWhereTheProviderSwapsThem(): void
+    {
+        $tmdb = [1 => 'Car Wash', "Freddy's Revenge", 'Alien House Call', 'The Blob'];
+        $sonarr = [
+            1 => 'Car Wash, Eye of the Beholder, Tastes Like Chicken, Meet My Psycho Girlfriend',
+            "Alien House Call, Hackman Attacks, Final Entry, Hannah's Abduction",
+            "Freddy's Revenge, Super Meth, Men in Black Coats, Junkyard Monster",
+            'The Blob, Road Rage, Strip Club, Man of the Haunted House',
+        ];
+        $targets = [];
+        $files = [];
+        foreach ($tmdb as $n => $name) {
+            $date = gmdate('Y-m-d', 1577836800 + 604800 * $n);
+            $targets[] = self::episode(1, $n, $name, $date);
+            $files[] = self::file(1, $n, $sonarr[$n], $date, fileName: sprintf('Scare Tactics (2003) - S01E%02d - [WEBDL-1080p] - %s -GROUP.mkv', $n, str_replace([',', "'"], '', $sonarr[$n])));
+        }
+
+        $matches = self::match($files, $targets);
+
+        self::assertSame(['1x3'], $matches[102]->providerIds);
+        self::assertSame(['1x2'], $matches[103]->providerIds);
+    }
+
+    /**
+     * Atomic Puppet as TMDB names it: "AP vs. Disastro II" is the second fight, which TMDB names "AP
+     * vs Disastro Round 2". A title that is a name and a Roman numeral names the second of that name,
+     * so the file does not take "AP vs Disastro", which another file holds.
+     */
+    public function testATitleThatIsANameAndARomanNumeralDoesNotNameTheEpisodeOfThatName(): void
+    {
+        $tmdb = [1 => 'Jealous Monkey', 'AP vs Disastro', 'Hairbrained', 'Uncle Joey', 'AP vs Disastro Round 2'];
+        $files = [1 => 'Jealous Monkey', 'AP vs. Disastro', 'Hairbrained', 'AP vs. Disastro II', 'Ice Cold Fury'];
+        $targets = [];
+        $episodes = [];
+        foreach ($tmdb as $n => $name) {
+            $targets[] = self::episode(1, $n, $name);
+            $episodes[] = self::file(1, $n, fileName: sprintf('Atomic Puppet (2016) - S01E%02d - [WEBDL-1080p] - %s -GROUP.mkv', $n, $files[$n]));
+        }
+
+        $matches = self::match($episodes, $targets);
+
+        self::assertSame(['1x2'], $matches[102]->providerIds);
+        self::assertNotSame(['1x2'], $matches[104]->providerIds, 'S01E04 holds the second fight.');
+    }
+
+    /**
+     * Jake and the Never Land Pirates as TMDB lists it: "Peter Pan Returns I" and "Peter Pan Returns
+     * II" are the two halves of the special "Peter Pan Returns", which no file holds whole.
+     */
+    public function testTwoTitlesThatAreANameAndRomanNumeralsAreTheHalvesOfTheEpisodeOfThatName(): void
+    {
+        $tmdb = [1 => 'Hide and Seek', 'Off Duty', 'Treasure Hunt', 'Cubby Cove'];
+        $targets = [self::episode(0, 1, 'Peter Pan Returns')];
+        $files = [];
+        foreach ($tmdb as $n => $name) {
+            $targets[] = self::episode(1, $n, $name);
+            $files[] = self::file(1, $n, fileName: sprintf('Jake (2011) - S01E%02d - [WEBDL-1080p] - %s.mkv', $n, $name));
+        }
+        $files[] = self::file(1, 5, fileName: 'Jake (2011) - S01E05 - [WEBDL-1080p] - Peter Pan Returns I.mkv');
+        $files[] = self::file(1, 6, fileName: 'Jake (2011) - S01E06 - [WEBDL-1080p] - Peter Pan Returns II.mkv');
+
+        $matches = self::match($files, $targets);
+
+        self::assertSame(['0x1'], $matches[105]->providerIds);
+        self::assertSame(['0x1'], $matches[106]->providerIds);
     }
 
     public function testAProviderWithNoEpisodesMatchesNothing(): void

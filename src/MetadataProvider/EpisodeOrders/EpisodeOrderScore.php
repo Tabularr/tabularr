@@ -17,6 +17,8 @@ final readonly class EpisodeOrderScore
     /**
      * @param int $reviewAtNumber The files of `$same` whose match is still a review. The counts a
      *                            merge stores leave them in `$same` and do not keep them apart.
+     * @param int $specials The files of `$other` whose episode the order lists only among its
+     *                      specials, such as a pilot the provider keeps in season 0.
      */
     public function __construct(
         public int $same,
@@ -25,6 +27,7 @@ final readonly class EpisodeOrderScore
         public int $missing,
         public ?bool $newestFits,
         public int $reviewAtNumber = 0,
+        public int $specials = 0,
     ) {}
 
     /** Whether every file stands at its own number. */
@@ -55,6 +58,7 @@ final readonly class EpisodeOrderScore
         $newest = null;
         $newestFits = null;
         $reviewAtNumber = 0;
+        $specials = 0;
         $places = $order->places();
         foreach (self::counted($files) as $file) {
             $match = $matches[$file->entryId] ?? null;
@@ -63,6 +67,9 @@ final readonly class EpisodeOrderScore
             if ($fit === EpisodeOrderFit::Same && $match?->state === EpisodeMatchState::Review) {
                 $reviewAtNumber++;
             }
+            if ($fit === EpisodeOrderFit::Other && self::inSpecials($match, $places)) {
+                $specials++;
+            }
             $at = [$file->seasonNumber ?? 0, $file->number];
             if ($newest === null || $at > $newest) {
                 $newest = $at;
@@ -70,7 +77,22 @@ final readonly class EpisodeOrderScore
             }
         }
 
-        return new self($counts['same'], $counts['other'], $counts['review'], $counts['missing'], $newestFits, $reviewAtNumber);
+        return new self($counts['same'], $counts['other'], $counts['review'], $counts['missing'], $newestFits, $reviewAtNumber, $specials);
+    }
+
+    /**
+     * Whether every place of the match's episodes is in season 0 of the order.
+     *
+     * @param array<string, list<string>> $places
+     */
+    private static function inSpecials(?EpisodeMatch $match, array $places): bool
+    {
+        $at = [];
+        foreach ($match->providerIds ?? [] as $id) {
+            array_push($at, ...$places[$id] ?? []);
+        }
+
+        return $at !== [] && array_all($at, static fn(string $place): bool => str_starts_with($place, '0:'));
     }
 
     /**

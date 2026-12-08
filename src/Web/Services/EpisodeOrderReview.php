@@ -30,6 +30,7 @@ use App\MediaServer\EpisodeOrders\ShowOrder;
 use App\MediaServer\Plexmatch\PlexmatchReaders;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
 use App\MetadataProvider\EpisodeMap\EpisodeMatch;
+use App\MetadataProvider\EpisodeMap\EpisodeMatchRun;
 use App\MetadataProvider\EpisodeMap\EpisodeMatchState;
 use App\MetadataProvider\EpisodeMap\EpisodeProof;
 use App\MetadataProvider\EpisodeMap\FileEpisode;
@@ -1552,6 +1553,7 @@ class EpisodeOrderReview
             $review,
             RowCast::int($row[$prefix . 'without_match'] ?? null),
             null,
+            specials: RowCast::int($row[$prefix . 'at_special'] ?? null),
         );
     }
 
@@ -1714,11 +1716,17 @@ class EpisodeOrderReview
             $match = $matches[$file->entryId] ?? null;
             $state = $match->state ?? EpisodeMatchState::None;
             $shown = array_values(array_filter(array_map(static fn(string $id): ?array => $byId[$id] ?? null, $match->providerIds ?? []), is_array(...)));
+            // Sonarr's name and date are of the episode at the file's number where the file's own name names another, so the file goes by the title its name holds.
+            $sonarrDiffers = $match !== null && EpisodeProof::SonarrDiffers->in($match->proofs);
             $rows[] = new EpisodeCompareRow(
                 $file->entryId,
                 self::numberOf($file),
-                $file->name !== '' ? $file->name : $file->fileName,
-                $file->date ?? '',
+                match (true) {
+                    $sonarrDiffers && EpisodeMatchRun::titleText($file->fileName) !== '' => EpisodeMatchRun::titleText($file->fileName),
+                    $file->name !== '' && !$sonarrDiffers                              => $file->name,
+                    default                                                            => $file->fileName,
+                },
+                $sonarrDiffers ? '' : $file->date ?? '',
                 implode(', ', array_map(static fn(array $member): string => self::place($members, $member), $shown)),
                 implode(' / ', array_map(static fn(array $member): string => $member['name'], $shown)),
                 (string) ($shown[0]['date'] ?? ''),

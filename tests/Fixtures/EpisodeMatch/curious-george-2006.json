@@ -1,0 +1,4638 @@
+{
+ "thetvdb": {
+  "names": [
+   "Curious George"
+  ],
+  "absolute": false,
+  "files": [
+   {
+    "entry": 166489,
+    "season": 1,
+    "number": 1,
+    "absolute": 2,
+    "name": "From Scratch",
+    "date": "2006-09-04",
+    "seconds": 719.552,
+    "items": [
+     462672
+    ],
+    "file": "Curious George (2006) - S01E01 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George Flies A Kite -PoF.mkv",
+    "server": [
+     "308531",
+     "308533"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166490,
+    "season": 1,
+    "number": 2,
+    "absolute": 1,
+    "name": "Curious George Flies A Kite",
+    "date": "2006-09-04",
+    "seconds": 700.841,
+    "items": [
+     462673
+    ],
+    "file": "Curious George (2006) - S01E02 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - From Scratch -PoF.mkv",
+    "server": [
+     "308531",
+     "308533"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166491,
+    "season": 1,
+    "number": 3,
+    "absolute": 3,
+    "name": "Curious George's Home for Pigeons",
+    "date": "2006-09-05",
+    "seconds": 719.282,
+    "items": [
+     462674
+    ],
+    "file": "Curious George (2006) - S01E03 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious Georges Home for Pigeons -PoF.mkv",
+    "server": [
+     "308532"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166492,
+    "season": 1,
+    "number": 4,
+    "absolute": 4,
+    "name": "Out Of Order",
+    "date": "2006-09-05",
+    "seconds": 701.055,
+    "items": [
+     462675
+    ],
+    "file": "Curious George (2006) - S01E04 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Out Of Order -PoF.mkv",
+    "server": [
+     "308534"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166493,
+    "season": 1,
+    "number": 5,
+    "absolute": 5,
+    "name": "Zeroes to Donuts",
+    "date": "2006-09-06",
+    "seconds": 719.49,
+    "items": [
+     462676
+    ],
+    "file": "Curious George (2006) - S01E05 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Zeroes to Donuts -PoF.mkv",
+    "server": [
+     "308535"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166494,
+    "season": 1,
+    "number": 6,
+    "absolute": 6,
+    "name": "Curious George, Stain Remover",
+    "date": "2006-09-06",
+    "seconds": 700.799,
+    "items": [
+     462677
+    ],
+    "file": "Curious George (2006) - S01E06 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George Stain Remover -PoF.mkv",
+    "server": [
+     "333245"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166495,
+    "season": 1,
+    "number": 7,
+    "absolute": 8,
+    "name": "Roller Monkey",
+    "date": "2006-09-07",
+    "seconds": 719.866,
+    "items": [
+     462678
+    ],
+    "file": "Curious George (2006) - S01E07 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Buoy Wonder -PoF.mkv",
+    "server": [
+     "333383",
+     "333384"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166496,
+    "season": 1,
+    "number": 8,
+    "absolute": 7,
+    "name": "Buoy Wonder",
+    "date": "2006-09-07",
+    "seconds": 700.97,
+    "items": [
+     462679
+    ],
+    "file": "Curious George (2006) - S01E08 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Roller Monkey -PoF.mkv",
+    "server": [
+     "333383",
+     "333384"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166497,
+    "season": 1,
+    "number": 9,
+    "absolute": 9,
+    "name": "Curious George On Time",
+    "date": "2006-09-14",
+    "seconds": 719.24,
+    "items": [
+     462680
+    ],
+    "file": "Curious George (2006) - S01E09 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George On Time -PoF.mkv",
+    "server": [
+     "333385"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166498,
+    "season": 1,
+    "number": 10,
+    "absolute": 10,
+    "name": "Curious George's Bunny Hunt",
+    "date": "2006-09-14",
+    "seconds": 701.098,
+    "items": [
+     462681
+    ],
+    "file": "Curious George (2006) - S01E10 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious Georges Bunny Hunt -PoF.mkv",
+    "server": [
+     "333386"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166499,
+    "season": 1,
+    "number": 11,
+    "absolute": 11,
+    "name": "Curious George Takes a Job",
+    "date": "2006-09-15",
+    "seconds": 719.407,
+    "items": [
+     462682
+    ],
+    "file": "Curious George (2006) - S01E11 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George Takes a Job -PoF.mkv",
+    "server": [
+     "333387"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166500,
+    "season": 1,
+    "number": 12,
+    "absolute": 12,
+    "name": "Curious George Takes Another Job",
+    "date": "2006-09-15",
+    "seconds": 700.97,
+    "items": [
+     462683
+    ],
+    "file": "Curious George (2006) - S01E12 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George Takes Another Job -PoF.mkv",
+    "server": [
+     "333388"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166501,
+    "season": 1,
+    "number": 13,
+    "absolute": 13,
+    "name": "Curious George, Door Monkey",
+    "date": "2006-09-18",
+    "seconds": 719.115,
+    "items": [
+     462684
+    ],
+    "file": "Curious George (2006) - S01E13 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George Door Monkey -PoF.mkv",
+    "server": [
+     "2316701"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166502,
+    "season": 1,
+    "number": 14,
+    "absolute": 14,
+    "name": "Curious George Goes Up the River",
+    "date": "2006-09-18",
+    "seconds": 701.141,
+    "items": [
+     462685
+    ],
+    "file": "Curious George (2006) - S01E14 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George Goes Up the River -PoF.mkv",
+    "server": [
+     "333390"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166503,
+    "season": 1,
+    "number": 15,
+    "absolute": 15,
+    "name": "Curious George and the Invisible Sound",
+    "date": "2006-09-19",
+    "seconds": 719.073,
+    "items": [
+     462686
+    ],
+    "file": "Curious George (2006) - S01E15 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George and the Invisible Sound -PoF.mkv",
+    "server": [
+     "333391"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166504,
+    "season": 1,
+    "number": 16,
+    "absolute": 16,
+    "name": "Curious George, A Peeling Monkey",
+    "date": "2006-09-19",
+    "seconds": 700.842,
+    "items": [
+     462687
+    ],
+    "file": "Curious George (2006) - S01E16 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George A Peeling Monkey -PoF.mkv",
+    "server": [
+     "2317371"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166505,
+    "season": 1,
+    "number": 17,
+    "absolute": 18,
+    "name": "Squirrel For a Day",
+    "date": "2006-09-26",
+    "seconds": 719.157,
+    "items": [
+     462688
+    ],
+    "file": "Curious George (2006) - S01E17 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George Dog Counter -PoF.mkv",
+    "server": [
+     "333393",
+     "2316551"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166506,
+    "season": 1,
+    "number": 18,
+    "absolute": 17,
+    "name": "Curious George, Dog Counter",
+    "date": "2006-09-26",
+    "seconds": 701.014,
+    "items": [
+     462689
+    ],
+    "file": "Curious George (2006) - S01E18 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Squirrel For a Day -PoF.mkv",
+    "server": [
+     "333393",
+     "2316551"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166507,
+    "season": 1,
+    "number": 19,
+    "absolute": 19,
+    "name": "Curious George Discovers the 'Poles",
+    "date": "2006-09-27",
+    "seconds": 719.282,
+    "items": [
+     462690
+    ],
+    "file": "Curious George (2006) - S01E19 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George Discovers the 'Poles -PoF.mkv",
+    "server": [
+     "333395"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166508,
+    "season": 1,
+    "number": 20,
+    "absolute": 20,
+    "name": "Curious George Finds His Way",
+    "date": "2006-09-27",
+    "seconds": 701.013,
+    "items": [
+     462691
+    ],
+    "file": "Curious George (2006) - S01E20 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George Finds His Way -PoF.mkv",
+    "server": [
+     "333423"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166509,
+    "season": 1,
+    "number": 21,
+    "absolute": 22,
+    "name": "Animal Magnetism",
+    "date": "2006-09-28",
+    "seconds": 719.324,
+    "items": [
+     462692
+    ],
+    "file": "Curious George (2006) - S01E21 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Water to Ducks -PoF.mkv",
+    "server": [
+     "333426",
+     "333427"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166510,
+    "season": 1,
+    "number": 22,
+    "absolute": 21,
+    "name": "Water to Ducks",
+    "date": "2006-09-28",
+    "seconds": 701.097,
+    "items": [
+     462693
+    ],
+    "file": "Curious George (2006) - S01E22 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Animal Magnetism -PoF.mkv",
+    "server": [
+     "333426",
+     "333427"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166511,
+    "season": 1,
+    "number": 23,
+    "absolute": 24,
+    "name": "Curious George the Architect",
+    "date": "2006-09-29",
+    "seconds": 719.741,
+    "items": [
+     462694
+    ],
+    "file": "Curious George (2006) - S01E23 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Doctor Monkey -PoF.mkv",
+    "server": [
+     "333429",
+     "2316651"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166512,
+    "season": 1,
+    "number": 24,
+    "absolute": 23,
+    "name": "Doctor Monkey",
+    "date": "2006-09-29",
+    "seconds": 700.863,
+    "items": [
+     462695
+    ],
+    "file": "Curious George (2006) - S01E24 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George the Architect -PoF.mkv",
+    "server": [
+     "333429",
+     "2316651"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166513,
+    "season": 1,
+    "number": 25,
+    "absolute": 25,
+    "name": "Zoo Night",
+    "date": "2006-10-06",
+    "seconds": 719.574,
+    "items": [
+     462696
+    ],
+    "file": "Curious George (2006) - S01E25 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Zoo Night -PoF.mkv",
+    "server": [
+     "333389"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166514,
+    "season": 1,
+    "number": 26,
+    "absolute": 26,
+    "name": "Charkie Escapes",
+    "date": "2006-10-06",
+    "seconds": 700.799,
+    "items": [
+     462697
+    ],
+    "file": "Curious George (2006) - S01E26 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Charkie Escapes -PoF.mkv",
+    "server": [
+     "2316721"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166515,
+    "season": 1,
+    "number": 27,
+    "absolute": 28,
+    "name": "Curious George, Station Master",
+    "date": "2006-10-09",
+    "seconds": 719.532,
+    "items": [
+     462698
+    ],
+    "file": "Curious George (2006) - S01E27 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious Georges Rocket Ride -PoF.mkv",
+    "server": [
+     "333431",
+     "333435"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166516,
+    "season": 1,
+    "number": 28,
+    "absolute": 27,
+    "name": "Curious George's Rocket Ride",
+    "date": "2006-10-09",
+    "seconds": 701.013,
+    "items": [
+     462699
+    ],
+    "file": "Curious George (2006) - S01E28 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George Station Master -PoF.mkv",
+    "server": [
+     "333431",
+     "333435"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166517,
+    "season": 1,
+    "number": 29,
+    "absolute": 29,
+    "name": "Curious George and the Dam Builders",
+    "date": "2006-10-10",
+    "seconds": 719.324,
+    "items": [
+     462700
+    ],
+    "file": "Curious George (2006) - S01E29 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George and the Dam Builders -PoF.mkv",
+    "server": [
+     "333433"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166518,
+    "season": 1,
+    "number": 30,
+    "absolute": 30,
+    "name": "Curious George's Low High Score",
+    "date": "2006-10-10",
+    "seconds": 701.013,
+    "items": [
+     462701
+    ],
+    "file": "Curious George (2006) - S01E30 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious Georges Low High Score -PoF.mkv",
+    "server": [
+     "2316801"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166519,
+    "season": 1,
+    "number": 31,
+    "absolute": 32,
+    "name": "Curious George Gets A Trophy",
+    "date": "2006-10-11",
+    "seconds": 718.948,
+    "items": [
+     462702
+    ],
+    "file": "Curious George (2006) - S01E31 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George Sees Stars -PoF.mkv",
+    "server": [
+     "333392",
+     "2316521"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166520,
+    "season": 1,
+    "number": 32,
+    "absolute": 31,
+    "name": "Curious George Sees Stars",
+    "date": "2006-10-11",
+    "seconds": 700.799,
+    "items": [
+     462703
+    ],
+    "file": "Curious George (2006) - S01E32 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George Gets A Trophy -PoF.mkv",
+    "server": [
+     "333392",
+     "2316521"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166521,
+    "season": 1,
+    "number": 33,
+    "absolute": 33,
+    "name": "George Makes A Stand",
+    "date": "2006-10-18",
+    "seconds": 719.073,
+    "items": [
+     462704
+    ],
+    "file": "Curious George (2006) - S01E33 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - George Makes A Stand -PoF.mkv",
+    "server": [
+     "2316531"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166522,
+    "season": 1,
+    "number": 34,
+    "absolute": 34,
+    "name": "Curious George Sees the Light",
+    "date": "2006-10-18",
+    "seconds": 700.8,
+    "items": [
+     462705
+    ],
+    "file": "Curious George (2006) - S01E34 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George Sees the Light -PoF.mkv",
+    "server": [
+     "2316541"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166523,
+    "season": 1,
+    "number": 35,
+    "absolute": 36,
+    "name": "Curious George Rescue Monkey",
+    "date": "2006-10-19",
+    "seconds": 718.781,
+    "items": [
+     462706
+    ],
+    "file": "Curious George (2006) - S01E35 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Candy Counter -PoF.mkv",
+    "server": [
+     "333394",
+     "2316561"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166524,
+    "season": 1,
+    "number": 36,
+    "absolute": 35,
+    "name": "Candy Counter",
+    "date": "2006-10-19",
+    "seconds": 700.82,
+    "items": [
+     462707
+    ],
+    "file": "Curious George (2006) - S01E36 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George Rescue Monkey -PoF.mkv",
+    "server": [
+     "333394",
+     "2316561"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166525,
+    "season": 1,
+    "number": 37,
+    "absolute": 37,
+    "name": "The Truth About George Burgers",
+    "date": "2006-10-20",
+    "seconds": 719.073,
+    "items": [
+     462708
+    ],
+    "file": "Curious George (2006) - S01E37 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - The Truth About George Burgers -PoF.mkv",
+    "server": [
+     "2316571"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166526,
+    "season": 1,
+    "number": 38,
+    "absolute": 38,
+    "name": "Curious George In the Dark",
+    "date": "2006-10-20",
+    "seconds": 701.311,
+    "items": [
+     462709
+    ],
+    "file": "Curious George (2006) - S01E38 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George In the Dark -PoF.mkv",
+    "server": [
+     "2316581"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166527,
+    "season": 1,
+    "number": 39,
+    "absolute": 39,
+    "name": "The Clean Perfect Yellow Hat",
+    "date": "2006-10-23",
+    "seconds": 719.115,
+    "items": [
+     462710
+    ],
+    "file": "Curious George (2006) - S01E39 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - The Clean Perfect Yellow Hat -PoF.mkv",
+    "server": [
+     "2316591"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166528,
+    "season": 1,
+    "number": 40,
+    "absolute": 40,
+    "name": "Bee Is For Bear",
+    "date": "2006-10-23",
+    "seconds": 700.8,
+    "items": [
+     462711
+    ],
+    "file": "Curious George (2006) - S01E40 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Bee Is For Bear -PoF.mkv",
+    "server": [
+     "2316601"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166529,
+    "season": 1,
+    "number": 41,
+    "absolute": 42,
+    "name": "Muddy Monkey",
+    "date": "2007-01-15",
+    "seconds": 719.282,
+    "items": [
+     462712
+    ],
+    "file": "Curious George (2006) - S01E41 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Surprise Quints -PoF.mkv",
+    "server": [
+     "2316611",
+     "2316621"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166530,
+    "season": 1,
+    "number": 42,
+    "absolute": 41,
+    "name": "Surprise Quints",
+    "date": "2007-01-15",
+    "seconds": 702.72,
+    "items": [
+     462713
+    ],
+    "file": "Curious George (2006) - S01E42 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Muddy Monkey -PoF.mkv",
+    "server": [
+     "2316611",
+     "2316621"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166531,
+    "season": 1,
+    "number": 43,
+    "absolute": 43,
+    "name": "Curious George Takes A Vacation",
+    "date": "2007-01-16",
+    "seconds": 719.824,
+    "items": [
+     462714
+    ],
+    "file": "Curious George (2006) - S01E43 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George Takes A Vacation -PoF.mkv",
+    "server": [
+     "2316631"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166532,
+    "season": 1,
+    "number": 44,
+    "absolute": 44,
+    "name": "Curious George and the One That Got Away",
+    "date": "2007-01-16",
+    "seconds": 700.821,
+    "items": [
+     462715
+    ],
+    "file": "Curious George (2006) - S01E44 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George and the One That Got Away -PoF.mkv",
+    "server": [
+     "2316641"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166533,
+    "season": 1,
+    "number": 45,
+    "absolute": 46,
+    "name": "George the Grocer",
+    "date": "2007-01-17",
+    "seconds": 719.073,
+    "items": [
+     462716
+    ],
+    "file": "Curious George (2006) - S01E45 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Ski Monkey -PoF.mkv",
+    "server": [
+     "333428",
+     "2316661"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166534,
+    "season": 1,
+    "number": 46,
+    "absolute": 45,
+    "name": "Ski Monkey",
+    "date": "2007-01-17",
+    "seconds": 702.721,
+    "items": [
+     462717
+    ],
+    "file": "Curious George (2006) - S01E46 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - George the Grocer -PoF.mkv",
+    "server": [
+     "333428",
+     "2316661"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166535,
+    "season": 1,
+    "number": 47,
+    "absolute": 47,
+    "name": "Keep Out Cows",
+    "date": "2007-01-18",
+    "seconds": 719.073,
+    "items": [
+     462718
+    ],
+    "file": "Curious George (2006) - S01E47 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Keep Out Cows -PoF.mkv",
+    "server": [
+     "2316671"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166536,
+    "season": 1,
+    "number": 48,
+    "absolute": 48,
+    "name": "Curious George and the Missing Piece",
+    "date": "2007-01-18",
+    "seconds": 700.8,
+    "items": [
+     462719
+    ],
+    "file": "Curious George (2006) - S01E48 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George and the Missing Piece -PoF.mkv",
+    "server": [
+     "2316681"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166537,
+    "season": 1,
+    "number": 49,
+    "absolute": 49,
+    "name": "Camping With Hundley",
+    "date": "2007-01-19",
+    "seconds": 719.407,
+    "items": [
+     462720
+    ],
+    "file": "Curious George (2006) - S01E49 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Camping With Hundley -PoF.mkv",
+    "server": [
+     "2316691"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166538,
+    "season": 1,
+    "number": 50,
+    "absolute": 50,
+    "name": "Curious George vs. the Turbo Python 3000",
+    "date": "2007-01-19",
+    "seconds": 700.799,
+    "items": [
+     462721
+    ],
+    "file": "Curious George (2006) - S01E50 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George vs. the Turbo Python 3000 -PoF.mkv",
+    "server": [
+     "333430"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166539,
+    "season": 1,
+    "number": 51,
+    "absolute": 51,
+    "name": "Housebound!",
+    "date": "2007-02-19",
+    "seconds": 719.49,
+    "items": [
+     462722
+    ],
+    "file": "Curious George (2006) - S01E51 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Housebound! -PoF.mkv",
+    "server": [
+     "2316711"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166540,
+    "season": 1,
+    "number": 52,
+    "absolute": 52,
+    "name": "Curious George Rides a Bike",
+    "date": "2007-02-19",
+    "seconds": 700.798,
+    "items": [
+     462723
+    ],
+    "file": "Curious George (2006) - S01E52 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George Rides a Bike -PoF.mkv",
+    "server": [
+     "333434"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166541,
+    "season": 1,
+    "number": 53,
+    "absolute": 54,
+    "name": "The Times Of Sand",
+    "date": "2007-02-20",
+    "seconds": 719.157,
+    "items": [
+     462724
+    ],
+    "file": "Curious George (2006) - S01E53 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - The All Animal Recycled Band -PoF.mkv",
+    "server": [
+     "2316731",
+     "2316741"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166542,
+    "season": 1,
+    "number": 54,
+    "absolute": 53,
+    "name": "The All Animal Recycled Band",
+    "date": "2007-02-20",
+    "seconds": 700.799,
+    "items": [
+     462725
+    ],
+    "file": "Curious George (2006) - S01E54 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - The Times Of Sand -PoF.mkv",
+    "server": [
+     "2316731",
+     "2316741"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166543,
+    "season": 1,
+    "number": 55,
+    "absolute": 55,
+    "name": "The Elephant Upstairs",
+    "date": "2007-02-21",
+    "seconds": 719.115,
+    "items": [
+     462726
+    ],
+    "file": "Curious George (2006) - S01E55 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - The Elephant Upstairs -PoF.mkv",
+    "server": [
+     "2316751"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166544,
+    "season": 1,
+    "number": 56,
+    "absolute": 56,
+    "name": "Being Hundley",
+    "date": "2007-02-21",
+    "seconds": 700.799,
+    "items": [
+     462727
+    ],
+    "file": "Curious George (2006) - S01E56 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Being Hundley -PoF.mkv",
+    "server": [
+     "2316761"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166545,
+    "season": 1,
+    "number": 57,
+    "absolute": 57,
+    "name": "George Fixes Betsy's Wagon",
+    "date": "2007-02-22",
+    "seconds": 719.032,
+    "items": [
+     462728
+    ],
+    "file": "Curious George (2006) - S01E57 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - George Fixes Betsys Wagon -PoF.mkv",
+    "server": [
+     "2316771"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166546,
+    "season": 1,
+    "number": 58,
+    "absolute": 58,
+    "name": "Curious George Takes a Dive",
+    "date": "2007-02-22",
+    "seconds": 702.719,
+    "items": [
+     462729
+    ],
+    "file": "Curious George (2006) - S01E58 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George Takes a Dive -PoF.mkv",
+    "server": [
+     "2316781"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166547,
+    "season": 1,
+    "number": 59,
+    "absolute": 60,
+    "name": "Curious George vs. Winter",
+    "date": "2007-02-23",
+    "seconds": 719.032,
+    "items": [
+     462730
+    ],
+    "file": "Curious George (2006) - S01E59 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Unbalanced -PoF.mkv",
+    "server": [
+     "333432",
+     "2316791"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 166548,
+    "season": 1,
+    "number": 60,
+    "absolute": 59,
+    "name": "Unbalanced",
+    "date": "2007-02-23",
+    "seconds": 700.799,
+    "items": [
+     462731
+    ],
+    "file": "Curious George (2006) - S01E60 - [CMv2][WEBRip-1080p][AAC 2.0][x265] - Curious George vs. Winter -PoF.mkv",
+    "server": [
+     "333432",
+     "2316791"
+    ],
+    "converted": ""
+   }
+  ],
+  "episodes": [
+   {
+    "season": 0,
+    "number": 1,
+    "absolute": null,
+    "id": "665521",
+    "name": "Curious George",
+    "date": "2006-08-17",
+    "seconds": 4800
+   },
+   {
+    "season": 0,
+    "number": 2,
+    "absolute": null,
+    "id": "1372611",
+    "name": "Curious George: A Very Monkey Christmas",
+    "date": "2009-11-21",
+    "seconds": 3600
+   },
+   {
+    "season": 0,
+    "number": 3,
+    "absolute": null,
+    "id": "2307471",
+    "name": "Curious George 2: Follow That Monkey!",
+    "date": "2010-11-24",
+    "seconds": 4800
+   },
+   {
+    "season": 0,
+    "number": 4,
+    "absolute": null,
+    "id": "4547518",
+    "name": "Curious George Swings Into Spring",
+    "date": "2013-04-22",
+    "seconds": 3600
+   },
+   {
+    "season": 0,
+    "number": 7,
+    "absolute": null,
+    "id": "4663552",
+    "name": "Curious George: A Halloween Boo Fest",
+    "date": "2013-10-28",
+    "seconds": 3600
+   },
+   {
+    "season": 0,
+    "number": 8,
+    "absolute": null,
+    "id": "5304925",
+    "name": "Curious George 3: Back to the Jungle",
+    "date": "2015-06-23",
+    "seconds": 4800
+   },
+   {
+    "season": 0,
+    "number": 9,
+    "absolute": null,
+    "id": "7549464",
+    "name": "Curious George: Royal Monkey",
+    "date": "2019-09-10",
+    "seconds": 7500
+   },
+   {
+    "season": 0,
+    "number": 10,
+    "absolute": null,
+    "id": "8013498",
+    "name": "Curious George: Go West, Go Wild",
+    "date": "2020-09-08",
+    "seconds": 5160
+   },
+   {
+    "season": 0,
+    "number": 11,
+    "absolute": null,
+    "id": "8746723",
+    "name": "Curious George: Cape Ahoy",
+    "date": "2021-09-30",
+    "seconds": 5280
+   },
+   {
+    "season": 1,
+    "number": 1,
+    "absolute": null,
+    "id": "308531",
+    "name": "From Scratch",
+    "date": "2006-09-04",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 2,
+    "absolute": null,
+    "id": "308533",
+    "name": "Curious George Flies A Kite",
+    "date": "2006-09-04",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 3,
+    "absolute": null,
+    "id": "308532",
+    "name": "Curious George's Home for Pigeons",
+    "date": "2006-09-05",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 4,
+    "absolute": null,
+    "id": "308534",
+    "name": "Out Of Order",
+    "date": "2006-09-05",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 5,
+    "absolute": null,
+    "id": "308535",
+    "name": "Zeroes to Donuts",
+    "date": "2006-09-06",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 6,
+    "absolute": null,
+    "id": "333245",
+    "name": "Curious George, Stain Remover",
+    "date": "2006-09-06",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 7,
+    "absolute": null,
+    "id": "333384",
+    "name": "Roller Monkey",
+    "date": "2006-09-07",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 8,
+    "absolute": null,
+    "id": "333383",
+    "name": "Buoy Wonder",
+    "date": "2006-09-07",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 9,
+    "absolute": null,
+    "id": "333385",
+    "name": "Curious George On Time",
+    "date": "2006-09-14",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 10,
+    "absolute": null,
+    "id": "333386",
+    "name": "Curious George's Bunny Hunt",
+    "date": "2006-09-14",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 11,
+    "absolute": null,
+    "id": "333387",
+    "name": "Curious George Takes a Job",
+    "date": "2006-09-15",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 12,
+    "absolute": null,
+    "id": "333388",
+    "name": "Curious George Takes Another Job",
+    "date": "2006-09-15",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 13,
+    "absolute": null,
+    "id": "2316701",
+    "name": "Curious George, Door Monkey",
+    "date": "2006-09-18",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 14,
+    "absolute": null,
+    "id": "333390",
+    "name": "Curious George Goes Up the River",
+    "date": "2006-09-18",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 15,
+    "absolute": null,
+    "id": "333391",
+    "name": "Curious George and the Invisible Sound",
+    "date": "2006-09-19",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 16,
+    "absolute": null,
+    "id": "2317371",
+    "name": "Curious George, A Peeling Monkey",
+    "date": "2006-09-19",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 17,
+    "absolute": null,
+    "id": "2316551",
+    "name": "Squirrel For a Day",
+    "date": "2006-09-26",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 18,
+    "absolute": null,
+    "id": "333393",
+    "name": "Curious George, Dog Counter",
+    "date": "2006-09-26",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 19,
+    "absolute": null,
+    "id": "333395",
+    "name": "Curious George Discovers the 'Poles",
+    "date": "2006-09-27",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 20,
+    "absolute": null,
+    "id": "333423",
+    "name": "Curious George Finds His Way",
+    "date": "2006-09-27",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 21,
+    "absolute": null,
+    "id": "333427",
+    "name": "Animal Magnetism",
+    "date": "2006-09-28",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 22,
+    "absolute": null,
+    "id": "333426",
+    "name": "Water to Ducks",
+    "date": "2006-09-28",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 23,
+    "absolute": null,
+    "id": "333429",
+    "name": "Curious George the Architect",
+    "date": "2006-09-29",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 24,
+    "absolute": null,
+    "id": "2316651",
+    "name": "Doctor Monkey",
+    "date": "2006-09-29",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 25,
+    "absolute": null,
+    "id": "333389",
+    "name": "Zoo Night",
+    "date": "2006-10-06",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 26,
+    "absolute": null,
+    "id": "2316721",
+    "name": "Charkie Escapes",
+    "date": "2006-10-06",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 27,
+    "absolute": null,
+    "id": "333431",
+    "name": "Curious George, Station Master",
+    "date": "2006-10-09",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 28,
+    "absolute": null,
+    "id": "333435",
+    "name": "Curious George's Rocket Ride",
+    "date": "2006-10-09",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 29,
+    "absolute": null,
+    "id": "333433",
+    "name": "Curious George and the Dam Builders",
+    "date": "2006-10-10",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 30,
+    "absolute": null,
+    "id": "2316801",
+    "name": "Curious George's Low High Score",
+    "date": "2006-10-10",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 31,
+    "absolute": null,
+    "id": "2316521",
+    "name": "Curious George Gets A Trophy",
+    "date": "2006-10-11",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 32,
+    "absolute": null,
+    "id": "333392",
+    "name": "Curious George Sees Stars",
+    "date": "2006-10-11",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 33,
+    "absolute": null,
+    "id": "2316531",
+    "name": "George Makes A Stand",
+    "date": "2006-10-18",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 34,
+    "absolute": null,
+    "id": "2316541",
+    "name": "Curious George Sees the Light",
+    "date": "2006-10-18",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 35,
+    "absolute": null,
+    "id": "2316561",
+    "name": "Curious George Rescue Monkey",
+    "date": "2006-10-19",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 36,
+    "absolute": null,
+    "id": "333394",
+    "name": "Candy Counter",
+    "date": "2006-10-19",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 37,
+    "absolute": null,
+    "id": "2316571",
+    "name": "The Truth About George Burgers",
+    "date": "2006-10-20",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 38,
+    "absolute": null,
+    "id": "2316581",
+    "name": "Curious George In the Dark",
+    "date": "2006-10-20",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 39,
+    "absolute": null,
+    "id": "2316591",
+    "name": "The Clean Perfect Yellow Hat",
+    "date": "2006-10-23",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 40,
+    "absolute": null,
+    "id": "2316601",
+    "name": "Bee Is For Bear",
+    "date": "2006-10-23",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 41,
+    "absolute": null,
+    "id": "2316621",
+    "name": "Muddy Monkey",
+    "date": "2007-01-15",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 42,
+    "absolute": null,
+    "id": "2316611",
+    "name": "Surprise Quints",
+    "date": "2007-01-15",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 43,
+    "absolute": null,
+    "id": "2316631",
+    "name": "Curious George Takes A Vacation",
+    "date": "2007-01-16",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 44,
+    "absolute": null,
+    "id": "2316641",
+    "name": "Curious George and the One That Got Away",
+    "date": "2007-01-16",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 45,
+    "absolute": null,
+    "id": "2316661",
+    "name": "George the Grocer",
+    "date": "2007-01-17",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 46,
+    "absolute": null,
+    "id": "333428",
+    "name": "Ski Monkey",
+    "date": "2007-01-17",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 47,
+    "absolute": null,
+    "id": "2316671",
+    "name": "Keep Out Cows",
+    "date": "2007-01-18",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 48,
+    "absolute": null,
+    "id": "2316681",
+    "name": "Curious George and the Missing Piece",
+    "date": "2007-01-18",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 49,
+    "absolute": null,
+    "id": "2316691",
+    "name": "Camping With Hundley",
+    "date": "2007-01-19",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 50,
+    "absolute": null,
+    "id": "333430",
+    "name": "Curious George vs. the Turbo Python 3000",
+    "date": "2007-01-19",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 51,
+    "absolute": null,
+    "id": "2316711",
+    "name": "Housebound!",
+    "date": "2007-02-19",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 52,
+    "absolute": null,
+    "id": "333434",
+    "name": "Curious George Rides a Bike",
+    "date": "2007-02-19",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 53,
+    "absolute": null,
+    "id": "2316741",
+    "name": "The Times Of Sand",
+    "date": "2007-02-20",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 54,
+    "absolute": null,
+    "id": "2316731",
+    "name": "The All Animal Recycled Band",
+    "date": "2007-02-20",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 55,
+    "absolute": null,
+    "id": "2316751",
+    "name": "The Elephant Upstairs",
+    "date": "2007-02-21",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 56,
+    "absolute": null,
+    "id": "2316761",
+    "name": "Being Hundley",
+    "date": "2007-02-21",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 57,
+    "absolute": null,
+    "id": "2316771",
+    "name": "George Fixes Betsy's Wagon",
+    "date": "2007-02-22",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 58,
+    "absolute": null,
+    "id": "2316781",
+    "name": "Curious George Takes a Dive",
+    "date": "2007-02-22",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 59,
+    "absolute": null,
+    "id": "333432",
+    "name": "Curious George vs. Winter",
+    "date": "2007-02-23",
+    "seconds": 600
+   },
+   {
+    "season": 1,
+    "number": 60,
+    "absolute": null,
+    "id": "2316791",
+    "name": "Unbalanced",
+    "date": "2007-02-23",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 1,
+    "absolute": null,
+    "id": "374972",
+    "name": "Up, Up and Away",
+    "date": "2007-09-03",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 2,
+    "absolute": null,
+    "id": "374973",
+    "name": "Skunked",
+    "date": "2007-09-03",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 3,
+    "absolute": null,
+    "id": "374974",
+    "name": "Monkey Underground",
+    "date": "2007-09-04",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 4,
+    "absolute": null,
+    "id": "2316851",
+    "name": "Cat Mother",
+    "date": "2007-09-04",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 5,
+    "absolute": null,
+    "id": "374976",
+    "name": "Up A Tree",
+    "date": "2007-09-05",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 6,
+    "absolute": null,
+    "id": "374977",
+    "name": "Curious George and the Trash",
+    "date": "2007-09-05",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 7,
+    "absolute": null,
+    "id": "374975",
+    "name": "Curious George Gets All Keyed Up",
+    "date": "2007-09-06",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 8,
+    "absolute": null,
+    "id": "374979",
+    "name": "Gutter Monkey",
+    "date": "2007-09-06",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 9,
+    "absolute": null,
+    "id": "2316931",
+    "name": "Grease Monkeys in Space",
+    "date": "2007-10-08",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 10,
+    "absolute": null,
+    "id": "2316971",
+    "name": "Piñata Vision",
+    "date": "2007-10-08",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 11,
+    "absolute": null,
+    "id": "374982",
+    "name": "All-New Hundley",
+    "date": "2007-10-09",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 12,
+    "absolute": null,
+    "id": "2316831",
+    "name": "Signs Up",
+    "date": "2007-10-09",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 13,
+    "absolute": null,
+    "id": "374978",
+    "name": "Color Me Monkey",
+    "date": "2007-10-10",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 14,
+    "absolute": null,
+    "id": "2316881",
+    "name": "Special Delivery Monkey",
+    "date": "2007-10-10",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 15,
+    "absolute": null,
+    "id": "2316891",
+    "name": "Free Hundley",
+    "date": "2007-11-19",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 16,
+    "absolute": null,
+    "id": "374987",
+    "name": "Bag Monkey",
+    "date": "2007-11-19",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 17,
+    "absolute": null,
+    "id": "374980",
+    "name": "Monkey Stagehand",
+    "date": "2007-11-20",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 18,
+    "absolute": null,
+    "id": "2316961",
+    "name": "The Magic Garden",
+    "date": "2007-11-20",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 19,
+    "absolute": null,
+    "id": "374981",
+    "name": "Curious George Plumber's Helper",
+    "date": "2007-11-21",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 20,
+    "absolute": null,
+    "id": "374991",
+    "name": "Curious George Takes A Hike",
+    "date": "2007-11-21",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 21,
+    "absolute": null,
+    "id": "2316811",
+    "name": "The Fully Automatic Monkey Fun Hat",
+    "date": "2007-11-22",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 22,
+    "absolute": null,
+    "id": "2316821",
+    "name": "Creatures Of The Night",
+    "date": "2007-11-22",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 23,
+    "absolute": null,
+    "id": "374983",
+    "name": "Scaredy Dog",
+    "date": "2008-01-21",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 24,
+    "absolute": null,
+    "id": "2316841",
+    "name": "Say Goodnight, George",
+    "date": "2008-01-21",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 25,
+    "absolute": null,
+    "id": "374984",
+    "name": "A Bridge too Farm",
+    "date": "2008-01-22",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 26,
+    "absolute": null,
+    "id": "2316861",
+    "name": "Monkey Fever",
+    "date": "2008-01-22",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 27,
+    "absolute": null,
+    "id": "2316871",
+    "name": "Curious George, Spy Monkey",
+    "date": "2008-01-23",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 28,
+    "absolute": null,
+    "id": "374985",
+    "name": "Castle Keep",
+    "date": "2008-01-23",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 29,
+    "absolute": null,
+    "id": "374986",
+    "name": "Robot Monkey Hullabaloo",
+    "date": "2008-01-24",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 30,
+    "absolute": null,
+    "id": "2316901",
+    "name": "Curious George and the Slithery Day",
+    "date": "2008-01-24",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 31,
+    "absolute": null,
+    "id": "2316911",
+    "name": "Curious George, Web Master",
+    "date": "2008-02-18",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 32,
+    "absolute": null,
+    "id": "2316921",
+    "name": "The Big Sleepy",
+    "date": "2008-02-18",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 33,
+    "absolute": null,
+    "id": "374988",
+    "name": "Curious George Sinks the Pirates",
+    "date": "2008-02-19",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 34,
+    "absolute": null,
+    "id": "2316941",
+    "name": "This Little Piggy",
+    "date": "2008-02-19",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 35,
+    "absolute": null,
+    "id": "2316951",
+    "name": "King Doggie",
+    "date": "2008-02-20",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 36,
+    "absolute": null,
+    "id": "374989",
+    "name": "The Lucky Cap",
+    "date": "2008-02-20",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 37,
+    "absolute": null,
+    "id": "374990",
+    "name": "Curious George, Sea Monkey",
+    "date": "2008-04-21",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 38,
+    "absolute": null,
+    "id": "2316981",
+    "name": "Old McGeorgie Had A Farm",
+    "date": "2008-04-21",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 39,
+    "absolute": null,
+    "id": "2316991",
+    "name": "Curious George Beats the Band",
+    "date": "2008-04-22",
+    "seconds": 600
+   },
+   {
+    "season": 2,
+    "number": 40,
+    "absolute": null,
+    "id": "2317001",
+    "name": "Hats and a Hole",
+    "date": "2008-04-22",
+    "seconds": 600
+   },
+   {
+    "season": 3,
+    "number": 1,
+    "absolute": null,
+    "id": "403010",
+    "name": "Ice Station Monkey",
+    "date": "2008-09-01",
+    "seconds": 600
+   },
+   {
+    "season": 3,
+    "number": 2,
+    "absolute": null,
+    "id": "403012",
+    "name": "The Perfect Carrot",
+    "date": "2008-09-01",
+    "seconds": 600
+   },
+   {
+    "season": 3,
+    "number": 3,
+    "absolute": null,
+    "id": "403011",
+    "name": "Curious George Meets The Press",
+    "date": "2008-09-02",
+    "seconds": 600
+   },
+   {
+    "season": 3,
+    "number": 4,
+    "absolute": null,
+    "id": "403013",
+    "name": "Snow Use",
+    "date": "2008-09-02",
+    "seconds": 600
+   },
+   {
+    "season": 3,
+    "number": 5,
+    "absolute": null,
+    "id": "1160811",
+    "name": "For the Birds",
+    "date": "2008-09-03",
+    "seconds": 600
+   },
+   {
+    "season": 3,
+    "number": 6,
+    "absolute": null,
+    "id": "403015",
+    "name": "Curious George-asaurus",
+    "date": "2008-09-03",
+    "seconds": 600
+   },
+   {
+    "season": 3,
+    "number": 7,
+    "absolute": null,
+    "id": "1228501",
+    "name": "Mulch Ado About Nothing",
+    "date": "2008-09-04",
+    "seconds": 600
+   },
+   {
+    "season": 3,
+    "number": 8,
+    "absolute": null,
+    "id": "1160801",
+    "name": "What Goes Up",
+    "date": "2008-09-04",
+    "seconds": 600
+   },
+   {
+    "season": 3,
+    "number": 9,
+    "absolute": null,
+    "id": "403014",
+    "name": "Amazing Maze Race",
+    "date": "2008-10-13",
+    "seconds": 600
+   },
+   {
+    "season": 3,
+    "number": 10,
+    "absolute": null,
+    "id": "821091",
+    "name": "The Color of Monkey",
+    "date": "2008-10-13",
+    "seconds": 600
+   },
+   {
+    "season": 3,
+    "number": 11,
+    "absolute": null,
+    "id": "1228441",
+    "name": "Man with the Monkey Hands",
+    "date": "2008-11-28",
+    "seconds": 600
+   },
+   {
+    "season": 3,
+    "number": 12,
+    "absolute": null,
+    "id": "639581",
+    "name": "Whistlepig Wednesday",
+    "date": "2008-11-28",
+    "seconds": 600
+   },
+   {
+    "season": 3,
+    "number": 13,
+    "absolute": null,
+    "id": "414145",
+    "name": "George Digs Worms",
+    "date": "2008-12-01",
+    "seconds": 600
+   },
+   {
+    "season": 3,
+    "number": 14,
+    "absolute": null,
+    "id": "1228531",
+    "name": "Everything Old is New Again",
+    "date": "2008-12-01",
+    "seconds": 600
+   },
+   {
+    "season": 3,
+    "number": 15,
+    "absolute": null,
+    "id": "2317011",
+    "name": "Wheels on the Bus",
+    "date": "2009-02-16",
+    "seconds": 600
+   },
+   {
+    "season": 3,
+    "number": 16,
+    "absolute": null,
+    "id": "2317021",
+    "name": "Seed Trouble",
+    "date": "2009-02-16",
+    "seconds": 600
+   },
+   {
+    "season": 3,
+    "number": 17,
+    "absolute": null,
+    "id": "2317031",
+    "name": "Fun-Ball Tally",
+    "date": "2009-02-17",
+    "seconds": 600
+   },
+   {
+    "season": 3,
+    "number": 18,
+    "absolute": null,
+    "id": "2317041",
+    "name": "Red Sky at Night Monkey's Delight",
+    "date": "2009-02-17",
+    "seconds": 600
+   },
+   {
+    "season": 3,
+    "number": 19,
+    "absolute": null,
+    "id": "2317051",
+    "name": "Shipwrecked with Hundley",
+    "date": "2009-02-18",
+    "seconds": 600
+   },
+   {
+    "season": 3,
+    "number": 20,
+    "absolute": null,
+    "id": "2317061",
+    "name": "Chasing Rainbows",
+    "date": "2009-02-18",
+    "seconds": 600
+   },
+   {
+    "season": 3,
+    "number": 21,
+    "absolute": null,
+    "id": "2317071",
+    "name": "Night of the Weiner Dog",
+    "date": "2009-04-22",
+    "seconds": 600
+   },
+   {
+    "season": 3,
+    "number": 22,
+    "absolute": null,
+    "id": "2317081",
+    "name": "Animal Trackers",
+    "date": "2009-04-22",
+    "seconds": 600
+   },
+   {
+    "season": 4,
+    "number": 1,
+    "absolute": null,
+    "id": "1216091",
+    "name": "Curious George Personal Trainer",
+    "date": "2009-09-08",
+    "seconds": 600
+   },
+   {
+    "season": 4,
+    "number": 2,
+    "absolute": null,
+    "id": "1405711",
+    "name": "Sprout Outing",
+    "date": "2009-09-08",
+    "seconds": 600
+   },
+   {
+    "season": 4,
+    "number": 3,
+    "absolute": null,
+    "id": "2317091",
+    "name": "Gnocchi the Critic",
+    "date": "2009-09-09",
+    "seconds": 600
+   },
+   {
+    "season": 4,
+    "number": 4,
+    "absolute": null,
+    "id": "1731081",
+    "name": "George Cleans Up",
+    "date": "2009-09-09",
+    "seconds": 600
+   },
+   {
+    "season": 4,
+    "number": 5,
+    "absolute": null,
+    "id": "1216111",
+    "name": "George Meets Allie-Whoops",
+    "date": "2009-10-12",
+    "seconds": 600
+   },
+   {
+    "season": 4,
+    "number": 6,
+    "absolute": null,
+    "id": "1728961",
+    "name": "Hundley's Great Escape",
+    "date": "2009-10-12",
+    "seconds": 600
+   },
+   {
+    "season": 4,
+    "number": 7,
+    "absolute": null,
+    "id": "1216101",
+    "name": "Juicy George",
+    "date": "2009-11-23",
+    "seconds": 600
+   },
+   {
+    "season": 4,
+    "number": 8,
+    "absolute": null,
+    "id": "2107901",
+    "name": "The Big Picture",
+    "date": "2009-11-23",
+    "seconds": 600
+   },
+   {
+    "season": 4,
+    "number": 9,
+    "absolute": null,
+    "id": "1405721",
+    "name": "The Inside Story",
+    "date": "2009-12-14",
+    "seconds": 600
+   },
+   {
+    "season": 4,
+    "number": 10,
+    "absolute": null,
+    "id": "2317101",
+    "name": "Little Fish, Littler Pond",
+    "date": "2009-12-14",
+    "seconds": 600
+   },
+   {
+    "season": 4,
+    "number": 11,
+    "absolute": null,
+    "id": "2317131",
+    "name": "Guest Monkey",
+    "date": "2010-02-15",
+    "seconds": 600
+   },
+   {
+    "season": 4,
+    "number": 12,
+    "absolute": null,
+    "id": "2317141",
+    "name": "Charkie Goes to School",
+    "date": "2010-02-15",
+    "seconds": 600
+   },
+   {
+    "season": 4,
+    "number": 13,
+    "absolute": null,
+    "id": "2317111",
+    "name": "Relax!",
+    "date": "2010-02-16",
+    "seconds": 600
+   },
+   {
+    "season": 4,
+    "number": 14,
+    "absolute": null,
+    "id": "2317121",
+    "name": "The Box and the Hound",
+    "date": "2010-02-16",
+    "seconds": 600
+   },
+   {
+    "season": 4,
+    "number": 15,
+    "absolute": null,
+    "id": "2317151",
+    "name": "George Measures Up",
+    "date": "2010-04-22",
+    "seconds": 600
+   },
+   {
+    "season": 4,
+    "number": 16,
+    "absolute": null,
+    "id": "2317161",
+    "name": "Something New Under the Sun",
+    "date": "2010-04-22",
+    "seconds": 600
+   },
+   {
+    "season": 4,
+    "number": 17,
+    "absolute": null,
+    "id": "2366101",
+    "name": "Movie House Monkey",
+    "date": "2010-06-14",
+    "seconds": 600
+   },
+   {
+    "season": 4,
+    "number": 18,
+    "absolute": null,
+    "id": "2366111",
+    "name": "Cooking with Monkey",
+    "date": "2010-06-14",
+    "seconds": 600
+   },
+   {
+    "season": 5,
+    "number": 1,
+    "absolute": null,
+    "id": "2682251",
+    "name": "George and Marco Sound It Out",
+    "date": "2010-09-06",
+    "seconds": 600
+   },
+   {
+    "season": 5,
+    "number": 2,
+    "absolute": null,
+    "id": "2682401",
+    "name": "A Monkey's Duckling",
+    "date": "2010-09-06",
+    "seconds": 600
+   },
+   {
+    "season": 5,
+    "number": 3,
+    "absolute": null,
+    "id": "2763761",
+    "name": "Trader George",
+    "date": "2010-09-07",
+    "seconds": 600
+   },
+   {
+    "season": 5,
+    "number": 4,
+    "absolute": null,
+    "id": "2763771",
+    "name": "One in a Million Chameleon",
+    "date": "2010-09-07",
+    "seconds": 600
+   },
+   {
+    "season": 5,
+    "number": 5,
+    "absolute": null,
+    "id": "2768251",
+    "name": "George's Super Subway Adventure",
+    "date": "2010-09-08",
+    "seconds": 600
+   },
+   {
+    "season": 5,
+    "number": 6,
+    "absolute": null,
+    "id": "2768261",
+    "name": "Well Done, George",
+    "date": "2010-09-08",
+    "seconds": 600
+   },
+   {
+    "season": 5,
+    "number": 7,
+    "absolute": null,
+    "id": "3758161",
+    "name": "Downhill Racer",
+    "date": "2011-02-21",
+    "seconds": 600
+   },
+   {
+    "season": 5,
+    "number": 8,
+    "absolute": null,
+    "id": "3758181",
+    "name": "Book Monkey",
+    "date": "2011-02-21",
+    "seconds": 600
+   },
+   {
+    "season": 5,
+    "number": 9,
+    "absolute": null,
+    "id": "3761891",
+    "name": "Monkey Size Me",
+    "date": "2006-08-17",
+    "seconds": 600
+   },
+   {
+    "season": 5,
+    "number": 10,
+    "absolute": null,
+    "id": "3761901",
+    "name": "Metal Detective",
+    "date": "2011-02-22",
+    "seconds": 600
+   },
+   {
+    "season": 5,
+    "number": 11,
+    "absolute": null,
+    "id": "3762951",
+    "name": "George-O-Matic",
+    "date": "2011-02-23",
+    "seconds": 600
+   },
+   {
+    "season": 5,
+    "number": 12,
+    "absolute": null,
+    "id": "3762961",
+    "name": "Curious George, Sheep Herder",
+    "date": "2011-02-23",
+    "seconds": 600
+   },
+   {
+    "season": 5,
+    "number": 13,
+    "absolute": null,
+    "id": "4042391",
+    "name": "George's Home Run",
+    "date": "2011-04-01",
+    "seconds": 600
+   },
+   {
+    "season": 5,
+    "number": 14,
+    "absolute": null,
+    "id": "4042401",
+    "name": "Monkey On Ice",
+    "date": "2011-04-01",
+    "seconds": 600
+   },
+   {
+    "season": 5,
+    "number": 15,
+    "absolute": null,
+    "id": "4082606",
+    "name": "Go West, Young Monkey",
+    "date": "2011-04-21",
+    "seconds": 600
+   },
+   {
+    "season": 5,
+    "number": 16,
+    "absolute": null,
+    "id": "4082607",
+    "name": "Meet the New Neighbors",
+    "date": "2011-04-21",
+    "seconds": 600
+   },
+   {
+    "season": 5,
+    "number": 17,
+    "absolute": null,
+    "id": "4084209",
+    "name": "Follow That Boat",
+    "date": "2011-04-22",
+    "seconds": 600
+   },
+   {
+    "season": 5,
+    "number": 18,
+    "absolute": null,
+    "id": "4084210",
+    "name": "Windmill Monkey",
+    "date": "2011-04-22",
+    "seconds": 600
+   },
+   {
+    "season": 5,
+    "number": 19,
+    "absolute": null,
+    "id": "4095656",
+    "name": "Mother's Day Surprise",
+    "date": "2011-05-06",
+    "seconds": 600
+   },
+   {
+    "season": 5,
+    "number": 20,
+    "absolute": null,
+    "id": "4095657",
+    "name": "Jungle Gym",
+    "date": "2011-05-06",
+    "seconds": 600
+   },
+   {
+    "season": 6,
+    "number": 1,
+    "absolute": null,
+    "id": "4269322",
+    "name": "School of Dance",
+    "date": "2011-09-03",
+    "seconds": 600
+   },
+   {
+    "season": 6,
+    "number": 2,
+    "absolute": null,
+    "id": "4269323",
+    "name": "Curious George Sounds Off",
+    "date": "2011-09-03",
+    "seconds": 600
+   },
+   {
+    "season": 6,
+    "number": 3,
+    "absolute": null,
+    "id": "4312143",
+    "name": "George Buys a Kite",
+    "date": "2011-09-04",
+    "seconds": 600
+   },
+   {
+    "season": 6,
+    "number": 4,
+    "absolute": null,
+    "id": "4312144",
+    "name": "Train of Light",
+    "date": "2011-09-04",
+    "seconds": 600
+   },
+   {
+    "season": 6,
+    "number": 5,
+    "absolute": null,
+    "id": "4163519",
+    "name": "Auctioneer George",
+    "date": "2011-09-05",
+    "seconds": 600
+   },
+   {
+    "season": 6,
+    "number": 6,
+    "absolute": null,
+    "id": "4163520",
+    "name": "Sock Monkey Opera",
+    "date": "2011-09-05",
+    "seconds": 600
+   },
+   {
+    "season": 6,
+    "number": 7,
+    "absolute": null,
+    "id": "4163522",
+    "name": "George and the Giant Thumb",
+    "date": "2011-09-07",
+    "seconds": 600
+   },
+   {
+    "season": 6,
+    "number": 8,
+    "absolute": null,
+    "id": "4163521",
+    "name": "Shutter Monkey",
+    "date": "2011-09-07",
+    "seconds": 600
+   },
+   {
+    "season": 6,
+    "number": 9,
+    "absolute": null,
+    "id": "4163523",
+    "name": "Hamster Cam",
+    "date": "2011-09-06",
+    "seconds": 600
+   },
+   {
+    "season": 6,
+    "number": 10,
+    "absolute": null,
+    "id": "4163524",
+    "name": "The Great Monkey Detective",
+    "date": "2011-09-06",
+    "seconds": 600
+   },
+   {
+    "season": 6,
+    "number": 11,
+    "absolute": null,
+    "id": "4269325",
+    "name": "Wind Symphony",
+    "date": "2012-02-21",
+    "seconds": 600
+   },
+   {
+    "season": 6,
+    "number": 12,
+    "absolute": null,
+    "id": "4269326",
+    "name": "George and Allie's Automated Car Wash",
+    "date": "2012-02-21",
+    "seconds": 600
+   },
+   {
+    "season": 6,
+    "number": 13,
+    "absolute": null,
+    "id": "4269327",
+    "name": "Feeling Antsy",
+    "date": "2012-02-22",
+    "seconds": 600
+   },
+   {
+    "season": 6,
+    "number": 14,
+    "absolute": null,
+    "id": "4269328",
+    "name": "Maple Monkey Madness",
+    "date": "2012-02-22",
+    "seconds": 600
+   },
+   {
+    "season": 6,
+    "number": 15,
+    "absolute": null,
+    "id": "4310392",
+    "name": "DJ George",
+    "date": "2012-04-16",
+    "seconds": 600
+   },
+   {
+    "season": 6,
+    "number": 16,
+    "absolute": null,
+    "id": "4310393",
+    "name": "Curious George Paints the Desert",
+    "date": "2012-04-16",
+    "seconds": 600
+   },
+   {
+    "season": 6,
+    "number": 17,
+    "absolute": null,
+    "id": "4310607",
+    "name": "No Knowing Gnocchi",
+    "date": "2012-04-18",
+    "seconds": 600
+   },
+   {
+    "season": 6,
+    "number": 18,
+    "absolute": null,
+    "id": "4310608",
+    "name": "Here Comes the Tide",
+    "date": "2012-04-18",
+    "seconds": 600
+   },
+   {
+    "season": 6,
+    "number": 19,
+    "absolute": null,
+    "id": "4312145",
+    "name": "Junky Monkey",
+    "date": "2012-04-20",
+    "seconds": 600
+   },
+   {
+    "season": 6,
+    "number": 20,
+    "absolute": null,
+    "id": "4312146",
+    "name": "Jumpy Warms Up",
+    "date": "2012-04-20",
+    "seconds": 600
+   },
+   {
+    "season": 7,
+    "number": 1,
+    "absolute": null,
+    "id": "4450195",
+    "name": "Monkey Down Under",
+    "date": "2012-12-03",
+    "seconds": 600
+   },
+   {
+    "season": 7,
+    "number": 2,
+    "absolute": null,
+    "id": "4450196",
+    "name": "Bright Lights, Little Monkey",
+    "date": "2012-12-03",
+    "seconds": 600
+   },
+   {
+    "season": 7,
+    "number": 3,
+    "absolute": null,
+    "id": "4450197",
+    "name": "We Otter Be Friends",
+    "date": "2012-12-04",
+    "seconds": 600
+   },
+   {
+    "season": 7,
+    "number": 4,
+    "absolute": null,
+    "id": "4450198",
+    "name": "Sir George and the Dragon",
+    "date": "2012-12-04",
+    "seconds": 600
+   },
+   {
+    "season": 7,
+    "number": 5,
+    "absolute": null,
+    "id": "4450200",
+    "name": "Hundley Jr.",
+    "date": "2012-12-05",
+    "seconds": 600
+   },
+   {
+    "season": 7,
+    "number": 6,
+    "absolute": null,
+    "id": "4450201",
+    "name": "Curious George Gets Winded",
+    "date": "2012-12-05",
+    "seconds": 600
+   },
+   {
+    "season": 7,
+    "number": 7,
+    "absolute": null,
+    "id": "4494669",
+    "name": "Where's the Firedog?",
+    "date": "2013-02-04",
+    "seconds": 600
+   },
+   {
+    "season": 7,
+    "number": 8,
+    "absolute": null,
+    "id": "4494670",
+    "name": "Toot Toot Tootsie Goodbye",
+    "date": "2013-02-04",
+    "seconds": 600
+   },
+   {
+    "season": 7,
+    "number": 9,
+    "absolute": null,
+    "id": "4547520",
+    "name": "Honey of a Monkey",
+    "date": "2013-04-23",
+    "seconds": 600
+   },
+   {
+    "season": 7,
+    "number": 10,
+    "absolute": null,
+    "id": "4547528",
+    "name": "Curious George's Egg Hunt",
+    "date": "2013-04-23",
+    "seconds": 600
+   },
+   {
+    "season": 7,
+    "number": 11,
+    "absolute": null,
+    "id": "4547531",
+    "name": "George and Allie's Lawn Service",
+    "date": "2013-04-24",
+    "seconds": 600
+   },
+   {
+    "season": 7,
+    "number": 12,
+    "absolute": null,
+    "id": "4547534",
+    "name": "Curious George's Scavenger Hunt",
+    "date": "2013-04-24",
+    "seconds": 600
+   },
+   {
+    "season": 8,
+    "number": 1,
+    "absolute": null,
+    "id": "4795949",
+    "name": "Toy Monkey",
+    "date": "2014-02-10",
+    "seconds": 600
+   },
+   {
+    "season": 8,
+    "number": 2,
+    "absolute": null,
+    "id": "4795950",
+    "name": "George and Allie's Game Plan",
+    "date": "2014-02-10",
+    "seconds": 600
+   },
+   {
+    "season": 8,
+    "number": 3,
+    "absolute": null,
+    "id": "4795952",
+    "name": "Monkey Hoedown",
+    "date": "2014-02-11",
+    "seconds": 600
+   },
+   {
+    "season": 8,
+    "number": 4,
+    "absolute": null,
+    "id": "4795953",
+    "name": "Curious George Clowns Around",
+    "date": "2014-02-11",
+    "seconds": 600
+   },
+   {
+    "season": 8,
+    "number": 5,
+    "absolute": null,
+    "id": "4795961",
+    "name": "George's Backwards Flight Plan",
+    "date": "2014-02-12",
+    "seconds": 600
+   },
+   {
+    "season": 8,
+    "number": 6,
+    "absolute": null,
+    "id": "4795954",
+    "name": "Curious George, Hog Trainer",
+    "date": "2014-02-12",
+    "seconds": 600
+   },
+   {
+    "season": 8,
+    "number": 7,
+    "absolute": null,
+    "id": "4795959",
+    "name": "Red Planet Monkey",
+    "date": "2014-05-19",
+    "seconds": 600
+   },
+   {
+    "season": 8,
+    "number": 8,
+    "absolute": null,
+    "id": "4795956",
+    "name": "Tortilla Express",
+    "date": "2014-05-19",
+    "seconds": 600
+   },
+   {
+    "season": 8,
+    "number": 9,
+    "absolute": null,
+    "id": "4795955",
+    "name": "Curious George Goes For 100",
+    "date": "2014-05-20",
+    "seconds": 600
+   },
+   {
+    "season": 8,
+    "number": 10,
+    "absolute": null,
+    "id": "4795958",
+    "name": "Fearless George",
+    "date": "2014-05-20",
+    "seconds": 600
+   },
+   {
+    "season": 8,
+    "number": 11,
+    "absolute": null,
+    "id": "4795957",
+    "name": "Big, Bad Hundley",
+    "date": "2014-05-21",
+    "seconds": 600
+   },
+   {
+    "season": 8,
+    "number": 12,
+    "absolute": null,
+    "id": "4795960",
+    "name": "Simple Siphon",
+    "date": "2014-05-21",
+    "seconds": 600
+   },
+   {
+    "season": 9,
+    "number": 1,
+    "absolute": null,
+    "id": "5030552",
+    "name": "Submonkey",
+    "date": "2014-10-28",
+    "seconds": 600
+   },
+   {
+    "season": 9,
+    "number": 2,
+    "absolute": null,
+    "id": "5030553",
+    "name": "Double-O Monkey Tracks Trouble",
+    "date": "2014-10-28",
+    "seconds": 600
+   },
+   {
+    "season": 9,
+    "number": 3,
+    "absolute": null,
+    "id": "5030554",
+    "name": "Monkey Goes Batty",
+    "date": "2014-10-29",
+    "seconds": 600
+   },
+   {
+    "season": 9,
+    "number": 4,
+    "absolute": null,
+    "id": "5030555",
+    "name": "Curious George and the Balloon Hound",
+    "date": "2014-10-29",
+    "seconds": 600
+   },
+   {
+    "season": 9,
+    "number": 5,
+    "absolute": null,
+    "id": "5030556",
+    "name": "George's Photo Finish",
+    "date": "2014-10-30",
+    "seconds": 600
+   },
+   {
+    "season": 9,
+    "number": 6,
+    "absolute": null,
+    "id": "5030557",
+    "name": "Monkey Mystery Gift",
+    "date": "2014-10-30",
+    "seconds": 600
+   },
+   {
+    "season": 9,
+    "number": 7,
+    "absolute": null,
+    "id": "5126414",
+    "name": "Happy Valentine's Day, George!",
+    "date": "2015-02-09",
+    "seconds": 600
+   },
+   {
+    "season": 9,
+    "number": 8,
+    "absolute": null,
+    "id": "5126415",
+    "name": "Oh Deer",
+    "date": "2015-02-09",
+    "seconds": 600
+   },
+   {
+    "season": 9,
+    "number": 9,
+    "absolute": null,
+    "id": "5177457",
+    "name": "George's Curious Dragon Dance",
+    "date": "2015-03-31",
+    "seconds": 600
+   },
+   {
+    "season": 9,
+    "number": 10,
+    "absolute": null,
+    "id": "5177908",
+    "name": "Bowling for Bobolinks",
+    "date": "2015-03-31",
+    "seconds": 600
+   },
+   {
+    "season": 9,
+    "number": 11,
+    "absolute": null,
+    "id": "5177907",
+    "name": "Curious George's Amazon Adventure",
+    "date": "2015-04-01",
+    "seconds": 600
+   },
+   {
+    "season": 9,
+    "number": 12,
+    "absolute": null,
+    "id": "5177458",
+    "name": "Monkey Senses",
+    "date": "2015-04-01",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 1,
+    "absolute": null,
+    "id": "6885478",
+    "name": "Pop!",
+    "date": "2018-09-03",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 2,
+    "absolute": null,
+    "id": "6885480",
+    "name": "George & Allie's Egg-Cellent Adventure",
+    "date": "2018-09-03",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 3,
+    "absolute": null,
+    "id": "6885485",
+    "name": "George's Sleepover",
+    "date": "2018-09-10",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 4,
+    "absolute": null,
+    "id": "6885487",
+    "name": "Curious George Goes to The Dentist",
+    "date": "2018-09-10",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 5,
+    "absolute": null,
+    "id": "6885488",
+    "name": "Monkey Under Ice",
+    "date": "2018-09-17",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 6,
+    "absolute": null,
+    "id": "6885489",
+    "name": "George's New Sound",
+    "date": "2018-09-17",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 7,
+    "absolute": null,
+    "id": "6885490",
+    "name": "Chipmonkey",
+    "date": "2018-09-24",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 8,
+    "absolute": null,
+    "id": "6885491",
+    "name": "Loch Ness Monkey",
+    "date": "2018-09-24",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 9,
+    "absolute": null,
+    "id": "6885492",
+    "name": "George Lights Up the Night",
+    "date": "2018-10-01",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 10,
+    "absolute": null,
+    "id": "6885493",
+    "name": "George and the Jug Owl",
+    "date": "2018-10-01",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 11,
+    "absolute": null,
+    "id": "6885494",
+    "name": "Four Hands, Eight Arms",
+    "date": "2018-10-08",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 12,
+    "absolute": null,
+    "id": "6885495",
+    "name": "Oil Saves the Day",
+    "date": "2018-10-08",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 13,
+    "absolute": null,
+    "id": "6885497",
+    "name": "George Gets Pickled",
+    "date": "2018-10-15",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 14,
+    "absolute": null,
+    "id": "6885496",
+    "name": "Meteor Monkey",
+    "date": "2018-10-15",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 15,
+    "absolute": null,
+    "id": "6885498",
+    "name": "Night at the Amusement Park",
+    "date": "2018-10-22",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 16,
+    "absolute": null,
+    "id": "6885499",
+    "name": "Hockey Monkey",
+    "date": "2018-10-22",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 17,
+    "absolute": null,
+    "id": "6885500",
+    "name": "George and the Sleepy Sheep",
+    "date": "2018-10-29",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 18,
+    "absolute": null,
+    "id": "6885501",
+    "name": "Gummy Monkey",
+    "date": "2018-10-29",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 19,
+    "absolute": null,
+    "id": "6885502",
+    "name": "Bill on Wheels",
+    "date": "2018-11-05",
+    "seconds": 1200
+   },
+   {
+    "season": 10,
+    "number": 20,
+    "absolute": null,
+    "id": "6885504",
+    "name": "A Fair to Remember",
+    "date": "2018-11-12",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 21,
+    "absolute": null,
+    "id": "6885505",
+    "name": "The Great Doxie Round-Up",
+    "date": "2018-11-12",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 22,
+    "absolute": null,
+    "id": "6885506",
+    "name": "Muster Monkey",
+    "date": "2018-11-19",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 23,
+    "absolute": null,
+    "id": "6885507",
+    "name": "Traffic Monkey",
+    "date": "2018-11-19",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 24,
+    "absolute": null,
+    "id": "6885513",
+    "name": "Curious George and the Wake-Up Machine",
+    "date": "2018-11-26",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 25,
+    "absolute": null,
+    "id": "6885518",
+    "name": "Healing Hundley",
+    "date": "2018-11-26",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 26,
+    "absolute": null,
+    "id": "6885522",
+    "name": "Pig-Headed George",
+    "date": "2018-12-03",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 27,
+    "absolute": null,
+    "id": "6885527",
+    "name": "Nightmare on N Street",
+    "date": "2018-12-03",
+    "seconds": 600
+   },
+   {
+    "season": 10,
+    "number": 28,
+    "absolute": null,
+    "id": "6885537",
+    "name": "Curious George and the Snow Festival",
+    "date": "2018-12-10",
+    "seconds": 1200
+   },
+   {
+    "season": 11,
+    "number": 1,
+    "absolute": null,
+    "id": "7179907",
+    "name": "Monkey the Magnificent",
+    "date": "2019-05-06",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 2,
+    "absolute": null,
+    "id": "7179924",
+    "name": "Curious George: Cat Sitter",
+    "date": "2019-05-06",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 3,
+    "absolute": null,
+    "id": "7180042",
+    "name": "George's High-Tech Sleep Over",
+    "date": "2019-05-13",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 4,
+    "absolute": null,
+    "id": "7180043",
+    "name": "The Ring's the Thing",
+    "date": "2019-05-13",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 5,
+    "absolute": null,
+    "id": "7182245",
+    "name": "It Was a Dark and Stormy Night",
+    "date": "2019-05-20",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 6,
+    "absolute": null,
+    "id": "7182246",
+    "name": "Curious George, Dog Groomer",
+    "date": "2019-05-20",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 7,
+    "absolute": null,
+    "id": "7182249",
+    "name": "In Search of Space Monkeys",
+    "date": "2019-05-27",
+    "seconds": 1200
+   },
+   {
+    "season": 11,
+    "number": 8,
+    "absolute": null,
+    "id": "7182250",
+    "name": "Fly Paper",
+    "date": "2019-06-03",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 9,
+    "absolute": null,
+    "id": "7182251",
+    "name": "Fix-it Monkey",
+    "date": "2019-06-03",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 10,
+    "absolute": null,
+    "id": "7182266",
+    "name": "All Washed Up",
+    "date": "2019-06-10",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 11,
+    "absolute": null,
+    "id": "7182267",
+    "name": "George's Fancy Pants",
+    "date": "2019-06-10",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 12,
+    "absolute": null,
+    "id": "7187487",
+    "name": "Lights, Camera, Action!",
+    "date": "2019-06-17",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 13,
+    "absolute": null,
+    "id": "7187489",
+    "name": "Pen Pals",
+    "date": "2019-06-17",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 14,
+    "absolute": null,
+    "id": "7187490",
+    "name": "Orange Crush",
+    "date": "2019-06-24",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 15,
+    "absolute": null,
+    "id": "7187492",
+    "name": "Monkey Market",
+    "date": "2019-06-24",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 16,
+    "absolute": null,
+    "id": "7213594",
+    "name": "Your Churn, George",
+    "date": "2019-07-01",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 17,
+    "absolute": null,
+    "id": "7213595",
+    "name": "Going Nuts",
+    "date": "2019-07-01",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 18,
+    "absolute": null,
+    "id": "7213610",
+    "name": "Flower Monkey",
+    "date": "2019-07-08",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 19,
+    "absolute": null,
+    "id": "7213631",
+    "name": "George and the Golden Egg Hunt",
+    "date": "2019-07-08",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 20,
+    "absolute": null,
+    "id": "7213635",
+    "name": "Curious Gorge",
+    "date": "2019-07-15",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 21,
+    "absolute": null,
+    "id": "7213649",
+    "name": "A Sound Story",
+    "date": "2019-07-15",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 22,
+    "absolute": null,
+    "id": "7213659",
+    "name": "Delivery Monkey",
+    "date": "2019-07-22",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 23,
+    "absolute": null,
+    "id": "7213664",
+    "name": "Another Mystery Package",
+    "date": "2019-07-22",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 24,
+    "absolute": null,
+    "id": "7213666",
+    "name": "Monkey Clean, Monkey Do",
+    "date": "2019-07-29",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 25,
+    "absolute": null,
+    "id": "7213676",
+    "name": "A River Runs Through It",
+    "date": "2019-07-29",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 26,
+    "absolute": null,
+    "id": "7213678",
+    "name": "The Lost Treasure of Bugaboo Bend",
+    "date": "2019-08-05",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 27,
+    "absolute": null,
+    "id": "7213682",
+    "name": "Apple Pie of My Eye",
+    "date": "2019-08-05",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 28,
+    "absolute": null,
+    "id": "7213695",
+    "name": "Buggy House",
+    "date": "2019-08-12",
+    "seconds": 600
+   },
+   {
+    "season": 11,
+    "number": 29,
+    "absolute": null,
+    "id": "7213708",
+    "name": "Rubber Band-It",
+    "date": "2019-08-12",
+    "seconds": 600
+   },
+   {
+    "season": 12,
+    "number": 1,
+    "absolute": null,
+    "id": "7584364",
+    "name": "For Your Ice Only",
+    "date": "2020-02-03",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 2,
+    "absolute": null,
+    "id": "7584365",
+    "name": "George & the Unforgettable Father's Day",
+    "date": "2020-02-03",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 3,
+    "absolute": null,
+    "id": "7584366",
+    "name": "Ball Trouble",
+    "date": "2020-02-04",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 4,
+    "absolute": null,
+    "id": "7584367",
+    "name": "George Saves a Tree",
+    "date": "2020-02-04",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 5,
+    "absolute": null,
+    "id": "7584368",
+    "name": "Leaky Faucet",
+    "date": "2020-02-05",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 6,
+    "absolute": null,
+    "id": "7584370",
+    "name": "George Loves a Parade",
+    "date": "2020-02-05",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 7,
+    "absolute": null,
+    "id": "7584371",
+    "name": "Antonio the Avacado",
+    "date": "2020-02-06",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 8,
+    "absolute": null,
+    "id": "7584372",
+    "name": "Curious Clouds",
+    "date": "2020-02-06",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 9,
+    "absolute": null,
+    "id": "7584373",
+    "name": "Cuckoo Cockatoo",
+    "date": "2020-02-07",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 10,
+    "absolute": null,
+    "id": "7584374",
+    "name": "A Bunch of Ballooney",
+    "date": "2020-02-07",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 11,
+    "absolute": null,
+    "id": "7584375",
+    "name": "George and the Guide Dog",
+    "date": "2020-02-10",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 12,
+    "absolute": null,
+    "id": "7584376",
+    "name": "Whatever Floats Your Boat",
+    "date": "2020-02-10",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 13,
+    "absolute": null,
+    "id": "7584379",
+    "name": "George's Dark Day",
+    "date": "2020-02-11",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 14,
+    "absolute": null,
+    "id": "7584380",
+    "name": "Leaf Raker",
+    "date": "2020-02-11",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 15,
+    "absolute": null,
+    "id": "7584381",
+    "name": "Blowin' in the Wind",
+    "date": "2020-02-12",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 16,
+    "absolute": null,
+    "id": "7584382",
+    "name": "George's Noisy New Neighbor",
+    "date": "2020-02-12",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 17,
+    "absolute": null,
+    "id": "7584383",
+    "name": "Jurassic George",
+    "date": "2020-02-13",
+    "seconds": 1440
+   },
+   {
+    "season": 12,
+    "number": 18,
+    "absolute": null,
+    "id": "7584384",
+    "name": "Duck Helper George",
+    "date": "2020-02-14",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 19,
+    "absolute": null,
+    "id": "7584386",
+    "name": "George's New Home",
+    "date": "2020-12-14",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 20,
+    "absolute": null,
+    "id": "7608406",
+    "name": "George Gets the Hiccups",
+    "date": "2020-02-17",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 21,
+    "absolute": null,
+    "id": "7608767",
+    "name": "The Trash Cam",
+    "date": "2020-02-17",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 22,
+    "absolute": null,
+    "id": "7608769",
+    "name": "Lost & Found",
+    "date": "2020-02-18",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 23,
+    "absolute": null,
+    "id": "7608770",
+    "name": "George in His Own Backyard",
+    "date": "2020-02-18",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 24,
+    "absolute": null,
+    "id": "7608772",
+    "name": "The Great Treehouse Hoist",
+    "date": "2020-02-19",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 25,
+    "absolute": null,
+    "id": "7608773",
+    "name": "Window Dressing",
+    "date": "2020-02-19",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 26,
+    "absolute": null,
+    "id": "7608774",
+    "name": "Over The Edge",
+    "date": "2020-02-20",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 27,
+    "absolute": null,
+    "id": "7608777",
+    "name": "A Rose By Any Other Name",
+    "date": "2020-02-20",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 28,
+    "absolute": null,
+    "id": "7608779",
+    "name": "Bingo Monkey",
+    "date": "2020-02-21",
+    "seconds": null
+   },
+   {
+    "season": 12,
+    "number": 29,
+    "absolute": null,
+    "id": "7608780",
+    "name": "Tyrannosaurus Wrench",
+    "date": "2020-02-21",
+    "seconds": null
+   },
+   {
+    "season": 13,
+    "number": 1,
+    "absolute": null,
+    "id": "7829125",
+    "name": "Camp George",
+    "date": "2020-07-15",
+    "seconds": null
+   },
+   {
+    "season": 13,
+    "number": 2,
+    "absolute": null,
+    "id": "7841707",
+    "name": "Hoop Dupe",
+    "date": "2020-07-15",
+    "seconds": null
+   },
+   {
+    "season": 13,
+    "number": 3,
+    "absolute": null,
+    "id": "7841708",
+    "name": "A Good Yarn",
+    "date": "2020-08-15",
+    "seconds": null
+   },
+   {
+    "season": 13,
+    "number": 4,
+    "absolute": null,
+    "id": "7841709",
+    "name": "Snow Monkey",
+    "date": "2020-08-15",
+    "seconds": null
+   },
+   {
+    "season": 13,
+    "number": 5,
+    "absolute": null,
+    "id": "7841710",
+    "name": "Basic Training",
+    "date": "2020-08-23",
+    "seconds": null
+   },
+   {
+    "season": 13,
+    "number": 6,
+    "absolute": null,
+    "id": "7841711",
+    "name": "A Winder-er Wonderland",
+    "date": "2020-08-23",
+    "seconds": null
+   },
+   {
+    "season": 13,
+    "number": 7,
+    "absolute": null,
+    "id": "7841712",
+    "name": "Twain a Fence and Hard Place",
+    "date": "2020-08-28",
+    "seconds": null
+   },
+   {
+    "season": 13,
+    "number": 8,
+    "absolute": null,
+    "id": "7841713",
+    "name": "Loafing Around",
+    "date": "2020-08-28",
+    "seconds": null
+   },
+   {
+    "season": 13,
+    "number": 9,
+    "absolute": null,
+    "id": "7841714",
+    "name": "Spelunkey Monkey",
+    "date": "2020-09-07",
+    "seconds": null
+   },
+   {
+    "season": 13,
+    "number": 10,
+    "absolute": null,
+    "id": "7841715",
+    "name": "The Dive-In Movie",
+    "date": "2020-09-07",
+    "seconds": null
+   },
+   {
+    "season": 13,
+    "number": 11,
+    "absolute": null,
+    "id": "8087198",
+    "name": "Hamster",
+    "date": "2020-09-13",
+    "seconds": 600
+   },
+   {
+    "season": 13,
+    "number": 12,
+    "absolute": null,
+    "id": "8087201",
+    "name": "Sleepers",
+    "date": "2020-09-13",
+    "seconds": 600
+   },
+   {
+    "season": 13,
+    "number": 13,
+    "absolute": null,
+    "id": "8087203",
+    "name": "Bee Like Me",
+    "date": "2020-09-19",
+    "seconds": 600
+   },
+   {
+    "season": 13,
+    "number": 14,
+    "absolute": null,
+    "id": "8087204",
+    "name": "To the Lighthouse",
+    "date": "2020-09-19",
+    "seconds": 600
+   },
+   {
+    "season": 13,
+    "number": 15,
+    "absolute": null,
+    "id": "8087205",
+    "name": "George's Little Library",
+    "date": "2020-09-22",
+    "seconds": 600
+   },
+   {
+    "season": 13,
+    "number": 16,
+    "absolute": null,
+    "id": "8087208",
+    "name": "Monkeys of a Feather",
+    "date": "2020-09-22",
+    "seconds": 600
+   },
+   {
+    "season": 13,
+    "number": 17,
+    "absolute": null,
+    "id": "8087214",
+    "name": "Plastics",
+    "date": "2020-09-29",
+    "seconds": 600
+   },
+   {
+    "season": 13,
+    "number": 18,
+    "absolute": null,
+    "id": "8087217",
+    "name": "Hide and Go Sheep",
+    "date": "2020-09-29",
+    "seconds": 600
+   },
+   {
+    "season": 13,
+    "number": 19,
+    "absolute": null,
+    "id": "8087220",
+    "name": "Prints of a Monkey",
+    "date": "2020-10-11",
+    "seconds": 600
+   },
+   {
+    "season": 13,
+    "number": 20,
+    "absolute": null,
+    "id": "8087221",
+    "name": "Lobby Sale",
+    "date": "2020-10-11",
+    "seconds": 600
+   },
+   {
+    "season": 13,
+    "number": 21,
+    "absolute": null,
+    "id": "8087225",
+    "name": "Water Ski-Daddle",
+    "date": "2020-10-28",
+    "seconds": 600
+   },
+   {
+    "season": 13,
+    "number": 22,
+    "absolute": null,
+    "id": "8087228",
+    "name": "The Greenhouse Effect",
+    "date": "2020-10-28",
+    "seconds": 600
+   },
+   {
+    "season": 13,
+    "number": 23,
+    "absolute": null,
+    "id": "8087229",
+    "name": "Raisins",
+    "date": "2020-11-01",
+    "seconds": 600
+   },
+   {
+    "season": 13,
+    "number": 24,
+    "absolute": null,
+    "id": "8087230",
+    "name": "A Bedtime Story for Compass",
+    "date": "2020-11-01",
+    "seconds": 600
+   },
+   {
+    "season": 13,
+    "number": 25,
+    "absolute": null,
+    "id": "8087232",
+    "name": "Mush",
+    "date": "2020-11-07",
+    "seconds": 600
+   },
+   {
+    "season": 13,
+    "number": 26,
+    "absolute": null,
+    "id": "8087235",
+    "name": "Puppets in the Park",
+    "date": "2020-11-07",
+    "seconds": 600
+   },
+   {
+    "season": 13,
+    "number": 27,
+    "absolute": null,
+    "id": "8087236",
+    "name": "Hot Dog",
+    "date": "2020-11-26",
+    "seconds": 600
+   },
+   {
+    "season": 13,
+    "number": 28,
+    "absolute": null,
+    "id": "8087237",
+    "name": "George and the Beat",
+    "date": "2020-11-26",
+    "seconds": 600
+   },
+   {
+    "season": 13,
+    "number": 29,
+    "absolute": null,
+    "id": "8087238",
+    "name": "Swimspiration",
+    "date": "2020-12-11",
+    "seconds": 600
+   },
+   {
+    "season": 13,
+    "number": 30,
+    "absolute": null,
+    "id": "8087239",
+    "name": "Museum of George",
+    "date": "2020-12-11",
+    "seconds": 600
+   },
+   {
+    "season": 14,
+    "number": 1,
+    "absolute": null,
+    "id": "8800469",
+    "name": "George Makes Pizza",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 2,
+    "absolute": null,
+    "id": "8800473",
+    "name": "Ladybugs!",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 3,
+    "absolute": null,
+    "id": "8800474",
+    "name": "A Pig, A Pup, and a Monkey",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 4,
+    "absolute": null,
+    "id": "8800475",
+    "name": "Y'Orchid-ing Me?",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 5,
+    "absolute": null,
+    "id": "8800476",
+    "name": "Monkey Hill",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 6,
+    "absolute": null,
+    "id": "8800477",
+    "name": "Ready, Set, Flamin-go!",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 7,
+    "absolute": null,
+    "id": "8800478",
+    "name": "George of the Desert",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 8,
+    "absolute": null,
+    "id": "8800479",
+    "name": "The Texture Game",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 9,
+    "absolute": null,
+    "id": "8800480",
+    "name": "The Sounds of George",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 10,
+    "absolute": null,
+    "id": "8800481",
+    "name": "Better Butterflying",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 11,
+    "absolute": null,
+    "id": "8800482",
+    "name": "The Tale of the Frightening Flapjacks",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 12,
+    "absolute": null,
+    "id": "8800483",
+    "name": "Happy Yello-Ween",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 13,
+    "absolute": null,
+    "id": "8800484",
+    "name": "Dolphin With the Yellow Hat",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 14,
+    "absolute": null,
+    "id": "8800485",
+    "name": "Dog's Day Off",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 15,
+    "absolute": null,
+    "id": "8800486",
+    "name": "Mule Feathers",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 16,
+    "absolute": null,
+    "id": "8800487",
+    "name": "George Serves It Up",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 17,
+    "absolute": null,
+    "id": "8800488",
+    "name": "Monkey Parade",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 18,
+    "absolute": null,
+    "id": "8800489",
+    "name": "George and Allie's Pet Hotel",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 19,
+    "absolute": null,
+    "id": "8800490",
+    "name": "George in the Doghouse",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 20,
+    "absolute": null,
+    "id": "8800491",
+    "name": "Time Is Puzzling",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 21,
+    "absolute": null,
+    "id": "8800492",
+    "name": "Aiming for the Stars",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 22,
+    "absolute": null,
+    "id": "8800493",
+    "name": "George vs. the Volcano",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 23,
+    "absolute": null,
+    "id": "8800494",
+    "name": "In Case of Emergency",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 24,
+    "absolute": null,
+    "id": "8800495",
+    "name": "George's BFF",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 25,
+    "absolute": null,
+    "id": "8800496",
+    "name": "George's Geode Jamboree",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 26,
+    "absolute": null,
+    "id": "8800497",
+    "name": "The Man with the Yellow Hair",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 27,
+    "absolute": null,
+    "id": "8800498",
+    "name": "The Great Train Birthday",
+    "date": "2021-10-21",
+    "seconds": 1380
+   },
+   {
+    "season": 14,
+    "number": 28,
+    "absolute": null,
+    "id": "8800499",
+    "name": "George's Flying Disc Debacle",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 14,
+    "number": 29,
+    "absolute": null,
+    "id": "8800500",
+    "name": "Hundley's Truffle Trouble",
+    "date": "2021-10-21",
+    "seconds": 720
+   },
+   {
+    "season": 15,
+    "number": 1,
+    "absolute": null,
+    "id": "9060681",
+    "name": "George Gets Slimed",
+    "date": "2022-03-10",
+    "seconds": 660
+   },
+   {
+    "season": 15,
+    "number": 2,
+    "absolute": null,
+    "id": "9060682",
+    "name": "Seesaw Saturday",
+    "date": "2022-03-10",
+    "seconds": 660
+   },
+   {
+    "season": 15,
+    "number": 3,
+    "absolute": null,
+    "id": "9060683",
+    "name": "Curious George and the Lost Puppy",
+    "date": "2022-03-10",
+    "seconds": 660
+   },
+   {
+    "season": 15,
+    "number": 4,
+    "absolute": null,
+    "id": "9060684",
+    "name": "Gnocchi's Purr-fect Day",
+    "date": "2022-03-10",
+    "seconds": 660
+   },
+   {
+    "season": 15,
+    "number": 5,
+    "absolute": null,
+    "id": "9060685",
+    "name": "A Knight to Remember",
+    "date": "2022-03-10",
+    "seconds": 1380
+   },
+   {
+    "season": 15,
+    "number": 6,
+    "absolute": null,
+    "id": "9060686",
+    "name": "Locked Out",
+    "date": "2022-03-10",
+    "seconds": 660
+   },
+   {
+    "season": 15,
+    "number": 7,
+    "absolute": null,
+    "id": "9060687",
+    "name": "Bark Suit",
+    "date": "2022-03-10",
+    "seconds": 660
+   },
+   {
+    "season": 15,
+    "number": 8,
+    "absolute": null,
+    "id": "9060688",
+    "name": "Count on George to Deliver",
+    "date": "2022-03-10",
+    "seconds": 660
+   },
+   {
+    "season": 15,
+    "number": 9,
+    "absolute": null,
+    "id": "9060689",
+    "name": "The Baby Elephant",
+    "date": "2022-03-10",
+    "seconds": 660
+   },
+   {
+    "season": 15,
+    "number": 10,
+    "absolute": null,
+    "id": "9060690",
+    "name": "Leaf It to George",
+    "date": "2022-03-10",
+    "seconds": 660
+   },
+   {
+    "season": 15,
+    "number": 11,
+    "absolute": null,
+    "id": "9060691",
+    "name": "Cutting Hedge Technology",
+    "date": "2022-03-10",
+    "seconds": 660
+   },
+   {
+    "season": 15,
+    "number": 12,
+    "absolute": null,
+    "id": "9060692",
+    "name": "Bonus Day",
+    "date": "2022-03-10",
+    "seconds": 660
+   },
+   {
+    "season": 15,
+    "number": 13,
+    "absolute": null,
+    "id": "9060693",
+    "name": "Understudy George",
+    "date": "2022-03-10",
+    "seconds": 660
+   },
+   {
+    "season": 15,
+    "number": 14,
+    "absolute": null,
+    "id": "9060694",
+    "name": "Hawaii",
+    "date": "2022-03-10",
+    "seconds": 1380
+   },
+   {
+    "season": 15,
+    "number": 15,
+    "absolute": null,
+    "id": "9060695",
+    "name": "Sneaky Shadow",
+    "date": "2022-03-10",
+    "seconds": 660
+   },
+   {
+    "season": 15,
+    "number": 16,
+    "absolute": null,
+    "id": "9060696",
+    "name": "Peddlers",
+    "date": "2022-03-10",
+    "seconds": 660
+   },
+   {
+    "season": 15,
+    "number": 17,
+    "absolute": null,
+    "id": "9060697",
+    "name": "Chef Rides a Bike",
+    "date": "2022-03-10",
+    "seconds": 660
+   },
+   {
+    "season": 15,
+    "number": 18,
+    "absolute": null,
+    "id": "9060699",
+    "name": "Face Painting",
+    "date": "2022-03-10",
+    "seconds": 660
+   },
+   {
+    "season": 15,
+    "number": 19,
+    "absolute": null,
+    "id": "9060700",
+    "name": "Monkey Mechanic",
+    "date": "2022-03-10",
+    "seconds": 660
+   },
+   {
+    "season": 15,
+    "number": 20,
+    "absolute": null,
+    "id": "9060701",
+    "name": "Seahorses and Wee Horses",
+    "date": "2022-03-10",
+    "seconds": 660
+   },
+   {
+    "season": 15,
+    "number": 21,
+    "absolute": null,
+    "id": "9060702",
+    "name": "George Bowls a Hole in One",
+    "date": "2022-03-10",
+    "seconds": 660
+   },
+   {
+    "season": 15,
+    "number": 22,
+    "absolute": null,
+    "id": "9060703",
+    "name": "Virtuoso George",
+    "date": "2022-03-10",
+    "seconds": 660
+   },
+   {
+    "season": 15,
+    "number": 23,
+    "absolute": null,
+    "id": "9060704",
+    "name": "Country in the City",
+    "date": "2022-03-10",
+    "seconds": 660
+   },
+   {
+    "season": 15,
+    "number": 24,
+    "absolute": null,
+    "id": "9060705",
+    "name": "Stinky Cheese",
+    "date": "2022-03-10",
+    "seconds": 660
+   },
+   {
+    "season": 15,
+    "number": 25,
+    "absolute": null,
+    "id": "9060708",
+    "name": "George and the Rain",
+    "date": "2022-03-10",
+    "seconds": 660
+   },
+   {
+    "season": 15,
+    "number": 26,
+    "absolute": null,
+    "id": "9060709",
+    "name": "George's Pigeon Predicament",
+    "date": "2022-03-10",
+    "seconds": 660
+   },
+   {
+    "season": 15,
+    "number": 27,
+    "absolute": null,
+    "id": "9060710",
+    "name": "Sloth",
+    "date": "2022-03-10",
+    "seconds": 660
+   },
+   {
+    "season": 15,
+    "number": 28,
+    "absolute": null,
+    "id": "9060711",
+    "name": "Saved by the Bells",
+    "date": "2022-03-10",
+    "seconds": 660
+   }
+  ]
+ }
+}
