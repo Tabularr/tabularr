@@ -11,7 +11,10 @@
  * person works on it. A row still shown stays the same element, so its focus and what plays
  * from it carry on, and its open panel and the open run menu are drawn again after the patch,
  * which writes the rendered markup's closed state over them. A row that left takes its panel
- * with it, and its panel stays closed if the row comes back.
+ * with it, and its panel stays closed if the row comes back. When the row that held the keyboard
+ * focus leaves, or its own Accept starts accepting it, the focus goes to the same control of the
+ * row that takes its place, as on New Subtitles, so a keyboard user goes on from there rather
+ * than from the top of the page.
  */
 
 import {requestJson} from "app/json-request";
@@ -184,6 +187,64 @@ function rowOf(element) {
 }
 
 /**
+ * Where the keyboard focus is among the rows: the row that holds it, the control it is on, and
+ * the rows after and before that row, nearest first, so the focus can go to the row that takes
+ * its place when it leaves.
+ *
+ * @typedef {{id: string, control: string, after: string[], before: string[]}} RowFocus
+ */
+
+/**
+ * Where the focus was on a row when a live refresh began, or null when it was on no row.
+ *
+ * @type {RowFocus | null}
+ */
+let focusBeforeSwap = null;
+
+/**
+ * @param {Element | null} active the element that has the focus
+ * @returns {RowFocus | null} where it is among the rows, or null when it is on no row
+ */
+function focusOnRow(active) {
+    if (!(active instanceof HTMLElement)) {
+        return null;
+    }
+    const row = rowOf(active);
+    const ids = rows().map((element) => String(element.dataset.id || ""));
+    const place = row === null ? -1 : ids.indexOf(String(row.dataset.id || ""));
+    if (place < 0) {
+        return null;
+    }
+    const action = active.dataset.rowAction;
+    const control = action ? `[data-row-action="${CSS.escape(action)}"]` : active.classList.contains("sf-check") ? ".sf-check" : "";
+    return {id: ids[place], control, after: ids.slice(place + 1), before: ids.slice(0, place).reverse()};
+}
+
+/** @returns {boolean} whether the focus is on nothing the person can use, as after its element left or was disabled */
+function focusLost() {
+    const active = document.activeElement;
+    return !(active instanceof HTMLElement) || active === document.body || !active.isConnected || active.matches(":disabled");
+}
+
+/**
+ * Puts the focus on the same control of the row it was on, or, when that row left or is being
+ * accepted, of the nearest row after it that still takes a decision, or else the nearest before it.
+ *
+ * @param {RowFocus} focus
+ */
+function focusRowControl(focus) {
+    const open = new Map(selectableRows().map((row) => [String(row.dataset.id || ""), row]));
+    const row = [focus.id, ...focus.after, ...focus.before].map((id) => open.get(id)).find((element) => element !== undefined);
+    if (row === undefined) {
+        return;
+    }
+    const controls = /** @type {HTMLElement[]} */ (Array.from(row.querySelectorAll(".sf-row button, .sf-row input, .sf-row a[href]")))
+        .filter((control) => !control.matches(":disabled"));
+    const named = focus.control === "" ? undefined : controls.find((control) => control.matches(focus.control));
+    (named ?? controls[0])?.focus();
+}
+
+/**
  * Draws a row with the panel `name` open and the other closed, or with both closed when `name`
  * is empty.
  *
@@ -301,6 +362,7 @@ async function accept(ids) {
     const jobs = Array.isArray(reply.data.job_ids) ? reply.data.job_ids : [];
     toast.success("Accepting " + countText(ids.length, "file", "files")
         + (jobs.length === 1 ? " as task #" + jobs[0] + "." : " in " + formatCount(jobs.length) + " tasks."));
+    const focus = focusOnRow(document.activeElement);
     ids.forEach((id) => {
         state.selected.delete(id);
         const row = page()?.querySelector(`[data-staged-row][data-id="${CSS.escape(id)}"]`);
@@ -310,6 +372,10 @@ async function accept(ids) {
         }
     });
     syncSelection();
+    // An Accept pressed on a row disables itself, so a keyboard user goes on from the next row.
+    if (focus !== null && ids.includes(focus.id) && focusLost()) {
+        focusRowControl(focus);
+    }
 }
 
 /**
@@ -373,12 +439,25 @@ function installStagedFiles() {
         }
     });
     syncSelection();
+    if (focusBeforeSwap !== null && focusLost()) {
+        focusRowControl(focusBeforeSwap);
+    }
+    focusBeforeSwap = null;
     const menu = page()?.querySelector(".sf-runs-menu");
     if (runMenuEscapeLayer !== null && menu instanceof HTMLElement) {
         menu.hidden = false;
         page()?.querySelector(".sf-runs .search-field-toggle")?.setAttribute("aria-expanded", "true");
     }
 }
+
+// The window's capture phase runs before the live morph's listener on the document patches the
+// rows, so it reads where the focus was while the row that held it is still on the page.
+window.addEventListener("htmx:beforeSwap", (event) => {
+    const target = /** @type {CustomEvent} */ (event).detail?.target;
+    if (target instanceof HTMLElement && target.id === "staged-files") {
+        focusBeforeSwap = focusOnRow(document.activeElement);
+    }
+}, true);
 
 document.addEventListener("htmx:afterSwap", (event) => {
     const target = /** @type {CustomEvent} */ (event).detail?.target;
