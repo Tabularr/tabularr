@@ -325,6 +325,10 @@ All notable changes to this project are documented here. The format follows
   that the cut is at the exact half because no black screen or chapter mark was found. A cut at a
   chapter mark or at a black screen far from where it was expected, and a subtitle file whose
   times cannot be moved, still hold the split in Staged Files for a look, and the row says why.
+- **Docs — The website's home page shows a Split Multi-Episode Files run in the task monitor.** The
+  picture beside "Check what a task made" is a run over four files of two episodes of SpongeBob
+  SquarePants, each split into two parts that wait in Staged Files, with each part's name and where
+  it starts, in place of the dry run of Convert Embedded ASS to SRT.
 - **Library — Tabularr names Norwegian Bokmål with its ring.** Every list, filter, and alert
   that said Norwegian Bokmal now says Norwegian Bokmål, and a subtitle or a track named Norwegian
   Bokmal, Bokmal, or Bokmål is still read as Bokmål.

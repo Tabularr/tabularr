@@ -212,15 +212,15 @@ $releases = $view->releases;
         </div>
         <div class="row-split">
             <div class="copy">
-                <h3>A dry run first</h3>
-                <p>The task monitor lists every file the task would change, and why, and writes nothing. When the list looks right, Run for Real starts the same task with the same options.</p>
+                <h3>Check what a task made</h3>
+                <p>The task monitor lists every file a run touched and what it did. With Auto-accept Output off, a split waits in Staged Files with each part named and timed, until you accept it.</p>
                 <ul>
                     <li>Every run keeps its options and its file list</li>
-                    <li>Filter the results to what would change</li>
+                    <li>Details and full paths show each part and where it starts</li>
                     <li>Open the log of any run later</li>
                 </ul>
             </div>
-            <?= $shots->frameHtml('monitor-convert', 'A dry run of Convert Embedded ASS to SRT in the task monitor, with the subtitles it would convert in each episode') ?>
+            <?= $shots->frameHtml('monitor-split', 'The task monitor of a Split Multi-Episode Files run over SpongeBob SquarePants, with each file of two episodes split into two parts that wait in Staged Files') ?>
         </div>
         <div class="row-split flip">
             <div class="copy">
