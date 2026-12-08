@@ -16,7 +16,6 @@ enum EpisodeOrderGroup: string
     case Switch = 'switch';
     case Needs = 'needs';
     case NoEpisodeNumber = 'unnumbered';
-    case Ended = 'ended';
     case NotMatched = 'unmatched';
     case NotFetched = 'unfetched';
     case NotOnTmdb = 'not';
@@ -50,7 +49,7 @@ enum EpisodeOrderGroup: string
         return $this === self::Chosen || $this === self::Changed;
     }
 
-    /** Whether the app holds none of TMDB's episodes of the group's series. */
+    /** Whether the app holds none of the episodes of the group's series from any metadata provider. */
     public function withoutEpisodes(): bool
     {
         return $this === self::NotOnTmdb || $this === self::NotMatched || $this === self::NotFetched;
@@ -64,14 +63,14 @@ enum EpisodeOrderGroup: string
 
     /**
      * The stored groups that wait for a person, which the view's count adds up. The app fetches the
-     * episodes of the ones it left out, and Missing TMDB lists a series whose fetch failed. No
+     * episodes of the ones it left out, and Title Matching lists a series whose fetch failed. No
      * Episode Number waits for a person too, but its series are each in a stored group as well.
      *
      * @return list<self>
      */
     public static function waiting(): array
     {
-        return [self::Switch, self::Needs, self::Ended, self::NotMatched, self::NotOnTmdb];
+        return [self::Switch, self::Needs, self::NotMatched, self::NotOnTmdb];
     }
 
     public function label(): string
@@ -80,8 +79,7 @@ enum EpisodeOrderGroup: string
             self::Switch     => 'Order Found',
             self::Needs      => 'No Match',
             self::NoEpisodeNumber => 'No Episode Number',
-            self::Ended      => 'Kept on TVDB',
-            self::NotMatched => 'Missing TMDB',
+            self::NotMatched => 'Missing a Match',
             self::NotFetched => 'Not Fetched',
             self::NotOnTmdb  => 'No Episodes',
             self::Fits       => 'Matched',
@@ -94,14 +92,13 @@ enum EpisodeOrderGroup: string
     public function description(): string
     {
         return match ($this) {
-            self::Switch     => 'Each series listed here has a TMDB order with every file at the same episode number. Click that order\'s name on a card, and Set in Plex… in its Plex panel sets the order in Plex where Plex offers it.',
-            self::Needs      => 'Each series listed here has some files at another episode number in every TMDB order. A media server that numbers it by TMDB shows some of its files as the wrong episode. Click an order\'s name on a card to see what the order would do in Tabularr, on each media server, in your files, and on TMDB.',
+            self::Switch     => 'Each series listed here has an order, of TMDB or of TVDB, with every file at the same episode number, but Tabularr numbers it by another order, or a media server shows some of its files as the wrong episode. Click that order\'s name on a card to see what the order would do in Tabularr, on each media server, and in your files.',
+            self::Needs      => 'Each series listed here has some files at another episode number in every order of TMDB and of TVDB. Click an order\'s name on a card to see what the order would do in Tabularr, on each media server, in your files, and on its provider.',
             self::NoEpisodeNumber => 'Each series listed here has a file whose name has no episode number, so Tabularr matches the file to no episode. Its card lists each such file with its path. Rename the file with its season and episode, such as S01E03, and Tabularr places it at the next scan.',
-            self::Ended      => 'Each series listed here has ended, and Plex shows its files as the right episodes under TVDB\'s order. Every TMDB order numbers some of its files differently, and nothing new will air, so it can stay on TVDB\'s order. Pin to TVDB… sets that order on each series, so a change to the library\'s default order does not reach it.',
-            self::NotMatched => 'Each series listed here waits for its TMDB match under Title Matching. Choose its match on Title: Missing TMDB, or add the series on TMDB if it is not there.',
-            self::NotFetched => 'Each series listed here is matched to a TMDB series whose episodes are not fetched yet, and a scan fetches them. When the last fetch failed, the row says why, and Title: Missing TMDB lists the series so you can choose another match.',
-            self::NotOnTmdb  => 'Each series listed here has no episodes on its TMDB page, or you marked it as not on TMDB. Add the episodes on TMDB, or choose Clear Decision on the Overview tab of the series.',
-            self::Fits       => 'Each series listed here shows every file as the right episode in the order its media server uses. Nothing needs to be done.',
+            self::NotMatched => 'Each series listed here has no match on TMDB or on TVDB, so Tabularr holds none of its episodes. Choose its match under Title Matching, or add the series to TMDB or TVDB if neither has it.',
+            self::NotFetched => 'Each series listed here is matched on TMDB or on TVDB, but its episodes are not fetched yet, and a scan fetches them. When the last fetch failed, the row says why, and Title Matching lists the series so you can choose another match.',
+            self::NotOnTmdb  => 'Each series listed here has no episodes on the page of its match on TMDB or on TVDB, or you marked it as not on the provider. Add the episodes on the provider, or choose Clear Decision on the Overview tab of the series.',
+            self::Fits       => 'Each series listed here has every file at the same episode number in the order Tabularr numbers it by, of TMDB or of TVDB, and no media server shows a file as the wrong episode. Nothing needs to be done.',
             self::Hidden     => 'Each series listed here is one you hid from its group. Unhide a series to list it in its group again.',
             self::Chosen     => 'Each series listed here has an episode order that you set in Tabularr, the newest first. Undo hands the series back to the order Tabularr chooses itself.',
             self::Changed    => 'Each series listed here has an order that Tabularr set in Plex. Undo… sets the order it had before.',

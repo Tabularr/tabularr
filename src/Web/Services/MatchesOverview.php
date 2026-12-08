@@ -13,6 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\EpisodeGuard\ShownEpisodeSeries;
+use App\MediaServer\EpisodeOrders\MediaServerShowOrdersRegistry;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupSnapshot;
 use App\Web\Presenters\MatchesArea;
 use App\Web\Presenters\MatchesFigures;
@@ -47,6 +48,7 @@ class MatchesOverview implements SharedCountSource
         private readonly CompareProviders $compare,
         private readonly ResultHandler $resultHandler,
         private readonly ConnectionRegistry $connections,
+        private readonly MediaServerShowOrdersRegistry $showOrders,
     ) {}
 
     /**
@@ -94,6 +96,8 @@ class MatchesOverview implements SharedCountSource
             compare: $compare->getValue(),
             matched: $t['matched'],
             yours: $t['yours'],
+            tmdbOn: $this->titles->tmdbIsUsable(),
+            plexConnected: $this->plexConnected(),
         ), 'Metadata Matches counted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -200,6 +204,18 @@ class MatchesOverview implements SharedCountSource
      * not Tabularr has read their series yet. It reads the connections Tabularr keeps in memory, so it
      * asks no server.
      */
+    /**
+     * Whether a Plex connection is turned on, read or not, which the overview's line about moving
+     * Plex libraries needs. Plex is the media server whose show orders Tabularr reads and sets, so
+     * its type is the one {@see MediaServerShowOrdersRegistry} holds.
+     */
+    private function plexConnected(): bool
+    {
+        $types = $this->showOrders->types();
+
+        return array_any($this->connections->getEnabledConnections(), static fn(Connection $connection): bool => in_array($connection->type, $types, true));
+    }
+
     private function serversConnected(): int
     {
         return count(array_filter(

@@ -20,12 +20,17 @@ use App\Web\Config\AppDestination;
  */
 final readonly class MatchesOverviewModel
 {
-    /** @param list<MatchesStep> $steps */
-    private function __construct(public array $steps) {}
+    /**
+     * @param list<MatchesStep> $steps
+     * @param bool $plexGuide Whether the overview ends with the line to the guide that moves Plex
+     *                        libraries from TVDB's order to TMDB's, which only a person with a Plex
+     *                        connection turned on needs.
+     */
+    private function __construct(public array $steps, public bool $plexGuide = false) {}
 
     public static function of(MatchesFigures $figures): self
     {
-        return new self([self::titles($figures), self::episodes($figures), self::servers($figures)]);
+        return new self([self::titles($figures), self::episodes($figures), self::servers($figures)], $figures->plexConnected);
     }
 
     /** The Suggested step, or null while nothing waits. */
@@ -94,7 +99,7 @@ final readonly class MatchesOverviewModel
         // The titles that need nothing come before those that wait on a provider, as the mockup orders them.
         $quiet = [...$quiet, ...$answers];
         $notes = $figures->matchingOn ? [] : [MatchesNote::MatchingOff];
-        if (!$figures->episodesOn) {
+        if (!$figures->tmdbOn) {
             $notes[] = MatchesNote::TmdbOff;
         }
         $done = max(0, $figures->titles - $figures->lacking);
@@ -118,15 +123,15 @@ final readonly class MatchesOverviewModel
         // card says it works without a media server only when none is connected.
         $notes = $figures->serversOn || $figures->serversConnected > 0 ? [] : [MatchesNote::EpisodesWithoutServer];
         if (!$figures->episodesOn) {
-            return new MatchesStep(MatchesArea::Episodes, [], [MatchesNote::EpisodesNeedTmdb], progressText: 'Episode Matching shows which TMDB order has the files of your series at the same episode number once TMDB is on.', noun: ['series', 'series']);
+            return new MatchesStep(MatchesArea::Episodes, [], [MatchesNote::EpisodesNeedTmdb], progressText: 'Episode Matching shows which order of TMDB or TVDB has the files of your series at the same episode number once one of them is on.', noun: ['series', 'series']);
         }
         $switch = $figures->group(EpisodeOrderGroup::Switch);
         $needs = $figures->group(EpisodeOrderGroup::Needs);
         $unnumbered = $figures->group(EpisodeOrderGroup::NoEpisodeNumber);
-        $right = $figures->group(EpisodeOrderGroup::Fits) + $figures->group(EpisodeOrderGroup::Ended);
+        $right = $figures->group(EpisodeOrderGroup::Fits);
         [$suggestion, $opens] = self::firstSuggestion([
-            [$switch, ['Set the series that has every file at the same episode number in a TMDB order in Plex.', 'Set the ' . CountFormatter::format($switch) . ' series that have every file at the same episode number in a TMDB order in Plex.'], [ReviewMatchesQuery::ORDERS, EpisodeOrderGroup::Switch->value]],
-            [$needs, ['Choose an order for the series that every TMDB order numbers differently.', 'Choose an order for the ' . CountFormatter::format($needs) . ' series that every TMDB order numbers differently.'], [ReviewMatchesQuery::ORDERS, EpisodeOrderGroup::Needs->value]],
+            [$switch, ['Set the order that has every file at the same episode number for the series that has one.', 'Set the order that has every file at the same episode number for the ' . CountFormatter::format($switch) . ' series that have one.'], [ReviewMatchesQuery::ORDERS, EpisodeOrderGroup::Switch->value]],
+            [$needs, ['Choose an order for the series that has some files at another episode number in every order.', 'Choose an order for the ' . CountFormatter::format($needs) . ' series that have some files at another episode number in every order.'], [ReviewMatchesQuery::ORDERS, EpisodeOrderGroup::Needs->value]],
             [$unnumbered, ['Rename the files of the series that have no episode number in their names.', 'Rename the files of the ' . CountFormatter::format($unnumbered) . ' series that have no episode number in their names.'], [ReviewMatchesQuery::ORDERS, EpisodeOrderGroup::NoEpisodeNumber->value]],
         ]);
         $counted = 0;
@@ -139,14 +144,13 @@ final readonly class MatchesOverviewModel
         return new MatchesStep(
             MatchesArea::Episodes,
             [
-                new MatchesCount($switch, 'series has every file at the same episode number in a TMDB order already.', 'series have every file at the same episode number in a TMDB order already.', MatchesTone::Wait),
-                new MatchesCount($needs, 'series has some files at another episode number in every TMDB order.', 'series have some files at another episode number in every TMDB order.', MatchesTone::Wait),
+                new MatchesCount($switch, 'series has an order with every file at the same episode number that is not set yet.', 'series have an order with every file at the same episode number that is not set yet.', MatchesTone::Wait),
+                new MatchesCount($needs, 'series has some files at another episode number in every order of TMDB and TVDB.', 'series have some files at another episode number in every order of TMDB and TVDB.', MatchesTone::Wait),
                 new MatchesCount($unnumbered, 'series has a file with no episode number in its name, which no episode is matched to.', 'series have a file with no episode number in its name, which no episode is matched to.', MatchesTone::Wait),
-                new MatchesCount($figures->group(EpisodeOrderGroup::Fits), 'series shows every file as the right episode in the order its media server uses.', 'series show every file as the right episode in the order their media server uses.'),
-                new MatchesCount($figures->group(EpisodeOrderGroup::Ended), 'series has ended and shows the right episodes.', 'series have ended and show the right episodes.'),
-                new MatchesCount($figures->group(EpisodeOrderGroup::NotMatched), 'series waits for its TMDB match under Title Matching.', 'series wait for their TMDB match under Title Matching.'),
-                new MatchesCount($figures->group(EpisodeOrderGroup::NotFetched), 'series waits for its episodes from TMDB.', 'series wait for their episodes from TMDB.'),
-                new MatchesCount($figures->group(EpisodeOrderGroup::NotOnTmdb), 'series has no episodes on TMDB yet.', 'series have no episodes on TMDB yet.'),
+                new MatchesCount($figures->group(EpisodeOrderGroup::Fits), 'series has every file at the same episode number in the order Tabularr numbers it by, and no media server shows one wrong.', 'series have every file at the same episode number in the order Tabularr numbers them by, and no media server shows one wrong.'),
+                new MatchesCount($figures->group(EpisodeOrderGroup::NotMatched), 'series waits for its match under Title Matching.', 'series wait for their match under Title Matching.'),
+                new MatchesCount($figures->group(EpisodeOrderGroup::NotFetched), 'series waits for its episodes from TMDB or TVDB.', 'series wait for their episodes from TMDB or TVDB.'),
+                new MatchesCount($figures->group(EpisodeOrderGroup::NotOnTmdb), 'series has no episodes yet on the provider it is matched on.', 'series have no episodes yet on the provider they are matched on.'),
             ],
             $notes,
             $counted > 0 ? [[$right, 'accent'], [$switch, 'accent-soft']] : [],

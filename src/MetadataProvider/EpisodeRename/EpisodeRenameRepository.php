@@ -22,6 +22,7 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\TitleYear;
 use App\Library\Extensions\FileTypeService;
+use App\MetadataProvider\Support\MetadataProviderNumberingRow;
 use App\MetadataProvider\Support\MetadataProviderWinningRow;
 
 /** Reads what a rename to an episode order needs of a series: its files, who holds it, and the order its provider's list is in. */
@@ -250,6 +251,34 @@ class EpisodeRenameRepository
         }
 
         return Result::successWithArray($series, 'Series on the media servers read.', LogLevel::Debug);
+    }
+
+    /**
+     * The provider type whose stored order Tabularr numbers a series by, `$tvdb` or `$tmdb`, as
+     * {@see MetadataProviderNumberingRow} decides it for every read of that order.
+     *
+     * @return Result<string>
+     */
+    public function numberedBy(int $titleId, string $tmdb, string $tvdb): Result
+    {
+        /* sql-identifier: the winning rows and the numbering rule are literal SQL over literal aliases */
+        $row = $this->runner->fetchOne(
+            'SELECT CASE WHEN ' . MetadataProviderNumberingRow::byTvdbSql('p', 'v') . ' THEN :tvdb ELSE :tmdb END AS service
+               FROM media_titles mt
+               LEFT JOIN metadataprovider_titles p ON p.id = ' . MetadataProviderWinningRow::episodesFirstRowIdSql('mt.id', ':tmdb') . '
+               LEFT JOIN metadataprovider_titles v ON v.id = ' . MetadataProviderWinningRow::episodesFirstRowIdSql('mt.id', ':tvdb') . '
+              WHERE mt.id = :media_title_id',
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':tmdb' => [$tmdb, SQLITE3_TEXT], ':tvdb' => [$tvdb, SQLITE3_TEXT]],
+            'provider a series is numbered by',
+            LogCategory::forClass(self::class),
+        );
+        if ($row->isFailure()) {
+            return $row;
+        }
+
+        $service = RowCast::string(($row->getValue() ?? [])['service'] ?? null);
+
+        return Result::successWithString($service !== '' ? $service : $tmdb, 'Provider the series is numbered by read.', LogLevel::Debug);
     }
 
     /**

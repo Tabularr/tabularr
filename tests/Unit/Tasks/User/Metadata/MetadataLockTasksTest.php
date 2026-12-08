@@ -70,13 +70,14 @@ final class MetadataLockTasksTest extends TestCase
         $this->result = new LockResult(LockResultKind::Done, '2 titles locked', ['More.'], ['No match' => [['text' => 'S01E03', 'title' => 'Episode 3']]], fields: '2 titles');
     }
 
-    public function testBothChangePlexAloneAndAreOfTheMetadataCategory(): void
+    /** Plex, Jellyfin, and Emby all offer the locks, so neither task is one server's. */
+    public function testBothChangeEveryMediaServerAndAreOfTheMetadataCategory(): void
     {
         foreach ([[LockMetadataInPlex::class, 'Lock Titles and Summaries in Plex', 'locked'], [UnlockMetadataInPlex::class, 'Unlock Titles and Summaries in Plex', 'unlocked']] as [$class, $label, $verb]) {
             $definition = (new TaskRegistry())->forClass($class);
             self::assertNotNull($definition);
             self::assertSame(
-                [$label, 'metadata', false, false, TaskResultProfile::Metadata, 'plex', $verb],
+                [$label, 'metadata', false, false, TaskResultProfile::Metadata, null, $verb],
                 [$definition->getLabel(), $definition->getCategory(), $definition->writesFiles(), $definition->mutatesFiles(), $definition->getResultProfile(), $definition->getMediaServerType(), $definition->toArray()['change_verb']],
             );
         }

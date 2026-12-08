@@ -10,13 +10,13 @@ use App\Core\Models\Result;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
 use App\MetadataProvider\EpisodeMap\EpisodeMapTitle;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
-use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\Repositories\MetadataProviderOwedFetchRepository;
 
 /**
- * Keeps the scores of a series' orders in step with its episode map, and owes a fetch to a series
- * whose files do not fit the Aired order and whose other orders were never asked for. The next
- * pass that covers the series answers the debt.
+ * Keeps the scores of a series' orders in step with its episode map, and owes each provider whose
+ * orders {@see EpisodeOrderLists} fetches a fetch of a series whose files do not fit that
+ * provider's Aired order and whose other orders were never asked for. The provider's next pass that
+ * covers the series answers the debt.
  */
 class EpisodeOrderUpkeep
 {
@@ -39,7 +39,7 @@ class EpisodeOrderUpkeep
         $titleIds = [];
         foreach ($titles as $title) {
             $titleIds[$title->mediaTitleId] = $title->mediaTitleId;
-            if ($this->titles->forType($title->service)?->idScheme() === ExternalIdScheme::Tmdb) {
+            if (EpisodeOrderLists::servesScheme($this->titles->forType($title->service)?->idScheme())) {
                 $byConnection[$title->connectionId][] = $title->mediaTitleId;
             }
         }

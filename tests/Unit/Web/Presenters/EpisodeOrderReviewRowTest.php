@@ -31,7 +31,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
     public function testTheGroupsHaveTheirNamesInTheirOrder(): void
     {
         self::assertSame(
-            ['Order Found', 'No Match', 'No Episode Number', 'Kept on TVDB', 'Missing TMDB', 'Not Fetched', 'No Episodes', 'Matched', 'Hidden', 'Set by You', 'Set in Plex'],
+            ['Order Found', 'No Match', 'No Episode Number', 'Missing a Match', 'Not Fetched', 'No Episodes', 'Matched', 'Hidden', 'Set by You', 'Set in Plex'],
             array_map(static fn(EpisodeOrderGroup $group): string => $group->label(), EpisodeOrderGroup::cases()),
         );
         self::assertSame([EpisodeOrderGroup::Switch, EpisodeOrderGroup::Needs], array_values(array_filter(EpisodeOrderGroup::cases(), static fn(EpisodeOrderGroup $group): bool => $group->offersWays())));
@@ -40,7 +40,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
     public function testNeedsYouSaysWhatItListsAndThatAnOrdersNameShowsWhatItWouldDo(): void
     {
         self::assertSame(
-            'Each series listed here has some files at another episode number in every TMDB order. A media server that numbers it by TMDB shows some of its files as the wrong episode. Click an order\'s name on a card to see what the order would do in Tabularr, on each media server, in your files, and on TMDB.',
+            'Each series listed here has some files at another episode number in every order of TMDB and of TVDB. Click an order\'s name on a card to see what the order would do in Tabularr, on each media server, in your files, and on its provider.',
             EpisodeOrderGroup::Needs->description(),
         );
     }
@@ -52,10 +52,25 @@ final class EpisodeOrderReviewRowTest extends TestCase
     public function testTheLabelIsTheGroupsTermAndTheFactsSayWhatItLeavesOut(): void
     {
         self::assertSame(['No Match', 'Episode: No Match', ''], [self::hours()->label(), self::hours()->standing(), self::hours()->detail()]);
-        self::assertSame(['Order Found', 'Episode: Order Found', 'Plex does not offer TMDB DVD'], [self::fitting(EpisodeOrderLine::NOT_OFFERED)->label(), self::fitting(EpisodeOrderLine::NOT_OFFERED)->standing(), self::fitting(EpisodeOrderLine::NOT_OFFERED)->detail()]);
-        self::assertSame('Plex does not offer TMDB DVD', self::fitting(EpisodeOrderLine::NOT_OFFERED)->facts()[0]);
-        self::assertSame('', self::fitting(EpisodeOrderLine::OFFERED)->detail());
+        self::assertSame(['Order Found', 'Episode: Order Found', 'TMDB DVD matches every file'], [self::fitting(EpisodeOrderLine::NOT_OFFERED)->label(), self::fitting(EpisodeOrderLine::NOT_OFFERED)->standing(), self::fitting(EpisodeOrderLine::NOT_OFFERED)->detail()]);
+        self::assertSame('TMDB DVD matches every file', self::fitting(EpisodeOrderLine::NOT_OFFERED)->facts()[0]);
+        self::assertSame('TMDB DVD matches every file', self::fitting(EpisodeOrderLine::OFFERED)->detail(), 'Whether Plex offers the order is said by its Plex panel, so the facts name the order that matches.');
         self::assertSame('TMDB Aired matches every file once one file is checked', self::row(EpisodeOrderGroup::Needs, [1 => 10], [self::line('Aired', 'aired:', [1 => 10], new EpisodeOrderScore(9, 0, 1, 0, null), best: true)])->detail());
+    }
+
+    /**
+     * The facts of a series name the order that matches whichever provider it is of, and a series
+     * that has only TVDB's orders is counted by them rather than read as not counted.
+     */
+    public function testTheFactsNameATvdbOrderThatMatchesAsATmdbOne(): void
+    {
+        $tvdb = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 10], new EpisodeOrderScore(10, 0, 0, 0, null), true);
+        $aired = self::line('Aired', 'aired:', [1 => 10], new EpisodeOrderScore(7, 3, 0, 0, null), best: true);
+
+        self::assertSame('TVDB Aired matches every file', self::row(EpisodeOrderGroup::Switch, [1 => 10], [$aired, $tvdb])->detail());
+        self::assertSame('TVDB Aired matches every file', self::row(EpisodeOrderGroup::Switch, [1 => 10], [$tvdb])->detail());
+        $unfetched = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', EpisodeOrderGroup::Needs, [1 => 10], [$aired], '', '', '', false, false, tmdbService: 'themoviedb');
+        self::assertSame('The next scan fetches the other episode orders', $unfetched->detail());
     }
 
     /**
@@ -119,8 +134,10 @@ final class EpisodeOrderReviewRowTest extends TestCase
     /**
      * OWNER-TVDB-SAME-NUMBER-BLANK: TheTVDB's row says how many files it holds at their own numbers
      * from its own stored counts, as Aikatsu Stars! holds 100 of 100 in TVDB Aired, and marks it as
-     * every file, but it never takes part in Closest, which names a TMDB order. Its cell stays empty
-     * only while its counts are not stored, and On Disk counts its files while no TMDB order is counted.
+     * every file. Its cell stays empty only while its counts are not stored, and On Disk counts its
+     * files while no TMDB order is counted. Closest can be one of TVDB's orders, which the row's
+     * Closest tag follows, but the picker's `best` key stays on the closest TMDB order, because the
+     * picker names it Closest TMDB Order.
      */
     public function testTheTvdbRowSaysHowManyFilesItHoldsAtTheSameNumber(): void
     {
@@ -133,8 +150,13 @@ final class EpisodeOrderReviewRowTest extends TestCase
 
         self::assertSame(['100 files', '100 of 100', '50 of 100', '100 of 100'], array_column($rows, 'fit'));
         self::assertSame([false, true, false, true], array_column($rows, 'fits'));
-        self::assertSame([false, true, false, false], array_column($rows, 'best'), 'Closest names a TMDB order alone.');
+        self::assertSame([false, true, false, false], array_column($rows, 'best'));
         self::assertSame([['disk'], ['best'], ['tmdb'], ['tvdb']], array_column($rows, 'keys'));
+
+        $tvdbClosest = [$lines[0]->withBest(false), $lines[1], $lines[2]->withBest(true)];
+        $rows = self::row(EpisodeOrderGroup::Switch, [1 => 100], $tvdbClosest)->seasonTable()['rows'];
+        self::assertSame([false, false, false, true], array_column($rows, 'best'), "Closest can be one of TVDB's orders.");
+        self::assertSame([['disk'], ['best'], ['tmdb'], ['tvdb']], array_column($rows, 'keys'), "The picker's Closest TMDB Order stays on a TMDB order.");
 
         $lines[2] = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 100], new EpisodeOrderScore(96, 3, 0, 1, null), true);
         $rows = self::row(EpisodeOrderGroup::Switch, [1 => 100], $lines)->seasonTable()['rows'];
@@ -145,6 +167,46 @@ final class EpisodeOrderReviewRowTest extends TestCase
 
         $only = [new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 100], new EpisodeOrderScore(100, 0, 0, 0, null), true)];
         self::assertSame(['100 files', '100 of 100'], array_column(self::row(EpisodeOrderGroup::Needs, [1 => 100], $only)->seasonTable()['rows'], 'fit'), 'On Disk counts the files TheTVDB counted while no TMDB order is counted.');
+    }
+
+    /**
+     * Closest is the order of either provider with the most files at their own number. Among
+     * orders with as many, it is first one that Tabularr or the media manager already uses, then
+     * one that every media server holding the series can show, and only then the one with fewer
+     * files to review or without a match and the aired order before the others. A Plex server can
+     * show an order it lists for the series, and a Jellyfin or Emby server an aired, DVD, or
+     * absolute order of the provider it reads the series' episodes from, so Plex decides only for a
+     * series a Plex server holds.
+     */
+    public function testClosestRanksTheOrdersOfBothProviders(): void
+    {
+        $tvdb = static fn(string $label, string $value, int $same): EpisodeOrderLine => new EpisodeOrderLine('thetvdb', 'TVDB', $label, $value, [1 => 10], new EpisodeOrderScore($same, 10 - $same, 0, 0, null), false);
+        $lines = [
+            self::line('Aired', 'aired:', [1 => 10], new EpisodeOrderScore(5, 5, 0, 0, null)),
+            self::line('Seasons', 'alternate:g1', [1 => 10], new EpisodeOrderScore(8, 2, 0, 0, null)),
+            $tvdb('Aired', 'aired:', 8),
+            $tvdb('DVD', 'dvd:', 9),
+        ];
+        self::assertSame(3, EpisodeOrderReviewRow::closestOf($lines, []), 'The most files at their number win, whichever provider has them.');
+
+        $lines[3] = $tvdb('DVD', 'dvd:', 8);
+        self::assertSame(2, EpisodeOrderReviewRow::closestOf($lines, []), 'Of a tie the aired order comes first.');
+        self::assertSame(3, EpisodeOrderReviewRow::closestOf($lines, [new EpisodeOrderUser('sonarr', 'Sonarr', '', 3)]), 'The order Sonarr uses wins the tie.');
+        self::assertSame(1, EpisodeOrderReviewRow::closestOf($lines, [new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', '', 1)]), 'The order Tabularr uses wins the tie.');
+        self::assertSame(2, EpisodeOrderReviewRow::closestOf($lines, [new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', '', 1, EpisodeOrderUser::WAITING)]), 'An order Tabularr only waits to use is not used yet.');
+        self::assertSame(2, EpisodeOrderReviewRow::closestOf($lines, [new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', '', 0)]), 'Use decides only among orders with as many files at their number.');
+
+        $plex = static fn(int ...$lists): EpisodeOrderUser => new EpisodeOrderUser('plex', 'Plex', '', null, kind: EpisodeOrderUser::SHOW_ORDER, connectionId: 2, typeLabel: 'Plex', lists: array_values($lists), listsRead: true);
+        $jellyfin = static fn(string $readsFrom): EpisodeOrderUser => new EpisodeOrderUser('jellyfin', 'Jellyfin', '', null, kind: EpisodeOrderUser::DISPLAY_ORDER, connectionId: 5, typeLabel: 'Jellyfin', readsFrom: $readsFrom);
+        self::assertSame(1, EpisodeOrderReviewRow::closestOf($lines, [$plex(1)]), 'The order Plex lists wins the tie.');
+        self::assertSame(3, EpisodeOrderReviewRow::closestOf($lines, [$plex(1, 3), $jellyfin('TVDB')]), 'Only TVDB DVD can be shown on both servers.');
+        self::assertSame(3, EpisodeOrderReviewRow::closestOf($lines, [new EpisodeOrderUser('sonarr', 'Sonarr', '', 3), $plex(1)]), 'An order in use comes before one every server can show.');
+
+        $tie = [self::line('Aired', 'aired:', [1 => 10], new EpisodeOrderScore(9, 1, 0, 0, null)), $tvdb('DVD', 'dvd:', 9)];
+        self::assertSame(0, EpisodeOrderReviewRow::closestOf($tie, []));
+        self::assertSame(1, EpisodeOrderReviewRow::closestOf($tie, [$jellyfin('TVDB')]), 'Without a Plex server, Jellyfin decides.');
+        self::assertSame(0, EpisodeOrderReviewRow::closestOf($tie, [$jellyfin('TVDB'), $plex()]), 'A Plex server that lists neither leaves the tie to the aired order.');
+        self::assertNull(EpisodeOrderReviewRow::closestOf([new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 10], null, false)], []), 'An order not counted yet is no Closest.');
     }
 
     /**
@@ -178,7 +240,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
 
         // The facts leave out what the table shows: the order Plex shows, the order Tabularr uses, and who manages the files.
         $row = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', EpisodeOrderGroup::Switch, [1 => 3], $lines, "Plex: the library's default, The Movie Database (Aired)", '', '', false, true, managedBy: 'Sonarr', orderSource: 'matches Sonarr');
-        self::assertSame(['Ended', '1 season, 3 episodes'], $row->facts());
+        self::assertSame(['TMDB Seasons matches every file', 'Ended', '1 season, 3 episodes'], $row->facts());
         self::assertSame('matches Sonarr', $row->orderSource, 'The tooltip of Tabularr\'s icon says where its order came from.');
     }
 

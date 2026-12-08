@@ -305,8 +305,8 @@ source in `/api/v5/series`, which the app does not read. Read from three such pr
   The episode map joins them to TheTVDB's episodes by name and date and never by number, as
   METADATA_PROVIDERS.md [The episode map](METADATA_PROVIDERS.md#the-episode-map) says, so a file the
   source numbers S01E13 finds TheTVDB's S02E01, and TheTVDB's order fits only where the two orders agree.
-  Metadata Matches therefore offers Episode: Kept on TVDB, and with it Set Episode Order in Plex's pin, only where
-  TheTVDB's own episodes fit the files.
+  Metadata Matches therefore counts TheTVDB's order as matching every file only where TheTVDB's own
+  episodes fit the files.
 - A `seasonType` that is a TMDB group's ID names no order `EpisodeOrder::fromMediaManager()` knows, so
   the media manager's step of the episode order chain does not answer, and the steps after it do.
 - Rename Title Folders to Match Media Manager takes Sonarr's own suggestion, which Sonarr's lookup by the item's ID gives, so

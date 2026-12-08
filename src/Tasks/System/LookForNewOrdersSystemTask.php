@@ -14,6 +14,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\EpisodeOrders\OrderServerFactory;
 use App\MediaServer\EpisodeOrders\ShowRefresh;
@@ -28,13 +29,13 @@ use Override;
 
 /**
  * Look for New Orders, from the Set Episode Order in Plex dialog: for each series, Tabularr fetches
- * its orders from TMDB again and asks Plex to refresh it, which is when Plex adds an order TMDB
- * offers, and forgets what the dialog read of it, so the dialog reads it from Plex again.
+ * its orders from TMDB and TVDB again and asks Plex to refresh it, which is when Plex adds an order
+ * TMDB offers, and forgets what the dialog read of it, so the dialog reads it from Plex again.
  *
- * It runs as a job rather than in the web request, because each series asks TMDB and Plex, and a
- * dialog of twenty series would hold a web worker while every other page waited for one. Each
- * series is a progress line the dialog shows over Mercure, and the closing sentence says what was
- * done.
+ * It runs as a job rather than in the web request, because each series asks TMDB, TVDB, and Plex,
+ * and a dialog of twenty series would hold a web worker while every other page waited for one.
+ * Each series is a progress line the dialog shows over Mercure, and the closing sentence says what
+ * was done.
  */
 final readonly class LookForNewOrdersSystemTask implements ExecutableTask
 {
@@ -80,6 +81,7 @@ final readonly class LookForNewOrdersSystemTask implements ExecutableTask
         $fetched = 0;
         $refreshed = 0;
         $problems = [];
+        $providers = [];
         foreach ($titleIds as $index => $titleId) {
             if ($reporter->isCancelRequested() || $this->deadline->runLimitFailure() !== null) {
                 break;
@@ -88,6 +90,9 @@ final readonly class LookForNewOrdersSystemTask implements ExecutableTask
             if ($available) {
                 $got = $this->fetch->fetch($titleId)->log($this->resultHandler, __METHOD__);
                 $fetched += $got->isSuccess() ? 1 : 0;
+                foreach ($got->isSuccess() ? $got->getValue() : [] as $provider) {
+                    $providers[$provider] = true;
+                }
                 $problems[] = $got->isFailure() ? ReaderMessage::of($got) : '';
             }
             $done = $allowed
@@ -101,7 +106,7 @@ final readonly class LookForNewOrdersSystemTask implements ExecutableTask
             return $stopped;
         }
         $problems = array_values(array_unique(array_filter($problems, static fn(string $problem): bool => $problem !== '')));
-        $message = self::sentence($fetched, $refreshed, $allowed, $problems);
+        $message = self::sentence($fetched, $refreshed, $allowed, $problems, array_keys($providers));
 
         return Result::successWithObject(new SystemTaskOutcome($message, $fetched > 0 || $refreshed > 0, $problems !== []), $message)
             ->withCategory(LogCategory::forClass(self::class));
@@ -114,17 +119,20 @@ final readonly class LookForNewOrdersSystemTask implements ExecutableTask
     }
 
     /**
-     * The closing sentence: how many series TMDB answered again, what became of the refresh Plex was
-     * asked for, and each problem once. A connection that allows the refresh but got none means
-     * Plex did not take the request, and the problems after it say why.
+     * The closing sentence: how many series the metadata providers answered again and which
+     * providers those were, what became of the refresh Plex was asked for, and each problem once. A
+     * connection that allows the refresh but got none means Plex did not take the request, and the
+     * problems after it say why.
      *
      * @param list<string> $problems
+     * @param list<string> $providers The names of the providers that answered, such as TMDB and TVDB.
      */
-    public static function sentence(int $fetched, int $refreshed, bool $allowed, array $problems): string
+    public static function sentence(int $fetched, int $refreshed, bool $allowed, array $problems, array $providers = []): string
     {
         $sentences = [];
         if ($fetched > 0) {
-            $sentences[] = 'Tabularr fetched the orders of ' . CountFormatter::withNoun($fetched, 'series', 'series') . ' from TMDB again.';
+            $from = $providers === [] ? 'their metadata providers' : ListWords::joined($providers);
+            $sentences[] = 'Tabularr fetched the orders of ' . CountFormatter::withNoun($fetched, 'series', 'series') . ' from ' . $from . ' again.';
         }
         $sentences[] = match (true) {
             $refreshed > 0 => 'Tabularr asked Plex to refresh ' . CountFormatter::withNoun($refreshed, 'series', 'series')

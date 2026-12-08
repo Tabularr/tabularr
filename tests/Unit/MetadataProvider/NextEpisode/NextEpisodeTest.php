@@ -18,7 +18,7 @@ use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\CoversClass;
 use Tests\Support\LibraryMutationDatabaseTest;
 
-/** A series' next episode, held against TMDB's order, and the warning of it. */
+/** A series' next episode, held against the order Tabularr numbers the series by, and the warning of it. */
 #[CoversClass(NextEpisodeUpkeep::class)]
 #[CoversClass(NextEpisodeRepository::class)]
 #[CoversClass(NextEpisode::class)]
@@ -120,6 +120,40 @@ final class NextEpisodeTest extends LibraryMutationDatabaseTest
         self::assertSame(['S02E13 on 2026-12-05', 'other', 'S01E25', 'TMDB Aired'], $this->stored());
     }
 
+    /**
+     * Sonarr numbers the files in TheTVDB's order, so a series whose order comes from Sonarr is
+     * numbered by TheTVDB's order of that kind, and its next episode is held against TheTVDB's
+     * place of it, through TheTVDB's row of the map. A person's TMDB order keeps it on TMDB's.
+     */
+    public function testASeriesOnSonarrsOrderIsHeldAgainstTheTvdbsOrder(): void
+    {
+        $entry = $this->managed(12, 13, '2026-12-05');
+        $this->list(5, 'thetvdb', [[2, 13, '2026-12-05']], source: 'media_manager');
+        $this->list(3, 'themoviedb', [[1, 25, '2026-12-05']], source: 'media_manager');
+        $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, joined, created_at, updated_at) VALUES ({$entry}, 'thetvdb', 'sure', '113', 1, '" . self::NOW . "', '" . self::NOW . "')");
+
+        $this->refresh();
+
+        self::assertSame(['S02E13 on 2026-12-05', 'same', 'S02E13', 'TVDB Aired'], $this->stored());
+        self::assertSame('', $this->warning());
+
+        $this->exec("UPDATE metadataprovider_titles SET episode_order_source = 'user' WHERE service = 'themoviedb'");
+        $this->refresh();
+
+        self::assertSame(['S02E13 on 2026-12-05', 'other', 'S01E25', 'TMDB Aired'], $this->stored(), "A person's TMDB order keeps the series on TMDB's.");
+    }
+
+    /** A series with TheTVDB's episodes and none of TMDB's is held against TheTVDB's order. */
+    public function testASeriesWithoutTmdbsEpisodesIsHeldAgainstTheTvdbsOrder(): void
+    {
+        $this->managed(12, 13, '2026-12-05');
+        $this->list(5, 'thetvdb', [[1, 25, '2026-12-05']]);
+
+        $this->refresh();
+
+        self::assertSame(['S02E13 on 2026-12-05', 'other', 'S01E25', 'TVDB Aired'], $this->stored());
+    }
+
     public function testWithoutEitherTmdbsNumberCountsOnlyWhereTheNewestFileStandsAtIt(): void
     {
         $this->list(3, 'themoviedb', [[1, 25, '2026-12-05']]);
@@ -196,10 +230,10 @@ final class NextEpisodeTest extends LibraryMutationDatabaseTest
     }
 
     /** @param list<array{0: int, 1: int, 2: string}> $episodes Season, number, and date. The id is 100 and the number. */
-    private function list(int $connectionId, string $service, array $episodes, string $order = 'aired', int $fits = 0): void
+    private function list(int $connectionId, string $service, array $episodes, string $order = 'aired', int $fits = 0, string $source = 'default'): void
     {
-        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, episodes_fetched_at, episode_order, episodes_fit, created_at, updated_at)
-            VALUES (1, {$connectionId}, '{$service}', '9', 'search', '" . self::NOW . "', '{$order}', {$fits}, '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, episodes_fetched_at, episode_order, episode_order_source, episodes_fit, created_at, updated_at)
+            VALUES (1, {$connectionId}, '{$service}', '9', 'search', '" . self::NOW . "', '{$order}', '{$source}', {$fits}, '" . self::NOW . "', '" . self::NOW . "')");
         foreach ($episodes as [$season, $number, $date]) {
             $id = 100 + $number;
             $this->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, position, provider_id, air_date, fetched_at, created_at, updated_at)

@@ -58,8 +58,9 @@ use App\Tasks\User\Manage\FollowingSidecars;
 use App\Tasks\User\Manage\MovedAlong;
 
 /**
- * Gives the files of whole series the numbers of a TMDB episode order, with their sidecars and the
- * folders of their own, and moves them between the series' season folders.
+ * Gives the files of whole series the numbers of an episode order of the provider Tabularr numbers
+ * each series by, TMDB or TVDB, with their sidecars and the folders of their own, and moves them
+ * between the series' season folders.
  *
  * {@see EpisodeRenamePlanner} decides what each file is called. The task renames in the plan's
  * order, so every new name is free when its turn comes, and never over a file. Each file is at its
@@ -76,7 +77,7 @@ use App\Tasks\User\Manage\MovedAlong;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     renamesOnly  : true,
-    description  : 'A series\' files take the season and episode numbers of a TMDB order.',
+    description  : 'A series\' files take the season and episode numbers of an order of the provider Tabularr numbers the series by, TMDB or TVDB.',
     experimental : 'The task renames only the series Sonarr does not manage, because Sonarr cannot yet be told to use another episode order and would rename the files back to TVDB\'s numbers.',
     changeVerb   : 'renamed',
     icon         : 'fa-i-cursor',
@@ -143,7 +144,7 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
     #[SkipReason(when: 'Sonarr manages the series and names its files by TVDB\'s episode numbers, so it would rename them back to those numbers.', blocked: true)]
     private const string NAMED_BY = '{manager} manages this series and would rename its files back';
 
-    #[SkipReason(when: 'The series has no TMDB match, or the order was not fetched for it. What is missing follows the reason.', blocked: true)]
+    #[SkipReason(when: 'The series has no match on the provider Tabularr numbers it by, or the order was not fetched for it. What is missing follows the reason.', blocked: true)]
     private const string NO_ORDER = 'The series has no such order';
 
     #[SkipReason(when: 'The order does not list the episode of one of the series\' files, or a file has no match or waits for your review. *Allow Partial Renames* renames the others.', blocked: true)]
@@ -152,7 +153,7 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
     #[SkipReason(when: 'A file of the series holds two or more episodes that are not next to each other in the order, which no name can say.', blocked: true)]
     private const string APART = 'A file\'s episodes are not next to each other in the order';
 
-    #[SkipReason(when: 'Two files of the series would take one number, as when TMDB lists their episodes as one.', blocked: true)]
+    #[SkipReason(when: 'Two files of the series would take one number, as when the provider lists their episodes as one.', blocked: true)]
     private const string SAME_NUMBER = 'Two files would both be {number}';
 
     #[SkipReason(when: 'The name of a file of the series holds no season and episode number in a spelling the task can write over, such as `S01E02`.', blocked: true)]
@@ -866,7 +867,7 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
                 'skipped',
                 in_array($plan->stop->state, [EpisodeRenameState::NotHeld, EpisodeRenameState::Review], true) ? $this->unheld($plan) : '',
                 $compare ? $plan->titleId : 0,
-                $compare ? $this->orders->service() : '',
+                $compare ? ($plan->service !== '' ? $plan->service : $this->orders->service()) : '',
             );
         }
         $live = !$this->runOptions->isDryRun() && $this->done !== [];

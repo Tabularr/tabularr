@@ -1629,7 +1629,7 @@
         },
         "3b3ffe32": {
             "label": "Rename Files to Episode Order",
-            "description": "A series' files take the season and episode numbers of a TMDB order.",
+            "description": "A series' files take the season and episode numbers of an order of the provider Tabularr numbers the series by, TMDB or TVDB.",
             "icon": "fa-i-cursor"
         },
         "3bb18fdb": {
@@ -1989,7 +1989,7 @@
         },
         "bc2eaf70": {
             "label": "Look for New Orders",
-            "description": "The orders of series are fetched from TMDB again, and Plex is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Plex dialog starts this task and reads the series again when it ends.",
+            "description": "The orders of series are fetched from TMDB and TVDB again, and Plex is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Plex dialog starts this task and reads the series again when it ends.",
             "icon": "fa-list-ol"
         },
         "bc92b037": {
@@ -3353,7 +3353,7 @@
         "Export Library List",
         "Export Table as CSV",
         "Export Tag Set",
-        "Fetch Other TMDB Orders",
+        "Fetch Other Orders",
         "Filter",
         "Filter options",
         "Find Unrecorded Files",
@@ -3951,10 +3951,8 @@
         "Open Episode: No Match",
         "Episode: No Episode Number",
         "Open Episode: No Episode Number",
-        "Episode: Kept on TVDB",
-        "Open Episode: Kept on TVDB",
-        "Episode: Missing TMDB",
-        "Open Episode: Missing TMDB",
+        "Episode: Missing a Match",
+        "Open Episode: Missing a Match",
         "Episode: Not Fetched",
         "Open Episode: Not Fetched",
         "Episode: No Episodes",

@@ -25,7 +25,9 @@ use App\Web\Presenters\ViewEscape;
  * order's name is isolated, because a TMDB episode group's name is written by anyone on TMDB and
  * may run right to left. Three columns after the names say which apps use each order, how many
  * files each order holds at their own numbers, TheTVDB's row included, and whether Plex offers it,
- * so a person sees why the best one wins. Used By puts the icon of each app on the row of the
+ * so a person sees why the best one wins. Closest on a card or the Order tab is the order of either
+ * provider that {@see EpisodeOrderReviewRow::closestOf()} chose, and on Compare Providers, whose rows
+ * name no provider, the closest TMDB order. Used By puts the icon of each app on the row of the
  * order it uses, Tabularr's, Sonarr's, and each media server's, side by side and centered in the
  * column in that order with no gap kept for an app that uses another order, so icons in one row
  * mean the apps agree, and each icon's tooltip says why the app uses that order. The apps whose order has no row are named in a line under the table.
@@ -100,7 +102,7 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                         <?php else: ?>
                             <span class="pm-seasons__label"><?= ViewEscape::name($line['label']) ?></span>
                         <?php endif; ?>
-                        <?php if ($line['best']): ?> <small data-tooltip="The TMDB order with the most files at the same episode number">Closest</small><?php endif; ?> <small class="pm-seasons__tag" data-season-tag></small>
+                        <?php if ($line['best']): ?> <small data-tooltip="<?= ViewEscape::escape(isset($line['provider']) ? EpisodeOrderReviewRow::CLOSEST_TOOLTIP : 'The TMDB order with the most files at the same episode number') ?>">Closest</small><?php endif; ?> <small class="pm-seasons__tag" data-season-tag></small>
                     </th>
                     <?php if ($columns): ?>
                         <?php if ($usersColumn): ?>

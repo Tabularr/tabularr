@@ -1,6 +1,6 @@
 ---
 title: Rename Files to Episode Order
-description: Rename Files to Episode Order gives a whole series the season and episode numbers of a TMDB order, moves files between its season folders, and carries watch history along, for people who do not use Sonarr.
+description: Rename Files to Episode Order gives a whole series the season and episode numbers of the TMDB or TVDB order Tabularr numbers it by, moves files between its season folders, and carries watch history along, for people who do not use Sonarr.
 order: 10
 covers:
   - task:3b3ffe32
@@ -22,13 +22,13 @@ help:
 
 Use it when a series on disk is numbered one way and Plex, Jellyfin, or Emby numbers it another, such as three seasons on disk that TMDB lists as one. It does not need Sonarr, and it leaves alone any series Sonarr holds.
 
-*Episode Matching* on {page:ReviewMatches} offers it in the *Files on Disk* panel of an order whose name you click on a series' card, as [Episode orders](/manual/media-table/episode-orders#what-an-order-would-do) describes. *Rename Files to Episode Order…* there starts it on that series once you confirm, with the options set for the task on {page:Tasks}. It renames the files to the TMDB order Tabularr uses for the series, so the panel asks you to set the order in Tabularr first when Tabularr uses another. The panel says it is not possible while Sonarr or another media manager manages the series, because the manager would rename the files back, and that it is not needed when the order has every file at its own episode number.
+*Episode Matching* on {page:ReviewMatches} offers it in the *Files on Disk* panel of an order whose name you click on a series' card, as [Episode orders](/manual/media-table/episode-orders#what-an-order-would-do) describes. *Rename Files to Episode Order…* there starts it on that series once you confirm, with the options set for the task on {page:Tasks}. It renames the files to the order Tabularr uses for the series, one of TMDB's or one of TVDB's, so the panel asks you to set the order in Tabularr first when Tabularr uses another. The panel says it is not possible while Sonarr or another media manager manages the series, because the manager would rename the files back, and that it is not needed when the order has every file at its own episode number.
 
 ## What it does
 
 A media server finds an episode by the season and episode number in its file name. When the files are numbered the TVDB way and the server goes by TMDB, some files show the wrong episode, or none.
 
-The task looks up which TMDB episode each file holds and where the chosen order puts that episode, and writes that number into the name. Nothing else in the name changes. `Lanternfish - S02E01 - Deep Water.mkv` becomes `Lanternfish - S01E13 - Deep Water.mkv`, and the file moves from `Season 02` to `Season 01`.
+The task looks up which episode of the order's provider, TMDB or TVDB, each file holds and where the chosen order puts that episode, and writes that number into the name. Nothing else in the name changes. `Lanternfish - S02E01 - Deep Water.mkv` becomes `Lanternfish - S01E13 - Deep Water.mkv`, and the file moves from `Season 02` to `Season 01`.
 
 A series is renamed completely or not at all, because a series half in one order and half in the other is worse than either.
 
@@ -37,7 +37,7 @@ A series is renamed completely or not at all, because a series half in one order
 <!-- task:summary 3b3ffe32 -->
 
 1. Before anything changes, the run plans every series and saves the watch history of those it will rename.
-2. For each file it takes the TMDB episode Tabularr matched it to. *Compare Episodes* on the series' card under *Episode Matching* in {page:ReviewMatches} shows the matches, and you can correct one there.
+2. For each file it takes the episode of the order's provider that Tabularr matched it to. *Compare Episodes* on the series' card under *Episode Matching* in {page:ReviewMatches} shows the matches, and you can correct one there.
 3. It gives the file the number that episode has in the order. A file holding two episodes is renamed only when both sit next to each other in the order.
 4. It checks the whole series first:
    - Every file has a place.
@@ -72,10 +72,10 @@ A rename moves no file to [the trash](/manual/tasks/trash). The file's [File His
 
 <!-- task:needs 3b3ffe32 -->
 
-The series needs a TMDB match, which brings TMDB's *Aired* and *Absolute* orders with it. A *DVD* order, or an order chosen for that series alone, has to be fetched first:
+The series needs a match on the provider whose order Tabularr numbers it by. That is TVDB when one of TVDB's orders was chosen for the series, in its [Metadata Choices](../media-table/metadata-choices.md) or with *Set in Tabularr* in {page:ReviewMatches}, or when only TVDB holds its episodes, and TMDB otherwise. Tabularr fetches the episodes of a TVDB order when it is chosen. A TMDB match brings TMDB's *Aired* and *Absolute* orders with it, and a TMDB *DVD* order, or an order chosen for that series alone, has to be fetched first:
 
 1. Find the series under *Episode Matching* in {page:ReviewMatches}, where the search field finds it by its name or its TMDB ID.
-2. Choose *Fetch Other TMDB Orders* on its card when the card offers that.
+2. Choose *Fetch Other Orders* on its card when the card offers that.
 
 Tabularr puts watch history back only when *Allow Writing Watch History* is on in the connection's dialog on {page:Settings.Connections}, and it starts off. While it is off, watch history is saved but not put back, and the panel says so above the options.
 
@@ -85,7 +85,7 @@ Tabularr puts watch history back only when *Allow Writing Watch History* is on i
 
 ### Episode Order
 
-*Each Series' Choice* uses the order Tabularr numbers the series by: the one chosen in its [Metadata Choices](../media-table/metadata-choices.md) or with *Set in Tabularr* in {page:ReviewMatches}, else the order Plex plays it in, else the library path's. *Aired*, *DVD*, and *Absolute* use that TMDB order for every series, and skip a series TMDB has no such order for. An absolute order is a single season, so episode 25 becomes `S01E25`.
+*Each Series' Choice* uses the order Tabularr numbers the series by: the one chosen in its [Metadata Choices](../media-table/metadata-choices.md) or with *Set in Tabularr* in {page:ReviewMatches}, else the order Plex plays it in, else the library path's. *Aired*, *DVD*, and *Absolute* use that order of the provider Tabularr numbers each series by, and skip a series the provider has no such order for. An absolute order is a single season, so episode 25 becomes `S01E25`.
 
 ### Allow Partial Renames
 

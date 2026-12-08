@@ -105,6 +105,12 @@ final readonly class EpisodeOrderLine
         return clone($this, ['score' => $score]);
     }
 
+    /** The line marked as Closest, or no longer marked, which {@see EpisodeOrderReviewRow::closestOf()} decides. */
+    public function withBest(bool $best): self
+    {
+        return clone($this, ['best' => $best]);
+    }
+
     /** The line with what Plex shows of the series now, {@see PLEX_CURRENT} or {@see PLEX_LIBRARY}, or ''. */
     public function withInPlexNow(string $inPlexNow): self
     {

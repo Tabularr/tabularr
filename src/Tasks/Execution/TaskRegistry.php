@@ -1809,13 +1809,13 @@ class TaskRegistry implements TaskLabels
             changesConnectedApps: true,
         );
 
-        // Look for New Orders, from the Set Episode Order in Plex dialog, which fetches the series' TMDB orders
-        // again and asks Plex to refresh each, so a dialog of many series holds no web worker.
+        // Look for New Orders, from the Set Episode Order in Plex dialog, which fetches the series' orders from TMDB
+        // and TVDB again and asks Plex to refresh each, so a dialog of many series holds no web worker.
         $definitions[] = new TaskDefinition(
             'bc2eaf70',
             \App\Tasks\System\LookForNewOrdersSystemTask::class,
             'Look for New Orders',
-            'The orders of series are fetched from TMDB again, and Plex is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Plex dialog starts this task and reads the series again when it ends.',
+            'The orders of series are fetched from TMDB and TVDB again, and Plex is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Plex dialog starts this task and reads the series again when it ends.',
             false,
             false,
             1,

@@ -32,6 +32,7 @@ use App\MediaServer\EpisodeOrders\ServerShow;
 use App\MediaServer\EpisodeOrders\ShowOrder;
 use App\MediaServer\EpisodeOrders\ShowRefresh;
 use App\MediaServer\Repositories\MediaServerTitleRepository;
+use App\MetadataProvider\Models\ExternalIdScheme;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\OrderPreview;
 
@@ -432,8 +433,10 @@ class SetEpisodeOrderPreview
             $problem = $planned->isFailure() ? ReaderMessage::of($planned) : $problem;
         }
         $lines = $this->review->linesFor($target->titleId)->log($this->resultHandler, __METHOD__);
-        $best = array_find($lines->isSuccess() ? $lines->getValue() : [], static fn(EpisodeOrderLine $line): bool => $line->best);
         $bestId = $this->planner->bestOf($target);
+        // Plex sets only TMDB's orders, so the line is the TMDB order the planner calls closest, which comes before TVDB's lines of the same kind.
+        $wish = $bestId === '' ? '' : OrderWish::forOrder($bestId)->toString();
+        $best = $wish === '' ? null : array_find($lines->isSuccess() ? $lines->getValue() : [], static fn(EpisodeOrderLine $line): bool => $line->plexWish(ExternalIdScheme::Tmdb) === $wish);
         $fits = $best?->score !== null && $best->score->fits();
 
         return new OrderPreview(

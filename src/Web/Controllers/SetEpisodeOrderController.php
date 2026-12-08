@@ -222,8 +222,8 @@ final class SetEpisodeOrderController
 
     /**
      * POST /ui/set-episode-order/new-orders, Look for New Orders for the series named in `titles`:
-     * it starts the task that fetches each series' orders from TMDB again and asks Plex to refresh
-     * it, and answers the job's id, whose progress the dialog shows over Mercure. Both ask only
+     * it starts the task that fetches each series' orders from TMDB and TVDB again and asks Plex to
+     * refresh it, and answers the job's id, whose progress the dialog shows over Mercure. Both ask only
      * when a person presses the button, and the dialog reads the series from Plex again when the
      * job ends.
      */

@@ -177,7 +177,7 @@ final class MetadataLockRunTest extends WatchHistoryDatabaseTest
         $result = $this->lock(['S01E02'], parents: true);
 
         self::assertSame('3 titles and 2 summaries of 1 series, 1 season, and 1 episode are locked', $result->summary);
-        self::assertContains('1 summary is empty in Plex, or only a number such as Episode 5, and stays open.', $result->details);
+        self::assertContains('1 summary is empty in Plex, or only a number that it makes up such as Episode 5, and stays open.', $result->details);
         self::assertSame(['lock 7 episode 5102 title,summary', 'lock 7 season 91 title', 'lock 7 show 900 title,summary'], array_slice($this->plex->writes, 1));
         self::assertContains('91 season title 41', $this->kept());
         self::assertContains('900 show summary 41', $this->kept());
@@ -734,7 +734,7 @@ final class MetadataLockRunTest extends WatchHistoryDatabaseTest
 
         $result = $this->unlock([], undoOf: 41);
 
-        self::assertSame([LockRefusal::AnotherServer, [LockText::ELSEWHERE]], [$result->refusal, $result->details]);
+        self::assertSame([LockRefusal::AnotherServer, [LockText::elsewhere('Plex')]], [$result->refusal, $result->details]);
         self::assertCount(1, $this->plex->writes);
         self::assertCount(2, $this->kept());
     }
@@ -869,7 +869,7 @@ final class MetadataLockRunTest extends WatchHistoryDatabaseTest
         $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
             VALUES (90, 90, '" . self::FILM . "', 'A Film.mkv', 'mkv', 1, 1, '" . self::NOW . "')");
         $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, guid, title, created_at, updated_at) VALUES (2, 2, 'plex', '8', '700', '{$guid}', 'A Film', '" . self::NOW . "', '" . self::NOW . "')");
-        $this->plex->held['700'] = new LockItem('700', LockItemKind::Movie, '8', $guid, 'A Film', 'About the film', [], '', '700', ['/data/A Film (2020)/A Film.mkv']);
+        $this->plex->held['700'] = new LockItem('700', LockItemKind::Movie, '8', $guid, 'A Film', 'About the film', [], '', '700', ['/data/A Film (2020)/A Film.mkv'], known: str_starts_with($guid, 'plex://'));
     }
 
     /**

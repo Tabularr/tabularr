@@ -1105,8 +1105,9 @@ async function readOneAgain(button) {
 
 /**
  * Look for New Orders: for each checked series of the shown page, or the one series of the dialog,
- * Tabularr fetches its orders from TMDB again and asks Plex to refresh it. A job does it, because
- * each series asks TMDB and Plex, and its progress line shows in the dialog's status as it goes.
+ * Tabularr fetches its orders from TMDB and TVDB again and asks Plex to refresh it. A job does it,
+ * because each series asks TMDB, TVDB, and Plex, and its progress line shows in the dialog's status
+ * as it goes.
  * When the job ends the dialog says what it did and reads those series from Plex again.
  *
  * @param {HTMLElement} button

@@ -22,8 +22,9 @@ use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\TaskPresetOptionsValidator;
 
 /**
- * Unlocks titles and summaries of episodes and movies in Plex, and of seasons and series when asked,
- * whose next refresh fetches them again.
+ * Unlocks titles and summaries of episodes and movies in Plex, Jellyfin, and Emby, and of seasons and
+ * series when asked, on every server that holds the series or movie, whose next refresh fetches them
+ * again.
  *
  * Undo Lock runs it over one run's locks, whatever their field, and leaves every other lock.
  */
@@ -36,7 +37,7 @@ use App\Tasks\Execution\TaskPresetOptionsValidator;
     schedulable  : Schedulable::UndoesAChoice,
     triggerable  : Triggerable::UndoesAChoice,
     changesConnectedApps: true,
-    description  : 'Titles and summaries are unlocked in Plex, whose next refresh fetches them again. Only the locks that Tabularr set are taken away, unless Keep Other Locks is off.',
+    description  : 'Titles and summaries are unlocked in Plex, Jellyfin, and Emby, whose next refresh fetches them again. Only the locks that Tabularr set are taken away, unless Keep Other Locks is off.',
     icon         : 'fa-lock-open',
     category     : 'metadata',
     defaults     : [
@@ -54,13 +55,13 @@ use App\Tasks\Execution\TaskPresetOptionsValidator;
             'key'         => self::OPTION_TITLES,
             'type'        => 'checkbox',
             'label'       => 'Unlock Titles',
-            'description' => 'Plex\'s next refresh fetches the title again.',
+            'description' => 'The media server\'s next refresh fetches the title again.',
         ],
         [
             'key'         => self::OPTION_SUMMARIES,
             'type'        => 'checkbox',
             'label'       => 'Unlock Summaries',
-            'description' => 'Plex\'s next refresh fetches the summary again.',
+            'description' => 'The media server\'s next refresh fetches the summary again.',
         ],
         [
             'key'         => self::OPTION_PARENTS,
@@ -72,7 +73,7 @@ use App\Tasks\Execution\TaskPresetOptionsValidator;
             'key'         => self::OPTION_KEEP,
             'type'        => 'checkbox',
             'label'       => 'Keep Other Locks',
-            'description' => 'Locks set in Plex or by another app stay.',
+            'description' => 'Locks set in the media server by a person or by another app stay.',
         ],
         [
             'key'         => self::OPTION_UNDO_OF,

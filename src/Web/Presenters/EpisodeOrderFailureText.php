@@ -15,7 +15,7 @@ final class EpisodeOrderFailureText
     public static function sentence(string $provider, StoredEpisodeOrder $order): OrderNamedText
     {
         $again = $order->failures >= SettingsRegistry::METADATA_PROVIDER_OWED_FETCH_FAILURE_LIMIT
-            ? 'It failed ' . CountFormatter::withNoun($order->failures, 'time', 'times') . ', so a scan no longer asks for it. Scan & Update and Fetch Other TMDB Orders do.'
+            ? 'It failed ' . CountFormatter::withNoun($order->failures, 'time', 'times') . ', so a scan no longer asks for it. Scan & Update and Fetch Other Orders do.'
             : 'A scan asks again after a wait.';
 
         return OrderNamedText::of(OrderNamedText::name($provider . ' ' . $order->label()), ' could not be fetched: ' . rtrim($order->failure, '.') . '. ' . $again);

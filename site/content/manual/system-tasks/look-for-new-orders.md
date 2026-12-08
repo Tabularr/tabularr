@@ -1,6 +1,6 @@
 ---
 title: Look for New Orders
-description: Look for New Orders fetches the episode orders of series from TMDB again and asks Plex to refresh each one, which is when Plex adds an order that TMDB offers.
+description: Look for New Orders fetches the episode orders of series from TMDB and TVDB again and asks Plex to refresh each one, which is when Plex adds an order that TMDB offers.
 order: 58
 covers:
   - task:bc2eaf70
@@ -17,14 +17,14 @@ It is the task behind the *Look for New Orders* button of the [Set Episode Order
 
 ## What it does
 
-For each series, Tabularr fetches the episode orders TMDB offers again, as *Fetch Other TMDB Orders* on a series' card under *Episode Matching* does, and asks Plex to refresh the series, which is when Plex adds an order that TMDB offers. It also forgets what the dialog read of the series, so the dialog reads it from Plex again when the task ends. No file on your disks changes, and the order a series follows in Plex stays as it is.
+For each series, Tabularr fetches the episode orders TMDB and TVDB offer again, as *Fetch Other Orders* on a series' card under *Episode Matching* does, and asks Plex to refresh the series, which is when Plex adds an order that TMDB offers. It also forgets what the dialog read of the series, so the dialog reads it from Plex again when the task ends. No file on your disks changes, and the order a series follows in Plex stays as it is.
 
 ## How it works
 
 <!-- task:summary bc2eaf70 -->
 
 1. It goes through the series one after another, and the line under the dialog's list says which one it is at, such as "Looking for new orders of 3 of 20 series…".
-2. For each series it asks TMDB for the series' orders, when a TMDB connection is turned on, and keeps every order TMDB answers with the count of your files at the same episode number there.
+2. For each series it asks TMDB and TVDB for the series' orders, each provider only when one of its connections is turned on and it holds the series, and keeps every order each one answers with the count of your files at the same episode number there.
 3. It then asks Plex to refresh the series, when the Plex connection allows it, or only forgets what the dialog read of it, when it doesn't.
 4. When it ends, the dialog's line says how many series it fetched and refreshed, with each problem once, and the dialog reads those series from Plex again.
 
@@ -58,7 +58,7 @@ The series to look at, which the dialog fills in from the series you checked.
 
 <!-- task:skips bc2eaf70 -->
 
-It skips the TMDB fetch when no TMDB connection is turned on, and the refresh when the Plex connection doesn't allow it. A series Plex no longer holds is named in the closing line, and the task goes on with the rest.
+It skips the fetch from TMDB or TVDB when none of that provider's connections is turned on or the provider holds no ID of the series, and the refresh when the Plex connection doesn't allow it. A series Plex no longer holds is named in the closing line, and the task goes on with the rest.
 
 ## What overrides it
 
@@ -78,5 +78,5 @@ It never runs while {task:79e7bc1a} runs, because both read and change what Plex
 |---|---|
 | You check 20 series and press *Look for New Orders* | "Looking for new orders of 20 series…" |
 | It runs | "Looking for new orders of 3 of 20 series…" |
-| It ends | "Tabularr fetched the orders of 20 series from TMDB again. Tabularr asked Plex to refresh 20 series. Plex takes a few seconds for each series, so an order it adds after that shows when you press Read Again from Plex or open the dialog again." |
+| It ends | "Tabularr fetched the orders of 20 series from TMDB and TVDB again. Tabularr asked Plex to refresh 20 series. Plex takes a few seconds for each series, so an order it adds after that shows when you press Read Again from Plex or open the dialog again." |
 | The connection doesn't allow the refresh | "Tabularr did not ask Plex to refresh the series, because Allow Setting Episode Orders is off in its connection." |

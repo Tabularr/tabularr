@@ -3007,7 +3007,9 @@
                 ],
                 "required_connections": [
                     [
-                        "Plex"
+                        "Plex",
+                        "Jellyfin",
+                        "Emby"
                     ]
                 ]
             },
@@ -5255,7 +5257,7 @@
         },
         "3b3ffe32": {
             "label": "Rename Files to Episode Order",
-            "description": "A series' files take the season and episode numbers of a TMDB order.",
+            "description": "A series' files take the season and episode numbers of an order of the provider Tabularr numbers the series by, TMDB or TVDB.",
             "notice": "",
             "category": "rename",
             "labels": [
@@ -5424,7 +5426,7 @@
                 },
                 {
                     "reason": "The series has no such order",
-                    "when": "The series has no TMDB match, or the order was not fetched for it. What is missing follows the reason."
+                    "when": "The series has no match on the provider Tabularr numbers it by, or the order was not fetched for it. What is missing follows the reason."
                 },
                 {
                     "reason": "The order does not hold {files}",
@@ -5436,7 +5438,7 @@
                 },
                 {
                     "reason": "Two files would both be {number}",
-                    "when": "Two files of the series would take one number, as when TMDB lists their episodes as one."
+                    "when": "Two files of the series would take one number, as when the provider lists their episodes as one."
                 },
                 {
                     "reason": "A name holds no number that can be changed",
@@ -14726,7 +14728,7 @@
         },
         "bc2eaf70": {
             "label": "Look for New Orders",
-            "description": "The orders of series are fetched from TMDB again, and Plex is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Plex dialog starts this task and reads the series again when it ends.",
+            "description": "The orders of series are fetched from TMDB and TVDB again, and Plex is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Plex dialog starts this task and reads the series again when it ends.",
             "notice": "",
             "category": "system",
             "labels": [],
@@ -20281,7 +20283,9 @@
                 ],
                 "required_connections": [
                     [
-                        "Plex"
+                        "Plex",
+                        "Jellyfin",
+                        "Emby"
                     ]
                 ]
             },

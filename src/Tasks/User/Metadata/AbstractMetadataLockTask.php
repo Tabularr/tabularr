@@ -50,28 +50,28 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
     #[SkipReason(when: 'Set Episode Order in Plex, Rename Files to Episode Order, or a .plexmatch task changes the series while its episodes are to be locked, or its watch history is being put back. Which one follows the reason.', blocked: true)]
     private const string BUSY = 'Another task is working on the series';
 
-    #[SkipReason(when: 'No enabled Plex connection holds the series or the movie, as of its last sync.', blocked: true)]
-    private const string NOT_THERE = 'It is not in Plex';
+    #[SkipReason(when: 'No enabled Plex, Jellyfin, or Emby connection holds the series or the movie, as of its last sync.', blocked: true)]
+    private const string NOT_THERE = 'It is not in Plex, Jellyfin, or Emby';
 
-    #[SkipReason(when: 'Plex matched the series or the movie to another work, and *Skip Wrong Episodes* is on.', blocked: true)]
-    private const string ANOTHER_WORK = 'Plex shows it as another series or movie';
+    #[SkipReason(when: 'A media server matched the series or the movie to another work, and *Skip Wrong Episodes* is on.', blocked: true)]
+    private const string ANOTHER_WORK = 'A media server shows it as another series or movie';
 
     #[SkipReason(when: '*Allow Locking Metadata* is off in the connection. A dry run needs no permission.', blocked: true)]
     private const string NOT_ALLOWED = "Allow Locking Metadata is off in Tabularr's {server} connection";
 
-    #[SkipReason(when: 'Plex shows every chosen episode or movie wrong, with no match, or empty, or shows other items than its last sync or the dry run. The details say which.', blocked: true)]
+    #[SkipReason(when: 'Every media server that holds it shows every chosen episode or movie wrong, with no match, or empty, or shows other items than its last sync or the dry run. The details say which.', blocked: true)]
     private const string NOTHING_TO_LOCK = 'Nothing in the series or movie can be locked';
 
-    #[SkipReason(when: 'Every chosen field is locked in Plex, by Tabularr, a person, or another app.')]
+    #[SkipReason(when: 'Every chosen field is locked in every media server that holds it, by Tabularr, a person, or another app.')]
     private const string LOCKED_ALREADY = 'It is locked already';
 
     #[SkipReason(when: 'No chosen field is locked, or only locks that the task leaves.')]
     private const string NOTHING_TO_UNLOCK = 'The series or movie has nothing to unlock';
 
-    #[SkipReason(when: 'The Plex connection reaches another server than the one Tabularr locked the series or movie on, by its machine identifier. Nothing there is unlocked, and the locks stay in the record until that server answers at the connection again, or until Forget Earlier Server in ' . SettingsPath::Connections->value . ' forgets them.', blocked: true)]
-    private const string ANOTHER_SERVER = 'Its locks are on another Plex server';
+    #[SkipReason(when: 'The connection reaches another server than the one Tabularr locked the series or movie on, by the ID the server gives itself, which Plex calls its machine identifier. Nothing there is unlocked, and the locks stay in the record until that server answers at the connection again, or until Forget Earlier Server in ' . SettingsPath::Connections->value . ' forgets them.', blocked: true)]
+    private const string ANOTHER_SERVER = 'Its locks are on another media server';
 
-    #[SkipReason(when: 'The connection or its permission was changed while the task ran, or Plex stopped answering, and every series and movie after that is left.', blocked: true)]
+    #[SkipReason(when: 'The connection or its permission was changed while the task ran, or the media server stopped answering, and every series and movie after that is left.', blocked: true)]
     private const string ENDED = 'The run ended before it reached the series or movie';
 
     /** What a run keeps of a series or movie it could not finish, so that a retry of its row takes the same. */

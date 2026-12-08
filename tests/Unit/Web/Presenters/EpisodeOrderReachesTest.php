@@ -44,6 +44,11 @@ final class EpisodeOrderReachesTest extends TestCase
             'TheTVDB\'s order is named where no TMDB order has every file.',
         );
         self::assertSame('', (string) self::row([])->finding(), 'A series with no counted order says nothing.');
+        self::assertSame('TVDB Aired has all 10 files at the same episode number.', (string) self::row([self::tvdb()])->finding(), 'A series with only TVDB\'s orders is counted by them.');
+        self::assertSame(
+            'No order has every file at the same episode number, and the closest, TVDB Aired, has 6 of the 10.',
+            (string) self::row([self::tvdb(new EpisodeOrderScore(6, 4, 0, 0, null))])->finding(),
+        );
     }
 
     public function testAClosedCardSaysWhenTheSeriesShowsRightEverywhere(): void
@@ -250,6 +255,30 @@ final class EpisodeOrderReachesTest extends TestCase
         self::assertSame('Set this order in Tabularr first, because a rename gives the files the numbers of the order Tabularr uses.', self::row($lines, [self::tabularr(1)])->reaches(0, new DateFormatter())[1]->why);
         self::assertSame('Sonarr manages this series and would rename the files back.', self::row($lines, [self::tabularr(0)], managedBy: 'Sonarr')->reaches(0, new DateFormatter())[1]->why);
         self::assertSame([EpisodeOrderReach::NOT_NEEDED, null], self::state(self::row([self::dvd()], [self::tabularr(0)]), 0, 1));
+    }
+
+    public function testTheFilesAreRenamedToATvdbOrderTabularrUsesAsToATmdbOne(): void
+    {
+        $lines = [self::aired(best: true), self::tvdb(new EpisodeOrderScore(5, 5, 0, 0, null))];
+        $files = static fn(EpisodeOrderReviewRow $row): EpisodeOrderReach => self::named($row->reaches(1, new DateFormatter()), 'Files on Disk');
+
+        self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::Rename, 'It gives 5 files the numbers of this order.'], [$files(self::row($lines, [self::tabularr(1)]))->state, $files(self::row($lines, [self::tabularr(1)]))->action, $files(self::row($lines, [self::tabularr(1)]))->why]);
+        self::assertSame('Set this order in Tabularr first, because a rename gives the files the numbers of the order Tabularr uses.', $files(self::row($lines, [self::tabularr(0)]))->why);
+    }
+
+    /**
+     * Every one of TVDB's orders, such as TVDB DVD beside TVDB Aired, gets the panels of a TVDB
+     * order: Plex cannot be set to it once Plex stopped offering TVDB's orders, and its provider
+     * panel opens the series on TVDB.
+     */
+    public function testEveryTvdbOrderGetsThePanelsOfATvdbOrder(): void
+    {
+        $dvd = new EpisodeOrderLine('thetvdb', 'TVDB', 'DVD', 'dvd:', [1 => 10], new EpisodeOrderScore(5, 5, 0, 0, null), false);
+        $row = self::row([self::aired(best: true), self::tvdb(), $dvd], [self::tabularr(0), self::plex(0, [0])]);
+        $panels = $row->reaches(2, new DateFormatter(), self::AFTER_TVDB_STOP);
+
+        self::assertSame([EpisodeOrderReach::NOT_POSSIBLE, EpisodeOrderLine::tvdbInPlexTooltip(new DateFormatter(), self::AFTER_TVDB_STOP)], [self::named($panels, 'Plex Main')->state, self::named($panels, 'Plex Main')->why]);
+        self::assertSame(['TVDB', 'https://thetvdb.com/series/dark'], [self::named($panels, 'TVDB')->name, self::named($panels, 'TVDB')->url]);
     }
 
     public function testTheProviderPanelLinksToWhereTheOrderIsCorrected(): void

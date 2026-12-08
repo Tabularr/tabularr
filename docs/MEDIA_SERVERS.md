@@ -1186,7 +1186,7 @@ sets it, and takes it back. The manual's
 
 | Class | Does |
 |---|---|
-| `OrderTargetRepository` | Names the server's items of the app's series, and the TMDB order that fits each best. |
+| `OrderTargetRepository` | Names the server's items of the app's series, and the order the dialog's best fit sets on each, which is the stored TMDB order with the most files at their own episode numbers, or TMDB's Aired order where its episodes fit and no other is stored, because Plex lists only TMDB's orders. |
 | `EpisodeOrderPlanner` | Reads the show in every library, answers an `OrderWish` with one of its orders, and plans the change. |
 | `WatchMarkMoves` | Says where the watch marks go in a change. |
 | `EpisodeOrderRunner` | Saves, sets, waits, compares, and puts back, one series after another. A pin in one library saves nothing, because it moves no episode. |
@@ -1271,10 +1271,15 @@ while another step shows, so Back keeps its scroll and every check and choice.
 
 ## Metadata locks
 
-`App\MediaServer\MetadataLocks` locks the titles and summaries a server shows now, and unlocks them.
+`App\MediaServer\MetadataLocks` locks the titles and summaries a server shows now, and unlocks them, on
+every Plex, Jellyfin, and Emby server that holds the series or movie.
 [Lock Titles and Summaries in Plex](../site/content/manual/metadata-tasks/lock-titles-and-summaries-in-plex.md) and
 [Unlock Titles and Summaries in Plex](../site/content/manual/metadata-tasks/unlock-titles-and-summaries-in-plex.md) run it, one
-series or movie a row. `MediaServerMetadataLocks` is the port, and Plex implements it.
+series or movie a row, and their labels still name Plex alone, because a rename needs a schema step, as
+[TASK_ENGINE.md "Task identity"](TASK_ENGINE.md#task-identity) says. `MediaServerMetadataLocks` is the
+port, which `PlexMetadataLocks` serves for Plex and `JellyfinFamilyMetadataLocks` for Jellyfin and Emby.
+Each says whether the server knows what an item is, as `LockItem::$known`: Plex by a GUID of its own,
+`plex://`, and Jellyfin and Emby by an ID of a provider in `ProviderIds`.
 
 | Class | Does |
 |---|---|
@@ -1313,12 +1318,13 @@ series or movie a row. `MediaServerMetadataLocks` is the port, and Plex implemen
 - Unlock takes the seasons and the series of the chosen episodes with them only while Unlock Seasons and
   Series is on, which it is unless a person turns it off. With Keep Other Locks on, a season's or the
   series' lock of the app's goes once no episode of the series keeps one. With it off, every lock of the
-  seasons and the series goes once the chosen files are every episode Plex has of the series.
+  seasons and the series goes once the chosen files are every episode the server has of the series.
 - Plex may show two folders as one series, which the sync gives to one of their titles alone. The episodes
   then say which locks are the other's.
 - A kept lock whose text differs was changed by a person or another app, because a refresh and a change of order
   leave a locked text. It stays locked, and the app forgets it. The GUID is no test, since an order change replaces it.
-- A lock is kept by connection, server, item, and field. Another server at the address, by `machineIdentifier`,
+- A lock is kept by connection, server, item, and field. Another server at the address, by the ID the server
+  gives itself, which is Plex's `machineIdentifier` and the `Id` of Jellyfin's and Emby's `/System/Info/Public`,
   has items of the same numbers, so its locks are rows of their own, and Undo Lock and Unlock leave them with
   `LockRefusal::AnotherServer`. They are reached again once that server answers at the connection.
 - A connection that changes, is turned off, or loses its permission ends the run before its next request, and

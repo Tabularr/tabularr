@@ -67,7 +67,7 @@ $orderLabel = $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New O
         <span class="data-table__muted so-progress" data-set-order-progress role="status"></span>
         <button type="button" class="btn btn--sm" data-action="set-episode-order.read-again" data-tooltip="Reads every series on this page from Plex again, whether or not it changed."><?= Icon::Rescan->html() ?> Read Again from Plex</button>
         <?php if ($mode === SetEpisodeOrderController::SET): ?>
-            <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" data-set-order-new-orders data-set-order-on-pick="several" data-tooltip="Fetches the orders of the checked series on this page from TMDB again and asks Plex to refresh them."><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
+            <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" data-set-order-new-orders data-set-order-on-pick="several" data-tooltip="Fetches the orders of the checked series on this page from TMDB and TVDB again and asks Plex to refresh them."><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
         <?php endif; ?>
     </div>
 </div>

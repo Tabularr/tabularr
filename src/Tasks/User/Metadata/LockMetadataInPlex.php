@@ -25,12 +25,13 @@ use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\Models\TaskResultProfile;
 
 /**
- * Locks the titles and summaries Plex shows now of episodes and movies, and of seasons and series when
- * asked, so no refresh and no change of order replaces them. It writes no text.
+ * Locks the titles and summaries that Plex, Jellyfin, and Emby show now of episodes and movies, and of
+ * seasons and series when asked, on every server that holds the series or movie, so no refresh and no
+ * change of order replaces them. It writes no text.
  *
  * A dry run keeps what it showed of each item, and the run that carries it out locks an item only
  * while it is the same. A dry run marks every series and movie it reaches, so a series that a dry
- * run stopped by Run for Real never reached is locked as Plex shows it when the real run reaches
+ * run stopped by Run for Real never reached is locked as the server shows it when the real run reaches
  * it, as a run with no dry run locks it.
  */
 #[Task(
@@ -42,7 +43,7 @@ use App\Tasks\Execution\Models\TaskResultProfile;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     changesConnectedApps: true,
-    description  : 'Plex keeps the title and the summary it shows now for each episode and movie, through every refresh and every change of episode order. It suits a series that has ended and whose episodes are right today, and a movie whose title is right today.',
+    description  : 'Plex, Jellyfin, and Emby keep the title and the summary they show now for each episode and movie, through every refresh and every change of episode order. It suits a series that has ended and whose episodes are right today, and a movie whose title is right today.',
     icon         : 'fa-lock',
     category     : 'metadata',
     defaults     : [
@@ -59,13 +60,13 @@ use App\Tasks\Execution\Models\TaskResultProfile;
             'key'         => self::OPTION_TITLES,
             'type'        => 'checkbox',
             'label'       => 'Lock Titles',
-            'description' => 'Plex keeps the title it shows now, through every refresh and change of order.',
+            'description' => 'Each media server keeps the title it shows now, through every refresh and change of order.',
         ],
         [
             'key'         => self::OPTION_SUMMARIES,
             'type'        => 'checkbox',
             'label'       => 'Lock Summaries',
-            'description' => 'Plex keeps the summary it shows now, through every refresh and change of order.',
+            'description' => 'Each media server keeps the summary it shows now, through every refresh and change of order.',
         ],
         [
             'key'         => self::OPTION_PARENTS,
@@ -77,7 +78,7 @@ use App\Tasks\Execution\Models\TaskResultProfile;
             'key'         => self::OPTION_SKIP_WRONG,
             'type'        => 'checkbox',
             'label'       => 'Skip Wrong Episodes',
-            'description' => 'A file Plex shows as another episode or with no match is left unlocked, since a lock would keep the wrong text.',
+            'description' => 'A file that a media server shows as another episode or with no match is left unlocked there, since a lock would keep the wrong text.',
         ],
     ],
     mutatesFiles : false,
@@ -138,7 +139,7 @@ final class LockMetadataInPlex extends AbstractMetadataLockTask implements TaskO
     /**
      * What the dry run this run carries out showed of the series or movie, an empty list for one
      * it reached and showed nothing of, and null for one it never reached, which a dry run that
-     * Run for Real stopped leaves. A dry run marks the series it reaches here, before it asks Plex.
+     * Run for Real stopped leaves. A dry run marks the series it reaches here, before it asks a server.
      */
     #[\Override]
     protected function preview(string $titlePath): Result

@@ -74,15 +74,16 @@ final readonly class StoredEpisodeOrder
     }
 
     /**
-     * Puts the better fit first, and of orders that fit equally the one a media server offers, as
-     * {@see EpisodeOrderRepository::ordersOf()} does with the stored counts.
+     * Puts the order with the most files at their own number first, and of orders with as many the
+     * one a media server offers, then the one with the fewest files to review or without a match,
+     * as {@see EpisodeOrderRepository::ordersOf()} does with the stored counts.
      */
     public static function byFit(self $a, self $b): int
     {
         $rank = static fn(self $order): array => [
             -($order->score->same ?? 0),
-            ($order->score->review ?? 0) + ($order->score->missing ?? 0),
             $order->offeredByServer ? 0 : 1,
+            ($order->score->review ?? 0) + ($order->score->missing ?? 0),
             match ($order->order) {
                 EpisodeOrder::Aired     => 0,
                 EpisodeOrder::Alternate => 1,

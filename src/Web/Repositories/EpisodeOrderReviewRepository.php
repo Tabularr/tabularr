@@ -473,20 +473,31 @@ class EpisodeOrderReviewRepository
     }
 
     /**
-     * Hides a series from the view, or shows it again.
+     * Hides a series from the view on the row of a person's choices of `$service`, or shows it
+     * again by clearing the hide on the row of every provider, because the grouping hides a series
+     * that any provider's row hides.
      *
      * @return Result<int>
      */
-    public function setHidden(int $titleId, string $tmdb, bool $hidden): Result
+    public function setHidden(int $titleId, string $service, bool $hidden): Result
     {
+        if (!$hidden) {
+            return $this->runner->execute(
+                'UPDATE metadataprovider_title_choices SET episode_orders_hidden_at = NULL WHERE media_title_id = :media_title_id AND episode_orders_hidden_at IS NOT NULL',
+                [':media_title_id' => [$titleId, SQLITE3_INTEGER]],
+                'episode orders unhide',
+                LogCategory::forClass(self::class),
+            );
+        }
+
         return $this->runner->execute(
             'INSERT INTO metadataprovider_title_choices (media_title_id, service, episode_orders_hidden_at)
              VALUES (:media_title_id, :service, :hidden_at)
              ON CONFLICT(media_title_id, service) DO UPDATE SET episode_orders_hidden_at = excluded.episode_orders_hidden_at',
             [
                 ':media_title_id' => [$titleId, SQLITE3_INTEGER],
-                ':service'        => [$tmdb, SQLITE3_TEXT],
-                ':hidden_at'      => $hidden ? [DbClock::now(), SQLITE3_TEXT] : [null, SQLITE3_NULL],
+                ':service'        => [$service, SQLITE3_TEXT],
+                ':hidden_at'      => [DbClock::now(), SQLITE3_TEXT],
             ],
             'episode orders hide',
             LogCategory::forClass(self::class),

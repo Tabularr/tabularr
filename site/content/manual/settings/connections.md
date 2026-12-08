@@ -128,7 +128,7 @@ The permissions of a media server, under a heading such as Plex Permissions in i
 |---|---|---|
 | *Allow Writing Watch History* | Plex, Jellyfin, or Emby | {task:56b77da5} puts a saved watch history back, and {task:79e7bc1a} puts back the marks an order change moved. |
 | *Allow Setting Episode Orders* | Plex | {task:79e7bc1a} sets which order a series follows. |
-| *Allow Locking Metadata* | Plex | {task:20c92dd9} and {task:f716a4f8} lock and unlock titles and summaries. |
+| *Allow Locking Metadata* | Plex, Jellyfin, or Emby | {task:20c92dd9} and {task:f716a4f8} lock and unlock titles and summaries. |
 | *Allow Changing Library Agents* | Plex | *Add to Plex* on {page:Settings.Metadata} switches the libraries you check to another agent. |
 
 A task refused for want of one says which permission is off in which connection.

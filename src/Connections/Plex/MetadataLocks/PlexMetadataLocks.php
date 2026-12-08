@@ -146,7 +146,12 @@ final class PlexMetadataLocks implements MediaServerMetadataLocks
         return array_values(array_unique(array_filter(array_map(Cast::toInt(...), $remoteIds), static fn(int $key): bool => $key > 0)));
     }
 
-    /** @param array<array-key, mixed> $page */
+    /**
+     * The item a page shows. Plex knows what an item is when its agent matched it, which gives it a
+     * GUID of Plex's own, `plex://`, where an item with no match has a `local://` one.
+     *
+     * @param array<array-key, mixed> $page
+     */
     private static function item(string $remoteId, array $page): ?LockItem
     {
         $kind = LockItemKind::tryFrom(Cast::toString($page['type'] ?? ''));
@@ -189,6 +194,7 @@ final class PlexMetadataLocks implements MediaServerMetadataLocks
             Cast::toInt($page['parentIndex'] ?? 0),
             Cast::toInt($page['index'] ?? 0),
             Cast::toInt($page['leafCount'] ?? 0),
+            str_starts_with(Cast::toString($page['guid'] ?? ''), 'plex://'),
         );
     }
 

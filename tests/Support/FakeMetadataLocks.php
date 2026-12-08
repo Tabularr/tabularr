@@ -114,6 +114,7 @@ final class FakeMetadataLocks implements MediaServerMetadataLocks
             $item->season,
             $item->number,
             $item->episodes,
+            $guid === null ? $item->known : str_starts_with($guid, 'plex://'),
         );
     }
 

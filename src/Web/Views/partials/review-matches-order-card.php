@@ -10,6 +10,7 @@ use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderReach;
+use App\Web\Presenters\EpisodeOrderReaches;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeOrderWayAction;
 use App\Web\Presenters\InlineStatus;
@@ -34,7 +35,7 @@ use App\Web\Presenters\ViewEscape;
  *
  * Nothing remembers the order a card is open on but the card itself: the article carries it in
  * `hx-vals` as `card_order`, which every request sent from inside the card inherits, so Set in
- * Tabularr, its Undo, Fetch Other TMDB Orders, Hide for This Series, and the redraw when a task
+ * Tabularr, its Undo, Fetch Other Orders, Hide for This Series, and the redraw when a task
  * ends draw the card again in its own place, open on the same order. A load of the list opens
  * every card closed again, and only such a load moves a card to the view it now belongs to.
  *
@@ -103,7 +104,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
             <?php endif; ?>
             <?php if ($row->canFetchOrders): ?>
                 <button type="button" class="btn btn--sm btn--holds-press" data-row-action="fetch-orders" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-orders/fetch"
-                        hx-target="closest [data-match-target]" hx-swap="outerHTML"<?= $busy ?> data-tooltip="Asks TMDB for every other episode order of this series and counts your files in each"><?= $spinner ?> Fetch Other TMDB Orders</button>
+                        hx-target="closest [data-match-target]" hx-swap="outerHTML"<?= $busy ?> data-tooltip="Asks TMDB and TVDB for every other episode order of this series and counts your files in each"><?= $spinner ?> Fetch Other Orders</button>
             <?php endif; ?>
             <?php if ($group !== EpisodeOrderGroup::Fits): ?>
                 <button type="button" class="btn btn--sm" data-row-action="hide" data-row-icon="<?= $group === EpisodeOrderGroup::Hidden ? 'preview' : 'hide-hidden' ?>" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-orders/<?= $group === EpisodeOrderGroup::Hidden ? 'unhide' : 'hide' ?>" hx-vals='{"from":"review"}'
@@ -162,7 +163,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
         <?php if ((string) $finding !== '' || $row->lines !== []): ?>
             <div class="pm-finding" data-card-finding>
                 <?php if ((string) $finding !== ''): ?><p class="pm-finding__line"><?= $finding->namedHtml() ?></p><?php endif; ?>
-                <?php if ($row->lines !== []): ?><p class="pm-finding__hint">Click an order's name to see what it would do in Tabularr, Plex, your files, and TMDB.</p><?php endif; ?>
+                <?php if ($row->lines !== []): ?><p class="pm-finding__hint"><?= ViewEscape::escape(EpisodeOrderReaches::hint($row)) ?></p><?php endif; ?>
             </div>
         <?php endif; ?>
     <?php else: ?>

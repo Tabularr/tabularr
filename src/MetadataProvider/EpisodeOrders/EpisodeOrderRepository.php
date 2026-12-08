@@ -21,6 +21,7 @@ use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\MetadataProvider\Models\EpisodeOrder;
+use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\Models\MetadataProviderEpisodeOrder;
 use App\MetadataProvider\Repositories\MetadataProviderOwedFetchRepository;
 use App\MetadataProvider\Support\MetadataProviderWinningRow;
@@ -35,14 +36,22 @@ class EpisodeOrderRepository
                     o.at_number, o.at_another, o.needs_review, o.without_match, o.newest_fits, o.failure, o.failures, o.next_try_at';
 
     /**
-     * 1 when a media server in use offers the order for the series, as Plex lists the TMDB orders it
-     * offers for a show, else 0. Among orders that fit equally the one a server offers comes first,
-     * so the order Tabularr suggests is one a person can also set in Plex.
+     * The start of the condition that a media server in use lists the order for the series, as Plex
+     * lists the orders it offers for a show. {@see serverOffers()} ends it with how the server's
+     * entry names an order of the provider.
      */
-    private const string SERVER_OFFERS = "EXISTS (SELECT 1 FROM mediaserver_titles x, json_each(x.remote_episode_orders_json) j
+    private const string SERVER_LISTS = "EXISTS (SELECT 1 FROM mediaserver_titles x, json_each(x.remote_episode_orders_json) j
                     WHERE x.media_title_id = o.media_title_id AND x.remote_episode_orders_json IS NOT NULL AND x.matched_another_work = 0
-                      AND +x.connection_id IN " . ConnectionInUseSql::IN_USE_IDS . "
-                      AND json_extract(j.value, '$.tmdb') = CASE o.order_id WHEN '' THEN o.episode_order ELSE o.order_id END)";
+                      AND +x.connection_id IN " . ConnectionInUseSql::IN_USE_IDS . ' AND ';
+
+    /** A TMDB order is listed by its group's id, or `aired` for TMDB's own seasons, in the entry's `tmdb`. */
+    private const string TMDB_LISTED = "json_extract(j.value, '$.tmdb') = CASE o.order_id WHEN '' THEN o.episode_order ELSE o.order_id END)";
+
+    /**
+     * A TVDB order is listed by the id Plex gives it, which `ServerShow::orderIdOf()` names, and
+     * TVDB's named alternates have none.
+     */
+    private const string TVDB_LISTED = "o.order_id = '' AND json_extract(j.value, '$.id') = CASE o.episode_order WHEN 'aired' THEN 'tvdbAiring' WHEN 'dvd' THEN 'tvdbDvd' WHEN 'absolute' THEN 'tvdbAbsolute' END)";
 
     /** An order that answered holds a season, and one that only ever failed holds none. */
     private const string ANSWERED = "o.seasons_json <> '{}'";
@@ -368,30 +377,45 @@ class EpisodeOrderRepository
 
     /**
      * The orders of these series for one provider, the best fit first, with their members where
-     * asked for.
+     * asked for. The most files at their own number come first, then an order a media server in use
+     * lists for the series, so the order Tabularr suggests is one a person can also set in Plex, then
+     * the fewest files to review or without a match, and then the aired order before the others, as
+     * {@see StoredEpisodeOrder::byFit()} sorts orders counted now. `$scheme` is the provider's id
+     * scheme, which says how a server names its orders.
      *
      * @param non-empty-list<int> $titleIds
      * @return Result<list<StoredEpisodeOrder>>
      */
-    public function ordersOf(array $titleIds, string $service, bool $members = false): Result
+    public function ordersOf(array $titleIds, string $service, bool $members = false, ExternalIdScheme $scheme = ExternalIdScheme::Tmdb): Result
     {
         $in = SqlFragment::inList('o.media_title_id', $titleIds, new SqlPlaceholderAllocator());
 
         return $this->read(
-            'SELECT ' . self::COLUMNS . ', ' . self::SERVER_OFFERS . ' AS server_offers' . ($members ? ', o.members_json' : '') . "
+            'SELECT ' . self::COLUMNS . ', ' . self::serverOffers($scheme) . ' AS server_offers' . ($members ? ', o.members_json' : '') . "
                FROM metadataprovider_episode_orders o
               WHERE " . $in->sql . ' AND o.service = :service AND ' . self::ANSWERED . "
                 AND o.connection_id = (SELECT MIN(x.connection_id) FROM metadataprovider_episode_orders x WHERE x.media_title_id = o.media_title_id AND x.service = o.service AND x.seasons_json <> '{}'
                                        AND " . MetadataProviderWinningRow::connectionIsOn('x.connection_id') . ")
-              ORDER BY o.media_title_id, COALESCE(o.at_number, 0) DESC, COALESCE(o.needs_review, 0) + COALESCE(o.without_match, 0), server_offers DESC,
+              ORDER BY o.media_title_id, COALESCE(o.at_number, 0) DESC, server_offers DESC, COALESCE(o.needs_review, 0) + COALESCE(o.without_match, 0),
                        CASE o.episode_order WHEN 'aired' THEN 0 WHEN 'alternate' THEN 1 WHEN 'dvd' THEN 2 ELSE 3 END, o.id",
             $in->bindings + [':service' => [$service, SQLITE3_TEXT]],
         );
     }
 
+    /** 1 when a media server in use lists the order for the series, else 0, as SQL over `o`. */
+    private static function serverOffers(ExternalIdScheme $scheme): string
+    {
+        return match ($scheme) {
+            ExternalIdScheme::Tmdb => self::SERVER_LISTS . self::TMDB_LISTED,
+            ExternalIdScheme::Tvdb => self::SERVER_LISTS . self::TVDB_LISTED,
+            default                => '0',
+        };
+    }
+
     /**
-     * Deletes the orders fetched before an instant, which the provider's terms do not let it keep,
-     * and forgets that they were fetched.
+     * Deletes the orders fetched before an instant, which TMDB's terms do not let it keep, and
+     * forgets that they were fetched. TVDB's terms set no limit, but its orders live in the same
+     * table and take the same rule.
      *
      * @return Result<int>
      */

@@ -148,8 +148,7 @@ $viewText = match (true) {
     $notFound => 'Each title listed here was searched for by its folder name on a provider it needs, and the search found nothing.',
     $yoursView => 'Each title listed here has a match you decided on one provider, a record you confirmed or that the provider does not hold the title, newest first. Clear Decision gives the title back to automatic matching on that provider.',
     $missing === null && $matchingOff => 'Match Titles by Name is off, so Tabularr searches TVDB and TMDB by name for no title, and no title waits here to be decided.',
-    $missing === null => 'Each title here has more than one candidate on a provider it needs, and Tabularr could not decide between them.'
-        . (($review['episodes'] ?? false) ? ' A series matched on TVDB is among them while it has no TMDB match, because it needs one under Episode Matching.' : ''),
+    $missing === null => 'Each title here has more than one candidate on a provider it needs, and Tabularr could not decide between them.',
     default => 'Each title listed here has no ' . substr($viewLabel, strlen('Missing ')) . ' match, and the mark above its name says why.',
 };
 $titlesView = !$orders && !$wrong && !$moved && !$hiddenFiles;
@@ -176,8 +175,8 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
         </div>
         <?php if ($orderGroup === EpisodeOrderGroup::Changed && $review['changes'] !== []): ?>
             <button type="button" class="btn btn--sm" data-action="set-episode-order.open-dialog" data-set-order-mode="undo" data-set-order-group="changed">Undo All…</button>
-        <?php elseif ($review['orders'] !== [] && ($orderGroup === EpisodeOrderGroup::Switch || $orderGroup === EpisodeOrderGroup::Ended)): ?>
-            <button type="button" class="btn btn--sm btn--primary" data-action="set-episode-order.open-dialog" data-set-order-mode="<?= $orderGroup === EpisodeOrderGroup::Ended ? 'pin' : 'set' ?>" data-set-order-group="<?= ViewEscape::escape($orderGroup->value) ?>"><?= $orderGroup === EpisodeOrderGroup::Ended ? Icon::Pin->html() . ' Pin to TVDB…' : Icon::EpisodeOrder->html() . ' Set in Plex…' ?></button>
+        <?php elseif ($review['orders'] !== [] && $orderGroup === EpisodeOrderGroup::Switch): ?>
+            <button type="button" class="btn btn--sm btn--primary" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-group="<?= ViewEscape::escape($orderGroup->value) ?>"><?= Icon::EpisodeOrder->html() ?> Set in Plex…</button>
         <?php endif; ?>
     </div>
 <?php else: ?>

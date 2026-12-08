@@ -31,8 +31,7 @@ final class MatchesViewNameTest extends TestCase
         yield 'hidden' => [ReviewMatchesQuery::HIDDEN, '', '', null, 'Hidden', 'Title: Hidden'];
         yield 'order found' => [ReviewMatchesQuery::ORDERS, 'switch', '', null, 'Order Found', 'Episode: Order Found'];
         yield 'no order match' => [ReviewMatchesQuery::ORDERS, 'needs', '', null, 'No Match', 'Episode: No Match'];
-        yield 'kept on tvdb' => [ReviewMatchesQuery::ORDERS, 'ended', '', null, 'Kept on TVDB', 'Episode: Kept on TVDB'];
-        yield 'missing tmdb' => [ReviewMatchesQuery::ORDERS, 'unmatched', '', null, 'Missing TMDB', 'Episode: Missing TMDB'];
+        yield 'missing a match' => [ReviewMatchesQuery::ORDERS, 'unmatched', '', null, 'Missing a Match', 'Episode: Missing a Match'];
         yield 'not fetched' => [ReviewMatchesQuery::ORDERS, 'unfetched', '', null, 'Not Fetched', 'Episode: Not Fetched'];
         yield 'no episodes' => [ReviewMatchesQuery::ORDERS, 'not', '', null, 'No Episodes', 'Episode: No Episodes'];
         yield 'matched series' => [ReviewMatchesQuery::ORDERS, 'fits', '', null, 'Matched', 'Episode: Matched'];
