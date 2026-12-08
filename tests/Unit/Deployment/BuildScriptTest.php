@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Deployment;
 
+use App\Core\AppVersion;
 use App\Core\Process\ProcessEnvironment;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -133,9 +134,10 @@ final class BuildScriptTest extends TestCase
         self::assertStringContainsString('[build] this run builds ' . self::RELEASE_WITHOUT_ARM64 . '.', $run['output']);
         self::assertStringNotContainsString('Cannot build yet', $this->section($run['output'], $sentence), 'The missing arm64 runtime stopped the release.');
         self::assertStringContainsString('deploy/macos/build-app.sh', $run['output']);
-        self::assertStringContainsString('Tabularr-0.1.0.1-beta.dmg', $run['output']);
-        self::assertStringContainsString('deploy\\repository\\repository.ps1 sign -Version 0.1.0.1~beta', $run['output']);
-        self::assertStringContainsString('php tools/prepare-release.php --release=0.1.0-beta --from=deploy', $run['output']);
+        // The scratch repository counts one commit, so the build number is 1 whatever the release is.
+        self::assertStringContainsString('Tabularr-' . AppVersion::VERSION . '.1-' . AppVersion::CHANNEL . '.dmg', $run['output']);
+        self::assertStringContainsString('deploy\\repository\\repository.ps1 sign -Version ' . AppVersion::VERSION . '.1~' . AppVersion::CHANNEL, $run['output']);
+        self::assertStringContainsString('php tools/prepare-release.php --release=' . AppVersion::VERSION . '-' . AppVersion::CHANNEL . ' --from=deploy', $run['output']);
     }
 
     /**
