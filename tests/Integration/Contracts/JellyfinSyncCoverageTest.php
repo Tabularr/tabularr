@@ -50,18 +50,21 @@ final class JellyfinSyncCoverageTest extends RecordedSyncDatabaseTest
     private bool $targetFails = false;
     private MediaServerSyncPipeline $pipeline;
 
-    /** The stored remote id avoids a library listing when one tracked title changes. */
+    /**
+     * The stored remote id avoids a library listing when one tracked title changes. The title
+     * shows no cast yet, so the pass reads its people by the same id once its item is written.
+     */
     public function testAChangedTitleUsesOnlyItsRemoteIdAndPreservesItsNeighbor(): void
     {
         $service = $this->service();
         $this->syncScopedForPaths($service, MediaServerService::from('jellyfin'), [$this->scope], false);
         $queries = $this->itemQueries();
 
-        self::assertSame([Cast::toString($this->movies[0]['Id'])], array_column($queries, 'Ids'));
+        self::assertSame([Cast::toString($this->movies[0]['Id']), Cast::toString($this->movies[0]['Id'])], array_column($queries, 'Ids'));
         self::assertSame([Cast::toString($this->movies[0]['Name']), 'Neighbor'], [$this->db->querySingle('SELECT title FROM mediaserver_titles WHERE media_title_id = 1'), $this->db->querySingle('SELECT title FROM mediaserver_titles WHERE media_title_id = 2')]);
     }
 
-    /** A full sync rereads both tracked titles through the library's movie grain. */
+    /** A full sync rereads both tracked titles through the library's movie grain, and then the people of both in one batch. */
     public function testAForcePassWalksItsLibraryAndRefreshesBothTrackedTitles(): void
     {
         $service = $this->service();
@@ -69,7 +72,7 @@ final class JellyfinSyncCoverageTest extends RecordedSyncDatabaseTest
         $stats = $sync->syncAll(MediaServerService::from('jellyfin'));
 
         self::assertSame([2, Cast::toString($this->movies[1]['Name'])], [$stats['jellyfin']->getTitles(), $this->db->querySingle('SELECT title FROM mediaserver_titles WHERE media_title_id = 2')]);
-        self::assertSame([['ParentId' => $this->libraryId, 'IncludeItemTypes' => 'Movie', 'StartIndex' => '0', 'Limit' => '500', 'SortBy' => 'SortName,Name,DateCreated', 'SortOrder' => 'Ascending']], $this->itemQueries());
+        self::assertSame([['ParentId' => $this->libraryId, 'IncludeItemTypes' => 'Movie', 'StartIndex' => '0', 'Limit' => '500', 'SortBy' => 'SortName,Name,DateCreated', 'SortOrder' => 'Ascending'], ['Ids' => Cast::toString($this->movies[0]['Id']) . ',' . Cast::toString($this->movies[1]['Id'])]], $this->itemQueries());
     }
 
     /** A clean empty response permits a title-scoped sweep and preserves the neighbor. */
@@ -223,6 +226,8 @@ final class JellyfinSyncCoverageTest extends RecordedSyncDatabaseTest
             self::createStub(\App\MediaServer\FolderWatchStatusStore::class),
             $sweeps,
             new MediaServerEntryRepository($this->main, $factory, $this->logger),
+            new \App\Library\Identity\PeopleRepository($this->main, $factory, $this->logger),
+            self::createStub(\App\Connections\Registry\ConnectionRegistry::class),
         );
     }
 

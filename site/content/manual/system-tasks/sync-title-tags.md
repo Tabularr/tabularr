@@ -1,6 +1,6 @@
 ---
 title: Sync Title Tags
-description: Sync Title Tags gives titles the tags your Auto Tagging rules owe them, and sends tag changes to Sonarr, Radarr, Lidarr, and Plex and takes theirs in.
+description: Sync Title Tags gives titles the tags your Auto Tagging rules owe them, and sends tag changes to Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby and takes theirs in.
 order: 24
 covers:
   - task:15411cb5
@@ -16,7 +16,7 @@ It runs by itself every day and after a full sync of a connected app. Run it you
 
 ## What it does
 
-A tag set here and the same tag in Sonarr, Radarr, Lidarr, or Plex drift apart over time. This task brings them back in line, and a value it cannot be sure of never removes a tag.
+A tag set here and the same tag in Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby drift apart over time. This task brings them back in line, and a value it cannot be sure of never removes a tag.
 
 ## How it works
 
@@ -28,7 +28,7 @@ A tag set here and the same tag in Sonarr, Radarr, Lidarr, or Plex drift apart o
 4. It copies what changed in the connected app onto the titles here.
 5. It compares what is left and sends the differences.
 
-The order matters: because changes are copied in before comparing, a tag added in the other app is brought here instead of being deleted there. Jellyfin and Emby do not take part.
+The order matters: because changes are copied in before comparing, a tag added in the other app is brought here instead of being deleted there.
 
 ### Undo
 
@@ -38,7 +38,7 @@ It changes no media file, but it does change tags here and in the connected apps
 
 <!-- task:needs 15411cb5 -->
 
-It needs a Sonarr, Radarr, Lidarr, or Plex connection that is turned on. Without one, the run says so and ends. Plex needs an API key in Tabularr even if its server accepts requests without one.
+It needs a Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection that is turned on. Without one, the run says so and ends. Plex needs an API key in Tabularr even if its server accepts requests without one. Jellyfin and Emby need an API key and a server administrator, because Tabularr reads and writes a title's tags as that administrator.
 
 ## Options
 
@@ -70,9 +70,17 @@ Its built-in schedule runs it every day at 04:00, and a connection's own schedul
 
 ## Pitfalls and quirks
 
-### Plex music has no labels
+### Media servers tag only movies and series
 
-Plex labels only movies and series, so no link reaches an album.
+Plex labels only movies and series, and Tabularr sends Jellyfin and Emby tags only to movies and series too, so no link reaches an album.
+
+### Jellyfin and Emby save the whole title
+
+Jellyfin and Emby take a title's tags only as part of the whole title, so Tabularr reads the title, changes only its tags, sends all of it back, and reads it again to check the tags. A change you make to that title in the server at the same moment can be lost. A title whose tags read back otherwise counts as a change the server refused, as [What it skips](#what-it-skips) says.
+
+### Jellyfin's tags include TMDB keywords
+
+Jellyfin fills a title's tags with the keywords TMDB gives it, such as *new york city* or *sitcom*, so a Jellyfin connection holds many more tags than you made yourself. Set its sync's *Tags* to *Only Matching* before you turn its *Mode* to *Automatic*, or each keyword becomes a tag here.
 
 ## Examples
 
@@ -81,4 +89,4 @@ With no connection, each run ends with the line beside it.
 | Run | Closing line |
 |---|---|
 | *Preview Changes Only* | Title tag sync preview completed. |
-| The default | Completed: no connection syncs tags, because no Sonarr, Radarr, Lidarr, or Plex connection is turned on. |
+| The default | Completed: no connection syncs tags, because no Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection is turned on. |

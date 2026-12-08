@@ -339,6 +339,54 @@ class PeopleRepository
     }
 
     /**
+     * Resolves the person a Jellyfin or Emby credit names, by name, creating the row when none
+     * matches, and records the photo the server sent. Returns 0 for a blank name or a failed write.
+     *
+     * A Jellyfin or Emby person id names a person on one server only, so the row takes no key, and a
+     * person is found by name, the exact spelling first, as a metadata provider's credit finds one.
+     * A later Plex credit with a key adopts the row, because a row with no key is no other person's.
+     * The photo address names the connection that stored it. It replaces a stored photo only when
+     * the row has no Plex key, because a Plex photo comes from the person Plex knows by key, and
+     * only when the row has no photo or `$replacesPhoto` allows the stored one to go, which the sync
+     * allows for an address of its own connection or of a connection that is not in use. So two
+     * servers that both credit a person do not give the row their own address in turns. An absent
+     * photo keeps the stored one. The row is stamped as {@see findOrCreatePlexPerson()} stamps it.
+     *
+     * @param \Closure(string): bool $replacesPhoto
+     */
+    public function findOrCreateServerPerson(string $name, ?string $photoUrl, \Closure $replacesPhoto): int
+    {
+        $name = trim($name);
+        if ($name === '') {
+            return 0;
+        }
+
+        for ($round = 0; $round < 2; $round++) {
+            $found = $this->runner->fetchOne(self::NAME_LOOKUP_SQL, [':name' => [$name, SQLITE3_TEXT]], 'server person by name', LogCategory::forClass(self::class));
+            if ($found->isFailure()) {
+                return 0;
+            }
+            $row = $found->getValue();
+            if ($row === null) {
+                return $this->insertPlexPerson($name, null, $photoUrl);
+            }
+            $storedKey = RowCast::nullableString($row['mediaserver_person_key'] ?? null);
+            $storedPhoto = RowCast::nullableString($row['photo_url'] ?? null);
+            $photo = $storedPhoto;
+            if ($photoUrl !== null && $storedKey === null && $photoUrl !== $storedPhoto
+                && (trim((string) $storedPhoto) === '' || $replacesPhoto((string) $storedPhoto))) {
+                $photo = $photoUrl;
+            }
+            $personId = $this->refreshPerson($row, $storedKey, $photo);
+            if ($personId !== null) {
+                return $personId;
+            }
+        }
+
+        return 0;
+    }
+
+    /**
      * The person a Plex credit names, by key and then by name, or null when none matches,
      * or false when a read fails.
      *
@@ -379,12 +427,26 @@ class PeopleRepository
      */
     private function refreshPlexPerson(array $row, ?string $plexKey, ?string $photoUrl): ?int
     {
+        $storedKey = RowCast::nullableString($row['mediaserver_person_key'] ?? null);
+        $storedPhoto = RowCast::nullableString($row['photo_url'] ?? null);
+        // A credit with no key may name someone else, so it never replaces a keyed person's photo.
+        $photo = $plexKey === null && $storedKey !== null ? $storedPhoto : ($photoUrl ?? $storedPhoto);
+
+        return $this->refreshPerson($row, $storedKey ?? $plexKey, $photo);
+    }
+
+    /**
+     * Writes `$key` and `$photo` onto a found person when either differs from the row, and the
+     * real clock when the row holds no credit and is older than half the grace. Returns the
+     * person's id, 0 on a failed write, or null when the row is gone.
+     *
+     * @param array<string, mixed> $row
+     */
+    private function refreshPerson(array $row, ?string $key, ?string $photo): ?int
+    {
         $personId = RowCast::int($row['id'] ?? null);
         $storedKey = RowCast::nullableString($row['mediaserver_person_key'] ?? null);
         $storedPhoto = RowCast::nullableString($row['photo_url'] ?? null);
-        $key = $storedKey ?? $plexKey;
-        // A credit with no key may name someone else, so it never replaces a keyed person's photo.
-        $photo = $plexKey === null && $storedKey !== null ? $storedPhoto : ($photoUrl ?? $storedPhoto);
         // The sweep compares the stored string with its cutoff, so this compares the same way.
         $halfGraceAgo = (new \DateTimeImmutable(DbClock::now(), new \DateTimeZone('UTC')))
             ->modify('-' . (SettingsRegistry::UNLINKED_PERSON_GRACE_HOURS * 30) . ' minutes')
@@ -645,6 +707,36 @@ class PeopleRepository
         }
 
         return Result::successWithArray($out, 'Titles with other credits read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The titles among `$titleIds` that show a credit, from any source, by the rule every read of a
+     * title's people follows, {@see ConnectionInUseSql::creditCounts()}. A Jellyfin or Emby plain
+     * pass reads the people of the others only, because asking a server for them costs.
+     *
+     * @param list<int> $titleIds
+     * @return Result<list<int>>
+     */
+    public function titleIdsWithCredits(array $titleIds): Result
+    {
+        $out = [];
+        foreach (array_chunk(array_values(array_unique($titleIds)), 500) as $chunk) {
+            $in = SqlBoundList::in('mt.id', $chunk, new SqlPlaceholderAllocator());
+            /* sql-identifier: the IN list is a SqlFragment run of bound placeholders, and ConnectionInUseSql gives static SQL over a literal alias */
+            $ids = $this->runner->fetchColumnList(
+                'SELECT mt.id FROM media_titles mt WHERE ' . $in->sql . ' AND EXISTS (
+                     SELECT 1 FROM media_title_people mtp WHERE mtp.media_title_id = mt.id AND ' . ConnectionInUseSql::creditCounts('mtp') . ')',
+                $in->bindings,
+                'titles that show a credit',
+                LogCategory::forClass(self::class),
+            );
+            if ($ids->isFailure()) {
+                return $ids;
+            }
+            array_push($out, ...array_map(RowCast::int(...), $ids->getValue()));
+        }
+
+        return Result::successWithArray($out, 'Titles with credits read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

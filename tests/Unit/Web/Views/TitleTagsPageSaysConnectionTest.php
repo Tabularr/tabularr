@@ -7,7 +7,7 @@ namespace Tests\Unit\Web\Views;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The Title Tags page calls each Sonarr, Radarr, Lidarr, and Plex it syncs with a connection,
+ * The Title Tags page calls each Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby it syncs with a connection,
  * the name Settings > Connections gives it, and never an app.
  *
  * The test reads every text a person reads on the page and in its dialogs, which are the string

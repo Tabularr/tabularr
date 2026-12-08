@@ -16,6 +16,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
 use App\Core\Utils\Cast;
+use App\Core\Utils\Json;
 use App\MediaServer\Notify\MediaServerUpdateType;
 use JsonException;
 use Throwable;
@@ -1419,6 +1420,187 @@ class JellyfinFamilyApiClient
         return $item !== []
             ? Result::successWithArray($item, '', LogLevel::Debug)
             : Result::runtimeFailure('The server no longer names item ' . $itemId . '.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The name of every tag the server's movies and series carry, read in one request.
+     *
+     * Jellyfin answers the names in the `Tags` list of `/Items/Filters`, and Emby, which has no
+     * such route, answers `{Name, Id}` objects at `/Tags`. Both read with the user that
+     * {@see getAdministratorUserId()} gives. Measured on 2026-12-08 on Jellyfin 10.11.11 with
+     * 2,282 tags in 0.06 s, and on Emby 4.9.5.0 in 0.01 s. Neither route answers which titles
+     * carry a tag, which the library walk reads from each title's own `Tags` or `TagItems`.
+     *
+     * @return Result<list<string>>
+     */
+    public function getTagNames(string $baseUrl, #[\SensitiveParameter] string $token, bool $emby, string $userId): Result
+    {
+        $query = http_build_query(['Recursive' => 'true', 'IncludeItemTypes' => 'Movie,Series', 'UserId' => $userId]);
+        $result = $this->getJson($baseUrl, $token, ($emby ? '/Tags?' : '/Items/Filters?') . $query);
+        if ($result->isFailure()) {
+            return $result;
+        }
+        $names = $emby
+            ? array_map(static fn(mixed $tag): mixed => Cast::toStringKeyedArray($tag)['Name'] ?? null, Cast::toList($result->getValue()['Items'] ?? null))
+            : Cast::toList($result->getValue()['Tags'] ?? null);
+
+        return Result::successWithArray(
+            Cast::toUniqueTrimmedNonEmptyStringList($names),
+            'Tag names read.',
+            LogLevel::Debug,
+        )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Changes the tags of one item, and answers the tags the server holds for it afterwards.
+     *
+     * The server saves an item through `POST /Items/{id}`, which replaces the whole item with the
+     * body, so a field the body leaves out is emptied. So the item is read whole first, from
+     * `/Items/{id}?userId=` on Jellyfin and from the user's `/Users/{user}/Items/{id}` on Emby,
+     * whose plain `/Items/{id}` answers 404, only its tags are changed, Jellyfin's `Tags` list or
+     * Emby's `TagItems`, and all of it is posted back as it was read. The JSON is decoded to
+     * objects, so an empty object such as `ImageBlurHashes` goes back as an object and not as a
+     * list. The item is then read again, and its tags as the server then holds them are the
+     * answer. `$tag` is added, or with `$add` false removed, matched without letter case, because
+     * both servers find a title by a tag without it. An item whose tags would not change is not
+     * written, and its tags as read are the answer.
+     *
+     * Measured on 2026-12-08 on Jellyfin 10.11.11 and Emby 4.9.5.0: the write answers 204, every
+     * other field reads back as it was, the item's `DateLastSaved` moves, so the next filtered walk
+     * reads it, and neither server starts a refresh of the item.
+     *
+     * @return Result<list<string>>
+     */
+    public function updateItemTags(string $baseUrl, #[\SensitiveParameter] string $token, bool $emby, string $userId, string $itemId, string $tag, bool $add): Result
+    {
+        $path = $emby
+            ? '/Users/' . rawurlencode($userId) . '/Items/' . rawurlencode($itemId)
+            : '/Items/' . rawurlencode($itemId) . '?' . http_build_query(['userId' => $userId]);
+        $read = $this->readItemObject($baseUrl, $token, $path);
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $item = $read->getValue();
+        $before = self::itemTagNames($item, $emby);
+        $others = array_values(array_filter($before, static fn(string $name): bool => mb_strtolower($name) !== mb_strtolower($tag)));
+        $after = $add ? (count($others) === count($before) ? [...$before, $tag] : $before) : $others;
+        if ($after === $before) {
+            return Result::successWithArray($before, 'The item carries those tags already.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        if ($emby) {
+            $kept = [];
+            foreach (Cast::toList($item->TagItems ?? null) as $tagItem) {
+                if ($tagItem instanceof \stdClass) {
+                    $kept[Cast::toString($tagItem->Name ?? '')] = $tagItem;
+                }
+            }
+            $item->TagItems = array_map(static fn(string $name): \stdClass => $kept[$name] ?? (object) ['Name' => $name], $after);
+        } else {
+            $item->Tags = $after;
+        }
+
+        $url = rtrim($baseUrl, '/') . '/Items/' . rawurlencode($itemId);
+        $body = Json::encodeValue($item, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
+        if ($body === null) {
+            return Result::invalidJsonFailure('The item ' . $itemId . ' could not be encoded to send back.')->withCategory(LogCategory::forClass(self::class));
+        }
+        try {
+            $response = $this->httpClient->request('POST', $url, [
+                'Accept: application/json',
+                ...JellyfinFamilyAuth::headers($token),
+            ], $body, [
+                'connect_timeout' => SettingsRegistry::JELLYFIN_FAMILY_API_CONNECT_TIMEOUT_SECONDS,
+                'timeout'         => SettingsRegistry::JELLYFIN_FAMILY_API_FETCH_TIMEOUT_SECONDS,
+                'follow_location' => false,
+            ]);
+        } catch (Throwable $e) {
+            return Result::runtimeFailure(
+                'The item update failed: ' . UrlRedactor::redactHttpMessage($e->getMessage(), $url, JellyfinFamilyAuth::headers($token)),
+                LogLevel::Warning,
+            )->withCategory(LogCategory::forClass(self::class));
+        }
+        if ($response['status'] < 200 || $response['status'] >= 300) {
+            return Result::runtimeFailure('HTTP ' . $response['status'] . ' from ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $again = $this->readItemObject($baseUrl, $token, $path);
+        if ($again->isFailure()) {
+            return $again;
+        }
+
+        return Result::successWithArray(self::itemTagNames($again->getValue(), $emby), 'Item tags written.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Each item's `People`, by item ID, for the movies and series `$ids` names.
+     *
+     * The field is asked for alone, because it is what makes it cost: on Jellyfin 10.11.11, 50
+     * movies by ID took 0.38 s with `People` and 0.01 s without, and a page of 500 movies 4.1 s
+     * against 0.5 s. So the walk asks for no `People` and this reads them for the titles that need them.
+     *
+     * @param list<string> $ids
+     * @return Result<array<string, array<array-key, mixed>>>
+     */
+    public function getPeopleByIds(string $baseUrl, #[\SensitiveParameter] string $token, array $ids, ?string $userId): Result
+    {
+        $items = $this->requestItemsByIds($baseUrl, $token, $ids, 'People', $userId);
+        if ($items->isFailure()) {
+            return $items;
+        }
+        $byId = [];
+        foreach ($items->getValue() as $item) {
+            $id = trim(Cast::toString($item['Id'] ?? ''));
+            if ($id !== '') {
+                $byId[$id] = $item;
+            }
+        }
+
+        return Result::successWithArray($byId, count($byId) . ' of ' . count($ids) . ' item(s) read with their people.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * One item read whole and decoded to objects, so it can be posted back as it was read.
+     *
+     * @return Result<\stdClass>
+     */
+    private function readItemObject(string $baseUrl, #[\SensitiveParameter] string $token, string $path): Result
+    {
+        $url = rtrim($baseUrl, '/') . $path;
+        try {
+            $response = $this->httpClient->get($url, ['Accept: application/json', ...JellyfinFamilyAuth::headers($token)], [
+                'connect_timeout' => SettingsRegistry::JELLYFIN_FAMILY_API_CONNECT_TIMEOUT_SECONDS,
+                'timeout'         => SettingsRegistry::JELLYFIN_FAMILY_API_FETCH_TIMEOUT_SECONDS,
+                'follow_location' => false,
+            ]);
+            if ($response['status'] < 200 || $response['status'] >= 300) {
+                return Result::runtimeFailure('HTTP ' . $response['status'] . ' from ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            }
+            $item = json_decode($response['body'], false, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException $e) {
+            return Result::invalidJsonFailure('Invalid JSON from ' . UrlRedactor::redact($url) . ': ' . $e->getMessage())->withCategory(LogCategory::forClass(self::class));
+        } catch (Throwable $e) {
+            return Result::runtimeFailure('The item read failed: ' . UrlRedactor::redactHttpMessage($e->getMessage(), $url, JellyfinFamilyAuth::headers($token)), LogLevel::Warning)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+        if (!$item instanceof \stdClass || trim(Cast::toString($item->Id ?? '')) === '') {
+            return Result::runtimeFailure('The server answered no item at ' . UrlRedactor::redact($url) . '.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithObject($item, 'Item read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The tag names an item read whole carries: Jellyfin's `Tags` strings, or the names of Emby's `TagItems`.
+     *
+     * @return list<string>
+     */
+    private static function itemTagNames(\stdClass $item, bool $emby): array
+    {
+        $tags = $emby
+            ? array_map(static fn(mixed $tag): mixed => $tag instanceof \stdClass ? ($tag->Name ?? null) : null, Cast::toList($item->TagItems ?? null))
+            : Cast::toList($item->Tags ?? null);
+
+        return Cast::toUniqueTrimmedNonEmptyStringList($tags);
     }
 
     /**

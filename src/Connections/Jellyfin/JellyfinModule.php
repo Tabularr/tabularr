@@ -6,6 +6,7 @@ namespace App\Connections\Jellyfin;
 
 use App\Config\SettingsRegistry;
 use App\Connections\Jellyfin\Cover\JellyfinFamilyArtworkSource;
+use App\Connections\Jellyfin\Cover\JellyfinFamilyCastPhotoSource;
 use App\Connections\Jellyfin\Notify\JellyfinFamilyNfoReader;
 use App\Connections\Jellyfin\Notify\JellyfinFamilyNotifyClient;
 use App\Connections\Jellyfin\Probes\JellyfinFamilyConnectionTester;
@@ -20,6 +21,7 @@ use App\Connections\Jellyfin\Services\JellyfinFamilyNfoSavers;
 use App\Connections\Jellyfin\Services\JellyfinFamilySyncService;
 use App\Connections\Jellyfin\SignIn\JellyfinFamilyPasswordSignIn;
 use App\Connections\Jellyfin\SignIn\JellyfinQuickConnect;
+use App\Connections\Jellyfin\Tags\JellyfinFamilyRemoteTagGateway;
 use App\Connections\Jellyfin\WatchHistory\JellyfinFamilyWatchHistory;
 use App\Connections\Registry\ApiKeyLocation;
 use App\Connections\Registry\ConnectionChange;
@@ -95,12 +97,12 @@ final class JellyfinModule implements ConnectionModule
         'movie'  => ['{tmdb-', '[tmdbid-', '[tmdbid=', '{imdb-', '[imdbid-', '[imdbid='],
     ];
 
-    /** Both walk from an incremental baseline, which their Get Latest action distrusts. */
+    /** Both walk from an incremental baseline, which their Get Latest action distrusts, and both write a title's cast. */
     public static function descriptors(): array
     {
         return [
-            new ConnectionTypeDescriptor('jellyfin', ConnectionRole::MediaServer, 'Jellyfin', 8096, 'jellyfin', ScanRequests::Off, scanUnit: 'libraries', scanWeights: new ConnectionScanWeights(plainScan: 4, update: 5, deepUpdate: 54, rereadMediaInfo: 2, baseline: 2, heldAlbumMicroseconds: 81_000), tableAlias: 'j', headerTag: 'JF', incrementalWalk: true, scopeCosts: new ConnectionScopeCosts(SettingsRegistry::JELLYFIN_TARGETED_ITEM_COST_MICROSECONDS, SettingsRegistry::JELLYFIN_WALK_FILE_COST_MICROSECONDS, SettingsRegistry::JELLYFIN_SCAN_WALK_FILE_COST_MICROSECONDS), updateTaskKey: '73a56416', syncTaskKey: '506e6fc9', apiKeyLocation: new ApiKeyLocation(SettingsPath::of('Dashboard', 'API Keys'), '/web/#/dashboard/keys'), changes: [ConnectionChange::WatchHistory], fieldsNotGiven: ['collection'], readsAlbumNfo: true, changedFileCategories: self::CHANGED_FILE_CATEGORIES, titleQuestionAnswers: self::JELLYFIN_TITLE_ANSWERS, folderIdTags: self::JELLYFIN_FOLDER_ID_TAGS),
-            new ConnectionTypeDescriptor('emby', ConnectionRole::MediaServer, 'Emby', 8096, 'emby', ScanRequests::Off, scanUnit: 'libraries', scanWeights: new ConnectionScanWeights(plainScan: 4, update: 7, deepUpdate: 10, rereadMediaInfo: 2, baseline: 2, heldAlbumMicroseconds: 97_000), tableAlias: 'eb', incrementalWalk: true, scopeCosts: new ConnectionScopeCosts(SettingsRegistry::EMBY_TARGETED_ITEM_COST_MICROSECONDS, SettingsRegistry::EMBY_WALK_FILE_COST_MICROSECONDS, SettingsRegistry::EMBY_SCAN_WALK_FILE_COST_MICROSECONDS), updateTaskKey: 'b299c95a', syncTaskKey: '17fdcb5c', apiKeyLocation: new ApiKeyLocation(SettingsPath::of('Settings', 'API Keys'), '/web/index.html#!/apikeys'), changes: [ConnectionChange::WatchHistory], fieldsNotGiven: ['collection'], changedFileCategories: self::CHANGED_FILE_CATEGORIES, titleQuestionAnswers: self::EMBY_TITLE_ANSWERS, folderIdTags: self::EMBY_FOLDER_ID_TAGS),
+            new ConnectionTypeDescriptor('jellyfin', ConnectionRole::MediaServer, 'Jellyfin', 8096, 'jellyfin', ScanRequests::Off, scanUnit: 'libraries', scanWeights: new ConnectionScanWeights(plainScan: 4, update: 5, deepUpdate: 54, rereadMediaInfo: 2, baseline: 2, heldAlbumMicroseconds: 81_000), tableAlias: 'j', headerTag: 'JF', incrementalWalk: true, scopeCosts: new ConnectionScopeCosts(SettingsRegistry::JELLYFIN_TARGETED_ITEM_COST_MICROSECONDS, SettingsRegistry::JELLYFIN_WALK_FILE_COST_MICROSECONDS, SettingsRegistry::JELLYFIN_SCAN_WALK_FILE_COST_MICROSECONDS), updateTaskKey: '73a56416', syncTaskKey: '506e6fc9', apiKeyLocation: new ApiKeyLocation(SettingsPath::of('Dashboard', 'API Keys'), '/web/#/dashboard/keys'), writesCast: true, changes: [ConnectionChange::WatchHistory], fieldsNotGiven: ['collection'], readsAlbumNfo: true, changedFileCategories: self::CHANGED_FILE_CATEGORIES, titleQuestionAnswers: self::JELLYFIN_TITLE_ANSWERS, folderIdTags: self::JELLYFIN_FOLDER_ID_TAGS),
+            new ConnectionTypeDescriptor('emby', ConnectionRole::MediaServer, 'Emby', 8096, 'emby', ScanRequests::Off, scanUnit: 'libraries', scanWeights: new ConnectionScanWeights(plainScan: 4, update: 7, deepUpdate: 10, rereadMediaInfo: 2, baseline: 2, heldAlbumMicroseconds: 97_000), tableAlias: 'eb', incrementalWalk: true, scopeCosts: new ConnectionScopeCosts(SettingsRegistry::EMBY_TARGETED_ITEM_COST_MICROSECONDS, SettingsRegistry::EMBY_WALK_FILE_COST_MICROSECONDS, SettingsRegistry::EMBY_SCAN_WALK_FILE_COST_MICROSECONDS), updateTaskKey: 'b299c95a', syncTaskKey: '17fdcb5c', apiKeyLocation: new ApiKeyLocation(SettingsPath::of('Settings', 'API Keys'), '/web/index.html#!/apikeys'), writesCast: true, changes: [ConnectionChange::WatchHistory], fieldsNotGiven: ['collection'], changedFileCategories: self::CHANGED_FILE_CATEGORIES, titleQuestionAnswers: self::EMBY_TITLE_ANSWERS, folderIdTags: self::EMBY_FOLDER_ID_TAGS),
         ];
     }
 
@@ -124,6 +126,8 @@ final class JellyfinModule implements ConnectionModule
             JellyfinFamilyChangeFeed::class,
             JellyfinFamilyWatchHistory::class,
             JellyfinFamilyNfoSavers::class,
+            JellyfinFamilyRemoteTagGateway::class,
+            JellyfinFamilyCastPhotoSource::class,
         ];
     }
 }

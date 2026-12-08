@@ -14,6 +14,13 @@ use App\MediaServer\ValueObjects\MediaServerLibraryState;
  * incremental or artist-scoped pass, proved its own coverage and stamped only what it
  * fetched. Sweeping its library would delete every row it skipped, so it never joins.
  *
+ * A walk answered every change of the library up to its start when it read every item the
+ * server saved before that moment, either all at once or since an earlier walk that had read
+ * the rest. A complete walk did, and so did the Jellyfin family's filtered walk once it proved
+ * itself, because it read every item saved since the last walk that covered the library began.
+ * The pipeline notes such a library's folders, which Get Recent Changes from Managers and
+ * Servers relies on to read a library at most once a run.
+ *
  * A complete walk may also prove that the library can be swept on its own on a pass that does
  * not sweep, which the Jellyfin family's walk does when its count check started it and it saw
  * every item the server counts. The pipeline then removes that library's stale rows at once and
@@ -35,6 +42,7 @@ final readonly class MediaServerLibraryWalk
         public ?MediaServerLibraryState $watermark = null,
         public ?MediaServerLibraryState $sweptWatermark = null,
         public ?MediaServerLibraryState $checkedStamps = null,
+        public bool                     $answeredEveryChange = false,
     ) {}
 
     /**
@@ -43,7 +51,7 @@ final readonly class MediaServerLibraryWalk
      */
     public static function complete(?MediaServerLibraryState $watermark): self
     {
-        return new self(true, $watermark);
+        return new self(true, $watermark, answeredEveryChange: true);
     }
 
     /**
@@ -54,12 +62,21 @@ final readonly class MediaServerLibraryWalk
      */
     public static function completeAndSweepable(MediaServerLibraryState $watermark, MediaServerLibraryState $sweptWatermark): self
     {
-        return new self(true, $watermark, $sweptWatermark);
+        return new self(true, $watermark, $sweptWatermark, answeredEveryChange: true);
     }
 
     public static function narrowed(): self
     {
         return new self(false);
+    }
+
+    /**
+     * A narrowed walk that read every item the server saved since the last walk that covered the
+     * library began, so it answered every change of the library up to its own start.
+     */
+    public static function narrowedThroughItsStart(): self
+    {
+        return new self(false, answeredEveryChange: true);
     }
 
     /**

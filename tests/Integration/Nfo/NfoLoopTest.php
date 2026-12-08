@@ -240,6 +240,21 @@ final class NfoLoopTest extends NfoWriterDatabaseTest
         self::assertSame(['director', 'actor'], $this->planSeries(new NfoWriteOptions(without: ['themoviedb']))->differences()['removed']);
     }
 
+    /**
+     * A credit a media server's sync wrote has that server as its source, so leaving Jellyfin out
+     * of a file leaves its cast out, and leaving Plex out keeps it.
+     */
+    public function testAServerCreditsSourceIsTheServerThatWroteIt(): void
+    {
+        $this->credit('actor', 'Ann Actor', 'Ann');
+        $this->exec('UPDATE media_title_people SET server_connection_id = 3');
+        $this->merged();
+        $this->write($this->planSeries());
+
+        self::assertSame([], $this->planSeries(new NfoWriteOptions(without: ['plex']))->differences()['removed']);
+        self::assertSame(['actor'], $this->planSeries(new NfoWriteOptions(without: ['jellyfin']))->differences()['removed']);
+    }
+
     /** A name the server gave is the stored one once the server is an echo, and its source stays known. */
     public function testTheSourceOfAStoredValueStaysKnown(): void
     {

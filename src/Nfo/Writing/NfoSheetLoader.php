@@ -122,7 +122,9 @@ class NfoSheetLoader
     }
 
     /**
-     * The title's people. A cast a media server read back from a file Tabularr wrote is left out.
+     * The title's people, each with the source that gave it: the provider that wrote it, the media
+     * server whose sync wrote it, or the NFO file. A cast a media server read back from a file
+     * Tabularr wrote is left out.
      *
      * @param list<string> $without
      * @return Result<list<array{role: string, name: string, character: string, source: string}>>
@@ -133,8 +135,9 @@ class NfoSheetLoader
         $roles = SqlFragment::inList('c.role_kind', self::ROLES, $allocator);
         $rows = $this->runner->fetchAll(
             /* sql-identifier: TitleCastEcho builds static SQL over a placeholder and the service catalog, the IN list is a SqlFragment */
-            'SELECT p.name, c.role_kind, c.character_name, c.provider_connection_id, cn.type, ' . TitleCastEcho::predicate(':id') . ' AS echoes
+            'SELECT p.name, c.role_kind, c.character_name, c.provider_connection_id, cn.type, sc.type AS server_type, ' . TitleCastEcho::predicate(':id') . ' AS echoes
                FROM media_title_people c JOIN people p ON p.id = c.person_id LEFT JOIN connections cn ON cn.id = c.provider_connection_id
+               LEFT JOIN connections sc ON sc.id = c.server_connection_id
               WHERE c.media_title_id = :id AND ' . $roles->sql . ' AND ' . ConnectionInUseSql::creditCounts('c') . ' ORDER BY c.sort_order, c.id',
             [':id' => [$titleId, SQLITE3_INTEGER], ...$roles->bindings],
             'nfoCredits',
@@ -147,8 +150,9 @@ class NfoSheetLoader
         $credits = [];
         foreach ($rows->getValue() as $row) {
             $connection = RowCast::nullableInt($row['provider_connection_id'] ?? null);
+            $serverType = RowCast::string($row['server_type'] ?? null);
             $source = match (true) {
-                $connection === null => $server,
+                $connection === null => $serverType !== '' ? $serverType : $server,
                 $connection === 0    => MetadataSource::NFO,
                 default              => RowCast::string($row['type'] ?? null),
             };

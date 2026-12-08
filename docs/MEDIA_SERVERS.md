@@ -343,13 +343,14 @@ On the third purge's database the rule flags 76 items: Plex 56, Jellyfin 15, and
 the IMDb ID it flagged 135, and 59 of those held the manager's or a provider's IMDb ID. Judging
 the whole table takes about 1.4 s.
 
-A Plex item newly judged another work owes its title a fetch with credits from every usable
-metadata provider connection, through `runtime.metadataprovider_owed_fetches.credits`. The
-provider's stored answer can be current and hold no credits, because a title with a Plex cast
-asks for none. The next provider pass that covers the title fetches it with credits even so, so the
-title shows the provider's cast. A judgment from the sync, one from the merge, and a
-clear of a Plex connection's data owe it.
-Jellyfin and Emby write no cast, so their items owe nothing.
+A Plex, Jellyfin, or Emby item newly judged another work owes its title a fetch with credits from
+every usable metadata provider connection, through `runtime.metadataprovider_owed_fetches.credits`.
+The provider's stored answer can be current and hold no credits, because a title with a server's
+cast asks for none. The next provider pass that covers the title fetches it with credits even so,
+so the title shows the provider's cast. A judgment from the sync, one from the merge, and a clear of
+a server connection's data owe it. The merge's clear takes only the cast of the server whose items
+all matched another work, so a title Plex and Jellyfin both hold keeps the cast of the one whose
+item is the title.
 
 ## Which servers serve a path
 

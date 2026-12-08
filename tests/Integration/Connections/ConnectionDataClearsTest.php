@@ -84,6 +84,27 @@ final class ConnectionDataClearsTest extends TestCase
         self::assertCount(3, $this->rows('SELECT id FROM media_titles'));
     }
 
+    /**
+     * Clearing the only Jellyfin takes the cast it wrote and leaves Plex's, both of the title they
+     * share and of the titles Jellyfin never held, because each server's cast is its own.
+     */
+    public function testClearingJellyfinTakesItsCastAndLeavesTheCastPlexWrote(): void
+    {
+        $this->write("INSERT INTO connections (id, config_key, name, type, properties_json) VALUES (5, 'jellyfin', 'Jellyfin', 'jellyfin', '{}')");
+        $this->write("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, created_at, updated_at) VALUES (10, 5, 'jellyfin', 'j10', :now, :now)");
+        $this->write("INSERT INTO people (name, created_at, updated_at) VALUES ('Jellyfin Person', :now, :now)");
+        $this->credit(10, 'Jellyfin Person', 'actor');
+        $this->write("UPDATE media_title_people SET server_connection_id = 5 WHERE person_id = (SELECT id FROM people WHERE name = 'Jellyfin Person')");
+        $this->write("UPDATE media_title_people SET server_connection_id = 1 WHERE provider_connection_id IS NULL AND role_kind = 'actor' AND server_connection_id IS NULL AND media_title_id IN (10, 11)");
+        $before = $this->rows("SELECT c.media_title_id, p.name FROM media_title_people c JOIN people p ON p.id = c.person_id WHERE p.name <> 'Jellyfin Person' ORDER BY c.media_title_id, p.name");
+
+        self::assertSame(1, $this->credits(5), 'The dialog counts only the cast Jellyfin wrote.');
+        $this->clear(5);
+
+        self::assertSame($before, $this->rows('SELECT c.media_title_id, p.name FROM media_title_people c JOIN people p ON p.id = c.person_id ORDER BY c.media_title_id, p.name'));
+        self::assertNotContains('Jellyfin Person', $this->column('SELECT name FROM people'));
+    }
+
     public function testTheLastPlexTakesTheCastOfTitlesNoPlexHoldsAnyMore(): void
     {
         $this->write('UPDATE connections SET deleted_at = :now WHERE id = 2');

@@ -1,6 +1,6 @@
 ---
 title: Title Tags
-description: A title tag is your own label on a whole title, and it can link to the tags of Sonarr, Radarr, Lidarr, and Plex. Auto Tagging gives tags by rule, on the file name or anything else the Media Table filters on. These are the dialogs that make, link, and sync title tags.
+description: A title tag is your own label on a whole title, and it can link to the tags of Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby. Auto Tagging gives tags by rule, on the file name or anything else the Media Table filters on. These are the dialogs that make, link, and sync title tags.
 order: 6
 where:
   - Settings → Title Tags
@@ -46,7 +46,7 @@ Come here to make tags for your titles, to have rules add and remove them, and t
 
 ## The Title Tags page
 
-{page:Settings.Tags} opens with a card for each connection that has tags: Sonarr, Radarr, and Lidarr tags, and Plex labels. Its *Off*, *Review*, and *Automatic* switch is the connection's sync mode, the arrows button syncs it now, and the gear opens its [sync settings](#sync-settings).
+{page:Settings.Tags} opens with a card for each connection that has tags: Sonarr, Radarr, Lidarr, Jellyfin, and Emby tags, and Plex labels. Its *Off*, *Review*, and *Automatic* switch is the connection's sync mode, the arrows button syncs it now, and the gear opens its [sync settings](#sync-settings).
 
 Below the cards, the left column narrows the list. It holds:
 
@@ -311,7 +311,7 @@ A rule an [import](#export-and-import) adds arrives turned off. Check its condit
 A tag set is a bundle of tags and the *Auto Tagging* rules that give them: each tag with its group, color, icon, and whether the *Media Panel* shows it. You can add one that comes with Tabularr, or one from a file, such as a set you copied from [presets.tabularr.com](https://presets.tabularr.com), and share your own the same way.
 
 <!-- fold What can a set never carry? -->
-A set holds no connection, no link to a Sonarr, Radarr, Lidarr, or Plex tag, no send, no safety policy, and nothing that names one of your libraries or folders. Tabularr refuses a set that holds any of these, and says which part, before it shows you anything of it. A rule that matches a part of a folder's name, such as *anime*, is fine.
+A set holds no connection, no link to a Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby tag, no send, no safety policy, and nothing that names one of your libraries or folders. Tabularr refuses a set that holds any of these, and says which part, before it shows you anything of it. A rule that matches a part of a folder's name, such as *anime*, is fine.
 <!-- /fold -->
 
 *Tag Sets* opens from the left column of {page:Settings.Tags}, under *Auto Tagging*. It is the same browser as *Templates* in a [preset builder](/manual/media-table/columns#browse-presets). *Included* holds the sets that come with Tabularr, such as *Starter Rules*, and *Online* the sets people shared on [presets.tabularr.com](/manual/media-table/columns#presets-from-the-website), with their stars. Each card shows a set's tags as chips and how many rules it brings. Search, sort, narrow by category, or switch between *Expanded*, *Compact*, and *List*.
@@ -430,4 +430,6 @@ Links added or removed in *Edit Tag* apply at once. *Cancel* closes the dialog b
 
 A tag created in Sonarr, Radarr, or Lidarr is lowercase with dashes, such as `keep-forever`, so its name there can be different from its name here.
 
-Plex labels movies and series, but not music albums. Jellyfin and Emby aren't part of tag sync.
+Plex, Jellyfin, and Emby tag movies and series, but not music albums.
+
+Jellyfin and Emby keep on each title the spelling a tag was saved with, so Tabularr sends a tag the server has already in the server's own spelling, and a new tag as you typed it. Jellyfin's tags also include the keywords it reads from TMDB, which can run to thousands, so set the connection's *Tags* to *Only Matching* in its [sync settings](#sync-settings) before you set its *Mode* to *Automatic*.

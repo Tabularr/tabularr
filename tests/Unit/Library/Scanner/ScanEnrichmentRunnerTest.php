@@ -2349,7 +2349,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         $familyApi->expects(self::once())->method('findTitlesByProviderIds')->with(self::anything(), self::anything(), 'tv', 'Series', ['Tvdb.465690'])->willReturn(Result::successWithArray([]));
         $familyApi->expects(self::never())->method('getItems');
         $familyApi->expects(self::never())->method('getItemsByIds');
-        $family = new \App\Connections\Jellyfin\Services\JellyfinFamilySyncService($familyApi, $writer, $titles, $libraries, $targets, self::createStub(\App\Connections\Jellyfin\Services\JellyfinFamilyIdentityRefresher::class), $handler, $logger, self::createStub(\App\MediaServer\FolderWatchStatusStore::class), new \App\MediaServer\Repositories\MediaServerSweepRepository($main, $factory, $logger), $entries);
+        $family = new \App\Connections\Jellyfin\Services\JellyfinFamilySyncService($familyApi, $writer, $titles, $libraries, $targets, self::createStub(\App\Connections\Jellyfin\Services\JellyfinFamilyIdentityRefresher::class), $handler, $logger, self::createStub(\App\MediaServer\FolderWatchStatusStore::class), new \App\MediaServer\Repositories\MediaServerSweepRepository($main, $factory, $logger), $entries, new \App\Library\Identity\PeopleRepository($main, $factory, $logger), self::createStub(\App\Connections\Registry\ConnectionRegistry::class));
         $sync = new \App\MediaServer\Sync\MediaServerSync($pipeline, new \App\MediaServer\Sync\MediaServerAdapters(['plex' => $plex, 'jellyfin' => $family, 'emby' => $family]), $logger);
         $pending = new \App\MediaServer\Sync\MediaServerOwedReads(
             $pendingRepo,

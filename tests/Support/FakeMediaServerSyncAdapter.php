@@ -87,6 +87,8 @@ final class FakeMediaServerSyncAdapter implements MediaServerSyncAdapter
      * @param int $unmatchedFiles files each walk counts as unmatched
      * @param list<string> $types the types the adapter claims to speak
      * @param bool $failListing whether the library listing fails
+     * @param list<string> $throughStartIds libraries whose walk reports itself narrowed but
+     *        answering every change of the library up to its start
      */
     public function __construct(
         private readonly array    $libraries,
@@ -98,6 +100,7 @@ final class FakeMediaServerSyncAdapter implements MediaServerSyncAdapter
         private readonly int      $unmatchedFiles = 0,
         private readonly array    $types = ['plex'],
         private readonly bool     $failListing = false,
+        private readonly array    $throughStartIds = [],
     ) {}
 
     public function types(): array
@@ -177,6 +180,10 @@ final class FakeMediaServerSyncAdapter implements MediaServerSyncAdapter
         }
         for ($i = 0; $i < $this->unmatchedFiles; $i++) {
             $run->stats->incrementUnmatchedFiles();
+        }
+
+        if (in_array($library->id, $this->throughStartIds, true)) {
+            return MediaServerLibraryWalk::narrowedThroughItsStart();
         }
 
         return in_array($library->id, $this->narrowedIds, true)

@@ -164,7 +164,7 @@ final class TagSyncSettingsService
         $connection = $found->getValue();
         if ($connection === null) {
             return Result::invalidArgumentFailure(
-                'Connection ' . $connectionId . ' is not an enabled Sonarr, Radarr, Lidarr, or Plex connection.',
+                'Connection ' . $connectionId . ' is not an enabled Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection.',
                 LogLevel::Notice,
             )->withCategory(LogCategory::forClass(self::CATEGORY));
         }
