@@ -741,11 +741,12 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->order(1, 'g1', same: 2);
         $this->order(1, '', same: 1, other: 1);
         $this->plex(1, offers: '[{"id":"tmdbAiring","name":"The Movie Database (Aired)","tmdb":"aired"}]');
-        $this->exec("UPDATE metadataprovider_titles SET episodes_fit = 0, episodes_at_number = 1, episodes_at_another = 1 WHERE media_title_id = 1 AND service = 'thetvdb'");
+        $this->exec("UPDATE metadataprovider_titles SET episodes_fit = 0, episodes_at_number = 1, episodes_at_another = 1, episodes_at_special = 1 WHERE media_title_id = 1 AND service = 'thetvdb'");
 
         $row = $this->review()->page(EpisodeOrderGroup::Switch, 20, 0)->getValue()[0];
         self::assertInstanceOf(EpisodeOrderReviewRow::class, $row);
         self::assertSame(['alternate:g1', 'aired:', 'aired:'], array_map(static fn(EpisodeOrderLine $line): string => $line->value, $row->lines));
+        self::assertSame('1 at another number, which is a special', $row->lines[2]->elsewhere(), 'The stored count of TVDB specials reaches the card.');
         self::assertSame('g1', $row->best()?->label);
         self::assertSame(EpisodeOrderLine::NOT_OFFERED, $row->best()->offered);
         self::assertSame(EpisodeOrderLine::OFFERED, $row->lines[1]->offered);
