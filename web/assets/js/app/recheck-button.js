@@ -4,7 +4,7 @@
  *
  * Such a check often answers in a few milliseconds and draws what was there before, such as the
  * Libraries page's warning that library paths cannot be opened, so a button that came back at
- * once seemed to do nothing. While it checks, the button is disabled, `aria-busy`, looks pressed,
+ * once seemed to do nothing. While it checks, the button is disabled and `aria-busy`, keeps its own look,
  * and turns its rotate icon, which buttons.css draws for `[data-recheck][aria-busy="true"]`, and
  * it stays so until the answer arrives or a second has passed, whichever is later.
  *

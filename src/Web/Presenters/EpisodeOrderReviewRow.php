@@ -412,6 +412,8 @@ final readonly class EpisodeOrderReviewRow
      * that is every file as `fits`, and whether Plex offers it as `inPlex`: Offered, Not
      * offered, After a refresh, or '' where no Plex offers orders for the series and for
      * TheTVDB's orders, whose words the view gives from the day Plex stopped offering them.
+     * `plexColumn` says whether a Plex server shows the series, so the In Plex column stands for a series
+     * whose only orders are TheTVDB's as well.
      * `displayServers` names each Jellyfin and Emby server that holds the series, each a column of
      * its own headed by its type, such as In Jellyfin, and each row says in `inDisplay`, in the
      * same order, whether that server offers the row's order: Offered for one Tabularr can set it
@@ -426,7 +428,7 @@ final readonly class EpisodeOrderReviewRow
      * `own` are its two parts, "TMDB" and "Aired", which a card's table shows apart so a long name
      * in a right-to-left script is cut at its own end.
      *
-     * @return array{seasons: list<int>, rows: list<array{label: string, provider: string, own: string, keys: list<string>, best: bool, cells: list<int>, wish: string, wishConnection: string, wishServer: string, fit: string, fits: bool, inPlex: string, plexNow: string, inDisplay: list<string>, usedBy: list<EpisodeOrderUser>, tvdb: bool, inUse: bool, service: string, value: string}>, elsewhere: list<EpisodeOrderUser>, displayServers: list<array{label: string, name: string}>}
+     * @return array{seasons: list<int>, rows: list<array{label: string, provider: string, own: string, keys: list<string>, best: bool, cells: list<int>, wish: string, wishConnection: string, wishServer: string, fit: string, fits: bool, inPlex: string, plexNow: string, inDisplay: list<string>, usedBy: list<EpisodeOrderUser>, tvdb: bool, inUse: bool, service: string, value: string}>, elsewhere: list<EpisodeOrderUser>, plexColumn: bool, displayServers: list<array{label: string, name: string}>}
      */
     public function seasonTable(): array
     {
@@ -496,6 +498,7 @@ final readonly class EpisodeOrderReviewRow
             'seasons'        => $seasons,
             'rows'           => $rows,
             'elsewhere'      => array_values(array_filter($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->line === null)),
+            'plexColumn'     => $this->serverOrder !== '',
             'displayServers' => array_map(static fn(EpisodeOrderUser $server): array => ['label' => match ($server->typeLabel) {
                 'Jellyfin' => 'In Jellyfin',
                 'Emby'     => 'In Emby',

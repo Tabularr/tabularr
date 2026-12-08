@@ -43,7 +43,7 @@ describe("a button that checks again in place", () => {
         delete window.htmx;
     });
 
-    it("stays pressed and disabled for a second when the answer redraws it at once", async () => {
+    it("stays busy and disabled for a second when the answer redraws it at once", async () => {
         document.body.innerHTML = WARNING;
         window.htmx.process(document.body);
 

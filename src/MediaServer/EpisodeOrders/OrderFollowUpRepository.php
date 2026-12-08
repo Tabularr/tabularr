@@ -1,0 +1,214 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaServer\EpisodeOrders;
+
+use App\Config\SettingsRegistry;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\SqliteRetryPolicy;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Database\SqliteStatementRunner;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\DbClock;
+use App\Core\Utils\Json;
+use App\Core\Utils\RowCast;
+
+/**
+ * Keeps the series whose new order a media server did not show yet in
+ * `runtime.mediaserver_order_follow_ups`. Each row is read again at the times of
+ * {@see SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS} after the change, as an owed read of
+ * a file is, and ends at the last of them. Everything here can be lost, because the series' other
+ * reads still follow what the server shows.
+ */
+class OrderFollowUpRepository
+{
+    private readonly SqliteStatementRunner $runner;
+
+    public function __construct(MainDatabase $mainDatabase, LoggerInterface $logger, SqliteRunnerFactory $sqliteRunnerFactory)
+    {
+        $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
+    }
+
+    /**
+     * Keeps a series to read again after the first wait, in place of one kept before.
+     *
+     * @return Result<null>
+     */
+    public function owe(OrderFollowUp $followUp): Result
+    {
+        $done = $this->runner->execute(
+            'INSERT OR REPLACE INTO "runtime"."mediaserver_order_follow_ups"
+                    (connection_id, media_title_id, server_id, guid, set_at, reads, next_read_at, waiting_json, outcome_rest, outcome_kind)
+             VALUES (:connection_id, :media_title_id, :server_id, :guid, :set_at, 0, :next_read_at, :waiting, :outcome_rest, :outcome_kind)',
+            [
+                ':connection_id'  => [$followUp->connectionId, SQLITE3_INTEGER],
+                ':media_title_id' => [$followUp->titleId, SQLITE3_INTEGER],
+                ':server_id'      => [$followUp->serverId, SQLITE3_TEXT],
+                ':guid'           => [$followUp->guid, SQLITE3_TEXT],
+                ':set_at'         => [DbClock::now(), SQLITE3_TEXT],
+                ':next_read_at'   => [self::nextReadAt(0), SQLITE3_TEXT],
+                ':waiting'        => [self::waitingText($followUp->waiting), SQLITE3_TEXT],
+                ':outcome_rest'   => [$followUp->outcomeRest, SQLITE3_TEXT],
+                ':outcome_kind'   => [$followUp->outcomeKind, SQLITE3_TEXT],
+            ],
+            'keep an episode order follow-up',
+            LogCategory::forClass(self::class),
+        );
+
+        return $done->isFailure() ? $done : Result::success('', LogLevel::Debug);
+    }
+
+    /**
+     * The series of a connection whose next read is due. A row whose files do not read back whole
+     * holds none, so its read ends it, because nothing it holds can be compared.
+     *
+     * @return Result<list<OrderFollowUp>>
+     */
+    public function due(int $connectionId): Result
+    {
+        $rows = $this->runner->fetchAll(
+            'SELECT connection_id, media_title_id, server_id, guid, reads, waiting_json, outcome_rest, outcome_kind
+               FROM "runtime"."mediaserver_order_follow_ups"
+              WHERE connection_id = :connection_id AND next_read_at <= :now
+              ORDER BY next_read_at, media_title_id
+              LIMIT 100',
+            [':connection_id' => [$connectionId, SQLITE3_INTEGER], ':now' => [DbClock::now(), SQLITE3_TEXT]],
+            'due episode order follow-ups',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $due = [];
+        foreach ($rows->getValue() as $row) {
+            $titleId = RowCast::int($row['media_title_id'] ?? null);
+            $waiting = self::waitingOf(RowCast::string($row['waiting_json'] ?? null)) ?? [];
+            $due[] = new OrderFollowUp(
+                $connectionId,
+                $titleId,
+                RowCast::string($row['server_id'] ?? null),
+                RowCast::string($row['guid'] ?? null),
+                RowCast::int($row['reads'] ?? null),
+                $waiting,
+                RowCast::string($row['outcome_rest'] ?? null),
+                RowCast::string($row['outcome_kind'] ?? null),
+            );
+        }
+
+        return Result::successWithArray($due, '', LogLevel::Debug);
+    }
+
+    /**
+     * When the first follow-up of any connection falls due, '' while none waits.
+     *
+     * @return Result<string>
+     */
+    public function firstDue(): Result
+    {
+        $row = $this->runner->fetchOne(
+            'SELECT MIN(next_read_at) AS first FROM "runtime"."mediaserver_order_follow_ups"',
+            [],
+            'first episode order follow-up',
+            LogCategory::forClass(self::class),
+        );
+
+        return $row->isFailure() ? $row : Result::successWithString(RowCast::string($row->getValue()['first'] ?? null), '', LogLevel::Debug);
+    }
+
+    /**
+     * Notes one more read of a series with the files that still wait, and when the next read falls due.
+     *
+     * @param list<OrderWaitingFile> $waiting
+     * @return Result<int>
+     */
+    public function read(OrderFollowUp $followUp, array $waiting): Result
+    {
+        $reads = $followUp->reads + 1;
+
+        return $this->runner->execute(
+            'UPDATE "runtime"."mediaserver_order_follow_ups" SET reads = :reads, next_read_at = :next_read_at, waiting_json = :waiting
+              WHERE connection_id = :connection_id AND media_title_id = :media_title_id',
+            [
+                ':reads'          => [$reads, SQLITE3_INTEGER],
+                ':next_read_at'   => [self::nextReadAt($reads), SQLITE3_TEXT],
+                ':waiting'        => [self::waitingText($waiting), SQLITE3_TEXT],
+                ':connection_id'  => [$followUp->connectionId, SQLITE3_INTEGER],
+                ':media_title_id' => [$followUp->titleId, SQLITE3_INTEGER],
+            ],
+            'note an episode order follow-up read',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /** @return Result<int> */
+    public function forget(int $connectionId, int $titleId): Result
+    {
+        return $this->runner->execute(
+            'DELETE FROM "runtime"."mediaserver_order_follow_ups" WHERE connection_id = :connection_id AND media_title_id = :media_title_id',
+            [':connection_id' => [$connectionId, SQLITE3_INTEGER], ':media_title_id' => [$titleId, SQLITE3_INTEGER]],
+            'forget an episode order follow-up',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /** How many reads a follow-up makes, the count of {@see SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS}. */
+    public static function readsOwed(): int
+    {
+        return count(SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS);
+    }
+
+    /** When the read after `$reads` reads falls due, counted from now. */
+    private static function nextReadAt(int $reads): string
+    {
+        $delays = SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS;
+
+        return DbClock::fromTimestamp(time() + ($delays[$reads] ?? $delays[array_key_last($delays)]));
+    }
+
+    /** @param list<OrderWaitingFile> $waiting */
+    private static function waitingText(array $waiting): string
+    {
+        $rows = array_map(static fn(OrderWaitingFile $file): array => [
+            'remoteId' => $file->remoteId,
+            'label'    => $file->label,
+            'then'     => [
+                'season' => $file->then->season,
+                'number' => $file->then->number,
+                'guid'   => $file->then->guid,
+                'title'  => $file->then->title,
+                'ids'    => $file->then->ids,
+            ],
+        ], $waiting);
+
+        return Json::encodeStored($rows) ?? '[]';
+    }
+
+    /** @return list<OrderWaitingFile>|null null when a file does not read back whole */
+    private static function waitingOf(string $text): ?array
+    {
+        $error = null;
+        $rows = Json::decodeStored($text, $error);
+        if (!is_array($rows)) {
+            return null;
+        }
+        $files = [];
+        foreach ($rows as $row) {
+            $then = is_array($row) ? ($row['then'] ?? null) : null;
+            if (!is_array($row) || !is_array($then) || !is_string($row['remoteId'] ?? null) || !is_string($row['label'] ?? null)
+                || !is_int($then['season'] ?? null) || !is_int($then['number'] ?? null) || !is_string($then['guid'] ?? null) || !is_string($then['title'] ?? null)) {
+                return null;
+            }
+            $ids = [];
+            foreach (is_array($then['ids'] ?? null) ? $then['ids'] : [] as $scheme => $list) {
+                $ids[(string) $scheme] = array_values(array_filter(is_array($list) ? $list : [], is_string(...)));
+            }
+            $files[] = new OrderWaitingFile($row['remoteId'], new ServerEpisode('', $then['season'], $then['number'], $then['guid'], $then['title'], ids: $ids), $row['label']);
+        }
+
+        return $files;
+    }
+}

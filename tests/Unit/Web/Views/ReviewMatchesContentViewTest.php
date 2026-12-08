@@ -158,6 +158,29 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
+     * OWNER-SET-ORDER-NO-WAIT: Plex shows a series as its own list of an order gives it, which can
+     * differ from TMDB's episodes, so the Set in Plex panel of an open card asks for the count from
+     * that list as soon as the card is drawn, and it names the files Plex would still show wrong
+     * before the press. Until it arrives the count from TMDB's episodes stands.
+     */
+    public function testTheSetPanelAsksForTheCountFromTheServersOwnList(): void
+    {
+        $lines = [
+            new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true),
+            new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(1, 1, 0, 0, null), false, EpisodeOrderLine::OFFERED),
+        ];
+        $user = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TMDB Seasons.', 1))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0, 1], true, connectionKey: 'plex_main');
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], $lines, '', '', '', false, true, null, tmdbService: 'themoviedb', usedBy: [$user]);
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => 'themoviedb|aired:']);
+
+        self::assertMatchesRegularExpression(
+            '~<p class="pm-reach__why" hx-get="/partials/title/5/set-episode-order/would-show\?connection=plex_main&amp;wish=[^"&]+&amp;server=Plex%20Main" hx-trigger="load" hx-swap="outerHTML">Plex Main would show all 2 files as the right episode\.</p>~',
+            $html,
+        );
+    }
+
+    /**
      * EPISODE-MATCHING-WRONG-FILE-DIALOG items 1 and 2: a media server that shows files of a series
      * wrong says so in its panel of an open card and in the callout under the card's title, open or closed, and
      * each line is a button that opens that server's Set Episode Order over the page, on the order
@@ -252,6 +275,25 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
+     * A server that shows the series in the card's order and shows files wrong in it, and lists no
+     * other order that has every file at its number, is never Done: its panel says Check in Plex with
+     * a warning badge and what a person does in Plex.
+     */
+    public function testAServerThatShowsFilesWrongInTheCardsOrderSaysCheckWithAWarning(): void
+    {
+        $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $plex = new EpisodeServerShows(4, 'Plex Main', 'plex', 10, 3, 0, true, 'Plex');
+        $user = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TMDB Seasons.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0], true);
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [$line], '', '', '', false, true, null, servers: [$plex], tmdbService: 'themoviedb', usedBy: [$user]);
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => 'themoviedb|alternate:g1']);
+
+        self::assertMatchesRegularExpression('~<span class="badge badge--warning[^"]*"[^>]*>Check in Plex</span>~', $html);
+        self::assertStringContainsString('Choose Refresh Metadata from the series&#039; menu in Plex', $html);
+        self::assertStringNotContainsString('>Done<', $html);
+    }
+
+    /**
      * An order's own name in a card's table stands in its own isolating element apart from its
      * provider's, because the element takes the name's direction, and the stylesheet ends the name
      * in an ellipsis inside it. A long right-to-left name, such as a TMDB group named in Hebrew,
@@ -322,6 +364,23 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
+     * A series Plex holds whose only orders are TVDB's, because it has no TMDB match, still has the
+     * In Plex column, which says whether Plex offers TVDB's order, as it does beside In Jellyfin and
+     * In Emby, rather than leave Plex out of the table while its icon stands under Used By.
+     */
+    public function testASeriesPlexHoldsWithOnlyTvdbOrdersHasTheInPlexColumn(): void
+    {
+        $tvdb = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 6], new EpisodeOrderScore(6, 0, 0, 0, null), true, best: true);
+        $plex = new EpisodeServerShows(4, 'Plex Main', 'plex', 6, 0, 0, true, 'Plex');
+        $row = new EpisodeOrderReviewRow(5, 'Towa no Quon', 2011, '/tv/Towa no Quon', 'ended', EpisodeOrderGroup::NotMatched, [1 => 6], [$tvdb], 'Plex: the library\'s default order', '', '', false, true, null, servers: [$plex], tmdbService: 'themoviedb');
+
+        $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::NotMatched->value, providers: self::PROVIDERS), [$row], ['unmatched' => 1]);
+
+        self::assertStringContainsString('<th scope="col" class="pm-seasons__plex">In Plex</th>', $html);
+        self::assertMatchesRegularExpression('/<td class="pm-seasons__plex" data-tooltip="[^"]*">(Offered|No longer offered)<\/td>/', $html);
+    }
+
+    /**
      * OWNER-ORDER-CARD-ONE-ORDER: a card of Episode Matching opens closed in the list. Each order's
      * name is a button that opens the card on it, with no menu and no tip, no row is washed or
      * bold, and the card says its finding and that a click on a name shows what the order would
@@ -340,13 +399,13 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('data-action="review-matches.card-order"', $html, 'The wash follows the click at once.');
         self::assertStringNotContainsString('role="menu"', $html);
         self::assertStringContainsString('data-help-tip="review-matches.order-names"', $html, 'A tip a person can close for good says what a click on a name does.');
-        self::assertLessThan(strpos($html, 'class="pm-seasons-box"'), strpos($html, 'pm-order-tip'), 'The tip stands before the table.');
+        self::assertLessThan(strpos($html, 'data-episode-card'), strpos($html, 'pm-order-tip'), 'The tip stands before the first card.');
         self::assertStringNotContainsString('is-card-order', $html, 'A card in the list opens closed.');
         self::assertStringNotContainsString('is-used', $html, 'No row is bold.');
         self::assertStringContainsString('<td class="pm-seasons__fit is-all">2 of 2</td>', $html, 'The table says how many files each order holds at their own numbers.');
         self::assertStringContainsString('<td class="pm-seasons__plex">Offered</td>', $html);
         self::assertStringContainsString('<span class="order-name">TMDB Seasons</span> has all 2 files at the same episode number, and Tabularr does not number the series by it yet.', str_replace('&nbsp;', ' ', $html));
-        self::assertSame(1, substr_count($html, 'Click an order&#039;s name to see what it would do in Tabularr, Plex, your files, TMDB, and TVDB.'), 'Only the tip says it, naming the server that holds the series and the providers of its orders, and no line under the table.');
+        self::assertSame(1, substr_count($html, 'Click an order&#039;s name on a card to see what it would do in Tabularr, Plex, your files, TMDB, and TVDB.'), 'Only the tip says it, naming the server that holds the series and the providers of its orders, and no line under the table.');
         self::assertStringNotContainsString('pm-finding', $html, 'The reason is said once, in the callout under the title.');
         self::assertStringNotContainsString('data-card-panels', $html);
         self::assertStringContainsString('<span class="pm-seasons__label"><bdi>On Disk</bdi></span>', $html, 'On Disk is no order to choose.');
@@ -358,11 +417,13 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
-     * The line under a closed card names the places an order reaches for this series: Tabularr, the
-     * media servers that hold it, the files, and the providers of its orders, so a series no Plex
-     * holds never reads of Plex.
+     * REVIEW-SET-ORDER-WAIT-AND-WALK-ONCE 2, the chosen pick: the tip stands once, before the first
+     * card, rather than before the table of each of a page's 25 cards, and names the places the
+     * orders of the page's cards reach: Tabularr, the media servers that hold one of them, the
+     * files, and the providers of their orders, so a page on which no Plex holds a series never
+     * reads of Plex.
      */
-    public function testAClosedCardNamesOnlyTheMediaServersThatHoldTheSeries(): void
+    public function testThePageSaysOnceBeforeTheFirstCardWhatAClickOnAnOrderShows(): void
     {
         $aired = new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, best: true);
         $jellyfin = (new EpisodeOrderUser('jellyfin', 'Jellyfin', 'Jellyfin shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 7, 'Jellyfin');
@@ -371,9 +432,10 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$onJellyfin, $onNone], ['switch' => 2]);
 
-        self::assertStringContainsString('Click an order&#039;s name to see what it would do in Tabularr, Jellyfin, your files, and TMDB.', $html);
-        self::assertStringContainsString('Click an order&#039;s name to see what it would do in Tabularr, your files, and TMDB.', $html);
-        self::assertStringNotContainsString('in Tabularr, Plex', $html, 'No line names Plex for a series no Plex holds.');
+        self::assertSame(1, substr_count($html, 'pm-order-tip'), 'One tip stands on the page.');
+        self::assertSame(1, substr_count($html, 'Click an order&#039;s name on a card to see what it would do in Tabularr, Jellyfin, your files, and TMDB.'));
+        self::assertLessThan(strpos($html, 'data-episode-card'), strpos($html, 'pm-order-tip'), 'The tip stands before the first card.');
+        self::assertStringNotContainsString('in Tabularr, Plex', $html, 'No line names Plex when no Plex holds a series of the page.');
     }
 
     /**

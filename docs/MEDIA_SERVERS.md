@@ -1203,8 +1203,9 @@ for Jellyfin and Emby, whose differences [Jellyfin and Emby display orders](#jel
 | `OrderTargetRepository` | Names the server's items of the app's series, and the order the dialog's best fit sets on each, which is the stored TMDB order with the most files at their own episode numbers, or TMDB's Aired order where its episodes fit and no other is stored, because Plex lists only TMDB's orders. |
 | `EpisodeOrderPlanner` | Reads the show in every library, answers an `OrderWish` with one of its orders, and plans the change. |
 | `WatchMarkMoves` | Says where the watch marks go in a change. |
-| `EpisodeOrderRunner` | Saves, sets, waits, compares, and puts back, one series after another. A pin in one library saves nothing, because it moves no episode. |
-| `OrderSettler` | Waits until a series shows the new order. It asks the port's `updating()` every half second, which Plex answers from the `library.update.item.metadata` activities under `/activities`, each marked by whether its subtitle names the series by its title alone, with its year, or with a season, such as "7th Heaven S02", so the update of a series whose title only starts with this one's, or of one with the same title from another year, is another series'. Only an update of the series holds the wait, which logs each one once and reads the episodes only once it is done, and two equal reads half a second apart in which every episode that was to change did end it. While Plex lists only updates of other items, the series' update may wait behind them, so two equal reads three seconds apart end the wait, as on a server that cannot say. |
+| `EpisodeOrderRunner` | Saves, sets, reads the series once, compares, and puts back, one series after another. A pin in one library saves nothing, because it moves no episode. |
+| `OrderShown` | Says what one read of the server right after the change shows: the files the server's own list of the order gives another episode or none, which the dialog named before the change and the run names in its result, and the files the server did not show as that list gives them yet. Nothing waits for the server, because what it will show is known from its own list before the change. |
+| `OrderFollowUps` | Reads again each series with files that waited, in Finish Media Server Reads at the owed reads' times of `MEDIASERVER_OWED_READ_DELAYS_SECONDS`, 1, 5, and 15 minutes after the change, from `runtime.mediaserver_order_follow_ups` (`OrderFollowUpRepository`). A file the server shows as its list gives it leaves the wait, and a file it still shows otherwise after the last read is named in the series' outcome as a warning and logged. Each read also has the app read the series' titles again, so the card follows. |
 | `OrderChangeRepository` | Keeps the last change of each show in `mediaserver_order_changes`, which Undo writes back. |
 | `KeptOrderRepository` | Keeps what the dialog read of each series, and each metadata service listing, in `runtime.db`. |
 | `KeptShowOrders` | Answers the port from a series' kept read, and asks the server only for what the read lacks. |
@@ -1314,9 +1315,8 @@ while another step shows, so Back keeps its scroll and every check and choice.
   `DisplayOrder`, and posts it all back. Jellyfin keeps any text and Emby drops a value it does not know
   without an error, so `setOrder()` reads the series again and fails with the order the server kept.
 - Jellyfin refreshes the series by itself about 100 seconds after the change, so `setOrder()` asks for the
-  refresh at once. Neither server lists the update of one item, so `updating()` answers that it cannot say,
-  and `OrderSettler` reads the episodes every three seconds until every episode that was to change left
-  the one it showed and two reads agree, for at most `EPISODE_ORDER_SETTLE_MAX_SECONDS`.
+  refresh at once. The run reads the series once after it, as on Plex, and a file the server has not moved
+  yet waits for `OrderFollowUps`.
 
 ## Metadata locks
 

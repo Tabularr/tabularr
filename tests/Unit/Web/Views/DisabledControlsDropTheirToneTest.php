@@ -173,6 +173,39 @@ final class DisabledControlsDropTheirToneTest extends TestCase
         self::assertSame([], $wrong, 'A tone a control takes when on, with no disabled rule after it for that property.');
     }
 
+    /**
+     * A button disabled while its work runs, such as Search Match, Check Again, or a card's Set in
+     * Plex, keeps its own color, edge, and place, because it is working rather than unusable: the
+     * busy rule gives it back the colors of its tone and neither presses it in nor moves it, and its
+     * spinning icon and the busy cursor say that it works.
+     */
+    #[Test]
+    public function aBusyButtonKeepsItsColorEdgeAndPlace(): void
+    {
+        $busy = ['.btn--holds-press.htmx-request:disabled', '.btn:disabled[aria-busy="true"][aria-pressed="true"]', '.btn[data-recheck][aria-busy="true"]:disabled'];
+        $found = null;
+        foreach (self::rules((string) file_get_contents(self::STYLES . 'buttons.css')) as [$selectors, $body]) {
+            if (self::selectorList($selectors) === $busy) {
+                $found = self::declarations($body);
+            }
+        }
+
+        self::assertNotNull($found, 'buttons.css has one rule for the busy buttons.');
+        self::assertSame(
+            ['cursor' => 'progress', 'color' => 'var(--ctl-text)', 'background' => 'var(--ctl-bg)', 'border-color' => 'var(--ctl-border)'],
+            $found,
+            'A busy button takes its own colors back and nothing that presses it in or moves it.',
+        );
+        $toggles = [];
+        foreach (self::rules((string) file_get_contents(self::STYLES . 'buttons.css')) as [$selectors, $body]) {
+            if (str_contains($selectors, '[aria-pressed="true"]') && str_contains($body, '--ctl-bg:')) {
+                $toggles = [...$toggles, ...self::selectorList($selectors)];
+            }
+        }
+        self::assertContains('.btn[aria-pressed="true"]:not([aria-busy="true"])', $toggles, 'A busy button marked pressed, such as the Set in Plex that opened a run, keeps its own colors rather than those of a toggle that is on.');
+        self::assertNotContains('.btn[aria-pressed="true"]', $toggles);
+    }
+
     #[Test]
     public function noRuleGivesADisabledControlAToneOrFadesIt(): void
     {

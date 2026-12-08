@@ -5,15 +5,24 @@ declare(strict_types=1);
 use App\MediaServer\EpisodeOrders\OrderChange;
 use App\MetadataProvider\Models\PersonOrderChoice;
 use App\Web\Config\Icon;
+use App\Web\Help\HelpTip;
+use App\Web\Presenters\Callout;
+use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\EpisodeOrderGroup;
+use App\Web\Presenters\EpisodeOrderReaches;
 use App\Web\Presenters\EpisodeOrderReviewRow;
+use App\Web\Presenters\HelpTipCallout;
 use App\Web\Presenters\ReviewMatchesQuery;
+use App\Web\Presenters\ViewEscape;
 
 /**
  * The series of one group of Metadata Matches' Episode Matching area, each drawn by
  * `review-matches-order-card.php`. The view's head, the comparison picker, and the group's
- * buttons are in the toolbar the content partial draws.
+ * buttons are in the toolbar the content partial draws. A small Guide callout before the first
+ * card says that a click on an order's name shows what the order would do, once for the page
+ * rather than in each card, where a card lists orders, until a person closes it for good through
+ * its help tip.
  *
  * @var array{orders: list<EpisodeOrderReviewRow>, changes: list<OrderChange>, chosen?: list<array{choice: PersonOrderChoice, provider: string, poster: string}>, groups: array<string, int>} $review
  * @var ReviewMatchesQuery $query
@@ -36,6 +45,10 @@ $group = $query->orderGroup();
 <?php elseif ($review['orders'] === []): ?>
     <?= EmptyState::html('No series is in this group.', 'A scan counts how many files of each series every order of TMDB and TVDB has at the same episode number, and lists here the series of the group.', icon: Icon::ReviewMatches) ?>
 <?php else: ?>
+    <?php $tipRows = array_values(array_filter($review['orders'], static fn(EpisodeOrderReviewRow $row): bool => $row->lines !== [])); ?>
+    <?php if ($tipRows !== [] && HelpTipCallout::of($helpTipCallout ?? null)->shows(HelpTip::EpisodeOrderNames)): ?>
+        <?= Callout::html(ViewEscape::escape(EpisodeOrderReaches::hint($tipRows)), CalloutTone::Guide, Icon::Guide, small: true, extra: 'pm-order-tip', tip: HelpTip::EpisodeOrderNames) ?>
+    <?php endif; ?>
     <div class="pm-list">
         <?php foreach ($review['orders'] as $row): ?>
             <?php // The card names its own series' group `$group`, so the view's group is read from the query for each card, and the list says no move.?>

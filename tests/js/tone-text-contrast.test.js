@@ -246,7 +246,7 @@ describe("readable tone text", () => {
 
     it("draws a toggle button that is on in the selected wash this measures, and leaves the pressed wash to the secondary button", () => {
         const css = fs.readFileSync(path.join(ROOT, "web/assets/css/app/buttons.css"), "utf8");
-        const body = /\n\.btn--active,\n\.btn\[aria-pressed="true"\] \{([^}]*)\}/.exec(css)?.[1] ?? "";
+        const body = /\n\.btn--active,\n\.btn\[aria-pressed="true"\]:not\(\[aria-busy="true"\]\) \{([^}]*)\}/.exec(css)?.[1] ?? "";
 
         expect(body).toContain("--ctl-bg: var(--bg-selected);");
         expect(body).toContain("--ctl-bg-hover: var(--bg-selected-hover);");
