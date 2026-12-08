@@ -153,6 +153,93 @@ final class EpisodeMatchByTitleTest extends TestCase
     }
 
     /**
+     * Jersey Shore: Family Vacation's season 9 files are copies of the end of the providers' season
+     * 8, which Sonarr has no record of, each titled by its episode. Both providers name S08E01 and
+     * S08E23 "Back to School", so the title of S09E05 names two episodes. S09E04's title took S08E22,
+     * so S09E05 holds the episode after it, S08E23, beside its own file of that episode.
+     *
+     * @return iterable<string, array{0: string}>
+     */
+    public static function jerseyShoreProviders(): iterable
+    {
+        yield 'TVDB' => ['thetvdb'];
+        yield 'TMDB' => ['themoviedb'];
+    }
+
+    #[DataProvider('jerseyShoreProviders')]
+    public function testATitleSeveralEpisodesHaveTakesTheOneBesideItsNeighbors(string $service): void
+    {
+        [$files, $episodes, $matches] = self::matched('jersey-shore-family-vacation-2018', $service);
+
+        self::assertSame([self::idOf($episodes, 8, 19)], $matches[self::entryOf($files, 9, 1)]->providerIds, 'S09E01');
+        self::assertSame([self::idOf($episodes, 8, 22)], $matches[self::entryOf($files, 9, 4)]->providerIds, 'S09E04');
+        $backToSchool = $matches[self::entryOf($files, 9, 5)];
+        self::assertSame([self::idOf($episodes, 8, 23)], $backToSchool->providerIds, 'S09E05 "Back to School" is the episode after S09E04\'s.');
+        self::assertSame(EpisodeMatchState::Sure, $backToSchool->state);
+        self::assertSame([self::idOf($episodes, 8, 1)], $matches[self::entryOf($files, 8, 1)]->providerIds, 'S08E01 keeps its own "Back to School".');
+        self::assertSame([self::idOf($episodes, 8, 23)], $matches[self::entryOf($files, 8, 23)]->providerIds, 'S08E23 keeps its own "Back to School".');
+        self::assertSame(EpisodeMatchState::None, $matches[self::entryOf($files, 9, 2)]->state, 'S09E02 "TBD" names nothing.');
+    }
+
+    /**
+     * Where no neighbor's title took an episode beside one of those a title names, the title says
+     * nothing about which it is, so the file waits for a person.
+     */
+    public function testATitleSeveralEpisodesHaveWaitsWhenNoNeighborPointsToOne(): void
+    {
+        $episodes = [
+            new MetadataProviderEpisode(1, 1, null, 'a1', 'Back to School', '2020-01-01'),
+            new MetadataProviderEpisode(1, 2, null, 'a2', 'The Big Game', '2020-01-08'),
+            new MetadataProviderEpisode(1, 3, null, 'a3', 'Snow Day', '2020-01-15'),
+            new MetadataProviderEpisode(1, 4, null, 'a4', 'Back to School', '2020-01-22'),
+            new MetadataProviderEpisode(1, 5, null, 'a5', 'Graduation Party', '2020-01-29'),
+        ];
+        $file = static fn(int $number, string $title): FileEpisode => new FileEpisode(200 + $number, 2, $number, fileName: sprintf('Show (2020) - S02E%02d - %s.mkv', $number, $title));
+        $files = [$file(1, 'Graduation Party'), $file(2, 'Back to School'), $file(3, 'Snow Day')];
+
+        $matches = (new EpisodeMatchRun($files, $episodes, ['Show'], false))->run();
+
+        self::assertSame(['a5'], $matches[201]->providerIds, 'Graduation Party');
+        self::assertSame(['a3'], $matches[203]->providerIds, 'Snow Day');
+        self::assertSame(EpisodeMatchState::None, $matches[202]->state, 'Neither "Back to School" is beside S01E05 or S01E03.');
+    }
+
+    /**
+     * The Great British Bake Off names its weeks alike every season, and TMDB lists none of a later
+     * season, so each of its files' titles names an episode of every season. A neighbor whose title
+     * of two words names its episode alone is not sure enough to point at the one beside it, and a
+     * file that holds its own season's episode by its number keeps it.
+     */
+    public function testANeighborNotSureOfItsTitlePointsAtNoEpisode(): void
+    {
+        $episodes = [];
+        foreach ([1, 2] as $season) {
+            foreach ([3 => 'Bread Week', 5 => 'Pastry Week', 7 => 'Dessert Week'] as $number => $name) {
+                $episodes[] = new MetadataProviderEpisode($season, $number, null, "s{$season}e{$number}", $name, sprintf('20%02d-08-%02d', 10 + $season, $number));
+            }
+        }
+        $episodes[] = new MetadataProviderEpisode(1, 6, null, 's1e6', 'Botanical Week', '2011-08-06');
+        $file = static fn(int $season, int $number, string $title, string $sonarr = ''): FileEpisode => new FileEpisode(
+            $season * 100 + $number,
+            $season,
+            $number,
+            name: $sonarr,
+            fileName: sprintf('Bake Off (2010) - S%02dE%02d - %s.mkv', $season, $number, $title),
+        );
+        $files = [
+            $file(1, 5, 'Pastry', 'Pastry Week'),
+            $file(1, 6, 'Botanical', 'Botanical Week'),
+            $file(3, 5, 'Pastry Week'),
+            $file(3, 6, 'Botanical Week'),
+        ];
+
+        $matches = (new EpisodeMatchRun($files, $episodes, ['Bake Off'], false))->run();
+
+        self::assertSame(['s1e5'], $matches[105]->providerIds, 'S01E05 keeps its own Pastry Week.');
+        self::assertSame(EpisodeMatchState::None, $matches[305]->state, 'S03E05 "Pastry Week" names two episodes, and its neighbor is not sure of its own.');
+    }
+
+    /**
      * @return array{0: list<FileEpisode>, 1: list<MetadataProviderEpisode>, 2: array<int, EpisodeMatch>}
      */
     private static function matched(string $fixture, string $service): array
