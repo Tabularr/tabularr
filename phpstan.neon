@@ -764,6 +764,10 @@ services:
                 # A too_new state the database contradicts runs the real kernel, because its claim is
                 # that a started worker and a start that stopped at it both serve again.
                 - Tests\Integration\Web\TooNewStateHealsTest
+                # A worktree's preview held away from the shared database copy runs the real kernel,
+                # because its claim is that every path answers with the held page and nothing writes
+                # beside the copy, into its backups, or into its runtime folder.
+                - Tests\Integration\Web\WebKernelSharedCopyTest
                 # A start with a restore parked for it runs the real composition root, because its
                 # claim is that the swap lands before the startup check opens the database file.
                 - Tests\Integration\Kernel\BootstrapParkedRestoreTest

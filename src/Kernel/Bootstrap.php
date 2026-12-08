@@ -44,6 +44,7 @@ use App\Core\Database\Migration\MigrationCoordinator;
 use App\Core\Database\Migration\MigrationState;
 use App\Core\Database\Migration\MigrationStatus;
 use App\Core\Database\Migration\SchemaMigrator;
+use App\Core\Database\Migration\SharedCopyGuard;
 use App\Core\Database\NewDatabaseConsent;
 use App\Core\Database\ReplaceableDatabase;
 use App\Core\Database\RuntimeDatabase;
@@ -125,6 +126,12 @@ class Bootstrap
     /** Why the last {@see initialize()} stopped before opening a database, or null. */
     private ?DatabaseUnavailable $databaseUnavailable = null;
 
+    /**
+     * Why the last {@see initialize()} held a worktree's preview away from the shared database
+     * copy, before anything opened it, or null. See {@see SharedCopyGuard}.
+     */
+    private ?string $sharedCopyRefusal = null;
+
     /** The reason this process last logged for an unavailable database, so a worker logs it once. */
     private string $reportedUnavailable = '';
 
@@ -174,6 +181,20 @@ class Bootstrap
 
             return $config;
         }
+        // A worktree's preview on the main checkout's data root stops here when its schema steps
+        // are not develop's or the copy is newer than its code, before the file check below, which
+        // may apply a parked restore or set a damaged runtime.db aside in the shared root. Nothing
+        // is written, so the next request asks again, and only the page says why.
+        $this->sharedCopyRefusal = $this->resolve($container, SharedCopyGuard::class)->refusal(self::databasePaths($config)[0]);
+        if ($this->sharedCopyRefusal !== null) {
+            if (self::isRealCli()) {
+                $this->resolve($container, LoggerInterface::class)->error($this->sharedCopyRefusal, LogCategory::forClass(self::class));
+                exit(1);
+            }
+
+            return $config;
+        }
+
         $unavailable = $this->checkDatabaseFiles($container, $config);
         $this->databaseUnavailable = $unavailable;
         if ($unavailable !== null) {
@@ -827,7 +848,16 @@ class Bootstrap
     public function migrationPending(): bool
     {
         return $this->deferMigrations && !$this->isInitialized && $this->container !== null
-            && $this->databaseUnavailable === null && !$this->databaseRefused;
+            && $this->databaseUnavailable === null && !$this->databaseRefused && $this->sharedCopyRefusal === null;
+    }
+
+    /**
+     * Why the last {@see initialize()} held a worktree's preview away from the shared database
+     * copy, or null. The caller then answers with the page that says why and starts nothing.
+     */
+    public function sharedCopyRefusal(): ?string
+    {
+        return $this->sharedCopyRefusal;
     }
 
     /**
