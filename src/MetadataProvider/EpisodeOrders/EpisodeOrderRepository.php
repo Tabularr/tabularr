@@ -89,6 +89,30 @@ class EpisodeOrderRepository
     }
 
     /**
+     * Of these series, those whose orders were asked for and have not expired since, whether or not
+     * their files fit.
+     *
+     * @param list<int> $titleIds
+     * @return Result<list<int>>
+     */
+    public function listsFetched(array $titleIds, int $connectionId): Result
+    {
+        if ($titleIds === []) {
+            return Result::successWithArray([], 'No series given.', LogLevel::Debug);
+        }
+        $in = SqlFragment::inList('p.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        /* sql-identifier: the in-list is placeholders */
+        $rows = $this->runner->fetchColumnList(
+            'SELECT p.media_title_id FROM metadataprovider_titles p WHERE ' . $in->sql . ' AND p.connection_id = :connection_id AND p.episode_lists_fetched_at IS NOT NULL ORDER BY p.media_title_id',
+            $in->bindings + [':connection_id' => [$connectionId, SQLITE3_INTEGER]],
+            'series whose orders were fetched',
+            LogCategory::forClass(self::class),
+        );
+
+        return $rows->isFailure() ? $rows : Result::successWithArray(array_map(RowCast::int(...), $rows->getValue()), 'Series read.', LogLevel::Debug);
+    }
+
+    /**
      * Of these series, those that do not fit and whose other orders were never asked for.
      *
      * @param list<int> $titleIds
@@ -305,9 +329,7 @@ class EpisodeOrderRepository
                     ],
                 ];
             }
-            // A fetch of only the orders a media server shows leaves the others unasked, so the
-            // series' lists are not yet fetched.
-            if ($answers->complete && $answers->every) {
+            if ($answers->complete) {
                 $steps[] = [
                     'UPDATE metadataprovider_titles SET episode_lists_fetched_at = :now WHERE media_title_id = :media_title_id AND connection_id = :connection_id'
                         . ($recheck ? ' AND episode_lists_fetched_at IS NULL' : ''),

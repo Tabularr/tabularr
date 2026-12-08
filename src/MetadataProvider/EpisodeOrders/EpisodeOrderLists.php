@@ -29,17 +29,18 @@ use App\MetadataProvider\Models\MetadataProviderTitle;
  * Fetches every order a provider offers for a series, so the files can be scored in each.
  *
  * TMDB and TVDB are asked, each in its own pass, because a person can number a series by an order
- * of either. A pass asks for every order of a series it fetches for the first time, whatever its
- * files fit, as a scan fills in everything a new item needs, and later for a series whose files
- * stop fitting the provider's Aired order and for the order a media server comes to show a series
- * in. Aired is left out of a series whose files fit it, because its episodes are the provider's
+ * of either. Every series holds every order its providers offer: a pass that fetches a series asks
+ * for each order it does not hold, so a new series gets them all from the scan that finds it, and a
+ * series that holds them costs no request. A series the provider's change feed lists is asked for
+ * each again, so an airing show's orders follow its new episodes and an ended show's are fetched
+ * once. Aired is left out of a series whose files fit it, because its episodes are the provider's
  * episodes the pass stores already. A person asks for the one series they open, and Fetch Other
  * Orders for every series of the library. One call asks for every order of a slice, so they run at
  * the client's concurrency. An order that answers is kept whatever the others do, and one that
  * fails waits, longer after each failure, as a fetch the app owes does. It has its own wait,
  * because a scan that finds a title starts an owed fetch's count again.
  *
- * @phpstan-type OrderFetchPlan array{titleId: int, title: MetadataProviderTitle, stored: list<StoredEpisodeOrder>, offered: list<MetadataProviderEpisodeOrder>, requests: list<array{id: string, order: MetadataProviderEpisodeOrder, seasons: list<int>, locale: MetadataProviderLocale, placesOnly: bool}>, every: bool}
+ * @phpstan-type OrderFetchPlan array{titleId: int, title: MetadataProviderTitle, stored: list<StoredEpisodeOrder>, offered: list<MetadataProviderEpisodeOrder>, requests: list<array{id: string, order: MetadataProviderEpisodeOrder, seasons: list<int>, locale: MetadataProviderLocale, placesOnly: bool}>}
  */
 class EpisodeOrderLists
 {
@@ -100,21 +101,19 @@ class EpisodeOrderLists
     }
 
     /**
-     * Fetches the orders of the series a pass fetched that do not fit the Aired order, and of every
-     * other series the orders a media server shows it in that are not held yet, so a card counts
-     * the files in each server's order. Their maps are built first, because a new list of episodes
-     * says nothing of the files until then.
+     * Fetches the orders of the series a pass fetched. A series whose files do not fit the Aired
+     * order is asked for every order that is due, and any other for each order it does not hold but
+     * Aired, which costs no request once it holds them. A series the provider's change
+     * feed lists asks for each again, through `$asks`. Their maps are built first, because a new list
+     * of episodes says nothing of the files until then.
      *
      * @param list<array{titleId: int, title: MetadataProviderTitle}> $jobs
-     * A series the pass fetched for the first time has every order but Aired fetched whatever its
-     * files fit, as the scan contract asks of a new item, and Aired is left out of a series that
-     * fits it, because its episodes are the provider's episodes the pass stores already.
-     *
-     * @param array<int, EpisodeOrderAsk> $asks What to ask for of a series, keyed by title, every due order where none is given.
-     * @param array<int, true> $firstFetched The series the pass fetched for the first time, keyed by title.
+     * @param array<int, EpisodeOrderAsk> $asks What to ask for of a series, keyed by title: every due
+     *                                         order of one that does not fit where none is given, and
+     *                                         the missing orders of any other.
      * @return list<int> The series the pass ended before.
      */
-    public function fetchForPass(MetadataProviderSyncContext $context, MetadataProviderEpisodes $service, array $jobs, array $asks = [], array $firstFetched = []): array
+    public function fetchForPass(MetadataProviderSyncContext $context, MetadataProviderEpisodes $service, array $jobs, array $asks = []): array
     {
         if (!$this->serves($context->connection->type) || $jobs === []) {
             return [];
@@ -126,26 +125,34 @@ class EpisodeOrderLists
             return [];
         }
         $wanted = array_fill_keys($due->getValue(), true);
+        // A series that fits asks only while its orders were never fetched or expired, or a media
+        // server shows it in an order it does not hold, so an order that answers with no episodes
+        // is not asked for again by each pass.
+        $fitting = array_values(array_diff($titleIds, array_keys($wanted)));
+        $listed = $this->repository->listsFetched($fitting, $context->connectionId)->log($this->resultHandler, __METHOD__);
+        $settled = $listed->isSuccess() ? array_fill_keys($listed->getValue(), true) : array_fill_keys($fitting, true);
         $scheme = $this->titles->forType($context->connection->type)?->idScheme();
-        $unheld = $scheme === null ? null : $this->repository->shownUnheld(array_values(array_diff($titleIds, array_keys($wanted), array_keys($firstFetched))), $context->connectionId, $scheme)->log($this->resultHandler, __METHOD__);
-        $shown = $unheld !== null && $unheld->isSuccess() ? $unheld->getValue() : [];
+        $shown = $scheme === null || $settled === [] ? null : $this->repository->shownUnheld(array_keys($settled), $context->connectionId, $scheme)->log($this->resultHandler, __METHOD__);
+        foreach ($shown !== null && $shown->isSuccess() ? array_keys($shown->getValue()) : [] as $titleId) {
+            unset($settled[$titleId]);
+        }
         $fetched = [];
         $waiting = [];
         $plans = [];
         $requests = [];
         foreach ($jobs as $job) {
-            $notFitting = isset($wanted[$job['titleId']]);
-            $only = $notFitting ? null : $shown[$job['titleId']] ?? null;
-            if (!$notFitting && $only === null && !isset($firstFetched[$job['titleId']])) {
-                continue;
-            }
             if ($context->pass->isOver()) {
                 $waiting[] = $job['titleId'];
                 continue;
             }
-            $ask = $notFitting ? $asks[$job['titleId']] ?? EpisodeOrderAsk::Due : EpisodeOrderAsk::Missing;
-            $plan = $this->plan($context->connectionId, $context->localeFor($job['titleId']), $job['titleId'], $job['title'], $ask, $only, !$notFitting)->log($this->resultHandler, __METHOD__);
-            if ($plan->isFailure()) {
+            $notFitting = isset($wanted[$job['titleId']]);
+            $ask = $asks[$job['titleId']] ?? ($notFitting ? EpisodeOrderAsk::Due : EpisodeOrderAsk::Missing);
+            if (!$notFitting && $ask !== EpisodeOrderAsk::Every && isset($settled[$job['titleId']])) {
+                continue;
+            }
+            $plan = $this->plan($context->connectionId, $context->localeFor($job['titleId']), $job['titleId'], $job['title'], $ask, !$notFitting)->log($this->resultHandler, __METHOD__);
+            // A series that fits and holds every order it is offered costs nothing.
+            if ($plan->isFailure() || (!$notFitting && $plan->getValue()['requests'] === [])) {
                 continue;
             }
             $plans[] = ['plan' => $plan->getValue(), 'from' => count($requests)];
@@ -182,8 +189,6 @@ class EpisodeOrderLists
      * Fetches one series' orders and keeps what answered. An order that fails keeps what is stored
      * of it and waits before it is asked again, and one the pass ended before keeps it too.
      *
-     * @param ShownOrders|null $only The orders a media server shows the series in, which alone are
-     *                               asked for, or null for every order the ask covers.
      * @param bool $withoutAired Whether the provider's Aired order is left out, for a series whose
      *                           files fit it, because its episodes are the provider's episodes
      *                           Tabularr holds already.
@@ -199,10 +204,9 @@ class EpisodeOrderLists
         MetadataProviderTitle $title,
         EpisodeOrderAsk $ask,
         bool $recheck = false,
-        ?ShownOrders $only = null,
         bool $withoutAired = false,
     ): Result {
-        $plan = $this->plan($connectionId, $locale, $titleId, $title, $ask, $only, $withoutAired);
+        $plan = $this->plan($connectionId, $locale, $titleId, $title, $ask, $withoutAired);
         if ($plan->isFailure()) {
             return $plan;
         }
@@ -217,7 +221,7 @@ class EpisodeOrderLists
      *
      * @return Result<OrderFetchPlan>
      */
-    private function plan(int $connectionId, MetadataProviderLocale $locale, int $titleId, MetadataProviderTitle $title, EpisodeOrderAsk $ask, ?ShownOrders $only, bool $withoutAired): Result
+    private function plan(int $connectionId, MetadataProviderLocale $locale, int $titleId, MetadataProviderTitle $title, EpisodeOrderAsk $ask, bool $withoutAired): Result
     {
         $stored = $this->repository->storedFor($titleId, $connectionId);
         if ($stored->isFailure()) {
@@ -230,12 +234,12 @@ class EpisodeOrderLists
         $offered = array_slice($title->episodeOrders, 0, SettingsRegistry::EPISODE_ORDERS_PER_TITLE);
         $requests = [];
         foreach ($offered as $order) {
-            if (($only === null || $only->shows($order->order->value, $order->id)) && !($withoutAired && $order->order === EpisodeOrder::Aired && $order->id === '') && self::asks($ask, $held[$order->order->value . ':' . $order->id] ?? null)) {
+            if (!($withoutAired && $order->order === EpisodeOrder::Aired && $order->id === '') && self::asks($ask, $held[$order->order->value . ':' . $order->id] ?? null)) {
                 $requests[] = ['id' => $title->providerId, 'order' => $order, 'seasons' => $title->seasonNumbers, 'locale' => $locale, 'placesOnly' => true];
             }
         }
 
-        return Result::successWithArray(['titleId' => $titleId, 'title' => $title, 'stored' => $stored->getValue(), 'offered' => $offered, 'requests' => $requests, 'every' => $only === null && !$withoutAired]);
+        return Result::successWithArray(['titleId' => $titleId, 'title' => $title, 'stored' => $stored->getValue(), 'offered' => $offered, 'requests' => $requests]);
     }
 
     /**
@@ -271,7 +275,7 @@ class EpisodeOrderLists
             static fn(StoredEpisodeOrder $order): MetadataProviderEpisodeOrder => new MetadataProviderEpisodeOrder($order->order, $order->name, $order->orderId),
             $plan['stored'],
         )];
-        $answers = new EpisodeOrderAnswers($known, $lists, $gone, $failed, $complete, count($plan['requests']), $plan['every']);
+        $answers = new EpisodeOrderAnswers($known, $lists, $gone, $failed, $complete, count($plan['requests']));
         $kept = $this->repository->keep($plan['titleId'], $connectionId, $connection->type, $answers, $recheck);
 
         return $kept->isFailure()

@@ -3059,6 +3059,43 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         self::assertCount(4, $this->episodes->asked, 'A current series asks for nothing.');
     }
 
+    /**
+     * A series' orders are fetched again only on a day the provider's change feed lists the series,
+     * so an airing show's orders follow its new episodes and an ended show's are fetched once. A
+     * refresh whose feed does not list it, and Scan & Update, keep its stored orders without a
+     * request.
+     */
+    public function testASeriesOrdersAreFetchedAgainOnlyWhenTheChangeFeedListsIt(): void
+    {
+        $this->seriesInTwoSeasons();
+        $this->episodes->episodes['10|aired|'] = [
+            new MetadataProviderEpisode(1, 1, null, '41', 'The Amber Gate', '2026-01-01', null),
+            new MetadataProviderEpisode(2, 1, null, '42', 'Salt and Copper', '2026-01-02', null),
+        ];
+        $this->sync([1]);
+        $orders = ['10|absolute|', '10|dvd|g-dvd', '10|alternate|g-arc'];
+        $yesterday = gmdate('Y-m-d', time() - 86400);
+        $beforeTheFeed = function () use ($yesterday): void {
+            $this->exec("UPDATE metadataprovider_titles SET fetched_at = '" . gmdate('Y-m-d H:i:s', time() - 2 * 86400) . "'");
+            $this->askedAsNow();
+            $this->markCovered($yesterday . ' 00:00:00');
+            $this->episodes->asked = [];
+        };
+
+        $beforeTheFeed();
+        $this->provider->changes['series:' . $yesterday] = ['777'];
+        $this->refresh();
+        self::assertSame([], array_values(array_intersect($this->episodes->asked, $orders)), 'A series the feed does not list keeps its orders without a request.');
+
+        $this->sync([1], forceFetch: true);
+        self::assertSame([], array_values(array_intersect($this->episodes->asked, $orders)), 'Scan & Update asks for no order again.');
+
+        $beforeTheFeed();
+        $this->provider->changes['series:' . $yesterday] = ['10'];
+        $this->refresh();
+        self::assertSame($orders, array_values(array_intersect($this->episodes->asked, $orders)), 'A series the feed lists has its orders fetched again.');
+    }
+
     /** A series owed its orders, as each is after the update, is fetched though its stored answer is current. */
     public function testACurrentSeriesWhoseOrdersWereNeverFetchedIsFetched(): void
     {

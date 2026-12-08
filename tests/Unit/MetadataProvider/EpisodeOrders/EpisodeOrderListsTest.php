@@ -135,14 +135,27 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
         self::assertFalse($this->stored()[0]->score?->fits(), 'S02E01 is no episode TMDB lists any more.');
     }
 
-    public function testASeriesThatFitsIsNotAskedAbout(): void
+    /**
+     * A series whose files fit Aired is asked once for every other order, because every series
+     * holds every order, and not for Aired, whose episodes are the provider's episodes. A later
+     * pass asks for nothing, though an order answered with no episodes is not stored.
+     */
+    public function testASeriesThatFitsIsAskedOnceForEveryOrderButAired(): void
     {
         $this->exec("UPDATE metadataprovider_entries SET season_number = 2, episode_number = 1 WHERE provider_id = '42'");
+        $this->offered = [
+            new MetadataProviderEpisodeOrder(EpisodeOrder::Aired, 'Aired'),
+            new MetadataProviderEpisodeOrder(EpisodeOrder::Alternate, 'Seasons', 'g1'),
+            new MetadataProviderEpisodeOrder(EpisodeOrder::Dvd, 'Empty', 'g2'),
+        ];
+        $this->empty = true;
         $this->rebuild();
         $this->pass();
 
-        self::assertSame([], $this->asked);
+        self::assertSame(['alternate:g1', 'dvd:g2'], $this->asked);
         self::assertSame([], $this->rows('SELECT media_title_id FROM "runtime"."metadataprovider_owed_fetches"'));
+        $this->pass(EpisodeOrderAsk::Missing);
+        self::assertSame(['alternate:g1', 'dvd:g2'], $this->asked, 'The orders were fetched, so nothing is asked again.');
     }
 
     /**
@@ -166,13 +179,16 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
         $context = new MetadataProviderSyncContext(new Connection('thetvdb-4', 'Provider', 'thetvdb', true, '', 443, true, '', '', ''), 4, new MetadataProviderLocale('en-US', 'US'), [], self::NOW);
         $lists = new EpisodeOrderLists($this->orders(), $this->upkeep(), $this->builder(), $this->titles(), new ResultHandler($this->logger));
 
+        // The orders were fetched before Plex showed the series in Absolute, and DVD is held.
+        $this->exec("UPDATE metadataprovider_titles SET episode_lists_fetched_at = '" . self::NOW . "'");
+        $this->exec("INSERT INTO metadataprovider_episode_orders (media_title_id, connection_id, service, episode_order, order_id, name, members_json, seasons_json, fetched_at, created_at, updated_at)
+            VALUES (1, 4, 'thetvdb', 'dvd', '', 'DVD', '[]', '{\"1\":2}', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+
         self::assertSame([1 => true], $lists->due($context, [1]), 'The pass asks about the series, though its stored answer is current.');
         $this->pass(EpisodeOrderAsk::Missing);
 
-        self::assertSame(['absolute:'], $this->asked, 'Only the order Plex shows is asked for.');
-        self::assertSame(['absolute:'], array_map(static fn(StoredEpisodeOrder $order): string => $order->value(), $this->stored()));
-        self::assertNotNull($this->stored()[0]->score, 'The files are counted in it.');
-        self::assertNull($this->rows('SELECT episode_lists_fetched_at FROM metadataprovider_titles')[0]['episode_lists_fetched_at']);
+        self::assertSame(['absolute:'], $this->asked, 'Only the order the series lacks is asked for, the one Plex shows.');
+        self::assertSame(['absolute:', 'dvd:'], $this->sortedStored(), 'Aired is not stored a second time.');
         self::assertSame([], $lists->due($context, [1]), 'A held order is not asked for again.');
 
         $this->exec("UPDATE connections SET enabled = 0 WHERE id = 5");
@@ -395,6 +411,15 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
         self::assertTrue($deleted->isSuccess(), $deleted->getMessage());
         self::assertSame(2, $deleted->getValue());
         self::assertSame([], $this->stored());
+    }
+
+    /** @return list<string> The stored orders by value, sorted. */
+    private function sortedStored(): array
+    {
+        $values = array_map(static fn(StoredEpisodeOrder $order): string => $order->value(), $this->stored());
+        sort($values);
+
+        return $values;
     }
 
     /** @return list<StoredEpisodeOrder> */

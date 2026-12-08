@@ -363,6 +363,7 @@ class MetadataProviderTitleSync
                 }
                 foreach ($changed as $titleId) {
                     $force[$titleId] = true;
+                    $context->feedChanged[$titleId] = true;
                 }
             }
             if ($context->pass->isOver()) {
@@ -653,9 +654,11 @@ class MetadataProviderTitleSync
                 $settled[] = $titleId;
                 continue;
             }
-            // A series asked about for its orders alone asks only for those it lacks, and a forced one for each.
+            // A series the change feed lists asks for each of its orders again, as a recheck does,
+            // and any other asks only for those it lacks, so a refresh and Scan & Update ask for no
+            // order again.
             if ($force[$titleId] || $current) {
-                $ordersAsk[$titleId] = $force[$titleId] ? EpisodeOrderAsk::Every : EpisodeOrderAsk::Missing;
+                $ordersAsk[$titleId] = isset($context->feedChanged[$titleId]) || $context->recheck ? EpisodeOrderAsk::Every : EpisodeOrderAsk::Missing;
             }
             self::addDue($context, $due, $titleSources, $anchor, $resolved['externalId']);
         }
@@ -717,8 +720,6 @@ class MetadataProviderTitleSync
         $names = [];
         /** @var list<array{titleId: int, title: MetadataProviderTitle, order: ResolvedEpisodeOrder}> $episodeJobs */
         $episodeJobs = [];
-        /** @var array<int, true> $firstFetched The series this pass fetched for the first time, whose every order it fetches. */
-        $firstFetched = [];
         if ($checked !== []) {
             foreach ($checked as $titleId => $held) {
                 if (isset($context->fetchedTitles[$titleId])) {
@@ -763,9 +764,6 @@ class MetadataProviderTitleSync
                 $names[$titleId] = $title;
                 if (isset($orders[$titleId])) {
                     $episodeJobs[] = ['titleId' => $titleId, 'title' => $title, 'order' => $orders[$titleId]];
-                }
-                if (($storedRows[$titleId] ?? null)?->isFetched() !== true) {
-                    $firstFetched[$titleId] = true;
                 }
             }
         }
@@ -821,7 +819,7 @@ class MetadataProviderTitleSync
                 $failed = [...$failed, ...$fetched['badAnswers']];
                 $context->stats->noteChanged($episodesSaved->getValue());
                 $this->episodeIds->ask($context, $sliceIds);
-                $reowed = [...$reowed, ...$this->episodeLists->fetchForPass($context, $episodeService, $slice, $ordersAsk, $firstFetched)];
+                $reowed = [...$reowed, ...$this->episodeLists->fetchForPass($context, $episodeService, $slice, $ordersAsk)];
             }
         }
         $this->owed->settle($context->connectionId, array_values(array_diff($settled, $reowed)))->log($this->resultHandler, __METHOD__);
