@@ -14734,7 +14734,7 @@
         },
         "bc2eaf70": {
             "label": "Look for New Orders",
-            "description": "The orders of series are fetched from TMDB and TVDB again, and Plex is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Media Servers dialog starts this task and reads the series again when it ends.",
+            "description": "The orders of series are fetched from TMDB and TVDB again, and the media server is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Media Servers dialog starts this task and reads the series again when it ends.",
             "notice": "",
             "category": "system",
             "labels": [],
@@ -14762,9 +14762,9 @@
             "options": [
                 {
                     "key": "connection_ids",
-                    "label": "Plex Connection",
+                    "label": "Media Server Connection",
                     "type": "tag-input",
-                    "description": "The Plex connection that is asked to refresh the series.",
+                    "description": "The Plex, Jellyfin, or Emby connection that is asked to refresh the series.",
                     "default": []
                 },
                 {

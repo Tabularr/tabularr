@@ -2780,8 +2780,14 @@ and its `href`. A label that is markup, such as an icon between two words, opens
   theme sets that to the card, so the row's tint never takes the text below 4.5 to 1.
 - A file's format, such as its extension in History or its container in Edit Tracks, is a
   small badge.
-- `badge--mono` sets a codec, a language, or a path in the code font. `badge--wrap` lets a long
-  value such as a pair of paths break onto a second line. `badge--fit` shrinks a badge in a row
+- A badge holds a short label or a value, never a sentence. A sentence that goes with a badge,
+  such as what a run did or why a tool cannot run, is ordinary text beside or below the badge,
+  which wraps at whole words, as the Result column of Episode Matching's Set in Media Servers
+  view and a tool that cannot run on Settings → Media Tools show.
+- `badge--mono` sets a codec, a language, or a path in the code font. `badge--wrap` is only for a
+  long value, such as a pair of paths, a file name, or a track's title, which breaks onto a second
+  line, and its corner is `--radius-md` rather than the pill's round end, because round ends suit
+  one line and make two lines read as a misshapen bubble. `badge--fit` shrinks a badge in a row
   that runs out of room and ends its cut label with an ellipsis, so the badge also carries its
   whole label as a `title`, as an Edit Tracks track's fact pills do. A script asks for it with
   `fit: true` to `badgeHtml()` or `badgeClass()`. Those pills cut from the end,

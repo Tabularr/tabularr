@@ -6,7 +6,7 @@ namespace App\Library\TitleTags\Sync;
 
 use App\Core\Utils\RowCast;
 
-/** A Sonarr, Radarr, Lidarr or Plex connection a tag sync can serve, with its settings. */
+/** A Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection a tag sync can serve, with its settings. */
 final readonly class TagSyncConnection
 {
     public function __construct(

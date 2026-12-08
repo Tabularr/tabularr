@@ -1989,7 +1989,7 @@
         },
         "bc2eaf70": {
             "label": "Look for New Orders",
-            "description": "The orders of series are fetched from TMDB and TVDB again, and Plex is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Media Servers dialog starts this task and reads the series again when it ends.",
+            "description": "The orders of series are fetched from TMDB and TVDB again, and the media server is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Media Servers dialog starts this task and reads the series again when it ends.",
             "icon": "fa-list-ol"
         },
         "bc92b037": {

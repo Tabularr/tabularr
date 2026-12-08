@@ -9,6 +9,7 @@ use App\Connections\Registry\ConnectionRepository;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
+use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 
 /**
@@ -44,11 +45,11 @@ readonly class ShowRefresh
         }
         $shows = $this->planner->shows($server, $target);
         if ($shows->isFailure()) {
-            return $shows;
+            return self::named($target, $shows);
         }
         $asked = $server->orders->refresh($connection, $server->baseUrl, $shows->getValue()[0]);
         if ($asked->isFailure()) {
-            return $asked;
+            return self::named($target, $asked);
         }
         $forgotten = $this->forget($connection, [$titleId]);
 
@@ -66,5 +67,20 @@ readonly class ShowRefresh
         $rowId = $this->connections->getIdByConfigKey($connection->id);
 
         return $rowId->isFailure() ? $rowId : $this->kept->forget($rowId->getValue(), $titleIds);
+    }
+
+    /**
+     * The failure with the series' name before its reason, such as "Bright Moon (2021): Jellyfin
+     * matched this series to nothing", because a run over many series says each reason in one sentence.
+     *
+     * @template T
+     * @param Result<T> $failure
+     * @return Result<never>
+     */
+    private static function named(OrderTarget $target, Result $failure): Result
+    {
+        return Result::dependencyFailure(LogText::name($target->name) . ': ' . ReaderMessage::of($failure), LogLevel::Notice)
+            ->withCategory(LogCategory::forClass(self::class))
+            ->withCause($failure);
     }
 }
