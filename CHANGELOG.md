@@ -1684,6 +1684,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Metadata Matches keeps every other row as it was after a Hide, a Hide All, or an Unhide.**
+  The rows below move up into the place of the row that left, while each other title and card
+  keeps its open Details and the order it was opened on, and the focus moves to the same button
+  of the next row, or of the row before when none follows, so one row after another can be
+  hidden from the keyboard.
+
 - **Connections — A title is managed by Sonarr, Radarr, or Lidarr only while that manager holds it.**
   Once Sonarr answers that it no longer lists a series, Tabularr forgets Sonarr's hold on it, so an
   Episode Matching card offers Rename Files to Episode Order and the task renames the series,

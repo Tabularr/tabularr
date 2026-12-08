@@ -1047,9 +1047,9 @@ final class ReviewMatchesContentViewTest extends TestCase
         $toDecide = $this->render(new ReviewMatchesQuery(providers: self::PROVIDERS), [self::row('review'), self::row('review', title: 'Alien')], 2);
         $matched = $this->render(new ReviewMatchesQuery(ReviewMatchesQuery::MATCHED_PREFIX . 'themoviedb', providers: self::PROVIDERS), [self::row('matched')], 1, 'Matched TMDB');
 
-        self::assertSame(2, preg_match_all('~<article class="card card--sm pm-row" data-match-target data-match-title="\d+">\s*<p class="pm-row-bar"><i class="fa-solid fa-user-check pm-row-bar__icon" aria-hidden="true"></i> Needs a match</p>~', $toDecide), 'A title to decide shows a person with a check mark, because a person decides it, not the magnifying glass of Search Match.');
+        self::assertSame(2, preg_match_all('~<article class="card card--sm pm-row" data-match-target data-match-title="(\d+)" data-morph-key="title-\1">\s*<p class="pm-row-bar"><i class="fa-solid fa-user-check pm-row-bar__icon" aria-hidden="true"></i> Needs a match</p>~', $toDecide), 'A title to decide shows a person with a check mark, because a person decides it, not the magnifying glass of Search Match.');
         self::assertStringNotContainsString('pm-label--needs', $toDecide, 'The bar says it once, not the label over the name too.');
-        self::assertMatchesRegularExpression('~<article class="card card--sm pm-row pm-row--matched is-details" data-match-target data-match-title="\d+">\s*<p class="pm-row-bar"><i class="fa-solid fa-check pm-row-bar__icon" aria-hidden="true"></i> Matched</p>~', $matched);
+        self::assertMatchesRegularExpression('~<article class="card card--sm pm-row pm-row--matched is-details" data-match-target data-match-title="(\d+)" data-morph-key="title-\1">\s*<p class="pm-row-bar"><i class="fa-solid fa-check pm-row-bar__icon" aria-hidden="true"></i> Matched</p>~', $matched);
     }
 
     /**

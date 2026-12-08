@@ -23,21 +23,38 @@ function page(refill, page) {
 }
 
 /**
- * A stand-in for htmx's `ajax` that records each call and draws `html` into the target.
+ * A stand-in for htmx's `ajax` that records each call and answers with `html`, through the
+ * call's own handler where it names one, as htmx does, and into the target otherwise.
  *
  * @param {string} html
  */
 function fakeHtmx(html) {
-    /** @type {Array<{verb: string, url: string, options: {target: HTMLElement, swap: string, source: HTMLElement}}>} */
+    /** @type {Array<{verb: string, url: string, options: {target: HTMLElement, swap: string, source: HTMLElement, handler?: Function}}>} */
     const calls = [];
     return {
         calls,
+        process() {},
         ajax(verb, url, options) {
             calls.push({verb, url, options});
-            options.target.innerHTML = html;
+            if (options.handler) {
+                options.handler(options.target, {xhr: {status: 200, responseText: html}});
+            } else {
+                options.target.innerHTML = html;
+            }
             return Promise.resolve();
         },
     };
+}
+
+/**
+ * A page of title rows, each with its Details button and its Hide button.
+ *
+ * @param {number[]} titles
+ * @param {string} count
+ */
+function rows(titles, count) {
+    const row = (/** @type {number} */ id) => `<article class="card pm-row" data-match-target data-match-title="${id}" data-morph-key="title-${id}"><p>Title ${id}</p><button type="button" data-action="review-matches.title-details">Details</button><button type="button" data-row-action="hide">Hide</button></article>`;
+    return `<div id="review-matches-params" hidden data-refill-url="/partials/metadata-matches/refresh?view=review" data-page-url="/metadata-matches/titles?view=review"></div><h2>To Decide <span id="review-matches-total">${count}</span></h2><div class="pm-list">${titles.map(row).join("")}</div>`;
 }
 
 describe("review-matches-refill", () => {
@@ -61,7 +78,7 @@ describe("review-matches-refill", () => {
         expect(htmx.calls[0].verb).toBe("GET");
         expect(htmx.calls[0].url).toBe("/partials/metadata-matches/refresh?view=wrong&page=3");
         expect(htmx.calls[0].options.target.id).toBe("review-matches");
-        expect(htmx.calls[0].options.swap).toBe("innerHTML show:none");
+        expect(htmx.calls[0].options.swap).toBe("none");
         expect(document.querySelector("article")?.textContent).toBe("Two");
         expect(replace).not.toHaveBeenCalled();
     });
@@ -98,6 +115,43 @@ describe("review-matches-refill", () => {
         await refillPage(htmx);
 
         expect(layout.scrollTop).toBe(640);
+    });
+
+    it("patches the page in place after a Hide, so every other row keeps its open Details and the focus moves to the next row's Hide", async () => {
+        document.body.innerHTML = `<div class="pm-view" id="review-matches">${rows([1, 2, 3], "3")}</div>`;
+        const [one, two, three] = [1, 2, 3].map((id) => /** @type {HTMLElement} */ (document.querySelector(`[data-match-title="${id}"]`)));
+        one.dataset.details = "open";
+        one.classList.add("is-details");
+        three.insertAdjacentHTML("beforeend", "<p class=\"opened\">Opened on TMDB DVD</p>");
+        /** @type {HTMLElement} */ (two.querySelector("[data-row-action='hide']")).focus();
+
+        await refillPage(fakeHtmx(rows([1, 3, 4], "2")));
+
+        expect(document.querySelector("[data-match-title='1']")).toBe(one);
+        expect([one.dataset.details, one.classList.contains("is-details")]).toEqual(["open", true]);
+        expect(document.querySelector("[data-match-title='3']")).toBe(three);
+        expect(three.querySelector(".opened")?.textContent).toBe("Opened on TMDB DVD");
+        expect([...document.querySelectorAll("[data-match-title]")].map((row) => row.getAttribute("data-match-title"))).toEqual(["1", "3", "4"]);
+        expect(document.getElementById("review-matches-total")?.textContent).toBe("2");
+        expect(document.activeElement).toBe(three.querySelector("[data-row-action='hide']"));
+    });
+
+    it("moves the focus to the row before after an Unhide of the last row, and keeps it where it is when its row stays", async () => {
+        document.body.innerHTML = `<div class="pm-view" id="review-matches">${rows([1, 2], "2")}</div>`;
+        const one = /** @type {HTMLElement} */ (document.querySelector("[data-match-title='1']"));
+        one.dataset.details = "open";
+        /** @type {HTMLElement} */ (document.querySelector("[data-match-title='2'] [data-row-action='hide']")).focus();
+
+        await refillPage(fakeHtmx(rows([1], "1")));
+
+        expect(document.activeElement).toBe(one.querySelector("[data-row-action='hide']"));
+        expect(one.dataset.details).toBe("open");
+
+        const details = /** @type {HTMLElement} */ (one.querySelector("[data-action='review-matches.title-details']"));
+        details.focus();
+        await refillPage(fakeHtmx(rows([1, 5], "2")));
+
+        expect(document.activeElement).toBe(details);
     });
 
     it("draws nothing where no view of the page is shown", () => {

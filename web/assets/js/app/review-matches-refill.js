@@ -7,9 +7,13 @@
  * draws the page before it when the page is now past the last, and the address bar then takes that
  * page's address, `data-page-url`, in place of the one it had, so Back still leaves the view.
  *
- * The box that scrolls the page, the app's layout rather than the window, keeps its scroll
- * position through the redraw, because the rows a person reads stay where they were and only the
- * later ones move up.
+ * The answer patches the box in place through `app/live-morph` rather than replacing it, so only
+ * the rows that left and the rows that come up from below change. Each row pairs by its
+ * `data-morph-key`, or a card by its id, and a row that stays is left exactly as it was, with its
+ * open Details and a card still open on an order. The box that scrolls the page, the app's layout
+ * rather than the window, keeps its scroll position. When the element that held the focus left
+ * with its row, the focus moves to the same button of the next row, or of the row before where no
+ * row follows, so a person who hides one row after another stays in the list.
  *
  * A decision made in another tab names the titles it took off their views in its live update,
  * and the card of each such title leaves this page, so a card that is already decided never waits
@@ -34,6 +38,8 @@
  * so on that `pageshow` each open card is drawn again closed.
  */
 
+import {patchLiveRegion} from "app/live-morph";
+
 /** The body event that draws the Episode Matching cards of the titles it names again in place, which Set Episode Order in Media Servers raises when its run ends. */
 export const CARDS_EVENT = "episode-order-cards-redraw";
 
@@ -43,6 +49,97 @@ export const REFILL_EVENT = "review-matches-refill";
 /**
  * @typedef {{ajax: (verb: string, url: string, options: object) => Promise<void>}} HtmxAjax
  */
+
+/**
+ * The title rows and cards of the page, which a patch leaves exactly as they are where they stay.
+ * A series of Wrong Episodes is patched instead, because a Hide takes one file row out of it.
+ */
+const KEPT_ROW = "[data-match-target]";
+
+/** A row the focus can move between: one with a key, or a card with an id. */
+const KEYED_ROW = "[data-morph-key], [data-match-target][id]";
+
+/**
+ * @param {Element} row
+ * @returns {string} The key a row pairs by, as `app/dom-morph` pairs it.
+ */
+function keyOf(row) {
+    return row.getAttribute("data-morph-key") || (row.id !== "" ? "#" + row.id : "");
+}
+
+/**
+ * Each keyed row that holds an element, the innermost first, with the keys of the rows after and
+ * before it, nearest first, so the focus can move on when the row leaves: to another file of the
+ * same series first, and to another series when the whole series left.
+ *
+ * @param {Element|null} element
+ * @param {HTMLElement} box
+ * @returns {Array<{after: string[], before: string[]}>}
+ */
+function rowsAround(element, box) {
+    const around = [];
+    let row = element instanceof Element && box.contains(element) ? element.closest(KEYED_ROW) : null;
+    while (row !== null && box.contains(row)) {
+        const siblings = Array.from(row.parentElement?.children ?? []).filter((one) => keyOf(one) !== "");
+        const at = siblings.indexOf(row);
+        around.push({after: siblings.slice(at + 1).map(keyOf), before: siblings.slice(0, at).reverse().map(keyOf)});
+        row = row.parentElement?.closest(KEYED_ROW) ?? null;
+    }
+    return around;
+}
+
+/**
+ * The live row of a key, as {@see keyOf} names it.
+ *
+ * @param {HTMLElement} box
+ * @param {string} key
+ * @returns {Element|null}
+ */
+function rowByKey(box, key) {
+    return key.startsWith("#") ? document.getElementById(key.slice(1)) : box.querySelector(`[data-morph-key="${CSS.escape(key)}"]`);
+}
+
+/**
+ * Moves the focus to the same button in the row nearest the one that left, the next row first.
+ *
+ * @param {HTMLElement} box
+ * @param {Array<{after: string[], before: string[]}>} around
+ * @param {Element} left The element that held the focus.
+ */
+function focusNearest(box, around, left) {
+    const action = left.getAttribute("data-row-action");
+    for (const key of around.flatMap((level) => [...level.after, ...level.before])) {
+        const row = rowByKey(box, key);
+        if (row === null || !box.contains(row)) {
+            continue;
+        }
+        const same = action !== null ? row.querySelector(`[data-row-action="${CSS.escape(action)}"]`) : null;
+        const target = same ?? row.querySelector("button:not([disabled]), a[href]");
+        if (target instanceof HTMLElement) {
+            target.focus({preventScroll: true});
+            return;
+        }
+    }
+}
+
+/**
+ * Patches the page box to match the page the server drew, leaving every row that stays as it is.
+ * A response the patch cannot take, such as one with out-of-band parts, replaces the box's inside.
+ *
+ * @param {HTMLElement} box
+ * @param {string} html
+ */
+export function patchPage(box, html) {
+    const focused = document.activeElement;
+    const around = rowsAround(focused, box);
+    if (!patchLiveRegion(box, html, "", {keep: KEPT_ROW})) {
+        box.innerHTML = html;
+        /** @type {{htmx?: {process: (element: Element) => void}}} */ (/** @type {unknown} */ (window)).htmx?.process(box);
+    }
+    if (around.length > 0 && focused instanceof Element && !focused.isConnected) {
+        focusNearest(box, around, focused);
+    }
+}
 
 /**
  * @param {string} name The data attribute's name in camel case.
@@ -82,7 +179,12 @@ export function refillPage(htmx) {
     }
     const scroller = scrollerOf(box);
     const top = scroller.scrollTop;
-    return Promise.resolve(htmx.ajax("GET", url, {target: box, swap: "innerHTML show:none", source: box})).then(() => {
+    const handler = (/** @type {Element} */ _target, /** @type {{xhr: {status: number, responseText: string}}} */ info) => {
+        if (info.xhr.status >= 200 && info.xhr.status < 300) {
+            patchPage(box, info.xhr.responseText);
+        }
+    };
+    return Promise.resolve(htmx.ajax("GET", url, {target: box, swap: "none", source: box, handler})).then(() => {
         const address = param("pageUrl");
         if (address !== "" && address !== window.location.pathname + window.location.search) {
             history.replaceState(history.state, "", address);

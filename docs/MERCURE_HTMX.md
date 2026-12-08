@@ -391,10 +391,14 @@ only the nodes whose markup changed, so a row's hover, an open row menu, a menu 
 state in its `aria-expanded`, and a built combobox survive a task's start, end, and progress ticks. The Schedules and System Schedules lists, the
 sidebar Task Activity, the topbar's task count and its alerts, the Tasks page's Active Now
 and history regions, the Staged Files page, the Title Tags page's nav and pane, the library statistics panel, the
-Libraries page's notices, and Setup's webhook results, and each card of Metadata Matches' Episode Matching opt in, and a new region that live events
+Libraries page's notices, Setup's webhook results, and each card of Metadata Matches' Episode Matching opt in, and a new region that live events
 refresh opts in too. The region's `hx-select` and
 `hx-select-oob` apply as HTMX would apply them. An error, a refused swap, and a response with
-`hx-swap-oob` parts are left to HTMX.
+`hx-swap-oob` parts are left to HTMX. Rows without an id of their own pair by `data-morph-key`, so a row
+that leaves takes no other row's place, and a patch can name rows to `keep`, which stay exactly as
+the person left them. Metadata Matches patches its page box that way after a Hide, a Hide All, or
+an Unhide (`app/review-matches-refill`): each title row and card that stays keeps its open
+Details, the rows below move up, and the focus moves to the same button of the next row.
 
 A patch pairs elements by ID and pairs the rest by position, so each item of a list in such a
 region carries an ID of its own, such as `sidebar-task-<job>` and `sched-row-<schedule>`.
