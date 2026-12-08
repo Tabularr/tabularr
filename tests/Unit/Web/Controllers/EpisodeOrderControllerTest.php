@@ -56,7 +56,7 @@ final class EpisodeOrderControllerTest extends TestCase
 
         self::assertStringContainsString('<table class="pm-seasons pm-seasons--orders" style="--pm-users-icons: 1">', $body);
         self::assertStringContainsString('<th scope="col" class="pm-seasons__plex">In Plex</th>', $body);
-        self::assertMatchesRegularExpression('~<th scope="row" class="pm-seasons__name">\s*<span class="pm-seasons__label"><bdi>On Disk</bdi></span>~', $body);
+        self::assertMatchesRegularExpression('~<th scope="row" class="pm-seasons__name">\s*(?:<\?php.*?\?>)?\s*<span class="pm-seasons__name-line">\s*<span class="pm-seasons__label"><bdi>On Disk</bdi></span>~', $body);
         self::assertMatchesRegularExpression('~<span class="pm-seasons__label"><bdi>TMDB Seasons &lt;i&gt;</bdi></span>\s*<small[^>]*>Closest</small>~', $body, 'Anyone on TMDB names a group, so its name is escaped and isolated.');
         // OWNER-ORDER-USED-BY-ICONS: each app's icon stands on the order it uses, with its reason as its tooltip, and OWNER-USED-BY-NO-BLANK-SLOTS: a row keeps no place for an app that uses another order.
         self::assertStringContainsString('<th scope="col" class="pm-seasons__users">Used By</th>', $body);
@@ -189,7 +189,7 @@ final class EpisodeOrderControllerTest extends TestCase
 
         // OWNER-ORDER-CARD-STAYS-AFTER-ACTION: the card is drawn again in its place, open on the order it was open on.
         $hidden = $controller->hideNextEpisode($this->post(['card_order' => 'themoviedb|aired:']))->getBody();
-        self::assertStringContainsString('<article class="card card--sm pm-row pm-row--episodes" data-match-target data-match-title="1" data-episode-card hx-vals="{&quot;card_order&quot;:&quot;themoviedb|aired:&quot;}">', $hidden, 'The card draws itself again, open on its order.');
+        self::assertStringContainsString('<article id="episode-card-1" class="card card--sm pm-row pm-row--episodes" data-live-morph data-match-target data-match-title="1" data-episode-card hx-vals="{&quot;card_order&quot;:&quot;themoviedb|aired:&quot;,&quot;view_group&quot;:&quot;&quot;}">', $hidden, 'The card draws itself again, open on its order.');
         self::assertStringContainsString('data-card-panels', $hidden);
         self::assertStringNotContainsString('pm-next-episode', $hidden);
         self::assertStringContainsString('data-done-notice="The warning of the next episode is hidden for this series."', $hidden);
@@ -225,8 +225,8 @@ final class EpisodeOrderControllerTest extends TestCase
         $name = '<span class="order-name">TMDB Absolute from &lt;Aired&gt;</span>';
         $card = $this->render('partials/review-matches-order-card.php', ['row' => $row]);
 
-        self::assertStringContainsString('<span>' . $name . ' matches every file</span>', $card);
-        self::assertStringContainsString($name . ' has all 2 files at the same episode number.', $card);
+        self::assertStringNotContainsString('<span>' . $name . ' matches every file</span>', $card, 'The card names the order that matches every file once, in its callout.');
+        self::assertStringContainsString($name . ' has all 2&nbsp;files at the same episode number', $card);
         self::assertStringNotContainsString('<span class="order-name"><span', $card, 'A name is escaped once.');
 
         $orders = self::createStub(EpisodeOrderReview::class);
@@ -358,15 +358,41 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertSame(400, $controller->answer($this->post(['entry_id' => '0', 'service' => 'themoviedb']))->getStatusCode());
     }
 
-    public function testHidingOnReviewMatchesReplacesTheRow(): void
+    /**
+     * EPISODE-MATCHING-WRONG-FILE-DIALOG item 6: Hide on a card of Episode Matching draws the card
+     * again in its own place, in its new state with Unhide, saying where the series now belongs, and
+     * the counts of the list follow at once. The card leaves the view only when the page is loaded
+     * again, so every other card, the scroll, and the focus stay as they were.
+     */
+    public function testHidingOnReviewMatchesDrawsTheCardAgainSayingWhereTheSeriesMoved(): void
     {
         $orders = self::createStub(EpisodeOrderReview::class);
         $orders->method('setHidden')->willReturn(Result::successWithString('Hidden. It stays under Hidden until you unhide it.', '', LogLevel::Info));
+        $orders->method('rowFor')->willReturn(Result::successWithNullableObject(self::card(EpisodeOrderGroup::Hidden), EpisodeOrderReviewRow::class, ''));
         $controller = $this->controller($orders);
 
-        $row = $controller->hide($this->post(['from' => 'review']));
-        self::assertSame(ProviderMatchController::CHANGED_EVENT, $row->getHeaders()['HX-Trigger'] ?? null);
-        self::assertStringContainsString('It stays under Hidden', $row->getBody());
+        $row = $controller->hide($this->post(['from' => 'review', 'card_order' => '', 'view_group' => 'switch']));
+        self::assertSame(ProviderMatchController::CHANGED_EVENT, $row->getHeaders()['HX-Trigger'] ?? null, 'The counts of the list follow at once.');
+        $body = str_replace('&nbsp;', ' ', $row->getBody());
+        self::assertStringContainsString('<article id="episode-card-1" class="card card--sm pm-row pm-row--episodes" data-live-morph data-match-target data-match-title="1" data-episode-card', $body, 'The card is drawn again in place, patched rather than replaced.');
+        self::assertStringContainsString('data-done-notice="Hidden. It stays under Hidden until you unhide it."', $body);
+        self::assertStringContainsString('>Unhide</button>', $body);
+        self::assertStringContainsString('This series now belongs in Episode: Hidden, and it moves there when the page is loaded again.', $body);
+    }
+
+    /** A card drawn again in the view of its own group says nothing of a move. */
+    public function testACardInTheViewOfItsOwnGroupSaysNothingOfAMove(): void
+    {
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('rowFor')->willReturn(Result::successWithNullableObject(self::card(), EpisodeOrderReviewRow::class, ''));
+        $controller = $this->controller($orders);
+        $view = static fn(string $group): string => $controller->cardView(new Request('GET', '/partials/title/1/episode-order-card', ['card_order' => '', 'view_group' => $group], [], [], ['id' => '1']))->getBody();
+
+        self::assertStringNotContainsString('data-card-moved', $view('switch'));
+        self::assertStringContainsString('hx-vals="{&quot;card_order&quot;:&quot;&quot;,&quot;view_group&quot;:&quot;switch&quot;}"', $view('switch'), 'The card carries its view\'s group into every request sent from it.');
+        self::assertStringContainsString('data-card-moved', $view('needs'));
+        self::assertStringNotContainsString('data-card-moved', $view('chosen'), 'A view of what was set lists series of every group.');
+        self::assertStringNotContainsString('data-card-moved', $view(''));
     }
 
     /**
@@ -385,7 +411,7 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertMatchesRegularExpression('~<div class="pm-row-actions">.*?<button[^>]*hx-post="/ui/title/1/episode-orders/fetch"[^>]*data-tooltip="Asks TMDB and TVDB for every other episode order of this series and counts your files in each"[^>]*>.*?Fetch Other Orders</button>~s', $this->render('partials/review-matches-order-card.php', ['row' => self::card(canFetchOrders: true)]));
         self::assertStringNotContainsString('/episode-orders/fetch', $this->render('partials/review-matches-order-card.php', ['row' => self::card()]));
         $fetched = $controller->fetchOrders($this->post([]))->getBody();
-        self::assertStringContainsString('<article class="card card--sm pm-row pm-row--episodes" data-match-target data-match-title="1" data-episode-card hx-vals="{&quot;card_order&quot;:&quot;&quot;}">', $fetched, 'A closed card stays closed.');
+        self::assertStringContainsString('data-match-title="1" data-episode-card hx-vals="{&quot;card_order&quot;:&quot;&quot;,&quot;view_group&quot;:&quot;&quot;}">', $fetched, 'A closed card stays closed.');
         self::assertStringContainsString('data-done-notice="TMDB did not answer." data-done-tone="error"', $fetched);
     }
 
@@ -576,7 +602,7 @@ final class EpisodeOrderControllerTest extends TestCase
             ->willReturn(Result::successWithObject(new EpisodeOrderPanel(1, 'themoviedb', 'TMDB', [], 'auto', [], 'Saved. TMDB fetches this series\' episodes again in the background.', undo: 'thetvdb')));
         $body = $this->controller($orders, choices: $choices)->useOrder($this->post(['from' => 'review', 'at' => 'way', 'service' => 'themoviedb', 'order' => 'alternate:g1', 'card_order' => 'themoviedb|alternate:g1']))->getBody();
 
-        self::assertStringContainsString('data-match-title="1" data-episode-card hx-vals="{&quot;card_order&quot;:&quot;themoviedb|alternate:g1&quot;}"', $body, 'The card stays open on its order.');
+        self::assertStringContainsString('data-match-title="1" data-episode-card hx-vals="{&quot;card_order&quot;:&quot;themoviedb|alternate:g1&quot;,&quot;view_group&quot;:&quot;&quot;}"', $body, 'The card stays open on its order.');
         self::assertMatchesRegularExpression('~<tr class="is-card-order" data-season-row="best"~', $body);
         self::assertStringContainsString('hx-post="/ui/title/1/episode-orders/undo-use" hx-vals="{&quot;service&quot;:&quot;themoviedb&quot;,&quot;order&quot;:&quot;aired:&quot;,&quot;first_source&quot;:&quot;thetvdb&quot;,&quot;at&quot;:&quot;way&quot;,&quot;used_service&quot;:&quot;themoviedb&quot;,&quot;used&quot;:&quot;alternate:g1&quot;}"', $body);
         self::assertMatchesRegularExpression('~data-reach="tabularr">.*?<div class="pm-reach__state">.*?<button type="button" class="btn btn--sm btn--holds-press" data-row-action="undo-use"[^>]*data-done-notice="Saved\. TMDB fetches this series&#039; episodes again in the background\." data-done-tone="success" data-on-mount="review-matches\.done-toast"~s', $body, 'The Undo and its toast stand in the Tabularr panel.');
@@ -662,8 +688,8 @@ final class EpisodeOrderControllerTest extends TestCase
     }
 
     /**
-     * OWNER-ORDER-CARD-ONE-ORDER: a card opens closed, with its finding and the line that says to
-     * click an order's name, and no washed row. The card drawn for an order's name is open on it:
+     * OWNER-ORDER-CARD-ONE-ORDER: a card opens closed, with the reason under its title, and no
+     * washed row. The card drawn for an order's name is open on it:
      * its row is washed, its name's click closes the card again, and the panels stand under a
      * heading that names it. An order the series no longer has draws a closed card.
      */
@@ -677,8 +703,9 @@ final class EpisodeOrderControllerTest extends TestCase
         $closed = $view('');
         self::assertStringNotContainsString('is-card-order', $closed);
         self::assertStringNotContainsString('data-card-panels', $closed);
-        self::assertStringContainsString('<p class="pm-finding__line"><span class="order-name">TMDB Seasons &lt;i&gt;</span> has all 2 files at the same episode number.</p>', $closed);
-        self::assertStringNotContainsString('pm-finding__hint', $closed, 'No line under the table says what a click on a name does, because the callout before it does.');
+        self::assertStringContainsString('data-card-reason><i class="fa-solid fa-circle-info"', $closed);
+        self::assertStringContainsString('<span class="order-name">TMDB Seasons &lt;i&gt;</span> has all 2&nbsp;files at the same episode number', $closed);
+        self::assertStringNotContainsString('pm-finding', $closed, 'No line under the table repeats the reason the callout under the title gives.');
         self::assertMatchesRegularExpression('~<button type="button" class="pm-seasons__label pm-seasons__pick pm-seasons__pick--card" aria-pressed="false" hx-get="/partials/title/1/episode-order-card" hx-vals="\{&quot;card_order&quot;:&quot;themoviedb\|aired:&quot;\}"~', $closed, 'TMDB Aired\'s name opens the card on it.');
 
         $open = $view('themoviedb|aired:');
@@ -687,7 +714,7 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertMatchesRegularExpression('~aria-pressed="true" hx-get="/partials/title/1/episode-order-card" hx-vals="\{&quot;card_order&quot;:&quot;&quot;\}"~', $open, 'The washed name closes the card.');
         self::assertStringContainsString('<h3 class="pm-ways-head">What <bdi>TMDB Aired</bdi> Would Do</h3>', $open);
         self::assertStringContainsString('compare" hx-get="/partials/title/1/episode-compare?service=themoviedb&amp;order=aired%3A"', $open, 'Compare Episodes compares the card\'s order.');
-        self::assertStringNotContainsString('pm-finding', $open);
+        self::assertStringContainsString('data-card-reason', $open, 'A card open on an order keeps the reason under its title.');
         self::assertStringNotContainsString('role="menu"', $open, 'No order has a menu.');
         self::assertStringNotContainsString('What Each Media Server Shows', $open);
         self::assertMatchesRegularExpression('~data-reach="tabularr".*?data-reach="files".*?data-reach="provider"~s', $open, 'Tabularr first, the files on disk, then TMDB.');

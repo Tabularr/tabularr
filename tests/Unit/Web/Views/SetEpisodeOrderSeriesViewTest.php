@@ -11,6 +11,7 @@ use App\MediaServer\EpisodeOrders\ServerEpisode;
 use App\MediaServer\EpisodeOrders\ServerShow;
 use App\MediaServer\EpisodeOrders\ShowOrder;
 use App\Web\Controllers\SetEpisodeOrderController;
+use App\Web\Presenters\EpisodeOrderFix;
 use App\Web\Presenters\OrderPreview;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
@@ -119,6 +120,112 @@ final class SetEpisodeOrderSeriesViewTest extends TestCase
     }
 
     /**
+     * EPISODE-MATCHING-WRONG-FILE-DIALOG item 1: on the order the server shows the series in now,
+     * which an Episode Matching card's line opens the dialog on, the list shows every episode as the
+     * server shows it now. Each file the server shows as the wrong episode or as none is tinted in the
+     * warning tone on its row, with what the server shows beside what the file holds, and the top
+     * counts them and says what fixes them, with a button that chooses the order. A filter narrows the
+     * list to those files and back to every episode. Nothing is to set, so no No Change chip stands.
+     */
+    public function testTheOrderShownNowMarksTheFilesShownWrongAndSaysWhatFixesThem(): void
+    {
+        $show = new ServerShow('900', 'plex://show/5d9c', 'Firefly', 2002, '1', 'TV Shows', 'tmdbAiring', [new ShowOrder('tmdbAiring', 'The Movie Database (Aired)'), new ShowOrder('tvdbDvd', 'TheTVDB (DVD)')], 'tmdbAiring', null, 4);
+        $plan = new EpisodeOrderPlan(7, [$show], 'tmdbAiring', ['900' => [
+            self::shown('1', 'Serenity', 'Serenity'),
+            self::shown('2', 'Bushwhacked', 'The Train Job'),
+            self::shown('3', 'The Train Job', 'Bushwhacked'),
+            self::shown('4', 'Shindig', null),
+        ]]);
+        $preview = new OrderPreview(7, 'Firefly', [$show], 'tmdbAiring', '', $plan);
+        $fix = new EpisodeOrderFix('TMDB DVD', 'order:tvdbDvd', 'Set in Plex…', [' has every file at its own episode number, and Plex Main lists it for this series, so in it Plex Main shows those files as the right episode.']);
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/set-episode-order/series.php', [
+            'preview'    => $preview,
+            'mode'       => SetEpisodeOrderController::SET,
+            'connection' => 'plex_main',
+            'serverName' => 'Plex Main',
+            'allowed'    => true,
+            'fix'        => $fix,
+        ]);
+        $text = trim((string) preg_replace('~\s+~u', ' ', str_replace("\u{00A0}", ' ', html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5))));
+
+        self::assertStringContainsString('data-set-order-now>', $html);
+        self::assertStringContainsString('Plex Main shows 2 files as the wrong episode and 1 file as no episode. TMDB DVD has every file at its own episode number, and Plex Main lists it for this series, so in it Plex Main shows those files as the right episode.', $text);
+        self::assertStringContainsString('<button type="button" class="btn btn--sm btn--primary" data-action="set-episode-order.choose-order" data-set-order-choose="order:tvdbDvd">Set in Plex…</button>', $html);
+        self::assertLessThan(strpos($html, 'class="so-plan"'), strpos($html, 'data-set-order-now-count'), 'What fixes them stands at the top.');
+        self::assertSame(4, substr_count($html, '<tr '), 'Every episode is listed.');
+        self::assertSame(3, substr_count($html, '<tr class="is-warning"'), 'Each file shown wrong is tinted in the warning tone.');
+        self::assertSame(3, substr_count($html, 'data-set-order-shown="1"'));
+        self::assertStringContainsString('<thead><tr><th>File</th><th>File Holds</th><th>Plex Shows</th><th>Shown As</th></tr></thead>', $html);
+        self::assertStringContainsString('<td data-so-label="File Holds" title="Bushwhacked" data-title-value>Bushwhacked</td>', $html);
+        self::assertStringContainsString('<td data-so-label="Plex Shows" title="The Train Job" data-title-value><bdi>The Train Job</bdi></td>', $html);
+        self::assertStringContainsString('Wrong episode', $text);
+        self::assertStringContainsString('No episode', $text);
+        self::assertSame(['' => ['4', '{"900":4}'], 'shown' => ['3', '{"900":3}']], self::filterCounts($html), 'The filter shows every episode or only the files shown wrong.');
+        self::assertStringNotContainsString('No Change', $text);
+    }
+
+    /** Where no order the server lists fixes the files, the top says so and what to do in the server instead, with no button. */
+    public function testTheOrderShownNowSaysWhenNoOrderFixesTheFiles(): void
+    {
+        $show = new ServerShow('s1', 's1', 'Firefly', 2002, 'lib', 'Series', '', [new ShowOrder('', 'Aired', 'aired', tvdb: 'aired')], '', null, 2, numbersByFile: true);
+        $plan = new EpisodeOrderPlan(7, [$show], '', ['s1' => [self::shown('1', 'Serenity', 'Serenity'), self::shown('2', 'Bushwhacked', 'The Train Job')]]);
+        $fix = new EpisodeOrderFix('', '', '', ['No order Jellyfin Den lists for this series has every file at its own episode number, so no order fixes that file in Jellyfin.', 'Rename it.']);
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/set-episode-order/series.php', [
+            'preview'    => new OrderPreview(7, 'Firefly', [$show], '', '', $plan, server: 'Jellyfin'),
+            'mode'       => SetEpisodeOrderController::SET,
+            'connection' => 'jellyfin_den',
+            'serverName' => 'Jellyfin Den',
+            'allowed'    => true,
+            'fix'        => $fix,
+        ]);
+        $text = trim((string) preg_replace('~\s+~u', ' ', str_replace("\u{00A0}", ' ', html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5))));
+
+        self::assertStringContainsString('Jellyfin Den shows 1 file as the wrong episode. No order Jellyfin Den lists for this series has every file at its own episode number, so no order fixes that file in Jellyfin. Rename it.', $text);
+        self::assertStringNotContainsString('set-episode-order.choose-order', $html);
+        self::assertStringContainsString('<th>Jellyfin Shows</th>', $html);
+    }
+
+    /** Where only hints fix the files Plex shows wrong, the top offers Write .plexmatch Files for the series. */
+    public function testWhereOnlyHintsFixTheFilesTheTopOffersWritePlexmatchFiles(): void
+    {
+        $show = new ServerShow('900', 'plex://show/5d9c', 'Firefly', 2002, '1', 'TV Shows', 'tmdbAiring', [new ShowOrder('tmdbAiring', 'The Movie Database (Aired)')], 'tmdbAiring', null, 2);
+        $plan = new EpisodeOrderPlan(7, [$show], 'tmdbAiring', ['900' => [self::shown('2', 'Bushwhacked', 'The Train Job'), self::shown('3', 'The Train Job', 'Bushwhacked')]]);
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/set-episode-order/series.php', [
+            'preview'    => new OrderPreview(7, 'Firefly', [$show], 'tmdbAiring', '', $plan),
+            'mode'       => SetEpisodeOrderController::SET,
+            'connection' => 'plex_main',
+            'serverName' => 'Plex Main',
+            'allowed'    => true,
+            'fix'        => new EpisodeOrderFix('', '', '', ['No order fixes them.', 'Hints do.'], true),
+        ]);
+
+        self::assertStringContainsString('<span data-set-order-hints><button type="button" class="btn btn--sm btn--primary btn--holds-press" hx-post="/ui/title/7/episode-ways/write-plexmatch" hx-target="closest [data-set-order-hints]"', $html);
+        self::assertStringContainsString(' Write Files</button></span>', $html);
+        self::assertStringNotContainsString('set-episode-order.choose-order', $html);
+    }
+
+    /** An order chosen that is not the one shown now keeps the list of what the change does, and marks no row. */
+    public function testAnotherOrderKeepsTheListOfWhatTheChangeDoes(): void
+    {
+        $show = new ServerShow('900', 'plex://show/5d9c', 'Firefly', 2002, '1', 'TV Shows', 'tmdbAiring', [new ShowOrder('tvdbDvd', 'TheTVDB (DVD)')], 'tmdbAiring', null, 4);
+        $plan = new EpisodeOrderPlan(7, [$show], 'tvdbDvd', ['900' => [self::shown('2', 'Bushwhacked', 'The Train Job')]]);
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/set-episode-order/series.php', [
+            'preview'    => new OrderPreview(7, 'Firefly', [$show], 'tvdbDvd', '', $plan),
+            'mode'       => SetEpisodeOrderController::SET,
+            'connection' => 'plex_main',
+            'allowed'    => true,
+        ]);
+
+        self::assertStringNotContainsString('data-set-order-now', $html);
+        self::assertStringNotContainsString('is-warning', $html);
+        self::assertStringContainsString('<th>Plex Will Show</th>', $html);
+    }
+
+    /**
      * The count each filter button shows and the counts it carries, by the filter.
      *
      * @return array<string, array{string, string}>
@@ -132,6 +239,18 @@ final class SetEpisodeOrderSeriesViewTest extends TestCase
         }
 
         return $out;
+    }
+
+    /**
+     * A file at its number in the order the server shows now, holding `$holds`, which the server
+     * shows as `$shows`, aired on another day where the two names differ, or as no episode for null.
+     */
+    private static function shown(string $id, string $holds, ?string $shows): PlannedEpisode
+    {
+        $number = (int) $id % 10;
+        $server = new ServerEpisode($id, 1, $number, $shows === null ? '' : 'plex://' . $shows, $shows ?? '', $shows === $holds ? '2002-09-20' : '2002-12-20', $shows === null ? [] : ['tmdb' => [$shows]]);
+
+        return new PlannedEpisode($server, new HeldEpisode($holds, [$holds], ['2002-09-20'], ['tmdb' => [$holds]]), $server, [$id]);
     }
 
     /** A file at its number now, which the new order shows as another episode, aired on another day, where the two names differ. */

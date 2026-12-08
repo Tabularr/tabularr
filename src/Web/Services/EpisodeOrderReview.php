@@ -28,6 +28,8 @@ use App\MediaServer\EpisodeOrders\OrderWishKind;
 use App\MediaServer\EpisodeOrders\ServerShow;
 use App\MediaServer\EpisodeOrders\ShowOrder;
 use App\MediaServer\Plexmatch\PlexmatchReaders;
+use App\MediaServer\Plexmatch\PlexmatchRepository;
+use App\MediaServer\Plexmatch\PlexmatchState;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
 use App\MetadataProvider\EpisodeMap\EpisodeMatch;
 use App\MetadataProvider\EpisodeMap\EpisodeMatchRun;
@@ -96,6 +98,7 @@ class EpisodeOrderReview
         private readonly MediaServerShowOrdersRegistry $showOrders,
         private readonly EpisodeOrderChain $chain,
         private readonly TaskRegistry $tasks,
+        private readonly PlexmatchRepository $plexmatch,
     ) {}
 
     /**
@@ -369,6 +372,7 @@ class EpisodeOrderReview
             $servers = $this->wrong->seriesOnServers($ids)->log($this->resultHandler, __METHOD__);
             $nextEpisodes = $this->nextEpisodes->episodesOf($ids)->log($this->resultHandler, __METHOD__);
             [$managers, $apps, $wanted] = $this->appsOf($ids, $tmdb);
+            $hints = $this->hintsOrders($chunk);
             foreach ($chunk as $row) {
                 $titleId = RowCast::int($row['id'] ?? null);
                 $of = $seasons->getValue()[$titleId] ?? ['files' => [], 'listed' => []];
@@ -385,11 +389,33 @@ class EpisodeOrderReview
                     array_map(static fn(array $file): string => $file['path'], $unnumbered[$titleId] ?? []),
                     $apps->isSuccess() ? $apps->getValue()[$titleId] ?? [] : [],
                     $wanted->isSuccess() ? $wanted->getValue()[$titleId] ?? [] : [],
+                    $hints[$titleId] ?? '',
                 );
             }
         }
 
         return Result::successWithArray($rows, 'Episode orders read.', LogLevel::Debug);
+    }
+
+    /**
+     * The Plex order whose episode numbers a `.plexmatch` Tabularr wrote gives each of these series'
+     * files, by title. An emptied file gives none. It only adds a warning to a card, so a failed read
+     * is logged and the cards are drawn without it.
+     *
+     * @param list<array<string, mixed>> $listed
+     * @return array<int, string>
+     */
+    private function hintsOrders(array $listed): array
+    {
+        $records = $this->plexmatch->ofTitlesAt(array_map(static fn(array $row): string => RowCast::string($row['title_path'] ?? null), $listed))->log($this->resultHandler, __METHOD__);
+        $orders = [];
+        foreach ($records->isSuccess() ? $records->getValue() : [] as $record) {
+            if ($record->titleId !== null && $record->state === PlexmatchState::Written && $record->order !== '') {
+                $orders[$record->titleId] = $record->order;
+            }
+        }
+
+        return $orders;
     }
 
     /**
@@ -973,8 +999,9 @@ class EpisodeOrderReview
      * @param array{manager?: array{service: string, order: string, name: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string, key?: string}>} $apps
      *        The orders the media manager and the media servers number or show the series in.
      * @param array<string, ResolvedEpisodeOrder> $wanted The order of each provider Tabularr is to fetch the series in now, by provider type.
+     * @param string $hintsOrder The Plex order of the hints of the `.plexmatch` Tabularr wrote for the series, '' for none.
      */
-    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null, array $withoutEpisodeNumber = [], array $apps = [], array $wanted = []): EpisodeOrderReviewRow
+    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null, array $withoutEpisodeNumber = [], array $apps = [], array $wanted = [], string $hintsOrder = ''): EpisodeOrderReviewRow
     {
         $group = EpisodeOrderGroup::tryFrom(RowCast::string($row['grp'] ?? null)) ?? EpisodeOrderGroup::Needs;
         $tmdb = $this->service(ExternalIdScheme::Tmdb);
@@ -1021,6 +1048,7 @@ class EpisodeOrderReview
             $nextEpisode['servers'] ?? [],
             $withoutEpisodeNumber,
             $users,
+            $hintsOrder,
         );
     }
 

@@ -356,7 +356,7 @@ class SetEpisodeOrderPreview
             }
             // A refusal is what the row says, and a group may hold a hundred of them.
             [$found, $elsewhere] = $change->getValue();
-            $resolved = $this->planner->resolve($target, $shows->getValue(), $wish, $found, $elsewhere)->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
+            $resolved = $this->planner->resolve($target, $shows->getValue(), $wish, $found, $elsewhere, $plain->typeLabel())->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
             $orderId = $resolved->isSuccess() ? $resolved->getValue() : null;
             $problem = $resolved->isFailure() ? ReaderMessage::of($resolved) : '';
         }
@@ -449,8 +449,9 @@ class SetEpisodeOrderPreview
         // Jellyfin and Emby list kinds of order rather than TMDB's groups, so the closest order is the one of their list that names it.
         $byFile = $shows[0]->numbersByFile;
         $bestId = $this->planner->bestOf($target, $byFile ? $shows[0] : null);
-        // Plex sets only TMDB's orders, so the line is the TMDB order the planner calls closest, which comes before TVDB's lines of the same kind.
-        $wish = $bestId === '' ? '' : OrderWish::forOrder($bestId)->toString();
+        // A TMDB order Plex does not list is one of TMDB's groups, which Plex lists after a refresh, so the
+        // line is the TMDB order the planner calls closest, which comes before TVDB's lines of the same kind.
+        $wish = $bestId === '' || $target->provider() !== ExternalIdScheme::Tmdb ? '' : OrderWish::forOrder($bestId)->toString();
         $best = $wish === '' ? null : array_find($lines->isSuccess() ? $lines->getValue() : [], static fn(EpisodeOrderLine $line): bool => $line->plexWish(ExternalIdScheme::Tmdb) === $wish);
         $fits = $best?->score !== null && $best->score->fits();
 

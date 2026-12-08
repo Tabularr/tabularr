@@ -384,7 +384,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
             };
             $rematchId = 'pm-rematch-panel-' . (int) $row->titleId . '-' . $row->service;
             ?>
-            <article class="card card--sm pm-row<?= $rematch ? ' pm-row--matched' : '' ?><?= $detailsDefault ? ' is-details' : '' ?>" data-match-target data-match-title="<?= (int) $row->titleId ?>">
+            <article class="card card--sm pm-row<?= $rematch ? ' pm-row--matched' : '' ?><?= $detailsDefault ? ' is-details' : '' ?>" data-match-target data-match-title="<?= (int) $row->titleId ?>" data-morph-key="title-<?= (int) $row->titleId ?>">
                 <p class="pm-row-bar"><?= $barIcon ?><?= ViewEscape::escape($row->needsMatch() ? 'Needs a match' : $row->stateLabel()) ?></p>
                 <header class="pm-row-head"<?= RowMenu::row('review-title', TitleYear::name($row->title, $row->year)) ?><?= RowMenu::paths([['path' => $row->titlePath, 'folder' => true]]) ?>>
                     <span class="media-panel-poster pm-poster">

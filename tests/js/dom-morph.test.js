@@ -61,6 +61,31 @@ describe('morphChildren()', () => {
         expect(removed.filter((node) => node instanceof Element).map((node) => node.id)).toEqual(['a', 'c']);
     });
 
+    it('pairs rows by data-morph-key, so a row that leaves takes no other row\'s place', () => {
+        const list = document.createElement('div');
+        list.innerHTML = '<p data-morph-key="1">one</p><p data-morph-key="2">two</p><p data-morph-key="3">three</p>';
+        const three = list.querySelector('[data-morph-key="3"]');
+        three.setAttribute('data-details', 'open');
+
+        morphChildren(list, fragment('<p data-morph-key="1">one</p><p data-morph-key="3">three</p><p data-morph-key="4">four</p>'));
+
+        expect(list.querySelector('[data-morph-key="3"]')).toBe(three);
+        expect([...list.children].map((row) => row.textContent)).toEqual(['one', 'three', 'four']);
+        expect(three.hasAttribute('data-details')).toBe(false);
+    });
+
+    it('leaves a kept keyed row exactly as it is, and patches a kept row that has no key', () => {
+        const list = document.createElement('div');
+        list.innerHTML = '<p class="row" data-morph-key="1" data-details="open">opened</p><p class="row">plain</p>';
+        const one = list.querySelector('[data-morph-key="1"]');
+
+        morphChildren(list, fragment('<p class="row" data-morph-key="1">closed</p><p class="row">drawn</p>'), {keep: '.row'});
+
+        expect(list.querySelector('[data-morph-key="1"]')).toBe(one);
+        expect(one.outerHTML).toBe('<p class="row" data-morph-key="1" data-details="open">opened</p>');
+        expect(list.children[1].textContent).toBe('drawn');
+    });
+
     it('keeps the open state a reader gave a details element', () => {
         const list = document.createElement('div');
         list.innerHTML = '<details><summary>More</summary><span>x</span></details>';

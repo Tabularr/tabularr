@@ -14,6 +14,7 @@ use App\Core\Utils\SettingsPath;
 use App\Library\EpisodeGuard\HeldEpisode;
 use App\Library\EpisodeGuard\HeldEpisodeRepository;
 use App\MetadataProvider\Models\EpisodeOrder;
+use App\MetadataProvider\Models\ExternalIdScheme;
 
 /**
  * Says what a change of a series' order does on its media server, from what the server and its
@@ -64,21 +65,24 @@ final class EpisodeOrderPlanner
      * server's Aired order. A failure says why it has none.
      *
      * @param non-empty-list<ServerShow> $shows
-     * @param string $serverLabel The name of the server's type, such as Plex, which a refusal names.
+     * @param string $serverLabel The name of the server's type, such as Plex or Jellyfin, which a refusal names.
      * @return Result<string>
      */
-    public function resolve(OrderTarget $target, array $shows, OrderWish $wish, ?OrderChange $change, bool $elsewhere = false, string $serverLabel = 'Plex'): Result
+    public function resolve(OrderTarget $target, array $shows, OrderWish $wish, ?OrderChange $change, bool $elsewhere, string $serverLabel): Result
     {
         $show = $shows[0];
+        $best = $wish->kind === OrderWishKind::Best ? self::bestId($target, $show) : null;
         $orderId = match ($wish->kind) {
             OrderWishKind::Order   => $wish->orderId,
             OrderWishKind::Library => '',
-            OrderWishKind::Best    => $this->bestOf($target, $show),
+            OrderWishKind::Best    => $best ?? '',
             OrderWishKind::Pin     => $show->libraryOrderId,
             OrderWishKind::Undo    => $change->orderBefore ?? '',
+            OrderWishKind::Now     => $show->orderId,
         };
         $problem = match (true) {
-            $wish->kind === OrderWishKind::Best && $target->bestOrder === ''                 => 'No TMDB order is counted for this series yet.',
+            $wish->kind === OrderWishKind::Best && $target->bestOrder === ''                 => self::noneCounted($target, $serverLabel),
+            $wish->kind === OrderWishKind::Best && $best === null                            => $serverLabel . ' does not offer the ' . $target->provider()->label() . ' order that fits this series best.',
             $wish->kind === OrderWishKind::Pin                                               => self::whyNotPinned($shows),
             $wish->kind === OrderWishKind::Undo && $change === null && $elsewhere            => self::ELSEWHERE,
             $wish->kind === OrderWishKind::Undo && $change === null                          => 'Tabularr set no order for this series.',
@@ -100,53 +104,142 @@ final class EpisodeOrderPlanner
      */
     public function plan(OrderServer $server, OrderTarget $target, array $shows, string $orderId): Result
     {
-        $mapper = (new PathMapper($server->connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
         $lists = [];
         $planned = [];
         foreach ($shows as $show) {
-            $effective = $show->effectiveOrderId($orderId);
-            if (!isset($lists[$effective])) {
-                // A server that numbers each episode by its file lists no order, and the provider's
-                // order Tabularr stores names the episode at each number.
-                $list = $show->numbersByFile
-                    ? $this->targets->listing($server->connection, $target->titleId, $show, $effective)
-                    : $server->orders->inOrder($server->connection, $server->baseUrl, $show, $effective);
-                if ($list->isFailure()) {
-                    return $list;
-                }
-                $lists[$effective] = self::byNumber($list->getValue());
+            $read = $this->planShow($server, $target, $show, $show->effectiveOrderId($orderId), $lists);
+            if ($read->isFailure()) {
+                return $read;
             }
-            $episodes = $server->orders->episodes($server->connection, $server->baseUrl, $show);
-            if ($episodes->isFailure()) {
-                return $episodes;
-            }
-            $paths = array_merge(...array_map(static fn(ServerEpisode $episode): array => $episode->paths, $episodes->getValue()));
-            $held = $this->held->atPaths(array_values(array_unique(array_map(PathNormalizer::normalize(...), array_filter(array_map($mapper->toLocal(...), $paths), is_string(...))))));
-            if ($held->isFailure()) {
-                return $held;
-            }
-            $planned[$show->remoteId] = self::planned($episodes->getValue(), $lists[$effective], $held->getValue(), $mapper, $show->marksFollowEpisode);
+            $planned[$show->remoteId] = $read->getValue();
         }
 
         return Result::successWithObject(new EpisodeOrderPlan($target->titleId, $shows, $orderId, $planned), '', LogLevel::Debug);
     }
 
     /**
-     * The server's id of the TMDB order that fits a series best, '' where none is counted: the id
-     * of the order the show lists as that TMDB order, or else the id Plex gives it.
+     * Where the server's own listing of the order it shows the series in now has the episode each
+     * file holds that the server shows as another episode or as none, by the file's local path, as
+     * `[season, number]`. The listing is the server's, not the provider's, so a server that lists two
+     * episodes the other way round from TMDB and TheTVDB gets the numbers it reads them at. A file
+     * whose episode the listing holds at no number, or at more than one, has none, because a hint
+     * could not say which.
+     *
+     * @param non-empty-list<ServerShow> $shows
+     * @return Result<array<string, array{int, int}>>
+     */
+    public function shownWrongPlaces(OrderServer $server, OrderTarget $target, array $shows): Result
+    {
+        $mapper = (new PathMapper($server->connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
+        $lists = [];
+        $places = [];
+        foreach ($shows as $show) {
+            $effective = $show->effectiveOrderId();
+            $read = $this->planShow($server, $target, $show, $effective, $lists);
+            if ($read->isFailure()) {
+                return $read;
+            }
+            foreach ($read->getValue() as $episode) {
+                if ($episode->held === null || ($episode->shownNow !== ShownAs::Another && $episode->shownNow !== ShownAs::Unmatched)) {
+                    continue;
+                }
+                $at = array_values(array_unique(array_map(
+                    static fn(ServerEpisode $listed): string => $listed->code(),
+                    array_filter($lists[$effective], static fn(ServerEpisode $listed): bool => ShownAs::of($episode->held, $listed) === ShownAs::Right),
+                )));
+                if (count($at) !== 1) {
+                    continue;
+                }
+                $listed = $lists[$effective][$at[0]];
+                foreach ($episode->now->paths as $path) {
+                    $local = $mapper->toLocal($path);
+                    if ($local !== null) {
+                        $places[PathNormalizer::normalize($local)] = [$listed->season, $listed->number];
+                    }
+                }
+            }
+        }
+
+        return Result::successWithArray($places, '', LogLevel::Debug);
+    }
+
+    /**
+     * One library's files in an order, with the listing of that order kept in `$lists` by the order,
+     * so the libraries that show the series in one order ask for it once.
+     *
+     * @param array<string, array<string, ServerEpisode>> $lists
+     * @return Result<list<PlannedEpisode>>
+     */
+    private function planShow(OrderServer $server, OrderTarget $target, ServerShow $show, string $effective, array &$lists): Result
+    {
+        $mapper = (new PathMapper($server->connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
+        if (!isset($lists[$effective])) {
+            // A server that numbers each episode by its file lists no order, and the provider's
+            // order Tabularr stores names the episode at each number.
+            $list = $show->numbersByFile
+                ? $this->targets->listing($server->connection, $target->titleId, $show, $effective)
+                : $server->orders->inOrder($server->connection, $server->baseUrl, $show, $effective);
+            if ($list->isFailure()) {
+                return $list;
+            }
+            $lists[$effective] = self::byNumber($list->getValue());
+        }
+        $episodes = $server->orders->episodes($server->connection, $server->baseUrl, $show);
+        if ($episodes->isFailure()) {
+            return $episodes;
+        }
+        $paths = array_merge(...array_map(static fn(ServerEpisode $episode): array => $episode->paths, $episodes->getValue()));
+        $held = $this->held->atPaths(array_values(array_unique(array_map(PathNormalizer::normalize(...), array_filter(array_map($mapper->toLocal(...), $paths), is_string(...))))));
+        if ($held->isFailure()) {
+            return $held;
+        }
+
+        return Result::successWithArray(self::planned($episodes->getValue(), $lists[$effective], $held->getValue(), $mapper, $show->marksFollowEpisode), '', LogLevel::Debug);
+    }
+
+    /**
+     * The server's id of the order that fits a series best, of the provider the server reads the
+     * series from, '' where none is counted or the server has no id for it: the id of the order the
+     * show lists as that order, or else the id Plex gives it.
      */
     public function bestOf(OrderTarget $target, ?ServerShow $show = null): string
     {
-        $listed = $target->bestOrder === '' || $show === null ? null : array_find($show->orders, static fn(ShowOrder $order): bool => $order->tmdb === $target->bestOrder);
+        return self::bestId($target, $show) ?? '';
+    }
+
+    /**
+     * {@see bestOf()}, null where none is counted or the server has no id for the order. Jellyfin
+     * and Emby list each order by what it names of TMDB's and of TVDB's orders, and Plex names
+     * TMDB's by `tmdbAiring` and its groups' ids, and TVDB's aired, DVD, and absolute orders by ids
+     * of its own, and none of TVDB's alternates.
+     */
+    private static function bestId(OrderTarget $target, ?ServerShow $show): ?string
+    {
+        if ($target->bestOrder === '') {
+            return null;
+        }
+        $tvdb = $target->provider() === ExternalIdScheme::Tvdb;
+        $listed = $show === null ? null : array_find($show->orders, static fn(ShowOrder $order): bool => ($tvdb ? $order->tvdb : $order->tmdb) === $target->bestOrder);
         if ($listed !== null) {
             return $listed->id;
         }
-
-        return match ($target->bestOrder) {
-            ''                         => '',
-            EpisodeOrder::Aired->value => 'tmdbAiring',
-            default                    => ServerShow::GROUP_PREFIX . $target->bestOrder,
+        $id = match (true) {
+            $tvdb                                              => ServerShow::orderIdOf(ExternalIdScheme::Tvdb, EpisodeOrder::tryFrom($target->bestOrder) ?? EpisodeOrder::Alternate),
+            $target->bestOrder === EpisodeOrder::Aired->value  => ServerShow::orderIdOf(ExternalIdScheme::Tmdb, EpisodeOrder::Aired),
+            default                                            => ServerShow::orderIdOf(ExternalIdScheme::Tmdb, EpisodeOrder::Alternate, $target->bestOrder),
         };
+
+        return $id !== '' ? $id : null;
+    }
+
+    /** Why a series has no best fit yet, which names the provider whose orders are counted for it and the server. */
+    private static function noneCounted(OrderTarget $target, string $serverLabel): string
+    {
+        $provider = $target->provider()->label();
+
+        return $target->readsFrom === null
+            ? 'No ' . $provider . ' order is counted yet, and no episode ' . $serverLabel . " shows of this series holds a provider's ID."
+            : 'No ' . $provider . ' order is counted yet, and ' . $serverLabel . ' reads this series from ' . $provider . '.';
     }
 
     /** @param non-empty-list<ServerShow> $shows */

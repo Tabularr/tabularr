@@ -884,6 +884,8 @@ class ServarrSyncService implements MediaManagerScanSync
         // and a pass that dies partway must not leave half a verdict behind.
         /** @var list<int> $unmatchedTitleIds titles the service answered about, with no item */
         $unmatchedTitleIds = [];
+        /** @var array<int, int> $releasedConnectionOf the connection of each title it answered it no longer holds, by title */
+        $releasedConnectionOf = [];
         /** @var list<int> $matchedTitleIds titles that matched, so any stale absence row must go */
         $matchedTitleIds = [];
         /** @var list<int> $unplacedTitleIds albums no answer placed or ruled out, so any absence row must go */
@@ -1090,6 +1092,7 @@ class ServarrSyncService implements MediaManagerScanSync
                 $service = self::connectionLabel($context);
                 if (!$consultedFailedBulkMap && !$lookupSkipped && $this->fetchFailures->count() === $lookupFailuresBefore) {
                     $unmatchedTitleIds[] = (int) $titleRow['id'];
+                    $releasedConnectionOf[(int) $titleRow['id']] = $verdictConnectionId;
                     $titleVerdicts[$verdictConnectionId]['unmatched'][] = $titlePath;
                     $reason = $service . ' lists no title in this folder';
                 } else {
@@ -1297,6 +1300,7 @@ class ServarrSyncService implements MediaManagerScanSync
                 continue;
             }
             $bucketFailuresBefore = $this->fetchFailures->count();
+            $unmatchedBefore = count($unmatchedTitleIds);
             $this->syncLidarrArtists(
                 $bucket['context'],
                 $bucketTitles,
@@ -1312,6 +1316,9 @@ class ServarrSyncService implements MediaManagerScanSync
                 heldElsewhereTitleIds: $heldElsewhereTitleIds,
                 timing: $timing,
             );
+            foreach (array_slice($unmatchedTitleIds, $unmatchedBefore) as $albumTitleId) {
+                $releasedConnectionOf[$albumTitleId] = $bucket['context']->getDbId() ?? 0;
+            }
             // The walk answers for an artist's albums together, so a failed fetch anywhere in
             // it leaves every album of the bucket unanswered, and a walk that failed keeps no
             // pace, because the failure's wait is not the connection's pace.
@@ -1351,6 +1358,19 @@ class ServarrSyncService implements MediaManagerScanSync
         if ($unmatchedTitleIds !== []) {
             $this->mediaManagerTitleAbsenceRepository->recordUnmatched($unmatchedTitleIds, DbClock::now())
                 ->log($this->resultHandler, __METHOD__);
+            // A title is managed only while its manager holds it, so the rows of a manager that
+            // answered that it lists no title in the folder go, and the merge below draws a title
+            // that lost rows again from the sources that still hold it. A manager that did not
+            // answer is in neither list and changes nothing.
+            foreach ($releasedConnectionOf as $releasedTitleId => $releasedConnectionId) {
+                if ($releasedConnectionId <= 0 || isset($syncedTitleIds[$releasedTitleId])) {
+                    continue;
+                }
+                $released = $this->servarrTitleRepository->release($releasedTitleId, $releasedConnectionId)->log($this->resultHandler, __METHOD__);
+                if ($released->isSuccess() && $released->getValue() === true) {
+                    $syncedTitleIds[$releasedTitleId] = true;
+                }
+            }
             $this->logger->verbose(sprintf(
                 'Recorded %s title(s) as probed with no Servarr match.',
                 CountFormatter::format(count($unmatchedTitleIds)),

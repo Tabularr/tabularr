@@ -105,16 +105,16 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                 ?>
                 <tr<?= $isCard ? ' class="is-card-order"' : ($rowIndex === 0 ? ' class="pm-seasons__disk"' : '') ?> data-season-row="<?= ViewEscape::escape(implode(' ', $line['keys'])) ?>" data-season-name="<?= ViewEscape::escape($line['label']) ?>">
                     <th scope="row" class="pm-seasons__name">
-                        <?php if ($pick !== ''): ?>
+                        <?php // The name and its tags share one line, where a long name ends in an ellipsis and the tags stay whole.?>
+                        <span class="pm-seasons__name-line"><?php if ($pick !== ''): ?>
                             <button type="button" class="pm-seasons__label pm-seasons__pick pm-seasons__pick--card" aria-pressed="<?= $isCard ? 'true' : 'false' ?>" hx-get="/partials/title/<?= (int) $seasonTitleId ?>/episode-order-card" hx-vals="<?= ViewEscape::escape(Json::encodeValue(['card_order' => $isCard ? '' : $pick]) ?? '{}') ?>"
                                     hx-target="closest [data-match-target]" hx-swap="outerHTML" hx-sync="closest [data-match-target]:replace" data-action="review-matches.card-order"
-                                    data-tooltip="<?= ViewEscape::escape($isCard ? 'Closes what this order would do' : 'Shows what this order would do') ?>"><span class="pm-seasons__pick-name"><?php if (($line['provider'] ?? '') !== ''): ?><?= ViewEscape::escape($line['provider'] ?? '') ?> <?php endif; ?><?= ViewEscape::name($line['own'] ?? $line['label']) ?></span></button>
+                                    data-tooltip="<?= ViewEscape::escape(($isCard ? 'Closes what ' : 'Shows what ') . $line['label'] . ' would do') ?>"><span class="pm-seasons__pick-name"><?php if (($line['provider'] ?? '') !== ''): ?><?= ViewEscape::escape($line['provider'] ?? '') ?> <?php endif; ?><?= ViewEscape::name($line['own'] ?? $line['label']) ?></span></button>
                         <?php elseif ($wish !== '' && $seasonTitleId > 0 && !$seasonInfo): ?>
                             <button type="button" class="pm-seasons__label pm-seasons__pick" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="<?= (int) $seasonTitleId ?>" data-set-order-wish="<?= ViewEscape::escape($wish) ?>"<?= ($line['wishConnection'] ?? '') !== '' ? ' data-set-order-connection="' . ViewEscape::escape($line['wishConnection'] ?? '') . '"' : '' ?> data-tooltip="<?= ViewEscape::escape('Opens Set Episode Order in ' . (($line['wishServer'] ?? '') !== '' ? $line['wishServer'] ?? '' : 'Plex') . ' with ' . $line['label'] . ' chosen') ?>"><?= ViewEscape::name($line['label']) ?></button>
                         <?php else: ?>
-                            <span class="pm-seasons__label"><?= ViewEscape::name($line['label']) ?></span>
-                        <?php endif; ?>
-                        <?php if ($line['best']): ?> <small data-tooltip="<?= ViewEscape::escape(isset($line['provider']) ? EpisodeOrderReviewRow::CLOSEST_TOOLTIP : 'The TMDB order with the most files at the same episode number') ?>">Closest</small><?php endif; ?> <small class="pm-seasons__tag" data-season-tag></small>
+                            <span class="pm-seasons__label"<?= mb_strlen($line['label']) > 30 ? ' data-tooltip="' . ViewEscape::escape($line['label']) . '"' : '' ?>><?= ViewEscape::name($line['label']) ?></span>
+                        <?php endif; ?><?php if ($line['best']): ?> <small data-tooltip="<?= ViewEscape::escape(isset($line['provider']) ? EpisodeOrderReviewRow::CLOSEST_TOOLTIP : 'The TMDB order with the most files at the same episode number') ?>">Closest</small><?php endif; ?> <small class="pm-seasons__tag" data-season-tag></small></span>
                     </th>
                     <?php if ($columns): ?>
                         <?php if ($usersColumn): ?>
