@@ -19,7 +19,7 @@ final class TitleWaitTest extends TestCase
     private const string TITLE = '/tv/The Voice (2011)';
 
     /**
-     * The owner's season of The Voice: Tdarr copies one transcoded episode into the folder while
+     * A season of The Voice while Tdarr copies one transcoded episode into the folder while
      * it holds the rest staged to replace.
      */
     public function testACopyAndTheFilesAnEncoderStagedAreNamedApart(): void
