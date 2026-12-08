@@ -831,7 +831,8 @@ What each source then does:
   starts no task of the trigger's. For each title whose reported file is still on disk it
   queues [Ask Connections to Rescan](../site/content/manual/connection-tasks/ask-connections-to-rescan.md) after
   `SettingsRegistry::MEDIA_MANAGER_RELINK_SETTLE_SECONDS`, and a repeat for the title extends
-  the waiting job. A media manager that rescans a moved title from its old path reports every
+  the waiting job. A title a run already waits for, because a file of it is in use, joins that
+  run, as a library scan's request does, and its id is the one `jobIds` names. A media manager that rescans a moved title from its old path reports every
   file missing while each one is on disk, and the rescan relinks them. With
   `tasks.default_check_file_use` on, the run has Skip Files in Use on, so a title a move is
   still copying waits until the copy settles, for up to 12 hours. A file that is gone from disk was

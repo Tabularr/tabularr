@@ -117,7 +117,7 @@ An upgrade runs the task on the new file. It also starts {task:82dce7a0}, which 
 
 ### Repair a moved title
 
-Check *On Episode File Delete* in Sonarr, or *On Movie File Delete* in Radarr, as well. When either app moves a title folder and then reports its files missing while they are still on disk, the trigger starts {task:eb7dd9e5} for that title about 15 seconds later, and Tabularr finds its files again. A title whose files are still being copied waits until the copy has finished, for up to 12 hours, as {setting:tasks.default_check_file_use} says. A file that is truly gone starts nothing. This is separate from the trigger's task, and one trigger per app is enough.
+Check *On Episode File Delete* in Sonarr, or *On Movie File Delete* in Radarr, as well. When either app moves a title folder and then reports its files missing while they are still on disk, the trigger starts {task:eb7dd9e5} for that title about 15 seconds later, and Tabularr finds its files again. A title whose files are still being copied waits until the copy has finished, for up to 12 hours, as {setting:tasks.default_check_file_use} says, and a report for a title that already waits joins the run that waits for it rather than start another. A file that is truly gone starts nothing. This is separate from the trigger's task, and one trigger per app is enough.
 
 ## Set it up in Lidarr
 
