@@ -216,14 +216,14 @@ final readonly class EpisodeOrderLine
         }
         $parts = [];
         foreach ([
-            [EpisodeOrderFit::Same, $this->score->fitting(), 'same'],
-            [EpisodeOrderFit::Other, $this->score->other - $this->score->specials, 'different'],
-            [EpisodeOrderFit::Other, $this->score->specials, $this->score->specials === 1 ? 'special' : 'specials'],
-            [EpisodeOrderFit::Review, $this->score->toReview(), 'to review'],
-            [EpisodeOrderFit::Missing, $this->score->missing, 'not there'],
-        ] as [$fit, $files, $word]) {
+            [EpisodeOrderFit::Same, $this->score->fitting(), 'same', 'same'],
+            [EpisodeOrderFit::Other, $this->score->other - $this->score->specials, 'different', 'different'],
+            [EpisodeOrderFit::Other, $this->score->specials, 'special', 'specials'],
+            [EpisodeOrderFit::Review, $this->score->toReview(), 'to review', 'to review'],
+            [EpisodeOrderFit::Missing, $this->score->missing, 'not there', 'not there'],
+        ] as [$fit, $files, $one, $many]) {
             if ($files > 0) {
-                $parts[] = ['fit' => $fit, 'files' => $files, 'percent' => 100 * $files / $this->total(), 'text' => CountFormatter::format($files) . ' ' . $word];
+                $parts[] = ['fit' => $fit, 'files' => $files, 'percent' => 100 * $files / $this->total(), 'text' => CountFormatter::withNoun($files, $one, $many)];
             }
         }
 

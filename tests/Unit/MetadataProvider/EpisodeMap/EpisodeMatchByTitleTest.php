@@ -105,6 +105,44 @@ final class EpisodeMatchByTitleTest extends TestCase
     }
 
     /**
+     * Modern Marvels' first files, from a library's rows: each file's title names the episode after
+     * the one Sonarr puts it on. The file titled "Empire State Building" holds Sonarr's "Grand Coulee
+     * Dam" by a server too, and gives it up to the file titled so, and only then takes the episode its
+     * own title names, which the file titled "Mount Rushmore" held by Sonarr's name alone. Mount
+     * Rushmore is an episode of season 3 while that file's own number names an episode of season 1,
+     * so that file is left with no match rather than on another file's episode.
+     */
+    public function testAFileThatGivesItsEpisodeUpTakesTheOneItsTitleNames(): void
+    {
+        $file = static fn(int $number, string $sonarr, string $date, string $title, array $servers): FileEpisode => new FileEpisode(
+            100 + $number, 1, $number, null, $sonarr, $date, 2700.0, [$number], 'Modern Marvels (1993) - S01E0' . $number . ' - [SDTV][x265] - ' . $title . '.mkv', $servers, '',
+        );
+        $files = [
+            $file(1, 'Fireworks', '1992-11-11', 'Grand Coulee Dam', ['296638']),
+            $file(2, 'Grand Coulee Dam', '1993-12-10', 'Empire State Building', ['296646', '320422']),
+            $file(3, 'Transatlantic Cable', '1998-08-17', 'Panama Canal', ['320408']),
+            $file(4, 'Empire State Building', '1994-01-21', 'Mount Rushmore', ['320418']),
+            new FileEpisode(105, 1, 5, null, 'Panama Canal', '1994-03-04', null, [], '', [], ''),
+        ];
+        $episodes = [
+            new MetadataProviderEpisode(1, 1, null, '296638', 'Fireworks', '1992-11-11', 2640.0),
+            new MetadataProviderEpisode(1, 2, null, '320422', 'Grand Coulee Dam', '1993-12-10', 2760.0),
+            new MetadataProviderEpisode(1, 3, null, '320408', 'Transatlantic Cable', '1998-08-17', 2640.0),
+            new MetadataProviderEpisode(1, 4, null, '320418', 'Empire State Building', '1994-01-21', 2760.0),
+            new MetadataProviderEpisode(1, 5, null, '1200511', 'Panama Canal', '1994-03-04', 2640.0),
+            new MetadataProviderEpisode(3, 4, null, '303322', 'Mount Rushmore', '1994-05-29', 2640.0),
+            new MetadataProviderEpisode(6, 30, null, '296646', 'Demolition', '1999-11-08', 2640.0),
+        ];
+
+        $matches = (new EpisodeMatchRun($files, $episodes, ['Modern Marvels'], false))->run();
+
+        self::assertSame(['320422'], $matches[101]->providerIds, 'Grand Coulee Dam');
+        self::assertSame(['320418'], $matches[102]->providerIds, 'Empire State Building');
+        self::assertSame(['1200511'], $matches[103]->providerIds, 'Panama Canal');
+        self::assertSame(EpisodeMatchState::None, $matches[104]->state, 'Mount Rushmore names an episode of another season.');
+    }
+
+    /**
      * @return array{0: list<FileEpisode>, 1: list<MetadataProviderEpisode>, 2: array<int, EpisodeMatch>}
      */
     private static function matched(string $fixture, string $service): array

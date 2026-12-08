@@ -577,9 +577,22 @@ final class EpisodeMatchRun
      *
      * A file whose own title names another episode, and holds this one by Sonarr's name, a server,
      * or a date, all of which follow its number, gives the episode up to the file that names it, and
-     * an episode a person gave an entry is never shared.
+     * an episode a person gave an entry is never shared. A file that gives its episode up may hold a
+     * title that names another, so the pass runs again while it frees files, as Modern Marvels'
+     * "Empire State Building" frees its Sonarr episode "Grand Coulee Dam" to the file titled so and
+     * then takes the episode its own title names. Each pass frees only files it did not free before,
+     * so the passes end.
      */
     private function byTitleElsewhere(): void
+    {
+        do {
+            $freed = count($this->released);
+            $this->titleElsewherePass();
+        } while (count($this->released) > $freed);
+    }
+
+    /** One pass of {@see byTitleElsewhere()}. */
+    private function titleElsewherePass(): void
     {
         $found = [];
         foreach ($this->files as $e => $file) {
@@ -599,7 +612,7 @@ final class EpisodeMatchRun
                 continue;
             }
             foreach ($this->holders[$t] ?? [] as $held) {
-                if ($this->namesAnother($held, $t)) {
+                if (!isset($this->released[$held]) && $this->namesAnother($held, $t)) {
                     $this->release($held);
                     $this->released[$held] = true;
                 }
