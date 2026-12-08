@@ -78,13 +78,14 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
         ) ?>
     <?php endif; ?>
     <?php if (($fetchOrders ?? false) === true && $mode === SetEpisodeOrderController::SET): ?>
+        <?php $fetchBusy = Icon::BusySpinner->html('fa-spin pm-busy'); ?>
         <?php // It stands in place of the problem, which says the same, and the fetch runs only when a person presses the button, after which app/set-episode-order reads the series again.?>
         <?= Callout::html(
             ViewEscape::escape('Tabularr has not fetched the other episode orders of this series yet, so it cannot list the episodes ' . $preview->server . ' shows in this order. Fetch Other Orders fetches them, as the series\' card does, and counts your files in each.'),
             CalloutTone::Info,
             Icon::StatusInfo,
             small: true,
-            trailing: '<button type="button" class="btn btn--sm btn--holds-press" data-action="set-episode-order.fetch-orders" data-set-order-fetch="' . (int) $preview->titleId . '" data-tooltip="Asks TMDB and TVDB for every other episode order of this series and counts your files in each">' . Icon::BusySpinner->html('fa-spin pm-busy') . ' Fetch Other Orders</button>',
+            trailing: '<button type="button" class="btn btn--sm btn--holds-press" data-action="set-episode-order.fetch-orders" data-set-order-fetch="' . (int) $preview->titleId . '" data-tooltip="Asks TMDB and TVDB for every other episode order of this series and counts your files in each">' . $fetchBusy . ' Fetch Other Orders</button>',
             attributes: ['data-set-order-unfetched' => true],
         ) ?>
     <?php elseif ($preview->problem !== ''): ?>
