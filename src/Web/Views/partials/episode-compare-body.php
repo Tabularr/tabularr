@@ -38,7 +38,7 @@ use App\Web\Presenters\ViewEscape;
  *
  * @var int $titleId
  * @var bool $bodyOnly Whether the body is drawn again inside the open dialog.
- * @var array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, rows: list<EpisodeCompareRow>, free: list<array{value: string, label: string}>, held: list<array{value: string, label: string}>, answered: bool, servers: list<EpisodeCompareServer>, usedBy?: array<string, list<EpisodeOrderUser>>} $compared
+ * @var array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, rows: list<EpisodeCompareRow>, free: list<array{value: string, label: string}>, held: list<array{value: string, label: string}>, answered: bool, usedInTabularr: bool, servers: list<EpisodeCompareServer>, usedBy?: array<string, list<EpisodeOrderUser>>} $compared
  */
 
 $counts = array_count_values(array_map(static fn(EpisodeCompareRow $row): string => $row->filter()->value ?? '', $compared['rows']));

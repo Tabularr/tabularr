@@ -99,7 +99,7 @@ $commit = match ($mode) {
 ?>
 <div class="modal-backdrop" id="set-episode-order-modal" data-modal-dismiss="removeModal" data-on-mount="modal.escape">
     <div class="modal-content modal-size--wide" role="dialog" aria-modal="true" aria-labelledby="set-episode-order-title"
-         data-set-order="<?= ViewEscape::escape($mode) ?>" data-set-order-connection="<?= ViewEscape::escape($connection->id ?? '') ?>"
+         data-set-order="<?= ViewEscape::escape($mode) ?>" data-set-order-server="<?= ViewEscape::escape($serverType) ?>" data-set-order-connection="<?= ViewEscape::escape($connection->id ?? '') ?>"
          data-set-order-group="<?= ViewEscape::escape($group->value ?? '') ?>" data-set-order-titles="<?= ViewEscape::escape($group === null ? implode(',', $titleIds) : '') ?>"
          data-set-order-page-size="<?= (int) $pageSize ?>" data-set-order-read-batch="<?= SettingsRegistry::SET_EPISODE_ORDER_READ_BATCH ?>"
          <?= $several ? 'data-set-order-pick="one"' : '' ?> <?= $refusal === '' && $connection !== null ? 'data-set-order-allowed' : '' ?> data-on-mount="set-episode-order.opened">

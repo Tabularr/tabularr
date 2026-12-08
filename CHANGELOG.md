@@ -30,6 +30,12 @@ All notable changes to this project are documented here. The format follows
   file at the exact half and hold the parts in Staged Files. To keep splitting such files, turn on
   Allow Unconfirmed Cuts, under Advanced in the task's options, and keep Auto-accept Output off when
   you want to check the parts before they replace the original.
+- **Tasks — Run Fetch Other Orders once after you update, so every series gets its episode orders.**
+  Tabularr now holds every episode order TMDB and TVDB offer for each series, such as TVDB's DVD
+  and Absolute, and a scan fetches them for each series it finds, but not for a series it found
+  before this update. Run Fetch Other Orders from Run Task once. It asks only for the orders
+  Tabularr does not hold, and on a library of about 10,900 series it sends about 49,000 requests
+  over about 45 minutes, so let it run while you go on using Tabularr.
 
 ### Added
 
@@ -46,6 +52,12 @@ All notable changes to this project are documented here. The format follows
   Used By column does, at the end of its row in the open list and at the right end of the box for
   the order compared, so the line beside the buttons says only what the icons cannot. Plex's Set
   in Compare Episodes now opens the same dialog as the card rather than setting the order at once.
+- **Tasks — Fetch Other Orders fetches the episode orders of the whole library.**
+  The new Fetch Other Orders task, under Run Task, fetches the episode orders TMDB and TVDB offer
+  for every series whose orders Tabularr does not hold yet. Run it once after this update, so the
+  series a scan found before it get their orders too. A series whose orders Tabularr holds costs no
+  request, and a run that stops partway leaves the rest for the next run.
+
 - **UI — Each TMDB and TVDB order on an Episode Matching card has its provider's mark.** In the
   Episodes in Each Season column, a name that starts with TMDB, such as TMDB Aired, has TMDB's
   small square logo before it, and one that starts with TVDB has TheTVDB's, so the two providers'
@@ -374,6 +386,13 @@ All notable changes to this project are documented here. The format follows
   older schema than its code brings it up as its own boot would, the main checkout's code with
   every step and a worktree's only with the steps develop has. A data root without the file, which
   is every install, gets no new check.
+- **UI — An Episode Matching card shows what each media server shows in the server's own column.**
+  On the row of the order a media server shows the series in, its column in the season table, In
+  Plex, In Jellyfin, or In Emby, says how many files it shows as the wrong episode and as no episode,
+  such as 20 wrong and 1 missing, each on a line of its own, or All right, or Not read yet, and a
+  count opens that server's Set Episode Order in place. The blue note under the title now says only
+  what the table cannot show, such as why an order could not be fetched or what a server shows
+  whose order has no row, and a card with nothing of that kind has no note.
 - **UI — TMDB shows its square logo everywhere, at the size of TheTVDB's.** TMDB's wide logo is
   gone, and TMDB has a square logo for a light ground, one for a dark ground, and one in a single
   color, as every other service has, so the dark theme shows TMDB's logo for a dark ground. Settings
@@ -1822,6 +1841,69 @@ All notable changes to this project are documented here. The format follows
   Opening Details on a Title Matching card showed the TMDB and TVDB marks in the table's heading
   row two pixels taller than the text, so that row stood taller than the others. The marks now
   fit in the line.
+- **Connections — Every series holds every episode order TMDB and TVDB offer.**
+  Tabularr fetched a series' other orders, such as TVDB's DVD and Absolute, only when its files did
+  not fit the Aired order, so a series such as Cowboy Bebop (1998) had no row for TVDB Absolute on
+  its Episode Matching card while Plex showed it in that order. A scan now fetches every order of
+  each series it finds and of each series a media server shows in an order Tabularr does not hold,
+  asking only for what Tabularr does not hold, and fetches a series' orders again only on a day
+  TMDB or TVDB lists the series as changed. The Aired order of a series whose files fit it is not
+  stored a second time, because its episodes are stored already. A card offers Fetch Other Orders
+  until its series' orders are fetched, and its note says why an order failed in every view.
+
+- **UI — Compare Episodes offers Set in Tabularr on the other provider's order.**
+  For a series Tabularr numbers by TMDB, Compare Episodes on TVDB's Aired order said Tabularr
+  numbered the series by it already and turned Set in Tabularr off, and the same for TMDB's order
+  of a series Tabularr numbers by TVDB. It now says so only for the order Tabularr numbers the
+  series by.
+
+- **Connections — Every series Jellyfin or Emby matched to the same show keeps its server data.**
+  When the server matched two or more series folders to one show, it listed only one of them to
+  Tabularr, so the others had episodes from the server but no series, and their Episode Matching
+  card did not name the server under Used By. Set Episode Order in Jellyfin also listed the
+  episodes of every such folder for each of them. Tabularr now reads each of those series by
+  itself and keeps only its own episodes, so each folder shows the server's data, the card names
+  the server, and the dialog lists only the series' own files.
+
+- **Connections — Set Episode Order offers to fetch a series' other orders where it cannot list them.**
+  On Jellyfin and Emby, for a series whose other orders Tabularr had not fetched, the dialog could
+  not tell which files the server shows wrong, so its Shown as Wrong filter stayed empty. The
+  dialog now says so and offers Fetch Other Orders, the same fetch as on the series' card, which
+  runs only when you press it, and then draws the series again in place with its files marked.
+
+- **Connections — Set Episode Order on Jellyfin and Emby lists Aired for a series whose files all fit it.**
+  Such a series has no stored order of its provider, so the dialog said that Tabularr cannot tell
+  which episodes the server shows in Aired, and Set could not be reviewed, which was the common case
+  on these servers. The dialog now lists Aired from the provider's episodes Tabularr already holds,
+  with no request to the provider, marks the files the server shows wrong, and lets Set be reviewed.
+
+- **UI — Set Episode Order's Media Server menu is as wide as the longest server name.**
+  The menu ran across the whole dialog, though it holds only the name of a server. A field that
+  fits its value now keeps its own width wherever it stands.
+
+- **UI — An Episode Matching card says when a media server shows only specials as the wrong episode.**
+  Tabularr counts no special in an episode order, so no order fixes one, and a server whose only
+  wrong files were specials got no line on the card. The card now says how many specials the
+  server shows as the wrong episode and that Fix Match in Plex, or Identify in Jellyfin and Emby,
+  matches them again, and it offers no Set Episode Order for them.
+
+- **UI — A Hide or an Unhide on Metadata Matches reads the page once.**
+  After a Hide, a Hide All, or an Unhide, the view's heading fetched the same page the list had
+  just fetched to draw itself again, so every such action read the page twice. The list's redraw
+  now carries the heading and its count, and a change made in another tab still draws the heading
+  again.
+
+- **UI — Set Episode Order names Jellyfin or Emby in its waiting lines and its step two.**
+  The dialog for a Jellyfin or Emby server said "Reading the series from Plex…", "Checking Plex
+  for changes", "Not read from Plex yet", and "Plex sets these series to the new order". Each of
+  these sentences now names the media server the dialog is for.
+
+- **Connections — Write .plexmatch Files writes the hints of a series whose only fitting order is TheTVDB's.**
+  Plex stopped offering TheTVDB's orders on December 3, 2026, but the task still counted a TVDB
+  order Plex listed as one that fits, so it skipped such a series and said to set that order in
+  Plex, which Tabularr can no longer do. A TVDB order now counts only before that day, so the task
+  writes the hints, and the .plexmatch panel of an Episode Matching card offers them.
+
 - **Tasks — Find Tracks Longer Than Video skips a file with no track of the kind it compares.** With
   Tracks to Compare at Audio or Subtitles, a file with no such track read "Every subtitle track
   ends within 10.0 s of the video", which is true of no track. It is skipped now as "The file has

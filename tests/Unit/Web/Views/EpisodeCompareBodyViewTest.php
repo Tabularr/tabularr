@@ -242,7 +242,7 @@ final class EpisodeCompareBodyViewTest extends TestCase
     {
         return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/episode-compare-body.php', [
             'titleId' => 1,
-            'compared' => ['title' => 'Series', 'service' => 'themoviedb', 'provider' => 'TMDB', 'value' => 'aired:', 'lines' => $lines, 'rows' => $rows, 'free' => [], 'held' => [], 'answered' => false, 'servers' => [], 'usedBy' => $usedBy],
+            'compared' => ['title' => 'Series', 'service' => 'themoviedb', 'provider' => 'TMDB', 'value' => 'aired:', 'lines' => $lines, 'rows' => $rows, 'free' => [], 'held' => [], 'answered' => false, 'usedInTabularr' => false, 'servers' => [], 'usedBy' => $usedBy],
         ]);
     }
 }

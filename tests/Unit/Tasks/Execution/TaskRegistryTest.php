@@ -388,6 +388,9 @@ final class TaskRegistryTest extends TestCase
             // Look for New Orders in the Set Episode Order dialog. Out of pickerSystemKeys(): only that
             // dialog names the connection and the series it looks at.
             TaskKeys::of(\App\Tasks\System\LookForNewOrdersSystemTask::class),
+            // Run Task, once after an update, so a library scanned before every series held every
+            // episode order catches up.
+            TaskKeys::of(\App\Tasks\System\FetchOtherOrdersSystemTask::class),
             // The background runner, after a run that moved files to the trash ended before it
             // recorded them. Out of pickerSystemKeys(): it has work only while such a move is owed.
             TaskKeys::of(\App\Tasks\System\RecordTrashMovesSystemTask::class),
@@ -527,6 +530,9 @@ final class TaskRegistryTest extends TestCase
             TaskKeys::of(\App\Tasks\System\ReadDetailedMediaInfoSystemTask::class),
             // It only reads the media servers, and its options are all there is to choose.
             TaskKeys::of(\App\Tasks\System\WatchHistorySaveSystemTask::class),
+            // Its only launch surface: a person runs it once after an update, and a scan fetches
+            // the orders of each series it finds.
+            TaskKeys::of(\App\Tasks\System\FetchOtherOrdersSystemTask::class),
             // Its only launch surface until Settings, Trash has a button for it. It lists unless
             // a person picks Record in Trash or Delete.
             TaskKeys::of(\App\Tasks\System\FindUnrecordedTrashSystemTask::class),

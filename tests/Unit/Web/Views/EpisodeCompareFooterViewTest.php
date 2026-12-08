@@ -149,7 +149,7 @@ final class EpisodeCompareFooterViewTest extends TestCase
      */
     private static function compared(EpisodeOrderLine $line, array $servers): array
     {
-        return ['title' => 'Show', 'service' => 'tmdb', 'provider' => 'TMDB', 'value' => $line->value, 'lines' => [$line], 'rows' => [], 'free' => [], 'held' => [], 'answered' => false, 'servers' => $servers];
+        return ['title' => 'Show', 'service' => 'tmdb', 'provider' => 'TMDB', 'value' => $line->value, 'lines' => [$line], 'rows' => [], 'free' => [], 'held' => [], 'answered' => false, 'usedInTabularr' => $line->inUse, 'servers' => $servers];
     }
 
     /** @param list<EpisodeCompareServer> $servers */

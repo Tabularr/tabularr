@@ -29,7 +29,7 @@ use App\Web\Presenters\ViewEscape;
  * drawn again for another order the footer replaces the one drawn before, out of band.
  *
  * @var int $titleId
- * @var array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, servers?: list<EpisodeCompareServer>} $compared
+ * @var array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, usedInTabularr: bool, servers?: list<EpisodeCompareServer>} $compared
  * @var bool $footerOob Whether the footer replaces the one drawn before.
  * @var string $footerNotice What Set in Tabularr or its Undo did, or ''.
  * @var bool $footerFailed Whether that failed.
@@ -40,7 +40,7 @@ $footerNotice = (string) ($footerNotice ?? '');
 $footerFailed = (bool) ($footerFailed ?? false);
 $footerUndo = $footerUndo ?? null;
 $compareLine = array_find($compared['lines'], static fn(EpisodeOrderLine $line): bool => $line->service === $compared['service'] && $line->value === $compared['value']);
-$footer = $compareLine === null ? null : EpisodeCompareFooter::of($compareLine, $compared['servers'] ?? []);
+$footer = $compareLine === null ? null : EpisodeCompareFooter::of($compareLine, $compared['servers'] ?? [], $compared['usedInTabularr']);
 $sentence = OrderNamedText::of($footerNotice !== '' ? $footerNotice : $footer?->serversText() ?? '');
 $tone = match (true) {
     $footerNotice !== '' => $footerFailed ? StatusTone::Error : StatusTone::Success,

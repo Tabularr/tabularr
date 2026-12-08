@@ -25,6 +25,7 @@ use App\MetadataProvider\EpisodeOrders\StoredEpisodeOrder;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\ExternalIdScheme;
+use App\MetadataProvider\Support\MetadataProviderWinningRow;
 
 /**
  * Reads what a media server calls the app's series, which provider it reads each from, and which
@@ -152,8 +153,9 @@ class OrderTargetRepository
      * IDs on the episodes it shows say, and the order names an order of that provider by its `tmdb`
      * or `tvdb` key. Jellyfin's DVD and Absolute show TMDB's group of that type, so on TMDB they name
      * the group of that kind while TMDB has one, and none while it has several. Where the episodes
-     * say neither provider, TMDB's order is looked for first. A failure says the order is one
-     * Tabularr cannot tell the episodes of.
+     * say neither provider, TMDB's order is looked for first. Aired is listed from the provider's
+     * episodes Tabularr holds where no Aired order of it is stored, see {@see airedHeld()}. A failure
+     * says the order is one Tabularr cannot tell the episodes of.
      *
      * @return Result<list<ServerEpisode>>
      */
@@ -197,11 +199,51 @@ class OrderTargetRepository
                 ), '', LogLevel::Debug);
             }
         }
+        foreach ($order->tmdb === EpisodeOrder::Aired->value || $order->tvdb === EpisodeOrder::Aired->value ? $schemes : [] as $scheme) {
+            $held = $this->airedHeld($titleId, $scheme);
+            if ($held->isFailure() || $held->getValue() !== []) {
+                return $held;
+            }
+        }
 
         return Result::dependencyFailure(
             'Tabularr cannot tell which episodes ' . $label . ' shows in ' . LogText::name($order->name) . ' for this series, because it holds no order of TMDB or TVDB that ' . LogText::name($order->name) . ' names.',
             LogLevel::Notice,
         )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * A series' Aired order of the provider of the scheme, from that provider's episodes Tabularr
+     * holds, where they are held in Aired. A series whose files all fit Aired has no stored order of
+     * the provider, because the orders are fetched only for a series that does not fit, so this is
+     * what a Jellyfin or Emby server shows in Aired there. It reads nothing from the provider.
+     *
+     * @return Result<list<ServerEpisode>> Empty where the episodes held are in another order or none are held.
+     */
+    private function airedHeld(int $titleId, ExternalIdScheme $scheme): Result
+    {
+        $service = $this->serviceOf($scheme);
+        if ($service === '') {
+            return Result::successWithArray([], '', LogLevel::Debug);
+        }
+        /* sql-identifier: the winning row is literal SQL over literal aliases */
+        $rows = $this->runner->fetchAll(
+            'SELECT e.season_number, e.episode_number, e.provider_id, e.name, e.air_date
+               FROM metadataprovider_titles p
+               JOIN metadataprovider_entries e ON e.media_title_id = p.media_title_id AND e.connection_id = p.connection_id
+              WHERE p.id = ' . MetadataProviderWinningRow::episodesRowIdSql(':media_title_id', ':service') . '
+                AND p.episode_order = :aired AND LENGTH(e.provider_id) > 0
+              ORDER BY e.season_number, e.episode_number, e.position, e.id',
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':service' => [$service, SQLITE3_TEXT], ':aired' => [EpisodeOrder::Aired->value, SQLITE3_TEXT]],
+            'provider episodes held in the aired order',
+            LogCategory::forClass(self::class),
+        );
+
+        return $rows->isFailure() ? $rows : Result::successWithArray(array_map(static function (array $row) use ($scheme): ServerEpisode {
+            $id = RowCast::string($row['provider_id'] ?? null);
+
+            return new ServerEpisode('', RowCast::int($row['season_number'] ?? null), RowCast::int($row['episode_number'] ?? null), $scheme->value . '://' . $id, RowCast::string($row['name'] ?? null), RowCast::nullableString($row['air_date'] ?? null), [$scheme->value => [$id]]);
+        }, $rows->getValue()), '', LogLevel::Debug);
     }
 
     /**

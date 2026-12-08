@@ -26,10 +26,13 @@ final readonly class EpisodeCompareFooter
     /**
      * @param EpisodeOrderLine $line The order compared.
      * @param list<EpisodeCompareServer> $servers The button of each media server that holds the series.
+     * @param bool $usedInTabularr Whether Tabularr numbers the series by the order compared, which
+     *                             a line's own mark does not say, because each provider's title row
+     *                             holds an order of its own.
      */
-    public static function of(EpisodeOrderLine $line, array $servers): self
+    public static function of(EpisodeOrderLine $line, array $servers, bool $usedInTabularr): self
     {
-        return new self($line->name(), $line->inUse, $servers);
+        return new self($line->name(), $usedInTabularr, $servers);
     }
 
     /**
