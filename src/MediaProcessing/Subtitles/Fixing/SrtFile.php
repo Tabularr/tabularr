@@ -50,6 +50,9 @@ class SrtFile
     /** Whether this run gets the English OCR repairs, which {@see EnglishRepairRule} decides once the cues are read. */
     private bool $englishRepairs = false;
 
+    /** Whether this run writes question marks back as the music notes they were, which {@see LostMusicNotes} decides once the cues are read. */
+    private bool $lostMusicNotes = false;
+
     /**
      * @param string $realPath
      * @param SubFixerOptions $config
@@ -97,7 +100,9 @@ class SrtFile
         $this->droppedLines = [];
         $this->readRefusal = null;
         $this->parseLines();
-        $this->englishRepairs = $this->englishRepairRule->appliesTo(implode("\n", array_map(static fn(TracedCue $cue): string => $cue->text, $this->sourceCues)));
+        $cueTexts = array_map(static fn(TracedCue $cue): string => $cue->text, $this->sourceCues);
+        $this->englishRepairs = $this->englishRepairRule->appliesTo(implode("\n", $cueTexts));
+        $this->lostMusicNotes = $this->englishRepairs && LostMusicNotes::foundIn($cueTexts);
         // No step runs while the text rules do, because each rule records its own reason.
         $this->initLines();
         $this->initStats();
@@ -384,6 +389,12 @@ class SrtFile
             $this->applyInitReplacements($line, $text, [
                 '/(�™\?|â™\?|â™ª|в™Є|â™|<s m\/>)/miu' => '♪'], __LINE__);
 
+            // A music note that a code page without one turned into a question mark, in a
+            // subtitle whose cues show the signs, before a rule below reads the question mark.
+            if ($this->lostMusicNotes) {
+                $this->applyInitReplacements($line, $text, LostMusicNotes::replacements(), __LINE__);
+            }
+
             $this->applyInitReplacements($line, $text, [
                 '/[♫♪♬]«/u' => '♪'], __LINE__, reason: FixReason::TextRestyled);
 
@@ -429,6 +440,11 @@ class SrtFile
             // An apostrophe that a wrong encoding broke, or written as an escape code.
             $this->applyInitReplacements($line, $text, [
                 '/â€™|&#39;/u' => "'"], __LINE__);
+
+            // An ellipsis that a wrong encoding broke, which may also have lost the character
+            // between its first and last, as in â¦that's.
+            $this->applyInitReplacements($line, $text, [
+                '/â(?:€|\x{80})?¦/u' => '…'], __LINE__);
 
             $this->applyInitReplacements($line, $text, [
                 '/`|’/u' => "'"], __LINE__, reason: FixReason::TextRestyled);
