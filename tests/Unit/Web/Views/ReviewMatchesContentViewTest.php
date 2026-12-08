@@ -342,7 +342,7 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
-     * REVIEW-SET-ORDER-WAIT-AND-WALK-ONCE 2, the owner's pick: the tip stands once, before the first
+     * REVIEW-SET-ORDER-WAIT-AND-WALK-ONCE 2, the chosen pick: the tip stands once, before the first
      * card, rather than before the table of each of a page's 25 cards, and names the places the
      * orders of the page's cards reach: Tabularr, the media servers that hold one of them, the
      * files, and the providers of their orders, so a page on which no Plex holds a series never
