@@ -381,3 +381,108 @@ describe('readPathMappingRows()', () => {
             .toEqual([{ remote: '/data/media', local: '/media' }]);
     });
 });
+
+describe('a token change redraws the list in place', () => {
+    const realLocation = window.location;
+    /** @type {import('vitest').Mock} */
+    let reload;
+
+    /**
+     * The API Tokens section as the Security page renders it, one card per token.
+     *
+     * @param {Array<{id: number, label: string, active: boolean}>} tokens
+     */
+    function section(tokens) {
+        const card = (t) => `<div id="api-token-${t.id}" class="api-token-item${t.active ? '' : ' api-token-row--hidden'}"${t.active ? '' : ' hidden'}>`
+            + `<span class="api-token-label">${t.label}</span>`
+            + (t.active ? `<button type="button" class="js-api-token-revoke" data-token-id="${t.id}" data-token-label="${t.label}">Revoke</button>` : '')
+            + '</div>';
+        const revoked = tokens.filter((t) => !t.active).length;
+        return '<section class="settings-section" id="api-tokens" data-settings-form-exclude>'
+            + '<button type="button" id="api-token-create-open">New Token</button>'
+            + `<div class="api-token-list" id="api-token-table">${tokens.map(card).join('')}</div>`
+            + (revoked > 0 ? '<div class="api-token-revoked-toggle"><button type="button" id="api-token-show-revoked" aria-expanded="false">'
+                + '<i class="api-token-revoked-toggle-icon"></i><span class="api-token-revoked-toggle-label">Show Revoked and Expired Tokens</span></button></div>' : '')
+            + '</section>';
+    }
+
+    function page(tokens) {
+        return '<div id="page-top">Security</div>' + section(tokens)
+            + '<div id="api-token-create-modal" hidden><form id="api-token-create-form"><input id="api-token-label" value="">'
+            + '<span id="api-token-create-status"></span><button type="submit">Create</button></form></div>';
+    }
+
+    /**
+     * Answers the create and revoke posts, and the page render the list is drawn from.
+     *
+     * @param {string} rendered the page the server renders after the change
+     */
+    function serve(rendered) {
+        globalThis.fetch = vi.fn((url) => {
+            if (String(url).startsWith('/settings/security')) {
+                return Promise.resolve({ok: true, status: 200, text: () => Promise.resolve('<!doctype html><html><body>' + rendered + '</body></html>')});
+            }
+            return Promise.resolve({ok: true, status: 200, json: () => Promise.resolve({ok: true, data: {model: {id: 3}, token: 'tbr_new'}})});
+        });
+    }
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        reload = vi.fn();
+        Object.defineProperty(window, 'location', {
+            configurable: true,
+            writable: true,
+            value: {reload, pathname: '/settings/security', search: '', origin: 'http://localhost', href: 'http://localhost/settings/security'},
+        });
+    });
+
+    afterEach(() => {
+        Object.defineProperty(window, 'location', {configurable: true, writable: true, value: realLocation});
+        delete globalThis.fetch;
+    });
+
+    it('draws the new card without reloading, and keeps the cards that were there', async () => {
+        document.body.innerHTML = page([{id: 1, label: 'Sonarr', active: true}]);
+        const kept = document.getElementById('api-token-1');
+        serve(section([{id: 1, label: 'Sonarr', active: true}, {id: 3, label: 'Radarr', active: true}]));
+        initApiTokensPage();
+
+        /** @type {HTMLInputElement} */ (document.getElementById('api-token-label')).value = 'Radarr';
+        document.getElementById('api-token-create-form').dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+
+        await vi.waitFor(() => expect(document.getElementById('api-token-3')).not.toBeNull());
+        expect(reload).not.toHaveBeenCalled();
+        expect(document.getElementById('api-token-1')).toBe(kept);
+        expect(document.getElementById('api-token-create-modal').hidden).toBe(true);
+    });
+
+    it('moves a revoked card out of the list in place, and keeps the revoked list open', async () => {
+        document.body.innerHTML = page([{id: 1, label: 'Sonarr', active: true}, {id: 2, label: 'Radarr', active: true}, {id: 4, label: 'Old', active: false}]);
+        const kept = document.getElementById('api-token-2');
+        serve(section([{id: 2, label: 'Radarr', active: true}, {id: 1, label: 'Sonarr', active: false}, {id: 4, label: 'Old', active: false}]));
+        initApiTokensPage();
+        document.getElementById('api-token-show-revoked').click();
+
+        /** @type {HTMLElement} */ (document.querySelector('#api-token-1 .js-api-token-revoke')).click();
+
+        await vi.waitFor(() => expect(document.querySelector('#api-token-1 .js-api-token-revoke')).toBeNull());
+        expect(reload).not.toHaveBeenCalled();
+        expect(document.getElementById('api-token-2')).toBe(kept);
+        expect(document.getElementById('api-token-show-revoked').getAttribute('aria-expanded')).toBe('true');
+        expect(document.getElementById('api-token-1').hidden).toBe(false);
+        expect(document.activeElement).toBe(document.querySelector('#api-token-2 .js-api-token-revoke'));
+    });
+
+    it('wires the buttons of a card the redraw brought', async () => {
+        document.body.innerHTML = page([{id: 1, label: 'Sonarr', active: true}]);
+        serve(section([{id: 1, label: 'Sonarr', active: true}, {id: 3, label: 'Radarr', active: true}]));
+        initApiTokensPage();
+        /** @type {HTMLInputElement} */ (document.getElementById('api-token-label')).value = 'Radarr';
+        document.getElementById('api-token-create-form').dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+        await vi.waitFor(() => expect(document.getElementById('api-token-3')).not.toBeNull());
+
+        /** @type {HTMLElement} */ (document.querySelector('#api-token-3 .js-api-token-revoke')).click();
+
+        await vi.waitFor(() => expect(globalThis.fetch).toHaveBeenCalledWith('/ui/settings/api-tokens/3/revoke', expect.anything()));
+    });
+});

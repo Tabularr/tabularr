@@ -21,7 +21,9 @@ covers:
 The media table changes its rows in place while a scan or a task runs. The server publishes
 row events on the `/media/rows` topic, and the canvas grid fetches the rows that changed or
 reloads the rows on screen, and draws each file's task state in its status lane, with no table
-render. [VIRTUAL_SCROLL.md](VIRTUAL_SCROLL.md) covers the grid.
+render. [VIRTUAL_SCROLL.md](VIRTUAL_SCROLL.md) covers the grid. A row update changes the rows it
+names and nothing else, because the page stays where the person left it, as CODING_STANDARDS
+"The page stays where the person left it" says for every page.
 
 ## Events
 
@@ -230,5 +232,6 @@ task's name and never the count.
 `MediaTableService::fetchSearchSuggestions()` adds a `scan_path` suggestion when the search
 text is a path that exists and lies inside a library. Picking it posts to
 `POST /ui/media/scan-path`, which checks the path again with `PathGuard::isAllowed()` and
-launches [Library Scan](../site/content/manual/system-tasks/library-scan.md) for that path. The browser then opens the tree view at the path, and its
-rows fill in as the scan's events arrive.
+launches [Library Scan](../site/content/manual/system-tasks/library-scan.md) for that path. The page stays where it is, because the suggestion
+names a scan and not a place, and a toast beside the search box says the scan started. Its Open in
+Media Table button opens the tree view at the path, whose rows fill in as the scan's events arrive.

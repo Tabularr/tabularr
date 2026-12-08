@@ -240,6 +240,12 @@ full.
   rest to a person, and During the Scan reads every file in detail.
   Read [docs/LIBRARY_SCAN_CONTRACT.md](docs/LIBRARY_SCAN_CONTRACT.md) before adding work to
   the scan path.
+- The page stays where the person left it, because Tabularr behaves as a desktop app. An
+  action draws again only what it changed, a dialog closes back to the same place with the
+  focus on what opened it, a live update patches the page in place, and only a control whose
+  name says it goes somewhere leaves the page. A reload or a redirect happens only where the
+  whole app changed under the page, from one reasoned allowlist, which `PageStaysInPlaceTest`
+  enforces. See CODING_STANDARDS "The page stays where the person left it".
 - Developer-facing surfaces are gated on `development_mode`, read with
   `Config::fileSettingBool()`. A new developer-only surface gets the same gate.
 - A task's knobs are declared options that resolve through one precedence chain, and a tier
