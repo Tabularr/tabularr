@@ -19,7 +19,7 @@ Reach for it when your media server should look after the titles and summaries o
 
 ## What it does
 
-It turns off the padlock beside a title or a summary in Plex, and takes Name and Overview off the locked fields of an item in Jellyfin and Emby. The text stays as it is, and the server's next refresh of the series fetches it again.
+It turns off the padlock beside a title or a summary in Plex, and takes *Name* and *Overview* off the locked fields of an item in Jellyfin and Emby. The text stays as it is, and the server's next refresh of the series fetches it again.
 
 | Episode | Before | After | After the server's next refresh |
 |---|---|---|---|
@@ -32,7 +32,7 @@ It turns off the padlock beside a title or a summary in Plex, and takes Name and
 1. It works one series or movie at a time, and each is one row of the run. Only the episodes and movies of the files you chose are unlocked, and the seasons and the series with them as *Unlock Seasons and Series* says.
 2. It asks each server that holds the series what is locked, 100 items per request.
 3. With *Keep Other Locks* on, it unlocks what Tabularr locked and still shows the text it was locked with.
-4. It unlocks them. Plex takes 100 items in one request, and Jellyfin and Emby take one item a request, which sends the whole item back with only Name and Overview taken off its locked fields. Every other locked field stays.
+4. It unlocks them. Plex takes 100 items in one request, and Jellyfin and Emby take one item a request, which sends the whole item back with only *Name* and *Overview* taken off its locked fields. Every other locked field stays.
 5. It reads the items again to see what the server took, and forgets those locks.
 
 With *Unlock Seasons and Series* on, the locks Tabularr set on the seasons and the series go once no episode of the series keeps one. With it off, they stay.
@@ -79,7 +79,7 @@ With *Keep Other Locks* off, a title you typed and locked in the server is unloc
 
 ### A whole item locked in Jellyfin or Emby
 
-An item that the Edit Metadata dialog of Jellyfin or Emby locked as a whole keeps every field, and the task never turns that lock off. The result counts its title and summary as not unlocked, or, with *Keep Other Locks* on, as locks set in the server that stay.
+An item that the *Edit Metadata* dialog of Jellyfin or Emby locked as a whole keeps every field, and the task never turns that lock off. The result counts its title and summary as not unlocked, or, with *Keep Other Locks* on, as locks set in the server that stay.
 
 ### Locks on another server
 

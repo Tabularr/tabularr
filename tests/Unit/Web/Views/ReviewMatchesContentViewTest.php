@@ -271,7 +271,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('<td class="pm-seasons__fit is-all">2 of 2</td>', $html, 'The table says how many files each order holds at their own numbers.');
         self::assertStringContainsString('<td class="pm-seasons__plex">Offered</td>', $html);
         self::assertStringContainsString('<p class="pm-finding__line"><span class="order-name">TMDB Seasons</span> has all 2 files at the same episode number.</p>', $html);
-        self::assertSame(1, substr_count($html, 'Click an order\'s name to see what it would do in Tabularr, Plex, your files, TMDB, and TVDB.'), 'Only the tip says it, naming the server that holds the series and the providers of its orders, and no line under the table.');
+        self::assertSame(1, substr_count($html, 'Click an order&#039;s name to see what it would do in Tabularr, Plex, your files, TMDB, and TVDB.'), 'Only the tip says it, naming the server that holds the series and the providers of its orders, and no line under the table.');
         self::assertStringNotContainsString('pm-finding__hint', $html);
         self::assertStringNotContainsString('data-card-panels', $html);
         self::assertStringContainsString('<span class="pm-seasons__label"><bdi>On Disk</bdi></span>', $html, 'On Disk is no order to choose.');
@@ -296,8 +296,8 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$onJellyfin, $onNone], ['switch' => 2]);
 
-        self::assertStringContainsString('Click an order\'s name to see what it would do in Tabularr, Jellyfin, your files, and TMDB.', $html);
-        self::assertStringContainsString('Click an order\'s name to see what it would do in Tabularr, your files, and TMDB.', $html);
+        self::assertStringContainsString('Click an order&#039;s name to see what it would do in Tabularr, Jellyfin, your files, and TMDB.', $html);
+        self::assertStringContainsString('Click an order&#039;s name to see what it would do in Tabularr, your files, and TMDB.', $html);
         self::assertStringNotContainsString('in Tabularr, Plex', $html, 'No line names Plex for a series no Plex holds.');
     }
 

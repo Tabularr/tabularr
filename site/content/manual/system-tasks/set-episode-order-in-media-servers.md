@@ -33,7 +33,7 @@ Use it when Plex, Jellyfin, or Emby numbers a series' episodes in a different or
 
 ## What it does
 
-It sets the episode order of a series on one of your media servers, for one series or for hundreds at once. On a Plex server it is "Episode ordering" in a show's advanced settings, and on a Jellyfin or Emby server it is Display order in the series' metadata editor, as [Jellyfin and Emby](#jellyfin-and-emby) explains. No file on your disks changes. The dialog's title names the type of the server it sets, such as *Set Episode Order in Jellyfin*, and when more than one server holds the series, a menu at the top of the dialog chooses the server.
+It sets the episode order of a series on one of your media servers, for one series or for hundreds at once. On a Plex server it is "Episode ordering" in a show's advanced settings, and on a Jellyfin or Emby server it is "Display order" in the series' metadata editor, as [Jellyfin and Emby](#jellyfin-and-emby) explains. No file on your disks changes. The dialog's title names the type of the server it sets, such as *Set Episode Order in Jellyfin*, and when more than one server holds the series, a menu at the top of the dialog chooses the server.
 
 | Dialog | Where it opens | What it asks of each series |
 |---|---|---|
@@ -103,6 +103,18 @@ Plex keeps a single order for a series across the whole server. Setting it in on
 
 A change belongs to the server it was made on, by the server's own ID, which Plex calls its machine identifier. Another server at the connection's address, such as one the connection was pointed at or a Plex installed anew, holds the same series under the same names, so the dialog says the change was made on another server and sends nothing. Undo works once the first server answers at the connection again. When that server will not come back, *Forget Earlier Server* in the connection's menu on [Connections](../settings/connections.md#forget-earlier-server) forgets the change. While the connection is paused, as *Connections* describes, no order is set and the run says why.
 
+### Jellyfin and Emby
+
+A Jellyfin or Emby server names its orders under "Display order" in a series' metadata editor. Jellyfin offers *Aired*, *Original Air Date*, *Absolute*, *DVD*, *Digital*, *Story Arc*, *Production*, *TV*, *Alternate*, *Regional*, and *Alternate DVD*, and Emby offers *Aired*, *Absolute*, and *DVD*. The dialog lists these under the server's own names, and a series' card under *Episode Matching* offers *Set in Jellyfin…* or *Set in Emby…* on an order the server lists. Tabularr reads the series' list of orders at each sync of the connection.
+
+These servers number the episodes from your files and read the episode of each number from the provider the library fetches it from, TMDB or TVDB. On a series a server reads from TVDB, an order such as *DVD* is TVDB's order of that kind. On a series Jellyfin reads from TMDB, *DVD* and *Absolute* show TMDB's episode group of that type, so Tabularr offers one of TMDB's groups there only when TMDB has a single *DVD* or *Absolute* group for the series, because which of several Jellyfin takes is not known. Among TMDB's orders, Emby is set only to *Aired*. The card's panel says why for an order it does not set, and when the server reads the series from the other provider, the panel says how to change that in the library's settings.
+
+1. The dialog reads the series from the server, with its "Display order" now. What each file becomes comes from the episodes Tabularr holds of the order, because the server shows a different order only after it has set it.
+2. The task sends the whole series back with the new "Display order", as the metadata editor does, and reads the series again to see that the server kept it. Emby drops an order it does not know without saying so, and the run then fails with the order the server kept, such as "Emby kept Aired for Paper Foxes (2018) rather than DVD."
+3. The task asks the server to refresh the series, which it would otherwise do by itself only about a hundred seconds later, and reads its episodes every few seconds, for up to three minutes, until they are in the new order.
+
+Jellyfin keeps each watched mark on its file, so a change of order moves none, and the dialog offers no *Preserve Watch History for This Series* there. Emby keeps a watched mark on the episode number instead, so a change can move marks to other files, and the dialog offers *Preserve Watch History for This Series* as it does for Plex, which saves the marks and puts back what the change moved. In Emby's *Absolute* order, the files of a later season take the numbers of season one, so Emby hides some of them as duplicates and their marks move. The dialog and the card's panel warn of this before you set *Absolute* on a series whose files carry more than one season, and setting *Aired* again brings the files back. Undo works as it does in Plex.
+
 ## What it needs
 
 <!-- task:needs 79e7bc1a -->
@@ -142,18 +154,6 @@ A series whose order the server does not offer is left out, and so is one that P
 <!-- task:overrides 79e7bc1a -->
 
 Nothing overrides it. It has no schedule and no setting of its own, so the choices in its dialogs decide each run, and only those dialogs start it.
-
-## Jellyfin and Emby
-
-A Jellyfin or Emby server names its orders under Display order in a series' metadata editor. Jellyfin offers *Aired*, *Original Air Date*, *Absolute*, *DVD*, *Digital*, *Story Arc*, *Production*, *TV*, *Alternate*, *Regional*, and *Alternate DVD*, and Emby offers *Aired*, *Absolute*, and *DVD*. The dialog lists these under the server's own names, and a series' card under *Episode Matching* offers *Set in Jellyfin…* or *Set in Emby…* on an order the server lists. Tabularr reads the series' list of orders at each sync of the connection.
-
-These servers number the episodes from your files and read the episode of each number from the provider the library fetches it from, TMDB or TVDB. On a series a server reads from TVDB, an order such as *DVD* is TVDB's order of that kind. On a series Jellyfin reads from TMDB, *DVD* and *Absolute* show TMDB's episode group of that type, so Tabularr offers one of TMDB's groups there only when TMDB has a single DVD or Absolute group for the series, because which of several Jellyfin takes is not known. Among TMDB's orders, Emby is set only to *Aired*. The card's panel says why for an order it does not set, and when the server reads the series from the other provider, the panel says how to change that in the library's settings.
-
-1. The dialog reads the series from the server, with its Display order now. What each file becomes comes from the episodes Tabularr holds of the order, because the server shows a different order only after it has set it.
-2. The task sends the whole series back with the new Display order, as the metadata editor does, and reads the series again to see that the server kept it. Emby drops an order it does not know without saying so, and the run then fails with the order the server kept, such as "Emby kept Aired for Paper Foxes (2018) rather than DVD."
-3. The task asks the server to refresh the series, which it would otherwise do by itself only about a hundred seconds later, and reads its episodes every few seconds, for up to three minutes, until they are in the new order.
-
-Jellyfin keeps each watched mark on its file, so a change of order moves none, and the dialog offers no *Preserve Watch History for This Series* there. Emby keeps a watched mark on the episode number instead, so a change can move marks to other files, and the dialog offers *Preserve Watch History for This Series* as it does for Plex, which saves the marks and puts back what the change moved. In Emby's *Absolute* order, the files of a later season take the numbers of season one, so Emby hides some of them as duplicates and their marks move. The dialog and the card's panel warn of this before you set *Absolute* on a series whose files carry more than one season, and setting *Aired* again brings the files back. Undo works as it does in Plex.
 
 ## Pitfalls and quirks
 

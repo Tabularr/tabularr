@@ -87,7 +87,7 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
         <p class="pm-season-marks" data-season-marks></p>
     <?php endif; ?>
     <?php if ($picks && $seasonOrderTip && HelpTipCallout::of($helpTipCallout ?? null)->shows(HelpTip::EpisodeOrderNames)): ?>
-        <?= Callout::html($seasonOrderHint, CalloutTone::Guide, Icon::Guide, small: true, extra: 'pm-order-tip', tip: HelpTip::EpisodeOrderNames) ?>
+        <?= Callout::html(ViewEscape::escape($seasonOrderHint), CalloutTone::Guide, Icon::Guide, small: true, extra: 'pm-order-tip', tip: HelpTip::EpisodeOrderNames) ?>
     <?php endif; ?>
     <div class="pm-seasons-box">
         <table class="pm-seasons<?= $columns ? ' pm-seasons--orders' : '' ?>"<?= $usersColumn ? ' style="--pm-users-icons: ' . $usersIcons . '"' : '' ?>>

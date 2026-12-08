@@ -315,7 +315,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- **Metadata — A series whose episode order comes from Sonarr is numbered by TVDB's order.** Sonarr
+- **Library — A series whose episode order comes from Sonarr is numbered by TVDB's order.** Sonarr
   numbers your files in TVDB's order, so Tabularr now numbers such a series by TVDB's order of the
   same kind, such as TVDB Aired, where it used TMDB's before. An order you chose yourself, and an
   order a Plex server sets through a TMDB episode group, stay as they are, and a series without
