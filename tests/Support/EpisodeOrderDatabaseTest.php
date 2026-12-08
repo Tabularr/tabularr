@@ -16,8 +16,8 @@ use App\MediaServer\EpisodeOrders\EpisodeOrderRunner;
 use App\MediaServer\EpisodeOrders\KeptOrderRepository;
 use App\MediaServer\EpisodeOrders\MediaServerShowOrdersRegistry;
 use App\MediaServer\EpisodeOrders\OrderChangeRepository;
+use App\MediaServer\EpisodeOrders\OrderFollowUpRepository;
 use App\MediaServer\EpisodeOrders\OrderServerFactory;
-use App\MediaServer\EpisodeOrders\OrderSettler;
 use App\MediaServer\EpisodeOrders\OrderTargetRepository;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
 use App\MediaServer\Notify\MediaServerNotifier;
@@ -91,6 +91,11 @@ abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
         return new OrderChangeRepository($this->main, $this->logger, $this->factory);
     }
 
+    protected function followUps(): OrderFollowUpRepository
+    {
+        return new OrderFollowUpRepository($this->main, $this->logger, $this->factory);
+    }
+
     protected function kept(): KeptOrderRepository
     {
         return new KeptOrderRepository($this->main, $this->logger, $this->factory);
@@ -116,16 +121,12 @@ abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
             return [];
         });
 
-        $settleClock = new SettableMonotonicClock();
-
         return new EpisodeOrderRunner(
             $this->orderServers(),
             $this->planner(),
             $this->targets(),
             $this->changes(),
-            new OrderSettler(new ResultHandler($this->logger), static function (int $milliseconds) use ($settleClock): void {
-                $settleClock->advance($milliseconds / 1000);
-            }, $settleClock),
+            $this->followUps(),
             $this->saver(),
             $this->restorer(),
             $this->connectionRows(),

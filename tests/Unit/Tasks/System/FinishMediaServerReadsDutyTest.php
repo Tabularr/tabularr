@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\System;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\MediaServer\EpisodeOrders\OrderFollowUps;
 use App\MediaServer\Sync\MediaServerFollowUpPlan;
 use App\MediaServer\Sync\MediaServerOwedReads;
 use App\Tasks\Execution\TaskHandler;
@@ -29,6 +30,7 @@ final class FinishMediaServerReadsDutyTest extends TestCase
     private TaskHandler&MockObject $handler;
     private TaskJobRepository&MockObject $jobs;
     private SettableMonotonicClock $clock;
+    private ?OrderFollowUps $orderFollowUps = null;
 
     protected function setUp(): void
     {
@@ -52,6 +54,39 @@ final class FinishMediaServerReadsDutyTest extends TestCase
         $this->handler->expects(self::never())->method('launchDelayed');
 
         self::assertTrue($this->duty()->tick()->isSuccess());
+    }
+
+    /**
+     * OWNER-SET-ORDER-NO-WAIT: a series whose new episode order a media server had not shown yet when
+     * Set Episode Order set it is read again by the same task once its read falls due, while no file waits.
+     */
+    public function testADueOrderFollowUpLaunchesTheTaskWithoutFiles(): void
+    {
+        $followUps = self::createStub(OrderFollowUps::class);
+        $followUps->method('firstDue')->willReturn(time() - 1);
+        $this->orderFollowUps = $followUps;
+        $this->pending->expects(self::once())->method('nextFollowUp')->willReturn(null);
+        $this->jobs->expects(self::once())->method('countActiveByTaskKey')->willReturn(Result::successWithInt(0));
+        $this->handler->expects(self::once())->method('launch')->with([
+            'task_key'       => TaskKeys::of(FinishMediaServerReadsSystemTask::class),
+            'target_paths'   => [],
+            'trigger_source' => 'auto',
+            'target_summary' => 'Series whose new episode order a media server has not shown yet.',
+        ])->willReturn(Result::successWithArray(['job_id' => 7, 'status' => 'starting']));
+
+        self::assertTrue($this->duty()->tick()->isSuccess());
+    }
+
+    public function testAnOrderFollowUpNotDueYetCreatesNoJob(): void
+    {
+        $followUps = self::createStub(OrderFollowUps::class);
+        $followUps->method('firstDue')->willReturn(time() + 45);
+        $this->orderFollowUps = $followUps;
+        $this->pending->expects(self::once())->method('nextFollowUp')->willReturn(null);
+        $this->jobs->expects(self::once())->method('countActiveByTaskKey')->willReturn(Result::successWithInt(0));
+        $this->handler->expects(self::never())->method('launch');
+
+        self::assertTrue($this->duty()->tick()->isNoOp());
     }
 
     public function testABatchNotDueYetCreatesNoJob(): void
@@ -108,6 +143,7 @@ final class FinishMediaServerReadsDutyTest extends TestCase
     {
         return new FinishMediaServerReadsDuty(
             $this->pending,
+            $this->orderFollowUps ?? self::createStub(OrderFollowUps::class),
             $this->handler,
             new TaskRegistry(),
             $this->jobs,

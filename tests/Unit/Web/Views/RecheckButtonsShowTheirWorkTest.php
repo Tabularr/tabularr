@@ -8,7 +8,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Every Check Again, Refresh, and Try Again button that answers in place carries `data-recheck`
- * and a rotate icon, so app/recheck-button keeps it pressed, disabled, and turning for a second
+ * and a rotate icon, so app/recheck-button keeps it busy, disabled, and turning for a second
  * at the least, and a check that answers at once still shows that it ran.
  *
  * The Libraries page's warning that library paths cannot be opened answered Check Again in a few

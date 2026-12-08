@@ -7,6 +7,8 @@ namespace Tests\Unit\MediaServer\EpisodeOrders;
 use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionChange;
+use App\Core\Utils\Json;
+use App\Core\Utils\RowCast;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlanner;
 use App\MediaServer\EpisodeOrders\OrderRequest;
@@ -836,6 +838,72 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
 
         self::assertStringContainsString('its watch history is being put back', $this->setOrder('order:tvdbAiring')->left['Some Show'] ?? '');
         self::assertSame([], $this->orders->asked);
+    }
+
+    /**
+     * OWNER-SET-ORDER-NO-WAIT: the run reads the series once right after the change and ends. What
+     * Plex shows comes from its own list of the order, which the run read before the change, so the
+     * files that list gives another episode are named and are no fault of the run.
+     */
+    public function testARunReadsTheSeriesOnceAfterTheChangeAndNamesTheFilesPlexsListGivesAnotherEpisode(): void
+    {
+        $this->orders->order = 'tvdbDvd';
+        $this->orders->lists['tvdbAiring'] = ['S01E01' => 'plex://a'];
+        $setAt = null;
+        $this->orders->onSet = function () use (&$setAt): void {
+            $setAt = count($this->orders->reads);
+        };
+
+        $report = $this->setOrder('order:tvdbAiring');
+
+        self::assertNotNull($setAt);
+        self::assertSame(['episodes 900'], array_values(array_filter(array_slice($this->orders->reads, $setAt), static fn(string $read): bool => str_starts_with($read, 'episodes'))), 'One read after the change.');
+        self::assertSame("Plex's list of the order gives 3 files another episode or none: S01E02 Two, S02E01 Three, and S02E02 Four", $report->outcomes['Some Show']->text);
+        self::assertSame('', $report->outcomes['Some Show']->kind, 'A file the list gives another episode was named before the change, so it is no warning.');
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_order_follow_ups'), 'Nothing waits for Plex.');
+    }
+
+    /**
+     * OWNER-SET-ORDER-NO-WAIT: a server that answers another list each time it is read never settles,
+     * and a run that waited for two equal reads asked it until its cap. The run reads it once and ends
+     * in well under a second.
+     */
+    public function testARunAgainstAServerThatNeverSettlesEndsAfterOneRead(): void
+    {
+        $setAt = null;
+        $this->orders->onSet = function () use (&$setAt): void {
+            $setAt = count($this->orders->reads);
+            $this->orders->restless = true;
+        };
+        $started = hrtime(true);
+
+        $report = $this->setOrder('order:tmdbAiring');
+
+        self::assertLessThan(2.0, (hrtime(true) - $started) / 1e9, 'The run ends in seconds, whatever the server does after the change.');
+        self::assertNotNull($setAt);
+        self::assertCount(1, array_filter(array_slice($this->orders->reads, $setAt), static fn(string $read): bool => str_starts_with($read, 'episodes')), 'One read after the change.');
+        self::assertSame(['Some Show'], $report->set);
+    }
+
+    /**
+     * OWNER-SET-ORDER-NO-WAIT: a server that took the order but has not moved the episodes when the
+     * run reads it right after says nothing wrong yet. The run says the order is set and the files
+     * wait for the server, and keeps them for Finish Media Server Reads to read again.
+     */
+    public function testFilesTheServerHasNotMovedYetWaitForItAndAreNoError(): void
+    {
+        $this->orders->lags = true;
+
+        $report = $this->setOrder('order:tvdbDvd');
+
+        self::assertSame(['Some Show'], $report->set);
+        self::assertSame([], $report->left);
+        self::assertSame('3 files wait for Plex to show them in the new order, and Tabularr reads the series again after 1, 5, and 15 minutes', $report->outcomes['Some Show']->text);
+        self::assertSame('', $report->outcomes['Some Show']->kind);
+        self::assertSame(
+            [['reads' => 0, 'files' => 3]],
+            array_map(static fn(array $row): array => ['reads' => RowCast::int($row['reads'] ?? null), 'files' => count(Json::decodeArrayOrEmpty(RowCast::string($row['waiting_json'] ?? null)))], $this->rows('SELECT reads, waiting_json FROM runtime.mediaserver_order_follow_ups')),
+        );
     }
 
     private function zebra(): void

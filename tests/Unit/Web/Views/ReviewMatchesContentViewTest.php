@@ -158,6 +158,29 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
+     * OWNER-SET-ORDER-NO-WAIT: Plex shows a series as its own list of an order gives it, which can
+     * differ from TMDB's episodes, so the Set in Plex panel of an open card asks for the count from
+     * that list as soon as the card is drawn, and it names the files Plex would still show wrong
+     * before the press. Until it arrives the count from TMDB's episodes stands.
+     */
+    public function testTheSetPanelAsksForTheCountFromTheServersOwnList(): void
+    {
+        $lines = [
+            new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true),
+            new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(1, 1, 0, 0, null), false, EpisodeOrderLine::OFFERED),
+        ];
+        $user = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TMDB Seasons.', 1))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0, 1], true, connectionKey: 'plex_main');
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], $lines, '', '', '', false, true, null, tmdbService: 'themoviedb', usedBy: [$user]);
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => 'themoviedb|aired:']);
+
+        self::assertMatchesRegularExpression(
+            '~<p class="pm-reach__why" hx-get="/partials/title/5/set-episode-order/would-show\?connection=plex_main&amp;wish=[^"&]+&amp;server=Plex%20Main" hx-trigger="load" hx-swap="outerHTML">Plex Main would show all 2 files as the right episode\.</p>~',
+            $html,
+        );
+    }
+
+    /**
      * A media server that shows files of a series wrong says so in its panel of an open card, which
      * links to the view of Media Server Matching that lists them: Order Pending for a series of a
      * group that waits and Shown Wrong for any other. Nothing about the series stands under the
@@ -176,6 +199,25 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('href="/metadata-matches/servers?view=wrong&amp;title=6" data-tooltip="List these files under Media Server: Wrong Episodes"', $card($row(6, EpisodeOrderGroup::Fits)));
         self::assertStringNotContainsString('What Each Media Server Shows', $needs);
         self::assertStringNotContainsString('pm-reach__fact', (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row(5, EpisodeOrderGroup::Needs), 'cardOrder' => '']), 'A closed card says nothing of the servers.');
+    }
+
+    /**
+     * A server that shows the series in the card's order and shows files wrong in it, and lists no
+     * other order that has every file at its number, is never Done: its panel says Check in Plex with
+     * a warning badge and what a person does in Plex.
+     */
+    public function testAServerThatShowsFilesWrongInTheCardsOrderSaysCheckWithAWarning(): void
+    {
+        $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $plex = new EpisodeServerShows(4, 'Plex Main', 'plex', 10, 3, 0, true, 'Plex');
+        $user = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TMDB Seasons.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0], true);
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [$line], '', '', '', false, true, null, servers: [$plex], tmdbService: 'themoviedb', usedBy: [$user]);
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => 'themoviedb|alternate:g1']);
+
+        self::assertMatchesRegularExpression('~<span class="badge badge--warning[^"]*"[^>]*>Check in Plex</span>~', $html);
+        self::assertStringContainsString('Choose Refresh Metadata from the series&#039; menu in Plex', $html);
+        self::assertStringNotContainsString('>Done<', $html);
     }
 
     /**

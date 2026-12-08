@@ -603,8 +603,8 @@ search by name, by ID or by the provider's address, with the same actions. A Sea
 provider gave no answer to, by a search, a detail read, or a read by ID, answers with a line that
 says why, and never with "Nothing found", which is kept for a provider that answered and holds no
 such title. While the provider is asked, the form disables its Search Match button through
-`hx-disabled-elt` and marks it through `hx-indicator`, so the button shows a spinner and reads as
-pressed in, `.btn--holds-press`, and a second press sends nothing until the answer or the reason
+`hx-disabled-elt` and marks it through `hx-indicator`, so the button shows a spinner and keeps
+its own look, `.btn--holds-press`, and a second press sends nothing until the answer or the reason
 for no answer arrives. Each provider reads
 its own addresses through `MetadataProviderTitles::addressId()`. A TMDB address names the ID. A
 TheTVDB address names a slug, which `/series/slug/<slug>` or `/movies/slug/<slug>` turns into

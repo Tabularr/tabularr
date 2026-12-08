@@ -202,18 +202,8 @@ final class JellyfinFamilyShowOrders implements MediaServerShowOrders
         }
 
         // The server refreshes the series by itself only about 100 seconds after the change, so the
-        // refresh is asked for now and the wait reads the episodes until they show the new order.
+        // refresh is asked for now, and a file it does not show in the new order yet is read again later.
         return $this->refresh($connection, $baseUrl, $show);
-    }
-
-    /**
-     * Neither server lists the refresh it makes of a series after its order changes, so a wait reads
-     * the series' episodes until they settle, as on any server that cannot say.
-     */
-    #[Override]
-    public function updating(Connection $connection, string $baseUrl, ServerShow $show): Result
-    {
-        return Result::invalidArgumentFailure(self::label($connection) . ' does not list the updates it makes of an item.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     #[Override]

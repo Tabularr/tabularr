@@ -8,6 +8,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Library\Identity\ChangedRows;
+use App\MediaServer\EpisodeOrders\OrderFollowUps;
 use App\MediaServer\Sync\MediaServerOwedReadRunner;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
@@ -16,12 +17,16 @@ use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use Override;
 
-/** Delegates pending media-server reads to their scoped runner. */
+/**
+ * Delegates pending media-server reads to their scoped runner, and reads again each series whose
+ * new episode order a media server did not show yet when Set Episode Order set it.
+ */
 final class FinishMediaServerReadsSystemTask implements ExecutableTask
 {
     public function __construct(
         private readonly MediaServerOwedReadRunner $runner,
         private readonly ChangedRowsAnnouncer $announcer,
+        private readonly OrderFollowUps $orderFollowUps,
     ) {}
 
     /** @return Result<null> */
@@ -37,10 +42,19 @@ final class FinishMediaServerReadsSystemTask implements ExecutableTask
     {
         $changes = new ChangedRows();
         $titles = $this->runner->run($changes);
+        $series = $this->orderFollowUps->run($changes);
         $this->announcer->announce($context->getJobId(), $changes);
-        $message = $titles === 0 ? 'No media server has a title left to read.'
-            : sprintf('Finished the reads the media servers had left: %s.', CountFormatter::withNoun($titles, 'title', 'titles'));
+        $message = match (true) {
+            $titles === 0 && $series === 0 => 'No media server has a title left to read.',
+            $series === 0 => sprintf('Finished the reads the media servers had left: %s.', CountFormatter::withNoun($titles, 'title', 'titles')),
+            default => sprintf(
+                'Finished the reads the media servers had left: %s, and %s whose new episode order a media server had not shown yet.',
+                CountFormatter::withNoun($titles, 'title', 'titles'),
+                CountFormatter::withNoun($series, 'series', 'series'),
+            ),
+        };
+        $read = $titles + $series > 0;
 
-        return Result::successWithObject(new SystemTaskOutcome($message, $titles > 0), $message, $titles > 0 ? LogLevel::Verbose : LogLevel::Debug);
+        return Result::successWithObject(new SystemTaskOutcome($message, $read), $message, $read ? LogLevel::Verbose : LogLevel::Debug);
     }
 }

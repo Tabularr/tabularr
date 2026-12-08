@@ -19,19 +19,31 @@ final readonly class OrderOutcome
     /**
      * @param string $kind `good`, `warning`, or ''.
      * @param bool $settled Whether no mark is left to put back for want of an answer.
+     * @param list<OrderWaitingFile> $waiting The files the server did not show yet as its list of the order gives them,
+     *                                      which Finish Media Server Reads reads again.
+     * @param string $marks What became of the watch marks alone, which a later read keeps beside what it finds.
+     * @param string $marksKind The kind of what became of the watch marks.
      */
-    public function __construct(public string $text, public string $kind, public bool $settled = true) {}
+    public function __construct(
+        public string $text,
+        public string $kind,
+        public bool $settled = true,
+        public array $waiting = [],
+        public string $marks = '',
+        public string $marksKind = '',
+    ) {}
 
     /**
-     * @param int $differing How many files Plex shows otherwise than its order listed them.
+     * What became of the watch marks.
+     *
      * @param WatchRestoreReport|null $report What the comparison found, null when none was made.
      * @param bool $putBack Whether it also put the marks back.
      */
-    public static function of(int $differing, ?WatchRestoreReport $report, bool $putBack): self
+    public static function of(?WatchRestoreReport $report, bool $putBack): self
     {
-        $warnings = $differing === 0 ? [] : [CountFormatter::withNoun($differing, 'episode is', 'episodes are') . ' not as Plex listed ' . ($differing === 1 ? 'it' : 'them')];
+        $warnings = [];
         if ($report === null) {
-            return $warnings === [] ? new self('', '') : new self(implode(', ', $warnings), self::WARNING);
+            return new self('', '');
         }
         $changed = $report->total('changed');
         $left = $report->total('failed') + $report->total('played_since') + $report->total('outside') + $report->total('not_found');
@@ -54,5 +66,18 @@ final readonly class OrderOutcome
         }
 
         return $warnings === [] ? new self('All as saved', self::GOOD) : new self(implode(', ', $warnings), self::WARNING, !$putBack || $settled);
+    }
+
+    /**
+     * The same outcome with what the server showed right after the change: the files its list of the
+     * order gives another episode or none, which a person was told before the change, and how many
+     * files it did not show in the new order yet, which Finish Media Server Reads reads again. Neither
+     * is a warning, because neither is a fault of the run.
+     */
+    public function withShown(OrderShown $shown): self
+    {
+        $parts = array_values(array_filter([$this->text, $shown->listedWrongText(), $shown->waitingText()], static fn(string $part): bool => $part !== ''));
+
+        return new self(implode('. ', $parts), $this->kind, $this->settled, $shown->waiting, $this->text, $this->kind);
     }
 }

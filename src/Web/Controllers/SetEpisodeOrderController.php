@@ -32,6 +32,7 @@ use App\Web\Http\Response;
 use App\Web\Presenters\DirectOrderSet;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\EpisodeOrderGroup;
+use App\Web\Presenters\OrderPrediction;
 use App\Web\Presenters\OrderPreview;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\EpisodeOrderReview;
@@ -135,6 +136,23 @@ final class SetEpisodeOrderController
             'allowed'       => $this->preview->connection($request->getStringQuery('connection'))?->allows(ConnectionChange::EpisodeOrders) ?? false,
             'dateFormatter' => $this->dates->forBrowser((string) $request->getHeader('Accept-Language', '')),
             'now'           => time(),
+        ]));
+    }
+
+    /**
+     * GET /partials/title/{id}/set-episode-order/would-show, the sentence of the Set panel of an
+     * Episode Matching card, counted from the server's own list of the order the card is open on.
+     * It reads the series as the dialog does, from what the dialog kept where that holds and from
+     * the server otherwise, and keeps what it read, so the dialog shows the series at once later.
+     */
+    public function wouldShow(Request $request): Response
+    {
+        $read = $this->read($request)->log($this->resultHandler, __METHOD__);
+        $server = $request->getStringQuery('server');
+        $preview = $read->isSuccess() ? $read->getValue() : new OrderPreview($request->getRouteId() ?? 0, '', [], null, ReaderMessage::of($read), null);
+
+        return Response::html($this->viewRenderer->render('partials/review-matches-would-show.php', [
+            'sentence' => OrderPrediction::sentences($preview, $server !== '' ? $server : $preview->server),
         ]));
     }
 
