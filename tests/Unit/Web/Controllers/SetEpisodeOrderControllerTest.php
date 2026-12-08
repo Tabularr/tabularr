@@ -367,6 +367,19 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertSame(['refresh 900'], $this->orders->asked);
     }
 
+    /**
+     * EPISODE-MATCHING-WRONG-FILE-DIALOG 8.4: the Refresh in Plex of an Episode Matching card's Plex
+     * panel says what reads the orders afterwards, the next sync, because no dialog stands open there.
+     */
+    public function testARefreshFromACardSaysTheNextSyncReadsTheOrders(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders];
+        $line = $this->controller()->refresh(self::routed('POST', [], ['connection' => 'plex-1', 'from' => 'card']))->getBody();
+
+        self::assertStringContainsString('Plex refreshes the series, and the next sync of it reads the orders it lists.', $line);
+        self::assertStringNotContainsString('this dialog', $line);
+    }
+
     public function testTheEpisodesExportAsCsv(): void
     {
         $response = $this->controller()->export(self::routed('GET', ['connection' => 'plex-1', 'wish' => 'order:tvdbDvd']));

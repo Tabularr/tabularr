@@ -307,7 +307,12 @@ final class SetEpisodeOrderController
         return Cast::toUniquePositiveIntList(is_array($titles) ? $titles : explode(',', Cast::toString($titles)));
     }
 
-    /** POST /ui/title/{id}/set-episode-order/refresh asks the media server to fetch the series' metadata again. */
+    /**
+     * POST /ui/title/{id}/set-episode-order/refresh asks the media server to fetch the series'
+     * metadata again. The dialog's button and the Plex panel of an Episode Matching card both ask
+     * it, and `from=card` says the answer stands on the card, where no dialog shows the orders, so
+     * it names the next sync, which reads them.
+     */
     public function refresh(Request $request): Response
     {
         $titleId = $request->getRouteId();
@@ -326,7 +331,13 @@ final class SetEpisodeOrderController
 
         return Response::html($asked->isFailure()
             ? self::errorLine(ReaderMessage::of($asked))
-            : EmptyState::line(OrderServer::labelOf($connection) . ' refreshes the series. Open this dialog again in a minute for its orders.', Icon::StatusInfo, attributes: ['role' => 'status']));
+            : EmptyState::line(
+                OrderServer::labelOf($connection) . ($request->getStringInput('from') === 'card'
+                    ? ' refreshes the series, and the next sync of it reads the orders it lists.'
+                    : ' refreshes the series. Open this dialog again in a minute for its orders.'),
+                Icon::StatusInfo,
+                attributes: ['role' => 'status'],
+            ));
     }
 
     /** GET /ui/title/{id}/set-episode-order.csv, the episodes of one series before and after. */

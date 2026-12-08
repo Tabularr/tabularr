@@ -158,6 +158,33 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
+     * EPISODE-MATCHING-WRONG-FILE-DIALOG 8.1 and 8.4: an open card on an order not counted yet offers
+     * Fetch Other Orders in Tabularr's panel, which draws the card again once it counted them, and
+     * marks every other panel Not counted. A Plex server that has not listed TMDB's orders offers
+     * Refresh in Plex, whose answer stands beside its button.
+     */
+    public function testAnOpenCardOffersFetchOtherOrdersAndRefreshInPlexInItsPanels(): void
+    {
+        $lines = [
+            new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(1, 1, 0, 0, null), false, EpisodeOrderLine::OFFERED, true),
+            new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], null, false, EpisodeOrderLine::OFFERED),
+        ];
+        $user = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series.', null))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [], false, connectionKey: 'plex_main');
+        $tabularr = new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr numbers this series by it.', 0);
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 2], $lines, '', '', '', false, true, null, tmdbService: 'themoviedb', usedBy: [$tabularr, $user]);
+        $render = static fn(string $order): string => str_replace('&nbsp;', ' ', (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => $order]));
+
+        $uncounted = $render('themoviedb|alternate:g1');
+        self::assertMatchesRegularExpression('~<li class="pm-reach__panel is-not-counted" data-reach="tabularr">.*?<button type="button" class="btn btn--sm btn--holds-press" data-row-action="fetch-orders" hx-post="/ui/title/5/episode-orders/fetch"\s+hx-target="closest \[data-match-target\]" hx-swap="outerHTML"[^>]*>.*?Fetch Other Orders</button>~s', $uncounted);
+        self::assertSame(3, substr_count($uncounted, '>Not counted</span>'), 'The .plexmatch, files, and provider panels say Not counted, Tabularr\'s holds its button, and Plex\'s offers its refresh first.');
+        self::assertStringNotContainsString('0 files', $uncounted);
+
+        $refresh = $render('themoviedb|aired:');
+        self::assertMatchesRegularExpression('~<button type="button" class="btn btn--sm btn--holds-press" data-row-action="refresh-in-plex" hx-post="/ui/title/5/set-episode-order/refresh" hx-vals="[^"]*plex_main[^"]*"\s+hx-target="next \.pm-reach__status" hx-swap="innerHTML"[^>]*>.*?Refresh in Plex</button>~s', $refresh);
+        self::assertStringContainsString('&quot;from&quot;:&quot;card&quot;', $refresh, 'The answer says what reads the orders after a refresh from a card.');
+    }
+
+    /**
      * OWNER-SET-ORDER-NO-WAIT: Plex shows a series as its own list of an order gives it, which can
      * differ from TMDB's episodes, so the Set in Plex panel of an open card asks for the count from
      * that list as soon as the card is drawn, and it names the files Plex would still show wrong

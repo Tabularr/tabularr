@@ -21,4 +21,10 @@ enum EpisodeOrderWayAction: string
 
     /** Queue Rename Files to Episode Order for the series. */
     case Rename = 'rename';
+
+    /** Fetch and count every other order of TMDB and TVDB for the series, as the card's Fetch Other Orders does. */
+    case FetchOrders = 'fetch-orders';
+
+    /** Ask the panel's Plex server to refresh the series, as Set Episode Order's Refresh in Plex does. */
+    case RefreshInPlex = 'refresh-in-plex';
 }
