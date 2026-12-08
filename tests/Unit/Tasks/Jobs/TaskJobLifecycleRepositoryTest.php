@@ -10,6 +10,9 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Process\ProcessIdentity;
+use App\Core\Progress\Stage;
+use App\Core\Progress\StageSnapshot;
+use App\Core\Progress\StageState;
 use App\Tasks\Batch\Results\JobFileEffect;
 use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\Models\TaskResultSnapshot;
@@ -225,6 +228,39 @@ final class TaskJobLifecycleRepositoryTest extends TestCase
         );
         self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM job_path_locks WHERE job_id = 50'));
         self::assertSame('running', $this->db->querySingle('SELECT status FROM jobs WHERE id = 51'));
+    }
+
+    /**
+     * A run that goes back to the queue shows every stage it has not finished as waiting, so
+     * its Stages list agrees with the Queued its header and footer say, and a finished or
+     * skipped stage stays as it was. A run with no checklist keeps none.
+     */
+    public function testARunBackInTheQueueShowsItsUnfinishedStagesAsWaiting(): void
+    {
+        $stages = new StageSnapshot([
+            new Stage('read', 'Read files', StageState::Done, 30, 30, elapsedMs: 4_000),
+            new Stage('match', 'Match titles', StageState::Skipped),
+            new Stage('process', 'Process files', StageState::Active, 1, 30, 'The Show S01E02.mkv', 2_000, '1 file'),
+            new Stage('report', 'Report', StageState::Pending),
+        ], 'Merging the results', [['label' => 'Changed', 'value' => 1]]);
+        $json = (string) json_encode($stages->toArray());
+        $statement = $this->db->prepare("INSERT INTO jobs (id, task_key, status, started_at, progress_stages_json) VALUES (55, 'x', 'running', '2026-12-08 10:00:00', :stages), (56, 'x', 'running', '2026-12-08 10:00:00', NULL)");
+        self::assertNotFalse($statement);
+        $statement->bindValue(':stages', $json, SQLITE3_TEXT);
+        $statement->execute();
+
+        self::assertTrue(self::assertSucceeded($this->repo->returnToQueue(55, '2026-12-08 10:12:00', 'The Show waits for S01E02.')));
+        self::assertTrue(self::assertSucceeded($this->repo->returnToQueue(56, '2026-12-08 10:12:00', 'The Show waits for S01E02.')));
+
+        $stored = StageSnapshot::fromJson((string) $this->db->querySingle('SELECT progress_stages_json FROM jobs WHERE id = 55'), $problem);
+        self::assertNull($problem);
+        self::assertEquals(new StageSnapshot([
+            new Stage('read', 'Read files', StageState::Done, 30, 30, elapsedMs: 4_000),
+            new Stage('match', 'Match titles', StageState::Skipped),
+            new Stage('process', 'Process files', StageState::Pending),
+            new Stage('report', 'Report', StageState::Pending),
+        ], '', [['label' => 'Changed', 'value' => 1]]), $stored);
+        self::assertNull($this->db->querySingle('SELECT progress_stages_json FROM jobs WHERE id = 56'));
     }
 
     /** A run that waited and is claimed again keeps the time it first started. */

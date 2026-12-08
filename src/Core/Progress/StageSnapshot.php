@@ -50,6 +50,28 @@ final readonly class StageSnapshot
         return $this->stages === [];
     }
 
+    /**
+     * The checklist of a run that went back to the queue to wait: every running stage shows as
+     * waiting again, without the count, note, figure, and time it had while it ran, and a
+     * finished or skipped stage stays as it was. A queued run runs nothing, so a stage that
+     * still said "running 1/30" would contradict the Queued its header and footer show, and the
+     * stage starts again from its own beginning when the run is claimed again. The tail belongs
+     * to the running work too, so it is cleared.
+     */
+    public function waiting(): self
+    {
+        return new self(
+            array_map(
+                static fn(Stage $stage): Stage => $stage->state === StageState::Active
+                    ? new Stage($stage->key, $stage->label, StageState::Pending)
+                    : $stage,
+                $this->stages,
+            ),
+            '',
+            $this->metrics,
+        );
+    }
+
     /** @return array{stages: list<array<string, mixed>>, tail: string, metrics: list<array{label: string, value: int}>} */
     public function toArray(): array
     {

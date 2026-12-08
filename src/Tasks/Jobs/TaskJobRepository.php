@@ -2020,14 +2020,15 @@ class TaskJobRepository
      * a long run, which is what it is for, so the reader arrives between events with the
      * next one up to a second away. Rendering from the stored copy makes the checklist right
      * at once rather than blank and filling in, which would recreate the impression that
-     * nothing is happening.
+     * nothing is happening. A run that waits in the queue reads with every unfinished stage as
+     * waiting, as {@see StageSnapshot::waiting()} says, because it runs nothing while it waits.
      *
      * @return Result<StageSnapshot>
      */
     public function progressStages(int $jobId): Result
     {
         $fetchResult = $this->sqliteStatementRunner->fetchOne(
-            'SELECT progress_stages_json FROM "jobs" WHERE id = :id',
+            'SELECT status, progress_stages_json FROM "jobs" WHERE id = :id',
             [':id' => [$jobId, SQLITE3_INTEGER]],
             'progressStages',
             LogCategory::forClass(self::class),
@@ -2039,6 +2040,9 @@ class TaskJobRepository
         $row = $fetchResult->getValue();
 
         $snapshot = StageSnapshot::fromJson(is_array($row) ? Cast::toStringOrNull($row['progress_stages_json'] ?? null) : null, $problem);
+        if (is_array($row) && ($row['status'] ?? null) === JobLifecycle::Queued->value) {
+            $snapshot = $snapshot->waiting();
+        }
         return Result::successWithObject(
             $snapshot,
             $problem === null ? 'Stage checklist loaded.' : StoredJsonProblem::row('jobs', 'progress_stages_json', $jobId, $problem, 'an empty stage checklist'),

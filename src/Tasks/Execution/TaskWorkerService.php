@@ -676,7 +676,8 @@ class TaskWorkerService
 
     /**
      * Puts the run back in the queue until `$until`, as {@see RunWait} asked, and tells the open
-     * pages, so its row changes in place to say what it waits for and when it looks again. A run
+     * pages, so its row changes in place to say what it waits for and when it looks again, and
+     * its Stages list shows every stage it has not finished as waiting. A run
      * whose stop was asked meanwhile is not put back, and null lets the caller end it as usual.
      *
      * @return Result<null>|null
@@ -689,7 +690,11 @@ class TaskWorkerService
             return null;
         }
         $this->logger->info($line, LogCategory::forClass(self::class));
-        $this->publisher->publishTaskEvent($job->id, TaskProgressEvent::make($job->id, JobLifecycle::Queued->value, 0, $line, null, $job->taskKey))
+        // The checklist the run stored for the wait goes with the event, so an open Stages list
+        // shows its unfinished stages as waiting at once rather than at the next page load.
+        $stages = $this->taskJobRepository->progressStages($job->id)->log($this->resultHandler, __METHOD__);
+        $extra = $stages->isSuccess() && !$stages->getValue()->isEmpty() ? ['stages' => $stages->getValue()->toArray()] : [];
+        $this->publisher->publishTaskEvent($job->id, TaskProgressEvent::make($job->id, JobLifecycle::Queued->value, 0, $line, null, $job->taskKey, $extra))
             ->log($this->resultHandler, __METHOD__);
         $this->mercurePresence->flushMetrics('job ' . $job->id);
 
