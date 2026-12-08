@@ -598,7 +598,7 @@ class ShownEpisodeRepository
      *
      * @param list<int> $titleIds
      * @param list<ShownEpisodeKind> $kinds The kinds of wrong file counted.
-     * @return Result<array<int, list<array{connectionId: int, key: string, name: string, service: string, files: int, another: int, unmatched: int}>>> By series, the servers by name.
+     * @return Result<array<int, list<array{connectionId: int, name: string, service: string, files: int, another: int, unmatched: int}>>> By series, the servers by name.
      */
     public function seriesOnServers(array $titleIds, array $kinds): Result
     {
@@ -610,7 +610,7 @@ class ShownEpisodeRepository
         $rows = $this->runner->fetchAll(
             /* sql-identifier: JUDGED is a literal constant of this class, and the series are a bound list */
             /* bulk-read-allow: one row per series and media server, a page of series at a time */
-            'SELECT me.media_title_id, c.id AS connection_id, c.config_key, c.name, c.type, COUNT(DISTINCT me.id) AS files,
+            'SELECT me.media_title_id, c.id AS connection_id, c.name, c.type, COUNT(DISTINCT me.id) AS files,
                     COUNT(DISTINCT CASE WHEN s.shown_episode = :another AND s.shown_episode_hidden_at IS NULL THEN me.id END) AS another,
                     COUNT(DISTINCT CASE WHEN s.shown_episode = :unmatched AND s.shown_episode_hidden_at IS NULL THEN me.id END) AS unmatched
                FROM media_entries me
@@ -618,7 +618,7 @@ class ShownEpisodeRepository
                JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED . '
                JOIN media_volumes mv ON mv.id = me.media_volume_id AND mv.number <> 0
               WHERE ' . $in->sql . '
-              GROUP BY me.media_title_id, c.id, c.config_key, c.name, c.type
+              GROUP BY me.media_title_id, c.id, c.name, c.type
               ORDER BY me.media_title_id, c.name COLLATE NOCASE, c.id',
             $in->bindings + [
                 ':another'   => [in_array(ShownEpisodeKind::Another->value, $counted, true) ? ShownEpisodeKind::Another->value : '', SQLITE3_TEXT],
@@ -634,7 +634,6 @@ class ShownEpisodeRepository
         foreach ($rows->getValue() as $row) {
             $servers[RowCast::int($row['media_title_id'] ?? null)][] = [
                 'connectionId' => RowCast::int($row['connection_id'] ?? null),
-                'key'          => RowCast::string($row['config_key'] ?? null),
                 'name'         => RowCast::string($row['name'] ?? null),
                 'service'      => RowCast::string($row['type'] ?? null),
                 'files'        => RowCast::int($row['files'] ?? null),

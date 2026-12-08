@@ -21,17 +21,16 @@ final readonly class EpisodeServerShows
         public int $unmatched,
         public bool $readsHints = false,
         public string $typeLabel = '',
-        public string $connectionKey = '',
     ) {}
 
     /**
-     * @param array{connectionId: int, key: string, name: string, service: string, files: int, another: int, unmatched: int} $row
+     * @param array{connectionId: int, name: string, service: string, files: int, another: int, unmatched: int} $row
      * @param bool $readsHints Whether the server reads the .plexmatch files Tabularr writes.
      * @param string $typeLabel The name of the server's type, such as Jellyfin.
      */
     public static function of(array $row, bool $readsHints, string $typeLabel): self
     {
-        return new self($row['connectionId'], $row['name'], $row['service'], $row['files'], $row['another'], $row['unmatched'], $readsHints, $typeLabel, $row['key']);
+        return new self($row['connectionId'], $row['name'], $row['service'], $row['files'], $row['another'], $row['unmatched'], $readsHints, $typeLabel);
     }
 
     /** The files the server shows as another episode or as none. */

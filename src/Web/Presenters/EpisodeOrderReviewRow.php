@@ -316,8 +316,7 @@ final readonly class EpisodeOrderReviewRow
             $server = array_find($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind !== '' && $user->connectionId === $shows->connectionId);
             $lines[] = [
                 'text'       => $shows->name . ' ' . $shows->sentence(),
-                // A server whose order no row of the card holds has no icon under Used By, and its line still opens its Set Episode Order.
-                'connection' => ($server->connectionKey ?? '') !== '' ? $server->connectionKey ?? '' : $shows->connectionKey,
+                'connection' => $server->connectionKey ?? '',
                 'type'       => $shows->typeLabel !== '' ? $shows->typeLabel : ($server->typeLabel ?? ''),
             ];
         }

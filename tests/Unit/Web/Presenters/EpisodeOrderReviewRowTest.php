@@ -402,24 +402,6 @@ final class EpisodeOrderReviewRowTest extends TestCase
     }
 
     /**
-     * EPISODE-MATCHING-WRONG-FILE-DIALOG: the line of a media server that shows files as the wrong
-     * episode opens that server's Set Episode Order, so it needs the server's connection. A server
-     * whose order Tabularr cannot place on a row of the card has no icon under Used By, as Jellyfin
-     * had on 007: Road to a Million on guest 1089, so the line takes the connection from what the
-     * server shows and is never plain text that leads nowhere.
-     */
-    public function testAServerLineHasItsConnectionWithoutAnIconUnderUsedBy(): void
-    {
-        $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 16], new EpisodeOrderScore(16, 0, 0, 0, null), true);
-        $jellyfin = new EpisodeServerShows(7, 'Lab Jellyfin', 'jellyfin', 16, 8, 0, false, 'Jellyfin', 'lab-jellyfin');
-
-        self::assertSame(
-            [['text' => 'Lab Jellyfin shows 8 files as the wrong episode', 'connection' => 'lab-jellyfin', 'type' => 'Jellyfin']],
-            self::row(EpisodeOrderGroup::Switch, [1 => 16], [$line], [$jellyfin])->wrongOnServers(),
-        );
-    }
-
-    /**
      * @param array<int, int> $onDisk
      * @param list<EpisodeOrderLine> $lines
      * @param list<EpisodeServerShows> $servers
