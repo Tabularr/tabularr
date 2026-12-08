@@ -14,7 +14,7 @@ use App\Web\Presenters\ModalChrome;
  *
  * @var int $titleId
  * @var ModalArt|null $art The series' artwork, or null for the plain header.
- * @var array{title: string, service: string, provider: string, value: string, lines: list<\App\Web\Presenters\EpisodeOrderLine>, rows: list<\App\Web\Presenters\EpisodeCompareRow>, free: list<array{value: string, label: string}>, held: list<array{value: string, label: string}>, answered: bool, setInPlex: bool, wish: string} $compared
+ * @var array{title: string, service: string, provider: string, value: string, lines: list<\App\Web\Presenters\EpisodeOrderLine>, rows: list<\App\Web\Presenters\EpisodeCompareRow>, free: list<array{value: string, label: string}>, held: list<array{value: string, label: string}>, answered: bool, servers: list<\App\Web\Presenters\EpisodeCompareServer>} $compared
  */
 $art = ($art ?? null) instanceof ModalArt ? $art : null;
 ?>

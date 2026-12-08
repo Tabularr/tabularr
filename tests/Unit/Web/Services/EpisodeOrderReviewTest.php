@@ -56,6 +56,7 @@ use App\MetadataProvider\Models\ResolvedEpisodeOrder;
 use App\MetadataProvider\Repositories\MetadataProviderOwedFetchRepository;
 use App\MetadataProvider\Repositories\MetadataProviderTitleRepository;
 use App\Web\Presenters\EpisodeCompareRow;
+use App\Web\Presenters\EpisodeCompareServer;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\EpisodeOrderReach;
@@ -1095,23 +1096,39 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * Compare Episodes offers Set in Plex for a series whose Plex offers episode orders, and opens
-     * it with the order compared where Plex lists that order (F331 item 1). A series no Plex offers
-     * orders for has no such button.
+     * READ-THE-EIGHTY-PAGES-WHOLE 3: Compare Episodes offers the buttons the series' Episode Matching
+     * card offers, one for each media server that holds the series, from the card's own panels, so
+     * a Jellyfin or Emby server gets its Set as Plex does. A server that shows the series in the
+     * order already is done, and one that does not list the order cannot be set. A series no media
+     * server holds offers none.
      */
-    public function testCompareEpisodesOpensSetEpisodeOrderInTheOrderCompared(): void
+    public function testCompareEpisodesOffersASetForEachMediaServerThatHoldsTheSeries(): void
     {
-        $this->mapped();
-        $this->order(1, 'g1', same: 1);
-        $this->order(1, '', same: 1);
-        self::assertSame([false, ''], [$this->review()->compare(1, self::TMDB, 'aired:')->getValue()['setInPlex'], $this->review()->compare(1, self::TMDB, 'aired:')->getValue()['wish']]);
+        $now = self::NOW;
+        $this->series(1, fits: 0);
+        $this->order(1, '', same: 1, other: 1);
+        $this->exec("INSERT INTO metadataprovider_episode_orders (media_title_id, connection_id, service, episode_order, order_id, name, seasons_json, at_number, at_another, needs_review, without_match, fetched_at, created_at, updated_at, members_json)
+            VALUES (1, 3, 'themoviedb', 'dvd', 'd1', 'Disc d1', '{\"1\":1,\"2\":1}', 2, 0, 0, 0, '{$now}', '{$now}', '{$now}', '[]')");
+        $servers = fn(string $order): array => array_map(
+            static fn(EpisodeCompareServer $server): array => [$server->panel->name, $server->panel->setLabel(), $server->panel->state, $server->panel->wish],
+            $this->review()->compare(1, self::TMDB, $order)->getValue()['servers'],
+        );
+        self::assertSame([], $servers('aired:'), 'No media server holds the series.');
 
         $this->plex(1, offers: '[{"id":"tmdbAiring","name":"The Movie Database (Aired)","tmdb":"aired"}]');
-        $aired = $this->review()->compare(1, self::TMDB, 'aired:')->getValue();
-        $group = $this->review()->compare(1, self::TMDB, 'alternate:g1')->getValue();
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'jellyfin-5', 'Den', 'jellyfin')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, remote_episode_orders_json, created_at, updated_at)
+            VALUES (1, 5, 'jellyfin', 'j', 'j1', '" . V310EpisodeOrderGroupRules::JELLYFIN_ORDERS . "', '{$now}', '{$now}')");
+        $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, tmdb_id, created_at, updated_at) VALUES (1201, 5, 'jellyfin', 'j', 'je1', 9, '{$now}', '{$now}')");
 
-        self::assertSame([true, 'order:tmdbAiring'], [$aired['setInPlex'], $aired['wish']]);
-        self::assertSame([true, ''], [$group['setInPlex'], $group['wish']], 'Plex does not list the group, so the dialog opens in the order it shows.');
+        self::assertSame([
+            ['Plex', 'Set in Plex…', EpisodeOrderReach::ACTION, 'order:tmdbAiring'],
+            ['Den', 'Set in Jellyfin…', EpisodeOrderReach::DONE, ''],
+        ], $servers('aired:'));
+        self::assertSame([
+            ['Plex', 'Set in Plex…', EpisodeOrderReach::NOT_POSSIBLE, ''],
+            ['Den', 'Set in Jellyfin…', EpisodeOrderReach::ACTION, 'order:dvd'],
+        ], $servers('dvd:d1'));
     }
 
     /** The stored counts are of the last merge, and the list is of now, so both are counted from the same episodes. */

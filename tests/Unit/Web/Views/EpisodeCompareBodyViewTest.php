@@ -166,12 +166,12 @@ final class EpisodeCompareBodyViewTest extends TestCase
     }
 
     /**
-     * Set in Plex stands in the dialog's footer, after Set in Tabularr, so the toolbar over the
-     * episodes holds no button that opens Set Episode Order in Plex.
+     * A media server's Set stands in the dialog's footer, after Set in Tabularr, so the toolbar over
+     * the episodes holds no button that opens Set Episode Order in Media Servers.
      */
     public function testTheToolbarLeavesSetInPlexToTheFooter(): void
     {
-        $html = $this->render([], setInPlex: true, wish: 'order:tmdbAiring');
+        $html = $this->render([]);
 
         self::assertStringNotContainsString('set-episode-order.open-dialog', $html);
         self::assertStringNotContainsString('Set in Plex…', $html);
@@ -182,11 +182,11 @@ final class EpisodeCompareBodyViewTest extends TestCase
      * @param list<EpisodeCompareRow> $rows
      * @param list<EpisodeOrderLine> $lines
      */
-    private function render(array $rows, array $lines = [], bool $setInPlex = false, string $wish = ''): string
+    private function render(array $rows, array $lines = []): string
     {
         return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/episode-compare-body.php', [
             'titleId' => 1,
-            'compared' => ['title' => 'Series', 'service' => 'themoviedb', 'provider' => 'TMDB', 'value' => 'aired:', 'lines' => $lines, 'rows' => $rows, 'free' => [], 'held' => [], 'answered' => false, 'setInPlex' => $setInPlex, 'wish' => $wish],
+            'compared' => ['title' => 'Series', 'service' => 'themoviedb', 'provider' => 'TMDB', 'value' => 'aired:', 'lines' => $lines, 'rows' => $rows, 'free' => [], 'held' => [], 'answered' => false, 'servers' => []],
         ]);
     }
 }

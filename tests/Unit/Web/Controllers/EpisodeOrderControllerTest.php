@@ -826,9 +826,8 @@ final class EpisodeOrderControllerTest extends TestCase
             ],
             'free'     => [['value' => '43', 'label' => 'S01E03 Landfall']],
             'held'     => [['value' => '41', 'label' => 'S01E01 The Amber Gate (S01E01)']],
-            'answered'  => false,
-            'setInPlex' => false,
-            'wish'      => '',
+            'answered' => false,
+            'servers'  => [],
         ];
     }
 }
