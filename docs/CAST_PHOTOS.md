@@ -37,26 +37,26 @@ person and the row is older than half of `SettingsRegistry::UNLINKED_PERSON_GRAC
 write stamps the real clock. A person a credit names is out of the sweep's reach, so a repeat
 sync reads them and writes nothing.
 
-A credit whose `provider_connection_id` is 0 is an NFO file's, in `media_title_people` and in `media_entry_people`. Plex and
-a metadata provider replace a title's.
+A credit whose `provider_connection_id` is 0 is an NFO file's, in `media_title_people` and in `media_entry_people`. A media
+server and a metadata provider replace a title's.
 
 Every read that shows a title's people counts a credit only while each connection that wrote it is on and
 not deleted, through `ConnectionInUseSql::creditCounts()`. A provider's credit names its connection in
-`provider_connection_id`, and a Plex credit names the Plex connection whose sync wrote it in
-`server_connection_id`, so a provider or a Plex that is off gives the title no cast while its credits stay
-stored. A credit that names neither, which an NFO file or a music tag wrote, always counts.
+`provider_connection_id`, and a media server's credit names the Plex, Jellyfin, or Emby connection whose
+sync wrote it in `server_connection_id`, so a provider or a server that is off gives the title no cast while
+its credits stay stored. A credit that names neither, which an NFO file or a music tag wrote, always counts.
 `TitleCreditReadsSkipConnectionsOffTest` holds every such read to the rule.
 
-A Plex cast and a provider's cast can both be stored for one title, because the cast of a Plex that is off
-is no other source's to a provider, see [Metadata provider credits](#metadata-provider-credits), and so
+A media server's cast and a provider's cast can both be stored for one title, because the cast of a server
+that is off is no other source's to a provider, see [Metadata provider credits](#metadata-provider-credits), and so
 can TheTVDB's cast and TMDB's. A credit is unique on its title, its person, its role, and the provider
 connection that wrote it, with every source that is no provider counted as one, through the unique index
 `idx_media_title_people_source_credit`, so a person two casts name is stored once by each. Schema step
 272 rebuilt an older table to a key that told a provider's credit from the rest, and schema step 289
 gives each provider connection its own place in the key. `creditCounts()` then counts a provider's
-credit only while the title holds no credit of a Plex in use and no credit that names no server, because
-Plex outranks a provider, so the title shows the provider's cast while its Plex is off and the Plex cast
-once it is on. Among the providers, it counts only the credits of the title's main provider, the
+credit only while the title holds no credit of a media server in use and no credit that names no server,
+because a media server outranks a provider, so the title shows the provider's cast while its server is off
+and the server's cast once it is on. Among the providers, it counts only the credits of the title's main provider, the
 provider connection in use that comes first in the title's order: the source a person chose to go first
 for the title, then Metadata Priority as the merge completes it, then the lowest connection. A
 provider type the saved Metadata Priority lacks ranks right after the last listed source the catalog
@@ -66,9 +66,9 @@ many films whose cast TMDB knows, and showing nobody there would hide a cast Tab
 `idx_media_title_people_server_credit` of the credits no provider wrote. A read of one title or one
 page of titles seeks it twice for each provider credit, and a read over the whole library, such as a
 filter's suggested values or a column's population, calls `creditCountsAcrossTitles()`, which reads
-from it once the titles a media server in use credits. On a large library whose Plex is off, a seek
-for each provider credit takes about three times as long as that list. A Plex sync that lists people
-takes a person both casts name as Plex's credit, and deletes the provider's credit of that person, as
+from it once the titles a media server in use credits. On a large library whose media server is off, a
+seek for each provider credit takes about three times as long as that list. A media server sync that lists
+people takes a person both casts name as the server's credit, and deletes the provider's credit of that person, as
 it deletes every provider credit in a refresh.
 
 A media server sync takes over a credit whose `server_connection_id` is empty, off, or deleted, and leaves
@@ -157,26 +157,27 @@ that credit one person do not trade the photo on every pass.
 
 ## Metadata provider credits
 
-A metadata provider's credits fill a title Plex lists no people for. [METADATA_PROVIDERS.md
+A metadata provider's credits fill a title no media server lists people for. [METADATA_PROVIDERS.md
 "Provider artwork and credits"](METADATA_PROVIDERS.md#provider-artwork-and-credits) has the rules.
 
 - `MetadataProviderCredits` asks the provider for credits only for a title with no credit from
   another source that counts, and `PeopleRepository::replaceProviderTitlePeople()` writes them with
   `provider_connection_id`, `provider_person_id`, and `provider_photo_path`. Each connection replaces
   only the credits it wrote, so TheTVDB's cast and TMDB's are both kept, and a pass whose answer
-  matches the credits its connection holds writes nothing. A credit of a Plex that
-  is off counts for nobody, so the provider writes its cast beside it and leaves it stored, and an
-  echoed cast of such a Plex stays too.
+  matches the credits its connection holds writes nothing. A credit of a media server
+  that is off counts for nobody, so the provider writes its cast beside it and leaves it stored, and
+  an echoed cast of such a server stays too.
 - A person is found by name, as a Plex credit without a key is, and never takes a Plex key or a
   photo URL from the provider.
-- Plex listing people for the title replaces the provider's credits on a Scan & Update or a
-  Plex sync. A plain scan's pass keeps them, because replacing another source's cast is a
-  refresh. Plex listing none keeps them, and so does a title whose every Plex item echoes
-  Tabularr, because Plex then lists the credits Tabularr gave it: an item in a library whose agent
-  holds the Tabularr Metadata Provider lists the credits the provider sent, and an item Plex read from
-  an NFO file Tabularr wrote lists the file's, which held the provider's. `TitleCastEcho::predicate()`
+- A Plex, Jellyfin, or Emby server listing people for the title replaces the provider's credits on
+  a Scan & Update or a sync of that server. A plain scan's pass keeps them, because replacing another
+  source's cast is a refresh. A server listing none keeps them, and so does a title whose every item
+  on a server in use echoes Tabularr, because the server then lists the credits Tabularr gave it: an
+  item in a Plex library whose agent holds the Tabularr Metadata Provider lists the credits the
+  provider sent, and an item a server read from an NFO file Tabularr wrote lists the file's, which
+  held the provider's. `TitleCastEcho::predicate()`
   says which title that is.
-- A cast Plex read back from an NFO file Tabularr wrote, or one Plex lists in such a library,
+- A cast a server read back from an NFO file Tabularr wrote, or one Plex lists in such a library,
   counts as none, so a provider's credits replace it. `TitleCastEcho` says which is one.
 - The provider image expiry deletes the provider's credits past `METADATA_PROVIDER_KEEP_DAYS`
   or once their title has no answered provider row, with the people only those credits named.

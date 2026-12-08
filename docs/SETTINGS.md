@@ -232,15 +232,17 @@ second copy of the loop. The handler runs these steps in order.
    folder which does not exist. A configured directory that is missing stops every task at
    boot, so the refusal comes while the user is still looking at the field.
 3. It runs the page's own check from `pageValidationProblem()`. File Naming checks the version
-   tag, and Scanning checks the exclusion globs and `@group` references. Tasks checks that
+   tag, and Scanning checks the exclusion globs, the `@group` references, and that Detailed
+   MediaInfo holds a recognized option. Tasks checks that
    results are not kept longer than the task records they belong to, and that each of its
    choice fields holds a recognized option. General checks that Tabularr Address is blank or an
    http or https address with a host and no credentials, query, or fragment. Backups refuses a
    `library_list_dir` inside a library, where a scan would list the exports. A new `temp_dir`,
    `trash_dir`, or `transcode_dir` that is a library's own folder or holds one is refused through
-   `AppFolderPlaces::refusal()`, as a settings file's is. Media Tools checks
-   that `custom` placement has a `temp_dir`, and `save()` runs the same check on a single key,
-   because the provider has no folder to fall back to.
+   `AppFolderPlaces::refusal()`, as a settings file's is. Tasks also checks that `custom`
+   placement has a `temp_dir`, because that placement has no folder to fall back to. Media Tools
+   asks `ToolLocator::refusal()` about each tool path the save changes, and Metadata checks that
+   the Address for Plex of the Tabularr Metadata Provider is a usable address.
 4. Per key, it checks the int bounds and a log level's name, then persists the value. A new
    log threshold applies to the running logger at once.
 5. It records a `SettingsChanged` event naming how many values differ from the pre-save
@@ -652,13 +654,14 @@ states the rule.
 
 `MachineBundleSection::NEVER_TRAVELS` holds what no file carries: `db_dir`, `data_dir`, every
 `mercure_*` key, `server.listen`, `security_allowed_host_names`, `plex_provider.enabled`,
-`security_claim_code`, and `SettingsRegistry::HAND_EDITED_KEYS`. A new installation
+`plex_provider.host`, `security_claim_code`, and `SettingsRegistry::HAND_EDITED_KEYS`. A new installation
 makes its own hub keys and JWT secrets, and writing `db_dir` would move the database the import
 is writing into. `server.listen` is what a Desktop install answers, decided on that computer
 against its own sign-in, so a file from a server never opens a Desktop install to the network.
 `security_allowed_host_names` lists names that reach this computer, so a file never refuses the
 page importing it. `plex_provider.enabled` opens an address that asks for no sign-in, so no file opens
-it, and the address's key is in no setting. `security_claim_code` is decided before an
+it, and the address's key is in no setting. `plex_provider.host` is the address Plex reaches this
+installation at, which no other installation shares. `security_claim_code` is decided before an
 installation's first start, so a file arrives too late to change it.
 `MachineBundleSectionTest` fails when a file-backed key is in none of the three lists, or in two.
 

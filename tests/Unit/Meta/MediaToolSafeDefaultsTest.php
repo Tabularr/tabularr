@@ -13,9 +13,11 @@ use SplFileInfo;
 /**
  * No code names an FFmpeg option that lets a media file reach another file or a URL.
  *
- * FFmpeg and MediaInfo open a library file with their own defaults, which refuse a playlist,
- * concat list or reference movie that points outside it. Those defaults are what keeps a
- * crafted file inside its library, so the app never passes an option that loosens them.
+ * FFmpeg and ffprobe open a library file with their own defaults, which refuse a playlist,
+ * concat list or reference movie that points outside it, and read it only as one of the formats
+ * `ToolInputFormats` lists. Those defaults keep a crafted file inside its library, so the app
+ * never passes an option that loosens them. MediaInfo has no such option and follows what a
+ * file names, which `MediaFileReferences` handles.
  * See docs/SECURITY.md "Known residual gaps".
  */
 final class MediaToolSafeDefaultsTest extends TestCase
@@ -51,8 +53,8 @@ final class MediaToolSafeDefaultsTest extends TestCase
         self::assertSame(
             [],
             $offenders,
-            "These files name an option that lets a media file reach outside its library. Keep the\n"
-            . "tools' defaults, which refuse a playlist or list that points at another file.\n  "
+            "These files name an option that lets a media file reach outside its library. Keep\n"
+            . "FFmpeg's defaults, which refuse a playlist or list that points at another file.\n  "
             . implode("\n  ", $offenders),
         );
     }
