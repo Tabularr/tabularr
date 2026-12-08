@@ -170,7 +170,7 @@ final class EpisodeOrderReachesTest extends TestCase
         self::assertSame(EpisodeOrderReach::NOT_POSSIBLE, $nfo->state);
         $elsewhere = self::named(self::row($lines, [self::tabularr(0), self::plex(1, [0, 1])], $wrong)->reaches(0, new DateFormatter()), '.plexmatch Files');
         self::assertSame(EpisodeOrderReach::NOT_POSSIBLE, $elsewhere->state, 'The hints use the order Plex shows, which is another one than the order of the card.');
-        self::assertSame(2, EpisodeOrderReaches::plexmatchFacts(self::row($lines, [self::tabularr(0), self::plex(0, [0, 1])], $wrong))->shownWrong);
+        self::assertSame(2, EpisodeOrderReaches::plexmatchFacts(self::row($lines, [self::tabularr(0), self::plex(0, [0, 1])], $wrong), self::BEFORE_TVDB_STOP)->shownWrong);
     }
 
     /**
@@ -613,9 +613,24 @@ final class EpisodeOrderReachesTest extends TestCase
         self::assertSame('Every file has its own episode number in this order, but Plex shows 2 files as the wrong episode. Plex lists TMDB DVD, which has every file at its number too, so set TMDB DVD in Plex first. Where Plex still shows the files wrong there, the hints tell Plex the episode of each of those files alone.', $panel->why);
     }
 
+    /**
+     * EPISODE-MATCHING-DIALOG-ROWS 4: a TVDB order Plex still lists counts as one that fits only
+     * before the day Plex stopped offering TheTVDB's orders, as the Plex panel says, so from that day
+     * on the .plexmatch panel offers the hints that Write .plexmatch Files then writes.
+     */
+    public function testATvdbOrderPlexListsFitsOnlyBeforeTheDayPlexStoppedOfferingIt(): void
+    {
+        $row = self::row([self::aired(best: true), self::tvdb()], [self::tabularr(0), self::plex(0, [0, 1], connectionKey: 'plex_main')], [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 3, 0, true, 'Plex')]);
+
+        self::assertSame('TVDB Aired', EpisodeOrderReaches::plexmatchFacts($row, self::BEFORE_TVDB_STOP)->fittingListed);
+        self::assertSame('', EpisodeOrderReaches::plexmatchFacts($row, self::AFTER_TVDB_STOP)->fittingListed);
+        $panel = self::named($row->reaches(0, new DateFormatter(), self::AFTER_TVDB_STOP), '.plexmatch Files');
+        self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::WritePlexmatch], [$panel->state, $panel->action]);
+    }
+
     private static function facts(EpisodeOrderReviewRow $row): PlexmatchFacts
     {
-        return EpisodeOrderReaches::plexmatchFacts($row);
+        return EpisodeOrderReaches::plexmatchFacts($row, self::BEFORE_TVDB_STOP);
     }
 
     /** @return array{string, EpisodeOrderWayAction|null} */

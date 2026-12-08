@@ -1459,7 +1459,10 @@ things that write one, and a scan never does. `PlexmatchReader` is the port, and
 - A series whose files fit the order in use, or another order Plex lists, gets none. The stored
   orders and their scores decide, so a listed order the app has not counted gives none either.
 - TheTVDB's Aired order counts as one that fits only for a series that ended. Plex gets no more of
-  TheTVDB's episodes, so the next one of a continuing series would not fit.
+  TheTVDB's episodes, so the next one of a continuing series would not fit. Another order of TheTVDB
+  that Plex lists counts only before `ShowOrder::PLEX_TVDB_OFFERED_UNTIL_DAY`, December 3, 2026,
+  because from that day on Tabularr sets none of them in Plex, so such a series gets its hints, and the
+  Episode Matching card offers them for the same reason.
 - A library on an agent that reads NFO files gives none, because Plex reads no NFO file of a video a
   line names. So do two libraries that show the series in different orders.
 - A run that finds a file the episode map has not judged merges the series first, because a trigger

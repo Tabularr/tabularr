@@ -7,6 +7,8 @@ namespace App\MediaServer\Plexmatch;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\DateFormatterFactory;
+use App\MediaServer\EpisodeOrders\ShowOrder;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
 use App\MetadataProvider\EpisodeMap\EpisodeMatch;
 use App\MetadataProvider\EpisodeMap\EpisodeMatchState;
@@ -21,7 +23,9 @@ use App\MetadataProvider\Models\ExternalIdScheme;
  *
  * It gets one where no order Plex lists fits its files, because an order writes nothing beside the
  * media. TheTVDB's order counts only for a series that ended, since Plex gets no more of
- * TheTVDB's episodes and a new one would not fit. The lines hold the numbers of the TMDB order
+ * TheTVDB's episodes and a new one would not fit. Another order of TheTVDB that Plex lists counts
+ * only before {@see ShowOrder::PLEX_TVDB_OFFERED_UNTIL_DAY}, because from that day on Tabularr sets
+ * none of them in Plex, as an Episode Matching card says. The lines hold the numbers of the TMDB order
  * Plex shows the series in now.
  *
  * It also gets one where the order Plex shows it in has every file at its own number and Plex
@@ -40,6 +44,7 @@ class PlexmatchDecider
         private readonly EpisodeMapRepository $map,
         private readonly MetadataProviderTitlesRegistry $titles,
         private readonly PlexmatchShownWrong $shownWrong,
+        private readonly DateFormatterFactory $dates,
     ) {}
 
     /** @return Result<PlexmatchSeries|null> */
@@ -56,9 +61,10 @@ class PlexmatchDecider
 
     /**
      * @param list<PlexmatchPlace> $places
+     * @param string|null $today The day the decision is for, as `YYYY-MM-DD`, today in the configured zone unless given.
      * @return Result<PlexmatchDecision>
      */
-    public function decide(PlexmatchSeries $series, array $places): Result
+    public function decide(PlexmatchSeries $series, array $places, ?string $today = null): Result
     {
         $current = $places[0] ?? null;
         $readsNfo = array_any($places, static fn(PlexmatchPlace $place): bool => $place->library->readsNfo);
@@ -73,9 +79,10 @@ class PlexmatchDecider
         $currentFits = self::fits($series, $current->order, $current->tmdb, $stored->getValue());
         $unread = $currentFits === null;
         $fittingListed = '';
+        $tvdbOffered = ($today ?? $this->dates->create()->today()) < ShowOrder::PLEX_TVDB_OFFERED_UNTIL_DAY;
         foreach ($places as $place) {
             foreach ($place->show->orders as $one) {
-                $fits = self::fits($series, $one['id'], $one['tmdb'], $stored->getValue());
+                $fits = $one['tmdb'] === '' && !$tvdbOffered ? false : self::fits($series, $one['id'], $one['tmdb'], $stored->getValue());
                 if ($fits === true && $fittingListed === '') {
                     $fittingListed = $one['name'];
                 }

@@ -1718,6 +1718,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — Write .plexmatch Files writes the hints of a series whose only fitting order is TheTVDB's.**
+  Plex stopped offering TheTVDB's orders on December 3, 2026, but the task still counted a TVDB
+  order Plex listed as one that fits, so it skipped such a series and said to set that order in
+  Plex, which Tabularr can no longer do. A TVDB order now counts only before that day, so the task
+  writes the hints, and the .plexmatch panel of an Episode Matching card offers them.
+
 - **Connections — Set Episode Order in Media Servers empties the .plexmatch hints Tabularr wrote for another order.**
   Plex keeps the episode a hint gave a file after the series' order changes, so the hints of one
   order showed files as the wrong episode in the next one. The task now empties the .plexmatch

@@ -8,6 +8,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
 use App\MediaServer\EpisodeOrders\OrderWish;
 use App\MediaServer\EpisodeOrders\ServerShow;
+use App\MediaServer\EpisodeOrders\ShowOrder;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFit;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
 use App\MetadataProvider\Models\EpisodeOrder;
@@ -21,7 +22,7 @@ final readonly class EpisodeOrderLine
     public const string NOT_OFFERED = 'No';
 
     /** The day Plex stops offering TheTVDB's orders. From that day on the card says Plex stopped offering them. */
-    public const string OFFERED_UNTIL_DAY = '2026-12-03';
+    public const string OFFERED_UNTIL_DAY = ShowOrder::PLEX_TVDB_OFFERED_UNTIL_DAY;
 
     /** A show Plex has not refreshed names no TMDB order. */
     public const string OFFERED_UNKNOWN = 'After a Refresh';
