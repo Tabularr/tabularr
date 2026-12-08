@@ -38,7 +38,7 @@ $group = $query->orderGroup();
 <?php else: ?>
     <div class="pm-list">
         <?php foreach ($review['orders'] as $row): ?>
-            <?php $done = null; require __DIR__ . '/review-matches-order-card.php'; ?>
+            <?php $done = null; $viewGroup = $group->value; require __DIR__ . '/review-matches-order-card.php'; ?>
         <?php endforeach; ?>
     </div>
 <?php endif; ?>

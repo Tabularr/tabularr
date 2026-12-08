@@ -181,16 +181,47 @@ describe("review-matches-refill", () => {
         const seven = document.querySelector("[data-match-title='7']");
 
         document.body.dispatchEvent(new CustomEvent(RUN_ENDED_EVENT, {bubbles: true}));
-        expect(calls.map((call) => [call.url, call.target === seven, call.swap])).toEqual([["/partials/title/7/episode-order-card?card_order=themoviedb%7Caired%3A", true, "outerHTML show:none"]], "Only the card that waits is drawn again.");
+        expect(calls.map((call) => [call.url, call.target === seven, call.swap])).toEqual([["/partials/title/7/episode-order-card?card_order=themoviedb%7Caired%3A&view_group=", true, "outerHTML show:none"]], "Only the card that waits is drawn again.");
 
         calls.length = 0;
         document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true, detail: {titleIds: [8], redraw: true}}));
-        expect(calls.map((call) => call.url)).toEqual(["/partials/title/8/episode-order-card?card_order="]);
+        expect(calls.map((call) => call.url)).toEqual(["/partials/title/8/episode-order-card?card_order=&view_group="]);
 
         calls.length = 0;
         document.body.dispatchEvent(new CustomEvent(CARDS_EVENT, {bubbles: true, detail: {titleIds: ["7", "12"]}}));
-        expect(calls.map((call) => call.url)).toEqual(["/partials/title/7/episode-order-card?card_order=themoviedb%7Caired%3A"], "A series the page does not show draws nothing.");
+        expect(calls.map((call) => call.url)).toEqual(["/partials/title/7/episode-order-card?card_order=themoviedb%7Caired%3A&view_group="], "A series the page does not show draws nothing.");
         expect(document.querySelectorAll("#review-matches article")).toHaveLength(2);
+    });
+
+    /**
+     * EPISODE-MATCHING-WRONG-FILE-DIALOG item 6: a card drawn again keeps the group of the view it
+     * stands in, so it can say where its series moved, and the card is patched in place, so a
+     * button that held the focus is the same element after the redraw and still holds it.
+     */
+    it("draws a card again with the group of its view, patched in place so the focus stays", async () => {
+        page("/partials/metadata-matches/refresh?view=orders&group=switch", "/metadata-matches/episodes?view=orders&group=switch");
+        document.getElementById("review-matches").innerHTML = `
+            <article id="episode-card-7" data-live-morph data-match-target data-match-title="7" data-episode-card hx-vals='{"card_order":"themoviedb|aired:","view_group":"switch"}'><button type="button" data-row-action="compare">Compare Episodes</button><p>Before</p></article>`;
+        const {onLiveMorphBeforeSwap} = await import("app/live-morph");
+        /** @type {Array<string>} */
+        const urls = [];
+        /** @type {{htmx?: unknown}} */ (/** @type {unknown} */ (window)).htmx = {
+            ajax(verb, url, options) {
+                urls.push(url);
+                const detail = {target: options.target, serverResponse: `<article id="episode-card-7" data-match-target data-match-title="7" data-episode-card hx-vals='{"card_order":"themoviedb|aired:","view_group":"switch"}'><button type="button" data-row-action="compare">Compare Episodes</button><p>After</p></article>`, shouldSwap: true};
+                onLiveMorphBeforeSwap(new CustomEvent("htmx:beforeSwap", {detail}));
+                return Promise.resolve();
+            },
+            process() {},
+        };
+        const button = /** @type {HTMLElement} */ (document.querySelector("[data-row-action='compare']"));
+        button.focus();
+
+        document.body.dispatchEvent(new CustomEvent(CARDS_EVENT, {bubbles: true, detail: {titleIds: [7]}}));
+        expect(urls).toEqual(["/partials/title/7/episode-order-card?card_order=themoviedb%7Caired%3A&view_group=switch"]);
+        expect(document.querySelector("#episode-card-7 p")?.textContent).toBe("After");
+        expect(document.querySelector("[data-row-action='compare']")).toBe(button);
+        expect(document.activeElement).toBe(button);
     });
 
     it("closes every open Episode Matching card when the browser shows the page again from its back-forward cache", () => {
@@ -207,7 +238,7 @@ describe("review-matches-refill", () => {
         expect(urls).toEqual([], "A page the browser loads afresh draws every card closed itself.");
 
         window.dispatchEvent(new PageTransitionEvent("pageshow", {persisted: true}));
-        expect(urls).toEqual(["/partials/title/7/episode-order-card?card_order="], "Only the open card is drawn again, closed.");
+        expect(urls).toEqual(["/partials/title/7/episode-order-card?card_order=&view_group="], "Only the open card is drawn again, closed.");
     });
 
     it("draws a view without Episode Matching cards again in place when Set Episode Order in Plex ends", () => {

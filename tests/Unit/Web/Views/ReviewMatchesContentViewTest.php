@@ -369,7 +369,7 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
 
-        self::assertStringContainsString('<article class="card card--sm pm-row pm-row--episodes" data-match-target data-match-title="5" data-episode-card hx-vals="{&quot;card_order&quot;:&quot;&quot;}">', $html);
+        self::assertStringContainsString('<article id="episode-card-5" class="card card--sm pm-row pm-row--episodes" data-live-morph data-match-target data-match-title="5" data-episode-card hx-vals="{&quot;card_order&quot;:&quot;&quot;,&quot;view_group&quot;:&quot;switch&quot;}">', $html);
     }
 
     /**

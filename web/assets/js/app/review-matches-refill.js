@@ -22,9 +22,12 @@
  * still being fetched or set in Plex marks its spinner with `data-order-waiting`, and each such
  * card is drawn again in its own place when the run ends or a task ends, the body event
  * `task-run-ended` that app/mercure raises, open on the order it was open on, which its `hx-vals`
- * holds as `card_order`. The page keeps its scroll position and every other card stays where it
- * is, and a card moves to the view it now belongs to only when the list is loaded again. A view
- * with no Episode Matching card, such as Wrong Episodes, is drawn again in place instead.
+ * holds as `card_order`. The card is a live region, so the answer patches it in place and the
+ * element that held the focus stays. The page keeps its scroll position and every other card stays
+ * where it is, and a card moves to the view it now belongs to only when the list is loaded again.
+ * Until then it says where its series now belongs, from the group of its view, which its `hx-vals`
+ * holds as `view_group`. A view with no Episode Matching card, such as Wrong Episodes, is drawn
+ * again in place instead.
  *
  * Nothing remembers the order a card was open on, so every load of the list draws each card
  * closed. A browser that shows the page again from its back-forward cache shows it as it was left,
@@ -91,23 +94,38 @@ export function refillPage(htmx) {
 }
 
 /**
- * The order an Episode Matching card is open on, which its `hx-vals` holds as `card_order`, or ''.
+ * A value an Episode Matching card's `hx-vals` holds: `card_order`, the order it is open on, or
+ * `view_group`, the group of the view it stands in, or ''.
  *
  * @param {HTMLElement} card
+ * @param {"card_order"|"view_group"} name
  * @returns {string}
  */
-function cardOrderOf(card) {
+function cardValOf(card, name) {
     try {
         const vals = JSON.parse(card.getAttribute("hx-vals") || "{}");
-        return typeof vals.card_order === "string" ? vals.card_order : "";
+        return typeof vals[name] === "string" ? vals[name] : "";
     } catch {
         return "";
     }
 }
 
 /**
+ * The order an Episode Matching card is open on, which its `hx-vals` holds as `card_order`, or ''.
+ *
+ * @param {HTMLElement} card
+ * @returns {string}
+ */
+function cardOrderOf(card) {
+    return cardValOf(card, "card_order");
+}
+
+/**
  * Draws an Episode Matching card again in its own place, open on the order it was open on,
- * holding the box that scrolls the page where it was.
+ * holding the box that scrolls the page where it was. The card carries the group of its view, so
+ * the card drawn again says where its series moved. The card is a live region (`data-live-morph`),
+ * so the answer patches it rather than replacing it, and the element that held the focus, its open
+ * panels, and what a script filled in stay as they were.
  *
  * @param {HtmxAjax} htmx
  * @param {HTMLElement} card
@@ -117,7 +135,7 @@ export function redrawCard(htmx, card) {
     const id = Number(card.dataset.matchTitle);
     const scroller = scrollerOf(card);
     const top = scroller.scrollTop;
-    const url = `/partials/title/${id}/episode-order-card?card_order=${encodeURIComponent(cardOrderOf(card))}`;
+    const url = `/partials/title/${id}/episode-order-card?card_order=${encodeURIComponent(cardOrderOf(card))}&view_group=${encodeURIComponent(cardValOf(card, "view_group"))}`;
     return Promise.resolve(htmx.ajax("GET", url, {target: card, swap: "outerHTML show:none", source: card})).then(() => {
         if (scroller.scrollTop !== top) {
             scroller.scrollTop = top;
@@ -133,7 +151,7 @@ export function redrawCard(htmx, card) {
 export function closeOpenCards(htmx) {
     for (const card of episodeCards()) {
         if (cardOrderOf(card) !== "") {
-            card.setAttribute("hx-vals", JSON.stringify({card_order: ""}));
+            card.setAttribute("hx-vals", JSON.stringify({card_order: "", view_group: cardValOf(card, "view_group")}));
             void redrawCard(htmx, card);
         }
     }

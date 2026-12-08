@@ -388,7 +388,7 @@ every HTMX swap into it with `app/dom-morph` rather than replacing it. A refresh
 only the nodes whose markup changed, so a row's hover, an open row menu, a menu button's open
 state in its `aria-expanded`, and a built combobox survive a task's start, end, and progress ticks. The Schedules and System Schedules lists, the
 sidebar Task Activity, the topbar's task count and its alerts, the Tasks page's Active Now
-and history regions, and the Staged Files page opt in, and a new region that task events refresh opts in too. The region's `hx-select` and
+and history regions, the Staged Files page, and each card of Metadata Matches' Episode Matching opt in, and a new region that task events refresh opts in too. The region's `hx-select` and
 `hx-select-oob` apply as HTMX would apply them. An error, a refused swap, and a response with
 `hx-swap-oob` parts are left to HTMX.
 

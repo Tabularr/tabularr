@@ -17,6 +17,7 @@ use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeOrderWayAction;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\Logo;
+use App\Web\Presenters\MatchesViewName;
 use App\Web\Presenters\RowMenu;
 use App\Web\Presenters\SiteIdLink;
 use App\Web\Presenters\Spinner;
@@ -38,8 +39,12 @@ use App\Web\Presenters\ViewEscape;
  * Nothing remembers the order a card is open on but the card itself: the article carries it in
  * `hx-vals` as `card_order`, which every request sent from inside the card inherits, so Set in
  * Tabularr, its Undo, Fetch Other Orders, Hide for This Series, and the redraw when a task
- * ends draw the card again in its own place, open on the same order. A load of the list opens
- * every card closed again, and only such a load moves a card to the view it now belongs to.
+ * ends draw the card again in its own place, open on the same order. The card is a live region
+ * (`data-live-morph`) with an id of its own, so each answer patches it in place, and the element
+ * that held the focus, the open panels, and the page's scroll stay. A load of the list opens every
+ * card closed again, and only such a load moves a card to the view it now belongs to. Until then a
+ * card in the view of another group says where its series now belongs, from the group of its view,
+ * which `hx-vals` carries as `view_group`. Hide and Unhide draw the card again the same way.
  *
  * What Set in Tabularr or its Undo did is a toast beside the button that now stands in the
  * Tabularr panel, which `app/review-matches-seasons` shows and gives the focus to once the card is
@@ -57,10 +62,15 @@ use App\Web\Presenters\ViewEscape;
  * @var EpisodeOrderReviewRow $row
  * @var array{notice: string, failed: bool, undo: array<string, string>|null, at?: string, usedService?: string, used?: string}|null $done What an action did, where the person pressed it, and the order Set in Tabularr chose, or null.
  * @var string|null $cardOrder The order the card is open on, as `service|value`, or null or '' for a closed card.
+ * @var string|null $viewGroup The group of the view the card stands in, which `hx-vals` carries as `view_group`, or null or '' outside a view.
  * @var EpisodeOrderReach $panel One panel, as the loop below draws each.
  */
 
 $done ??= null;
+$viewGroup = isset($viewGroup) && is_string($viewGroup) ? $viewGroup : '';
+// A series that now belongs in another stored group stays in its place until the page is loaded again, and says so.
+$viewedGroup = EpisodeOrderGroup::tryFrom($viewGroup);
+$movedTo = $viewedGroup !== null && $viewedGroup->isStored() && $viewedGroup !== $row->group ? MatchesViewName::group($row->group) : '';
 $group = $row->group;
 // A media server's line that says it shows files as the wrong episode opens its Set Episode Order on the order it shows now.
 $wrongTip = static fn(string $type): string => sprintf('Shows these files in Set Episode Order in %s, and what fixes them', $type !== '' ? $type : 'Media Servers');
@@ -87,7 +97,7 @@ $doneAttrs = $done === null ? '' : ' data-done-notice="' . ViewEscape::escape($d
 $inTabularr = $done !== null && ($done['at'] ?? '') === 'way' && array_any($panels, static fn(EpisodeOrderReach $one): bool => $one->place === EpisodeOrderReach::TABULARR);
 $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($index), array_keys($row->lines));
 ?>
-<article class="card card--sm pm-row pm-row--episodes" data-match-target data-match-title="<?= (int) $row->titleId ?>" data-episode-card hx-vals="<?= ViewEscape::escape(Json::encodeValue(['card_order' => $cardKey]) ?? '{}') ?>">
+<article id="episode-card-<?= (int) $row->titleId ?>" class="card card--sm pm-row pm-row--episodes" data-live-morph data-match-target data-match-title="<?= (int) $row->titleId ?>" data-episode-card hx-vals="<?= ViewEscape::escape(Json::encodeValue(['card_order' => $cardKey, 'view_group' => $viewGroup]) ?? '{}') ?>">
     <header class="pm-row-head"<?= RowMenu::row('review-title', TitleYear::name($row->title, $row->year)) ?><?= RowMenu::paths([['path' => $row->folder, 'folder' => true]]) ?>>
         <span class="media-panel-poster pm-poster">
             <?php if ($row->poster !== ''): ?>
@@ -127,6 +137,9 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
         <?= Callout::open(CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-card-reason' => true]) ?>
             <span><?= $reason->namedHtml() ?><?php foreach ($wrongOnServers as $wrong): ?><?= (string) $reason !== '' || $wrong !== $wrongOnServers[0] ? ' ' : '' ?><span data-card-wrong><?= $wrongButton($wrong['text'], $wrong['connection'], $wrong['type']) ?></span>.<?php endforeach; ?></span>
         <?= Callout::close() ?>
+    <?php endif; ?>
+    <?php if ($movedTo !== ''): ?>
+        <?= InlineStatus::html('This series now belongs in ' . $movedTo . ', and it moves there when the page is loaded again.', StatusTone::Neutral, small: true, attributes: ['data-card-moved' => true]) ?>
     <?php endif; ?>
     <?php if ($done !== null && !$inTabularr): ?>
         <?php // Where the pressed button has no place on the card drawn again, the toast stands in the corner, with the Undo here.?>
