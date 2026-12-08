@@ -77,10 +77,10 @@ final class MediaServerServiceTest extends TestCase
         self::assertSame('Item ID', MediaServerService::from('jellyfin')->remoteIdLabel());
     }
 
-    public function testPlexIsTheServerThatWritesCast(): void
+    public function testEveryMediaServerWritesCast(): void
     {
         self::assertSame(
-            ['plex' => true, 'jellyfin' => false, 'emby' => false],
+            ['plex' => true, 'jellyfin' => true, 'emby' => true],
             array_combine(
                 array_map(static fn(MediaServerService $service): string => $service->value, MediaServerService::cases()),
                 array_map(static fn(MediaServerService $service): bool => $service->writesCast(), MediaServerService::cases()),
