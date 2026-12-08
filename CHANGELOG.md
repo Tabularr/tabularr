@@ -1718,6 +1718,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — An Episode Matching card says when a media server shows only specials as the wrong episode.**
+  Tabularr counts no special in an episode order, so no order fixes one, and a server whose only
+  wrong files were specials got no line on the card. The card now says how many specials the
+  server shows as the wrong episode and that Fix Match in Plex, or Identify in Jellyfin and Emby,
+  matches them again, and it offers no Set Episode Order for them.
+
 - **UI — A Hide or an Unhide on Metadata Matches reads the page once.**
   After a Hide, a Hide All, or an Unhide, the view's heading fetched the same page the list had
   just fetched to draw itself again, so every such action read the page twice. The list's redraw

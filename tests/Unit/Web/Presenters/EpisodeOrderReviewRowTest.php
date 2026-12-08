@@ -338,6 +338,30 @@ final class EpisodeOrderReviewRowTest extends TestCase
         self::assertSame('shows 16 files as the wrong episode and 74 files as no episode', self::server('Jellyfin', 16, 74)->sentence());
     }
 
+    /**
+     * EPISODE-MATCHING-DIALOG-ROWS 6: a server whose only wrong files are specials gets a sentence of
+     * its own, because Tabularr counts no special in an order, so no order fixes them. It names how
+     * many and the server's own control that matches the series again, and opens no Set. A server
+     * with other wrong files keeps its line.
+     */
+    public function testAServerThatShowsOnlySpecialsWrongSaysTheyAreMatchedAgainInIt(): void
+    {
+        $plex = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 2, 'Plex', [0], true, connectionKey: 'plex_main');
+        $jellyfin = (new EpisodeOrderUser('jellyfin', 'Den', 'Den shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 7, 'Jellyfin', [0], true, connectionKey: 'jellyfin_1');
+        $emby = (new EpisodeOrderUser('emby', 'Attic', 'Attic shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 8, 'Emby', [0], true, connectionKey: 'emby_1');
+        $row = self::row(EpisodeOrderGroup::Switch, [1 => 10], [self::line('DVD', 'dvd:', [1 => 10], new EpisodeOrderScore(10, 0, 0, 0, null), best: true)], [
+            new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex', specials: 2),
+            new EpisodeServerShows(7, 'Den', 'jellyfin', 10, 0, 0, false, 'Jellyfin', specials: 1),
+            new EpisodeServerShows(8, 'Attic', 'emby', 10, 3, 0, false, 'Emby', specials: 1),
+        ], usedBy: [$plex, $jellyfin, $emby]);
+
+        self::assertSame([
+            ['text' => 'Plex Main shows 2 specials as the wrong episode. Tabularr counts no special in an episode order, so no order fixes them, and Fix Match on the series in Plex matches them again', 'connection' => '', 'type' => 'Plex'],
+            ['text' => 'Den shows 1 special as the wrong episode. Tabularr counts no special in an episode order, so no order fixes it, and Identify on the series in Jellyfin matches it again', 'connection' => '', 'type' => 'Jellyfin'],
+            ['text' => 'Attic shows 3 files as the wrong episode', 'connection' => 'emby_1', 'type' => 'Emby'],
+        ], $row->wrongOnServers());
+    }
+
     private static function server(string $type, int $another, int $unmatched): EpisodeServerShows
     {
         return new EpisodeServerShows(1, $type . ' Main', strtolower($type), 187, $another, $unmatched, $type === 'Plex', $type);

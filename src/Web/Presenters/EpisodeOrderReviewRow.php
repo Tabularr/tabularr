@@ -305,7 +305,8 @@ final readonly class EpisodeOrderReviewRow
      * its files as the wrong episode or as none, in the words of that server's panel, such as "Plex
      * shows 1 file as the wrong episode", with the key of the server's connection and the name of its
      * type, which the card's line opens that server's Set Episode Order with. A server Tabularr reads
-     * no order of has no key, and its line opens nothing.
+     * no order of has no key, and its line opens nothing. A server whose only wrong files are specials
+     * says so in a sentence of its own, which opens nothing either, because no order fixes a special.
      *
      * @return list<array{text: string, connection: string, type: string}>
      */
@@ -313,13 +314,14 @@ final readonly class EpisodeOrderReviewRow
     {
         $lines = [];
         foreach ($this->servers as $shows) {
-            if ($shows->wrong() === 0) {
+            $specials = $shows->wrongSpecialsAlone();
+            if ($shows->wrong() === 0 && !$specials) {
                 continue;
             }
             $server = array_find($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind !== '' && $user->connectionId === $shows->connectionId);
             $lines[] = [
-                'text'       => $shows->name . ' ' . $shows->sentence(),
-                'connection' => $server->connectionKey ?? '',
+                'text'       => $shows->name . ' ' . ($specials ? $shows->specialsSentence() : $shows->sentence()),
+                'connection' => $specials ? '' : $server->connectionKey ?? '',
                 'type'       => $shows->typeLabel !== '' ? $shows->typeLabel : ($server->typeLabel ?? ''),
             ];
         }
