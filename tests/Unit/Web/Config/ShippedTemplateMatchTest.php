@@ -126,7 +126,7 @@ final class ShippedTemplateMatchTest extends TestCase
         self::assertSame([[1, 1], [2, 1]], $this->markedTracks('lossy-on-remux'));
     }
 
-    /** A Cantonese title takes a Chinese track, and a Norwegian title a Bokmal track. */
+    /** A Cantonese title takes a Chinese track, and a Norwegian title a Bokmål track. */
     public function testOriginalLanguageAudioMarksTheTracksOfTheTitlesLanguage(): void
     {
         self::assertSame([[1, 1], [2, 0], [3, 0]], $this->markedTracks('original-language-audio'));

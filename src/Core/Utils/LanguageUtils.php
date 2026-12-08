@@ -76,7 +76,7 @@ class LanguageUtils
         'MS' => ['name' => 'Malay', 'aliases' => ['malay', 'msa', 'may']],
         'MT' => ['name' => 'Maltese', 'aliases' => ['maltese', 'mlt']],
         'MY' => ['name' => 'Burmese', 'aliases' => ['burmese', 'myanmar', 'mya', 'bur']],
-        'NB' => ['name' => 'Norwegian Bokmal', 'aliases' => ['norwegian bokmal', 'bokmal', 'nob']],
+        'NB' => ['name' => 'Norwegian Bokmål', 'aliases' => ['norwegian bokmål', 'norwegian bokmal', 'bokmål', 'bokmal', 'nob']],
         'NE' => ['name' => 'Nepali', 'aliases' => ['nepali', 'nep']],
         'NL' => ['name' => 'Dutch', 'aliases' => ['dutch', 'nld', 'dut', 'flemish']],
         'NN' => ['name' => 'Norwegian Nynorsk', 'aliases' => ['norwegian nynorsk', 'nynorsk', 'nno']],

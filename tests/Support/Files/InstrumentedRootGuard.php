@@ -12,20 +12,20 @@ use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Logging\SpyLogger;
 
 /**
- * An {@see UnreachableRootGuard} that counts its probes and can report a root as slow.
+ * An {@see UnreachableRootGuard} that counts its probes and can report a root as silent.
  *
  * It is the real guard with one seam widened, because a doubled guard answers null to every
  * probe and a caller that reports nothing as present looks correct in every test. The clock
  * is the test's, so a retry window is crossed by setting it rather than by sleeping, and no
- * probe is slow unless {@see answerSlowlyFor()} says its root is.
+ * probe goes unanswered unless {@see stopAnsweringFor()} says its root does.
  */
 final class InstrumentedRootGuard extends UnreachableRootGuard
 {
     /** How many probes actually reached the filesystem. */
     public int $probes = 0;
 
-    /** @var list<string> Roots whose probes are reported as slow however fast they were. */
-    private array $slowRoots = [];
+    /** @var list<string> Roots whose probes are reported as unanswered in time however fast they were. */
+    private array $silentRoots = [];
 
     public function __construct(public readonly SettableMonotonicClock $testClock = new SettableMonotonicClock())
     {
@@ -38,10 +38,10 @@ final class InstrumentedRootGuard extends UnreachableRootGuard
     }
 
     /** Report every probe under each path's storage root as slow enough to mark it. */
-    public function answerSlowlyFor(string ...$paths): void
+    public function stopAnsweringFor(string ...$paths): void
     {
         foreach ($paths as $path) {
-            $this->slowRoots[] = $this->rootOf($path);
+            $this->silentRoots[] = $this->rootOf($path);
         }
     }
 
@@ -50,8 +50,10 @@ final class InstrumentedRootGuard extends UnreachableRootGuard
     {
         $this->probes++;
 
-        if (in_array($this->rootOf($path), $this->slowRoots, true)) {
-            $elapsedMs = SettingsRegistry::UNREACHABLE_ROOT_SLOW_PROBE_MS + 1;
+        if (in_array($this->rootOf($path), $this->silentRoots, true)) {
+            parent::recordChildProbe($path, SettingsRegistry::UNREACHABLE_ROOT_SLOW_PROBE_MS + 1);
+
+            return;
         }
 
         parent::recordProbe($path, $elapsedMs);

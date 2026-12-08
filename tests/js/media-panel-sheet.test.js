@@ -93,7 +93,9 @@ const DETAIL = `<section class="media-detail">
             </div></div>
         </div>
         <div data-pane="tags" hidden>
-            <button type="button" data-action="media-panel.edit-tags" data-title-id="12">Edit</button>
+            <div data-pane-src="/partials/title/12/tag-groups">
+                <button type="button" data-action="media-panel.edit-tags" data-title-id="12">Edit</button>
+            </div>
         </div>
     </div>
 </section>`;
@@ -807,5 +809,46 @@ describe("the comparison panes", () => {
         /** @type {HTMLElement} */ (document.querySelector('[data-action="media-panel.edit-tags"]')).click();
 
         expect(openTitleTagDialog).toHaveBeenCalledWith("12", false);
+    });
+
+    /** The Tags pane shows what was saved, as the band's title tags do, open or not when Save Tags answers. */
+    describe("after Save Tags", () => {
+        /** Answers the title tag editor's form as htmx does once the save swapped the band's tags. */
+        function saveTags(successful = true) {
+            const form = document.createElement("form");
+            form.className = "modal-form title-tag-editor-form";
+            document.body.append(form);
+            form.dispatchEvent(new CustomEvent("htmx:afterRequest", {detail: {successful}, bubbles: true}));
+            form.remove();
+        }
+
+        const tagGroups = () => vi.mocked(window.htmx.ajax).mock.calls.filter(([, url]) => url === "/partials/title/12/tag-groups");
+
+        it("fetches the open Tags pane again", () => {
+            tabButton("tags").click();
+            expect(tagGroups()).toHaveLength(1);
+
+            saveTags();
+
+            expect(tagGroups()).toHaveLength(2);
+        });
+
+        it("fetches a closed Tags pane again when it next opens", () => {
+            tabButton("tags").click();
+            tabButton("overview").click();
+            saveTags();
+            expect(tagGroups()).toHaveLength(1);
+
+            tabButton("tags").click();
+
+            expect(tagGroups()).toHaveLength(2);
+        });
+
+        it("keeps the pane when the save failed", () => {
+            tabButton("tags").click();
+            saveTags(false);
+
+            expect(tagGroups()).toHaveLength(1);
+        });
     });
 });

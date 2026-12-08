@@ -309,6 +309,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Library — Tabularr names Norwegian Bokmål with its ring.** Every list, filter, and alert
+  that said Norwegian Bokmal now says Norwegian Bokmål, and a subtitle or a track named Norwegian
+  Bokmal, Bokmal, or Bokmål is still read as Bokmål.
+
 - **Performance — Get Recent Changes reads a Jellyfin or Emby library at most once a run, also
   when it read only what changed.** A library read by its changes since the last read counts as
   read for the rest of the run, as a library read whole does, so a later part of the same changes
@@ -1554,6 +1558,27 @@ All notable changes to this project are documented here. The format follows
   and the history of changes made before the first release is gone.
 
 ### Fixed
+
+- **Library — A busy disk no longer shuts its files out of Edit Subtitles and playback.** A
+  library disk that answered one question slowly, such as a busy ZFS disk that took a third of a
+  second, was taken for storage that is not reachable for five minutes, so every step of Edit
+  Subtitles said "The storage holding the file is not reachable." and the video stayed black. A
+  disk or a share that answers is now never taken for unreachable, and only a share that gives no
+  answer in time is, which is still refused at once.
+
+- **Connections — Get Recent Changes reads a title whose metadata Plex refreshed.** Plex leaves a
+  library's own times as they were when it refreshes an item's metadata, so Get Recent Changes
+  from Managers and Servers missed that refresh until the next scan. It now asks each Plex movie,
+  TV, and music library which items Plex updated since its last run, at one request a library
+  when nothing changed.
+
+- **UI — The Tags pane shows the tags Save Tags saved.** After Save Tags in a title's media panel,
+  the Tags pane reads the title's tags again, as it does after a change of columns, so it no longer
+  shows the tags from before the save.
+
+- **UI — A Metadata line name's tooltip opens beside the name.** The tooltip of a name on the
+  Metadata line of a title's detail band opened at the band's far left, and now opens centered on
+  the name, at every width and in the narrow media panel.
 
 - **Processing — Repair Text Errors turns lost music notes back into notes.** A subtitle saved in
   an encoding with no music note gets a question mark wherever a `♪` was, so its sung cues read

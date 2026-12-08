@@ -42,7 +42,7 @@ While it reads a connection, its line on the {page:Tasks} names that connection 
    - An hour and a day after the scan that changed it, a title whose file the media manager did not list.
 
    After those two reads, a file the media manager still does not list is left to it, and the title's media panel says so. A later change the media manager reports for that title, in its history or through a trigger, gets it read once more. While no Sonarr, Radarr, or Lidarr connection is turned on, nothing reads these titles, and the closing line does not count them.
-5. When nothing changed, it costs one request per connection, plus one more to Plex, Jellyfin, and Emby to check which server is answering, and writes nothing.
+5. When nothing changed, it costs one request per connection, plus one more to Plex, Jellyfin, and Emby to check which server is answering, and writes nothing. Plex costs one more request for each of its movie, TV, and music libraries, because Plex leaves a library's own times as they were when it refreshes an item's metadata, so Tabularr asks each library which of its items Plex updated.
 6. When a media server connection is answered by a different server than at its last run, it starts over as on its first run, because the old server's times and changes say nothing about the new one.
 7. It reads a connection with many changes in parts, acts on each part before it reads the next, and remembers how far it got, so a run that is stopped or ends early never reads a finished part again. A large batch, such as 20,000 episodes that Plex added within a few minutes, is read once and is not named as changed again by the next run. It reads one connection for about 10 minutes in a run, and the next run carries on with that connection from where this one stopped.
 8. A run reads a library of Plex, Jellyfin, or Emby at most once. When a server changed thousands of titles in one library, as Plex does when you switch a library to another metadata agent and Plex saves every item again, the first part of the changes reads that library, because that is quicker than asking for 1,000 titles one by one. Plex reads the library whole, and Jellyfin and Emby read every item they saved since the last read of it, which is all a read needs. That read already holds every change the server made in the library before it began, so the later parts read again only the titles they name in other libraries, and the next run asks only for what the server changed after the read began. A title the server changed again while the run went on, or in the same second as the read began, is read by the next run.
@@ -97,6 +97,10 @@ An app's record can be trimmed, and a change made outside any app, such as a fil
 ### A metadata refresh in a media server reads many titles
 
 A media server that refreshes its metadata on a schedule saves every item it refreshed, so the next run reads each of those titles again from that server. That costs as much as reading those titles, and changes only what the server changed.
+
+### Some edits in Plex wait for Scan & Update
+
+Plex records no new update time for an item when you edit its labels or its summary, so this task cannot see those changes. {task:df67aee3} reads them. A metadata refresh or a media analysis in Plex records one for each item whose details it changed, so the next run reads those titles.
 
 ## Examples
 

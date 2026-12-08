@@ -126,7 +126,7 @@ final class TitleFolderListTest extends TestCase
     {
         mkdir($this->root . '/Unindexed');
         $this->indexed = ['folders' => ['Show'], 'files' => []];
-        $this->guard->answerSlowlyFor($this->root);
+        $this->guard->stopAnsweringFor($this->root);
         $this->guard->directoryExists($this->root);
 
         $page = $this->page(['Kids' => 1], TitleFolderList::VIEW_ALL);

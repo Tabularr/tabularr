@@ -668,7 +668,14 @@ final class MediaServerOwedReadsTest extends TestCase
             }
         }
 
-        self::assertSame([60, 300, 900], array_map(static fn(int $wait): int => (int) (round($wait / 10) * 10), $waits), 'the three reads wait 1, 5, and 15 minutes');
+        $waits = array_map(static fn(int $wait): int => (int) (round($wait / 10) * 10), $waits);
+        self::assertSame([60, 240, 600], $waits, 'each read waits from the read before');
+        $afterTheScan = [];
+        $sum = 0;
+        foreach ($waits as $wait) {
+            $afterTheScan[] = $sum += $wait;
+        }
+        self::assertSame([60, 300, 900], $afterTheScan, 'so the three reads come 1, 5, and 15 minutes after the scan');
         self::assertSame('lib-plex_main', $this->connection->querySingle('SELECT remote_library_id FROM runtime.mediaserver_owed_reads'), 'after the third read the file waits on the next scan of its library');
         $this->follow($service);
         self::assertCount(0, $this->followUps, 'and no fourth read is planned');

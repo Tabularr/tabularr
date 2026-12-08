@@ -54,15 +54,15 @@ final class ProbeGuardFactory
      * A guard that has given up on the storage behind each of `$paths`, which is the state a
      * dead share puts it in.
      *
-     * It is built by telling a real guard what a slow probe looks like rather than by
-     * doubling the answer, so the caller under test meets the object production hands it and
-     * the marking rule stays the production one.
+     * It is built by telling a real guard that a question about each path got no answer in
+     * time rather than by doubling the answer, so the caller under test meets the object
+     * production hands it and the marking rule stays the production one.
      */
     public static function skipping(string ...$paths): UnreachableRootGuard
     {
         $guard = self::probesEverything();
         foreach ($paths as $path) {
-            $guard->recordProbe($path, SettingsRegistry::UNREACHABLE_ROOT_SLOW_PROBE_MS + 1);
+            $guard->recordChildProbe($path, SettingsRegistry::UNREACHABLE_ROOT_SLOW_PROBE_MS + 1);
         }
 
         return $guard;

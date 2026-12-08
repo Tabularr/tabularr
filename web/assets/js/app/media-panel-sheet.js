@@ -587,6 +587,24 @@ function saveColumns(changed) {
     });
 }
 
+/**
+ * Fetches the Tags pane again after Save Tags, as a Columns change fetches its panes again,
+ * because the save swaps only the band's title tags. An open pane is fetched at once, and a
+ * closed one when it next opens.
+ */
+function reloadTagsPane() {
+    const pane = /** @type {HTMLElement|null} */ (detail()?.querySelector('[data-pane="tags"]') ?? null);
+    if (!pane) {
+        return;
+    }
+    pane.querySelectorAll("[data-pane-src][data-pane-loaded]").forEach((element) => {
+        element.removeAttribute("data-pane-loaded");
+    });
+    if (!pane.hidden) {
+        loadLazyParts(pane);
+    }
+}
+
 /** @param {HTMLElement} pane */
 function loadLazyParts(pane) {
     pane.querySelectorAll("[data-pane-loader]:not([data-pane-loaded])").forEach((element) => {
@@ -831,6 +849,13 @@ function followLayout(layout) {
     }
     openTab(tab);
 }
+
+document.addEventListener("htmx:afterRequest", (event) => {
+    const form = event.target;
+    if (form instanceof Element && form.matches(".title-tag-editor-form") && /** @type {CustomEvent} */ (event).detail?.successful === true) {
+        reloadTagsPane();
+    }
+});
 
 document.addEventListener("media-panel:layout", (event) => {
     followLayout(String(/** @type {CustomEvent} */ (event).detail?.layout || ""));

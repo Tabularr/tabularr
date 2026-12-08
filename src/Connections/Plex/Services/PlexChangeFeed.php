@@ -23,12 +23,17 @@ use App\Library\RecentChanges\ConnectionChangeQuery;
  * The change feed of Plex, read from each section's movies, episodes and tracks updated or added
  * since a moment.
  *
- * The section listing is the one request a quiet server costs. A section whose `updatedAt` and
- * `contentChangedAt` are the ones the last read kept lists nothing, and any other lists its
- * items updated since the moment and then its items added since the moment that the first
- * question did not list. The second question is there because Plex gives an item it has not
- * matched no `updatedAt`, so a new file Plex lists but cannot match would never be named, and a
- * scan would then count Plex's library scans toward giving that file up although Plex lists it.
+ * Every section lists its items updated since the moment, because Plex moves neither the
+ * section's `updatedAt` nor its `contentChangedAt` when it refreshes one of its items, although
+ * the item's own `updatedAt` moves, so a quiet server costs the section listing and one request
+ * a section. A section whose two stamps are not the ones the last read kept then lists its items
+ * added since the moment that the first question did not list, which a section whose stamps did
+ * not move has none of, because a file Plex adds moves `contentChangedAt`. The second question
+ * is there because Plex gives an item it has not matched no `updatedAt`, so a new file Plex lists
+ * but cannot match would never be named, and a scan would then count Plex's library scans toward
+ * giving that file up although Plex lists it. A label or summary edit moves no `updatedAt` at all,
+ * the item's included, so the feed cannot name it, and neither can it name a media analysis that
+ * left what Plex stores as it was.
  * Each item is a change keyed by its rating key and its `updatedAt`, or its `addedAt` when it
  * has no `updatedAt`, naming its files, so an item Plex matches later is named once more.
  *
@@ -110,10 +115,6 @@ final class PlexChangeFeed implements ConnectionChangeFeed
             }
             $stamps = Cast::toString($section['updatedAt'] ?? '') . ':' . Cast::toString($section['contentChangedAt'] ?? '');
             $kept = $query->state['section:' . $key] ?? null;
-            if ($kept === $stamps) {
-                $state['section:' . $key] = $stamps;
-                continue;
-            }
             // A section the read did not finish keeps the stamps it had, so the next read lists it.
             if ($next === null && $changes !== [] && !$query->mayReadMore(count($changes))) {
                 $next = [$key, 0, [], self::UPDATED];
@@ -125,8 +126,14 @@ final class PlexChangeFeed implements ConnectionChangeFeed
                 continue;
             }
             $resumes = $key === $resumeSection;
-            // A read that stopped among the added items already asked the first question.
-            foreach ($resumes && $resumeField === self::ADDED ? [self::ADDED] : [self::UPDATED, self::ADDED] as $field) {
+            // A read that stopped among the added items already asked the first question, and a
+            // section whose stamps did not move added no file, so it is asked only the first.
+            $questions = match (true) {
+                $resumes && $resumeField === self::ADDED => [self::ADDED],
+                $kept === $stamps => [self::UPDATED],
+                default => [self::UPDATED, self::ADDED],
+            };
+            foreach ($questions as $field) {
                 $fromPlace = $resumes && $field === $resumeField;
                 $listed = $this->sectionChanges($baseUrl, $token, $key, $type, $field, $query, $fromPlace ? max(0, $resumeStart) : 0, $fromPlace ? $resumeSeen : [], count($changes));
                 if ($listed->isFailure()) {

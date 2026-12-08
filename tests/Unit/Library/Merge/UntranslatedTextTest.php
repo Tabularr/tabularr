@@ -20,7 +20,8 @@ final class UntranslatedTextTest extends TestCase
         yield 'a translation' => ['Frieren', '葬送のフリーレン', 'Japanese', 'de', false];
         yield 'a region of the language' => ['Cidade de Deus', 'Cidade de Deus', 'Portuguese', 'pt-BR', false];
         yield 'Cantonese read in Chinese' => ['無間道', '無間道', 'Cantonese', 'zh-TW', false];
-        yield 'Norwegian read in Bokmal' => ['Kon-Tiki', 'Kon-Tiki', 'Norwegian', 'nb', false];
+        yield 'Norwegian read in Bokmål' => ['Kon-Tiki', 'Kon-Tiki', 'Norwegian', 'nb', false];
+        yield 'Bokmål read in Norwegian' => ['Kon-Tiki', 'Kon-Tiki', 'Norwegian Bokmål', 'no', false];
         yield 'no original language' => ['Show', 'Show', '', 'de', false];
         yield 'a tag that names no language' => ['Show', 'Show', 'English', 'qq', false];
         yield 'no title' => ['', '', 'English', 'de', false];

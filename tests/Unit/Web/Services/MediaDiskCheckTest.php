@@ -171,7 +171,7 @@ final class MediaDiskCheckTest extends TestCase
     public function testAFileOnAMarkedRootGetsNoAnswer(): void
     {
         $guard = $this->guard();
-        $guard->recordProbe('//nas/media/a.mkv', 2_301.0);
+        $guard->recordChildProbe('//nas/media/a.mkv', 2_301.0);
         $this->record(1, '//nas/media/b.mkv', 123, 456);
 
         self::assertSame([], self::answers($this->check($guard)->check([1], []))['files']);
@@ -230,7 +230,7 @@ final class MediaDiskCheckTest extends TestCase
     public function testAFolderOnAMarkedRootGetsNoAnswer(): void
     {
         $guard = $this->guard();
-        $guard->recordProbe('//nas/media/a.mkv', 2_301.0);
+        $guard->recordChildProbe('//nas/media/a.mkv', 2_301.0);
         $this->libraryPaths = ['//nas/media'];
 
         self::assertSame([], self::answers($this->check($guard)->check([], ['//nas/media/Series']))['folders']);

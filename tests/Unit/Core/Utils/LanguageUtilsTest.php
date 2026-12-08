@@ -54,7 +54,7 @@ final class LanguageUtilsTest extends TestCase
             'KG' => 'Kongo',
             'KU' => 'Kurdish',
             'MI' => 'Maori',
-            'NB' => 'Norwegian Bokmal',
+            'NB' => 'Norwegian Bokmål',
             'NN' => 'Norwegian Nynorsk',
             'OS' => 'Ossetian',
             'SA' => 'Sanskrit',
@@ -133,12 +133,23 @@ final class LanguageUtilsTest extends TestCase
      * {@see LanguageUtils::displayNameMap()}, which merges the regional overrides into it.
      * so nothing said what the un-merged map contains, or that it contains ONLY ISO2 keys.
      */
+    /** Bokmål is named with its ring, and its name without the ring, as other apps write it, still reads as Bokmål. */
+    public function testBokmalIsNamedWithItsRingAndReadWithOrWithoutIt(): void
+    {
+        $languages = new LanguageUtils();
+
+        $this->assertSame('Norwegian Bokmål', $languages->nameFromProviderCode('nb'));
+        foreach (['Norwegian Bokmål', 'norwegian bokmal', 'Norwegian Bokmal', 'Bokmål', 'bokmal', 'nob'] as $name) {
+            $this->assertSame('NB', $languages->normalizeToIso2($name), $name);
+        }
+    }
+
     public function testIso2ToNameMapIsKeyedByIso2CodeAlone(): void
     {
         $map = (new LanguageUtils())->getIso2ToNameMap();
 
         $this->assertSame('English', $map['EN']);
-        $this->assertSame('Norwegian Bokmal', $map['NB']);
+        $this->assertSame('Norwegian Bokmål', $map['NB']);
         $this->assertArrayNotHasKey('es-419', $map, 'regional tags belong to displayNameMap(), not here');
         foreach (array_keys($map) as $code) {
             $this->assertMatchesRegularExpression('/^[A-Z]{2}$/', $code);
