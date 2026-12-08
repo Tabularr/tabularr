@@ -764,6 +764,39 @@ history when its import is recent, or costs a share of one catalog download per 
 and is found by its stored ID from then on, and the only remedy would be renaming the library. The no-match warning above is the one this case needs, because
 a pass that matches nothing points at a path mapping the user can fix.
 
+## How long Sonarr, Radarr, and Lidarr may take to answer
+
+Every request to a media manager may take `SettingsRegistry::HTTP_CONNECT_TIMEOUT_SECONDS`, 10
+seconds, to connect. How long the whole request may then take depends on the work the manager
+does before it answers, because a manager that accepts the connection and never answers holds a
+task for that long on each title it asks about.
+
+| Request | Limit | Why |
+|---|---|---|
+| A read of one title or one setting: a series, movie, artist or album, its episodes, files or tracks, the tags and their detail, the auto tagging rules, release profiles, custom formats, quality profiles, naming, languages, the command queue, and `/system/status` | `SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS`, 30 seconds | The manager reads its own database and answers. The slowest such read in the lab was 3.4 seconds, as the table below shows, so a manager that is slow but working answers well within the limit, and a manager that never answers costs a task 30 seconds for each title and not two minutes. |
+| A lookup by a TheTVDB, TMDB, or IMDb ID, `GET /series/lookup` and its siblings, from `ServarrLookupClient` and `ServarrTitleAddClient` | `SettingsRegistry::HTTP_TIMEOUT_SECONDS`, 120 seconds | The manager asks its metadata service before it answers, so the answer waits on a service on the internet as well. |
+| A rename preview, `GET /rename`, from `ServarrRenamePreviewClient` | 120 seconds | The manager works out the new name of every file of the title before it answers, which took 21.4 seconds in the lab. |
+| A command, `POST /command`, and every other `POST`, `PUT` and `DELETE` | 120 seconds | A command is queued and answered at once, but a write such as a bulk edit changes many records before it answers. `ServarrCommandWaiter` then reads the command's state, which is a read of one setting, until `SettingsRegistry::SERVARR_COMMAND_WAIT_SECONDS`. |
+| A whole catalog, from `ServarrBulkClient`, and a page of history, from `ServarrHistoryClient` | 120 seconds, or the limit the caller names | The answer covers the whole library, which took 49 to 129 seconds for the largest catalogs measured, as [How Sonarr and Radarr find a title](#how-sonarr-and-radarr-find-a-title) says. |
+
+The read limit comes from answer times measured on 2026-12-08 on the lab's Sonarr 4.0.20, the
+largest series it holds, 7th Heaven with 243 episode files. Each figure is the slowest of its
+runs. The quarter core columns held Sonarr to a quarter of one processor core through Docker, to
+stand in for a small machine, and the rescanning columns asked while Sonarr rescanned every
+series, the last of them with eight of the same request at once.
+
+| Request | Whole core, first after a restart | Quarter core, first after a restart | Quarter core, alone, while rescanning | Quarter core, eight at once, while rescanning |
+|---|---|---|---|---|
+| `GET /series/4` | 0.17 s | 1.40 s | 0.09 s | 0.19 s |
+| `GET /episode?seriesId=4` | 0.02 s | 0.10 s | 0.09 s | 0.19 s |
+| `GET /episodefile?seriesId=4` | 0.24 s | 1.10 s | 0.60 s | 3.39 s |
+| `GET /tag/detail` | 0.01 s | 0.08 s | | |
+| `GET /rename?seriesId=4` | 0.21 s | 0.99 s | 2.19 s | 21.40 s |
+
+The files of a series grow with its episodes, so a series of several thousand episodes read alone
+on a quarter of a core takes several seconds and stays well within 30. Sonarr 5, Radarr 6 and
+Radarr 7 answered the same reads in under 0.2 seconds on a whole core.
+
 ## The layers
 
 | Layer | Rows | Rule |

@@ -52,7 +52,7 @@ Each scan reads more than the one before it, and takes longer.
 
 {page:Settings.SystemSchedules} shows each schedule and lets you change its days and its time. Set a schedule's *Interval Mode* to *Automatic* there, and Tabularr sets its interval from the library's size and how long its recent runs took, so a small library is updated every day and a very large one weekly.
 
-Run a scan whenever you like, because one that finds nothing new does nothing beyond walking the folders. Run {task:df67aee3} when a column from Sonarr, Radarr, or Plex looks out of date, and {task:46b98506} when anything still looks out of date after that. Its closing line says for each source how many titles it checked and how many it corrected, so a library that was already up to date comes back saying "none corrected".
+Run a scan whenever you like, because one that finds nothing new does nothing beyond walking the folders. Run {task:df67aee3} when a column from Sonarr, Radarr, Plex, Jellyfin, or Emby looks out of date, and {task:46b98506} when anything still looks out of date after that. Its closing line says for each source how many titles it checked and how many it corrected, so a library that was already up to date comes back saying "none corrected".
 
 ## Start one yourself
 

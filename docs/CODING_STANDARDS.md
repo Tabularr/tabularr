@@ -34,8 +34,8 @@ Read this header, then the sections the table below names for what your change t
 | A task | [Task options](#task-options--three-tiers-one-owner), [Task identity](#task-identity), [ProcessOutcome](#processoutcome--one-resolution--orthogonal-effects), [File reports](#file-reports--every-result-says-what-happened-to-the-file), [Skip reasons](#skip-reasons--declared-on-the-task), [Output-file identity](#output-file-identity--install-through-fileinstaller-never-declare-a-replacement), [Scheduling](#scheduling--the-scheduler-enqueues-it-never-executes) |
 | The scan | [A library scan fills what it finds](#a-library-scan-fills-what-it-finds--refreshes-belong-to-scan--update), [Media identity](#media-identity-is-durable--never-auto-delete-it) |
 | A file on disk | [Moving a media file](#moving-a-media-file--filetransfer-owns-every-byte), [Paths](#paths--pathnormalizer-is-the-single-normalizer) |
-| A view, a partial, or JS | [Frontend](#frontend-htmx-and-mercure-first), [A native title](#a-native-title-is-only-for-a-clipped-value-set-through-one-helper), [Prose — text the user reads](#prose--text-the-user-reads), [A confirm that destroys data](#a-confirm-that-destroys-data), [Displaying dates & times](#displaying-dates--times--dateformatter-is-the-single-authority), [Mercure](#mercure-real-time-push) |
-| A controller or the API | [HTMX/API Error Responses](#htmxapi-error-responses-must-be-logged), [Expensive reads](#expensive-reads), [External triggers](#external-triggers-use-the-http-api--never-a-cross-user-cli-shell-out), [The public API](#the-public-api--apiv1-is-a-contract) |
+| A view, a partial, or JS | [Frontend](#frontend-htmx-and-mercure-first), [The page stays where the person left it](#the-page-stays-where-the-person-left-it), [A native title](#a-native-title-is-only-for-a-clipped-value-set-through-one-helper), [Prose — text the user reads](#prose--text-the-user-reads), [A confirm that destroys data](#a-confirm-that-destroys-data), [Displaying dates & times](#displaying-dates--times--dateformatter-is-the-single-authority), [Mercure](#mercure-real-time-push) |
+| A controller or the API | [HTMX/API Error Responses](#htmxapi-error-responses-must-be-logged), [The page stays where the person left it](#the-page-stays-where-the-person-left-it), [Expensive reads](#expensive-reads), [External triggers](#external-triggers-use-the-http-api--never-a-cross-user-cli-shell-out), [The public API](#the-public-api--apiv1-is-a-contract) |
 | A spawned process or a platform branch | [Commands are argv lists](#commands-are-argv-lists--never-escapeshellarg), [The process environment](#the-process-environment), [The host platform](#the-host-platform) |
 | A long-lived service | [Caching](#caching--cross-worker-invalidation-appcorecache), [Dependency Injection](#dependency-injection-php-di), [Layers](#layers), [Logging](#logging), [Time measurement](#time-measurement) |
 | A test | [Testing](#testing) |
@@ -87,6 +87,7 @@ These rules hold for every change.
 - [Frontend: HTMX and Mercure first](#frontend-htmx-and-mercure-first)
   - [JavaScript structure (when you must write JS)](#javascript-structure-when-you-must-write-js)
   - [The browser floor](#the-browser-floor)
+- [The page stays where the person left it](#the-page-stays-where-the-person-left-it)
 - [Displaying dates & times — `DateFormatter` is the single authority](#displaying-dates--times--dateformatter-is-the-single-authority)
 - [Displaying sizes — `ByteFormatter` is the single authority](#displaying-sizes--byteformatter-is-the-single-authority)
 - [Displaying counts](#displaying-counts)
@@ -1029,6 +1030,52 @@ A module imports data from another module, never a JSON file `with {type: "json"
 attributes need Firefox 138 and Safari 17.2. `app/css-named-colors` exports its palette as a
 JSON object, which `CssNamedColor` reads on the server.
 Enforced: `ImportMapCoversEveryModuleTest`.
+
+---
+
+## The page stays where the person left it
+
+Tabularr behaves as a desktop app rather than a website, so the page stays where the person
+left it. An action draws again only what it changed, nothing leaves the page unless its name
+says it goes somewhere, and nothing reloads the page unless the whole app changed under it.
+The rule has six parts, and every change a person can see in the web UI keeps all of them.
+
+1. An action never reloads the page or goes to another page. Only a control whose name says it
+   goes somewhere, such as Open, Go to, or a link, navigates. After Save, Set, Hide, Delete,
+   Run, or any other action, only what changed is drawn again, such as the row, the card, or the
+   count. A page that offers no partial for the region an action changed draws that region again
+   from a fresh render of itself through `refreshRegion()` in `app/region-refresh`, which
+   patches it in place.
+2. A dialog closes back to the same page with the same scroll position, open folds, filter, page
+   number, and selection, and the focus returns to what opened it, or to its nearest neighbor
+   when that left. `openModal()` and the escape layers return the focus to the opener, so a
+   caller moves it only when the action took the opener away.
+3. A live update patches the page in place and never swaps a whole list, so open folds, menus,
+   a playing video, typed text, a text selection, and the scroll position survive it. A region
+   that a live event refreshes carries `data-live-morph`, which `app/live-morph` answers with
+   `app/dom-morph`, and MERCURE_HTMX.md "Architecture" has the mechanics.
+4. An item that leaves its view, because it was hidden, deleted, or moved to another group,
+   leaves where it was. The rest does not jump to the top, and the page refills from below. When
+   the view was the item itself, such as the pane of a group that was deleted, the view shows its
+   nearest neighbor, such as Ungrouped, where the group's tags went.
+5. The answer to a click, such as an Undo, a result, or an error toast, shows at or near what was
+   clicked. `app/toast` places a toast beside the element the person last pressed, so a caller
+   names an anchor only when that element left.
+6. A full reload or a redirect happens only when the whole app changed under the page, which is
+   a sign-in or a sign-out, a restore, a migration, the server back after a restart or an update,
+   the Desktop switching servers, a settings import, and the browser's Back restoring a page from
+   its cache. Each such place is an entry of one allowlist, with its reason.
+
+Enforced: `PageStaysInPlaceTest`. It fails on every `location.reload()`, `location.assign()`,
+`location.replace()`, assignment to `location` or `location.href`, `<meta http-equiv="refresh">`,
+and `HX-Refresh`, `HX-Redirect`, or `HX-Location` header in `web/assets/js` and `src` that its
+allowlist does not name. Each entry gives its reason and one of three kinds, which are the whole
+app changed, a control whose name says it goes somewhere, and a download, whose address the
+browser saves while the page stays. The test also fails on a region whose `hx-trigger` names
+`live-updates-opened` and that carries no `data-live-morph`, unless its allowlist names the file
+with the reason the region holds nothing a person could lose. A live update that a script draws
+without HTMX, as the task monitor's pull does, is outside the test, so it is held to part 3 by
+review and by its own tests.
 
 ---
 

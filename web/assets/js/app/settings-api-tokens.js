@@ -5,6 +5,11 @@
  * The page holds masks, never a token, so Show and Copy ask the server for one. The trigger
  * wizard of `app/trigger-wizard` mints and reveals its tokens through the helpers exported
  * here.
+ *
+ * A token that was created or revoked is drawn again in place from a fresh render of the page,
+ * through `app/region-refresh`, so the page keeps its scroll, its other cards, and the open
+ * list of revoked tokens. Each card's buttons are wired once, so a card the redraw brought is
+ * wired when it arrives and a card it kept is not wired twice.
  */
 
 import {requestJson} from "app/json-request";
@@ -16,6 +21,27 @@ import {iconClasses, iconGlyph} from "app/icons";
 import {setInlineStatus} from "app/inline-status";
 import {copyTextToClipboard} from "app/clipboard";
 import {toast} from "app/toast";
+import {refreshRegion} from "app/region-refresh";
+
+/** The section the token cards live in, which a created or revoked token draws again. */
+const TOKEN_SECTION_ID = "api-tokens";
+
+/** The buttons already wired, so a redraw that keeps a button never wires it twice. */
+const wired = new WeakSet();
+
+/**
+ * Runs `wire` on the element unless an earlier call already did.
+ *
+ * @param {Element} element
+ * @param {(element: Element) => void} wire
+ */
+function wireOnce(element, wire) {
+    if (wired.has(element)) {
+        return;
+    }
+    wired.add(element);
+    wire(element);
+}
 
 // Shared helpers.
 
@@ -229,8 +255,29 @@ async function submitCreate(form, statusEl) {
         setStatus(statusEl, result.error, true);
         return;
     }
-    // The token is shown in the table, so the page reloads to render the new row.
-    window.location.reload();
+    closeCreateTokenModal();
+    if (await redrawTokens()) {
+        document.getElementById("api-token-" + result.id)?.scrollIntoView({block: "nearest"});
+    }
+}
+
+/**
+ * Draws the token cards again from a fresh render of the page, in place, and wires the
+ * buttons of every card it brought. The list of revoked tokens stays open when it was open.
+ *
+ * @returns {Promise<boolean>} whether the cards were drawn again
+ */
+async function redrawTokens() {
+    const showingRevoked = document.getElementById("api-token-show-revoked")?.getAttribute("aria-expanded") === "true";
+    if (!(await refreshRegion(TOKEN_SECTION_ID))) {
+        toast.error("The token changed, but its card could not be drawn again. Reload the page to see it.");
+        return false;
+    }
+    wireTokenCards();
+    if (showingRevoked) {
+        showRevoked(true);
+    }
+    return true;
 }
 
 /**
@@ -304,31 +351,42 @@ function setStatus(el, text, isError) {
 
 // Page: show/hide the tokens that no longer authenticate.
 
-/** Toggles the revoked and expired token rows, which are hidden by default. */
+/**
+ * Shows or hides the revoked and expired token rows, which are hidden by default.
+ *
+ * @param {boolean} show
+ */
+function showRevoked(show) {
+    const btn = document.getElementById("api-token-show-revoked");
+    if (!btn) {
+        return;
+    }
+    btn.setAttribute("aria-expanded", show ? "true" : "false");
+
+    const label = btn.querySelector(".api-token-revoked-toggle-label");
+    const icon = btn.querySelector(".api-token-revoked-toggle-icon");
+    if (label) {
+        label.textContent = show ? "Hide Revoked and Expired Tokens" : "Show Revoked and Expired Tokens";
+    }
+    if (icon) {
+        icon.className = "fa-solid api-token-revoked-toggle-icon "
+            + (show ? iconGlyph("hide-hidden") : iconGlyph("reveal-hidden"));
+    }
+
+    document.querySelectorAll(".api-token-row--hidden").forEach(function (row) {
+        /** @type {HTMLElement} */ (row).hidden = !show;
+    });
+}
+
+/** Wires the button that toggles the revoked and expired token rows. */
 function wireRevokedToggle() {
     const btn = document.getElementById("api-token-show-revoked");
     if (!btn) {
         return;
     }
-    btn.addEventListener("click", function () {
-        const expanded = btn.getAttribute("aria-expanded") === "true";
-        const next = !expanded;
-        btn.setAttribute("aria-expanded", next ? "true" : "false");
-
-        const label = btn.querySelector(".api-token-revoked-toggle-label");
-        const icon = btn.querySelector(".api-token-revoked-toggle-icon");
-        if (label) {
-            label.textContent = next ? "Hide Revoked and Expired Tokens" : "Show Revoked and Expired Tokens";
-        }
-        if (icon) {
-            icon.className = "fa-solid api-token-revoked-toggle-icon "
-                + (next ? iconGlyph("hide-hidden") : iconGlyph("reveal-hidden"));
-        }
-
-        document.querySelectorAll(".api-token-row--hidden").forEach(function (row) {
-            /** @type {HTMLElement} */ (row).hidden = !next;
-        });
-    });
+    wireOnce(btn, () => btn.addEventListener("click", function () {
+        showRevoked(btn.getAttribute("aria-expanded") !== "true");
+    }));
 }
 
 // Page: revoke.
@@ -348,10 +406,21 @@ async function revokeToken(id, label) {
     if (!ok) {
         return;
     }
+    const card = document.getElementById("api-token-" + id);
+    const neighbors = activeRevokeButtons();
+    const at = neighbors.findIndex((btn) => card !== null && card.contains(btn));
     const resp = await requestJson("/ui/settings/api-tokens/" + encodeURIComponent(id) + "/revoke", {json: {}});
     const json = resp.data;
     if (resp.ok && json && json?.ok) {
-        window.location.reload();
+        await redrawTokens();
+        // The revoked card left the active list, so focus goes to its nearest neighbor there.
+        const remaining = activeRevokeButtons();
+        const next = remaining.find((btn) => neighbors.indexOf(btn) > at)
+            ?? remaining.findLast((btn) => neighbors.indexOf(btn) >= 0 && neighbors.indexOf(btn) < at)
+            ?? document.getElementById("api-token-create-open");
+        if (next instanceof HTMLElement) {
+            next.focus();
+        }
         return;
     }
     // A destructive action was confirmed, and doing nothing without a word reads as
@@ -419,7 +488,7 @@ function setRevealButtonState(box, reveal) {
  * two answers race to decide what the box is showing.
  */
 export function wireTokenReveals() {
-    document.querySelectorAll(".js-token-reveal").forEach(function (btn) {
+    document.querySelectorAll(".js-token-reveal").forEach((btn) => wireOnce(btn, () => {
         btn.addEventListener("click", function () {
             const box = btn.closest(".api-token-reveal");
             if (!(box instanceof HTMLElement)) {
@@ -443,7 +512,40 @@ export function wireTokenReveals() {
                 setTokenRevealed(box, token !== "", token);
             });
         });
-    });
+    }));
+}
+
+/** @returns {HTMLElement[]} the Revoke buttons of the active cards, in page order */
+function activeRevokeButtons() {
+    return /** @type {HTMLElement[]} */ (Array.from(document.querySelectorAll(".js-api-token-revoke")));
+}
+
+/** Wires the buttons of every token card that has not been wired yet. */
+function wireTokenCards() {
+    document.querySelectorAll(".js-api-token-revoke").forEach((btn) => wireOnce(btn, () => {
+        btn.addEventListener("click", function () {
+            const el = /** @type {HTMLElement} */ (btn);
+            void revokeToken(el.dataset.tokenId || "", el.dataset.tokenLabel || "");
+        });
+    }));
+
+    // Copy fetches the token it is about to put on the clipboard, for the same reason
+    // Show does: the card holds a mask and an id, and nothing else.
+    document.querySelectorAll(".js-token-copy").forEach((btn) => wireOnce(btn, () => {
+        if (!(btn instanceof HTMLButtonElement)) {
+            return;
+        }
+        btn.addEventListener("click", function () {
+            const box = btn.closest(".api-token-reveal");
+            const tokenId = box instanceof HTMLElement ? (box.dataset.tokenId || "") : "";
+            void revealToken(tokenId).then(function (token) {
+                copyTextToClipboard(btn, token);
+            });
+        });
+    }));
+
+    wireRevokedToggle();
+    wireTokenReveals();
 }
 
 /**
@@ -476,28 +578,5 @@ export function initApiTokensPage() {
         wireModalBackdropClose(createModal, closeCreateTokenModal);
     }
 
-    document.querySelectorAll(".js-api-token-revoke").forEach(function (btn) {
-        btn.addEventListener("click", function () {
-            const el = /** @type {HTMLElement} */ (btn);
-            void revokeToken(el.dataset.tokenId || "", el.dataset.tokenLabel || "");
-        });
-    });
-
-    // Copy fetches the token it is about to put on the clipboard, for the same reason
-    // Show does: the card holds a mask and an id, and nothing else.
-    document.querySelectorAll(".js-token-copy").forEach(function (btn) {
-        if (!(btn instanceof HTMLButtonElement)) {
-            return;
-        }
-        btn.addEventListener("click", function () {
-            const box = btn.closest(".api-token-reveal");
-            const tokenId = box instanceof HTMLElement ? (box.dataset.tokenId || "") : "";
-            void revealToken(tokenId).then(function (token) {
-                copyTextToClipboard(btn, token);
-            });
-        });
-    });
-
-    wireRevokedToggle();
-    wireTokenReveals();
+    wireTokenCards();
 }

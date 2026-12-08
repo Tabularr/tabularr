@@ -14,7 +14,7 @@ covers:
 
 # Caching
 
-A cache in this app is one of five kinds, and each has one owner. Pick the kind by what the
+A cache in this app is one of the kinds in the table below, and each has one owner. Pick the kind by what the
 data is and how it goes stale, never by convenience.
 
 | Kind | Owner | Lives | Goes stale by |

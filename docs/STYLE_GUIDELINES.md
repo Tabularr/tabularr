@@ -1239,10 +1239,12 @@ Rules:
 - Pressed: a toggle sets `aria-pressed="true"` and takes the `.btn--active` look, the `--bg-selected` wash of a selected row, menu item, and pressed wash chip, because a toggle that is on is a selected state, so every on state reads alike and none reads as the primary button. `--ctl-pressed-bg` stays the fill of the secondary button, which is an action at rest rather than a state. `tools/css-tone-contrast.mjs` holds the toggle's `--ctl-pressed-text` at 4.5 to 1 on both washes over every background level. A page has one solid accent button.
 - Modified: `.btn.is-modified` marks a button that holds an unsaved edit, such as an [Edit Tracks](../site/content/manual/edit-tasks/edit-tracks.md) row's title format, with the 1px `--modified` border `.control.is-modified` draws, without its tint.
 - The settings search highlights the button it lands on with `is-search-target`.
-- Focus: `.btn:focus-visible` applies the standard accent ring. A toned button,
-  `btn--primary-warning`, `btn--primary-danger`, or `btn--danger`, takes a 2px outline in its
-  tone 2px clear of it, because a border in the tone is lost on the fill and is the hover of
-  the danger outline.
+- Focus: `.btn:focus-visible` applies the standard accent ring. The primary button and a toned
+  button, `btn--primary-warning`, `btn--primary-danger`, or `btn--danger`, take a 2px outline
+  2px clear of them, in `--ctl-focus-border` on the primary button and in the tone on a toned
+  one, because a ring in the fill's own color is lost on the fill and a border in the tone is
+  the hover of the danger outline. The outline stands on the page, where
+  `tests/js/primary-focus-ring.test.js` holds it at 3 to 1 in every theme.
 - Destructive buttons use danger role tokens for border/text/hover, never green/accent.
 - Specialized controls that keep their own structural class (e.g. `.preset-dropdown__trigger`, `.view-toggle-btn`) must still source colors from `--ctl-*`, not raw tokens.
 
@@ -2512,7 +2514,9 @@ Stylesheet `toast.css`, and one module, `app/toast`, which exports `toast.succes
 dismisses itself.
 
 A toast finds its own place from the element the reader last pressed or focused, so a caller
-names nothing. It takes the first of these that applies.
+names nothing, because the answer to a click shows beside what was clicked, which is part 5 of
+CODING_STANDARDS "The page stays where the person left it". A caller whose button left the page
+names an anchor instead. It takes the first of these that applies.
 
 | Place | When | Draws |
 |---|---|---|
@@ -2778,8 +2782,14 @@ and its `href`. A label that is markup, such as an icon between two words, opens
   theme sets that to the card, so the row's tint never takes the text below 4.5 to 1.
 - A file's format, such as its extension in History or its container in Edit Tracks, is a
   small badge.
-- `badge--mono` sets a codec, a language, or a path in the code font. `badge--wrap` lets a long
-  value such as a pair of paths break onto a second line. `badge--fit` shrinks a badge in a row
+- A badge holds a short label or a value, never a sentence. A sentence that goes with a badge,
+  such as what a run did or why a tool cannot run, is ordinary text beside or below the badge,
+  which wraps at whole words, as the Result column of Episode Matching's Set in Media Servers
+  view and a tool that cannot run on Settings → Media Tools show.
+- `badge--mono` sets a codec, a language, or a path in the code font. `badge--wrap` is only for a
+  long value, such as a pair of paths, a file name, or a track's title, which breaks onto a second
+  line, and its corner is `--radius-md` rather than the pill's round end, because round ends suit
+  one line and make two lines read as a misshapen bubble. `badge--fit` shrinks a badge in a row
   that runs out of room and ends its cut label with an ellipsis, so the badge also carries its
   whole label as a `title`, as an Edit Tracks track's fact pills do. A script asks for it with
   `fit: true` to `badgeHtml()` or `badgeClass()`. Those pills cut from the end,

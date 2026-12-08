@@ -24,7 +24,7 @@ final readonly class OrderOutcome
      * @param string $marks What became of the watch marks alone, which a later read keeps beside what it finds.
      * @param string $marksKind The kind of what became of the watch marks.
      * @param string $shown What the server showed right after the change, without the watch marks, '' for nothing to say.
-     * @param string $listed The sentence that names the files the server's list of the order gives another episode or none, '' for none.
+     * @param string $listed The sentence that names the files the server's list of the order puts at another episode or leaves out, '' for none.
      */
     public function __construct(
         public string $text,
@@ -39,12 +39,28 @@ final readonly class OrderOutcome
 
     /**
      * What a later read of the server keeps beside what it finds: what became of the watch marks
-     * and the files the server's list of the order gives another episode, but not the files that
+     * and the files the server's list of the order puts at another episode, but not the files that
      * waited, which the read itself says again.
      */
     public function kept(): string
     {
         return implode('. ', array_filter([$this->marks, $this->listed], static fn(string $part): bool => $part !== ''));
+    }
+
+    /**
+     * The tone Set in Media Servers draws the series' row in: a warning when the outcome is one, and
+     * also when it names files the server's own list of the order puts at another episode, because a
+     * person has to look at those files although the run did nothing wrong.
+     */
+    public function rowKind(): string
+    {
+        return $this->listed !== '' ? self::WARNING : $this->kind;
+    }
+
+    /** The tone of what a later read keeps beside what it finds, by the same rule as {@see rowKind()}. */
+    public function keptKind(): string
+    {
+        return $this->listed !== '' ? self::WARNING : $this->marksKind;
     }
 
     /**
@@ -84,7 +100,7 @@ final readonly class OrderOutcome
 
     /**
      * The same outcome with what the server showed right after the change: the files its list of the
-     * order gives another episode or none, which a person was told before the change, and how many
+     * order puts at another episode or leaves out, which a person was told before the change, and how many
      * files it did not show in the new order yet, which Finish Media Server Reads reads again. Neither
      * is a warning, because neither is a fault of the run.
      */

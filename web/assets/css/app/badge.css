@@ -15,7 +15,8 @@
    `--badge-tone-border` and `--badge-tone-text`, which a feature sets on an ancestor to a
    tone's roles when the tone is data, such as a run's state, and a row that tints itself sets
    `--badge-tone-fill` to the wash over a ground of its own. `--mono` sets a codec, a
-   language or a path in the code font, `--wrap` lets a long value break onto a second line,
+   language or a path in the code font, `--wrap` lets a long value such as a path break onto a
+   second line with a small corner, never a sentence,
    `--fit` lets a label of text alone shrink to its row and end with an ellipsis,
    and `--overlay` is the translucent fill for a badge on artwork. */
 
@@ -74,7 +75,8 @@ a.badge:focus-visible {
 }
 
 /* A value long enough to wrap, such as a pair of paths, breaks inside the badge rather
-   than overflowing its row. */
+   than overflowing its row. Its corner is a small radius, because the pill's round ends suit
+   one line and make two lines read as a misshapen bubble. A sentence is never a badge. */
 .badge--wrap {
     flex-shrink: 1;
     justify-content: flex-start;
@@ -82,6 +84,7 @@ a.badge:focus-visible {
     height: auto;
     min-height: 20px;
     padding-block: 1px;
+    border-radius: var(--radius-md);
     line-height: 1.3;
     white-space: normal;
     overflow-wrap: anywhere;

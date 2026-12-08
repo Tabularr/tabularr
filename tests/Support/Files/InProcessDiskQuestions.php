@@ -55,6 +55,9 @@ final class InProcessDiskQuestions extends DiskQuestions
     /** @var array<string, array<string, mixed>> share => answer by question */
     private array $heldReads = [];
 
+    /** @var array<string, list<string>> share => the questions that wait */
+    private array $heldReadWaits = [];
+
     public function __construct()
     {
         parent::__construct(new SpyLogger(), ['php']);
@@ -95,11 +98,18 @@ final class InProcessDiskQuestions extends DiskQuestions
      * as a Mac's SMB client answers a stat from its cache and waits on an open. The child that
      * waits on the read stays as the watch until {@see release()}.
      *
+     * `$waitsOn` names the questions that wait, the read of a file by default. An NFS client
+     * answers a folder's stat from its cache and waits on the listing, which names
+     * {@see DiskOps::LIST}. A realpath or final path answered `true` answers with the path as it
+     * was asked.
+     *
      * @param array<string, mixed> $answers The answer to each question, by {@see DiskOps} name.
+     * @param list<string> $waitsOn The {@see DiskOps} names that wait.
      */
-    public function holdReads(string $share, array $answers): void
+    public function holdReads(string $share, array $answers, array $waitsOn = [DiskOps::READ]): void
     {
         $this->heldReads[$share] = $answers;
+        $this->heldReadWaits[$share] = $waitsOn;
     }
 
     /** Lets `$share` answer again, and finishes every watch of it. */
@@ -168,11 +178,18 @@ final class InProcessDiskQuestions extends DiskQuestions
                     break;
                 }
                 if (isset($this->heldReads[$share])) {
-                    if ($question[0] === DiskOps::READ) {
+                    if (in_array($question[0], $this->heldReadWaits[$share] ?? [DiskOps::READ], true)) {
                         $finished = false;
                         break;
                     }
-                    $answers[$index] = $this->heldReads[$share][$question[0]] ?? false;
+                    $answer = $this->heldReads[$share][$question[0]] ?? false;
+                    $answers[$index] = match (true) {
+                        $answer !== true => $answer,
+                        $question[0] === DiskOps::REALPATH => $question[1],
+                        // Windows names a final path with its own separator, as GetFinalPathNameByHandle does.
+                        $question[0] === DiskOps::FINAL_PATH => str_replace('/', '\\', $question[1]),
+                        default => $answer,
+                    };
                     continue;
                 }
                 $answers[$index] = array_key_exists($question[1], $this->answers)

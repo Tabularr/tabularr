@@ -311,7 +311,7 @@ class LibraryScanner implements LibraryScannerInterface
         // The scope is resolved before anything is walked, because a directory that is not on
         // disk is not a scope that finds nothing. It is a scope whose live rows would all read
         // as vanished. See ScanScope for why the two cannot be told apart here.
-        $scope = $this->scanScopeResolver->resolve($silentFolders)->withWatchedFiles($watchedFiles)->withStartWaits($rootWait['waits']);
+        $scope = $this->scanScopeResolver->resolve($silentFolders, $rootWait['marked'])->withWatchedFiles($watchedFiles)->withStartWaits($rootWait['waits']);
         if ($scope->hasUnavailableDirectories()) {
             $this->logUnreachable($scope->unavailableDirectories, $scope->namedOnlyBelowLibraryRoots);
         }

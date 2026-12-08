@@ -1690,8 +1690,8 @@
                     "when": "No black screen or chapter mark confirms a cut, and *Allow Unconfirmed Cuts* is off. The reason gives where the cut would fall, at the exact share of the runtime, and turning the option on cuts the file there."
                 },
                 {
-                    "reason": "Two cuts fall less than a minute apart, at {first} and {second}, so the file is not split",
-                    "when": "Two of the chosen cuts fall on the same moment or less than a minute apart, as when two expected cuts find the same chapter mark or black screen, so a part would hold two episodes under one name. The reason gives both times."
+                    "reason": "Two cuts fall {gap} seconds apart, at {first} and {second}, so a part would be shorter than a minute and the file is not split",
+                    "when": "Two of the chosen cuts fall on the same moment or less than a minute apart, as when two expected cuts find the same chapter mark or black screen, so a part would hold two episodes under one name. The reason gives the gap in seconds and both times to the tenth of a second."
                 }
             ]
         },
@@ -14734,7 +14734,7 @@
         },
         "bc2eaf70": {
             "label": "Look for New Orders",
-            "description": "The orders of series are fetched from TMDB and TVDB again, and Plex is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Media Servers dialog starts this task and reads the series again when it ends.",
+            "description": "The orders of series are fetched from TMDB and TVDB again, and the media server is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Media Servers dialog starts this task and reads the series again when it ends.",
             "notice": "",
             "category": "system",
             "labels": [],
@@ -14762,9 +14762,9 @@
             "options": [
                 {
                     "key": "connection_ids",
-                    "label": "Plex Connection",
+                    "label": "Media Server Connection",
                     "type": "tag-input",
-                    "description": "The Plex connection that is asked to refresh the series.",
+                    "description": "The Plex, Jellyfin, or Emby connection that is asked to refresh the series.",
                     "default": []
                 },
                 {
@@ -15876,6 +15876,32 @@
             },
             "options": [
                 {
+                    "key": "tracks_to_compare",
+                    "label": "Tracks to Compare",
+                    "type": "select",
+                    "description": "Audio compares only the audio tracks with the video, Subtitles compares only the subtitle tracks, and Audio and Subtitles compares both.",
+                    "default": "both",
+                    "names": [
+                        "Audio and Subtitles",
+                        "Subtitles",
+                        "Audio"
+                    ],
+                    "choices": [
+                        {
+                            "value": "both",
+                            "label": "Audio and Subtitles"
+                        },
+                        {
+                            "value": "audio",
+                            "label": "Audio"
+                        },
+                        {
+                            "value": "subtitles",
+                            "label": "Subtitles"
+                        }
+                    ]
+                },
+                {
                     "key": "tolerance_seconds",
                     "label": "Track Overrun Tolerance",
                     "type": "number",
@@ -15935,8 +15961,16 @@
                     "when": "No video track of the file carries a duration, so there is nothing to compare."
                 },
                 {
-                    "reason": "Every track ends within {tolerance} of the video",
-                    "when": "Every audio and subtitle track that carries a duration ends within *Track Overrun Tolerance* of the longest video track."
+                    "reason": "Every audio and subtitle track ends within {tolerance} of the video",
+                    "when": "*Tracks to Compare* is Audio and Subtitles, and every audio and subtitle track that carries a duration ends within *Track Overrun Tolerance* of the longest video track."
+                },
+                {
+                    "reason": "Every audio track ends within {tolerance} of the video",
+                    "when": "*Tracks to Compare* is Audio, and every audio track that carries a duration ends within *Track Overrun Tolerance* of the longest video track."
+                },
+                {
+                    "reason": "Every subtitle track ends within {tolerance} of the video",
+                    "when": "*Tracks to Compare* is Subtitles, and every subtitle track that carries a duration ends within *Track Overrun Tolerance* of the longest video track."
                 }
             ]
         },

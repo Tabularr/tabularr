@@ -1,0 +1,1706 @@
+{
+ "thetvdb": {
+  "names": [
+   "Happy Endings"
+  ],
+  "absolute": false,
+  "files": [
+   {
+    "entry": 293163,
+    "season": 1,
+    "number": 1,
+    "absolute": null,
+    "name": "Pilot",
+    "date": "2011-04-13",
+    "seconds": 1299.006,
+    "items": [
+     588662
+    ],
+    "file": "Happy Endings (2011) - S01E01 - [CMv1][Bluray-1080p][AAC 5.1][x265] - Pilot -YELLOWBiRD.mkv",
+    "server": [
+     "2922681"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 293164,
+    "season": 1,
+    "number": 2,
+    "absolute": null,
+    "name": "The Quicksand Girlfriend",
+    "date": "2011-04-13",
+    "seconds": 1266.766,
+    "items": [
+     588663
+    ],
+    "file": "Happy Endings (2011) - S01E02 - [CMv1][Bluray-1080p][AAC 5.1][x265] - Bo Fight -YELLOWBiRD.mkv",
+    "server": [
+     "2922691"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 293165,
+    "season": 1,
+    "number": 3,
+    "absolute": null,
+    "name": "Your Couples Friends & Neighbors",
+    "date": "2011-04-20",
+    "seconds": 1263.513,
+    "items": [
+     588664
+    ],
+    "file": "Happy Endings (2011) - S01E03 - [CMv1][Bluray-1080p][AAC 5.1][x265] - Barefoot Pedaler -YELLOWBiRD.mkv",
+    "server": [
+     "2922701"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 293166,
+    "season": 1,
+    "number": 4,
+    "absolute": null,
+    "name": "Mein Coming Out",
+    "date": "2011-04-20",
+    "seconds": 1252.376,
+    "items": [
+     588665
+    ],
+    "file": "Happy Endings (2011) - S01E04 - [CMv1][Bluray-1080p][AAC 5.1][x265] - Dave of the Dead -YELLOWBiRD.mkv",
+    "server": [
+     "2922711"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 293167,
+    "season": 1,
+    "number": 5,
+    "absolute": null,
+    "name": "Like Father, Like Gun",
+    "date": "2011-04-27",
+    "seconds": 1291.958,
+    "items": [
+     588666
+    ],
+    "file": "Happy Endings (2011) - S01E05 - [CMv1][Bluray-1080p][AAC 5.1][x265] - The Quicksand Girlfriend -YELLOWBiRD.mkv",
+    "server": [
+     "2922721"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 293168,
+    "season": 1,
+    "number": 6,
+    "absolute": null,
+    "name": "Of Mice & Jazz-Kwon-Do",
+    "date": "2011-05-04",
+    "seconds": 1294.996,
+    "items": [
+     588667
+    ],
+    "file": "Happy Endings (2011) - S01E06 - [CMv1][Bluray-1080p][AAC 5.1][x265] - Why Cant You Read Me -YELLOWBiRD.mkv",
+    "server": [
+     "4078024"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 293169,
+    "season": 1,
+    "number": 7,
+    "absolute": null,
+    "name": "Dave of the Dead",
+    "date": "2011-05-04",
+    "seconds": 1279.403,
+    "items": [
+     588668
+    ],
+    "file": "Happy Endings (2011) - S01E07 - [CMv1][Bluray-1080p][AAC 5.1][x265] - Of Mice and Jazz-Kwon-Do -YELLOWBiRD.mkv",
+    "server": [
+     "4078025"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 293170,
+    "season": 1,
+    "number": 8,
+    "absolute": null,
+    "name": "The Girl With the David Tattoo",
+    "date": "2011-05-11",
+    "seconds": 1267.892,
+    "items": [
+     588669
+    ],
+    "file": "Happy Endings (2011) - S01E08 - [CMv1][Bluray-1080p][AAC 5.1][x265] - Mein Coming Out -YELLOWBiRD.mkv",
+    "server": [
+     "4093026"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 293171,
+    "season": 1,
+    "number": 9,
+    "absolute": null,
+    "name": "You've Got Male",
+    "date": "2011-05-11",
+    "seconds": 1265.89,
+    "items": [
+     588670
+    ],
+    "file": "Happy Endings (2011) - S01E09 - [CMv1][Bluray-1080p][AAC 5.1][x265] - Your Couples Friends and Neighbors -YELLOWBiRD.mkv",
+    "server": [
+     "4093027"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 293172,
+    "season": 1,
+    "number": 10,
+    "absolute": null,
+    "name": "Bo Fight",
+    "date": "2011-05-18",
+    "seconds": 1293.543,
+    "items": [
+     588671
+    ],
+    "file": "Happy Endings (2011) - S01E10 - [CMv1][Bluray-1080p][AAC 5.1][x265] - Youve Got Male -YELLOWBiRD.mkv",
+    "server": [
+     "4093028"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 293173,
+    "season": 1,
+    "number": 11,
+    "absolute": null,
+    "name": "Barefoot Pedaler",
+    "date": "2011-05-18",
+    "seconds": 1257.381,
+    "items": [
+     588672
+    ],
+    "file": "Happy Endings (2011) - S01E11 - [CMv1][Bluray-1080p][AAC 5.1][x265] - The Girl With the David Tattoo -YELLOWBiRD.mkv",
+    "server": [
+     "4093029"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 293174,
+    "season": 1,
+    "number": 12,
+    "absolute": null,
+    "name": "The Shershow Redemption",
+    "date": "2011-05-25",
+    "seconds": 1281.739,
+    "items": [
+     588673
+    ],
+    "file": "Happy Endings (2011) - S01E12 - [CMv1][Bluray-1080p][AAC 5.1][x265] - Like Father Like Gun -YELLOWBiRD.mkv",
+    "server": [
+     "4083930"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 293175,
+    "season": 1,
+    "number": 13,
+    "absolute": null,
+    "name": "Why Can't You Read Me?",
+    "date": "2011-08-24",
+    "seconds": 1284.617,
+    "items": [
+     588674
+    ],
+    "file": "Happy Endings (2011) - S01E13 - [CMv1][Bluray-1080p][AAC 5.1][x265] - The Shershow Redemption -YELLOWBiRD.mkv",
+    "server": [
+     "4135046"
+    ],
+    "converted": ""
+   }
+  ],
+  "episodes": [
+   {
+    "season": 0,
+    "number": 1,
+    "absolute": null,
+    "id": "4286438",
+    "name": "Happy Rides Webisode 1",
+    "date": "2012-02-29",
+    "seconds": 120
+   },
+   {
+    "season": 0,
+    "number": 2,
+    "absolute": null,
+    "id": "4286439",
+    "name": "Happy Rides Webisode 2",
+    "date": "2012-03-07",
+    "seconds": 120
+   },
+   {
+    "season": 0,
+    "number": 3,
+    "absolute": null,
+    "id": "4286440",
+    "name": "Happy Rides Webisode 3",
+    "date": "2012-03-14",
+    "seconds": 120
+   },
+   {
+    "season": 0,
+    "number": 4,
+    "absolute": null,
+    "id": "4291445",
+    "name": "Happy Rides Webisode 4",
+    "date": "2012-03-21",
+    "seconds": 120
+   },
+   {
+    "season": 0,
+    "number": 5,
+    "absolute": null,
+    "id": "4296294",
+    "name": "Happy Rides Webisode 5",
+    "date": "2012-03-28",
+    "seconds": 120
+   },
+   {
+    "season": 0,
+    "number": 6,
+    "absolute": null,
+    "id": "4296305",
+    "name": "Happy Rides Webisode 6",
+    "date": "2012-04-04",
+    "seconds": 120
+   },
+   {
+    "season": 0,
+    "number": 7,
+    "absolute": null,
+    "id": "4329636",
+    "name": "Happy Rides Behind The Scenes",
+    "date": "2012-04-04",
+    "seconds": 1500
+   },
+   {
+    "season": 0,
+    "number": 8,
+    "absolute": null,
+    "id": "4532633",
+    "name": "Happy Endings Harlem Shake",
+    "date": "2013-02-16",
+    "seconds": 60
+   },
+   {
+    "season": 0,
+    "number": 9,
+    "absolute": null,
+    "id": "6091174",
+    "name": "Happy to Be Here",
+    "date": "2016-10-29",
+    "seconds": 1500
+   },
+   {
+    "season": 0,
+    "number": 10,
+    "absolute": null,
+    "id": "7844038",
+    "name": "And The Pandemmy Goes To…",
+    "date": "2020-07-20",
+    "seconds": 1500
+   },
+   {
+    "season": 0,
+    "number": 11,
+    "absolute": null,
+    "id": "7858834",
+    "name": "Happy Endings - Special Charity Event Q&A",
+    "date": "2020-07-20",
+    "seconds": 2280
+   },
+   {
+    "season": 0,
+    "number": 12,
+    "absolute": null,
+    "id": "7852805",
+    "name": "Happy Endings Special Charity Event",
+    "date": "2020-07-20",
+    "seconds": 1680
+   },
+   {
+    "season": 1,
+    "number": 1,
+    "absolute": null,
+    "id": "2922681",
+    "name": "Pilot",
+    "date": "2011-04-13",
+    "seconds": 1500
+   },
+   {
+    "season": 1,
+    "number": 2,
+    "absolute": null,
+    "id": "2922691",
+    "name": "The Quicksand Girlfriend",
+    "date": "2011-04-13",
+    "seconds": 1500
+   },
+   {
+    "season": 1,
+    "number": 3,
+    "absolute": null,
+    "id": "2922701",
+    "name": "Your Couples Friends & Neighbors",
+    "date": "2011-04-20",
+    "seconds": 1500
+   },
+   {
+    "season": 1,
+    "number": 4,
+    "absolute": null,
+    "id": "2922711",
+    "name": "Mein Coming Out",
+    "date": "2011-04-20",
+    "seconds": 1500
+   },
+   {
+    "season": 1,
+    "number": 5,
+    "absolute": null,
+    "id": "2922721",
+    "name": "Like Father, Like Gun",
+    "date": "2011-04-27",
+    "seconds": 1500
+   },
+   {
+    "season": 1,
+    "number": 6,
+    "absolute": null,
+    "id": "4078024",
+    "name": "Of Mice & Jazz-Kwon-Do",
+    "date": "2011-05-04",
+    "seconds": 1500
+   },
+   {
+    "season": 1,
+    "number": 7,
+    "absolute": null,
+    "id": "4078025",
+    "name": "Dave of the Dead",
+    "date": "2011-05-04",
+    "seconds": 1500
+   },
+   {
+    "season": 1,
+    "number": 8,
+    "absolute": null,
+    "id": "4093026",
+    "name": "The Girl With the David Tattoo",
+    "date": "2011-05-11",
+    "seconds": 1500
+   },
+   {
+    "season": 1,
+    "number": 9,
+    "absolute": null,
+    "id": "4093027",
+    "name": "You've Got Male",
+    "date": "2011-05-11",
+    "seconds": 1500
+   },
+   {
+    "season": 1,
+    "number": 10,
+    "absolute": null,
+    "id": "4093028",
+    "name": "Bo Fight",
+    "date": "2011-05-18",
+    "seconds": 1500
+   },
+   {
+    "season": 1,
+    "number": 11,
+    "absolute": null,
+    "id": "4093029",
+    "name": "Barefoot Pedaler",
+    "date": "2011-05-18",
+    "seconds": 1500
+   },
+   {
+    "season": 1,
+    "number": 12,
+    "absolute": null,
+    "id": "4083930",
+    "name": "The Shershow Redemption",
+    "date": "2011-05-25",
+    "seconds": 1500
+   },
+   {
+    "season": 1,
+    "number": 13,
+    "absolute": null,
+    "id": "4135046",
+    "name": "Why Can't You Read Me?",
+    "date": "2011-08-24",
+    "seconds": 1500
+   },
+   {
+    "season": 2,
+    "number": 1,
+    "absolute": null,
+    "id": "4122131",
+    "name": "Blax, Snake, Home",
+    "date": "2011-09-28",
+    "seconds": 1500
+   },
+   {
+    "season": 2,
+    "number": 2,
+    "absolute": null,
+    "id": "4179579",
+    "name": "Baby Steps",
+    "date": "2011-10-05",
+    "seconds": 1500
+   },
+   {
+    "season": 2,
+    "number": 3,
+    "absolute": null,
+    "id": "4183541",
+    "name": "Yesandwitch",
+    "date": "2011-10-12",
+    "seconds": 1500
+   },
+   {
+    "season": 2,
+    "number": 4,
+    "absolute": null,
+    "id": "4183543",
+    "name": "Secrets and Limos",
+    "date": "2011-10-19",
+    "seconds": 1500
+   },
+   {
+    "season": 2,
+    "number": 5,
+    "absolute": null,
+    "id": "4191342",
+    "name": "Spooky Endings",
+    "date": "2011-10-26",
+    "seconds": 1500
+   },
+   {
+    "season": 2,
+    "number": 6,
+    "absolute": null,
+    "id": "4191343",
+    "name": "Lying Around",
+    "date": "2011-11-02",
+    "seconds": 1500
+   },
+   {
+    "season": 2,
+    "number": 7,
+    "absolute": null,
+    "id": "4197896",
+    "name": "The Code War",
+    "date": "2011-11-16",
+    "seconds": 1500
+   },
+   {
+    "season": 2,
+    "number": 8,
+    "absolute": null,
+    "id": "4197897",
+    "name": "Full Court Dress",
+    "date": "2011-11-23",
+    "seconds": 1500
+   },
+   {
+    "season": 2,
+    "number": 9,
+    "absolute": null,
+    "id": "4204807",
+    "name": "Grinches Be Crazy",
+    "date": "2011-12-07",
+    "seconds": 1500
+   },
+   {
+    "season": 2,
+    "number": 10,
+    "absolute": null,
+    "id": "4204808",
+    "name": "The Shrink, the Dare, Her Date and Her Brother",
+    "date": "2012-01-04",
+    "seconds": 1500
+   },
+   {
+    "season": 2,
+    "number": 11,
+    "absolute": null,
+    "id": "4204809",
+    "name": "Meet the Parrots",
+    "date": "2012-01-11",
+    "seconds": 1500
+   },
+   {
+    "season": 2,
+    "number": 12,
+    "absolute": null,
+    "id": "4204810",
+    "name": "Makin' Changes",
+    "date": "2012-01-18",
+    "seconds": 1500
+   },
+   {
+    "season": 2,
+    "number": 13,
+    "absolute": null,
+    "id": "4255376",
+    "name": "The St. Valentine's Day Maxssacre",
+    "date": "2012-02-08",
+    "seconds": 1500
+   },
+   {
+    "season": 2,
+    "number": 14,
+    "absolute": null,
+    "id": "4255378",
+    "name": "Everybody Loves Grant",
+    "date": "2012-02-15",
+    "seconds": 1500
+   },
+   {
+    "season": 2,
+    "number": 15,
+    "absolute": null,
+    "id": "4257281",
+    "name": "The Butterfly Effect Effect",
+    "date": "2012-02-22",
+    "seconds": 1500
+   },
+   {
+    "season": 2,
+    "number": 16,
+    "absolute": null,
+    "id": "4258915",
+    "name": "Cocktails & Dreams",
+    "date": "2012-02-29",
+    "seconds": 1500
+   },
+   {
+    "season": 2,
+    "number": 17,
+    "absolute": null,
+    "id": "4278340",
+    "name": "The Kerkovich Way",
+    "date": "2012-03-07",
+    "seconds": 1500
+   },
+   {
+    "season": 2,
+    "number": 18,
+    "absolute": null,
+    "id": "4278341",
+    "name": "Party of Six",
+    "date": "2012-03-14",
+    "seconds": 1500
+   },
+   {
+    "season": 2,
+    "number": 19,
+    "absolute": null,
+    "id": "4278342",
+    "name": "You Snooze, You Bruise",
+    "date": "2012-03-21",
+    "seconds": 1500
+   },
+   {
+    "season": 2,
+    "number": 20,
+    "absolute": null,
+    "id": "4292475",
+    "name": "Big White Lies",
+    "date": "2012-03-28",
+    "seconds": 1500
+   },
+   {
+    "season": 2,
+    "number": 21,
+    "absolute": null,
+    "id": "4293739",
+    "name": "Four Weddings and a Funeral (Minus Three Weddings and One Funeral)",
+    "date": "2012-04-04",
+    "seconds": 1500
+   },
+   {
+    "season": 3,
+    "number": 1,
+    "absolute": null,
+    "id": "4326017",
+    "name": "Cazsh Dummy Spillionaires",
+    "date": "2012-10-23",
+    "seconds": 1500
+   },
+   {
+    "season": 3,
+    "number": 2,
+    "absolute": null,
+    "id": "4383981",
+    "name": "Sabado Free-Gante",
+    "date": "2012-10-30",
+    "seconds": 1500
+   },
+   {
+    "season": 3,
+    "number": 3,
+    "absolute": null,
+    "id": "4397152",
+    "name": "Boyz II Menorah",
+    "date": "2012-11-13",
+    "seconds": 1500
+   },
+   {
+    "season": 3,
+    "number": 4,
+    "absolute": null,
+    "id": "4397153",
+    "name": "More Like Stanksgiving",
+    "date": "2012-11-20",
+    "seconds": 1500
+   },
+   {
+    "season": 3,
+    "number": 5,
+    "absolute": null,
+    "id": "4397154",
+    "name": "P&P Romance Factory",
+    "date": "2012-12-04",
+    "seconds": 1500
+   },
+   {
+    "season": 3,
+    "number": 6,
+    "absolute": null,
+    "id": "4401778",
+    "name": "To Serb with Love",
+    "date": "2012-12-11",
+    "seconds": 1500
+   },
+   {
+    "season": 3,
+    "number": 7,
+    "absolute": null,
+    "id": "4401779",
+    "name": "No-Ho-Ho",
+    "date": "2012-12-18",
+    "seconds": 1500
+   },
+   {
+    "season": 3,
+    "number": 8,
+    "absolute": null,
+    "id": "4437757",
+    "name": "Fowl Play/Date",
+    "date": "2013-01-06",
+    "seconds": 1500
+   },
+   {
+    "season": 3,
+    "number": 9,
+    "absolute": null,
+    "id": "4437756",
+    "name": "Ordinary Extraordinary Love",
+    "date": "2013-01-08",
+    "seconds": 1500
+   },
+   {
+    "season": 3,
+    "number": 10,
+    "absolute": null,
+    "id": "4320190",
+    "name": "KickBall 2: The Kickening",
+    "date": "2013-01-13",
+    "seconds": 1500
+   },
+   {
+    "season": 3,
+    "number": 11,
+    "absolute": null,
+    "id": "4437759",
+    "name": "The Ex Factor",
+    "date": "2013-01-15",
+    "seconds": 1500
+   },
+   {
+    "season": 3,
+    "number": 12,
+    "absolute": null,
+    "id": "4437760",
+    "name": "The Marry Prankster",
+    "date": "2013-01-29",
+    "seconds": 1500
+   },
+   {
+    "season": 3,
+    "number": 13,
+    "absolute": null,
+    "id": "4437761",
+    "name": "Our Best Friend's Wedding",
+    "date": "2013-01-29",
+    "seconds": 1500
+   },
+   {
+    "season": 3,
+    "number": 14,
+    "absolute": null,
+    "id": "4444673",
+    "name": "In the Heat of the Noche",
+    "date": "2013-03-29",
+    "seconds": 1500
+   },
+   {
+    "season": 3,
+    "number": 15,
+    "absolute": null,
+    "id": "4458659",
+    "name": "The Straight Dope",
+    "date": "2013-03-29",
+    "seconds": 1500
+   },
+   {
+    "season": 3,
+    "number": 16,
+    "absolute": null,
+    "id": "4458660",
+    "name": "The Incident",
+    "date": "2013-04-05",
+    "seconds": 1500
+   },
+   {
+    "season": 3,
+    "number": 17,
+    "absolute": null,
+    "id": "4458661",
+    "name": "Bros Before Bros",
+    "date": "2013-04-05",
+    "seconds": 1500
+   },
+   {
+    "season": 3,
+    "number": 18,
+    "absolute": null,
+    "id": "4502146",
+    "name": "She Got Game Night",
+    "date": "2013-04-12",
+    "seconds": 1500
+   },
+   {
+    "season": 3,
+    "number": 19,
+    "absolute": null,
+    "id": "4502147",
+    "name": "The Storm Before the Calm",
+    "date": "2013-04-12",
+    "seconds": 1500
+   },
+   {
+    "season": 3,
+    "number": 20,
+    "absolute": null,
+    "id": "4502148",
+    "name": "The Ballad of Lon Sarofsky",
+    "date": "2013-04-19",
+    "seconds": 1500
+   },
+   {
+    "season": 3,
+    "number": 21,
+    "absolute": null,
+    "id": "4517757",
+    "name": "Un-sabotagable",
+    "date": "2013-04-26",
+    "seconds": 1500
+   },
+   {
+    "season": 3,
+    "number": 22,
+    "absolute": null,
+    "id": "4517759",
+    "name": "Deuce Babylove 2: Electric Babydeuce",
+    "date": "2013-05-03",
+    "seconds": 1500
+   },
+   {
+    "season": 3,
+    "number": 23,
+    "absolute": null,
+    "id": "4535595",
+    "name": "Brothas & Sisters",
+    "date": "2013-05-03",
+    "seconds": 1500
+   }
+  ]
+ },
+ "themoviedb": {
+  "names": [
+   "Happy Endings"
+  ],
+  "absolute": false,
+  "files": [
+   {
+    "entry": 293163,
+    "season": 1,
+    "number": 1,
+    "absolute": null,
+    "name": "Pilot",
+    "date": "2011-04-13",
+    "seconds": 1299.006,
+    "items": [
+     588662
+    ],
+    "file": "Happy Endings (2011) - S01E01 - [CMv1][Bluray-1080p][AAC 5.1][x265] - Pilot -YELLOWBiRD.mkv",
+    "server": [
+     "770726"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 293164,
+    "season": 1,
+    "number": 2,
+    "absolute": null,
+    "name": "The Quicksand Girlfriend",
+    "date": "2011-04-13",
+    "seconds": 1266.766,
+    "items": [
+     588663
+    ],
+    "file": "Happy Endings (2011) - S01E02 - [CMv1][Bluray-1080p][AAC 5.1][x265] - Bo Fight -YELLOWBiRD.mkv",
+    "server": [
+     "770728"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 293165,
+    "season": 1,
+    "number": 3,
+    "absolute": null,
+    "name": "Your Couples Friends & Neighbors",
+    "date": "2011-04-20",
+    "seconds": 1263.513,
+    "items": [
+     588664
+    ],
+    "file": "Happy Endings (2011) - S01E03 - [CMv1][Bluray-1080p][AAC 5.1][x265] - Barefoot Pedaler -YELLOWBiRD.mkv",
+    "server": [
+     "770727"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 293166,
+    "season": 1,
+    "number": 4,
+    "absolute": null,
+    "name": "Mein Coming Out",
+    "date": "2011-04-20",
+    "seconds": 1252.376,
+    "items": [
+     588665
+    ],
+    "file": "Happy Endings (2011) - S01E04 - [CMv1][Bluray-1080p][AAC 5.1][x265] - Dave of the Dead -YELLOWBiRD.mkv",
+    "server": [
+     "770729"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 293167,
+    "season": 1,
+    "number": 5,
+    "absolute": null,
+    "name": "Like Father, Like Gun",
+    "date": "2011-04-27",
+    "seconds": 1291.958,
+    "items": [
+     588666
+    ],
+    "file": "Happy Endings (2011) - S01E05 - [CMv1][Bluray-1080p][AAC 5.1][x265] - The Quicksand Girlfriend -YELLOWBiRD.mkv",
+    "server": [
+     "770730"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 293168,
+    "season": 1,
+    "number": 6,
+    "absolute": null,
+    "name": "Of Mice & Jazz-Kwon-Do",
+    "date": "2011-05-04",
+    "seconds": 1294.996,
+    "items": [
+     588667
+    ],
+    "file": "Happy Endings (2011) - S01E06 - [CMv1][Bluray-1080p][AAC 5.1][x265] - Why Cant You Read Me -YELLOWBiRD.mkv",
+    "server": [
+     "770732"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 293169,
+    "season": 1,
+    "number": 7,
+    "absolute": null,
+    "name": "Dave of the Dead",
+    "date": "2011-05-04",
+    "seconds": 1279.403,
+    "items": [
+     588668
+    ],
+    "file": "Happy Endings (2011) - S01E07 - [CMv1][Bluray-1080p][AAC 5.1][x265] - Of Mice and Jazz-Kwon-Do -YELLOWBiRD.mkv",
+    "server": [
+     "770731"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 293170,
+    "season": 1,
+    "number": 8,
+    "absolute": null,
+    "name": "The Girl With the David Tattoo",
+    "date": "2011-05-11",
+    "seconds": 1267.892,
+    "items": [
+     588669
+    ],
+    "file": "Happy Endings (2011) - S01E08 - [CMv1][Bluray-1080p][AAC 5.1][x265] - Mein Coming Out -YELLOWBiRD.mkv",
+    "server": [
+     "770734"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 293171,
+    "season": 1,
+    "number": 9,
+    "absolute": null,
+    "name": "You've Got Male",
+    "date": "2011-05-11",
+    "seconds": 1265.89,
+    "items": [
+     588670
+    ],
+    "file": "Happy Endings (2011) - S01E09 - [CMv1][Bluray-1080p][AAC 5.1][x265] - Your Couples Friends and Neighbors -YELLOWBiRD.mkv",
+    "server": [
+     "770733"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 293172,
+    "season": 1,
+    "number": 10,
+    "absolute": null,
+    "name": "Bo Fight",
+    "date": "2011-05-18",
+    "seconds": 1293.543,
+    "items": [
+     588671
+    ],
+    "file": "Happy Endings (2011) - S01E10 - [CMv1][Bluray-1080p][AAC 5.1][x265] - Youve Got Male -YELLOWBiRD.mkv",
+    "server": [
+     "770735"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 293173,
+    "season": 1,
+    "number": 11,
+    "absolute": null,
+    "name": "Barefoot Pedaler",
+    "date": "2011-05-18",
+    "seconds": 1257.381,
+    "items": [
+     588672
+    ],
+    "file": "Happy Endings (2011) - S01E11 - [CMv1][Bluray-1080p][AAC 5.1][x265] - The Girl With the David Tattoo -YELLOWBiRD.mkv",
+    "server": [
+     "770736"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 293174,
+    "season": 1,
+    "number": 12,
+    "absolute": null,
+    "name": "The Shershow Redemption",
+    "date": "2011-05-25",
+    "seconds": 1281.739,
+    "items": [
+     588673
+    ],
+    "file": "Happy Endings (2011) - S01E12 - [CMv1][Bluray-1080p][AAC 5.1][x265] - Like Father Like Gun -YELLOWBiRD.mkv",
+    "server": [
+     "770738"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 293175,
+    "season": 1,
+    "number": 13,
+    "absolute": null,
+    "name": "Why Can't You Read Me?",
+    "date": "2011-08-24",
+    "seconds": 1284.617,
+    "items": [
+     588674
+    ],
+    "file": "Happy Endings (2011) - S01E13 - [CMv1][Bluray-1080p][AAC 5.1][x265] - The Shershow Redemption -YELLOWBiRD.mkv",
+    "server": [
+     "770737"
+    ],
+    "converted": ""
+   }
+  ],
+  "episodes": [
+   {
+    "season": 0,
+    "number": 1,
+    "absolute": null,
+    "id": "770739",
+    "name": "Happy Rides Webisode 1",
+    "date": "2012-02-29",
+    "seconds": 1320
+   },
+   {
+    "season": 0,
+    "number": 2,
+    "absolute": null,
+    "id": "770740",
+    "name": "Happy Rides Webisode 2",
+    "date": "2012-03-07",
+    "seconds": 1320
+   },
+   {
+    "season": 0,
+    "number": 3,
+    "absolute": null,
+    "id": "770741",
+    "name": "Happy Rides Webisode 3",
+    "date": "2012-03-14",
+    "seconds": 1320
+   },
+   {
+    "season": 0,
+    "number": 4,
+    "absolute": null,
+    "id": "770742",
+    "name": "Happy Rides Webisode 4",
+    "date": "2012-03-21",
+    "seconds": 1320
+   },
+   {
+    "season": 0,
+    "number": 5,
+    "absolute": null,
+    "id": "770744",
+    "name": "Happy Rides Webisode 5",
+    "date": "2012-03-28",
+    "seconds": 1320
+   },
+   {
+    "season": 0,
+    "number": 6,
+    "absolute": null,
+    "id": "770743",
+    "name": "Happy Rides Webisode 6",
+    "date": "2012-04-04",
+    "seconds": 1320
+   },
+   {
+    "season": 0,
+    "number": 7,
+    "absolute": null,
+    "id": "770745",
+    "name": "Happy Rides Behind The Scenes",
+    "date": "2012-04-04",
+    "seconds": 1320
+   },
+   {
+    "season": 0,
+    "number": 8,
+    "absolute": null,
+    "id": "770746",
+    "name": "Happy Endings Harlem Shake",
+    "date": null,
+    "seconds": 60
+   },
+   {
+    "season": 0,
+    "number": 9,
+    "absolute": null,
+    "id": "3098155",
+    "name": "Happy to Be Here",
+    "date": "2016-10-29",
+    "seconds": 1320
+   },
+   {
+    "season": 0,
+    "number": 10,
+    "absolute": null,
+    "id": "3042962",
+    "name": "And The Pandemmy Goes To…",
+    "date": "2020-07-20",
+    "seconds": 1320
+   },
+   {
+    "season": 0,
+    "number": 11,
+    "absolute": null,
+    "id": "3098156",
+    "name": "Happy Endings - Special Charity Event Q&A",
+    "date": "2020-07-20",
+    "seconds": 1320
+   },
+   {
+    "season": 0,
+    "number": 12,
+    "absolute": null,
+    "id": "3098157",
+    "name": "Happy Endings Special Charity Event",
+    "date": "2020-07-20",
+    "seconds": 1320
+   },
+   {
+    "season": 1,
+    "number": 1,
+    "absolute": null,
+    "id": "770726",
+    "name": "Pilot",
+    "date": "2011-04-13",
+    "seconds": 1320
+   },
+   {
+    "season": 1,
+    "number": 2,
+    "absolute": null,
+    "id": "770728",
+    "name": "The Quicksand Girlfriend",
+    "date": "2011-04-13",
+    "seconds": 1320
+   },
+   {
+    "season": 1,
+    "number": 3,
+    "absolute": null,
+    "id": "770727",
+    "name": "Your Couples Friends & Neighbors",
+    "date": "2011-04-20",
+    "seconds": 1320
+   },
+   {
+    "season": 1,
+    "number": 4,
+    "absolute": null,
+    "id": "770729",
+    "name": "Mein Coming Out",
+    "date": "2011-04-20",
+    "seconds": 1320
+   },
+   {
+    "season": 1,
+    "number": 5,
+    "absolute": null,
+    "id": "770730",
+    "name": "Like Father, Like Gun",
+    "date": "2011-04-27",
+    "seconds": 1320
+   },
+   {
+    "season": 1,
+    "number": 6,
+    "absolute": null,
+    "id": "770732",
+    "name": "Of Mice & Jazz-Kwon-Do",
+    "date": "2011-05-04",
+    "seconds": 1320
+   },
+   {
+    "season": 1,
+    "number": 7,
+    "absolute": null,
+    "id": "770731",
+    "name": "Dave of the Dead",
+    "date": "2011-05-04",
+    "seconds": 1320
+   },
+   {
+    "season": 1,
+    "number": 8,
+    "absolute": null,
+    "id": "770734",
+    "name": "The Girl With the David Tattoo",
+    "date": "2011-05-11",
+    "seconds": 1320
+   },
+   {
+    "season": 1,
+    "number": 9,
+    "absolute": null,
+    "id": "770733",
+    "name": "You've Got Male",
+    "date": "2011-05-11",
+    "seconds": 1320
+   },
+   {
+    "season": 1,
+    "number": 10,
+    "absolute": null,
+    "id": "770735",
+    "name": "Bo Fight",
+    "date": "2011-05-18",
+    "seconds": 1320
+   },
+   {
+    "season": 1,
+    "number": 11,
+    "absolute": null,
+    "id": "770736",
+    "name": "Barefoot Pedaler",
+    "date": "2011-05-18",
+    "seconds": 1320
+   },
+   {
+    "season": 1,
+    "number": 12,
+    "absolute": null,
+    "id": "770738",
+    "name": "The Shershow Redemption",
+    "date": "2011-05-25",
+    "seconds": 1320
+   },
+   {
+    "season": 1,
+    "number": 13,
+    "absolute": null,
+    "id": "770737",
+    "name": "Why Can't You Read Me?",
+    "date": "2011-08-24",
+    "seconds": 1320
+   },
+   {
+    "season": 2,
+    "number": 1,
+    "absolute": null,
+    "id": "770747",
+    "name": "Blax, Snake, Home",
+    "date": "2011-09-28",
+    "seconds": 1320
+   },
+   {
+    "season": 2,
+    "number": 2,
+    "absolute": null,
+    "id": "770748",
+    "name": "Baby Steps",
+    "date": "2011-10-05",
+    "seconds": 1320
+   },
+   {
+    "season": 2,
+    "number": 3,
+    "absolute": null,
+    "id": "770749",
+    "name": "Yesandwitch",
+    "date": "2011-10-12",
+    "seconds": 1320
+   },
+   {
+    "season": 2,
+    "number": 4,
+    "absolute": null,
+    "id": "770751",
+    "name": "Secrets and Limos",
+    "date": "2011-10-19",
+    "seconds": 1320
+   },
+   {
+    "season": 2,
+    "number": 5,
+    "absolute": null,
+    "id": "770750",
+    "name": "Spooky Endings",
+    "date": "2011-10-26",
+    "seconds": 1320
+   },
+   {
+    "season": 2,
+    "number": 6,
+    "absolute": null,
+    "id": "770752",
+    "name": "Lying Around",
+    "date": "2011-11-02",
+    "seconds": 1320
+   },
+   {
+    "season": 2,
+    "number": 7,
+    "absolute": null,
+    "id": "770754",
+    "name": "The Code War",
+    "date": "2011-11-16",
+    "seconds": 1320
+   },
+   {
+    "season": 2,
+    "number": 8,
+    "absolute": null,
+    "id": "770755",
+    "name": "Full Court Dress",
+    "date": "2011-11-23",
+    "seconds": 1320
+   },
+   {
+    "season": 2,
+    "number": 9,
+    "absolute": null,
+    "id": "770753",
+    "name": "Grinches Be Crazy",
+    "date": "2011-12-07",
+    "seconds": 1320
+   },
+   {
+    "season": 2,
+    "number": 10,
+    "absolute": null,
+    "id": "770757",
+    "name": "The Shrink, the Dare, Her Date and Her Brother",
+    "date": "2012-01-04",
+    "seconds": 1320
+   },
+   {
+    "season": 2,
+    "number": 11,
+    "absolute": null,
+    "id": "770756",
+    "name": "Meat the Parrots",
+    "date": "2012-01-11",
+    "seconds": 1320
+   },
+   {
+    "season": 2,
+    "number": 12,
+    "absolute": null,
+    "id": "770758",
+    "name": "Makin' Changes",
+    "date": "2012-01-18",
+    "seconds": 1320
+   },
+   {
+    "season": 2,
+    "number": 13,
+    "absolute": null,
+    "id": "770759",
+    "name": "The St. Valentine's Day Maxssacre",
+    "date": "2012-02-08",
+    "seconds": 1320
+   },
+   {
+    "season": 2,
+    "number": 14,
+    "absolute": null,
+    "id": "770760",
+    "name": "Everybody Loves Grant",
+    "date": "2012-02-15",
+    "seconds": 1320
+   },
+   {
+    "season": 2,
+    "number": 15,
+    "absolute": null,
+    "id": "770761",
+    "name": "The Butterfly Effect Effect",
+    "date": "2012-02-22",
+    "seconds": 1320
+   },
+   {
+    "season": 2,
+    "number": 16,
+    "absolute": null,
+    "id": "770762",
+    "name": "Cocktails & Dreams",
+    "date": "2012-02-29",
+    "seconds": 1320
+   },
+   {
+    "season": 2,
+    "number": 17,
+    "absolute": null,
+    "id": "770763",
+    "name": "The Kerkovich Way",
+    "date": "2012-03-07",
+    "seconds": 1320
+   },
+   {
+    "season": 2,
+    "number": 18,
+    "absolute": null,
+    "id": "770764",
+    "name": "Party of Six",
+    "date": "2012-03-14",
+    "seconds": 1320
+   },
+   {
+    "season": 2,
+    "number": 19,
+    "absolute": null,
+    "id": "770765",
+    "name": "You Snooze, You Bruise",
+    "date": "2012-03-21",
+    "seconds": 1320
+   },
+   {
+    "season": 2,
+    "number": 20,
+    "absolute": null,
+    "id": "770766",
+    "name": "Big White Lies",
+    "date": "2012-03-28",
+    "seconds": 1320
+   },
+   {
+    "season": 2,
+    "number": 21,
+    "absolute": null,
+    "id": "770767",
+    "name": "Four Weddings and a Funeral (Minus Three Weddings and One Funeral)",
+    "date": "2012-04-04",
+    "seconds": 1320
+   },
+   {
+    "season": 3,
+    "number": 1,
+    "absolute": null,
+    "id": "770768",
+    "name": "Cazsh Dummy Spillionaires",
+    "date": "2012-10-23",
+    "seconds": 1320
+   },
+   {
+    "season": 3,
+    "number": 2,
+    "absolute": null,
+    "id": "770769",
+    "name": "Sabado Free-Gante",
+    "date": "2012-10-30",
+    "seconds": 1320
+   },
+   {
+    "season": 3,
+    "number": 3,
+    "absolute": null,
+    "id": "770770",
+    "name": "Boyz II Menorah",
+    "date": "2012-11-13",
+    "seconds": 1320
+   },
+   {
+    "season": 3,
+    "number": 4,
+    "absolute": null,
+    "id": "770771",
+    "name": "More Like Stanksgiving",
+    "date": "2012-11-20",
+    "seconds": 1320
+   },
+   {
+    "season": 3,
+    "number": 5,
+    "absolute": null,
+    "id": "770772",
+    "name": "P&P Romance Factory",
+    "date": "2012-12-04",
+    "seconds": 1320
+   },
+   {
+    "season": 3,
+    "number": 6,
+    "absolute": null,
+    "id": "770773",
+    "name": "To Serb with Love",
+    "date": "2012-12-11",
+    "seconds": 1320
+   },
+   {
+    "season": 3,
+    "number": 7,
+    "absolute": null,
+    "id": "770774",
+    "name": "No-Ho-Ho",
+    "date": "2012-12-18",
+    "seconds": 1320
+   },
+   {
+    "season": 3,
+    "number": 8,
+    "absolute": null,
+    "id": "770775",
+    "name": "Fowl Play/Date",
+    "date": "2013-01-06",
+    "seconds": 1320
+   },
+   {
+    "season": 3,
+    "number": 9,
+    "absolute": null,
+    "id": "770776",
+    "name": "Ordinary Extraordinary Love",
+    "date": "2013-01-08",
+    "seconds": 1320
+   },
+   {
+    "season": 3,
+    "number": 10,
+    "absolute": null,
+    "id": "770789",
+    "name": "KickBall 2: The Kickening",
+    "date": "2013-01-13",
+    "seconds": 1320
+   },
+   {
+    "season": 3,
+    "number": 11,
+    "absolute": null,
+    "id": "770777",
+    "name": "The Ex Factor",
+    "date": "2013-01-15",
+    "seconds": 1320
+   },
+   {
+    "season": 3,
+    "number": 12,
+    "absolute": null,
+    "id": "770778",
+    "name": "The Marry Prankster",
+    "date": "2013-01-29",
+    "seconds": 1320
+   },
+   {
+    "season": 3,
+    "number": 13,
+    "absolute": null,
+    "id": "770780",
+    "name": "Our Best Friend's Wedding",
+    "date": "2013-01-29",
+    "seconds": 1320
+   },
+   {
+    "season": 3,
+    "number": 14,
+    "absolute": null,
+    "id": "770781",
+    "name": "In the Heat of the Noche",
+    "date": "2013-03-29",
+    "seconds": 1320
+   },
+   {
+    "season": 3,
+    "number": 15,
+    "absolute": null,
+    "id": "770779",
+    "name": "The Straight Dope",
+    "date": "2013-03-29",
+    "seconds": 1320
+   },
+   {
+    "season": 3,
+    "number": 16,
+    "absolute": null,
+    "id": "770783",
+    "name": "The Incident",
+    "date": "2013-04-05",
+    "seconds": 1320
+   },
+   {
+    "season": 3,
+    "number": 17,
+    "absolute": null,
+    "id": "770784",
+    "name": "Bros Before Bros",
+    "date": "2013-04-05",
+    "seconds": 1320
+   },
+   {
+    "season": 3,
+    "number": 18,
+    "absolute": null,
+    "id": "770782",
+    "name": "She Got Game Night",
+    "date": "2013-04-12",
+    "seconds": 1320
+   },
+   {
+    "season": 3,
+    "number": 19,
+    "absolute": null,
+    "id": "770785",
+    "name": "The Storm Before the Calm",
+    "date": "2013-04-12",
+    "seconds": 1320
+   },
+   {
+    "season": 3,
+    "number": 20,
+    "absolute": null,
+    "id": "770790",
+    "name": "The Ballad of Lon Sarofsky",
+    "date": "2013-04-26",
+    "seconds": 1320
+   },
+   {
+    "season": 3,
+    "number": 21,
+    "absolute": null,
+    "id": "770786",
+    "name": "Un-sabotagable",
+    "date": "2013-04-26",
+    "seconds": 1320
+   },
+   {
+    "season": 3,
+    "number": 22,
+    "absolute": null,
+    "id": "770788",
+    "name": "Deuce Babylove 2: Electric Babydeuce",
+    "date": "2013-05-03",
+    "seconds": 1320
+   },
+   {
+    "season": 3,
+    "number": 23,
+    "absolute": null,
+    "id": "770787",
+    "name": "Brothas & Sisters",
+    "date": "2013-05-03",
+    "seconds": 1320
+   }
+  ]
+ }
+}

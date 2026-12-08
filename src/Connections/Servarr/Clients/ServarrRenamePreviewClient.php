@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Clients;
 
+use App\Config\SettingsRegistry;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Core\Logging\LogCategory;
 
@@ -39,7 +40,10 @@ class ServarrRenamePreviewClient extends AbstractServarrClient
         $this->logger->debug('getPreview: fetching itemId=' . $itemId, LogCategory::forClass(self::class));
 
         $url = $context->getApiPrefix() . '/rename?' . $context->getIdField() . '=' . $itemId;
-        $renameList = $this->getJsonList($context, $url, 'Error fetching rename preview for ID ' . $itemId);
+        // The manager works out the new name of every file of the title before it answers, which
+        // took 21 seconds for a series of 243 files on a quarter of a core, so the read keeps the
+        // limit of any request rather than the read limit of a title.
+        $renameList = $this->getJsonList($context, $url, 'Error fetching rename preview for ID ' . $itemId, timeoutSeconds: SettingsRegistry::HTTP_TIMEOUT_SECONDS);
         if ($renameList === null) {
             return null;
         }

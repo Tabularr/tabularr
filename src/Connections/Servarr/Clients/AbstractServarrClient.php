@@ -48,6 +48,9 @@ abstract class AbstractServarrClient
      *
      * @param LogLevel $transportFailureLevel the level of a transport or HTTP failure, lower
      *        for a caller that retries the read itself
+     * @param int $timeoutSeconds How long the whole read may take. A read of one title or one
+     *        setting keeps {@see SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS}, and a lookup the
+     *        manager forwards to its metadata service passes the limit of any request.
      * @return array<mixed>|null
      */
     protected function getJsonArray(
@@ -55,8 +58,9 @@ abstract class AbstractServarrClient
         string         $url,
         string         $errorContext,
         LogLevel       $transportFailureLevel = LogLevel::Error,
+        int            $timeoutSeconds = SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS,
     ): ?array {
-        return $this->getJson($context, $url, $errorContext, $transportFailureLevel, false);
+        return $this->getJson($context, $url, $errorContext, $transportFailureLevel, false, $timeoutSeconds);
     }
 
     /**
@@ -71,16 +75,17 @@ abstract class AbstractServarrClient
         string         $url,
         string         $errorContext,
         LogLevel       $transportFailureLevel = LogLevel::Error,
+        int            $timeoutSeconds = SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS,
     ): ?array {
-        $list = $this->getJson($context, $url, $errorContext, $transportFailureLevel, true);
+        $list = $this->getJson($context, $url, $errorContext, $transportFailureLevel, true, $timeoutSeconds);
 
         return $list === null ? null : array_values($list);
     }
 
     /** @return array<mixed>|null */
-    private function getJson(ServarrContext $context, string $url, string $errorContext, LogLevel $transportFailureLevel, bool $list): ?array
+    private function getJson(ServarrContext $context, string $url, string $errorContext, LogLevel $transportFailureLevel, bool $list, int $timeoutSeconds): ?array
     {
-        $body = $this->getRawJsonBody($context, $url, $errorContext, $transportFailureLevel);
+        $body = $this->getRawJsonBody($context, $url, $errorContext, $transportFailureLevel, $timeoutSeconds);
         if ($body === null) {
             return null;
         }
@@ -142,7 +147,7 @@ abstract class AbstractServarrClient
             return [];
         }
 
-        $responses = $this->httpClient->getConcurrent($urls, ['X-Api-Key: ' . $context->getApiKey()], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]);
+        $responses = $this->httpClient->getConcurrent($urls, ['X-Api-Key: ' . $context->getApiKey()], self::readOptions());
 
         /** @var array<int, array<mixed>|null> $decoded */
         $decoded = [];
@@ -209,6 +214,19 @@ abstract class AbstractServarrClient
     }
 
     /**
+     * The options of a read of one title or one setting, whose answer is whole in memory and
+     * comes within {@see SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS}, so a manager that
+     * accepts the connection and never answers costs a task that long for each title and not
+     * the limit of any request.
+     *
+     * @return array{max_bytes: int, timeout: int}
+     */
+    protected static function readOptions(int $timeoutSeconds = SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS): array
+    {
+        return ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => $timeoutSeconds];
+    }
+
+    /**
      * The transport half of {@see getJsonArray()}: an authenticated GET returning the raw
      * response body, or null on a transport or HTTP failure, logged and failure-tracked.
      */
@@ -217,8 +235,9 @@ abstract class AbstractServarrClient
         string         $url,
         string         $errorContext,
         LogLevel       $transportFailureLevel = LogLevel::Error,
+        int            $timeoutSeconds = SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS,
     ): ?string {
-        $response = $this->httpClient->get($url, ['X-Api-Key: ' . $context->getApiKey()], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]);
+        $response = $this->httpClient->get($url, ['X-Api-Key: ' . $context->getApiKey()], self::readOptions($timeoutSeconds));
 
         if (!$response['ok']) {
             $this->logger->log($transportFailureLevel, $errorContext . ': ' . UrlRedactor::redactHttpMessage($response['error'] ?? ('HTTP ' . $response['status']), $url, ['X-Api-Key: ' . $context->getApiKey()]), $this->clientCategory());
@@ -408,7 +427,7 @@ abstract class AbstractServarrClient
             return true;
         }
         $url = $context->getApiPrefix() . '/system/status';
-        $response = $this->httpClient->get($url, ['Accept: application/json', 'X-Api-Key: ' . $context->getApiKey()], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]);
+        $response = $this->httpClient->get($url, ['Accept: application/json', 'X-Api-Key: ' . $context->getApiKey()], self::readOptions());
         $status = $response['ok'] ? Json::decodeValue($response['body'], $error) : null;
         $appName = is_array($status) ? strtolower(Cast::toString($status['appName'] ?? '')) : '';
         // Radarr 3.2.2 names no app in its status, which holds the version and the folders it runs from.

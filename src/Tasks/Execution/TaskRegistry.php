@@ -1826,18 +1826,18 @@ class TaskRegistry implements TaskLabels
         );
 
         // Look for New Orders, from the Set Episode Order in Media Servers dialog, which fetches the series' orders from TMDB
-        // and TVDB again and asks Plex to refresh each, so a dialog of many series holds no web worker.
+        // and TVDB again and asks the media server to refresh each, so a dialog of many series holds no web worker.
         $definitions[] = new TaskDefinition(
             'bc2eaf70',
             \App\Tasks\System\LookForNewOrdersSystemTask::class,
             'Look for New Orders',
-            'The orders of series are fetched from TMDB and TVDB again, and Plex is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Media Servers dialog starts this task and reads the series again when it ends.',
+            'The orders of series are fetched from TMDB and TVDB again, and the media server is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Media Servers dialog starts this task and reads the series again when it ends.',
             false,
             false,
             1,
             TaskDefinition::SCOPE_SYSTEM,
             [
-                ['key' => \App\Tasks\System\LookForNewOrdersSystemTask::OPTION_CONNECTION, 'type' => 'tag-input', 'suggest' => ValueCatalog::Connection, RowReference::KEY => RowReference::Connection, 'label' => 'Plex Connection', 'description' => 'The Plex connection that is asked to refresh the series.'],
+                ['key' => \App\Tasks\System\LookForNewOrdersSystemTask::OPTION_CONNECTION, 'type' => 'tag-input', 'suggest' => ValueCatalog::Connection, RowReference::KEY => RowReference::Connection, 'label' => 'Media Server Connection', 'description' => 'The Plex, Jellyfin, or Emby connection that is asked to refresh the series.'],
                 ['key' => \App\Tasks\System\LookForNewOrdersSystemTask::OPTION_SERIES, 'type' => 'tag-input', RowReference::KEY => RowReference::Record, 'label' => 'Series', 'description' => 'Each series by its ID. The Set Episode Order dialog fills it in.'],
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],

@@ -22,6 +22,7 @@ use App\Core\Utils\DbClock;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\TitleYear;
 use App\MediaManager\MediaManagerWinningRow;
+use App\MetadataProvider\EpisodeMap\EpisodeProof;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\ExternalIdScheme;
 
@@ -36,6 +37,14 @@ class ShownEpisodeRepository
 {
     /** The connection `c` is on and its rows are what it shows now. */
     public const string JUDGED = 'c.enabled = 1 AND c.deleted_at IS NULL AND c.episodes_unread_since IS NULL';
+
+    /**
+     * The match `m` says which episode the file holds: it is sure and joined, or it waits for review
+     * while the file's own name names the episode exactly and nothing refutes it. Two files whose
+     * names name the same episode both wait for review, and a server that shows either as another
+     * episode still shows it wrong.
+     */
+    private const string KNOWN = "((m.joined = 1 AND m.state IN ('sure', 'person')) OR (m.state = 'review' AND instr(COALESCE(m.proofs_json, ''), :known_name) > 0 AND instr(COALESCE(m.proofs_json, ''), :known_conflict) = 0))";
 
     private readonly SqliteStatementRunner $runner;
     private readonly SqliteTransactionRunner $transactions;
@@ -52,10 +61,11 @@ class ShownEpisodeRepository
     }
 
     /**
-     * The rows of these titles that may be wrong, which are those whose id differs from a sure
-     * match's, those the server matched to nothing, and those marked now. A marked row always
-     * comes back, so its mark goes when the reason does. A special, and an episode of an item that
-     * matched another work, is never wrong.
+     * The rows of these titles that may be wrong, which are those whose id differs from a known
+     * match's ({@see KNOWN}), those the server matched to nothing, and those marked now. A marked
+     * row always comes back, so its mark goes when the reason does. A special, and an episode of an
+     * item that matched another work, is never wrong. Sonarr's name and date are among an episode's known
+     * ones except where the match says Sonarr differs, because then they are of another episode.
      *
      * @param non-empty-list<int> $titleIds
      * @return Result<list<ShownEpisode>>
@@ -72,7 +82,7 @@ class ShownEpisodeRepository
         $item = 'SELECT 1 FROM mediaserver_titles t WHERE t.media_title_id = me.media_title_id AND t.connection_id = s.connection_id AND t.remote_library_id IS s.remote_library_id';
         $named = "COALESCE(t.guid, '') NOT LIKE 'local://%' AND (t.tmdb_id IS NOT NULL OR t.tvdb_id IS NOT NULL OR t.imdb_id IS NOT NULL)";
         $judged = 'mv.number >= 1 AND NOT EXISTS (' . $item . ' AND t.matched_another_work = 1)';
-        $sure = "m.media_entry_id = me.id AND m.joined = 1 AND m.state IN ('sure', 'person') AND m.provider_id IS NOT NULL";
+        $sure = 'm.media_entry_id = me.id AND m.provider_id IS NOT NULL AND ' . self::KNOWN;
         /* sql-identifier: the fragments are literals of this method and bound lists */
         $rows = $this->runner->fetchAll(
             'WITH identified(media_title_id, connection_id) AS MATERIALIZED (
@@ -84,14 +94,15 @@ class ShownEpisodeRepository
                     ((s.guid LIKE 'local://%' OR (COALESCE(s.guid, '') NOT LIKE 'plex://%' AND s.tmdb_id IS NULL AND s.tvdb_id IS NULL AND s.imdb_id IS NULL AND s.originally_available_at IS NULL
                             AND (me.media_title_id, s.connection_id) IN (SELECT media_title_id, connection_id FROM identified)))
                         AND " . $judged . ' AND EXISTS (' . $item . ' AND ' . $named . ') AND NOT EXISTS (' . $item . ' AND NOT (' . $named . '))) AS unidentified,
-                    EXISTS (SELECT 1 FROM metadataprovider_entry_matches m WHERE ' . $sure . ') AS known
-               FROM media_entries me
+                    EXISTS (SELECT 1 FROM metadataprovider_entry_matches m WHERE ' . $sure . ') AS known,
+                    EXISTS (SELECT 1 FROM metadataprovider_entry_matches m WHERE ' . $sure . " AND instr(COALESCE(m.proofs_json, ''), :sonarr_differs) > 0) AS sonarr_differs
+               FROM media_entries me" . '
               CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id
                JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED . '
                JOIN media_volumes mv ON mv.id = me.media_volume_id
                LEFT JOIN mediamanager_entries mme ON mme.id = ' . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . '
               WHERE ' . $in->sql . ' AND (s.shown_episode IS NOT NULL OR id_contradicts = 1 OR unidentified = 1)',
-            $in->bindings + $of->bindings + $tmdb->bindings + $tvdb->bindings,
+            $in->bindings + $of->bindings + $tmdb->bindings + $tvdb->bindings + [':sonarr_differs' => ['"' . EpisodeProof::SonarrDiffers->label() . '"', SQLITE3_TEXT]] + self::knownBindings(),
             'media server episodes that may be wrong',
             LogCategory::forClass(self::class),
         );
@@ -107,6 +118,9 @@ class ShownEpisodeRepository
         return Result::successWithArray(array_map(static function (array $row) use ($known): ShownEpisode {
             $isKnown = RowCast::int($row['known'] ?? null) === 1;
             $episodes = $known->getValue()[RowCast::int($row['entry_id'] ?? null)] ?? ['names' => [], 'dates' => []];
+            // Sonarr's name and date are of the episode at the file's number where the file's own
+            // name names another, so they say nothing of what the file holds.
+            $manager = RowCast::int($row['sonarr_differs'] ?? null) === 1 ? [] : ['name' => RowCast::string($row['manager_name'] ?? null), 'date' => RowCast::string($row['manager_date'] ?? null)];
 
             return new ShownEpisode(
                 RowCast::int($row['id'] ?? null),
@@ -114,10 +128,11 @@ class ShownEpisodeRepository
                 $isKnown && RowCast::int($row['unidentified'] ?? null) === 1,
                 RowCast::string($row['title'] ?? null),
                 RowCast::nullableString($row['originally_available_at'] ?? null),
-                [RowCast::string($row['manager_name'] ?? null), ...$episodes['names']],
-                [RowCast::string($row['manager_date'] ?? null), ...$episodes['dates']],
+                $manager === [] ? $episodes['names'] : [$manager['name'], ...$episodes['names']],
+                $manager === [] ? $episodes['dates'] : [$manager['date'], ...$episodes['dates']],
                 ShownEpisodeKind::tryFrom(RowCast::string($row['shown_episode'] ?? null)),
                 RowCast::int($row['entry_id'] ?? null),
+                $manager === [],
             );
         }, $rows->getValue()), 'Media server episodes read.', LogLevel::Debug);
     }
@@ -698,8 +713,8 @@ class ShownEpisodeRepository
                    JOIN media_entries me ON me.id = m.media_entry_id
                   CROSS JOIN json_each(COALESCE(m.provider_ids_json, json_array(m.provider_id))) ids
                    JOIN metadataprovider_entries e ON e.media_title_id = me.media_title_id AND e.service = m.service AND e.provider_id = ids.value
-                  WHERE " . $in->sql . " AND m.joined = 1 AND m.state IN ('sure', 'person')",
-                $in->bindings,
+                  WHERE " . $in->sql . ' AND ' . self::KNOWN,
+                $in->bindings + self::knownBindings(),
                 'known episodes',
                 LogCategory::forClass(self::class),
             );
@@ -715,6 +730,15 @@ class ShownEpisodeRepository
         }
 
         return Result::successWithArray($known, 'Known episodes read.', LogLevel::Debug);
+    }
+
+    /** @return array<string, array{string, int}> The bindings of {@see KNOWN}. */
+    private static function knownBindings(): array
+    {
+        return [
+            ':known_name'     => ['"' . EpisodeProof::Name->label() . '"', SQLITE3_TEXT],
+            ':known_conflict' => ['"' . EpisodeProof::Conflict->label() . '"', SQLITE3_TEXT],
+        ];
     }
 
     /** @return non-empty-list<string> The provider types of a scheme, or one that names none. */

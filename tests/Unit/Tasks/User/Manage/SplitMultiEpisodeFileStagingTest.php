@@ -528,7 +528,23 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
 
         self::assertSame(0, $this->segmentRuns, 'the file is never cut');
         self::assertTrue($outcome->isSkipped());
-        self::assertSame('Two cuts fall less than a minute apart, at 11:40 and 11:40, so the file is not split', $outcome->report?->summary);
+        self::assertSame('Two cuts fall 0 seconds apart, at 11:40.0 and 11:40.0, so a part would be shorter than a minute and the file is not split', $outcome->report?->summary);
+    }
+
+    /**
+     * Chapter marks at 11:40 and 12:39.96 are the nearest marks for the first two cuts. They
+     * are 59.96 s apart, so the reason gives the gap in seconds and both times to the tenth,
+     * and never reads as if the cuts were a whole minute apart.
+     */
+    public function testCutsJustUnderAMinuteApartGiveTheGapInSeconds(): void
+    {
+        $this->source = $this->season . '/Show S01E01-E06 Six Titles.mkv';
+        file_put_contents($this->source, 'original');
+
+        $outcome = $this->split(autoAccept: false, installer: self::createStub(StagedOutputInstaller::class), allowUnconfirmedCuts: false, chapters: [700.0, 759.96]);
+
+        self::assertSame(0, $this->segmentRuns, 'the file is never cut');
+        self::assertSame('Two cuts fall 59.96 seconds apart, at 11:40.0 and 12:39.9, so a part would be shorter than a minute and the file is not split', $outcome->report?->summary);
     }
 
     public function testABlackScreenNearTheExpectedCutInstallsWithAutoAcceptOn(): void

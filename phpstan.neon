@@ -367,6 +367,7 @@ services:
                 - App\Core\Database\Migration\Steps\V305SubtitleLanguagesKeepDefault
                 - App\Core\Database\Migration\Steps\V306AudioLanguagesKeepDefault
                 - App\Core\Database\Migration\Steps\V307TmdbOwnAbsoluteName
+                - App\Core\Database\Migration\Steps\V312NorwegianBokmalName
                 # Per-domain DI definition providers — composition-root data that
                 # Bootstrap merges. Building products is their job, exactly like the
                 # Bootstrap closures they were split out of. See
@@ -1002,6 +1003,7 @@ services:
                 - App\ImageCache\ArtworkCacheStore
                 - App\ImageCache\IconCacheStore
                 - App\Library\Libraries\Location\MediaLocationMoveJournal
+                - App\Library\Scanner\RefusedShareScans
                 - App\Library\Scanner\ScanWalkRecord
                 - App\MediaServer\Notify\RemovalLedgers
                 - App\MediaServer\NfoReads\NfoReadLedgers
