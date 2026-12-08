@@ -821,7 +821,7 @@ final class EpisodeMatchRun
      * absolute number or a year that stands before the title on its own, as `S18E44 - 987 - A Dream
      * Encounter!` and `S01E004 - 1982 - The Chopper` have, is no part of it.
      */
-    private static function titleText(string $fileName): string
+    public static function titleText(string $fileName): string
     {
         $tail = self::withoutRelease(preg_split('/s\d{1,4}e\d{1,4}(?:[-e]+\d{1,4})*/i', $fileName, 2)[1] ?? '');
         $tail = preg_replace('/\.\w{2,4}$/', '', rtrim($tail)) ?? $tail;

@@ -1034,11 +1034,12 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             $compared['held'],
             'The episode a sure match holds wrongly is offered too.',
         );
-        self::assertNotSame('S1E1.mkv', $compared['rows'][0]->name, "A file goes by Sonarr's name.");
+        self::assertSame('The Amber Gate', $compared['rows'][0]->name, "A file goes by Sonarr's name.");
 
         $this->exec("UPDATE metadataprovider_entry_matches SET proofs_json = '[\"Name\",\"Sonarr Differs\"]' WHERE media_entry_id = 1101");
+        $this->exec("UPDATE media_files SET filename = 'Series 1 - S01E01 - [WEBDL-1080p] - The Salt Road -GROUP.mkv' WHERE id = 1101");
         $row = $this->review()->compare(1, self::TMDB, 'aired:')->getValue()['rows'][0];
-        self::assertSame(['S1E1.mkv', ''], [$row->name, $row->date], "Where the file's own name names another episode than Sonarr's, the file goes by its own name.");
+        self::assertSame(['The Salt Road', ''], [$row->name, $row->date], "Where the file's own name names another episode than Sonarr's, the file goes by its own name.");
     }
 
     /**
