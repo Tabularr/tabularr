@@ -1522,7 +1522,7 @@ All notable changes to this project are documented here. The format follows
   tool compared and shows a page that says why, instead of starting a migration, when a merge
   changes them.
 - **Docs — The guides say how a worktree's preview treats the shared database copy.**
-  docs/RUNNING_LOCALLY.md "A worktree preview on the shared copy", the developer guide, and
+  docs/RUNNING_LOCALLY.md "A worktree on the shared copy", the developer guide, and
   CLAUDE.md say which worktree may update the copy, what the tool refuses, and how to try a worktree
   with its own steps on a private data root that holds a copy of the database.
 - **Internal — The main checkout's data root names the checkout whose code owns its database copy,
