@@ -16,10 +16,13 @@ use App\MediaServer\ValueObjects\MediaServerLibraryState;
  *
  * A walk answered every change of the library up to its start when it read every item the
  * server saved before that moment, either all at once or since an earlier walk that had read
- * the rest. A complete walk did, and so did the Jellyfin family's filtered walk once it proved
- * itself, because it read every item saved since the last walk that covered the library began.
- * The pipeline notes such a library's folders, which Get Recent Changes from Managers and
- * Servers relies on to read a library at most once a run.
+ * the rest. A complete walk did, and so did every filtered walk of the Jellyfin family that read
+ * its whole listing, because it read every item saved since the last walk that covered the
+ * library began: one that proved itself, one that leaves items the server has not saved yet for
+ * the next run, which no change names until the server saves them after the walk began, and one
+ * whose count differed and whose library was then checked show by show. The pipeline notes such a
+ * library's folders, which Get Recent Changes from Managers and Servers relies on to read a
+ * library at most once a run.
  *
  * A complete walk may also prove that the library can be swept on its own on a pass that does
  * not sweep, which the Jellyfin family's walk does when its count check started it and it saw

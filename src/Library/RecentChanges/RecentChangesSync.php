@@ -509,7 +509,8 @@ class RecentChangesSync
      * walk began, and is not read again. A title changed after that is left to the next read: its later
      * changes are not taken in, and the cursor's `since` moves no further than that moment, kept
      * under {@see ConnectionChangeCursor::WALKED_THROUGH} until the read finishes, so the next read
-     * lists them again.
+     * lists them again. A change with no stamp that a walk answered is not taken in either, so the
+     * next read reads it when the server lists it again, see {@see answeredByWalks()}.
      *
      * @param \Closure(): bool $mayReadOn whether the read may ask for another page
      * @param ?\Closure(int, int): void $tell hears how far the read has come
@@ -620,7 +621,7 @@ class RecentChangesSync
         }
         [$scanTitles, $readTitles, $titleItemIds, $titleChanges] = $sorted;
         $newestStamp = self::newestStamp([...array_values($cursor->taken), ...array_map(static fn(ConnectionChange $change): ?int => $change->stamp, $answer->changes)]);
-        [$readTitles, $answered, $leftKeys, $leftThrough, $foldersNamed] = self::answeredByWalks($readTitles, $titleChanges, $walked);
+        [$readTitles, $answered, $leftKeys, $leftThrough, $foldersNamed, $unseenKeys] = self::answeredByWalks($readTitles, $titleChanges, $walked);
         if ($leftThrough !== null) {
             $walkedThrough = $walkedThrough === null ? $leftThrough : min($walkedThrough, $leftThrough);
         }
@@ -635,7 +636,7 @@ class RecentChangesSync
 
         $read = new RecentChangeRead(
             $connection,
-            self::advance($cursor, $answer, $overlap, $leftKeys, $walkedThrough),
+            self::advance($cursor, $answer, $overlap, $leftKeys + $unseenKeys, $walkedThrough),
             $scanTitles,
             $readTitles,
             count($fresh),
@@ -715,8 +716,8 @@ class RecentChangesSync
      * covers keeps it, because only the feed knows how far a read in parts reached.
      *
      * The changes `$left` names, those of a library this run walked that came after the walk
-     * began, are not taken in, and `$walkedThrough` is the moment the cursor moves to at most, so
-     * the next read lists them again. A part that is not finished keeps that moment in its state,
+     * began or that carry no stamp to tell, are not taken in, and `$walkedThrough` is the moment the
+     * cursor moves to at most, so the next read lists them again. A part that is not finished keeps that moment in its state,
      * and keeps the changes it took in within the overlap before it, which the next read lists
      * again.
      *
@@ -773,21 +774,30 @@ class RecentChangesSync
      * compare with, which only a feed whose changes carry no stamp leaves, is answered as well, and
      * one whose changes do carry stamps is read as any other.
      *
+     * A change with no stamp that a walk answered is not counted as seen, because nothing tells
+     * whether the server saved it before the walk passed the item or after, and Jellyfin keys a
+     * change by the item's etag, which a save changes, so the key the next read lists is this one.
+     * The next read asks from the server's clock at this read's first page, so it lists such a change
+     * again when the server saved it after that moment, and reads it, and a change saved before it
+     * was read by the walk and is not listed again.
+     *
      * @param list<string> $titles the title folders to read again
      * @param array<string, array<string, int|null>> $titleChanges each title folder's changes, key to stamp
      * @param array<string, int|null> $walked the walked libraries' folders, each with its moment
-     * @return array{0: list<string>, 1: int, 2: array<string, string>, 3: int|null, 4: list<string>} the titles to read, how many the walks answered, the keys of the changes left to the next read with their title folders, the earliest moment of a walk that left one, and the walked folders the titles lie in
+     * @return array{0: list<string>, 1: int, 2: array<string, string>, 3: int|null, 4: list<string>, 5: array<string, string>} the titles to read, how many the walks answered, the keys of the changes left to the next read with their title folders, the earliest moment of a walk that left one, the walked folders the titles lie in, and the keys of the changes with no stamp that a walk answered with their title folders, which are not counted as seen
      */
     private static function answeredByWalks(array $titles, array $titleChanges, array $walked): array
     {
         if ($walked === []) {
-            return [$titles, 0, [], null, []];
+            return [$titles, 0, [], null, [], []];
         }
         /** @var array<string, true> $named */
         $named = [];
         $read = [];
         $answered = 0;
         $left = [];
+        /** @var array<string, string> $unseen */
+        $unseen = [];
         $through = null;
         foreach ($titles as $title) {
             $inWalked = false;
@@ -807,6 +817,11 @@ class RecentChangesSync
             $later = array_filter($titleChanges[$title] ?? [], static fn(?int $stamp): bool => $stamp !== null && ($moment === null || $stamp >= $moment));
             if ($later === []) {
                 $answered++;
+                foreach ($titleChanges[$title] ?? [] as $key => $stamp) {
+                    if ($stamp === null) {
+                        $unseen[(string) $key] = $title;
+                    }
+                }
                 continue;
             }
             if ($moment === null) {
@@ -819,7 +834,7 @@ class RecentChangesSync
             $through = $through === null ? $moment : min($through, $moment);
         }
 
-        return [$read, $answered, $left, $through, array_map(strval(...), array_keys($named))];
+        return [$read, $answered, $left, $through, array_map(strval(...), array_keys($named)), $unseen];
     }
 
     /**

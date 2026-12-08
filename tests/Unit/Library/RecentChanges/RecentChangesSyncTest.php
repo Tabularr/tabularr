@@ -1219,6 +1219,49 @@ final class RecentChangesSyncTest extends TestCase
     }
 
     /**
+     * Jellyfin and Emby give a change no stamp, so a later part cannot tell a movie the walk read
+     * from one the server saved again after the walk passed it, and Jellyfin's key of a change
+     * holds the item's etag, which a save changes. The walk answers the movie for this run, and the
+     * change is not counted as seen, so the next read, which asks from the server's clock at this
+     * read's first page, lists it again and reads it. Counted as seen, it was passed over by every
+     * later read until the server saved the movie once more.
+     */
+    public function testAChangeWithNoStampThatAWalkAnsweredIsReadByTheNextRun(): void
+    {
+        $this->connections = [self::connection('jellyfin_main', 'jellyfin')];
+        $this->libraryPaths = ['/lib'];
+        $this->storeCursor(self::NOW - 4_000, [], 'jellyfin_main');
+        $this->holdMovies(2_000);
+        $firstPage = self::NOW - 200;
+        $parts = [];
+        for ($part = 0; $part < 2; $part++) {
+            $changes = [];
+            for ($i = $part * 1000; $i < ($part + 1) * 1000; $i++) {
+                $changes[] = new ConnectionChange($i . ':etag-' . $i, null, [sprintf('/lib/Movie %d/Movie %d.mkv', $i, $i)], titleItemId: (string) $i);
+            }
+            $parts[] = Result::successWithObject($part === 0
+                ? new ConnectionChangePage($changes, null, ['resume_start' => '1000'], false)
+                : new ConnectionChangePage($changes, $firstPage, ['order' => 'series']));
+        }
+        $this->answers = $parts;
+        $passes = $this->walkingServer('jellyfin_main');
+
+        $this->sync()->run(self::NOW, static fn(): bool => true);
+
+        self::assertSame(1, self::walksOf($passes, '/lib'), 'The library is walked once, by the first part.');
+        self::assertCount(1, $passes, 'probe: the second part read nothing');
+
+        // The server saved Movie 1500 after the walk passed it, so the next read lists it again.
+        $this->answers = [Result::successWithObject(new ConnectionChangePage([
+            new ConnectionChange('1500:etag-1500', null, ['/lib/Movie 1500/Movie 1500.mkv'], titleItemId: '1500'),
+        ], self::NOW + 700, ['order' => 'series']))];
+        $this->sync()->run(self::NOW + 900, static fn(): bool => true);
+
+        self::assertSame($firstPage - SettingsRegistry::RECENT_CHANGES_OVERLAP_SECONDS, $this->queries[2]->since, 'probe: the next read asks from the first page of this one');
+        self::assertSame(['/lib/Movie 1500'], $passes[1] ?? null, 'The next run reads the movie.');
+    }
+
+    /**
      * Holds `$count` movies, `/lib/Movie 0` on, each with one live file.
      */
     private function holdMovies(int $count): void
@@ -1268,19 +1311,19 @@ final class RecentChangesSyncTest extends TestCase
      *
      * @return \ArrayObject<int, list<string>>
      */
-    private function walkingServer(): \ArrayObject
+    private function walkingServer(string $connection = 'plex_main'): \ArrayObject
     {
         /** @var \ArrayObject<int, list<string>> $passes */
         $passes = new \ArrayObject();
-        $this->mediaServers->method('syncScopedForPaths')->willReturnCallback(static function (MediaServerService $service, array $paths, MediaServerSyncRequest $request) use ($passes): array {
-            $titles = $request->pendingTitlePaths['plex_main'] ?? [];
+        $this->mediaServers->method('syncScopedForPaths')->willReturnCallback(static function (MediaServerService $service, array $paths, MediaServerSyncRequest $request) use ($passes, $connection): array {
+            $titles = $request->pendingTitlePaths[$connection] ?? [];
             $passes[] = $titles;
             $stats = new MediaServerSyncStats();
             if (count(array_filter($titles, static fn(string $title): bool => str_starts_with($title, '/lib/'))) > 100) {
                 $stats->noteWalkedFolders(['/lib']);
             }
 
-            return ['plex_main' => $stats];
+            return [$connection => $stats];
         });
 
         return $passes;
