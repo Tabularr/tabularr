@@ -91,7 +91,7 @@ final class ConnectionDataTextTest extends TestCase
         $kept = 'Your files and titles stay, with everything another source supplied.';
         yield 'sonarr' => ['sonarr', true, $kept . ' Tags, tag sync settings, and what a restore from Trash monitors again stay too.'];
         yield 'plex' => ['plex', true, $kept . ' Tags and tag sync settings stay too.'];
-        yield 'jellyfin' => ['jellyfin', false, $kept];
+        yield 'jellyfin' => ['jellyfin', false, $kept . ' Tags and tag sync settings stay too.'];
         yield 'tmdb' => ['themoviedb', true, $kept . ' The matches you confirmed stay too.'];
     }
 
