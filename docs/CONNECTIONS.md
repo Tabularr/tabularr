@@ -764,7 +764,7 @@ history when its import is recent, or costs a share of one catalog download per 
 and is found by its stored ID from then on, and the only remedy would be renaming the library. The no-match warning above is the one this case needs, because
 a pass that matches nothing points at a path mapping the user can fix.
 
-## How long Sonarr, Radarr and Lidarr may take to answer
+## How long Sonarr, Radarr, and Lidarr may take to answer
 
 Every request to a media manager may take `SettingsRegistry::HTTP_CONNECT_TIMEOUT_SECONDS`, 10
 seconds, to connect. How long the whole request may then take depends on the work the manager
@@ -774,7 +774,7 @@ task for that long on each title it asks about.
 | Request | Limit | Why |
 |---|---|---|
 | A read of one title or one setting: a series, movie, artist or album, its episodes, files or tracks, the tags and their detail, the auto tagging rules, release profiles, custom formats, quality profiles, naming, languages, the command queue, and `/system/status` | `SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS`, 30 seconds | The manager reads its own database and answers. The slowest such read in the lab was 3.4 seconds, as the table below shows, so a manager that is slow but working answers well within the limit, and a manager that never answers costs a task 30 seconds for each title and not two minutes. |
-| A lookup by a TheTVDB, TMDB or IMDb ID, `GET /series/lookup` and its siblings, from `ServarrLookupClient` and `ServarrTitleAddClient` | `SettingsRegistry::HTTP_TIMEOUT_SECONDS`, 120 seconds | The manager asks its metadata service before it answers, so the answer waits on a service on the internet as well. |
+| A lookup by a TheTVDB, TMDB, or IMDb ID, `GET /series/lookup` and its siblings, from `ServarrLookupClient` and `ServarrTitleAddClient` | `SettingsRegistry::HTTP_TIMEOUT_SECONDS`, 120 seconds | The manager asks its metadata service before it answers, so the answer waits on a service on the internet as well. |
 | A rename preview, `GET /rename`, from `ServarrRenamePreviewClient` | 120 seconds | The manager works out the new name of every file of the title before it answers, which took 21.4 seconds in the lab. |
 | A command, `POST /command`, and every other `POST`, `PUT` and `DELETE` | 120 seconds | A command is queued and answered at once, but a write such as a bulk edit changes many records before it answers. `ServarrCommandWaiter` then reads the command's state, which is a read of one setting, until `SettingsRegistry::SERVARR_COMMAND_WAIT_SECONDS`. |
 | A whole catalog, from `ServarrBulkClient`, and a page of history, from `ServarrHistoryClient` | 120 seconds, or the limit the caller names | The answer covers the whole library, which took 49 to 129 seconds for the largest catalogs measured, as [How Sonarr and Radarr find a title](#how-sonarr-and-radarr-find-a-title) says. |

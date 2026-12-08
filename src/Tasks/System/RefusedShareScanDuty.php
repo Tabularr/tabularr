@@ -11,6 +11,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\Library\Scanner\RefusedShareScans;
@@ -109,7 +110,7 @@ final class RefusedShareScanDuty implements BackgroundDuty
         $this->logger->info(sprintf(
             'Storage root %s is answering again, so Tabularr queued a scan of the %s a scan left out while it did not answer: %s',
             $root,
-            count($folders) === 1 ? 'folder' : 'folders',
+            CountFormatter::noun(count($folders), 'folder', 'folders'),
             implode(', ', array_map(LogText::path(...), $folders)),
         ), LogCategory::forClass(self::class));
 
