@@ -360,6 +360,7 @@ App\Tasks\Execution\FailedTaskAlertRuns
 App\Tasks\Execution\FailedTaskHealthCheck
 App\Tasks\Execution\JobDeadlineDuty
 App\Tasks\Execution\LaunchOptionSanitizer
+App\Tasks\Execution\RunWait
 App\Tasks\Execution\RunningTaskInspector
 App\Tasks\Execution\Support\WorkerBatchProgressListenerFactory
 App\Tasks\Execution\TaskCatalogRepository

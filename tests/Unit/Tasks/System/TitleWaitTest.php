@@ -19,8 +19,8 @@ final class TitleWaitTest extends TestCase
     private const string TITLE = '/tv/The Voice (2011)';
 
     /**
-     * A season of The Voice while Tdarr copies one transcoded episode into the folder while
-     * it holds the rest staged to replace.
+     * A season of The Voice into which Tdarr copies one transcoded episode, while it holds the
+     * rest staged to replace.
      */
     public function testACopyAndTheFilesAnEncoderStagedAreNamedApart(): void
     {
@@ -69,6 +69,40 @@ final class TitleWaitTest extends TestCase
             new TitleWait(self::TITLE, [['path' => self::TITLE . '/Season 26', 'folder' => true, 'verdict' => $recent]])->sentence(['Sonarr']),
         );
         self::assertSame(0, new TitleWait(self::TITLE, [['path' => self::TITLE, 'folder' => true, 'verdict' => $recent]])->fileCount());
+    }
+
+    /**
+     * The title folder and the season folder are busy while a file in the season is written, so
+     * the sentence names the file alone, and the run counts the file's cause. A busy folder with
+     * nothing in use below it is still named.
+     */
+    public function testAFolderIsNamedOnlyWhenNothingBelowItIsInUse(): void
+    {
+        $recent = FileUseVerdict::inUse('mtime', 'modified 3 s ago', FileUseCause::RecentModification);
+        $wait = new TitleWait(self::TITLE, [
+            ['path' => self::TITLE, 'folder' => true, 'verdict' => $recent],
+            ['path' => self::TITLE . '/Season 26', 'folder' => true, 'verdict' => $recent],
+            self::file('Season 26/The Voice (2011) - S26E07 - Episode 7.mkv', FileUseVerdict::inUse('mtime', 'the last second does not decode', FileUseCause::IncompleteTail)),
+            self::file('Season 25/The Voice (2011) - S25E01 - Episode 1.mkv', self::tdarr('has staged to replace')),
+            self::file('Season 25/The Voice (2011) - S25E02 - Episode 2.mkv', self::tdarr('has staged to replace')),
+        ]);
+
+        self::assertSame(
+            'The Voice (2011) waits for S26E07, which is still being copied into its folder, and for 2 files Tdarr has staged to replace. Tabularr asks Sonarr to rescan it once they are done.',
+            $wait->sentence(['Sonarr']),
+        );
+        self::assertSame(FileUseCause::IncompleteTail, $wait->firstVerdict()?->cause);
+        self::assertSame(self::TITLE . '/Season 26/The Voice (2011) - S26E07 - Episode 7.mkv', $wait->firstPath());
+        self::assertCount(5, $wait->paths(), 'Every busy path still decides when the run looks again.');
+
+        $folders = new TitleWait(self::TITLE, [
+            ['path' => self::TITLE, 'folder' => true, 'verdict' => $recent],
+            ['path' => self::TITLE . '/Season 26', 'folder' => true, 'verdict' => $recent],
+        ]);
+        self::assertSame(
+            'The Voice (2011) waits for its folder Season 26, where files were added or removed in the last 2 minutes. Tabularr asks Sonarr to rescan it once it is done.',
+            $folders->sentence(['Sonarr']),
+        );
     }
 
     /** An encoder whose probe names no action is said to process the file. */

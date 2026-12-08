@@ -20,6 +20,10 @@ use App\Library\FileUse\FileUseVerdict;
  * names the title and the paths that hold it, grouped by what holds them, as in "The Voice (2011)
  * waits for S26E07, which is still being copied into its folder, and for 23 files Tdarr has
  * staged to replace.", and it never counts the free files as in use.
+ *
+ * A folder is busy while a file below it is written, so the sentence names a busy folder only
+ * when no file or folder below it is in use too, which is when the folder alone says why the
+ * title waits, as after a file was removed from it.
  */
 final readonly class TitleWait
 {
@@ -47,19 +51,19 @@ final readonly class TitleWait
         return array_column($this->holds, 'path');
     }
 
-    /** The first path in use, which the log names. */
+    /** The first path the sentence names, which the log names too. */
     public function firstPath(): string
     {
-        return $this->holds[0]['path'] ?? $this->titlePath;
+        return $this->named()[0]['path'] ?? $this->titlePath;
     }
 
     /**
-     * The verdict of the path that holds the title, the first one found, so a run counts its
-     * cause and its connection rather than a use it cannot name.
+     * The verdict of the first path the sentence names, so a run counts its cause and its
+     * connection rather than a use it cannot name, or the busy folder above it.
      */
     public function firstVerdict(): ?FileUseVerdict
     {
-        return $this->holds[0]['verdict'] ?? null;
+        return $this->named()[0]['verdict'] ?? null;
     }
 
     /** How many of the paths in use are files rather than folders. */
@@ -89,7 +93,7 @@ final readonly class TitleWait
                 default => 'for ' . $part,
             };
         }
-        $done = count($this->holds) === 1 ? 'it is done' : 'they are done';
+        $done = count($this->named()) === 1 ? 'it is done' : 'they are done';
         $asks = $askNames === []
             ? 'Tabularr asks for its rescan once ' . $done
             : 'Tabularr asks ' . ListWords::joined($askNames) . ' to rescan it once ' . $done;
@@ -106,7 +110,7 @@ final readonly class TitleWait
     private function parts(): array
     {
         $groups = [];
-        foreach ($this->holds as $hold) {
+        foreach ($this->named() as $hold) {
             $folder = $hold['folder'];
             $verdict = $hold['verdict'];
             $key = ($folder ? 'folder' : 'file') . '|' . $verdict->cause->value . '|' . ($verdict->cause->carriesConnectionType() ? $verdict->source : '') . '|' . $verdict->action;
@@ -125,6 +129,30 @@ final readonly class TitleWait
         }
 
         return $parts;
+    }
+
+    /**
+     * The holds the sentence names: every file in use, and each busy folder with no other path
+     * in use below it.
+     *
+     * @return list<array{path: string, folder: bool, verdict: FileUseVerdict}>
+     */
+    private function named(): array
+    {
+        $keys = array_map(static fn(array $hold): string => rtrim(PathNormalizer::onDiskKey($hold['path']), '/') . '/', $this->holds);
+
+        return array_values(array_filter($this->holds, static function (array $hold, int $i) use ($keys): bool {
+            if (!$hold['folder']) {
+                return true;
+            }
+            foreach ($keys as $j => $key) {
+                if ($j !== $i && $key !== $keys[$i] && str_starts_with($key, $keys[$i])) {
+                    return false;
+                }
+            }
+
+            return true;
+        }, ARRAY_FILTER_USE_BOTH));
     }
 
     private function folderPhrase(string $path, int $count): string
