@@ -147,7 +147,6 @@ final class IdSequenceFloor
         'mediaserver_order_listings.metadata_id'         => 'An ID at the metadata service of Plex.',
         'mediaserver_order_listings.order_id'            => 'The name of an order Plex offers, such as tvdbAiring.',
         'mediaserver_order_follow_ups.server_id'         => 'The ID a media server gave itself.',
-        'mediaserver_order_follow_ups.guid'              => 'The ID of the show at the media server.',
         'cache_folder_view_dirs.view_id'                   => 'A row of runtime cache_folder_views.',
         'cache_folder_view_members.view_id'                => 'A row of runtime cache_folder_views.',
         'cache_folder_view_members.dir_id'                 => 'A row of runtime cache_folder_view_dirs.',
