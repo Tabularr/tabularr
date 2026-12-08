@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaServer\Plexmatch;
 
 use App\Config\Model\MediaKind;
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
@@ -99,7 +100,7 @@ class PlexmatchSeriesRepository
                   WHERE " . $in->sql . " AND mt.kind = :kind
                     AND (EXISTS (SELECT 1 FROM plexmatch_files f WHERE f.folder_path = mt.title_path OR f.media_title_id = mt.id)
                          OR EXISTS (SELECT 1 FROM metadataprovider_titles p WHERE p.media_title_id = mt.id AND p.episodes_fit IS NOT NULL AND NOT (p.episode_order = 'aired' AND p.episodes_fit = 1))
-                         OR EXISTS (SELECT 1 FROM media_entries me CROSS JOIN mediaserver_entries se ON se.media_entry_id = me.id WHERE me.media_title_id = mt.id AND se.shown_episode IS NOT NULL))",
+                         OR EXISTS (SELECT 1 FROM media_entries me CROSS JOIN mediaserver_entries se ON se.media_entry_id = me.id WHERE me.media_title_id = mt.id AND se.shown_episode IS NOT NULL AND +se.connection_id IN " . ConnectionInUseSql::IN_USE_IDS . "))",
                 $in->bindings + [':kind' => [MediaKind::Series->titleKind(), SQLITE3_TEXT]],
                 'plexmatch run titles',
                 LogCategory::forClass(self::class),
@@ -238,7 +239,7 @@ class PlexmatchSeriesRepository
                FROM media_entries me
               CROSS JOIN mediaserver_entries se ON se.media_entry_id = me.id
                JOIN connections c ON c.id = se.connection_id AND c.enabled = 1 AND c.deleted_at IS NULL
-              WHERE me.media_title_id = :media_title_id AND se.shown_episode IS NOT NULL
+              WHERE me.media_title_id = :media_title_id AND se.shown_episode IS NOT NULL AND +se.connection_id IN " . ConnectionInUseSql::IN_USE_IDS . "
               GROUP BY c.config_key",
             [':media_title_id' => [$titleId, SQLITE3_INTEGER]],
             'plexmatch files shown wrong',

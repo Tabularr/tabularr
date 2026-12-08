@@ -545,7 +545,7 @@ final class EpisodeOrderReaches
         $other = self::plexFitting($row, $card, $dates, $today)[1];
         $hints = $other === null
             ? 'Every file has its own episode number in this order, but Plex lists the episodes of ' . $files . ' it shows as the wrong episode at other numbers, so no order Plex lists places ' . ($shownWrong === 1 ? 'it' : 'them') . ' right. The hints tell Plex the episode of ' . ($shownWrong === 1 ? 'that file' : 'each of those files') . ' alone.'
-            : 'Every file has its own episode number in this order, but Plex shows ' . CountFormatter::withNoun($shownWrong, 'file', 'files') . ' as the wrong episode. Plex lists ' . $other[0]->name() . ', which has every file at its number too, so set ' . $other[0]->name() . ' in Plex first. Where Plex still shows the ' . ($shownWrong === 1 ? 'file' : 'files') . ' wrong there, the hints tell Plex the episode of ' . ($shownWrong === 1 ? 'that file' : 'each of those files') . ' alone.';
+            : 'Every file has its own episode number in this order, but Plex shows ' . CountFormatter::withNoun($shownWrong, 'file', 'files') . ' as the wrong episode. Plex lists ' . $other[0]->name() . ', which has every file at its number too, so set ' . $other[0]->name() . ' in Plex first. Where Plex still shows the ' . CountFormatter::noun($shownWrong, 'file', 'files') . ' wrong there, the hints tell Plex the episode of ' . ($shownWrong === 1 ? 'that file' : 'each of those files') . ' alone.';
 
         return match (true) {
             $facts->ordersDiffer => $panel(EpisodeOrderReach::NOT_POSSIBLE, 'The Plex libraries that hold this series show it in different orders, and one file cannot hold the numbers of both.'),

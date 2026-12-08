@@ -394,7 +394,7 @@ and history regions, the Staged Files page, the Title Tags page's nav and pane, 
 Libraries page's notices, Setup's webhook results, and each card of Metadata Matches' Episode Matching opt in, and a new region that live events
 refresh opts in too. The region's `hx-select` and
 `hx-select-oob` apply as HTMX would apply them. An error, a refused swap, and a response with
-`hx-swap-oob` parts are left to HTMX. Rows without an id of their own pair by `data-morph-key`, so a row
+`hx-swap-oob` parts are left to HTMX. Rows without an ID of their own pair by `data-morph-key`, so a row
 that leaves takes no other row's place, and a patch can name rows to `keep`, which stay exactly as
 the person left them. Metadata Matches patches its page box that way after a Hide, a Hide All, or
 an Unhide (`app/review-matches-refill`): each title row and card that stays keeps its open

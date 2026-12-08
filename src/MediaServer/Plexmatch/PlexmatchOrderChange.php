@@ -91,7 +91,7 @@ final class PlexmatchOrderChange
         if ($reader === null) {
             return;
         }
-        $mapper = new PathMapper($connection->pathMappings);
+        $mapper = (new PathMapper($connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
         foreach ($titlePaths as $titlePath) {
             $folder = rtrim($mapper->toRemoteCandidates($titlePath)[0] ?? $titlePath, '/');
             foreach ($libraryKeys as $libraryKey) {

@@ -127,7 +127,7 @@ final class EpisodeOrderPlanner
      */
     public function shownWrongPlaces(OrderServer $server, OrderTarget $target, array $shows): Result
     {
-        $mapper = new PathMapper($server->connection->pathMappings);
+        $mapper = (new PathMapper($server->connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
         $lists = [];
         $places = [];
         foreach ($shows as $show) {

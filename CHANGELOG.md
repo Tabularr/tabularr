@@ -1684,7 +1684,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Media Servers — Set Episode Order in Media Servers empties the .plexmatch hints Tabularr wrote for another order.**
+- **Connections — Set Episode Order in Media Servers empties the .plexmatch hints Tabularr wrote for another order.**
   Plex keeps the episode a hint gave a file after the series' order changes, so the hints of one
   order showed files as the wrong episode in the next one. The task now empties the .plexmatch
   file Tabularr wrote for the series and asks Plex to scan its folder, and the Plex panel of an
