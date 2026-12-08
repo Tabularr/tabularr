@@ -15,7 +15,7 @@ $message = Cast::toString($message ?? 'This preview leaves the shared database c
 ?>
 <div class="card card--lg card--raised card--danger">
     <h1 class="gate-title">This preview leaves the shared database copy alone</h1>
-    <p class="gate-lead"><?= ViewEscape::escape(AppVersion::NAME); ?> has paused before opening the database or starting background work, and it has changed nothing in the main checkout's data folder.</p>
+    <p class="gate-lead"><?= ViewEscape::escape(AppVersion::NAME); ?> has paused before opening the database or starting background work, so the database copy and its backups stay as they are.</p>
     <p class="gate-error-label">What to Do</p>
     <pre class="gate-error"><?= ViewEscape::escape($message) ?></pre>
 </div>
