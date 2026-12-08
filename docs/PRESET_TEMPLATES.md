@@ -941,7 +941,7 @@ version 2 look at `@video`, so a copy someone gave file extensions of their own 
 stays as it is, and so does a person's own rule that reads the same as an earlier form but has
 neither the starter's description nor its name. The name, the On switch, and the output tags are
 never changed. A starter that takes the place of another lists the forms of the one it replaces
-under its own id, as Wrong Media Server Match, which reads the *Episode Match* of Plex, Jellyfin, and
+under its own ID, as Wrong Media Server Match, which reads the *Episode Match* of Plex, Jellyfin, and
 Emby, lists both forms of Wrong Plex Match, which read Plex's alone and which version 4 retires, so an
 unchanged copy of Wrong Plex Match keeps its name and tag and looks at every media server. A starter whose conditions change adds its earlier form to that list, with the
 version that retires it as `retired_in`, and raises `StarterRuleCopyUpgrade::VERSION`, which the
