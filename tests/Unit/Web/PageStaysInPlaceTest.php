@@ -362,7 +362,7 @@ final class PageStaysInPlaceTest extends TestCase
                 $end = strpos($source, '?>', $at);
                 $end = $end === false ? strlen($source) : $end;
             } else {
-                $start = preg_match_all('/<[a-zA-Z]/', $before, $opens, PREG_OFFSET_CAPTURE) > 0 ? (int) end($opens[0])[1] : 0;
+                $start = preg_match_all('/<[a-zA-Z]/', $before, $opens, PREG_OFFSET_CAPTURE) > 0 ? $opens[0][count($opens[0]) - 1][1] : 0;
                 $end = preg_match('/(?<![?=\-])>/', $source, $close, PREG_OFFSET_CAPTURE, $at) === 1 ? (int) $close[0][1] : strlen($source);
             }
             if (!str_contains(substr($source, $start, $end - $start), 'data-live-morph')) {
