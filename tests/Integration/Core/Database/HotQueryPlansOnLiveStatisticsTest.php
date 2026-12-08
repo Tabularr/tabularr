@@ -12,6 +12,7 @@ use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\EpisodeGuard\ShownEpisodeSeries;
 use App\Library\Identity\MediaTitleMovePairRepository;
+use App\MediaServer\Plexmatch\PlexmatchRepository;
 use App\MediaServer\Repositories\MediaServerTitleRepository;
 use App\MediaTable\Fields\MediaTableMetadata;
 use App\Nfo\Source\NfoSource;
@@ -107,6 +108,19 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(MediaServerTitleRepository::class)->itemsOfTitle(7)->isSuccess());
 
         self::assertStringContainsString('USING INDEX idx_mediaserver_titles_media_title (media_title_id=?)', $this->naming($plans, 'mediaserver_titles'));
+    }
+
+    /**
+     * EPISODE-MATCHING-WRONG-FILE-DIALOG 8.6: a page of Episode Matching cards reads the order of
+     * the .plexmatch hints Tabularr wrote for its series, and finds the series' titles through
+     * their folder index, never by reading every title. `plexmatch_files` holds a row only for a
+     * series Tabularr wrote a file for, so it is read whole.
+     */
+    public function testTheHintsOfAPagesSeriesFindTheirTitlesThroughTheFolderIndex(): void
+    {
+        $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(PlexmatchRepository::class)->ofTitlesAt(['/tv/Some Show', '/tv/Other Show'])->isSuccess());
+
+        self::assertMatchesRegularExpression('/SEARCH media_titles USING (COVERING )?INDEX idx_media_titles_title_path \(title_path=\?\)/', $this->naming($plans, 'media_titles'));
     }
 
     /**
