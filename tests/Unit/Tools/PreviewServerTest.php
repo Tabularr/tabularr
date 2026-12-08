@@ -104,7 +104,7 @@ final class PreviewServerTest extends TestCase
         $platform = HostPlatform::Windows;
 
         self::assertTrue(PreviewServer::borrowsMainRoot('C:/work/tabularr/data', 'S:/trees/feature', 'C:/work/tabularr', $platform, '', true));
-        self::assertTrue(PreviewServer::borrowsMainRoot('c:\\Work\\Tabularr\\data\\','S:/trees/feature', 'C:/work/tabularr', $platform, '', true));
+        self::assertTrue(PreviewServer::borrowsMainRoot('c:\\Work\\Tabularr\\data\\', 'S:/trees/feature', 'C:/work/tabularr', $platform, '', true));
         self::assertFalse(PreviewServer::borrowsMainRoot('C:/work/tabularr/data', 'C:/work/tabularr', 'C:/work/tabularr', $platform, '', true));
         self::assertFalse(PreviewServer::borrowsMainRoot('S:/temp/tabularr-preview-data/feature', 'S:/trees/feature', 'C:/work/tabularr', $platform, '', true));
         self::assertTrue(PreviewServer::borrowsMainRoot('/home/me/Library/Application Support/Tabularr', '/trees/feature', '/work/tabularr', HostPlatform::MacOs, '/home/me', false));
@@ -150,7 +150,7 @@ final class PreviewServerTest extends TestCase
 
     public function testAStepFileIsNamedRelativeToTheCheckout(): void
     {
-        self::assertSame('src/Core/Database/Migration/Steps/V1.php', PreviewServer::relativeTo('S:\\Trees\\feature','s:/trees/feature/src/Core/Database/Migration/Steps/V1.php', true));
+        self::assertSame('src/Core/Database/Migration/Steps/V1.php', PreviewServer::relativeTo('S:\\Trees\\feature', 's:/trees/feature/src/Core/Database/Migration/Steps/V1.php', true));
         self::assertNull(PreviewServer::relativeTo('/trees/feature', '/trees/Feature/src/V1.php', false));
         self::assertNull(PreviewServer::relativeTo('/trees/feature', '/trees/feature-two/src/V1.php', false));
     }

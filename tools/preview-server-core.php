@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 use App\Config\AppDataRoot;
 use App\Config\Writing\ConfigJsonStore;
+use App\Core\Database\MainDatabase;
 use App\Core\Http\StandInServices;
 use App\Core\Platform\HostPlatform;
-use App\Core\Database\MainDatabase;
 use App\Core\Process\ProcessSwitch;
 use App\Core\Utils\Json;
 
