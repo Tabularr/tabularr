@@ -327,7 +327,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         );
         $api->method('getItemsByIds')->willReturnCallback(
             static function (string $b, string $t, array $ids, bool $music = false, ?string $userId = null) use ($series): Result {
-                $asked = array_values(array_intersect_key($series, array_flip(array_map('strval', $ids))));
+                $asked = array_values(array_filter($series, static fn(string $id): bool => in_array($id, $ids, true), ARRAY_FILTER_USE_KEY));
 
                 return Result::successWithArray($userId === null ? $asked : array_slice($asked, 0, 1));
             },

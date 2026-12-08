@@ -115,9 +115,14 @@ final class OrderTargetRepositoryTest extends EpisodeOrderDatabaseTest
             (1, 4, 'thetvdb', 1, 1, 0, 'v1', 'First', '2020-01-01', '{$now}', '{$now}', '{$now}'),
             (1, 3, 'themoviedb', 1, 1, 0, 'm1', 'First', '2020-01-01', '{$now}', '{$now}', '{$now}')");
         $show = new ServerShow('j1', 'j1', 'Some Show', 2019, 'lib', 'Series', '', JellyfinFamilyItemMapper::offeredOrders(false), '', null, 1, numbersByFile: true);
-        $listed = fn(Connection $server, ServerShow $show, string $orderId): array|string => ($read = $this->targets()->listing($server, 1, $show, $orderId))->isFailure()
-            ? $read->getMessage()
-            : array_map(static fn(ServerEpisode $one): string => $one->season . 'x' . $one->number . ' ' . $one->guid . ' ' . $one->title, $read->getValue());
+        $listed = function (Connection $server, ServerShow $show, string $orderId): array|string {
+            $read = $this->targets()->listing($server, 1, $show, $orderId);
+            if ($read->isFailure()) {
+                return $read->getMessage();
+            }
+
+            return array_map(static fn(ServerEpisode $one): string => $one->season . 'x' . $one->number . ' ' . $one->guid . ' ' . $one->title, $read->getValue());
+        };
 
         self::assertSame(['1x1 tvdb://v1 First', '1x2 tvdb://v2 Second'], $listed($jellyfin, $show, ''), 'Jellyfin reads the series from TVDB.');
         self::assertSame('Tabularr cannot tell which episodes Jellyfin shows in DVD for this series, because it holds no order of TMDB or TVDB that DVD names.', $listed($jellyfin, $show, 'dvd'), 'Only Aired is held.');

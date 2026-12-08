@@ -11,6 +11,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use App\Tasks\Execution\Context\TaskExecutionContext;
@@ -48,7 +49,7 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
     {
         return $this->fetch->available()
             ? Result::success('Input validated.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
-            : Result::invalidArgumentFailure('Neither TMDB nor TVDB is connected, so there are no orders to fetch. Add one under Settings → Connections.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            : Result::invalidArgumentFailure('Neither TMDB nor TVDB is connected, so there are no orders to fetch. Add one under ' . SettingsPath::Connections->value . '.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** @return Result<TaskOutcome|null> */

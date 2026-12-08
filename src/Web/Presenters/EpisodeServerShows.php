@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Connections\Registry\ConnectionTypes;
 use App\Core\Utils\CountFormatter;
 
 /**
@@ -44,14 +45,14 @@ final readonly class EpisodeServerShows
     /**
      * What the server shows where every file it shows wrong is a special, after its name: how many,
      * that no order fixes them, because Tabularr counts no special in an episode order, and the
-     * server's own control that matches the series again, Fix Match in Plex and Identify in Jellyfin
-     * and Emby.
+     * server's own control that matches the series again, which its type's descriptor names, such as
+     * Fix Match in Plex and Identify in Jellyfin and Emby.
      */
     public function specialsSentence(): string
     {
         $type = $this->typeLabel !== '' ? $this->typeLabel : $this->name;
         $them = $this->specials === 1 ? 'it' : 'them';
-        $control = $this->service === 'plex' ? 'Fix Match' : 'Identify';
+        $control = ConnectionTypes::find($this->service)->rematchControl ?? 'Identify';
 
         return 'shows ' . CountFormatter::withNoun($this->specials, 'special', 'specials') . ' as the wrong episode. Tabularr counts no special in an episode order, so no order fixes ' . $them . ', and ' . $control . ' on the series in ' . $type . ' matches ' . $them . ' again';
     }

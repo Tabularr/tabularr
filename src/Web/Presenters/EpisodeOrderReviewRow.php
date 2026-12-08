@@ -18,6 +18,9 @@ final readonly class EpisodeOrderReviewRow
     public const string TMDB_AIRED = 'aired:';
 
     /** The tooltip of the Closest mark in a season table, which says how {@see closestOf()} chooses. */
+    /** The space inside a count in a media server's cell, which keeps the number on the line of its word. */
+    private const string NBSP = "\u{a0}";
+
     /** What a media server's cell in the season table says when it shows every file as the right episode. */
     public const string ALL_RIGHT = 'All right';
 
@@ -558,27 +561,28 @@ final readonly class EpisodeOrderReviewRow
     /**
      * What a media server's cell on the row of its order says: how many files it shows as the wrong
      * episode and how many as none, each a value of its own, such as "20 wrong" and "1 missing", which
-     * the view puts on lines of their own so a number never stands apart from its word, with the key
+     * the view puts on lines of their own, with the key
      * of the server's connection and its type, which the cell opens that server's Set Episode Order
      * with. A server whose only wrong files are specials says how many, which opens nothing, because no
      * order fixes a special. A server that shows every file right says All right, and one Tabularr
-     * holds no read of says Not read yet.
+     * holds no read of says Not read yet. Each value holds non-breaking spaces, so a number never
+     * stands apart from its word and no value wraps inside itself.
      *
      * @return array{values: list<string>, connection: string, type: string, wrong: bool}
      */
     private function serverCell(EpisodeOrderUser $server): array
     {
         $shows = array_find($this->servers, static fn(EpisodeServerShows $one): bool => $one->connectionId === $server->connectionId);
-        $plain = static fn(string $value): array => ['values' => [$value], 'connection' => '', 'type' => '', 'wrong' => false];
+        $plain = static fn(string $value): array => ['values' => [str_replace(' ', self::NBSP, $value)], 'connection' => '', 'type' => '', 'wrong' => false];
         if ($shows === null) {
             return $plain(self::NOT_READ);
         }
         if ($shows->wrong() === 0) {
-            return $plain($shows->wrongSpecialsAlone() ? CountFormatter::withNoun($shows->specials, 'special', 'specials') . ' wrong' : self::ALL_RIGHT);
+            return $plain($shows->wrongSpecialsAlone() ? CountFormatter::format($shows->specials) . self::NBSP . ($shows->specials === 1 ? 'special' : 'specials') . self::NBSP . 'wrong' : self::ALL_RIGHT);
         }
         $values = array_values(array_filter([
-            $shows->another > 0 ? CountFormatter::format($shows->another) . ' wrong' : '',
-            $shows->unmatched > 0 ? CountFormatter::format($shows->unmatched) . ' missing' : '',
+            $shows->another > 0 ? CountFormatter::format($shows->another) . self::NBSP . 'wrong' : '',
+            $shows->unmatched > 0 ? CountFormatter::format($shows->unmatched) . self::NBSP . 'missing' : '',
         ], static fn(string $value): bool => $value !== ''));
 
         return ['values' => $values, 'connection' => $server->connectionKey, 'type' => $shows->typeLabel !== '' ? $shows->typeLabel : $server->typeLabel, 'wrong' => true];

@@ -388,12 +388,12 @@ final class EpisodeOrderReviewRowTest extends TestCase
         $wrong = static fn(array $values, string $connection, string $type): array => ['values' => $values, 'connection' => $connection, 'type' => $type, 'wrong' => true];
         $plain = static fn(string $value): array => ['values' => [$value], 'connection' => '', 'type' => '', 'wrong' => false];
 
-        self::assertSame([null, $wrong(['20 wrong', '1 missing'], 'plex_main', 'Plex'), null, null], array_column($table['rows'], 'plexShows'));
+        self::assertSame([null, $wrong(["20\u{a0}wrong", "1\u{a0}missing"], 'plex_main', 'Plex'), null, null], array_column($table['rows'], 'plexShows'));
         self::assertSame([
             [null, null, null],
-            [null, $wrong(['21 wrong'], 'emby_attic', 'Emby'), null],
-            [null, null, $plain('Not read yet')],
-            [$plain('All right'), null, null],
+            [null, $wrong(["21\u{a0}wrong"], 'emby_attic', 'Emby'), null],
+            [null, null, $plain("Not\u{a0}read\u{a0}yet")],
+            [$plain("All\u{a0}right"), null, null],
         ], array_column($table['rows'], 'displayShows'));
         self::assertSame(['', 'Offered', 'Offered', ''], array_column($table['rows'], 'inPlex'), 'The cells the counts leave keep what they say.');
         self::assertSame([], $row->wrongOnServers(), 'Every server says what it shows in its own cell.');

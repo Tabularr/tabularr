@@ -16,7 +16,7 @@
  * row follows, so a person who hides one row after another stays in the list.
  *
  * The page the refill fetches holds the heading `#review-matches-head` with its count, so the
- * heading's own request on the count event of the same action is cancelled, and so is the one on
+ * heading's own request on the count event of the same action is canceled, and so is the one on
  * the live update of that action, which names the title of the row the action was sent from. Each
  * Hide, Hide All, or Unhide then reads the page once, and a count event of any other change still
  * draws the heading again.

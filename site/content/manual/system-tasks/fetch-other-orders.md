@@ -13,7 +13,7 @@ help:
 
 ## When to use it
 
-Run it once after you update from a version of Tabularr that fetched the other orders only for a series whose files did not fit the *Aired* order. A library scanned by such a version holds, for most series, only *Aired*, so a series' card under *Episode Matching* on {page:MetadataMatches} has no row for *DVD*, *Absolute*, or an alternate order, even when Plex, Jellyfin, or Emby shows the series in one of them. A library Tabularr scans from the start needs no run, because a scan fetches every order of each series it finds.
+Run it once after you update from a version of Tabularr that fetched the other orders only for a series whose files did not fit the *Aired* order. A library scanned by such a version holds, for most series, only *Aired*, so a series' card under *Episode Matching* on {page:ReviewMatches} has no row for *DVD*, *Absolute*, or an alternate order, even when Plex, Jellyfin, or Emby shows the series in one of them. A library Tabularr scans from the start needs no run, because a scan fetches every order of each series it finds.
 
 <!-- fold What is an episode order? -->
 A metadata provider such as TMDB or TVDB can number the episodes of a series in more than one way. *Aired* is the order the episodes were first broadcast in, *DVD* is the order of the discs, and *Absolute* numbers every episode from 1 without seasons, as many anime are numbered. Your files are named in one of these orders, and your media server shows the series in one of them, so Tabularr counts your files in each to show which order fits them.

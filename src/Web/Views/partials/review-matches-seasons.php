@@ -80,19 +80,8 @@ $displayColumns = $columns ? array_filter(
 $usersIcons = max([0, ...array_map(static fn(array $line): int => count($line['usedBy'] ?? []), $seasonTable['rows'])]);
 $usersColumn = $columns && $usersIcons > 0;
 $elsewhere = $columns ? $seasonTable['elsewhere'] ?? [] : [];
-// A media server's cell on the row of its order: its values one to a line, each kept whole, and on a card a button to its Set Episode Order where it shows files wrong.
-$serverCell = static function (bool $wrong, string $connection, string $type, string ...$values) use ($picks, $seasonTitleId): string {
-    $text = implode('<br>', array_map(static fn(string $value): string => ViewEscape::escape(str_replace(' ', "\u{a0}", $value)), $values));
-    if (!$wrong) {
-        return $text;
-    }
-    if (!$picks || $connection === '') {
-        return '<span class="pm-reach__wrong">' . $text . '</span>';
-    }
-
-    return '<button type="button" class="btn btn--link btn--inline" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="' . (int) $seasonTitleId . '" data-set-order-wish="now" data-set-order-connection="' . ViewEscape::escape($connection) . '"'
-        . ' data-tooltip="' . ViewEscape::escape(sprintf('Shows these files in Set Episode Order in %s, and what fixes them', $type !== '' ? $type : 'Media Servers')) . '" data-server-shows><span class="pm-reach__wrong">' . $text . '</span></button>';
-};
+// Only a card's server cells open Set Episode Order, through review-matches-server-cell.php.
+$serverOpens = $picks;
 $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dateFormatter : new DateFormatter();
 ?>
 <div class="pm-season-block<?= $seasonInfo ? ' pm-season-block--info' : '' ?>"<?= $seasonInfo ? '' : ' data-season-block data-on-mount="review-matches.seasons-mount"' ?>>
@@ -156,14 +145,19 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                         <?php if ($plexColumn): ?>
                             <?php $plexTip = $tvdbRow ? EpisodeOrderLine::tvdbInPlexTooltip($seasonDates) : ''; ?>
                             <?php if (($line['plexShows'] ?? null) !== null): ?>
-                                <td class="pm-seasons__plex"><?= $serverCell($line['plexShows']['wrong'], $line['plexShows']['connection'], $line['plexShows']['type'], ...$line['plexShows']['values']) ?></td>
+                                <?php $serverShows = $line['plexShows']; ?>
+                                <td class="pm-seasons__plex"><?php require __DIR__ . '/review-matches-server-cell.php'; ?></td>
                             <?php else: ?>
                                 <td class="pm-seasons__plex"<?= $plexTip === '' ? '' : ' data-tooltip="' . ViewEscape::escape($plexTip) . '"' ?>><?= ViewEscape::escape($tvdbRow ? EpisodeOrderLine::tvdbInPlexText($seasonDates) : ($line['inPlex'] ?? '')) ?></td>
                             <?php endif; ?>
                         <?php endif; ?>
                         <?php foreach ($displayColumns as $column => $displayColumn): ?>
-                            <?php $shows = $line['displayShows'][$column] ?? null; ?>
-                            <td class="pm-seasons__plex"><?= $shows !== null ? $serverCell($shows['wrong'], $shows['connection'], $shows['type'], ...$shows['values']) : ViewEscape::escape($line['inDisplay'][$column] ?? '') ?></td>
+                            <?php $serverShows = $line['displayShows'][$column] ?? null; ?>
+                            <?php if ($serverShows !== null): ?>
+                                <td class="pm-seasons__plex"><?php require __DIR__ . '/review-matches-server-cell.php'; ?></td>
+                            <?php else: ?>
+                                <td class="pm-seasons__plex"><?= ViewEscape::escape($line['inDisplay'][$column] ?? '') ?></td>
+                            <?php endif; ?>
                         <?php endforeach; ?>
                     <?php endif; ?>
                     <?php foreach ($line['cells'] as $index => $count): ?>
