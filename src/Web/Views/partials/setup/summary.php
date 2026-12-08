@@ -27,7 +27,7 @@ $robotUrl = ($showIllustrations ?? true) ? SettingsRegistry::randomIllustrationU
 $left = array_map(static fn(SetupStep $place): string => $place->label(), SetupChecklist::stepsLeft($lines));
 $scanRunning = array_filter($lines, static fn(SetupLine $line): bool => $line->step === SetupStep::FirstScan && $line->value === SetupChecklist::FIRST_SCAN_RUNNING) !== [];
 ?>
-<div class="setup-stack" hx-get="<?= ViewEscape::escape(SetupStep::Summary->liveUrl(SetupStep::LIVE_SUMMARY, $firstRun, $returnTo ?? '')) ?>" hx-trigger="<?= ViewEscape::escape(SetupStep::SCAN_TRIGGER) ?>" hx-swap="outerHTML">
+<div id="setup-summary" class="setup-stack" data-live-morph hx-get="<?= ViewEscape::escape(SetupStep::Summary->liveUrl(SetupStep::LIVE_SUMMARY, $firstRun, $returnTo ?? '')) ?>" hx-target="this" hx-disinherit="hx-target" hx-trigger="<?= ViewEscape::escape(SetupStep::SCAN_TRIGGER) ?>" hx-swap="outerHTML">
     <div class="setup-step-head">
         <div class="setup-step-head__text">
             <span class="setup-step-head__count" aria-hidden="true"></span>

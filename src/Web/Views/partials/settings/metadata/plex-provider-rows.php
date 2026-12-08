@@ -97,7 +97,7 @@ $host = (string) ($plexProviderHost ?? '');
             </button>
         </div>
     </div>
-    <div id="plex-provider-status" class="connections-provider-status" hx-get="/partials/settings/plex-provider/status" hx-trigger="load, refresh" hx-target="this" hx-swap="innerHTML"></div>
+    <div id="plex-provider-status" class="connections-provider-status" data-live-morph hx-get="/partials/settings/plex-provider/status" hx-trigger="load, refresh" hx-target="this" hx-swap="innerHTML"></div>
     <div class="settings-row settings-row--block plex-provider-requests" id="plex-provider-requests" data-setting-key="plex_provider.requests" data-setting-section="plex-provider" data-settings-form-exclude hidden>
         <div class="settings-row-key">
             <strong>Recent Requests</strong>

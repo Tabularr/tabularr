@@ -72,10 +72,11 @@ foreach (NotificationTargetGroup::cases() as $group) {
     </header>
 
     <div class="settings-page-main">
-        <?php // app/settings-notifications fires notifications-refresh after every write.?>
-        <div id="notifications-list"
+        <?php // app/settings-notifications fires notifications-refresh after every write, and
+        // data-live-morph patches each answer in place, so only the rows that changed are drawn again.?>
+        <div id="notifications-list" data-live-morph
              hx-get="/settings/notifications/list"
-             hx-trigger="notifications-refresh"
+             hx-target="this" hx-disinherit="hx-target" hx-trigger="notifications-refresh"
              hx-swap="innerHTML">
             <?php include __DIR__ . '/../../partials/settings/notifications/target-list.php'; ?>
         </div>

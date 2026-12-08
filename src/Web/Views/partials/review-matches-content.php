@@ -184,7 +184,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
          hx-get="<?= ViewEscape::escape($query->refreshUrl()) ?>"
          hx-trigger="<?= ViewEscape::escape(AppDestination::ReviewMatches->countEvents() . ', ' . TopbarPagesNotifier::TRIGGER) ?>"
          hx-select="#review-matches-head" hx-select-oob="#review-matches-found,#review-matches-groups,#review-matches-kinds,#review-matches-pager"
-         hx-target="this" hx-swap="outerHTML" hx-sync="this:replace" hx-disinherit="*">
+         hx-target="this" hx-swap="outerHTML" hx-sync="this:replace" hx-disinherit="*" data-live-morph>
         <div>
             <h2 class="pm-view-name"><?= $toDecide ? Icon::MatchesToDecide->html('pm-view-icon') . ' ' : ($matchedView !== null ? Icon::MatchesMatched->html('pm-view-icon') . ' ' : '') ?><?= ViewEscape::escape($viewLabel) ?> <span class="pm-view-count" id="review-matches-total"><?= ViewEscape::escape(CountFormatter::format($viewCount)) ?></span></h2>
             <p class="pm-view-sub" id="review-matches-view-sub"><?= MatchesArea::sentenceHtml($viewText) ?>

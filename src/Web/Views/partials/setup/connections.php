@@ -45,7 +45,7 @@ use App\Web\Setup\SetupStep;
     </div>
     <div id="setup-apps"
          hx-post="/setup/connections/discover"
-         hx-trigger="load, setup-apps-refresh"
+         hx-target="this" hx-disinherit="hx-target" hx-trigger="load, setup-apps-refresh"
          hx-swap="innerHTML">
         <?= EmptyState::loading('Looking for Plex, Sonarr, Radarr, Lidarr, Bazarr, Jellyfin, and Emby on this computer…') ?>
     </div>

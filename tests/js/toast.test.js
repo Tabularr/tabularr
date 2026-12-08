@@ -484,7 +484,7 @@ describe("a toast that reports a Library Access refusal", () => {
         toast.error(refusal);
         const button = document.querySelector(".toast__action");
 
-        expect(button?.textContent).toBe("Change Access");
+        expect(button?.textContent).toBe("Open Library Access");
         button?.click();
         expect(assign).toHaveBeenCalledWith("/settings/general?setting=library_read_only#safety");
         vi.unstubAllGlobals();

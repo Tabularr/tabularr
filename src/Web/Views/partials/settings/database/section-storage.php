@@ -35,7 +35,7 @@ use App\Web\Presenters\ViewEscape;
             </div>
 
         </div>
-        <div id="database-size-card" hx-get="/partials/settings/database-size" hx-trigger="load, refresh"
+        <div id="database-size-card" data-live-morph hx-get="/partials/settings/database-size" hx-trigger="load, refresh"
              hx-target="this" hx-swap="innerHTML">
             <p class="data-table-caption">Loading database sizes…</p>
         </div>

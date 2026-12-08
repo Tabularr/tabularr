@@ -25,7 +25,7 @@ $watchHistoryActionsHtml = Cast::toString(ob_get_clean());
 <section class="settings-section" id="watch-history">
     <?= $sectionHead('watch-history', $watchHistoryActionsHtml) ?>
     <div class="card card--flush" data-settings-form-exclude>
-        <div id="watch-history-table" hx-get="/partials/settings/watch-history" hx-trigger="load, refresh"
+        <div id="watch-history-table" data-live-morph hx-get="/partials/settings/watch-history" hx-trigger="load, refresh"
              hx-target="this" hx-swap="innerHTML">
             <p class="data-table-caption">Loading watch history…</p>
         </div>

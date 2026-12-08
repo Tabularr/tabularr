@@ -383,21 +383,27 @@ A missing row is a bug in the write path, a disposition that does not update
   first opens, such as Settings → Script Tasks with a check still running, registers its
   listener when it starts, so the first open rereads it as well.
 
-A region that a task's events refresh carries `data-live-morph`, and `app/live-morph` patches
+A region that a task's events or an action refresh carries `data-live-morph`, and `app/live-morph` patches
 every HTMX swap into it with `app/dom-morph` rather than replacing it, because the page stays where
 the person left it (CODING_STANDARDS "The page stays where the person left it"), and
-`PageStaysInPlaceTest` fails on a region that names `live-updates-opened` without it. A refresh then changes
+`PageStaysInPlaceTest` fails on a region whose `hx-trigger` names a refresh without it. A refresh then changes
 only the nodes whose markup changed, so a row's hover, an open row menu, a menu button's open
 state in its `aria-expanded`, and a built combobox survive a task's start, end, and progress ticks. The Schedules and System Schedules lists, the
 sidebar Task Activity, the topbar's task count and its alerts, the Tasks page's Active Now
 and history regions, the Staged Files page, the Title Tags page's nav and pane, the library statistics panel, the
-Libraries page's notices, Setup's webhook results, and each card of Metadata Matches' Episode Matching opt in, and a new region that live events
-refresh opts in too. The region's `hx-select` and
-`hx-select-oob` apply as HTMX would apply them. An error, a refused swap, and a response with
-`hx-swap-oob` parts are left to HTMX. Rows without an ID of their own pair by `data-morph-key`, so a row
-that leaves takes no other row's place, and a patch can name rows to `keep`, which stay exactly as
-the person left them. Metadata Matches patches its page box that way after a Hide, a Hide All, or
-an Unhide (`app/review-matches-refill`): each title row and card that stays keeps its open
+Libraries page's list and notices, Setup's webhook results, the Status page's Health section, the
+Title Tags page's app cards, each card of Metadata Matches' Episode Matching, and the settings
+lists an action draws again, such as Notifications, Triggers, Trash, and the Events history, opt
+in, and a new region that live events or an action refresh opts in too. The region's `hx-select`
+and `hx-select-oob` apply as HTMX would apply them, and each `hx-swap-oob` part of the answer,
+such as the top bar's health badge or a page's header line, is patched into the element of its ID
+the same way: `true` and `outerHTML` patch the element and `innerHTML` its children. An error, a
+refused swap, and an out-of-band part with no element or with another swap style are left to HTMX.
+A patch that takes the control holding the focus gives the focus to its nearest neighbor in its
+list, as `app/focus-place` finds it. Rows without an ID of their own pair by `data-morph-key`, so a
+row that leaves takes no other row's place, and a patch can name rows to `keep`, which stay exactly
+as the person left them. Metadata Matches patches its page box that way after a Hide, a Hide All,
+or an Unhide (`app/review-matches-refill`): each title row and card that stays keeps its open
 Details, the rows below move up, and the focus moves to the same button of the next row.
 
 A patch pairs elements by ID and pairs the rest by position, so each item of a list in such a
@@ -411,7 +417,8 @@ patch neither compares nor writes. A state the reader gives an element that the 
 renders, such as a staged row's open panel, which the markup renders `hidden`, is written over by
 the patch, so the page's script keeps that state and draws it again in its `htmx:afterSwap`
 listener, which still runs after a patch. A
-kebab's name is in its configuration for that reason. A region's error answer keeps the
+kebab's name is in its configuration, or in its container's `data-menu-name`, for that reason, so a
+rename builds the kebab again with its new label. A region's error answer keeps the
 attributes that refresh it, because a patch copies them onto the live region.
 
 A patch has HTMX read the region's new inside through `processInside()`, never the region

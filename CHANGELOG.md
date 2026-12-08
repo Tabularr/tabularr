@@ -342,6 +342,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Settings lists draw again only the rows an action changed.** The Notifications, Script
+  Tasks, Task Presets, Triggers, Trash, Backups, Library Lists, and Watch History lists, the
+  Events history, the Updates section, and the status of the tools now change only the rows that
+  changed after an action, so a fold you opened, the control that has the focus, a selection, and
+  the text you typed stay as they were. The Task Monitor's footer changes in place the same way,
+  so its buttons keep the focus while the run's counts change.
+- **UI — The Status page's Health section and the Title Tags page's app cards change in place.** A
+  refresh changes only what changed in them, in the top bar's health badge, and in the page's
+  header line, so the place you were on stays where it was.
+- **UI — The button on the library access notice is named Open Library Access.** It opens the
+  Library Access page, and its link and its menu item carry the same name. The button on the
+  notice that new subtitles arrived is named Open New Subtitles, because it opens the New
+  Subtitles view.
 - **UI — The line that says a media server shows files as the wrong episode opens Set Episode Order
   over the page.** On an Episode Matching card, "Plex shows 2 files as the wrong episode" and the
   same line for Jellyfin and Emby open that server's Set Episode Order in place, on the order the
@@ -1729,6 +1742,18 @@ All notable changes to this project are documented here. The format follows
   the order in Jellyfin and Emby too, and Triggers says when a Bazarr call waits. The topic docs
   for developers have the same kind of fixes, among them the cast rules of Jellyfin and Emby, the
   data folder on a Mac, and the tag sync of every media server.
+- **UI — Saving or deleting a library keeps the Libraries page as it was.** The list of
+  libraries changes only the library that changed, so a library you opened stays open and the
+  focus stays where it was, which a finished Change Media Location keeps as well.
+- **UI — The focus stays near the place of a control a dialog took away.** When a dialog's action
+  removes the control that opened it, as Delete Group, Delete Library, and moving a path to
+  another library do, the focus moves to the next item of its list, else the previous one, else
+  the list itself, rather than to the top of the page.
+- **UI — The top search box shows Scan This Path for a library path.** Typing a path inside a
+  library now shows the suggestions, so Scan This Path appears and scans that folder.
+- **UI — The Events history no longer refreshes into the save status of the Events settings.**
+  The history draws again in its own place after an action, as do the other lists that sit inside
+  a settings form.
 - **Connections — Set Episode Order in Media Servers empties the .plexmatch hints Tabularr wrote for another order.**
   Plex keeps the episode a hint gave a file after the series' order changes, so the hints of one
   order showed files as the wrong episode in the next one. The task now empties the .plexmatch

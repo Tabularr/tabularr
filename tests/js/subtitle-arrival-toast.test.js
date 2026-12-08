@@ -35,7 +35,7 @@ describe("subtitle-arrival-toast", () => {
     /** @param {unknown} detail */
     const fire = (detail) => document.body.dispatchEvent(new CustomEvent("subtitle-arrived", {detail}));
 
-    it("raises one toast for one subtitle, whose Review opens that subtitle", () => {
+    it("raises one toast for one subtitle, whose Open New Subtitles opens that subtitle", () => {
         fire(arrival("2"));
         expect(toast.info).not.toHaveBeenCalled();
 
@@ -45,12 +45,12 @@ describe("subtitle-arrival-toast", () => {
         const [message, options] = vi.mocked(toast.info).mock.calls[0];
         expect(message).toBe("Bazarr downloaded English subtitles for Show, Season 1, Episode 2.");
         expect(options?.placement).toBe("stack");
-        expect(options?.action?.label).toBe("Review");
+        expect(options?.action?.label).toBe("Open New Subtitles");
         options?.action?.onClick();
         expect(visited).toEqual(["/new-subtitles?review=2"]);
     });
 
-    it("raises one toast that counts a burst, whose Review opens the page", () => {
+    it("raises one toast that counts a burst, whose Open New Subtitles opens the page", () => {
         for (let i = 1; i <= 7; i++) {
             fire(arrival(String(i)));
         }
@@ -59,6 +59,7 @@ describe("subtitle-arrival-toast", () => {
         expect(toast.info).toHaveBeenCalledTimes(1);
         const [message, options] = vi.mocked(toast.info).mock.calls[0];
         expect(message).toBe("Bazarr downloaded 7 subtitles, which wait on the New Subtitles page.");
+        expect(options?.action?.label).toBe("Open New Subtitles");
         options?.action?.onClick();
         expect(visited).toEqual(["/new-subtitles"]);
     });

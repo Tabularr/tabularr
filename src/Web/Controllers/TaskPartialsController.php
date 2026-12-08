@@ -552,7 +552,7 @@ class TaskPartialsController
             $this->logger->error('scanActivityPartial failed: ' . $e->getMessage(), LogChannel::SCAN_ACTIVITY_DIAGNOSTICS);
             // The answer takes the widget's place, so it keeps what refreshes it, as the empty partial does.
             return Response::html('<div class="sidebar-scan-activity" id="sidebar-scan-activity" hx-get="/partials/scan-activity"'
-                . ' hx-trigger="refresh" hx-swap="outerHTML" data-live-morph style="display:none"></div>');
+                . ' hx-target="this" hx-disinherit="hx-target" hx-trigger="refresh" hx-swap="outerHTML" data-live-morph style="display:none"></div>');
         }
     }
 

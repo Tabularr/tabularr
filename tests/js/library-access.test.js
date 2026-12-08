@@ -171,7 +171,7 @@ describe('isRowNotWritable()', () => {
 describe('the link to the Library Access switch', () => {
     it('opens the Safety section with the setting picked out', () => {
         expect(LIBRARY_ACCESS_URL).toBe('/settings/general?setting=library_read_only#safety');
-        expect(libraryAccessToastAction().label).toBe('Change Access');
+        expect(libraryAccessToastAction().label).toBe('Open Library Access');
     });
 
     it('recognizes the refusal however the server led into it', () => {
@@ -201,6 +201,6 @@ describe('the link to the Library Access switch', () => {
         expect(menu.firstElementChild?.classList.contains('menu-sep')).toBe(true);
         expect(link?.getAttribute('href')).toBe(LIBRARY_ACCESS_URL);
         expect(link?.hasAttribute('data-action')).toBe(false);
-        expect(link?.textContent?.trim()).toBe('Change Access');
+        expect(link?.textContent?.trim()).toBe('Open Library Access');
     });
 });

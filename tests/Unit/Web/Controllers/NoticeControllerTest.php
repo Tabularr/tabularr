@@ -146,7 +146,7 @@ final class NoticeControllerTest extends TestCase
 
         $this->notStarted = InMemoryLibraryFirstScans::none();
         self::assertSame(
-            '<div id="first-scan-notice" hx-get="/libraries/first-scan-notice" hx-trigger="' . self::NOTICE_RELOADS . '" hx-swap="outerHTML" hidden></div>',
+            '<div id="first-scan-notice" hx-get="/libraries/first-scan-notice" hx-target="this" hx-disinherit="hx-target" hx-trigger="' . self::NOTICE_RELOADS . '" hx-swap="outerHTML" hidden></div>',
             $this->controller()->firstScanNotice(new Request('GET', '/libraries/first-scan-notice'))->getBody(),
         );
     }

@@ -42,7 +42,7 @@ use App\Web\Presenters\ViewEscape;
         </div>
     <?php endif; ?>
 </div>
-<div id="path-metadata-changes" aria-live="polite"
+<div id="path-metadata-changes" aria-live="polite" data-live-morph
      hx-post="/settings/libraries/path/metadata/changes"
      hx-target="this"
      hx-swap="innerHTML"

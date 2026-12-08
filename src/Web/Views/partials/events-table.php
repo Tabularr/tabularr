@@ -91,7 +91,7 @@ foreach (EventDomain::cases() as $domain) {
                     ? $dateFormatter->eventHtml($entry->lastAt)
                     : ViewEscape::escape($entry->lastAt);
                 ?>
-                <tr>
+                <tr id="event-<?= (int) $entry->id ?>">
                     <td class="data-table__fit data-table__muted"><?= $when ?></td>
                     <td class="data-table__fit">
                         <?php if ($level === LogLevel::Error): ?>

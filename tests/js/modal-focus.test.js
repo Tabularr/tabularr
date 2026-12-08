@@ -234,6 +234,73 @@ describe("the focus", () => {
         expect(document.activeElement?.id).toBe("replacement");
     });
 
+    /** A list of three rows, each with its own menu button, the way a settings list draws one. */
+    function rows() {
+        byId("list").innerHTML = '<p>Groups</p><ul id="rows">'
+            + ["a", "b", "c"].map((key) => `<li id="row-${key}"><span>${key}</span><button class="kebab" aria-label="Actions for ${key}" id="kebab-${key}">Actions</button></li>`).join("")
+            + "</ul>";
+    }
+
+    it("goes to the next row's control like the opener when the dialog's action took the opener's row", async () => {
+        rows();
+        byId("kebab-b").focus();
+        byId("anchor").innerHTML = dialogHtml("one");
+        await settle();
+
+        byId("row-b").remove();
+        byId("one-backdrop").remove();
+        await settle();
+
+        expect(document.activeElement?.id).toBe("kebab-c");
+    });
+
+    it("goes to the previous row's control when the opener's row was the last", async () => {
+        rows();
+        byId("kebab-c").focus();
+        byId("anchor").innerHTML = dialogHtml("one");
+        await settle();
+
+        byId("row-c").remove();
+        byId("one-backdrop").remove();
+        await settle();
+
+        expect(document.activeElement?.id).toBe("kebab-b");
+    });
+
+    it("goes to the opener's container when its row was the only one", async () => {
+        byId("list").innerHTML = '<button id="add-group">Add Group</button><ul id="rows"><li id="row-a"><button id="kebab-a">Actions</button></li></ul>';
+        byId("kebab-a").focus();
+        byId("anchor").innerHTML = dialogHtml("one");
+        await settle();
+
+        byId("row-a").remove();
+        byId("one-backdrop").remove();
+        await settle();
+
+        expect(document.activeElement?.id).toBe("add-group");
+    });
+
+    it("goes to the place of the first dialog's opener when a confirm over it closes after the dialog went", async () => {
+        // The Title Tags page's Delete Group: Edit Group opens the group dialog, its Delete Group
+        // opens a confirm over it, and the answer closes the group dialog first, then the confirm,
+        // then draws the pane again without Edit Group.
+        byId("list").innerHTML = '<section id="pane"><h2>Studios</h2><button id="edit-group">Edit Group</button><input id="find" type="search"></section>';
+        byId("edit-group").focus();
+        byId("anchor").innerHTML = dialogHtml("group", '<button id="delete-group">Delete Group</button>');
+        await settle();
+        byId("delete-group").focus();
+        document.body.insertAdjacentHTML("beforeend", dialogHtml("confirm"));
+        await settle();
+
+        byId("group-backdrop").remove();
+        await settle();
+        byId("pane").innerHTML = '<h2>Ungrouped</h2><input id="find-ungrouped" type="search">';
+        byId("confirm-backdrop").remove();
+        await settle();
+
+        expect(document.activeElement?.id).toBe("find-ungrouped");
+    });
+
     it("stays with a module that moved it after the dialog closed", async () => {
         byId("opener").focus();
         byId("anchor").innerHTML = dialogHtml("one");
