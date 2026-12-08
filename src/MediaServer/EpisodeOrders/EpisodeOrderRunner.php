@@ -31,7 +31,10 @@ use App\MediaServer\WatchHistory\WatchRestoreRequest;
  *
  * Each series is read again right before its change, and only an order the server offers then is
  * sent, because Plex takes any other text and unmatches the show, Jellyfin keeps any text, and Emby
- * drops one it does not know. The order from before is kept
+ * drops one it does not know. The run does not wait for the server after a change: what the server
+ * will show is known from its own list of the order before the change, so the series is read once
+ * right after it, and a file the server does not show as its list gives it yet is read again by
+ * Finish Media Server Reads after 1, 5, and 15 minutes. The order from before is kept
  * before anything else is done, so every change can be taken back. What was watched is read again
  * right before a series' turn and put back after it, and a ledger has Restore Watch History After Renames do it
  * where the run ends before.
@@ -43,7 +46,7 @@ final class EpisodeOrderRunner
         private readonly EpisodeOrderPlanner $planner,
         private readonly OrderTargetRepository $targets,
         private readonly OrderChangeRepository $changes,
-        private readonly OrderSettler $settler,
+        private readonly OrderFollowUpRepository $followUps,
         private readonly WatchHistorySaver $saver,
         private readonly WatchHistoryRestorer $restorer,
         private readonly ConnectionRepository $connections,
@@ -352,10 +355,16 @@ final class EpisodeOrderRunner
         $outcome = $this->outcome($server, $plan->getValue(), $request->putBack && $save !== null, $save, $stop, $accounts);
         $this->syncAgain($server, $shows[0]);
         // The order is set by now, so a row that is not written is logged and calls it no other.
-        $noted = $request->wishes[$target->titleId]->kind === OrderWishKind::Undo
+        $undo = $request->wishes[$target->titleId]->kind === OrderWishKind::Undo;
+        $noted = $undo
             ? $this->changes->forget($connectionId, $server->id, $shows[0]->guid)
             : $this->changes->recordOutcome($connectionId, $server->id, $shows[0]->guid, $outcome);
         $noted->log($this->resultHandler, __METHOD__);
+        $this->followUps->forget($connectionId, $target->titleId)->log($this->resultHandler, __METHOD__);
+        if ($outcome->waiting !== [] && !$undo) {
+            $this->followUps->owe(new OrderFollowUp($connectionId, $target->titleId, $server->id, $shows[0]->guid, 0, $outcome->waiting, $outcome->kept(), $outcome->marksKind))
+                ->log($this->resultHandler, __METHOD__);
+        }
 
         return Result::successWithObject($outcome);
     }
@@ -431,8 +440,8 @@ final class EpisodeOrderRunner
      */
     private function outcome(OrderServer $server, EpisodeOrderPlan $plan, bool $putBack, ?WatchHistorySave $save, callable $stop, RunWatchAccounts $accounts): OrderOutcome
     {
-        $differing = $this->settle($server, $plan)->log($this->resultHandler, __METHOD__);
-        if ($differing->isFailure()) {
+        $shown = $this->shown($server, $plan)->log($this->resultHandler, __METHOD__);
+        if ($shown->isFailure()) {
             $label = $server->typeLabel();
 
             return $save === null
@@ -440,7 +449,7 @@ final class EpisodeOrderRunner
                 : new OrderOutcome($label . ' did not answer after the change, so the watch history was not compared', OrderOutcome::WARNING, !$putBack);
         }
         if ($save === null) {
-            return OrderOutcome::of($differing->getValue(), null, false);
+            return OrderOutcome::of(null, false)->withShown($shown->getValue());
         }
         $restored = $this->restorer->restore($save, $server->connection, new WatchRestoreRequest(
             exact: true,
@@ -453,18 +462,21 @@ final class EpisodeOrderRunner
 
         return $putBack && $stop()
             ? new OrderOutcome('The watch history was not put back to its end', OrderOutcome::WARNING, false)
-            : OrderOutcome::of($differing->getValue(), $restored->getValue(), $putBack);
+            : OrderOutcome::of($restored->getValue(), $putBack)->withShown($shown->getValue());
     }
 
     /**
-     * Waits for the series in the library the order was set through, and then has the server
-     * refresh it in every other one, which it does not do by itself.
+     * Reads the series once in each library right after the change, the one the order was set
+     * through and each other one after the server was asked to refresh it there, which it does not
+     * do by itself. Nothing waits for the server: a file it does not show as its list gives it yet
+     * is read again later.
      *
-     * @return Result<int> how many files are shown otherwise than the order lists them
+     * @return Result<OrderShown>
      */
-    private function settle(OrderServer $server, EpisodeOrderPlan $plan): Result
+    private function shown(OrderServer $server, EpisodeOrderPlan $plan): Result
     {
-        $differing = 0;
+        $planned = [];
+        $episodes = [];
         foreach ($plan->shows as $index => $show) {
             if ($index > 0) {
                 $asked = $server->orders->refresh($server->connection, $server->baseUrl, $show);
@@ -472,14 +484,15 @@ final class EpisodeOrderRunner
                     return $asked;
                 }
             }
-            $waited = $this->settler->wait($server, $show, $plan->of($show));
-            if ($waited->isFailure()) {
-                return $waited;
+            $read = $server->orders->episodes($server->connection, $server->baseUrl, $show);
+            if ($read->isFailure()) {
+                return $read;
             }
-            $differing += $waited->getValue();
+            $planned = [...$planned, ...$plan->of($show)];
+            $episodes = [...$episodes, ...$read->getValue()];
         }
 
-        return Result::successWithInt($differing, '', LogLevel::Debug);
+        return Result::successWithObject(OrderShown::of($server->typeLabel(), $planned, $episodes), '', LogLevel::Debug);
     }
 
     /** What a plan does to the files, in one sentence. */

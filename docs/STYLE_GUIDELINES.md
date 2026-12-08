@@ -1214,8 +1214,8 @@ gradient on a button.
 | `.btn .btn--danger`       | Destructive. Outline danger idle; **danger-tinted** hover (never accent/green). Every destructive button except a danger confirm's commit, whether or not what it removes comes back, such as Move to Trash and Staged Files' Reject. |
 | `.btn .btn--secondary`    | A secondary action or an alternative commit beside the primary one, such as Run Task beside Scan Libraries or Save beside Save & Close. The theme sets its look through `--ctl-secondary-*`: white with a `--frame` edge in the Light theme and a raised neutral fill with a light edge in the Dark theme. A lone action on a page is the primary button, not this one. |
 | `.btn .btn--active`       | A toggle that is on: the `--bg-selected` wash of a selected row, deepening to `--bg-selected-hover` under the pointer, with the pressed accent edge and text. |
-| `.btn .btn--holds-press`  | A button that reads as pressed in while the request it sent runs, such as Search Match. While HTMX gives it `htmx-request` and disables it through `hx-disabled-elt`, it takes the `--bg-selected` wash, the pressed edge and text, an inset shadow, and a one pixel drop in place of the flat disabled wash, so it reads as already pressed rather than unavailable. |
-| `.btn[data-recheck]`      | A Check Again, Refresh, or Try Again button that answers in place, with a rotate icon. `app/recheck-button` keeps it disabled and `aria-busy` until the answer arrives and for a second at the least, so a check that answers at once still shows that it ran, and while it is busy it takes the pressed look of `.btn--holds-press` and its rotate icon turns. The key names the button on its page, so an answer that draws it again keeps the new one busy. `RecheckButtonsShowTheirWorkTest` finds every such button. |
+| `.btn .btn--holds-press`  | A button that stays as it looks while the request it sent runs, such as Search Match. While HTMX gives it `htmx-request` and disables it through `hx-disabled-elt`, it keeps its own color, edge, and place in place of the flat disabled wash, and its spinning icon and the busy cursor say that it works, so it reads as working rather than unavailable. |
+| `.btn[data-recheck]`      | A Check Again, Refresh, or Try Again button that answers in place, with a rotate icon. `app/recheck-button` keeps it disabled and `aria-busy` until the answer arrives and for a second at the least, so a check that answers at once still shows that it ran, and while it is busy it keeps its own look, as `.btn--holds-press` does, and its rotate icon turns. The key names the button on its page, so an answer that draws it again keeps the new one busy. `RecheckButtonsShowTheirWorkTest` finds every such button. |
 | `.btn .btn--danger-quiet` | Neutral at rest and danger on hover, for a destructive action on every row, such as Revoke or a history row's Delete.                          |
 | `.btn .btn--quiet`        | No fill and no outline until hover, for a column of row actions, a chevron, or a copy glyph.                                                    |
 | `.btn .btn--faint`        | Text and glyph in `--text-muted` at rest and `--text` on hover and focus, for an action that matters less than the name it follows, such as Edit on TMDB on Metadata Matches. |
@@ -2512,7 +2512,9 @@ Stylesheet `toast.css`, and one module, `app/toast`, which exports `toast.succes
 dismisses itself.
 
 A toast finds its own place from the element the reader last pressed or focused, so a caller
-names nothing. It takes the first of these that applies.
+names nothing, because the answer to a click shows beside what was clicked, which is part 5 of
+CODING_STANDARDS "The page stays where the person left it". A caller whose button left the page
+names an anchor instead. It takes the first of these that applies.
 
 | Place | When | Draws |
 |---|---|---|

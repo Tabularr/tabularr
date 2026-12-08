@@ -35,12 +35,14 @@ final readonly class ServarrTitleRecords implements MediaManagerTitleTagger, Med
         return ['radarr', 'sonarr', 'lidarr'];
     }
 
-    public function tagLabels(string $path): array
+    public function tagLabels(string $path): ?array
     {
-        return array_values(array_map(
-            static fn(array $tag): string => $tag['label'],
-            $this->servarrProcessor->getTags($path),
-        ));
+        $tags = $this->servarrProcessor->getTags($path);
+        if ($tags === null) {
+            return null;
+        }
+
+        return array_values(array_map(static fn(array $tag): string => $tag['label'], $tags));
     }
 
     /** @return Result<bool> */

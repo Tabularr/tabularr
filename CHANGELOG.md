@@ -335,16 +335,29 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Live updates patch more of the page in place.** The notice that the first library scan
+  runs, the Libraries page's notices about MediaInfo still to read and refreshes still owed, the
+  library statistics panel, the Title Tags page's list of groups and its list of tags, and Setup's
+  webhook and add results now change only what changed when a live update arrives, so a fold you
+  opened, the place you scrolled to, and the control that has the focus stay as they were.
+- **UI — A notice with a button keeps its message readable.** When the button's label is long
+  beside a short message, the button moves under the message instead of squeezing it into a
+  narrow column.
+
 - **Processing — Split Multi-Episode Files follows Allow Unconfirmed Cuts as its name reads.**
   With the option off, which is the default, a file whose cut no black screen or chapter mark
   confirms is no longer cut at the exact half and held in Staged Files. It is left as it is, and
-  the task monitor lists it as skipped with the time and what would cut it, such as "No black
+  the task monitor lists it under Blocked with the time and what would cut it, such as "No black
   screen or chapter mark near 11:47, so the file is not split" and "Turn on Allow Unconfirmed Cuts
   to cut it at the exact half." With the option on, the cut is made at the exact share of the
   runtime and the parts follow Auto-accept Output like any other split, and the task monitor says
   that the cut is at the exact half because no black screen or chapter mark was found. A cut at a
-  chapter mark or at a black screen far from where it was expected, and a subtitle file whose
-  times cannot be moved, still hold the split in Staged Files for a look, and the row says why.
+  chapter mark, and a cut at a black screen far from where it was expected, follow Auto-accept
+  Output too, and the file's row in the task monitor, and in Staged Files when the split waits
+  there, says why the cut is where it is. Only a subtitle file whose times cannot be moved still
+  holds the split in Staged Files for a look. Allow Unconfirmed Cuts decides only a cut that
+  nothing confirms, so a file a black screen or a chapter mark confirms is cut at the same place
+  with the option on or off.
 - **Docs — The website's home page shows a Split Multi-Episode Files run in the task monitor.** The
   picture beside "Check what a task made" is a run over four files of two episodes of SpongeBob
   SquarePants, each split into two parts that wait in Staged Files, with each part's name and where
@@ -569,11 +582,28 @@ All notable changes to this project are documented here. The format follows
   Tabularr. Before the browser opens, the Plex Account row of the connection dialog, the line under
   a Plex that Setup found, and the dialog's status line say that plex.tv opens in your web browser
   and that you come back to this window once plex.tv says that you signed in.
-- **Performance — Set Episode Order in Plex ends a series as soon as Plex has applied its order.**
-  After it changes a series, Tabularr asks Plex every half second whether it is still updating
-  metadata, and reads the series once it is done, rather than reading the series every 3 seconds
-  until two reads agree. On the lab, a pin of a series in one library took 3.3 seconds instead of
-  6.8 to 7.9, and a change with the watch history saved and put back 5.4 seconds instead of 8.2.
+- **Performance — Set Episode Order in Media Servers ends a series without waiting for the server.**
+  After it sets the order of a series in Plex, Jellyfin, or Emby, Tabularr reads the series once
+  and records what the server shows, rather than waiting until the server has applied the order,
+  so a run ends in seconds. A file the server has not moved yet is reported as waiting for the
+  server and not as an error, and Finish Media Server Reads reads the series again after 1, 5, and
+  15 minutes, with the Episode Matching card following each read. Only a file the server still
+  shows otherwise after those reads is reported as wrong. A file the server's own list of the order
+  gives another episode or none is named in the result and is no error, because the order sets it
+  so. Under Episode: Set in Media Servers, the column that says what a Set did is now named Result,
+  because it says what the server showed as well as what became of the watch marks.
+- **UI — Set in Plex, Set in Jellyfin, and Set in Emby say what the server's own list of the order
+  gives.** Before you press the button, the panel on an Episode Matching card reads the order from
+  the server and says how many files the server would show as the right episode in it, and names
+  each file it would show as another episode or as none, such as S01E11.
+- **UI — A busy button keeps its look.** Search Match, Check Again, Refresh, Try Again, and Set in
+  Plex, Jellyfin, and Emby keep their color, edge, and place while they work, with a spinning icon
+  and the busy cursor, rather than looking pressed in.
+- **UI — Wrong Episodes says which series it leaves out.** Its definition under What Each View's
+  Name Means on Metadata Matches says that it lists the files of a series that waits for nothing
+  under Episode Matching, and that Order Pending lists the files of a series that waits there, so
+  an Episode Matching card can count files a media server shows wrong while Wrong Episodes counts
+  none of them.
 - **Performance — The put-back reads the accounts' watch history together.** After *Set Episode
   Order in Plex* changes a series, the watch history of several accounts is read a few at a time,
   as the save reads it, and each account's once.
@@ -1657,6 +1687,32 @@ All notable changes to this project are documented here. The format follows
   that shows a file as the episode at its number while the file's title names another is counted
   as showing it wrong, and so is one that shows a second copy of an episode, which waits for
   review, as another episode, as Jellyfin shows 42 of Pokémon's Season 21 copies.
+- **UI — Creating or revoking an API token no longer reloads the Security page.** The list of
+  tokens is drawn again in place, the new token's card scrolls into view, and after a revoke the
+  focus moves to the next token's Revoke button.
+- **UI — A finished Change Media Location no longer reloads the Libraries page.** The list of
+  libraries is drawn again with the new paths, and the rest of the page stays where it was.
+- **UI — Deleting a title tag group no longer leaves the Title Tags page.** The dialog closes, the
+  group leaves the list, and the pane shows the ungrouped tags, where the group's tags went.
+- **UI — Scan This Path no longer takes you to the media table.** The scan starts and a notice
+  beside the search box says which folder Tabularr is scanning, with an Open in Media Table button
+  for when you want to see it there.
+- **UI — Allowing or dismissing a refused host name no longer redraws the Security page.** The
+  host name leaves the notice, Allowed Host Names shows the added name while keeping any edit you
+  made to it, and the focus moves to the next host name's button.
+
+- **UI — A media server's panel on an Episode Matching card is no longer Done while the server shows
+  files as the wrong episode.** Where the server shows the series in the card's order but shows
+  some of its files wrong, the panel points to another order the server lists that has every file
+  at its episode number, with that order's Set in Plex, Set in Jellyfin, or Set in Emby, and where
+  the server lists no such order, it says Check in Plex, Check in Jellyfin, or Check in Emby and
+  what to do there.
+- **UI — An Episode Matching card of a series Plex holds keeps its In Plex column when the card
+  lists only TheTVDB's orders.**
+- **UI — The tip that says to click an order's name stands once before the first card of the
+  page.**
+- **Connections — Get Recent Changes reads each Plex section once when it finishes a read in
+  parts.** A part no longer asks again the sections before the one the last part stopped in.
 - **Library — Choosing the episode order a series' episodes are stored in already takes effect.**
   When you chose an order in Metadata Choices, or with Set in Tabularr under Episode Matching, and
   the series' episodes were already stored in that order, for example TMDB Aired, Tabularr asked
@@ -1668,22 +1724,32 @@ All notable changes to this project are documented here. The format follows
   closed, an open run menu closed, and the button you had last used lost its focus.
   The page now changes only what changed: a new file arrives as a new row, the totals and the
   task filters update, a file accepted or rejected elsewhere leaves with its panel, and every
-  other row keeps its open panel, what its Changes panel showed, and the focus. A filter, a sort,
-  or a page you choose fetches the page as before.
+  other row keeps its open panel, what its Changes panel showed, and the focus. When the row that
+  holds the focus leaves, or you press its Accept, the focus moves to the same button of the next
+  row. A filter, a sort, or a page you choose fetches the page as before.
 
 - **Connections — Add Release Group Tags tags a file Sonarr or Radarr has only just imported.** A
   run that Sonarr's or Radarr's import trigger started reached the new file before any scan had
   stored Sonarr's or Radarr's record of it, so it said "Sonarr records no release group for this
   file" and tagged nothing. When Tabularr holds no group for a file, the run now asks Sonarr or
-  Radarr for the title's files in one request and tags the group recorded there, and it skips a
-  file only when Sonarr or Radarr itself records no group.
+  Radarr for the title's files in one request a title and tags the group recorded there, and it
+  skips a file only when Sonarr or Radarr itself records no group. A file whose group Sonarr or
+  Radarr did not answer for, because it was stopped or failed, fails and says so, so a later run
+  tags it. A title whose tags Sonarr or Radarr did not answer for fails the same way, once for the
+  title rather than after a wait for each of its files, where it was read as a title with no tags,
+  which passed over its Opt-Out Tag. Add Streaming Service Tags does the same, and a dry run of
+  either task counts a tag it would add to a title once, as a real run adds it, where each of the
+  title's files said it would add the same tag.
 
 - **Library — A busy disk no longer shuts its files out of Edit Subtitles and playback.** A
   library disk that answered one question slowly, such as a busy ZFS disk that took a third of a
   second, was taken for storage that is not reachable for five minutes, so every step of Edit
   Subtitles said "The storage holding the file is not reachable." and the video stayed black. A
   disk or a share that answers is now never taken for unreachable, and only a share that gives no
-  answer in time is, which is still refused at once.
+  answer in time is, which is still refused at once. A folder picker that opens a library folder
+  on such a share says that the drive or share did not answer, where it said the folder was
+  outside the allowed paths, and the warning on the Events page says that the share gave no
+  answer in the time it waited, where it said the share answered in that time.
 
 - **Connections — Get Recent Changes reads a title whose metadata Plex refreshed.** Plex leaves a
   library's own times as they were when it refreshes an item's metadata, so Get Recent Changes

@@ -8,35 +8,31 @@ use App\MediaProcessing\Splitting\SplitCutPlan;
 use PHPUnit\Framework\TestCase;
 
 /**
- * A sure plan gives no reason. An unsure one names each doubt, then says where to look: the
- * episode after the one unsure cut, or every cut when there are several.
+ * A sure plan has no cut note. An unsure one names each doubt, which says why the cut is where it
+ * is, in the order of the cuts.
  */
 final class SplitCutPlanTest extends TestCase
 {
-    public function testASurePlanNeedsNoLook(): void
+    public function testASurePlanHasNoCutNote(): void
     {
         $plan = new SplitCutPlan([1351.0]);
 
-        self::assertFalse(($plan->doubts !== []));
-        self::assertNull($plan->reviewReason());
+        self::assertSame([], $plan->doubts);
+        self::assertNull($plan->cutNote());
     }
 
-    public function testOneUnsureCutNamesTheEpisodeItStarts(): void
+    public function testOneUnsureCutIsNamed(): void
     {
-        $plan = new SplitCutPlan([900.0, 1800.0], [1 => 'No black screen near 30:00, so the cut is at an even share of the runtime.']);
+        $plan = new SplitCutPlan([900.0, 1800.0], [1 => 'No black screen near 30:00, so the cut is at the chapter mark at 30:10.']);
 
-        self::assertTrue(($plan->doubts !== []));
-        self::assertSame(
-            'No black screen near 30:00, so the cut is at an even share of the runtime. Play from the cut to check where episode 3 starts.',
-            $plan->reviewReason(),
-        );
+        self::assertSame('No black screen near 30:00, so the cut is at the chapter mark at 30:10.', $plan->cutNote());
     }
 
-    public function testSeveralUnsureCutsAskForALookAtEach(): void
+    public function testSeveralUnsureCutsAreNamedInOrder(): void
     {
         $plan = new SplitCutPlan([900.0, 1800.0], [0 => 'First.', 1 => 'Second.']);
 
-        self::assertSame('First. Second. Play from each cut to check where the episodes start.', $plan->reviewReason());
+        self::assertSame('First. Second.', $plan->cutNote());
     }
 
     /** Two equal cuts, or two less than a minute apart, are the first crowded pair; a minute apart is not. */

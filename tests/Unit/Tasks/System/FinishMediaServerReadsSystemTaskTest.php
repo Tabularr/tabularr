@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\System;
 
 use App\Library\Identity\ChangedRows;
+use App\MediaServer\EpisodeOrders\OrderFollowUps;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\Support\MediaServerSyncStats;
 use App\MediaServer\Sync\MediaServerOwedReadBatch;
@@ -64,7 +65,7 @@ final class FinishMediaServerReadsSystemTaskTest extends TestCase
 
             return ['jf_main' => $stats];
         });
-        $task = new FinishMediaServerReadsSystemTask(new MediaServerOwedReadRunner($pending, $sync), $this->announcer);
+        $task = new FinishMediaServerReadsSystemTask(new MediaServerOwedReadRunner($pending, $sync), $this->announcer, self::createStub(OrderFollowUps::class));
         $context = new TaskExecutionContext(7, TaskKeys::of(FinishMediaServerReadsSystemTask::class), [], [], null);
         self::assertTrue($task->validate($context)->isSuccess());
         $result = $task->execute($context, self::createStub(TaskProgressReporter::class));
@@ -103,7 +104,7 @@ final class FinishMediaServerReadsSystemTaskTest extends TestCase
         $sync = $this->createMock(MediaServerSync::class);
         $sync->expects(self::never())->method('syncScopedForPaths');
         $sync->expects(self::never())->method('syncAll');
-        $task = new FinishMediaServerReadsSystemTask(new MediaServerOwedReadRunner($pending, $sync), $this->announcer);
+        $task = new FinishMediaServerReadsSystemTask(new MediaServerOwedReadRunner($pending, $sync), $this->announcer, self::createStub(OrderFollowUps::class));
         $result = $task->execute(self::createStub(TaskExecutionContext::class), self::createStub(TaskProgressReporter::class));
         self::assertTrue($result->isSuccess());
         self::assertNotNull($result->getValue());

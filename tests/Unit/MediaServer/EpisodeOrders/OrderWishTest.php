@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaServer\EpisodeOrders;
 
 use App\MediaServer\EpisodeOrders\OrderOutcome;
+use App\MediaServer\EpisodeOrders\OrderShown;
 use App\MediaServer\EpisodeOrders\OrderWish;
 use App\MediaServer\EpisodeOrders\ServerShow;
 use App\MediaServer\EpisodeOrders\ShowOrder;
@@ -52,15 +53,16 @@ final class OrderWishTest extends TestCase
 
     public function testAnOutcomeNamesWhatWasPutBackAndWhatWasNot(): void
     {
-        self::assertEquals(new OrderOutcome('', ''), OrderOutcome::of(0, null, false));
-        self::assertEquals(new OrderOutcome('All as saved', 'good'), OrderOutcome::of(0, self::report([WatchRestoreAction::Same]), true));
-        self::assertEquals(new OrderOutcome('2 marks put back', 'good'), OrderOutcome::of(0, self::report([WatchRestoreAction::Change, WatchRestoreAction::Change]), true));
-        self::assertEquals(new OrderOutcome('1 mark moved', 'warning'), OrderOutcome::of(0, self::report([WatchRestoreAction::Change]), false));
-        self::assertEquals(new OrderOutcome('1 mark put back, 1 mark not put back', 'warning'), OrderOutcome::of(0, self::report([WatchRestoreAction::Change, WatchRestoreAction::PlayedSince]), true));
-        self::assertEquals(new OrderOutcome('1 episode is not as Plex listed it', 'warning'), OrderOutcome::of(1, null, false));
+        self::assertEquals(new OrderOutcome('', ''), OrderOutcome::of(null, false));
+        self::assertEquals(new OrderOutcome('All as saved', 'good'), OrderOutcome::of(self::report([WatchRestoreAction::Same]), true));
+        self::assertEquals(new OrderOutcome('2 marks put back', 'good'), OrderOutcome::of(self::report([WatchRestoreAction::Change, WatchRestoreAction::Change]), true));
+        self::assertEquals(new OrderOutcome('1 mark moved', 'warning'), OrderOutcome::of(self::report([WatchRestoreAction::Change]), false));
+        self::assertEquals(new OrderOutcome('1 mark put back, 1 mark not put back', 'warning'), OrderOutcome::of(self::report([WatchRestoreAction::Change, WatchRestoreAction::PlayedSince]), true));
+        $shown = OrderOutcome::of(self::report([WatchRestoreAction::Change, WatchRestoreAction::Change]), true)->withShown(new OrderShown('Plex', ['S01E11 Secrets and Lies']));
+        self::assertSame(["2 marks put back. Plex's list of the order gives 1 file another episode or none: S01E11 Secrets and Lies", 'good', '2 marks put back'], [$shown->text, $shown->kind, $shown->marks], 'What the list of the order gives a file is no warning.');
         $unread = self::report([WatchRestoreAction::Same]);
         $unread->addUnread(new UnreadWatchAccount('Morgan', 'Gone.', '4', true));
-        self::assertEquals(new OrderOutcome('Morgan could not be read', 'warning', false), OrderOutcome::of(0, $unread, true));
+        self::assertEquals(new OrderOutcome('Morgan could not be read', 'warning', false), OrderOutcome::of($unread, true));
     }
 
     /** @param list<WatchRestoreAction> $actions */

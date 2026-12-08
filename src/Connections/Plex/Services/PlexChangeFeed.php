@@ -39,7 +39,10 @@ use App\Library\RecentChanges\ConnectionChangeQuery;
  *
  * A read stops between two pages when the query says so, and keeps the section, the question,
  * and the place it stopped at. A section it did not finish keeps the stamps of the last read, so
- * the next read lists it again from there.
+ * the next read lists it again from there. The part that goes on asks no section listed before
+ * that one whose stamps did not move, because an earlier part of the same read, from the same
+ * moment, read it whole, and a section that held a part's worth of changes by itself would
+ * otherwise fill every later part, so the read would never reach the section it stopped in.
  *
  * An item Plex deletes moves every later item of the section one place earlier, so each page
  * after the first starts {@see SettingsRegistry::RECENT_CHANGES_RESUME_MARGIN} items before the
@@ -107,6 +110,8 @@ final class PlexChangeFeed implements ConnectionChangeFeed
         $changes = [];
         $state = [self::SERVER_STATE => $identity->getValue()];
         $next = null;
+        // The sections listed before the one an earlier part stopped in, which that part read.
+        $readBefore = $resumeSection !== '' && in_array($resumeSection, array_map(static fn(array $section): string => Cast::toString($section['key'] ?? ''), $sections->getValue()), true);
         foreach ($sections->getValue() as $section) {
             $key = Cast::toString($section['key'] ?? '');
             $type = self::LEAF_TYPES[Cast::toString($section['type'] ?? '')] ?? null;
@@ -126,6 +131,11 @@ final class PlexChangeFeed implements ConnectionChangeFeed
                 continue;
             }
             $resumes = $key === $resumeSection;
+            $readBefore = $readBefore && !$resumes;
+            if ($readBefore && $kept === $stamps) {
+                $state['section:' . $key] = $stamps;
+                continue;
+            }
             // A read that stopped among the added items already asked the first question, and a
             // section whose stamps did not move added no file, so it is asked only the first.
             $questions = match (true) {

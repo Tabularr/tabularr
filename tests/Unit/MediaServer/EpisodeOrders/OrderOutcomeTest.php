@@ -28,11 +28,11 @@ final class OrderOutcomeTest extends TestCase
         $playedSince = new WatchRestoreReport();
         $playedSince->add(new WatchRestoreLine('1', 'Robin', 'S01E01', new WatchState(true, 1), new WatchState(true, 2), WatchRestoreAction::PlayedSince));
 
-        $owed = OrderOutcome::of(0, $refused, true);
-        $left = OrderOutcome::of(0, $playedSince, true);
+        $owed = OrderOutcome::of($refused, true);
+        $left = OrderOutcome::of($playedSince, true);
 
         self::assertSame(['1 mark not put back', OrderOutcome::WARNING, false], [$owed->text, $owed->kind, $owed->settled]);
         self::assertSame(['1 mark not put back', OrderOutcome::WARNING, true], [$left->text, $left->kind, $left->settled]);
-        self::assertTrue(OrderOutcome::of(0, $refused, false)->settled, 'A comparison alone owes nothing.');
+        self::assertTrue(OrderOutcome::of($refused, false)->settled, 'A comparison alone owes nothing.');
     }
 }

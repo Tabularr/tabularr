@@ -6,8 +6,8 @@
  * library scope for a preview, which the server renders into `#media-location-preview`. A
  * preview that carries `data-media-location-ready` opens Review, whose Update Paths queues the
  * Change Media Location task for what it names. A refused move stays on Locations with the
- * reason under the fields, and an edit to either field withdraws it. The page reloads when
- * the job completes, because the move rewrites the paths the page shows.
+ * reason under the fields, and an edit to either field withdraws it. The libraries are drawn
+ * again in place when the job completes, because the move rewrites the paths the page shows.
  * docs/PATHS.md "Change Media Location" is the design.
  */
 
@@ -28,11 +28,15 @@ const ALL_LIBRARIES_TITLE = "Change Location for All Libraries";
 const TERMINAL_STATUSES = ["completed", "completed_with_errors", "failed", "canceled"];
 
 /**
- * The jobs of moves this page queued, which reload the page or report a failure once they end.
+ * The jobs of moves this page queued, which draw the libraries again or report a failure once
+ * they end.
  *
  * @type {Set<string>}
  */
 const pendingMoves = new Set();
+
+/** Draws the libraries again in place once a move completed, as the page that opened the dialog says. */
+let onMovesDone = () => {};
 
 let watchingMoves = false;
 
@@ -197,10 +201,10 @@ async function runMove(parts) {
         watchMoves();
     }
     closeModal(parts.modal);
-    toast.info("Change Media Location is queued. This page reloads when it finishes.");
+    toast.info("Change Media Location is queued. The paths on this page change when it finishes.");
 }
 
-/** Reloads the page when a queued move completes, and reports one that did not. */
+/** Draws the libraries again when a queued move completes, and reports one that did not. */
 function watchMoves() {
     if (watchingMoves) {
         return;
@@ -224,7 +228,7 @@ function watchMoves() {
 }
 
 /**
- * Reloads the page when a queued move completed, and reports one that did not.
+ * Draws the libraries again when a queued move completed, and reports one that did not.
  *
  * @param {string} jobId
  * @param {string} status
@@ -237,7 +241,7 @@ function settleMove(jobId, status, message) {
 
     pendingMoves.delete(jobId);
     if (status === "completed") {
-        window.location.reload();
+        onMovesDone();
         return;
     }
     const said = message.trim();
@@ -335,14 +339,16 @@ function wirePathDialogQuestion(beforeRepoint) {
  * `beforeRepoint` runs when the user answers Re-point Files, before the path dialog saves.
  * The media servers were asked about the typed path, which they do not know until the move
  * adds its mapping, so their suggested check marks would clear the stored path's servers.
+ * `onMoved` runs when a move this page queued completed, and draws the libraries again in place.
  *
- * @param {{beforeRepoint?: () => void}} [options]
+ * @param {{beforeRepoint?: () => void, onMoved?: () => void}} [options]
  */
-export function initMediaLocationDialog({beforeRepoint = () => {}} = {}) {
+export function initMediaLocationDialog({beforeRepoint = () => {}, onMoved = () => {}} = {}) {
     const parts = dialogParts();
     if (!parts) {
         return;
     }
+    onMovesDone = onMoved;
 
     const close = () => closeModal(parts.modal);
     document.getElementById("close-media-location-modal")?.addEventListener("click", close);

@@ -2106,7 +2106,8 @@ function applyLibraryListHtml(html) {
 
 /**
  * Reads the libraries page again and swaps its list in, for a purge that removed a library or a
- * path in its job, which answers no list partial the way a delete in the request does.
+ * path in its job and for a Change Media Location that rewrote the paths, which answer no list
+ * partial the way a delete in the request does.
  */
 async function reloadLibraryList() {
     const resp = await fetch("/settings/libraries", {cache: "no-store", credentials: "same-origin"}).catch(() => null);
@@ -2887,7 +2888,7 @@ export function initLibrariesPage() {
     const listEl = list;
 
     wireLeaveGuard();
-    initMediaLocationDialog({beforeRepoint: restoreSavedChecks});
+    initMediaLocationDialog({beforeRepoint: restoreSavedChecks, onMoved: () => void reloadLibraryList()});
     document.body.addEventListener(CHANGE_LOCATION_EVENT, () => openMediaLocationDialog());
 
     const libModal = /** @type {HTMLElement} */ (elements.libraryModal);

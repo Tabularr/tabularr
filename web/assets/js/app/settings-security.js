@@ -82,6 +82,53 @@ export function mergeBlockList(current, additions) {
 }
 
 /**
+ * Settles a refused host name in place once Add or Dismiss answered, so the page keeps its
+ * scroll and every unsaved edit.
+ *
+ * The name's line leaves the notice, the notice leaves with its last name, and the focus moves
+ * to the same button of the next name, else the name before, else the Allowed Host Names field.
+ * After Add, `allowed` is the list as the server stored it. The field shows it and the form's
+ * saved baseline takes it, so the Save button stays as it was, and a field the person had edited
+ * keeps the edit with the new name added to it.
+ *
+ * @param {HTMLElement} button the Add or Dismiss button that was pressed
+ * @param {string|null} allowed the stored list after an Add, or null after a Dismiss
+ */
+function settleRefusedHostName(button, allowed) {
+    const field = document.getElementById("allowed_host_names");
+    if (typeof allowed === "string" && field instanceof HTMLInputElement) {
+        const baseline = /** @type {{_savedBaseline?: Object<string, string>}|null} */ (/** @type {*} */ (field.form))?._savedBaseline;
+        const stored = baseline?.allowed_host_names ?? field.defaultValue;
+        const split = (/** @type {string} */ text) => text.split(/[\s,]+/).filter((name) => name !== "");
+        const added = split(allowed).filter((name) => !split(stored).includes(name));
+        const edited = field.value !== stored;
+        if (baseline) {
+            baseline.allowed_host_names = allowed;
+        }
+        field.defaultValue = allowed;
+        writeField(field, edited ? mergeBlockList(field.value, added.join(", ")) : allowed);
+    }
+
+    const line = button.closest(".settings-row-actions");
+    const notice = document.getElementById("security-refused-host-names");
+    if (!line || !notice) {
+        return;
+    }
+    const lines = Array.from(notice.querySelectorAll(".settings-row-actions")).filter((each) => each.querySelector("button") !== null);
+    const at = lines.indexOf(line);
+    const slot = Array.from(line.querySelectorAll("button")).indexOf(/** @type {HTMLButtonElement} */ (button));
+    const neighbor = (lines[at + 1] ?? lines[at - 1])?.querySelectorAll("button")[slot] ?? null;
+    line.remove();
+    if (lines.length === 1) {
+        (notice.closest(".settings-row-extra") ?? notice).remove();
+    }
+    const focus = neighbor ?? field;
+    if (focus instanceof HTMLElement) {
+        focus.focus();
+    }
+}
+
+/**
  * Toggles the credential fields to match the selected method.
  *
  * With authentication off, a username and a password are noise, because nothing reads them.
@@ -281,6 +328,13 @@ export function initSecurityPage() {
     const followMethod = networkAccessFollowsMethod();
 
     syncFieldVisibility();
+    // Add and Dismiss on a refused host name answer with this event on the pressed button.
+    form.addEventListener("host-name-settled", (event) => {
+        const allowed = /** @type {CustomEvent} */ (event).detail?.allowed;
+        if (event.target instanceof HTMLElement) {
+            settleRefusedHostName(event.target, typeof allowed === "string" ? allowed : null);
+        }
+    });
     // Each combobox commits through a hidden input that fires a bubbling `change`, so one
     // delegated listener covers all of them and covers one added to the form later.
     form.addEventListener("change", () => {

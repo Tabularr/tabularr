@@ -48,7 +48,7 @@ use Tests\Support\Web\HxSwapInventory;
  * every one of them failed this test. An Infection run's three surviving mode mutants are among
  * them.
  *
- * All 334 attributes are literal today, so all 334 are pinned. The open-log buttons carry
+ * All 335 attributes are literal today, so all 335 are pinned. The open-log buttons carry
  * theirs through `TaskLogLink`, which `TaskLogLinkTest` pins. A mode assembled at render
  * time would come back as `(php)` and would need the island's own rendered-HTML test; there
  * are none, and {@see self::testEveryModeIsALiteralTheTemplateCanBePinnedOn} fails the
@@ -335,6 +335,8 @@ final class HxSwapModesArePinnedTest extends TestCase
             // Write .plexmatch Files and Rename Files say beside their buttons that the task is queued.
             ['hx-target=next .pm-reach__status', 'innerHTML'],
             ['hx-target=next .pm-reach__status', 'innerHTML'],
+            // The Set panel's sentence is replaced by what the server's own list of the order gives.
+            ['hx-get=(php)', 'outerHTML'],
         ],
         'partials/review-matches-order-chosen.php' => [
             ['hx-target=closest [data-match-target]', 'outerHTML'],
@@ -683,11 +685,11 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/setup/automation-adds.php' => [
             // What Setup adds in one app, drawn again when a job ends while it names no trigger yet.
-            ['hx-get=(php)', 'outerHTML'],
+            ['id=(php)', 'outerHTML'],
         ],
         'partials/setup/automation-webhooks.php' => [
             // Each app's webhook result, drawn again when a job ends.
-            ['hx-get=/setup/automation/webhooks', 'outerHTML'],
+            ['id=setup-webhook-results', 'outerHTML'],
         ],
         'partials/setup/automation.php' => [
             // The address check, from the shared address and from each app's own.

@@ -16,12 +16,12 @@ use App\Core\Models\Result;
 interface MediaManagerTitleTagger extends ConnectionPort
 {
     /**
-     * The labels of the title's tags, in the media manager's order, or none when the title
-     * cannot be found.
+     * The labels of the title's tags, in the media manager's order, none when the media manager
+     * holds no such title, or null when it did not answer.
      *
-     * @return list<string>
+     * @return list<string>|null
      */
-    public function tagLabels(string $path): array;
+    public function tagLabels(string $path): ?array;
 
     /**
      * Adds the tag to the title, creating it in the media manager when it does not exist.

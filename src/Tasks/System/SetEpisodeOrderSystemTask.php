@@ -158,14 +158,26 @@ final readonly class SetEpisodeOrderSystemTask implements ExecutableTask
         }
         $good = [];
         $warned = 0;
+        $told = 0;
         foreach ($report->outcomes as $name => $outcome) {
             if ($outcome->kind === OrderOutcome::WARNING) {
                 if (++$warned <= ListWords::LISTED) {
                     $sentences[] = $name . ': ' . $outcome->text . '.';
                 }
-            } elseif ($outcome->text !== '') {
-                $good[] = $outcome->text;
+                continue;
             }
+            // What the server showed is said under the series' name, because "Watch history:"
+            // speaks only of the marks.
+            if ($outcome->shown !== '' && ++$told <= ListWords::LISTED) {
+                $sentences[] = $name . ': ' . $outcome->shown . '.';
+            }
+            $marks = $outcome->shown !== '' ? $outcome->marks : $outcome->text;
+            if ($marks !== '') {
+                $good[] = $marks;
+            }
+        }
+        if ($told > ListWords::LISTED) {
+            $sentences[] = 'The log of the run says what the server showed of ' . CountFormatter::withNoun($told - ListWords::LISTED, 'more series', 'more series') . '.';
         }
         if ($warned > ListWords::LISTED) {
             $sentences[] = CountFormatter::withNoun($warned - ListWords::LISTED, 'more series needs a look', 'more series need a look') . ', and the log of the run names ' . ($warned - ListWords::LISTED === 1 ? 'it.' : 'them.');

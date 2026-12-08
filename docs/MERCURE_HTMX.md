@@ -384,11 +384,15 @@ A missing row is a bug in the write path, a disposition that does not update
   listener when it starts, so the first open rereads it as well.
 
 A region that a task's events refresh carries `data-live-morph`, and `app/live-morph` patches
-every HTMX swap into it with `app/dom-morph` rather than replacing it. A refresh then changes
+every HTMX swap into it with `app/dom-morph` rather than replacing it, because the page stays where
+the person left it (CODING_STANDARDS "The page stays where the person left it"), and
+`PageStaysInPlaceTest` fails on a region that names `live-updates-opened` without it. A refresh then changes
 only the nodes whose markup changed, so a row's hover, an open row menu, a menu button's open
 state in its `aria-expanded`, and a built combobox survive a task's start, end, and progress ticks. The Schedules and System Schedules lists, the
 sidebar Task Activity, the topbar's task count and its alerts, the Tasks page's Active Now
-and history regions, and the Staged Files page opt in, and a new region that task events refresh opts in too. The region's `hx-select` and
+and history regions, the Staged Files page, the Title Tags page's nav and pane, the library statistics panel, the
+Libraries page's notices, and Setup's webhook results opt in, and a new region that live events
+refresh opts in too. The region's `hx-select` and
 `hx-select-oob` apply as HTMX would apply them. An error, a refused swap, and a response with
 `hx-swap-oob` parts are left to HTMX.
 
