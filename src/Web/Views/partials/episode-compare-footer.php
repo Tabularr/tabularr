@@ -23,8 +23,9 @@ use App\Web\Presenters\ViewEscape;
  * Each takes the state of the card's panel for its server: busy while Tabularr sets the order
  * there, pressed where the server shows the series in the order already, and disabled where it
  * cannot be set, with the card's reason in the sentence beside the buttons, which also says why the
- * last Set failed. Beside a body drawn again for another order the footer replaces the one drawn
- * before, out of band.
+ * last Set failed. Only the first ready Set is solid, because an action row has one solid button,
+ * and the others are secondary. Beside a body drawn again for another order the footer replaces
+ * the one drawn before, out of band.
  *
  * @var int $titleId
  * @var array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, servers?: list<EpisodeCompareServer>} $compared
@@ -63,18 +64,19 @@ $back = '/partials/title/' . $titleId . '/episode-compare?' . http_build_query([
                     hx-vals="<?= ViewEscape::escape(Json::encodeValue($orderVals) ?? '{}') ?>"
                     hx-target="#episode-compare-footer" hx-swap="outerHTML" data-tooltip="<?= ViewEscape::escape($footer->tabularrTooltip()) ?>">Set in Tabularr</button>
         <?php endif; ?>
+        <?php $solid = array_find($footer->servers, static fn(EpisodeCompareServer $server): bool => $server->canSet()); ?>
         <?php foreach ($footer->servers as $server): ?>
             <?php $label = ViewEscape::escape($server->panel->setLabel()); ?>
-            <?php if ($server->canSet()): ?>
-                <button type="button" class="btn btn--primary" data-action="episode-compare.set-in-server" data-set-order-titles="<?= (int) $titleId ?>"
+            <?php if ($server->isBusy()): ?>
+                <button type="button" class="btn btn--secondary" disabled aria-busy="true" aria-describedby="episode-compare-footer-status"><?= Spinner::html() ?><?= $label ?></button>
+            <?php elseif ($server->isDone()): ?>
+                <button type="button" class="btn btn--secondary" disabled aria-pressed="true" aria-describedby="episode-compare-footer-status"><?= $label ?></button>
+            <?php elseif (!$server->canSet()): ?>
+                <button type="button" class="btn btn--secondary" disabled aria-describedby="episode-compare-footer-status"><?= $label ?></button>
+            <?php else: ?>
+                <button type="button" class="btn <?= $server === $solid ? 'btn--primary' : 'btn--secondary' ?>" data-action="episode-compare.set-in-server" data-set-order-titles="<?= (int) $titleId ?>"
                         data-set-order-wish="<?= ViewEscape::escape($server->panel->wish) ?>" data-set-order-connection="<?= ViewEscape::escape($server->panel->connection) ?>"
                         data-compare-back="<?= ViewEscape::escape($back) ?>" data-tooltip="<?= ViewEscape::escape($server->tooltip()) ?>"><?= $label ?></button>
-            <?php elseif ($server->isBusy()): ?>
-                <button type="button" class="btn btn--primary" disabled aria-busy="true" aria-describedby="episode-compare-footer-status"><?= Spinner::html() ?><?= $label ?></button>
-            <?php elseif ($server->isDone()): ?>
-                <button type="button" class="btn btn--primary" disabled aria-pressed="true" aria-describedby="episode-compare-footer-status"><?= $label ?></button>
-            <?php else: ?>
-                <button type="button" class="btn btn--primary" disabled aria-describedby="episode-compare-footer-status"><?= $label ?></button>
             <?php endif; ?>
         <?php endforeach; ?>
     <?php endif; ?>

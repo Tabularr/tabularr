@@ -37,6 +37,21 @@ final class EpisodeCompareFooterViewTest extends TestCase
         self::assertStringNotContainsString(' disabled', $html);
     }
 
+    /** Of the ready Sets only the first is solid, as an action row has one solid button, and the others are secondary. */
+    public function testOnlyTheFirstReadySetIsSolid(): void
+    {
+        $html = self::footer(self::line(), [
+            self::server('Attic', 'Emby', 'emby-6', EpisodeOrderReach::NOT_POSSIBLE, 'Emby does not list this order.'),
+            self::server('Den', 'Jellyfin', 'jellyfin-5', EpisodeOrderReach::ACTION, 'Den would show all 2 files as the right episode.', 'library'),
+            self::server('Plex', 'Plex', 'plex-2', EpisodeOrderReach::ACTION, 'Plex would show all 2 files as the right episode.', 'order:tmdbAiring'),
+        ]);
+
+        self::assertSame(1, substr_count($html, 'btn--primary'));
+        self::assertMatchesRegularExpression('~class="btn btn--primary" data-action="episode-compare.set-in-server"[^>]*>Set in Jellyfin…</button>~', $html);
+        self::assertMatchesRegularExpression('~class="btn btn--secondary" data-action="episode-compare.set-in-server"[^>]*>Set in Plex…</button>~', $html);
+        self::assertStringContainsString('class="btn btn--secondary" disabled aria-describedby="episode-compare-footer-status">Set in Emby…</button>', $html);
+    }
+
     /** A ready Set that the card warns about says the warning beside the buttons, as the card says it before its button. */
     public function testAReadySetSaysTheCardsWarningBesideTheButtons(): void
     {
@@ -54,7 +69,7 @@ final class EpisodeCompareFooterViewTest extends TestCase
             self::server('Den', 'Jellyfin', 'jellyfin-5', EpisodeOrderReach::NOT_POSSIBLE, 'Jellyfin does not list this order under Display order for this series.'),
         ]);
 
-        self::assertStringContainsString('<button type="button" class="btn btn--primary" disabled aria-describedby="episode-compare-footer-status">Set in Jellyfin…</button>', $html);
+        self::assertStringContainsString('<button type="button" class="btn btn--secondary" disabled aria-describedby="episode-compare-footer-status">Set in Jellyfin…</button>', $html);
         self::assertStringContainsString('Jellyfin does not list this order under Display order for this series.', $html);
         self::assertStringNotContainsString('episode-compare.set-in-server', $html);
     }
@@ -65,7 +80,7 @@ final class EpisodeCompareFooterViewTest extends TestCase
         $html = self::footer(self::line(inUse: true), [self::server('Attic', 'Emby', 'emby-6', EpisodeOrderReach::DONE)]);
 
         self::assertStringContainsString('<button type="button" class="btn btn--ghost" disabled aria-pressed="true" data-tooltip="Tabularr numbers this series by TMDB Aired already.">Set in Tabularr</button>', $html);
-        self::assertStringContainsString('<button type="button" class="btn btn--primary" disabled aria-pressed="true" aria-describedby="episode-compare-footer-status">Set in Emby…</button>', $html);
+        self::assertStringContainsString('<button type="button" class="btn btn--secondary" disabled aria-pressed="true" aria-describedby="episode-compare-footer-status">Set in Emby…</button>', $html);
         self::assertStringContainsString('Tabularr numbers this series by <span class="order-name">TMDB Aired</span> already. Attic shows this series in <span class="order-name">TMDB Aired</span> already.', $html);
     }
 
@@ -74,7 +89,7 @@ final class EpisodeCompareFooterViewTest extends TestCase
     {
         $html = self::footer(self::line(), [self::server('Den', 'Jellyfin', 'jellyfin-5', EpisodeOrderReach::WORKING, 'Tabularr sets this order in Jellyfin.')]);
 
-        self::assertMatchesRegularExpression('~<button type="button" class="btn btn--primary" disabled aria-busy="true" aria-describedby="episode-compare-footer-status"><[^>]*spinner[^>]*>.*Set in Jellyfin…</button>~s', $html);
+        self::assertMatchesRegularExpression('~<button type="button" class="btn btn--secondary" disabled aria-busy="true" aria-describedby="episode-compare-footer-status"><[^>]*spinner[^>]*>.*Set in Jellyfin…</button>~s', $html);
         self::assertStringContainsString('Tabularr sets this order in Jellyfin.', $html);
     }
 
