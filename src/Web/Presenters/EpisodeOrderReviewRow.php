@@ -284,6 +284,33 @@ final readonly class EpisodeOrderReviewRow
     }
 
     /**
+     * Why the series stands in its list as far as its media servers go: each server that shows one of
+     * its files as the wrong episode or as none, in the words of that server's panel, such as "Plex
+     * shows 1 file as the wrong episode", with the key of the server's connection and the name of its
+     * type, which the card's line opens that server's Set Episode Order with. A server Tabularr reads
+     * no order of has no key, and its line opens nothing.
+     *
+     * @return list<array{text: string, connection: string, type: string}>
+     */
+    public function wrongOnServers(): array
+    {
+        $lines = [];
+        foreach ($this->servers as $shows) {
+            if ($shows->wrong() === 0) {
+                continue;
+            }
+            $server = array_find($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind !== '' && $user->connectionId === $shows->connectionId);
+            $lines[] = [
+                'text'       => $shows->name . ' ' . $shows->sentence(),
+                'connection' => $server->connectionKey ?? '',
+                'type'       => $shows->typeLabel !== '' ? $shows->typeLabel : ($server->typeLabel ?? ''),
+            ];
+        }
+
+        return $lines;
+    }
+
+    /**
      * The facts under the series' folder: its status and how many seasons and episodes it has on
      * disk. Which order Plex shows it in and which one Tabularr uses are in the season table, in
      * its Used By column, so the facts leave them out.

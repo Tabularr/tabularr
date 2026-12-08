@@ -370,6 +370,7 @@ async function readUntilWished(root, part) {
             part.dataset.setOrderUnanswered = "";
         } else {
             showFirst(root, part);
+            showFirstShownWrong(part);
         }
     } while (wish !== part.dataset.setOrderWish && dialog() === root);
     if (unanswered(part)) {
@@ -816,6 +817,41 @@ function showFirst(root, part) {
 }
 
 /**
+ * Scrolls the first file the server shows as the wrong episode into view, where the series is drawn
+ * on the order the server shows it in now, so a person who opened the dialog from that line on an
+ * Episode Matching card sees the file at once among every episode.
+ *
+ * @param {HTMLElement} part
+ */
+function showFirstShownWrong(part) {
+    const row = part.querySelector("[data-set-order-now] tr[data-set-order-shown='1']");
+    row?.scrollIntoView?.({block: "center"});
+}
+
+/**
+ * Chooses the order that fixes the files the server shows as the wrong episode, as the New Order
+ * menu would, so the list shows what that order does before a person presses Set Order.
+ *
+ * @param {HTMLElement} button
+ */
+function chooseOrder(button) {
+    const root = dialog();
+    const part = button.closest("[data-set-order-series]");
+    const wish = String(button.dataset.setOrderChoose ?? "");
+    if (!root || !(part instanceof HTMLElement) || wish === "") {
+        return;
+    }
+    const select = part.querySelector("select.so-new");
+    if (select instanceof HTMLSelectElement && [...select.options].some((option) => option.value === wish)) {
+        select.value = wish;
+        rowWish(select);
+        return;
+    }
+    const uncover = coverWhileReading(part);
+    void readOne(root, part, wish).finally(uncover);
+}
+
+/**
  * Takes what the dialog was opened with: the filter to show first, the sentence that says why it
  * opened, and the Compare Episodes its Back goes back to.
  *
@@ -874,7 +910,7 @@ export function followRun(jobId, title, wish, then) {
 
 /** Shows the episodes of one filter. @param {HTMLElement} button */
 function filterEpisodes(button) {
-    const flag = {change: "setOrderChange", wrong: "setOrderWrong", mix: "setOrderMix"}[String(button.dataset.setOrderFilter)] ?? "";
+    const flag = {change: "setOrderChange", wrong: "setOrderWrong", mix: "setOrderMix", shown: "setOrderShown"}[String(button.dataset.setOrderFilter)] ?? "";
     press(button);
     for (const row of button.closest("[data-set-order-series]")?.querySelectorAll("tr[data-set-order-change]") ?? []) {
         if (row instanceof HTMLElement) {
@@ -1383,6 +1419,7 @@ registerActions({
     "set-episode-order.read-one": (button) => void readOneAgain(button),
     "set-episode-order.new-orders": (button) => void lookForNewOrders(button),
     "set-episode-order.episodes": filterEpisodes,
+    "set-episode-order.choose-order": chooseOrder,
     "set-episode-order.library": showLibrary,
     "set-episode-order.open-series": openSeries,
     "set-episode-order.back": back,

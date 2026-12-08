@@ -782,6 +782,8 @@
     font-size: var(--text-sm);
 }
 
+/* The words of a media server's line that it shows files as the wrong episode, inside the link
+   button that opens its Set Episode Order. */
 .pm-reach__wrong {
     color: var(--warning-text);
     font-weight: 600;

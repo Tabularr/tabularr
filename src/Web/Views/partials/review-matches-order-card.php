@@ -15,8 +15,6 @@ use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeOrderWayAction;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\Logo;
-use App\Web\Presenters\MatchesViewName;
-use App\Web\Presenters\ReviewMatchesQuery;
 use App\Web\Presenters\RowMenu;
 use App\Web\Presenters\SiteIdLink;
 use App\Web\Presenters\Spinner;
@@ -46,7 +44,11 @@ use App\Web\Presenters\ViewEscape;
  * arrives.
  *
  * Orange marks only a media server that shows files as the wrong episode, and teal everything
- * else that needs a look, as the badges and the marks of the season table do.
+ * else that needs a look, as the badges and the marks of the season table do. Such a server's line,
+ * beside the facts near the top of the card and in its panel, is a button that opens the server's
+ * Set Episode Order over the page, on the order the server shows the series in now, with those files
+ * marked and what fixes them at its top, so closing it leaves the card, the list, and its scroll as
+ * they were.
  *
  * @var EpisodeOrderReviewRow $row
  * @var array{notice: string, failed: bool, undo: array<string, string>|null, at?: string, usedService?: string, used?: string}|null $done What an action did, where the person pressed it, and the order Set in Tabularr chose, or null.
@@ -56,9 +58,11 @@ use App\Web\Presenters\ViewEscape;
 
 $done ??= null;
 $group = $row->group;
-// The files a media server shows wrong are listed under Order Pending while their series waits under Episode Matching.
-$wrongView = in_array($group, EpisodeOrderGroup::waiting(), true) ? ReviewMatchesQuery::WRONG_WAITING : ReviewMatchesQuery::WRONG;
-$wrongName = MatchesViewName::qualified($wrongView);
+// A media server's line that says it shows files as the wrong episode opens its Set Episode Order on the order it shows now.
+$wrongButton = static fn(string $text, string $connection, string $type): string => $connection === ''
+    ? ViewEscape::escape($text)
+    : '<button type="button" class="btn btn--link" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="' . (int) $row->titleId . '" data-set-order-wish="now" data-set-order-connection="' . ViewEscape::escape($connection) . '"'
+        . ' data-tooltip="' . ViewEscape::escape('Shows these files in Set Episode Order in ' . ($type !== '' ? $type : 'Media Servers') . ', and what fixes them') . '"><span class="pm-reach__wrong">' . ViewEscape::escape($text) . '</span></button>';
 $cardDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dateFormatter : new DateFormatter();
 $card = $row->lineOf(isset($cardOrder) && is_string($cardOrder) ? $cardOrder : '');
 $cardLine = $card === null ? null : $row->lines[$card];
@@ -92,6 +96,9 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
             <p class="pm-row-facts">
                 <?php foreach ($row->factTexts() as $fact): ?>
                     <span><?= $fact->namedHtml() ?></span>
+                <?php endforeach; ?>
+                <?php foreach ($row->wrongOnServers() as $wrong): ?>
+                    <span data-card-wrong><?= $wrongButton($wrong['text'], $wrong['connection'], $wrong['type']) ?></span>
                 <?php endforeach; ?>
                 <?php if ($row->tmdbId !== ''): ?><span><?= SiteIdLink::withCopy('TMDB', $row->tmdbId, $row->tmdbUrl) ?></span><?php endif; ?>
                 <?php if ($row->tvdbId !== ''): ?><span><?= SiteIdLink::withCopy('TVDB', $row->tvdbId, $row->tvdbUrl) ?></span><?php endif; ?>
@@ -220,7 +227,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                     <?php if (in_array($panel->action, [EpisodeOrderWayAction::WritePlexmatch, EpisodeOrderWayAction::Rename], true)): ?><span class="pm-reach__status"></span><?php endif; ?>
                     <?php if ($panel->warn !== ''): ?><p class="pm-reach__warn"><?= Icon::StatusWarning->html() ?> <?= ViewEscape::escape($panel->warn) ?></p><?php endif; ?>
                     <?php if ($panel->fact !== '' && $panel->factWrong): ?>
-                        <p class="pm-reach__fact"><a class="pm-reach__wrong" href="<?= ViewEscape::escape((new ReviewMatchesQuery($wrongView, titleId: $row->titleId))->url()) ?>" data-tooltip="List these files under <?= ViewEscape::escape($wrongName) ?>"><?= ViewEscape::escape($panel->fact) ?></a></p>
+                        <p class="pm-reach__fact"><?= $wrongButton($panel->fact, $panel->connection, $panel->typeLabel) ?></p>
                     <?php elseif ($panel->fact !== ''): ?>
                         <p class="pm-reach__fact"><?= ViewEscape::escape($panel->fact) ?></p>
                     <?php endif; ?>

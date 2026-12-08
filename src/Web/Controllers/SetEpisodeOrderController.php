@@ -13,6 +13,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CsvWriter;
+use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -31,6 +32,7 @@ use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Presenters\DirectOrderSet;
 use App\Web\Presenters\EmptyState;
+use App\Web\Presenters\EpisodeOrderFix;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\OrderPreview;
 use App\Web\Presenters\ViewEscape;
@@ -122,20 +124,43 @@ final class SetEpisodeOrderController
         };
     }
 
-    /** GET /partials/title/{id}/set-episode-order, one series in the order chosen. */
+    /**
+     * GET /partials/title/{id}/set-episode-order, one series in the order chosen. On the order the
+     * server shows the series in now, where the server shows files as the wrong episode, the series
+     * comes with what fixes them, read from the series' Episode Matching row.
+     */
     public function series(Request $request): Response
     {
         $read = $this->read($request)->log($this->resultHandler, __METHOD__);
         $row = $request->getBoolQuery('row');
+        $key = $request->getStringQuery('connection');
+        $connection = $this->preview->connection($key);
+        $dates = $this->dates->forBrowser((string) $request->getHeader('Accept-Language', ''));
+        $preview = $read->isSuccess() ? $read->getValue() : new OrderPreview($request->getRouteId() ?? 0, '', [], null, ReaderMessage::of($read), null);
 
         return Response::html($this->viewRenderer->render($row ? 'partials/set-episode-order/row.php' : 'partials/set-episode-order/series.php', [
-            'preview'       => $read->isSuccess() ? $read->getValue() : new OrderPreview($request->getRouteId() ?? 0, '', [], null, ReaderMessage::of($read), null),
+            'preview'       => $preview,
             'mode'          => $request->getStringQuery('mode'),
-            'connection'    => $request->getStringQuery('connection'),
-            'allowed'       => $this->preview->connection($request->getStringQuery('connection'))?->allows(ConnectionChange::EpisodeOrders) ?? false,
-            'dateFormatter' => $this->dates->forBrowser((string) $request->getHeader('Accept-Language', '')),
+            'connection'    => $key,
+            'serverName'    => $connection->name ?? $preview->server,
+            'allowed'       => $connection?->allows(ConnectionChange::EpisodeOrders) ?? false,
+            'dateFormatter' => $dates,
             'now'           => time(),
+            'fix'           => $row ? null : $this->fix($preview, $key, $dates),
         ]));
+    }
+
+    /**
+     * What fixes the files the server shows as the wrong episode, where the dialog shows the order
+     * the server shows the series in now and the server shows some, else null.
+     */
+    private function fix(OrderPreview $preview, string $connection, DateFormatter $dates): ?EpisodeOrderFix
+    {
+        $wrong = $preview->showsOrderNow() ? $preview->shownWrongCount() : 0;
+        $found = $wrong === 0 ? null : $this->review->rowFor($preview->titleId)->log($this->resultHandler, __METHOD__);
+        $row = $found !== null && $found->isSuccess() ? $found->getValue() : null;
+
+        return $row === null ? null : EpisodeOrderFix::of($row, $connection, $wrong, $dates);
     }
 
     /**

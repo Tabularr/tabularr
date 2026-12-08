@@ -20,10 +20,10 @@ final class OrderWishTest extends TestCase
 {
     public function testAWishIsReadBackAsItWasWritten(): void
     {
-        foreach (['order:tmdbGroup-62e393ec62f335005fc0a23c', 'library', 'best', 'pin', 'undo'] as $text) {
+        foreach (['order:tmdbGroup-62e393ec62f335005fc0a23c', 'library', 'best', 'pin', 'undo', 'now'] as $text) {
             self::assertSame($text, OrderWish::of($text)?->toString());
         }
-        foreach (['', 'order', 'order:', 'library:x', 'nonsense'] as $text) {
+        foreach (['', 'order', 'order:', 'library:x', 'now:x', 'nonsense'] as $text) {
             self::assertNull(OrderWish::of($text), $text);
         }
     }

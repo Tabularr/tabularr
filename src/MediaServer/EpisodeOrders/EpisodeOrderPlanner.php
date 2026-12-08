@@ -76,6 +76,7 @@ final class EpisodeOrderPlanner
             OrderWishKind::Best    => $this->bestOf($target, $show),
             OrderWishKind::Pin     => $show->libraryOrderId,
             OrderWishKind::Undo    => $change->orderBefore ?? '',
+            OrderWishKind::Now     => $show->orderId,
         };
         $problem = match (true) {
             $wish->kind === OrderWishKind::Best && $target->bestOrder === ''                 => 'No TMDB order is counted for this series yet.',

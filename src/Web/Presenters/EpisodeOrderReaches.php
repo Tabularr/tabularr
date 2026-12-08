@@ -160,7 +160,9 @@ final class EpisodeOrderReaches
     }
 
     /**
-     * A server's panel with what the server shows of the series now under its state.
+     * A server's panel with what the server shows of the series now under its state. Where it shows
+     * files as the wrong episode, the card makes the sentence a button that opens the server's Set
+     * Episode Order on the order it shows the series in now, which marks those files.
      */
     private static function withFact(EpisodeOrderReach $panel, ?EpisodeServerShows $shows): EpisodeOrderReach
     {
@@ -176,7 +178,7 @@ final class EpisodeOrderReaches
     private static function plex(EpisodeOrderReviewRow $row, EpisodeOrderUser $server, EpisodeOrderLine $line, int $card, bool $tvdb, DateFormatter $dates, ?string $today): EpisodeOrderReach
     {
         $shows = self::shows($row, $server);
-        $panel = static fn(string $state, string $why = '', ?EpisodeOrderWayAction $action = null, string $wish = ''): EpisodeOrderReach => self::withFact(new EpisodeOrderReach(EpisodeOrderReach::SERVER, $server->name, $state, $why, $action, $server->logo, $wish), $shows);
+        $panel = static fn(string $state, string $why = '', ?EpisodeOrderWayAction $action = null, string $wish = ''): EpisodeOrderReach => self::withFact(new EpisodeOrderReach(EpisodeOrderReach::SERVER, $server->name, $state, $why, $action, $server->logo, $wish, connection: $server->connectionKey, typeLabel: $server->typeLabel), $shows);
         $set = static function (string $failed, string $wish) use ($panel, $server, $line, $shows, $row, $dates, $today): EpisodeOrderReach {
             $would = $server->name . ' would show ' . self::atNumber($line) . ' as the right episode.';
             $right = $shows === null ? null : $shows->files - $shows->wrong();

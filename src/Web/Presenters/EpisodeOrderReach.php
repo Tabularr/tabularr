@@ -55,8 +55,9 @@ final readonly class EpisodeOrderReach
      *                          name only the site.
      * @param string $fact What a media server shows of the series now, such as "Plex shows all 100
      *                     files as the right episode.", under the panel's state, '' for any other place.
-     * @param bool $factWrong Whether the server shows some files wrong, which links the fact to
-     *                        the files it shows wrong.
+     * @param bool $factWrong Whether the server shows some files wrong, which makes the fact a
+     *                        button that opens the server's Set Episode Order on the order it
+     *                        shows the series in now, with those files marked.
      * @param string $warn A sentence that stands before the panel's button, which says what pressing
      *                     it would make worse, '' for none.
      * @param string $connection The key of the media server's connection Set Episode Order opens on,

@@ -158,24 +158,48 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
-     * A media server that shows files of a series wrong says so in its panel of an open card, which
-     * links to the view of Media Server Matching that lists them: Order Pending for a series of a
-     * group that waits and Shown Wrong for any other. Nothing about the series stands under the
-     * panels (OWNER-ORDER-CARD-ONE-ORDER 4).
+     * EPISODE-MATCHING-WRONG-FILE-DIALOG items 1 and 2: a media server that shows files of a series
+     * wrong says so in its panel of an open card and beside the card's facts, open or closed, and
+     * each line is a button that opens that server's Set Episode Order over the page, on the order
+     * the server shows the series in now. It no longer leaves the page for Media Server Matching,
+     * which showed an episode number and nothing to do and lost the person's place. Each server that
+     * shows files wrong gets a line of its own, Plex, Jellyfin, and Emby alike.
      */
-    public function testAServerThatShowsFilesWrongLinksToTheViewThatListsThem(): void
+    public function testAServerThatShowsFilesWrongOpensItsSetEpisodeOrderInPlace(): void
     {
         $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
-        $plex = new EpisodeServerShows(4, 'Plex Main', 'plex', 10, 3, 0, true, 'Plex');
-        $user = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TMDB Seasons.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0], true);
-        $row = static fn(int $id, EpisodeOrderGroup $group): EpisodeOrderReviewRow => new EpisodeOrderReviewRow($id, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', $group, [1 => 2], [$line], '', '', '', false, true, null, servers: [$plex], tmdbService: 'themoviedb', usedBy: [$user]);
-        $card = fn(EpisodeOrderReviewRow $one): string => (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $one, 'cardOrder' => 'themoviedb|alternate:g1']);
+        $servers = [new EpisodeServerShows(4, 'Plex Main', 'plex', 10, 1, 0, true, 'Plex'), new EpisodeServerShows(6, 'Jellyfin Den', 'jellyfin', 10, 2, 1, false, 'Jellyfin')];
+        $users = [
+            (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TMDB Seasons.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0], true, connectionKey: 'plex_main'),
+            (new EpisodeOrderUser('jellyfin', 'Jellyfin Den', 'Jellyfin Den shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 6, 'Jellyfin', [0], true, connectionKey: 'jellyfin_den'),
+        ];
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', false, true, null, servers: $servers, tmdbService: 'themoviedb', usedBy: $users);
+        $card = static fn(string $order): string => (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => $order]);
+        $button = static fn(string $connection, string $type, string $text): string => '<button type="button" class="btn btn--link" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="5" data-set-order-wish="now" data-set-order-connection="' . $connection . '" data-tooltip="Shows these files in Set Episode Order in ' . $type . ', and what fixes them"><span class="pm-reach__wrong">' . $text . '</span></button>';
 
-        $needs = $card($row(5, EpisodeOrderGroup::Needs));
-        self::assertStringContainsString('<p class="pm-reach__fact"><a class="pm-reach__wrong" href="/metadata-matches/servers?view=wrong-waiting&amp;title=5" data-tooltip="List these files under Media Server: Order Pending">Plex Main shows 3 files as the wrong episode.</a></p>', $needs);
-        self::assertStringContainsString('href="/metadata-matches/servers?view=wrong&amp;title=6" data-tooltip="List these files under Media Server: Wrong Episodes"', $card($row(6, EpisodeOrderGroup::Fits)));
-        self::assertStringNotContainsString('What Each Media Server Shows', $needs);
-        self::assertStringNotContainsString('pm-reach__fact', (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row(5, EpisodeOrderGroup::Needs), 'cardOrder' => '']), 'A closed card says nothing of the servers.');
+        $open = $card('themoviedb|alternate:g1');
+        self::assertStringContainsString('<p class="pm-reach__fact">' . $button('plex_main', 'Plex', 'Plex Main shows 1 file as the wrong episode.') . '</p>', $open);
+        self::assertStringContainsString('<p class="pm-reach__fact">' . $button('jellyfin_den', 'Jellyfin', 'Jellyfin Den shows 2 files as the wrong episode and 1 file as no episode.') . '</p>', $open);
+        $closed = $card('');
+        self::assertStringNotContainsString('pm-reach__fact', $closed, 'A closed card has no panels.');
+        preg_match('~<p class="pm-row-facts">(.*?)</p>~s', $closed, $facts);
+        self::assertStringContainsString('<span data-card-wrong>' . $button('plex_main', 'Plex', 'Plex Main shows 1 file as the wrong episode') . '</span>', $facts[1] ?? '', 'The reason stands beside the facts on a closed card.');
+        self::assertStringContainsString('<span data-card-wrong>' . $button('jellyfin_den', 'Jellyfin', 'Jellyfin Den shows 2 files as the wrong episode and 1 file as no episode') . '</span>', $facts[1] ?? '');
+        self::assertSame(2, substr_count($open, '<span data-card-wrong>'), 'An open card keeps the reasons beside its facts.');
+        self::assertStringNotContainsString('/metadata-matches/servers', $open . $closed, 'Nothing on the card leaves the page for Media Server Matching.');
+    }
+
+    /** A card whose media servers show every file right gives no reason beside its facts. */
+    public function testACardWhoseServersShowEveryFileRightGivesNoReason(): void
+    {
+        $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $user = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TMDB Seasons.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0], true, connectionKey: 'plex_main');
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [$line], '', '', '', false, true, null, servers: [new EpisodeServerShows(4, 'Plex Main', 'plex', 2, 0, 0, true, 'Plex')], tmdbService: 'themoviedb', usedBy: [$user]);
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => 'themoviedb|alternate:g1']);
+
+        self::assertStringNotContainsString('data-card-wrong', $html);
+        self::assertStringContainsString('<p class="pm-reach__fact">Plex Main shows all 2 files as the right episode.</p>', $html);
     }
 
     /**

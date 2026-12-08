@@ -210,6 +210,31 @@ final class OrderPreviewTest extends TestCase
     }
 
     /** @param list<string>|null $origins */
+    /**
+     * EPISODE-MATCHING-WRONG-FILE-DIALOG item 1: on the order the server shows the series in now,
+     * the dialog counts the files the server shows as another episode or as none, in the words an
+     * Episode Matching card counts them with, and a chosen order that changes something does not.
+     */
+    public function testTheOrderShownNowCountsTheFilesTheServerShowsWrong(): void
+    {
+        $show = self::show('900', '1', 'tvdbDvd');
+        $now = static fn(array $episodes): OrderPreview => new OrderPreview(7, 'Some Show', [$show], 'tvdbDvd', '', new EpisodeOrderPlan(7, [$show], 'tvdbDvd', ['900' => $episodes]));
+        $wrong = self::planned('1', 'A', 'B', 'B');
+        $right = self::planned('2', 'B', 'B', 'B');
+        $none = new PlannedEpisode(new ServerEpisode('3', 1, 3, '', '', null, []), $right->held, null, ['3']);
+
+        self::assertTrue($now([$wrong])->showsOrderNow());
+        self::assertSame(1, $now([$wrong, $right])->shownWrongCount());
+        self::assertSame('Plex Main shows 1 file as the wrong episode.', $now([$wrong, $right])->shownWrongSentence('Plex Main'));
+        self::assertSame('Plex Main shows 1 file as the wrong episode and 1 file as no episode.', $now([$wrong, $right, $none])->shownWrongSentence('Plex Main'));
+        self::assertSame('Plex Main shows 1 file as no episode.', $now([$right, $none])->shownWrongSentence('Plex Main'));
+        self::assertSame('Plex Main shows no file as the wrong episode.', $now([$right])->shownWrongSentence('Plex Main'));
+        $counts = $now([$wrong, $right, $none])->filterCounts();
+        self::assertSame([['900' => 3], ['900' => 2]], [$counts[''], $counts['shown']], 'The Wrong Episodes filter counts the files shown wrong now.');
+        self::assertFalse((new OrderPreview(7, 'Some Show', [$show], 'tvdbAiring', '', new EpisodeOrderPlan(7, [$show], 'tvdbAiring', ['900' => [$wrong]])))->showsOrderNow());
+        self::assertFalse((new OrderPreview(7, 'Some Show', [$show], 'tvdbDvd', 'Gone.', new EpisodeOrderPlan(7, [$show], 'tvdbDvd', ['900' => [$wrong]])))->showsOrderNow(), 'A problem says why instead.');
+    }
+
     private static function planned(string $id, string $holds, string $now, ?string $then, int $season = 1, ?int $number = null, ?array $origins = null): PlannedEpisode
     {
         $names = ['A' => 'Deep Water', 'B' => 'Home Port', 'C' => 'Landfall', 'X' => 'Something Else'];

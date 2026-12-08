@@ -23,7 +23,12 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\System\SetEpisodeOrderSystemTask;
 use App\Web\Controllers\SetEpisodeOrderController;
 use App\Web\Http\Request;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
+use App\MetadataProvider\Models\ExternalIdScheme;
 use App\Web\Presenters\EpisodeOrderGroup;
+use App\Web\Presenters\EpisodeOrderLine;
+use App\Web\Presenters\EpisodeOrderReviewRow;
+use App\Web\Presenters\EpisodeOrderUser;
 use App\Web\Services\EpisodeOrderReview;
 use App\Web\Services\TitleModalArt;
 use Tests\Support\EpisodeOrderDatabaseTest;
@@ -46,6 +51,9 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
 
     /** A Jellyfin server that holds the series too, or null for Plex alone. */
     private ?FakeShowOrders $jellyfin = null;
+
+    /** The series' Episode Matching row, which the dialog reads what fixes the files from. */
+    private ?EpisodeOrderReviewRow $row = null;
 
     public function testOneSeriesOpensWithOneBoxAndReadsItselfFromPlex(): void
     {
@@ -262,6 +270,25 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertSame([], $this->server->reads, 'The preview lists no account and reads no history.');
         self::assertStringContainsString('data-set-order-order="order:tvdbDvd" data-set-order-preserve', $html);
         self::assertStringNotContainsString('data-set-order-blocked', $html);
+    }
+
+    /**
+     * EPISODE-MATCHING-WRONG-FILE-DIALOG item 1: an Episode Matching card's line opens the series on
+     * the order the server shows it in now, which the dialog reads as `now`, so the New Order menu
+     * stands on that order, Set Order has nothing to do, and the list says what the server shows of
+     * each file.
+     */
+    public function testASeriesOpensOnTheOrderTheServerShowsItInNow(): void
+    {
+        $dvd = new EpisodeOrderLine('themoviedb', 'TMDB', 'DVD', 'dvd:5eb730', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, best: true);
+        $plex = (new EpisodeOrderUser('plex', 'Plex', 'Plex shows this series.', null))->asServer(EpisodeOrderUser::SHOW_ORDER, 2, 'Plex', [0], true, connectionKey: 'plex-1');
+        $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [$dvd], 'tmdbAiring', '', '', false, true, tmdbService: 'themoviedb', usedBy: [$plex]);
+
+        $html = $this->series(['wish' => 'now']);
+        self::assertStringContainsString('data-set-order-now>', $html);
+        self::assertStringContainsString('data-set-order-blocked', $html, 'Set Order has nothing to do on the order shown now.');
+        self::assertStringContainsString('<th>Plex Shows</th><th>Shown As</th>', $html);
+        self::assertStringContainsString('data-set-order-choose="' . $dvd->plexWish(ExternalIdScheme::Tmdb) . '">Set in Plex…</button>', $html, 'What fixes the files comes from the Episode Matching row of the series.');
     }
 
     public function testASeriesWithNoOrderChosenReadsNoMarksAndIsNotSent(): void
@@ -620,6 +647,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $review = self::createStub(EpisodeOrderReview::class);
         $review->method('titleIds')->willReturnCallback(static fn(EpisodeOrderGroup $group): Result => Result::successWithArray($group === EpisodeOrderGroup::Switch ? [1] : []));
         $review->method('linesFor')->willReturn(Result::successWithArray([]));
+        $review->method('rowFor')->willReturnCallback(fn(): Result => Result::successWithNullableObject($this->row, EpisodeOrderReviewRow::class));
         $review->method('available')->willReturn(true);
         $review->method('fetchOrders')->willReturnCallback(function (int $titleId): Result {
             $this->fetched[] = $titleId;
