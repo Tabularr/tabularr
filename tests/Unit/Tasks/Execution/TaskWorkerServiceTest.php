@@ -912,7 +912,8 @@ final class TaskWorkerServiceTest extends TestCase
         $published = [];
         $this->publisherForRun = self::createStub(\App\Realtime\Mercure\MercurePublisher::class);
         $this->publisherForRun->method('publishTaskEvent')->willReturnCallback(static function (int $jobId, \App\Realtime\Mercure\Events\TaskProgressEvent $event) use (&$published): Result {
-            $published[] = [$event->toArray()['status'] ?? null, $event->toArray()['stages']['stages'] ?? null];
+            $stages = $event->toArray()['stages'] ?? null;
+            $published[] = [$event->toArray()['status'] ?? null, is_array($stages) ? $stages['stages'] ?? null : null];
 
             return Result::success('', LogLevel::Debug);
         });

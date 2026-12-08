@@ -252,7 +252,9 @@ final class TaskJobLifecycleRepositoryTest extends TestCase
         self::assertTrue(self::assertSucceeded($this->repo->returnToQueue(55, '2026-12-08 10:12:00', 'The Show waits for S01E02.')));
         self::assertTrue(self::assertSucceeded($this->repo->returnToQueue(56, '2026-12-08 10:12:00', 'The Show waits for S01E02.')));
 
-        $stored = StageSnapshot::fromJson((string) $this->db->querySingle('SELECT progress_stages_json FROM jobs WHERE id = 55'), $problem);
+        $json = $this->db->querySingle('SELECT progress_stages_json FROM jobs WHERE id = 55');
+        self::assertIsString($json);
+        $stored = StageSnapshot::fromJson($json, $problem);
         self::assertNull($problem);
         self::assertEquals(new StageSnapshot([
             new Stage('read', 'Read files', StageState::Done, 30, 30, elapsedMs: 4_000),

@@ -256,7 +256,7 @@ final class TaskJobRepositoryCoverageTest extends TestCase
             $statement->execute();
             $statement->reset();
             $read = $this->repo->progressStages(1);
-            $states[$status] = $read->isSuccess() ? array_map(static fn(array $stage): string => $stage['state'], $read->getValue()->toArray()['stages']) : null;
+            $states[$status] = $read->isSuccess() ? array_map(static fn(array $stage): mixed => $stage['state'], $read->getValue()->toArray()['stages']) : null;
         }
 
         self::assertSame(['running' => ['done', 'active'], 'queued' => ['done', 'pending']], $states);

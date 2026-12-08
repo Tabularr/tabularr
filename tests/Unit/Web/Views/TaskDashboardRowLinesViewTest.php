@@ -30,7 +30,7 @@ final class TaskDashboardRowLinesViewTest extends TestCase
         $html = $this->render(self::assertSucceeded(TaskJob::fromRow(['id' => 31, 'task_key' => 'remux', 'status' => 'completed', 'result_total' => 5, 'result_evaluated' => 3, 'result_skipped' => 2, 'result_deferred' => 2, 'updated_at' => '2026-12-08 10:00:00'])));
 
         self::assertSame(1, preg_match('~<button[^>]*data-row-action="retry-deferred".*?</button>~s', $html, $button));
-        self::assertStringContainsString('<i class="fa-solid fa-rotate-right"></i>', $button[0]);
+        self::assertStringContainsString('<i class="fa-solid fa-rotate-right"></i>', $button[0] ?? '');
         self::assertStringNotContainsString('fa-circle-pause', $html);
     }
 
