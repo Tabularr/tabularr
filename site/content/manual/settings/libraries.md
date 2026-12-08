@@ -134,7 +134,7 @@ Most libraries never need to. An anime folder is the usual case: Sonarr may call
 In the dialog for several paths, *What Changes* appears once a metadata field you choose would change at least one of the selected paths, and goes away again when you set the field back. It says only that the titles under each changed path change in the background after the save, because the counts are worked out for one path at a time.
 
 > [!NOTE]
-> {task:ee3206ea}, {task:edf12298}, and other templates use the new names from their next run, so a template that holds the title renames the files of a path in another language, or with original titles, the next time one of them runs. {task:79c42c09} names the folders as Sonarr or Radarr does, so a choice here does not change them.
+> {task:ee3206ea}, {task:edf12298}, and every other task that names files from a template use the new names from their next run, so a template that holds the title renames the files of a path in another language, or with original titles, the next time one of them runs. {task:79c42c09} names the folders as Sonarr or Radarr does, so a choice here does not change them.
 
 A title that neither provider has in the language keeps the name your other sources give it, and so does an episode they only number, such as `Folge 3`.
 
