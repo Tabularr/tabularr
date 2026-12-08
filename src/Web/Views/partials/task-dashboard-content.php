@@ -839,7 +839,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                         hx-swap="none" hx-disabled-elt="this"
                                         data-hx-after-request="task-monitor.retried"
                                         <?php endif; ?>>
-                                    <i class="fa-solid fa-circle-pause"></i>
+                                    <i class="fa-solid fa-rotate-right"></i>
                                 </button>
                             <?php endif; ?>
                             <?php
