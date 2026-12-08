@@ -36,6 +36,17 @@ interface MediaManagerFileReader extends ConnectionPort
      */
     public function fileFormatScores(string $titlePath): ?array;
 
+    /**
+     * The release group the media manager records for each file of the title the path belongs
+     * to, read in one request, keyed by the file's path relative to the title folder when the
+     * media manager reports one and by its full path otherwise. A file it records no group for
+     * has an empty string, and null means the media manager could not be asked or does not hold
+     * the title. The path is the title folder or a file inside it.
+     *
+     * @return array<string, string>|null
+     */
+    public function fileReleaseGroups(string $path): ?array;
+
     /** What the title's quality profile says about upgrades, or null when it could not be read. */
     public function qualityCutoff(string $titlePath): ?MediaManagerQualityCutoff;
 }

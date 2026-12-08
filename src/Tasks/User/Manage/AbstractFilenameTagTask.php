@@ -10,8 +10,10 @@ use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Release\ReleaseFactsParser;
+use App\MediaManager\MediaManagerFileReaders;
 use App\MediaManager\MediaManagerPathRouter;
 use App\MediaManager\MediaManagerTitleTagger;
 use App\MediaManager\MediaManagerTitleTaggers;
@@ -41,7 +43,9 @@ use App\Tasks\Logging\BatchLogPresenter;
  *
  * The release group comes from Sonarr's or Radarr's own record of the file, which a library scan
  * keeps in `mediamanager_files`, because a group read from the file name can be wrong, and a
- * title Sonarr or Radarr does not hold cannot carry a tag anyway.
+ * title Sonarr or Radarr does not hold cannot carry a tag anyway. A file whose stored record
+ * holds no group, as a file imported a second before its import trigger started the run has,
+ * is looked up in Sonarr or Radarr itself.
  */
 abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements TaskOptionValidator
 {
@@ -85,6 +89,7 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
         private readonly TaskRunOptions   $taskRunOptions,
         private readonly BatchLogPresenter $presenter,
         private readonly MediaManagerSatelliteRepository $mediaManagerFiles,
+        private readonly MediaManagerFileReaders $fileReaders,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -224,21 +229,53 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
     /**
      * The release group Sonarr or Radarr records for the file, or null when it records none or
      * does not track the file. A run of library files names each file's row, and a file a run
-     * reached by path alone is looked up by it.
+     * reached by path alone is looked up by it. When Tabularr's stored copy holds no group for
+     * the file, as for a file the media manager imported a second before its import trigger
+     * started this run, the media manager is asked for the title's files, once.
      */
     private function recordedReleaseGroup(TaskRunFile $file): ?string
     {
+        $path = $file->getRealPath();
         $mediaFileId = $file->getMediaFileId();
         if ($mediaFileId === null || $mediaFileId < 1) {
-            $found = $this->mediaManagerFiles->findMediaFileIdByPath($file->getRealPath())->log($this->resultHandler, __METHOD__);
+            $found = $this->mediaManagerFiles->findMediaFileIdByPath($path)->log($this->resultHandler, __METHOD__);
             $mediaFileId = $found->isSuccess() ? $found->getValue() : 0;
         }
-        if ($mediaFileId < 1) {
-            return null;
+        $stored = $mediaFileId > 0 ? trim($this->mediaManagerFiles->findFileByMediaFileId($mediaFileId)->releaseGroup ?? '') : '';
+        if ($stored !== '') {
+            return $stored;
         }
-        $group = $this->mediaManagerFiles->findFileByMediaFileId($mediaFileId)?->releaseGroup;
 
-        return $group === null || trim($group) === '' ? null : trim($group);
+        $groups = $this->router->serviceFor($this->fileReaders, $path, 'getFilesByTitlePath')?->fileReleaseGroups($path) ?? [];
+        foreach ($groups as $recordedPath => $group) {
+            if (self::namesFile((string) $recordedPath, $path)) {
+                $this->logger->verbose(sprintf(
+                    'Tabularr holds no release group for the file yet, so %s was asked, and it records "%s".',
+                    $this->router->connectionName($path),
+                    $group,
+                ));
+
+                return $group === '' ? null : $group;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether the path the media manager records names the file at `$path`: a path relative to
+     * the title folder that ends the file's path, or a full path with the file's name, because
+     * the media manager's full path is its own and can differ from this machine's before the name.
+     */
+    private static function namesFile(string $recordedPath, string $path): bool
+    {
+        $recorded = PathNormalizer::toUnix($recordedPath);
+        $local = PathNormalizer::toUnix($path);
+        if (str_starts_with($recorded, '/') || preg_match('~^[A-Za-z]:/~', $recorded) === 1) {
+            return basename($recorded) === basename($local);
+        }
+
+        return str_ends_with($local, '/' . ltrim($recorded, '/'));
     }
 
     /**
