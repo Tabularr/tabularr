@@ -1007,7 +1007,7 @@ class TaskRegistry implements TaskLabels
             '15411cb5',
             \App\Tasks\System\SyncTitleTagsSystemTask::class,
             'Sync Title Tags',
-            'Queued Auto Tagging rules are applied, then every enabled tag mapping is pushed and pulled against Sonarr, Radarr, Lidarr, and Plex, which adds and removes tags on both sides. Unknown metadata never removes a tag.',
+            'Queued Auto Tagging rules are applied, then every enabled tag mapping is pushed and pulled against Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby, which adds and removes tags on both sides. Unknown metadata never removes a tag.',
             false,
             false,
             1,

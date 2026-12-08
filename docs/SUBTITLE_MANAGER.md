@@ -912,7 +912,21 @@ little of it to name a language. The rule takes `LanguageDetection::nameableLang
 when `isReliable()` says the detector is not sure, because Croatian and Serbian read too alike to
 tell apart and neither is English. The facts know no name, so `SubtitleContentFactsReader` gives
 the checks the same nameable language, and a correct subtitle in Italian, Polish, or Croatian,
-which write "i" as a word, raises no `TextErrors`, named or not. A new check is a case of
+which write "i" as a word, raises no `TextErrors`, named or not. In a subtitle that gets those
+repairs, the fixer also writes back as music notes the question marks that a code page with no
+music note, such as Windows-1252, left in their place, as in `?if it told that i love`, which
+`LostMusicNotes` decides once for the whole subtitle. It reads the cues as they were before the
+clean that runs first, which `FixPreview` and Fix Subtitle Files pass to `SubFixerRunner`, because
+that clean turns a lyric between `#` signs into one between notes, and a subtitle may write some
+lyrics between `#` signs and lose the notes of others. It decides so when at least three lines open
+with a question mark before a word, no cue holds a music note in any form a repair turns into one,
+and no question mark stands between two letters, as a lost apostrophe leaves one in `don?t`. It
+then turns into notes a question mark that opens a word, one with a space before it and a space,
+a tag, or the line's end after it, and a line of two or more question marks alone, and it keeps a
+line of a single question mark and a question mark beside another or an exclamation mark, as in
+`?!`. Only English gets the repair, because a question mark at the start of a line in Spanish is
+as likely a lost `¿`, and in French a lost capital with an accent, as in `?a` for `Ça`, and French
+writes a space before its question marks. A new check is a case of
 `SubtitleContentCheck`, the options that turn its rule on, and its reason in `REASONS`, and the
 row, the strip, and the label rule's test then show it without another change. The checks run
 where the facts are read, on arrival or in the request that follows the page, and never while

@@ -11,7 +11,7 @@ covers:
 
 # Title tag sync
 
-Title tag sync keeps Sonarr, Radarr, Lidarr, and Plex labels linked to tags in this library.
+Title tag sync keeps Sonarr, Radarr, and Lidarr tags, Plex labels, and Jellyfin and Emby tags linked to tags in this library.
 Each connection has its own settings and remote catalog.
 
 ## Tags and their owners
@@ -78,10 +78,10 @@ alone.
 
 A tag here is identified by `tags.id`. Its label can change without changing its group,
 assignments, or app links. Each app link identifies one connection and one remote tag. Sonarr,
-Radarr, and Lidarr use that connection's numeric tag ID. Plex uses its label name without
-case. One remote tag can have one link on a connection, and several connections can link to
-the same tag here. Jellyfin and Emby do not participate. Plex labels movies and series. Its
-music albums carry no labels, so no link reaches an album and nothing is pushed to one.
+Radarr, and Lidarr use that connection's numeric tag ID. Plex, Jellyfin, and Emby use the tag's
+name without case. One remote tag can have one link on a connection, and several connections can
+link to the same tag here. Plex labels movies and series, and Tabularr sends Jellyfin and Emby
+tags to movies and series alone, so no link reaches a music album and nothing is pushed to one.
 
 A Sonarr, Radarr, or Lidarr link keeps the name its remote tag had when the link was made, in
 `tag_mappings.remote_name`. When the app's catalog shows another name for that ID, or no longer
@@ -368,7 +368,7 @@ current Review plans, so it has no separate saved queue.
 
 ## Editing an app's tags on one title
 
-Edit Title Tags writes a title's tags directly to Sonarr, Radarr, Lidarr, and Plex when Save
+Edit Title Tags writes a title's tags directly to Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby when Save
 Tags is pressed. It opens from the title actions menu in the detail panel. An edit in file
 view applies to the whole title. The bulk selection dialog continues to edit tags here.
 
@@ -376,7 +376,7 @@ view applies to the whole title. The bulk selection dialog continues to edit tag
 
 The editor has This library and one section per enabled app connection whose satellite data
 holds the title. Off connections, Pull links, and unlinked app tags remain editable. Disabled
-or deleted connections, Jellyfin, Emby, and Tdarr have no section, and neither has Plex on a
+or deleted connections and Tdarr have no section, and neither has a media server on a
 music album. A title no app reaches has
 This library alone.
 
@@ -492,6 +492,12 @@ Plex matches a label name without case. A write of a label Plex already has keep
 label's case. Plex sets the case of a new label itself, so a first write of `shared` can
 create `Shared`. The mirror holds the written name until the next catalog refresh.
 
+Jellyfin and Emby also find a title by a tag without case, but each item keeps the spelling its
+update sent, so the gateway reads the server's tag catalog when it resolves a tag and writes a
+tag the server holds already in the server's spelling. The editor names a media server's tag in
+lowercase, so without that read a tag picked from the list would reach the item in lowercase.
+A tag the server does not have yet is written as it was typed.
+
 Created Servarr tags enter `mediamanager_tags` before the next catalog refresh. Plex creates
 a label when an item first carries it. The modal does not insert its numeric label catalog
 row, which comes from Plex's later catalog refresh.
@@ -508,7 +514,7 @@ app that holds no tag reads as read afterwards and the dialog says it has none. 
 line that names the run's job, and `app/settings-title-tags-sync` asks for the dialog's live
 parts again when the live update says that job ended.
 
-Every enabled Sonarr, Radarr, Lidarr, and Plex connection in the reconcile's scope refreshes
+Every enabled Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby connection in the reconcile's scope refreshes
 its catalog, even when Off with no link, and a Sonarr, Radarr, or Lidarr refreshes its roles and
 rules too. Each refresh is one request for the whole app: a Plex refresh reads the label catalog
 alone, and the Plex sync reads which titles carry each label. Off creates no new links and applies
@@ -556,7 +562,7 @@ only about the titles that hold its tag here or that the app holds it on, which 
 pass over each connection's satellite rows, so it never walks every title and stays quick on a
 large library. It runs once at a time. A scoped run limits the
 connection steps, while the rule and initial owed push drains still cover their whole queues.
-Every enabled Sonarr, Radarr, Lidarr, and Plex connection is covered. The daily Sync Title
+Every enabled Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby connection is covered. The daily Sync Title
 Tags schedule is the backstop across all covered connections.
 A connection that fails to refresh or apply records its error while the other connections
 continue.
@@ -566,7 +572,7 @@ continue.
 | With the app | A force Servarr phase of [Scan & Update](../site/content/manual/system-tasks/scan-update.md) or [Deep Scan & Update](../site/content/manual/system-tasks/deep-scan-update.md) queues one reconcile for the covered Sonarr, Radarr, and Lidarr connections. A force Plex phase or Plex Sync does the same for covered Plex connections. Only connections on this schedule and with mode on are queued by the trigger. |
 | Own schedule | One `sync-title-tags` schedule row runs for the connection at its saved interval. Settings → System Schedules owns its interval and pause. |
 | Plain library scan | No full app tag sync is queued and no remote tag catalog is read. Existing inbound links can reconcile only the titles in the scan's changed-title ledger, and then every enabled rule runs over those titles alone. Their pushes wait for the next reconcile. An empty ledger does no tag work. |
-| Daily backstop | One reconcile covers every enabled Sonarr, Radarr, Lidarr, and Plex connection. |
+| Daily backstop | One reconcile covers every enabled Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby connection. |
 
 An own schedule keeps its row, interval, and pause while the connection is disabled or
 deleted. The scheduler advances its due time without launching a task and Settings →
@@ -711,8 +717,13 @@ tags themselves stay.
   instance's tag on titles here and then push this tag's titles into it.
 - Names match only without case. Spaces, dashes, and underscores stay distinct, and the app
   never guesses that two remote tags mean one thing. The person joins them in the preview.
-- Jellyfin and Emby take no part, because their tags are TMDB keywords and they have no
-  separate grouping field.
+- Jellyfin and Emby take part as Plex does, because tags are for every media server. Their
+  tags include the keywords TMDB gives a title, so their sync's Tags filter, rather than a rule
+  of the code, keeps those keywords out of this library.
+- A Jellyfin or Emby tag is written by posting the whole item back to `POST /Items/{id}`,
+  because neither server has a request that changes tags alone. The gateway reads the item
+  first, on Emby through the administrator's user-scoped read, changes only its tags, posts all
+  of it, and reads it again, so a tag the server did not keep counts as refused.
 - A connection's mode governs only remote tags the app has not linked yet. A link made by hand
   is an explicit choice, and Off does not undo it.
 - Both ways never creates remote tags for the tags here. A tag reaches an app only through a

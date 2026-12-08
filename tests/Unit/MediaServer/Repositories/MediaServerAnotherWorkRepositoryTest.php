@@ -173,9 +173,30 @@ final class MediaServerAnotherWorkRepositoryTest extends TestCase
     }
 
     /**
+     * A title Plex and Jellyfin both hold keeps the cast Plex wrote when every Jellyfin item of
+     * it matched another work, because the clear takes only the credits of the server whose
+     * items all matched another work.
+     */
+    public function testJudgingTitlesClearsOnlyTheCastOfTheServerWhoseItemsMatchedAnotherWork(): void
+    {
+        $this->seedReference(10, 'manager', 1401154, null);
+        $this->seedItem(10, 4, '500', '6', 1401154, null);
+        $this->seedItem(10, 7, 'jf', 'lib-a', 16516, null);
+        $now = self::NOW;
+        $this->db()->exec("INSERT INTO people (id, name, created_at, updated_at) VALUES (1, 'Plex Actor', '{$now}', '{$now}'), (2, 'Jellyfin Actor', '{$now}', '{$now}')");
+        $this->db()->exec("INSERT INTO media_title_people (media_title_id, person_id, role_kind, sort_order, provider_connection_id, server_connection_id, created_at, updated_at) VALUES
+            (10, 1, 'actor', 0, NULL, 4, '{$now}', '{$now}'), (10, 2, 'actor', 1, NULL, 7, '{$now}', '{$now}')");
+
+        self::assertSame(1, $this->repository()->judgeTitles([10])->getValue());
+
+        self::assertSame('1', $this->scalar('SELECT group_concat(person_id) FROM media_title_people WHERE media_title_id = 10'), 'Plex still feeds the title, so its cast stays.');
+        self::assertSame('1', $this->scalar('SELECT group_concat(id) FROM people'), 'The person only the cleared cast named goes.');
+    }
+
+    /**
      * An item of a server that writes cast newly judged another work owes its title a fetch
      * with credits, from the sync's judgment of one item and from the merge's of its titles.
-     * Jellyfin writes no cast, and an item already judged owes nothing again.
+     * Plex and Jellyfin both write cast, and an item already judged owes nothing again.
      */
     public function testAnItemNewlySetAsideOwesItsTitleAFetchWithCredits(): void
     {
@@ -193,7 +214,7 @@ final class MediaServerAnotherWorkRepositoryTest extends TestCase
         self::assertSame(2, $repository->judgeTitles([10, 11, 12])->getValue());
         self::assertSame(0, $repository->judgeTitles([10, 11, 12])->getValue());
 
-        self::assertSame([[10], [12], []], $this->castLost);
+        self::assertSame([[10], [11, 12], []], $this->castLost);
     }
 
     private function repository(): MediaServerAnotherWorkRepository

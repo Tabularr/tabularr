@@ -427,7 +427,7 @@ final class TagSyncSettingsServiceTest extends TestCase
             $saved = $this->service->save($connectionId, ['mode' => 'automatic']);
             self::assertTrue($saved->isFailure());
             self::assertSame(
-                'Connection ' . $connectionId . ' is not an enabled Sonarr, Radarr, Lidarr, or Plex connection.',
+                'Connection ' . $connectionId . ' is not an enabled Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection.',
                 $saved->getMessage(),
             );
             self::assertTrue($this->service->settingsFor($connectionId)->isFailure());

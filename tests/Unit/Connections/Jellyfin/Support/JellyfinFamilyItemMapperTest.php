@@ -25,6 +25,51 @@ final class JellyfinFamilyItemMapperTest extends TestCase
      * while the column is 0–10. A live probe confirmed the scale with a matched pair on one item.
      * `CriticRating: 100` beside `CommunityRating: 6.933`.
      */
+    /**
+     * An item's `People`, as Jellyfin 10.11.11 sent them for a series on guest 1075: each person in
+     * a role Tabularr keeps, in the server's billing order, with the character of an actor and the
+     * tag of the person's photo. A type Tabularr keeps no role for is left out, and an actor listed
+     * twice keeps the first billing and both characters.
+     */
+    public function testPeopleKeepTheRolesTabularrStoresInBillingOrder(): void
+    {
+        $credits = JellyfinFamilyItemMapper::people(['People' => [
+            ['Name' => 'Ramy Youssef', 'Id' => '6a20af20b896217ac5ca40381083df6b', 'Role' => 'Rumi Hussein (voice)', 'Type' => 'Actor', 'PrimaryImageTag' => '57d6fb2e833c1d173362c9280ac35948'],
+            ['Name' => 'Pat Smith', 'Id' => '11', 'Role' => '', 'Type' => 'Director'],
+            ['Name' => 'Lee Kay', 'Id' => '12', 'Role' => 'Music', 'Type' => 'Composer'],
+            ['Name' => 'Ramy Youssef', 'Id' => '6a20af20b896217ac5ca40381083df6b', 'Role' => 'Hussein Hussein (voice)', 'Type' => 'Actor'],
+            ['Name' => '  ', 'Id' => '13', 'Type' => 'Actor'],
+            ['Name' => 'Kim Lane', 'Id' => '14', 'Role' => 'Ana', 'Type' => 'Actor'],
+            ['Name' => 'Ari Bloom', 'Id' => '15', 'Type' => 'Writer'],
+            ['Name' => 'Jo Ames', 'Id' => '16', 'Type' => 'Producer'],
+        ]]);
+
+        self::assertSame([
+            ['name' => 'Ramy Youssef', 'id' => '6a20af20b896217ac5ca40381083df6b', 'role_kind' => 'actor', 'character' => 'Rumi Hussein (voice) / Hussein Hussein (voice)', 'image_tag' => '57d6fb2e833c1d173362c9280ac35948'],
+            ['name' => 'Kim Lane', 'id' => '14', 'role_kind' => 'actor', 'character' => 'Ana', 'image_tag' => null],
+            ['name' => 'Pat Smith', 'id' => '11', 'role_kind' => 'director', 'character' => null, 'image_tag' => null],
+            ['name' => 'Ari Bloom', 'id' => '15', 'role_kind' => 'writer', 'character' => null, 'image_tag' => null],
+            ['name' => 'Jo Ames', 'id' => '16', 'role_kind' => 'producer', 'character' => null, 'image_tag' => null],
+        ], $credits);
+        self::assertSame([], JellyfinFamilyItemMapper::people(['Name' => 'No People field']));
+    }
+
+    /** A title keeps the first fifty billed actors, as it does from Plex. */
+    public function testPeopleKeepTheFirstFiftyActors(): void
+    {
+        $people = [];
+        for ($i = 0; $i < 60; $i++) {
+            $people[] = ['Name' => 'Actor ' . $i, 'Id' => (string) $i, 'Type' => 'Actor'];
+        }
+        $people[] = ['Name' => 'The Director', 'Id' => 'd', 'Type' => 'Director'];
+
+        $credits = JellyfinFamilyItemMapper::people(['People' => $people]);
+
+        self::assertCount(51, $credits);
+        self::assertSame('Actor 49', $credits[49]['name']);
+        self::assertSame('director', $credits[50]['role_kind']);
+    }
+
     public function testCriticRatingIsDividedByTenOntoTheCanonicalZeroToTenScale(): void
     {
         self::assertSame(10.0, JellyfinFamilyItemMapper::criticRating(100));

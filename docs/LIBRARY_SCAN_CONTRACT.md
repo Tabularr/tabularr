@@ -2197,10 +2197,14 @@ each run walked "Movies on Plex" for about 65 seconds 8 or 9 times, until its 10
 while the cursor stayed where the flood began, so every run started there again.
 
 A walk that read every page of a library with no failed page saw each item the library held
-when its first page answered. The pipeline notes the library's folders on this machine through
-`MediaServerSyncStats::noteWalkedFolders()`, and `RecentChangesSync::readAndAct()` keeps them for
-the rest of the run, each with the newest change stamp the read had taken before the walk began.
-A later part of the same run then reads again only the titles it names outside those libraries:
+when its first page answered. A filtered walk of Jellyfin or Emby that proved itself read every
+item the server saved since the last walk that covered the library began, and that walk read
+every item saved before it, so it answered every change of the library up to its own start as
+well (`MediaServerLibraryWalk::narrowedThroughItsStart()`). The pipeline notes the folders on this
+machine of a library either walk read through `MediaServerSyncStats::noteWalkedFolders()`, and
+`RecentChangesSync::readAndAct()` keeps them for the rest of the run, each with the newest change
+stamp the read had taken before the walk began. A later part of the same run then reads again
+only the titles it names outside those libraries:
 
 - A title in a walked library each of whose changes was stamped before that moment's second, or
   carries no stamp, is answered by the walk and is not read again. It counts among the titles the
@@ -2218,10 +2222,16 @@ A later part of the same run then reads again only the titles it names outside t
 
 So the cursor moves past every change the walk answered, and the next run asks only for what the
 server saved after the walk began. A walk that the run's limit or Stop ended, or that failed a
-page, notes nothing and keeps the cursor, as any part's read of titles does. A narrowed walk, such
-as Plex's check of each show or the Jellyfin family's filtered walk, notes nothing either, because
-it reads only the items it proved changed. The run's closing sentence counts the titles each walk
-answered and those left to the next run.
+page, notes nothing and keeps the cursor, as any part's read of titles does. A filtered walk that
+leaves items the server has not saved yet to the next run notes nothing either, and nor does the
+check of each show that follows a filtered walk whose count differs, because each reads only part
+of what the library holds. Plex's check of each show never runs in this read, because a library
+the changes name is read without its stamps, so Plex walks its sections whole. The run's closing
+sentence counts the titles each walk answered and those left to the next run.
+
+On the lab on 2026-12-08, Jellyfin listed 60 movies of a library of 935 as saved since the cursor,
+and the run read the library with a filtered walk that proved itself and read all 60 and no other
+title, so the filtered walk answers every change up to its start.
 
 On a fake Plex that listed 21,560 changed movies at once, at 65 seconds a walk,
 0.175 seconds a title read by ID, and 1.5 seconds a page of 500 changes, the run before this rule

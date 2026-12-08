@@ -83,7 +83,7 @@ final class SourceRowReadsSkipConnectionsOffTest extends TestCase
         'src/MediaServer/NfoReads/NfoReadServers.php' => [1, self::WRITE_BACK],
         'src/MediaServer/Plexmatch/PlexmatchSeriesRepository.php' => [2, 'It joins each row to its connection on enabled = 1 and deleted_at IS NULL, which is the rule written out.'],
         'src/MediaServer/Repositories/MediaServerAnotherWorkRepository.php' => [1, self::OWN_WORK],
-        'src/MediaServer/Repositories/MediaServerDataPurge.php' => [7, self::PURGE],
+        'src/MediaServer/Repositories/MediaServerDataPurge.php' => [8, self::PURGE],
         'src/MediaServer/Repositories/MediaServerEntryRepository.php' => [2, self::OWN_WORK],
         'src/MediaServer/Repositories/MediaServerFileRepository.php' => [1, self::OWN_WORK],
         'src/MediaServer/Repositories/MediaServerItemCopyRepository.php' => [1, self::KEEPS_ROWS],

@@ -65,7 +65,7 @@ subsystem behaves and are the reference when changing it.
 | [NFO_FILES.md](NFO_FILES.md) | NFO files: which are read and when, the tables that hold what they say, the bounds that keep one file safe to read, and the rules of its values. |
 | [MEDIA_KINDS.md](MEDIA_KINDS.md) | Movies, series, and music: what `MediaKind` owns, where a per-kind rule lives, the kind-spelling rule, and the steps that add a kind. |
 | [CAST_PHOTOS.md](CAST_PHOTOS.md) | Stored Plex cast credits, the photo proxy, billing order, and actor filters in the detail panel. |
-| [TITLE_TAG_SYNC.md](TITLE_TAG_SYNC.md) | How each Sonarr, Radarr, Lidarr, and Plex tag is linked, skipped, reviewed, imported, and reconciled, and edited on one title. |
+| [TITLE_TAG_SYNC.md](TITLE_TAG_SYNC.md) | How each Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby tag is linked, skipped, reviewed, imported, and reconciled, and edited on one title. |
 | [MEDIA_MANAGER_TITLE_EDIT.md](MEDIA_MANAGER_TITLE_EDIT.md) | Edit Title: one title's own Sonarr or Radarr settings from the detail panel, what Save checks and sends, and what it reports and updates here. |
 | [TRACK_PRESETS.md](TRACK_PRESETS.md) | The stored shape of a track preset, the order its settings run in, which one wins, and what Skip the File does. |
 | [LIBRARY_BULK_DELETION_GUARD.md](LIBRARY_BULK_DELETION_GUARD.md) | Why an unattended pass may not soft-delete most of the library, and the three shapes a library root fails in. |

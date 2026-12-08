@@ -27,6 +27,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Connections — Sync Title Tags reaches Jellyfin and Emby.** Title tags link to the tags of
+  Jellyfin and Emby as they link to Plex labels, so a tag you add in Tabularr reaches the movie or
+  series on the server, and a tag added on the server comes into Tabularr when it syncs. Each server
+  has a card on the Title Tags settings page with the same Off, Review, and Automatic modes, and
+  the Edit Title Tags dialog shows a section for each. A tag the server holds already is written
+  in the server's own spelling. Jellyfin's tags include the keywords it reads from TMDB, so set
+  the connection's Tags to Only Matching before you set its Mode to Automatic.
+- **Connections — Jellyfin and Emby bring cast and crew with their photos.** Get Latest from
+  Jellyfin and Get Latest from Emby read the actors, with their characters and order, and the
+  directors, writers, and producers of each movie and series, and the Cast tab shows them with the
+  photos the server holds. A plain scan fills in a title that has no cast yet, and Scan & Update
+  reads the cast again. Each server's cast stays its own, so turning a server off or clearing its
+  data removes only the cast it brought.
+
 - **Processing — New Subtitles works out each subtitle's alerts in the background.** Once a
   subtitle is listed on New Subtitles, whether a scan, the folder watcher, Bazarr, a task, or List
   Existing Subtitles listed it, the system task Read New Subtitles reads it, ten at a time and the
@@ -339,6 +353,11 @@ All notable changes to this project are documented here. The format follows
   Title: Missing TMDB, and the top bar no longer ask about a TMDB match for every series while
   Series Matching, on the Metadata page of Settings, is TVDB alone, because Episode Matching needs
   no TMDB match. Episode Matching works while TMDB or TVDB is turned on.
+- **Performance — Get Recent Changes reads a Jellyfin or Emby library at most once a run, also
+  when it read only what changed.** A library read by its changes since the last read counts as
+  read for the rest of the run, as a library read whole does, so a later part of the same changes
+  does not read it again.
+
 - **UI — Show Folder Values is off by default.** Folder rows in Folder View show their folder's name
   across the row and no longer show what the files inside them share, because the table looks
   neater without the values. To see the values, turn on Show Folder Values in the Folder View group
@@ -1580,6 +1599,34 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — Repair Text Errors turns lost music notes back into notes.** A subtitle saved in
+  an encoding with no music note gets a question mark wherever a `♪` was, so its sung cues read
+  `?if it told that i love`, and Fix Subtitle Files used to leave the question mark there. In an
+  English subtitle where at least three lines start with a question mark before a word, no cue
+  holds a music note, and no question mark stands inside a word, Repair Text Errors now writes
+  those question marks as `♪` again, and the Fix step of Edit Subtitles shows the change under
+  Repair Text Errors. Real question marks, such as the one in `What?!`, stay, and so does every
+  question mark of a subtitle in another language, where it may be a lost `¿` or a lost capital
+  with an accent. New Subtitles counts such cues in its Text errors alert, and it reads every
+  listed subtitle again after the update to find them.
+- **Processing — Repair Text Errors and Repair Broken Characters repair an ellipsis that a wrong
+  encoding broke.** Text such as `â€¦that's` or `â¦that's` now becomes `…that's` in Fix Subtitle
+  Files, Clean Subtitle Files, and the conversions, and New Subtitles counts it in its Text errors
+  alert.
+- **Connections — Set Episode Order in Plex no longer waits on a series whose title only starts
+  with the title of the series it set.** Plex names the series it updates by title, and the task
+  took an update of Dragon Ball Z for one of Dragon Ball, or of Doctor Who from 1963 for the one
+  from 2005, and waited up to three minutes on it. It now waits only on an update Plex names by the
+  series' own title, alone, with its year, or with a season.
+- **UI — A click anywhere on a subtitle in the list of an Edit Subtitles step opens it.** In a step
+  such as Clean, only a click on a subtitle's name opened it in the panel beside the list, and a
+  click on the line below the name, which holds results such as "1 removed" and "134 corrected",
+  did nothing. A click anywhere on the subtitle's card opens it now, except on its checkbox, which
+  still only includes the subtitle or leaves it out, and a subtitle that is left out opens nothing.
+- **UI — New Subtitles says that no subtitle matches the filters when a search or a filter finds
+  none.** A search or a filter that matched no subtitle said "No new subtitle has arrived yet." and
+  told you how to list the subtitles your libraries already hold, although other subtitles were
+  waiting. It now says that no subtitle matches the filters and how to see the others.
 - **Connections — Set Episode Order in Plex no longer waits three minutes for each series while
   Plex updates something else.** After it set a series' order, the task waited for Plex to finish
   every metadata update on the server, so a library refresh or another series' update held each

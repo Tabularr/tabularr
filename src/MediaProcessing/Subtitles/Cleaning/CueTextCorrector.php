@@ -32,6 +32,8 @@ final readonly class CueTextCorrector
         ['/(¶|<s m\/>)/miu', '♪', CueTextCorrection::MusicNotes],
         ['/\A#([^#]+)#\Z/m', '♪$1♪', CueTextCorrection::MusicNotes],
         ['/(â€™)/miu', '\'', CueTextCorrection::BrokenCharacters],
+        // An ellipsis may also have lost the character between its first and last, as in â¦that's.
+        ['/â(?:€|\x{80})?¦/u', '…', CueTextCorrection::BrokenCharacters],
         ['/(Γ©|Г©)/miu', 'é', CueTextCorrection::BrokenCharacters],
         // A hard space between two words stays a space, and one beside a space or a line end goes.
         ['/(?<=\S)(?:\\\\h)++(?=\S)/u', ' ', CueTextCorrection::EscapeCodes],

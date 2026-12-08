@@ -2,6 +2,8 @@
 covers:
   - src/Library/Identity/PeopleRepository.php
   - src/Connections/Plex/Cover/PlexCastPhotoSource.php
+  - src/Connections/Jellyfin/Cover/JellyfinFamilyCastPhotoSource.php
+  - src/Connections/Jellyfin/Services/JellyfinFamilySyncService.php
   - src/Web/Controllers/PersonPhotoController.php
   - src/Web/Repositories/TitleCastRepository.php
   - src/Web/Presenters/MediaDetailCastPanel.php
@@ -16,10 +18,11 @@ covers:
 The media detail panel shows stored actors in billing order. The band's Cast tab shows when
 the title has actor credits.
 
-Plex is the main source of cast credits and photos. A metadata provider, TMDB or TheTVDB,
-credits a title no other source credits, and gives a photo to a person no other source has one
-of. An NFO file credits a title or an episode nobody else does, and gives no photo. Radarr credits, the Jellyfin and Emby `People` arrays, crew panels, and person pages are
-outside this contract.
+A media server, Plex, Jellyfin, or Emby, is the main source of cast credits and photos. A
+metadata provider, TMDB or TheTVDB, credits a title no other source credits, and gives a photo
+to a person no other source has one of. An NFO file credits a title or an episode nobody else
+does, and gives no photo. Radarr credits, crew panels, and person pages are outside this
+contract.
 
 ## Stored credits
 
@@ -68,10 +71,14 @@ for each provider credit takes about three times as long as that list. A Plex sy
 takes a person both casts name as Plex's credit, and deletes the provider's credit of that person, as
 it deletes every provider credit in a refresh.
 
-A Plex sync takes over a credit whose `server_connection_id` is empty, off, or deleted, and leaves one that
-another Plex in use wrote, so two Plex connections that hold a title do not write its credits in turns
-(`TitleCreditChanges`). So when the Plex that wrote a title's credits is turned off, they are left out until
-another Plex in use that holds the title writes them in its next sync of that title. Schema step 270 fills
+A media server sync takes over a credit whose `server_connection_id` is empty, off, or deleted, and leaves
+one that another media server connection in use wrote, so two servers that hold a title, such as a Plex and a
+Jellyfin, do not write its credits in turns (`TitleCreditChanges`). The unique index counts every credit no
+provider wrote as one source, so a person both servers credit in one role is stored once, under the server
+that wrote it first, and the other server's sync leaves that credit alone. So when the server that wrote a
+title's credits is turned off, they are left out until another server in use that holds the title writes them
+in its next sync of that title, and an empty listing deletes only the credits of its own server and of
+servers that are not in use. Schema step 270 fills
 the column for each title one Plex holds, and leaves it empty for a title two Plex connections hold, whose
 credits count until a sync names its Plex.
 
@@ -101,7 +108,9 @@ the same item every other field of the title reads, see
 them would replace each other's cast on every pass and leave the replaced people with no
 credit.
 
-The app stores the photo URL Plex sends and never builds a URL from the key.
+The app stores the photo URL Plex sends and never builds a URL from the key. A Jellyfin or Emby
+photo URL is built from the person's ID and the image tag the server sends, see
+[Jellyfin and Emby credits](#jellyfin-and-emby-credits).
 
 An actor Plex bills twice, once per character, is stored once, at the first billing,
 with both characters joined by a slash.
@@ -115,6 +124,36 @@ place until full metadata replaces the title's credits. A failed metadata batch 
 
 Existing titles fill in through [Scan & Update](../site/content/manual/system-tasks/scan-update.md) or a forced Plex sync. Plain scans
 enrich changed titles only, as [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md) requires.
+
+## Jellyfin and Emby credits
+
+`JellyfinFamilySyncService` reads the cast and crew of each movie and series it wrote in a pass,
+after the walk, by item ID with the `People` field in batches of
+`SettingsRegistry::JELLYFIN_FAMILY_TARGETED_ID_BATCH_SIZE`. The walk itself never asks for
+`People`, because a server answers that field from its people table for every item it lists, and
+the separate read asks only for the titles that need it. On the lab on 2026-12-08, a Jellyfin
+10.11 walk of 1,143 movies and series took 0.97 to 1.38 seconds without `People` and 8.4 to 8.9
+seconds with it, and reading `People` for all 1,143 by ID took 7.8 to 8.1 seconds, so the read by
+ID costs about what the field in the walk would, but only for the titles a pass writes. Emby 4.9,
+which held almost no people, answered both forms in under 0.4 seconds. A plain pass leaves out a title that
+already shows credits, so a plain scan fills only titles with no cast yet, and Scan & Update or a
+forced sync reads every title it wrote. Only the item that wins the title is read, and a title whose
+every item of the connection matched another work writes an empty list, which clears that
+connection's credits of the title.
+
+`JellyfinFamilyItemMapper::people()` keeps the Actor, Director, Writer, and Producer entries in the
+order the server bills them, joins the characters of an actor billed twice with a slash, and keeps
+the first `SettingsRegistry::JELLYFIN_FAMILY_CAST_LIMIT` actors, 50, as Plex does. Other types,
+such as GuestStar and Composer, are left out, because the cast panel and the NFO file know only
+those four roles.
+
+A Jellyfin or Emby person is found by name, because the server's person ID is no key another
+connection shares. Its photo URL is `jellyfin://` or `emby://`, then the connection's ID, then
+`/Items/{personId}/Images/Primary?tag={imageTag}`, which
+`JellyfinFamilyCastPhotoSource::photoUrl()` builds only when the server holds a photo. The sync
+replaces a person's stored photo only when the stored photo is its own connection's, belongs to a
+connection that is not in use, or is missing, and never replaces a Plex key's photo, so two servers
+that credit one person do not trade the photo on every pass.
 
 ## Metadata provider credits
 
@@ -174,6 +213,11 @@ a person whose only Plex is off shows the photo Tabularr already holds, or none,
 host is not asked. Relative paths use those connections, and the connection token travels in the
 `X-Plex-Token` request header.
 Redirects are disabled for both URL kinds, because an allowed origin can redirect to any host.
+`JellyfinFamilyCastPhotoSource` serves a `jellyfin://` or `emby://` URL only through the connection
+of that type the URL names, and only while that connection holds one of the person's credited titles
+and is in use, so a URL never sends a server's API key to another server. It asks
+`/Items/{personId}/Images/Primary` at `SettingsRegistry::JELLYFIN_FAMILY_PERSON_PHOTO_WIDTH_PX`,
+185 pixels, the width TMDB's `w185` gives, with the image tag the URL holds.
 
 A Plex download is kept when its bytes are a JPEG, PNG, GIF, WebP, or AVIF image, whatever
 Content-Type the server wrote, up to `SettingsRegistry::PERSON_PHOTO_MAX_BYTES`, 5 MiB. A

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Connections\Jellyfin\Support;
 
 use App\Config\Model\MediaKind;
+use App\Config\SettingsRegistry;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
 use App\Library\Models\ArtworkFlags;
@@ -324,6 +325,58 @@ final class JellyfinFamilyItemMapper
         }
 
         return $out;
+    }
+
+    /**
+     * The `People` type of each role a title's credit can hold, mapped to its
+     * `media_title_people.role_kind`, in the order {@see people()} lists them.
+     */
+    private const array PEOPLE_ROLES = ['Actor' => 'actor', 'Director' => 'director', 'Writer' => 'writer', 'Producer' => 'producer'];
+
+    /**
+     * The credits of an item's `People`, in each role {@see PEOPLE_ROLES} names and in the server's
+     * billing order within it, the actors first. Jellyfin and Emby send the same shape. A type such
+     * as `Composer` or `GuestStar` is left out, a person with no name too, and an actor the server
+     * lists twice, once for each character, keeps the first billing and both characters joined by a
+     * slash, as a Plex credit does. Actors stop at {@see SettingsRegistry::JELLYFIN_FAMILY_CAST_LIMIT}.
+     *
+     * @param array<array-key, mixed> $item
+     * @return list<array{name: string, id: string, role_kind: string, character: string|null, image_tag: string|null}>
+     */
+    public static function people(array $item): array
+    {
+        /** @var array<string, array<string, array{name: string, id: string, role_kind: string, character: string|null, image_tag: string|null}>> $byRole */
+        $byRole = [];
+        foreach (Cast::toList($item['People'] ?? null) as $entry) {
+            $person = Cast::toStringKeyedArray($entry);
+            $role = self::PEOPLE_ROLES[Cast::toString($person['Type'] ?? '')] ?? null;
+            $name = trim(Cast::toString($person['Name'] ?? ''));
+            if ($role === null || $name === '') {
+                continue;
+            }
+            $id = trim(Cast::toString($person['Id'] ?? ''));
+            $key = $id !== '' ? $id : 'name:' . $name;
+            $character = $role === 'actor' ? trim(Cast::toString($person['Role'] ?? '')) : '';
+            $listed = $byRole[$role][$key] ?? null;
+            if ($listed !== null) {
+                if ($character !== '') {
+                    $byRole[$role][$key]['character'] = $listed['character'] === null ? $character : $listed['character'] . ' / ' . $character;
+                }
+                continue;
+            }
+            if ($role === 'actor' && count($byRole['actor'] ?? []) >= SettingsRegistry::JELLYFIN_FAMILY_CAST_LIMIT) {
+                continue;
+            }
+            $tag = trim(Cast::toString($person['PrimaryImageTag'] ?? ''));
+            $byRole[$role][$key] = ['name' => $name, 'id' => $id, 'role_kind' => $role, 'character' => $character !== '' ? $character : null, 'image_tag' => $tag !== '' ? $tag : null];
+        }
+
+        $credits = [];
+        foreach (self::PEOPLE_ROLES as $role) {
+            array_push($credits, ...array_values($byRole[$role] ?? []));
+        }
+
+        return $credits;
     }
 
     /**

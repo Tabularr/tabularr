@@ -523,13 +523,13 @@ value would then support itself forever. Three rules stop that.
 - A file that is gone still makes an echo, because a server keeps what it read. One somebody changed does
   not, so what a server read of it counts.
 - An echo anchors no provider ID, proves no episode, and gives no cast. A provider's credits replace a cast
-  that came from one, and a read of Plex in a refresh keeps a provider's credits of a title whose every
-  Plex item is an echo, rather than put Plex's copy of the file's cast in their place, which the
-  provider's next pass would only put back.
-- `TitleCastEcho` counts only the items of a Plex connection that is on, and counts a Plex item in a
-  library whose agent holds Tabularr's metadata provider as an echo too, because Plex shows there what
-  the provider sent, as [MEDIA_SERVERS.md](MEDIA_SERVERS.md#an-item-that-repeats-the-tabularr-metadata-provider)
-  says.
+  that came from one, and a read of Plex, Jellyfin, or Emby in a refresh keeps a provider's credits of a
+  title whose every item of those servers is an echo, rather than put the server's copy of the file's
+  cast in their place, which the provider's next pass would only put back.
+- `TitleCastEcho` counts only the items of a connection in use of a server that writes cast, which Plex,
+  Jellyfin, and Emby are, and counts a Plex item in a library whose agent holds Tabularr's metadata
+  provider as an echo too, because Plex shows there what the provider sent, as
+  [MEDIA_SERVERS.md](MEDIA_SERVERS.md#an-item-that-repeats-the-tabularr-metadata-provider) says.
 
 `NfoOwnRow` is rule 1 in the merge. A person with Plex alone would otherwise see their table empty once Plex
 reads the files.

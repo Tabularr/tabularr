@@ -211,7 +211,7 @@ final class TitleTagPageControllerTest extends TestCase
             foreach (['malformed' => 'bad', 'unknown' => '999'] as $kind => $id) {
                 yield $method . ' ' . $kind => [$method, ['connection_id' => $id, 'remote_key' => '7'],
                     $id === 'bad' && $method === 'restoreSkip' ? 'Choose a connection tag.'
-                        : 'Connection ' . ($id === '999' ? '999' : '0') . ' is not an enabled Sonarr, Radarr, Lidarr, or Plex connection.'];
+                        : 'Connection ' . ($id === '999' ? '999' : '0') . ' is not an enabled Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection.'];
             }
         }
     }
@@ -240,7 +240,7 @@ final class TitleTagPageControllerTest extends TestCase
         $response = $this->controller->{$method}(new Request('POST', '/tags', body: ['connection_id' => $id, 'remote_key' => '7']));
 
         $message = $method === 'reviewLinkDialog' ? 'This connection tag no longer waits for review.'
-            : 'Connection ' . ($id === '999' ? '999' : '0') . ' is not an enabled Sonarr, Radarr, Lidarr, or Plex connection.';
+            : 'Connection ' . ($id === '999' ? '999' : '0') . ' is not an enabled Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection.';
         self::assertSame([$method === 'unlinkPreview' ? 404 : 200, [$message]], [
             $response->getStatusCode(), $this->responseErrors($response),
         ]);
@@ -361,7 +361,7 @@ final class TitleTagPageControllerTest extends TestCase
             yield 'rows ' . $i => [['rows' => $rows, 'action' => 'import'], 'No connection tag waits for review here.'];
         }
         yield 'action' => [['rows' => ['2:7'], 'action' => 'bad'], 'Choose Import or Skip.'];
-        yield 'connection' => [['rows' => ['999:7'], 'action' => 'import'], 'Connection 999 is not an enabled Sonarr, Radarr, Lidarr, or Plex connection.'];
+        yield 'connection' => [['rows' => ['999:7'], 'action' => 'import'], 'Connection 999 is not an enabled Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection.'];
         yield 'not review' => [['rows' => ['2:7'], 'action' => 'skip'], 'The connection is not on Review.'];
     }
 

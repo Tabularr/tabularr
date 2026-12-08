@@ -1235,18 +1235,21 @@ final class MediaServerSyncPipelineTest extends TestCase
     }
 
     /**
-     * A pass notes the folders of each library it walked to its last page with no failed page,
-     * which Get Recent Changes from Managers and Servers keeps for the rest of its run so it walks
-     * a library at most once, and none for a walk that failed a page or read only part of a
-     * library.
+     * A pass notes the folders of each library whose walk answered every change of the library
+     * up to its start and read every page, a whole walk or a narrowed walk that read everything
+     * saved since the last one, which Get Recent Changes from Managers and Servers keeps for the
+     * rest of its run so it walks a library at most once. It notes none for a walk that failed a
+     * page or read only part of a library.
      */
-    public function testAPassNotesTheFoldersOfOnlyTheLibrariesItWalkedWhole(): void
+    public function testAPassNotesTheFoldersOfOnlyTheLibrariesWhoseWalkAnsweredEveryChange(): void
     {
         $library = fn(): array => [$this->library('4', MediaKind::Movie, '/media/Movies')];
         self::assertSame(['/media/Movies'], $this->sync(new FakeMediaServerSyncAdapter($library()))->walkedFolders());
 
         self::assertSame([], $this->sync(new FakeMediaServerSyncAdapter($library(), failAPage: true))->walkedFolders(), 'a walk that failed a page');
         self::assertSame([], $this->sync(new FakeMediaServerSyncAdapter($library(), narrowedIds: ['4']))->walkedFolders(), 'a walk that read part of the library');
+        self::assertSame(['/media/Movies'], $this->sync(new FakeMediaServerSyncAdapter($library(), throughStartIds: ['4']))->walkedFolders(), 'a narrowed walk that answered every change up to its start');
+        self::assertSame([], $this->sync(new FakeMediaServerSyncAdapter($library(), failAPage: true, throughStartIds: ['4']))->walkedFolders(), 'such a walk that failed a page');
     }
 
     /** A connection the path does not name walks nothing, though its library overlaps the path. */

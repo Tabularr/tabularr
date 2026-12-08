@@ -32,6 +32,7 @@ use App\MediaProcessing\Subtitles\Fixing\SubFixerTuning;
 use App\MediaProcessing\Subtitles\SubtitleBytes;
 use App\MediaProcessing\Subtitles\SubtitleFile;
 use App\MediaProcessing\Subtitles\SubtitleLayout;
+use App\MediaProcessing\Subtitles\SubtitleLine;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -444,7 +445,11 @@ class FixSubtitleFiles extends AbstractBatchProcessor
             }
         }
 
-        $fixResult = $this->subFixerRunner->fixFile($tempPath, $this->optionsMapper->map($taskOptions))
+        // The fixer reads the cleaned copy, and its lost music notes are told by the cues before
+        // the clean, because the clean turns a lyric between # signs into one between notes.
+        $originalLines = $cleanedFile?->getOriginalLines() ?? [];
+        $textBeforeClean = $originalLines === [] ? null : implode("\n", array_map(static fn(SubtitleLine $line): string => $line->getText(), $originalLines));
+        $fixResult = $this->subFixerRunner->fixFile($tempPath, $this->optionsMapper->map($taskOptions), $textBeforeClean)
             ->log($this->resultHandler, __METHOD__);
         if ($fixResult->isFailure()) {
             return Result::commandFailure('Could not fix the subtitle')->withCause($fixResult);

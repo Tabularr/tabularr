@@ -1285,18 +1285,19 @@ final class MediaServerSyncPipeline
                 $this->libraryRepository->updateCheckedStamps($connectionId, $walk->checkedStamps, $run->runNow)
                     ->log($this->resultHandler, __METHOD__);
             }
+            // A walk that answered every change of the library up to its start and read every page
+            // is noted, which Get Recent Changes from Managers and Servers relies on to read a
+            // library at most once a run, see RecentChangesSync::readAndAct() and
+            // MediaServerLibraryWalk.
+            if ($walk->answeredEveryChange && !$fenced && $stats->getPagesFailed() === $pagesFailedBefore) {
+                $stats->noteWalkedFolders(self::localFolders($library->locations, $run->pathMapper));
+            }
             // A fenced pass reads part of a library at most, so no walk of it is complete and no
             // stamp of the library moves.
             if (!$walk->complete || $fenced) {
                 continue;
             }
             $walkedLibraryIds[] = $library->id;
-            // A walk that read every page saw each item the library held when its first page
-            // answered, which Get Recent Changes from Managers and Servers relies on to read a
-            // library at most once a run, see RecentChangesSync::readAndAct().
-            if ($stats->getPagesFailed() === $pagesFailedBefore) {
-                $stats->noteWalkedFolders(self::localFolders($library->locations, $run->pathMapper));
-            }
             if ($walk->watermark !== null && $stats->getPagesFailed() === $pagesFailedBefore) {
                 $state = $walk->watermark;
                 if ($walk->sweptWatermark !== null && !$sweep) {

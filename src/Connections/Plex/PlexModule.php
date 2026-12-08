@@ -82,7 +82,7 @@ final class PlexModule implements ConnectionModule
      * Native agent GUIDs such as `plex://movie/abc` are internal handles with no value to a reader.
      * A forced Plex walk reads every section in full, so its Get Latest action needs no full walk.
      * `PlexSyncService::optionsFor()` reads the file checks and the per-leaf detail.
-     * Plex is the media server that writes a title's cast.
+     * Plex writes a title's cast, as Jellyfin and Emby do.
      */
     public static function descriptors(): array
     {

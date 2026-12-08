@@ -7,11 +7,14 @@ namespace App\Connections\Jellyfin\Services;
 use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
 use App\Connections\Jellyfin\Clients\JellyfinFamilyApiClient;
+use App\Connections\Jellyfin\Cover\JellyfinFamilyCastPhotoSource;
 use App\Connections\Jellyfin\Support\JellyfinFamilyItemMapper;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
@@ -19,6 +22,7 @@ use App\Core\Utils\DbClock;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\Library\Identity\PeopleRepository;
 use App\MediaServer\Repositories\MediaServerEntryRepository;
 use App\MediaServer\Repositories\MediaServerLibraryRepository;
 use App\MediaServer\Repositories\MediaServerSweepRepository;
@@ -37,6 +41,7 @@ use App\MediaServer\Sync\MediaServerSyncAdapter;
 use App\MediaServer\Sync\MediaServerSyncPipeline;
 use App\MediaServer\Sync\MediaServerSyncRequest;
 use App\MediaServer\Sync\MediaServerSyncRun;
+use App\MediaServer\Sync\MediaServerTitleWrite;
 use App\MediaServer\Sync\MediaServerWalkCover;
 use App\MediaServer\ValueObjects\MediaServerLibraryState;
 
@@ -60,10 +65,9 @@ use App\MediaServer\ValueObjects\MediaServerLibraryState;
  *
  * There is no artist pass in the music walk, because albums carry their own `Genres`.
  *
- * There are no people. `PeopleRepository::replaceTitlePeople()` writes a media server's
- * credits with a NULL `provider_connection_id`, which does not say which server wrote them,
- * so a second writer would replace Plex's cast rather than merge with it. People stay Plex's
- * until that table tells one media server from another.
+ * People are read in a pass of their own, see {@see readPeople()}, because asking a listing for
+ * them costs about eight times the listing. Each credit names the connection that wrote it, so
+ * the cast of a title Plex and Jellyfin both hold stays each server's own.
  *
  * A walk can be narrowed and prove itself complete: the incremental walk filters by
  * `MinDateLastSaved` and reconciles the item count, and the artist-scoped music pass fetches
@@ -95,6 +99,23 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
     private ?\WeakMap $scanStamps = null;
 
     /**
+     * The titles each live run wrote a row of that the pass may fill, with the remote ids of the
+     * items it wrote for each, whose people {@see readPeople()} reads once the run's items are all
+     * written. A run is dropped from the map with the run itself.
+     *
+     * @var \WeakMap<MediaServerSyncRun, array<int, array<string, true>>>|null
+     */
+    private ?\WeakMap $peopleOwed = null;
+
+    /**
+     * The people each live run resolved, by name and photo address, because a person recurs
+     * across many titles. A run is dropped from the map with the run itself.
+     *
+     * @var \WeakMap<MediaServerSyncRun, array<string, int>>|null
+     */
+    private ?\WeakMap $people = null;
+
+    /**
      * `CollectionType` mapped to the item types each walk pass asks for.
      *
      * Every entry is non-empty, because {@see JellyfinFamilyApiClient::getItems()} rejects an
@@ -124,6 +145,8 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         private readonly \App\MediaServer\FolderWatchStatusStore $folderWatchStatus,
         private readonly MediaServerSweepRepository      $sweepRepository,
         private readonly MediaServerEntryRepository      $entryRepository,
+        private readonly PeopleRepository                $peopleRepository,
+        private readonly ConnectionRegistry              $connectionRegistry,
     ) {}
 
     /**
@@ -496,8 +519,14 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         $run->progress->note(MediaServerWalkProgress::stage($ctx->libraryName, 'counting items on the server'));
         $baseline = $this->probeIncrementalBaseline($run, $library, $grains['entry']);
 
+        // A proven filtered walk read every item saved since the last walk that covered the
+        // library began, so it answered every change up to its start, and one that waits for
+        // items the server has not saved yet did not.
         $filtered = $this->tryIncrementalWalk($run, $ctx, $library, $stored, $baseline, $fullWalk, $pagesFailedBefore, $movesBefore);
-        if ($filtered === JellyfinFamilyFilteredWalk::Proven || $filtered === JellyfinFamilyFilteredWalk::AwaitsUnsavedItems) {
+        if ($filtered === JellyfinFamilyFilteredWalk::Proven) {
+            return MediaServerLibraryWalk::narrowedThroughItsStart();
+        }
+        if ($filtered === JellyfinFamilyFilteredWalk::AwaitsUnsavedItems) {
             return MediaServerLibraryWalk::narrowed();
         }
         // A TV library whose count differs is checked show by show, and only the shows whose
@@ -648,19 +677,16 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
     }
 
     /**
-     * The family needs no pass after its walks.
-     *
-     * @param JellyfinFamilyWalkSession $session
-     */
-    /**
      * Reads the intro and outro segments of the episodes of the TV libraries the pass walked
-     * whose markers no read answered yet, see {@see readSegments()}.
+     * whose markers no read answered yet, see {@see readSegments()}, and the people of the titles
+     * the walks wrote, see {@see readPeople()}.
      *
      * @param JellyfinFamilyWalkSession $session
      */
     public function finishWalks(object $session, MediaServerSyncRun $run): void
     {
         $this->readSegments($run, $session->segments->libraryIds());
+        $this->readPeople($run, $session->userId);
     }
 
     /**
@@ -793,6 +819,9 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
             }
         }
         $this->readSegments($run, [], array_values(array_filter(array_column($shows, 'media_title_id'), static fn(?int $id): bool => $id !== null)));
+        // Read once every item is written, so a title held in two libraries takes its people
+        // from the item that wins it.
+        $this->readPeople($run, $userId);
 
         $run->progress->advance($targetedTotal, $targetedTotal, 'finishing up');
 
@@ -2068,7 +2097,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         if ($mediaTitleId === null) {
             return;
         }
-        $this->writer->writeTitle($run, $mediaTitleId, JellyfinFamilyItemMapper::videoTitleData($item, $ctx->libraryId));
+        $this->owePeople($run, $mediaTitleId, $item, $this->writer->writeTitle($run, $mediaTitleId, JellyfinFamilyItemMapper::videoTitleData($item, $ctx->libraryId)));
     }
 
     /**
@@ -2134,7 +2163,176 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         if ($mediaTitleId === null || $mediaTitleId < 1) {
             return;
         }
-        $this->writer->writeTitle($run, $mediaTitleId, JellyfinFamilyItemMapper::videoTitleData($item, $ctx->libraryId, airedIsDefault: $run->service->value === 'emby'));
+        $this->owePeople($run, $mediaTitleId, $item, $this->writer->writeTitle($run, $mediaTitleId, JellyfinFamilyItemMapper::videoTitleData($item, $ctx->libraryId, airedIsDefault: $run->service->value === 'emby')));
+    }
+
+    /**
+     * Records that the run owes the title the people of `$item`, when the write left a row the
+     * pass may fill. A title held as it is outside a plain pass's scope owes none, as it owes no
+     * other value, and neither does a refused one.
+     *
+     * @param array<array-key, mixed> $item
+     */
+    private function owePeople(MediaServerSyncRun $run, int $mediaTitleId, array $item, MediaServerTitleWrite $write): void
+    {
+        $remoteId = JellyfinFamilyItemMapper::remoteId($item['Id'] ?? null);
+        if ($write !== MediaServerTitleWrite::Filled || $remoteId === null) {
+            return;
+        }
+        $this->peopleOwed ??= new \WeakMap();
+        $owed = $this->peopleOwed[$run] ?? [];
+        $owed[$mediaTitleId][$remoteId] = true;
+        $this->peopleOwed[$run] = $owed;
+    }
+
+    /**
+     * Reads the cast and crew of the titles the run wrote and writes them, each credit naming
+     * this connection, so the cast of a title Plex and Jellyfin both hold stays each server's own.
+     *
+     * A plain pass fills only a title that shows no credit yet, from any source, and leaves the
+     * others to Scan & Update, which reads every title it wrote, as docs/LIBRARY_SCAN_CONTRACT.md
+     * asks. Only the item that wins the title gives its people, see
+     * {@see MediaServerSatelliteWriter::winsTitle()}, so a title held in two libraries does not take
+     * two casts in turns, and a title none of whose items is used, as when each matched another
+     * work, loses the credits this connection wrote. The people are asked for by ID in batches,
+     * with no other field, because `People` is what makes a read cost: 50 movies took 0.38 s with
+     * it and 0.01 s without on Jellyfin 10.11.11. A batch the server does not answer leaves its
+     * titles' credits as they were, for the next pass.
+     */
+    private function readPeople(MediaServerSyncRun $run, ?string $userId): void
+    {
+        $owed = $this->peopleOwed[$run] ?? [];
+        if ($this->peopleOwed !== null) {
+            unset($this->peopleOwed[$run]);
+        }
+        if ($owed === [] || $run->stats->stoppedEarly()) {
+            return;
+        }
+        if (!$run->refreshes()) {
+            $credited = $this->peopleRepository->titleIdsWithCredits(array_keys($owed));
+            if ($credited->isFailure()) {
+                $credited->log($this->resultHandler, __METHOD__);
+                return;
+            }
+            foreach ($credited->getValue() as $titleId) {
+                unset($owed[$titleId]);
+            }
+        }
+
+        /** @var list<array{remote_id: string, media_title_id: int}> $toRead */
+        $toRead = [];
+        foreach ($owed as $mediaTitleId => $remoteIds) {
+            $noItemUsed = false;
+            foreach (array_keys($remoteIds) as $remoteId) {
+                $this->writer->matchedAnotherWork($run, (string) $remoteId);
+                $wins = $this->writer->winsTitle($run, $mediaTitleId, (string) $remoteId);
+                if ($wins === true) {
+                    $toRead[] = ['remote_id' => (string) $remoteId, 'media_title_id' => $mediaTitleId];
+                    continue 2;
+                }
+                $noItemUsed = $noItemUsed || $wins === null;
+            }
+            if ($noItemUsed) {
+                $this->writeTitlePeople($run, $mediaTitleId, []);
+            }
+        }
+
+        $total = count($toRead);
+        $read = 0;
+        foreach (array_chunk($toRead, SettingsRegistry::JELLYFIN_FAMILY_TARGETED_ID_BATCH_SIZE) as $batch) {
+            if ($run->stats->stoppedEarly()) {
+                return;
+            }
+            $items = $this->apiClient->getPeopleByIds($run->baseUrl, $run->token, array_column($batch, 'remote_id'), $userId);
+            $read += count($batch);
+            $run->progress->note(sprintf('reading cast and crew: %s of %s titles', CountFormatter::format($read), CountFormatter::format($total)), $read / $total);
+            if ($items->isFailure()) {
+                $items->log($this->resultHandler, __METHOD__);
+                continue;
+            }
+            foreach ($batch as $title) {
+                $item = $items->getValue()[$title['remote_id']] ?? null;
+                if ($item !== null) {
+                    $this->writeTitlePeople($run, $title['media_title_id'], JellyfinFamilyItemMapper::people($item));
+                }
+            }
+        }
+    }
+
+    /**
+     * Makes the credits this connection holds for a title the credits an item lists, writing
+     * only what differs, and once more when the write fails, because a person deleted since the
+     * run resolved them fails it and resolving again creates them anew. A second failure is a
+     * warning and counts no credit.
+     *
+     * @param list<array{name: string, id: string, role_kind: string, character: string|null, image_tag: string|null}> $credits
+     */
+    private function writeTitlePeople(MediaServerSyncRun $run, int $mediaTitleId, array $credits): void
+    {
+        $written = $this->replaceTitlePeople($run, $mediaTitleId, $credits);
+        if ($written->isFailure()) {
+            $written->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
+            unset($this->people[$run]);
+            $written = $this->replaceTitlePeople($run, $mediaTitleId, $credits);
+        }
+        if ($written->isFailure()) {
+            $written->withLogLevel(LogLevel::Warning)->log($this->resultHandler, __METHOD__);
+            return;
+        }
+        $run->stats->addPeopleLinks($written->getValue());
+    }
+
+    /**
+     * Resolves each credit's person and writes the title's credits, in billing order within
+     * each role. Two credits the server gives two people who resolve to one person, which a
+     * person found by name can, keep the first.
+     *
+     * @param list<array{name: string, id: string, role_kind: string, character: string|null, image_tag: string|null}> $credits
+     * @return Result<int>
+     */
+    private function replaceTitlePeople(MediaServerSyncRun $run, int $mediaTitleId, array $credits): Result
+    {
+        $links = [];
+        $order = [];
+        foreach ($credits as $credit) {
+            $personId = $this->resolvePerson($run, $credit['name'], JellyfinFamilyCastPhotoSource::photoUrl($run->service->value, $run->connection->id, $credit['id'], $credit['image_tag']));
+            $role = $credit['role_kind'];
+            if ($personId < 1 || isset($links[$role . ':' . $personId])) {
+                continue;
+            }
+            $order[$role] = ($order[$role] ?? -1) + 1;
+            $links[$role . ':' . $personId] = ['person_id' => $personId, 'role_kind' => $role, 'character_name' => $credit['character'], 'sort_order' => $order[$role]];
+        }
+
+        return $this->peopleRepository->replaceTitlePeople($mediaTitleId, array_values($links), $run->runNow, $run->refreshes(), $run->connectionId);
+    }
+
+    /**
+     * The person a credit names, through the run's cache. A photo address replaces the one the
+     * person holds only when that one is this connection's own or names a connection not in use,
+     * see {@see PeopleRepository::findOrCreateServerPerson()}.
+     */
+    private function resolvePerson(MediaServerSyncRun $run, string $name, ?string $photoUrl): int
+    {
+        $cacheKey = $name . "\n" . ($photoUrl ?? '');
+        $this->people ??= new \WeakMap();
+        $cached = $this->people[$run][$cacheKey] ?? null;
+        if ($cached !== null) {
+            return $cached;
+        }
+        $own = $run->connection->id;
+        $personId = $this->peopleRepository->findOrCreateServerPerson($name, $photoUrl, function (string $stored) use ($own): bool {
+            $key = JellyfinFamilyCastPhotoSource::connectionKeyOf($stored);
+
+            return $key !== null && ($key === $own || !($this->connectionRegistry->getConnection($key)?->isUsable() ?? false));
+        });
+        if ($personId > 0) {
+            $resolved = $this->people[$run] ?? [];
+            $resolved[$cacheKey] = $personId;
+            $this->people[$run] = $resolved;
+        }
+
+        return $personId;
     }
 
     /**

@@ -171,6 +171,53 @@ final class PlexShowOrdersTest extends TestCase
     }
 
     /**
+     * Plex names the series it updates by its title, alone, with its year, or with the season it
+     * works on. A series whose title only starts with this one's, such as Samurai Jack Classics
+     * beside Samurai Jack, and a series of the same title from another year are other series, so
+     * their updates never hold the wait. A title Plex writes with a colon, right-to-left text, or
+     * marks is matched as it is written.
+     */
+    public function testAnUpdateIsOfTheShowOnlyWhenPlexNamesItsTitleAloneWithItsYearOrWithASeason(): void
+    {
+        $subtitles = [
+            'Samurai Jack' => true,
+            'Samurai Jack S01' => true,
+            'Samurai Jack S00' => true,
+            'Samurai Jack S105' => true,
+            'Samurai Jack (2001)' => true,
+            'Samurai Jack (2017)' => false,
+            'Samurai Jack Classics S01' => false,
+            'Samurai Jack Classics (2001)' => false,
+            'Samurai Jack S01 Extras' => false,
+            'Samurai Jack Season 1' => false,
+            'Samurai Jack (US) S01' => false,
+            'Samurai Jacks S01' => false,
+            'samurai jack S01' => false,
+        ];
+        foreach (array_keys($subtitles) as $index => $subtitle) {
+            $this->activities[] = ['uuid' => 'u-' . $index, 'type' => 'library.update.item.metadata', 'title' => 'Updating Metadata', 'subtitle' => $subtitle];
+        }
+
+        $listed = $this->service()->updating($this->connection(), 'http://plex:32400', $this->show())->getValue();
+
+        self::assertSame($subtitles, array_combine(
+            array_map(static fn(ServerActivity $activity): string => $activity->subtitle, $listed),
+            array_map(static fn(ServerActivity $activity): bool => $activity->ofShow, $listed),
+        ));
+
+        foreach (['Star Trek: Discovery' => 2017, 'עמק השווה' => 2019, 'Ōoku: The Inner Chambers' => null, 'Dragon Ball' => 1986] as $title => $year) {
+            $show = new ServerShow('6546', self::GUID, $title, $year, '1', 'Anime', '', [], 'tmdbAiring', null, 62);
+            $this->activities = [
+                ['uuid' => 'a', 'type' => 'library.update.item.metadata', 'title' => 'Updating Metadata', 'subtitle' => $title . ' S02'],
+                ['uuid' => 'b', 'type' => 'library.update.item.metadata', 'title' => 'Updating Metadata', 'subtitle' => $title . ' (' . ($year ?? 2023) . ')'],
+                ['uuid' => 'c', 'type' => 'library.update.item.metadata', 'title' => 'Updating Metadata', 'subtitle' => $title . ' Z S01'],
+            ];
+            $marks = array_map(static fn(ServerActivity $activity): bool => $activity->ofShow, $this->service()->updating($this->connection(), 'http://plex:32400', $show)->getValue());
+            self::assertSame([true, true, false], $marks, $title);
+        }
+    }
+
+    /**
      * A Plex server can list an update of another series' metadata, or of a whole library, for
      * minutes, and a wait that took any update for this series' own would read nothing for 180 s
      * after each series it set. Only an update Plex names this series in, "Samurai Jack S01", holds the

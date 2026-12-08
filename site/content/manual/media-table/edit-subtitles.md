@@ -56,7 +56,7 @@ A checked subtitle that a filter hides stays checked, but actions skip it. The l
 
 The bar above the list has the actions. Each opens a second step that shows the result before anything changes.
 
-In the second step, the chips above a result show or hide kinds of cues, and *Only with changes* hides the subtitles that won't change. Both only change what you see: a line says how many are hidden, and a hidden change still applies.
+In the second step, a click anywhere on a subtitle in the list on the left shows its result in the panel beside it, except a click on its checkbox, which only includes the subtitle in the action or leaves it out. A subtitle you left out shows no result. The chips above a result show or hide kinds of cues, and *Only with changes* hides the subtitles that won't change. Both only change what you see: a line says how many are hidden, and a hidden change still applies.
 
 | Action | What it does |
 |---|---|

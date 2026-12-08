@@ -4356,6 +4356,12 @@ final class SettingsRegistry
     /** Maximum response bytes for a proxied person photo. */
     public const int PERSON_PHOTO_MAX_BYTES = 5242880;
 
+    /**
+     * The width a Jellyfin or Emby person photo is asked for, which is TMDB's `w185` profile
+     * size. Jellyfin 10.11 sends its own copy at 738 KB, where the Cast pane shows 48 pixels.
+     */
+    public const int JELLYFIN_FAMILY_PERSON_PHOTO_WIDTH_PX = 185;
+
     /** Items per page when reading a Plex library. */
     public const int PLEX_SYNC_PAGE_SIZE = 300;
 
@@ -4378,6 +4384,8 @@ final class SettingsRegistry
      * billing past fifty is mostly uncredited parts.
      */
     public const int PLEX_CAST_LIMIT = 50;
+    /** The actors a title keeps from a Jellyfin or Emby item, in billing order, as {@see self::PLEX_CAST_LIMIT} does for Plex. */
+    public const int JELLYFIN_FAMILY_CAST_LIMIT = 50;
     /**
      * How long a Plex pass reuses a person it resolved before it reads the row again. The
      * read stamps a row older than half of {@see self::UNLINKED_PERSON_GRACE_HOURS}, so a

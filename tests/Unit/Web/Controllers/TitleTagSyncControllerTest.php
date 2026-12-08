@@ -191,7 +191,7 @@ final class TitleTagSyncControllerTest extends TestCase
         $before = $this->databaseRows($this->db);
         /** @var Response $response */
         $response = $this->controller->{$method}(new Request('POST', '/tags', body: ['mode' => 'automatic'], routeParams: ['connectionId' => $id]));
-        $message = 'Connection ' . ($id === '999' ? '999' : '0') . ' is not an enabled Sonarr, Radarr, Lidarr, or Plex connection.';
+        $message = 'Connection ' . ($id === '999' ? '999' : '0') . ' is not an enabled Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection.';
 
         self::assertSame([200, [$message], null], [
             $response->getStatusCode(), $this->responseErrors($response), $response->getHeaders()['HX-Trigger'] ?? null,
@@ -730,7 +730,7 @@ final class TitleTagSyncControllerTest extends TestCase
         $html = $this->controller->dialog($this->request('GET', '/partials/tags/sync/3', 3))->getBody();
 
         self::assertStringContainsString('callout--danger', $html);
-        self::assertStringContainsString('is not an enabled Sonarr, Radarr, Lidarr, or Plex connection', $html);
+        self::assertStringContainsString('is not an enabled Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection', $html);
     }
 
     /**
