@@ -199,6 +199,28 @@ final class StagedFilesPresenterTest extends TestCase
     }
 
     /**
+     * A row says what the task monitor says below the file: the report's sentences, such as why a
+     * split's cut is where it is, apart from the reason a look is asked for, which the row's warn
+     * line already gives.
+     */
+    public function testARowCarriesTheReportsSentencesApartFromItsReasonForALook(): void
+    {
+        $note = 'No black screen or chapter mark near 22:30, so the cut is at the exact half.';
+        $look = 'The subtitle a.sub has no cue times, so it goes to the trash whole and no part gets it.';
+        $report = FileReport::summary('Split into 2 parts, waiting in Staged Files')
+            ->withDetail(FileReportDetail::tags('Parts', [['text' => 'a - S01E01.mkv']], FileReportTagTone::Added))
+            ->withDetail(FileReportDetail::text($note))
+            ->withDetail(FileReportDetail::text($look));
+        $split = static fn(int $id, ?string $reason): StagedOutput => new StagedOutput($id, 12, TaskKeys::of(SplitMultiEpisodeFile::class), 40, '/tv/Show/a.mkv', 100, 1, [], 99, '2026-09-24 10:00:00', $report, $reason);
+
+        $rows = $this->presenter()->present([$split(1, null), $split(2, $look), $this->row(3, 12, TaskKeys::of(SplitMultiEpisodeFile::class), 100, 99)], [])['rows'];
+
+        self::assertSame([$note, $look], $rows[0]['notes']);
+        self::assertSame([$note], $rows[1]['notes']);
+        self::assertSame([], $rows[2]['notes']);
+    }
+
+    /**
      * A split whose own run is putting it in place carries the row the run wrote before its first
      * move, with the reason a stopped install gives. Until the run ends, the row says Installing,
      * its Accept is off, and it is not counted under Needs a look or matched by that filter.

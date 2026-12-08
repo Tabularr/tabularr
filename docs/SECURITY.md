@@ -1483,6 +1483,13 @@ moved since the picker listed it, lists the nearest folder above it that is stil
 climb stops at the first parent spelled outside the roots, so it never asks the disk about a
 path the roots do not hold.
 
+A folder spelled inside a configured library path whose share `UnreachableRootGuard` holds as
+silent answers `FolderPickerController::STORAGE_SILENT`, which says the drive or share did not
+answer, in place of the refusal for a path outside the roots. The guard drops a silent root
+from the roots before the picker reads them, so without this check such a folder read as
+outside them. The check reads only the configured paths and the guard's mark, asks the disk
+nothing, and applies to every scope but `outside-libraries`, which holds no library path.
+
 `library-path` is the one scope that holds the whole disk, and it serves the *Path* field of
 Add Library Path alone. A new library is new media, which lies outside every directory the
 install names, so a bounded set cannot reach the folder that field asks for. The field sits

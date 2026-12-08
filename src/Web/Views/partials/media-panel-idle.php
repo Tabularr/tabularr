@@ -15,7 +15,8 @@ declare(strict_types=1);
      hx-get="/partials/library-panel"
      hx-trigger="load, libraryChanged from:body, libraryStatsReady, live-updates-opened from:body"
      hx-swap="innerHTML"
-     hx-include="#filter-library-ids">
+     hx-include="#filter-library-ids"
+     data-live-morph>
     <div class="media-panel-loading">
 
     </div>

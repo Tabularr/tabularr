@@ -62,6 +62,13 @@ const HOLD_GRACE_MS = 1500;
 const STACK_ID = "toast-stack";
 
 /**
+ * The narrowest a message may be beside its button. A button with a long label, such as Open in
+ * Media Table, left a message of 28 pixels in an anchored toast, so the button moves under the
+ * message instead.
+ */
+const MIN_MESSAGE_BESIDE_ACTION_PX = 160;
+
+/**
  * A page's head, which holds its title and its buttons, such as the Task Dashboard's Run Task.
  * No toast covers it while it is on screen: the corner stack starts below it, and a toast that
  * would rise above its trigger into it flips below the trigger instead.
@@ -88,6 +95,23 @@ const ORIGIN_SELECTOR = "button, a, input, select, textarea, summary, details, l
 
 /** The element the reader last pressed or focused, or null. */
 let origin = null;
+
+/**
+ * Moves a toast's button under its message when the message has too little room beside it.
+ * A toast that is not laid out, which measures no width, is left as it is.
+ *
+ * @param {HTMLElement} el the toast, already in the page
+ */
+function layOutAction(el) {
+    const message = el.querySelector(".toast__msg");
+    if (!el.querySelector(".toast__action") || !(message instanceof HTMLElement)) {
+        return;
+    }
+    const width = message.getBoundingClientRect().width;
+    if (width > 0 && width < MIN_MESSAGE_BESIDE_ACTION_PX) {
+        el.classList.add("toast--action-below");
+    }
+}
 
 /** Each anchored toast's function that stops it following its anchor. */
 const anchorTrackers = new WeakMap();
@@ -450,15 +474,18 @@ function show(message, variant = "info", opts) {
 
     if (host) {
         placeInHost(el, host);
+        layOutAction(el);
         followHost(el, host);
     } else if (anchor) {
         // An anchored toast floats on the body with fixed positioning, so it is pinned next
         // to its trigger rather than living in the shared stack.
         document.body.appendChild(el);
+        layOutAction(el);
         positionNearAnchor(el, anchor);
         followAnchor(el, anchor);
     } else {
         ensureStack().appendChild(el);
+        layOutAction(el);
     }
 
     // Force a reflow, so the enter transition runs.

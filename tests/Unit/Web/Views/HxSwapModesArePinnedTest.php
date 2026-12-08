@@ -690,11 +690,11 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/setup/automation-adds.php' => [
             // What Setup adds in one app, drawn again when a job ends while it names no trigger yet.
-            ['hx-get=(php)', 'outerHTML'],
+            ['id=(php)', 'outerHTML'],
         ],
         'partials/setup/automation-webhooks.php' => [
             // Each app's webhook result, drawn again when a job ends.
-            ['hx-get=/setup/automation/webhooks', 'outerHTML'],
+            ['id=setup-webhook-results', 'outerHTML'],
         ],
         'partials/setup/automation.php' => [
             // The address check, from the shared address and from each app's own.

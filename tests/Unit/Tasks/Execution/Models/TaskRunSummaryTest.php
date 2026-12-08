@@ -621,6 +621,26 @@ final class TaskRunSummaryTest extends TestCase
         self::assertStringContainsString('the safety policies "A", "B", and "C"', $three->terminalMessage());
     }
 
+    /**
+     * The closing sentence counts the blocked files apart from the skipped and the checked ones,
+     * as the task monitor's Blocked, Skipped, and Unchanged tabs do, so the sentence above the tabs
+     * and the tabs name the same numbers. A read-only refusal is blocked too.
+     */
+    public function testBlockedFilesAreCountedApartAsTheMonitorsTabsCountThem(): void
+    {
+        $split = new TaskRunSummary(total: 2, evaluated: 0, failed: 0, skipped: 2, changed: 0, blockedSkipped: 2);
+        self::assertSame('Completed: 0 checked, 2 blocked of 2.', $split->terminalMessage());
+
+        $mixed = new TaskRunSummary(total: 10, evaluated: 5, failed: 0, skipped: 5, changed: 2, deferred: 1, readOnly: 1, blockedSkipped: 3, blockedChecked: 1);
+        self::assertSame('Completed: 4 checked, 2 changed, 2 skipped (1 deferred), 4 blocked (1 read only) of 10.', $mixed->terminalMessage());
+
+        $outside = new TaskRunSummary(total: 5, evaluated: 3, failed: 0, skipped: 2, changed: 0, outsideLibrary: 2, blockedSkipped: 2);
+        self::assertSame('Completed: 3 checked, 2 blocked (2 outside every library) of 5.', $outside->terminalMessage());
+
+        $failing = new TaskRunSummary(total: 4, evaluated: 1, failed: 1, skipped: 2, changed: 1, blockedSkipped: 2);
+        self::assertSame('1 of 4 files failed, 1 was checked, 1 changed, and 2 were blocked.', $failing->terminalMessage());
+    }
+
     /** The rest of a run goes on, and its counts say how many files each policy kept. */
     public function testProtectedFilesAreCountedInsideTheSkips(): void
     {

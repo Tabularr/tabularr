@@ -335,21 +335,28 @@ class ServarrProcessor
     }
 
     /**
-     * @return array<array{id: int, label: string, tag: array<string, mixed>}>
+     * The title's tags, none for a path no connection covers or a title the connection does not
+     * hold or Tabularr has no id for, or null when the connection did not answer the lookup of the
+     * title or the read of its tags.
+     *
+     * @return array<array{id: int, label: string, tag: array<string, mixed>}>|null
      */
-    public function getTags(string $titlePath): array
+    public function getTags(string $titlePath): ?array
     {
         $context = $this->resolveContext($titlePath, __FUNCTION__);
         if ($context === null) {
             return [];
         }
 
-        $itemId = $this->resolvedItemId($context, $titlePath, __METHOD__);
-        if ($itemId === null) {
+        $found = $this->titleResolver->resolve($context, $titlePath)->log($this->resultHandler, __METHOD__);
+        if ($found->isNoOp() || $found->isInvalidArgumentFailure()) {
             return [];
         }
+        if (!$found->isSuccess()) {
+            return null;
+        }
 
-        return $this->servarrTagProcessor->getTags($context, $itemId);
+        return $this->servarrTagProcessor->getTags($context, Cast::toInt($found->getValue()['id']));
     }
 
     /**

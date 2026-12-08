@@ -1148,3 +1148,33 @@ describe("a page's head", () => {
         expect(element.style.top).toBe(`${100 + 8}px`);
     });
 });
+
+describe("where a toast's button goes", () => {
+    /** Lays every message out at `width` pixels, as a browser would. */
+    function messagesMeasure(width) {
+        return vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function () {
+            const measured = this.classList.contains("toast__msg") ? width : 0;
+            return /** @type {DOMRect} */ ({width: measured, height: measured, top: 0, left: 0, right: measured, bottom: measured, x: 0, y: 0, toJSON: () => ({})});
+        });
+    }
+
+    it("moves the button under a message that its label squeezes", () => {
+        const measure = messagesMeasure(28);
+        const element = toast.success("Tabularr is scanning Example Show.", {placement: "stack", action: {label: "Open in Media Table", onClick: () => {}}});
+        measure.mockRestore();
+
+        expect(element.classList.contains("toast--action-below")).toBe(true);
+    });
+
+    it("keeps the button beside a message with room, and a toast with no button as it is", () => {
+        const measure = messagesMeasure(220);
+        const beside = toast.success("Removed 2 tracks.", {placement: "stack", action: {label: "Undo", onClick: () => {}}});
+        measure.mockRestore();
+        const squeezed = messagesMeasure(28);
+        const plain = toast.success("Saved.", {placement: "stack"});
+        squeezed.mockRestore();
+
+        expect(beside.classList.contains("toast--action-below")).toBe(false);
+        expect(plain.classList.contains("toast--action-below")).toBe(false);
+    });
+});

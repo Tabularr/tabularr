@@ -46,6 +46,13 @@ use App\Web\Templating\ViewRenderer;
  */
 final class FolderPickerController
 {
+    /**
+     * What the picker says for a folder whose storage gave no answer, such as a share that went
+     * silent. Tabularr does not ask it again until the storage answers, so its folders cannot be
+     * listed now, but the folder is still one the picker may open.
+     */
+    public const string STORAGE_SILENT = 'The drive or share that holds this folder did not answer, so its folders cannot be listed. Check that it is connected, then open the folder again.';
+
     private const string SCOPE_LIBRARIES = 'libraries';
     private const string SCOPE_SERVER = 'server';
     private const string SCOPE_OUTSIDE_LIBRARIES = 'outside-libraries';
@@ -177,6 +184,14 @@ final class FolderPickerController
         $this->logger->debug('childrenPartial: path=' . LogText::path($path), LogCategory::forClass(self::class));
 
         $roots = $this->roots($scope);
+        // Asking for the roots marks a root whose storage gives no answer and leaves it out, so a
+        // library folder on it would read as outside the allowed paths. It is still a folder the
+        // picker may open, so the picker says its storage did not answer. The configured library
+        // paths decide that without asking the disk.
+        if ($path !== '' && $scope !== self::SCOPE_OUTSIDE_LIBRARIES && $this->guard->isInsideLibrary($path) && $this->rootGuard->isMarked($path)) {
+            $this->logger->notice('childrenPartial: storage did not answer: ' . LogText::path($path), LogCategory::forClass(self::class));
+            return Response::html(EmptyState::line(self::STORAGE_SILENT, Icon::ErrorAlert, error: true));
+        }
         if ($roots === []) {
             $this->logger->warning('childrenPartial: no accessible roots', LogCategory::forClass(self::class));
             return Response::html(EmptyState::line('No accessible root paths.', Icon::ErrorAlert, error: true));

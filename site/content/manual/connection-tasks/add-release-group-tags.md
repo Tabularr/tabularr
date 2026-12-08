@@ -40,12 +40,12 @@ A release profile is a rule in Sonarr or Radarr about which releases a title may
 
 <!-- task:summary 5184af5c -->
 
-1. It finds the Sonarr or Radarr connection whose root folder holds the file, and reads the title's tags.
+1. It finds the Sonarr or Radarr connection whose root folder holds the file, and reads the title's tags. When Sonarr or Radarr does not answer, the file fails with "The media manager did not answer when Tabularr asked for the tags of this title", and so do the title's other files in the run, without asking again, so the next run tags them.
 2. A title with the *Opt-Out Tag* is skipped.
 3. With *Remove Duplicate Group Tags* on, a title with two or more tags from *Release Groups to Tag* keeps the one listed first and loses the rest.
-4. It reads the release group Sonarr or Radarr recorded for the file, which a library scan keeps. When Tabularr holds no group for the file yet, as for a file Sonarr imported a second before its trigger started the run, the task asks Sonarr or Radarr for the title's files, in one request, and takes the group from there. The file name is not read, because a group read from a name can be wrong, and a file Sonarr or Radarr does not track belongs to no title it could tag. Such a file reads "Sonarr records no release group for this file".
+4. It reads the release group Sonarr or Radarr recorded for the file, which a library scan keeps. When Tabularr holds no group for the file yet, as for a file Sonarr imported a second before its trigger started the run, the task asks Sonarr or Radarr for the title's files, in one request for each title in the run, and takes the group from there. The file name is not read, because a group read from a name can be wrong, and a file Sonarr or Radarr does not track belongs to no title it could tag. Such a file reads "Sonarr records no release group for this file". When Sonarr or Radarr does not answer, because it is stopped or the request failed, the file fails with "The media manager did not answer when Tabularr asked for the release group of this file", so the next run tags it.
 5. A group in *Release Groups to Tag* becomes the tag `-group`, in lower case. A title that already has another tag from the list keeps that one and gets no second.
-6. It sends each change to Sonarr or Radarr, which creates any tag that does not exist yet. A dry run sends nothing.
+6. It sends each change to Sonarr or Radarr, which creates any tag that does not exist yet. A dry run sends nothing, and counts a tag it would add to a title once, so the title's other files read as already tagged, as they do in a real run.
 
 The task monitor lists the tags added, removed, and kept on each title.
 

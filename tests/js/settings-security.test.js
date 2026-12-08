@@ -352,3 +352,70 @@ describe("Security settings", () => {
         expect(warning.hidden).toBe(true);
     });
 });
+
+describe("A refused host name", () => {
+    afterEach(() => {
+        document.body.innerHTML = "";
+        vi.clearAllMocks();
+    });
+
+    /** The form with the notice of two refused names, each with its Add and Dismiss buttons. */
+    function render() {
+        document.body.innerHTML = `
+            <div id="page-scroll">
+            <form id="security-auth-form">
+                <div class="settings-row" id="row-allowed-host-names">
+                    <div class="settings-row-extra" data-settings-form-exclude>
+                        <div id="security-refused-host-names"><span>
+                            <span class="settings-row-actions"><code>media.lan</code>
+                                <button type="button" id="add-1">Add</button><button type="button" id="dismiss-1">Dismiss</button></span>
+                            <span class="settings-row-actions"><code>nas.lan</code>
+                                <button type="button" id="add-2">Add</button><button type="button" id="dismiss-2">Dismiss</button></span>
+                        </span></div>
+                    </div>
+                    <input type="text" id="allowed_host_names" name="allowed_host_names" value="nas">
+                </div>
+            </form>
+            </div>`;
+        fakeComboboxes({authentication_method: "forms", network_access: "local"});
+        initSecurityPage();
+    }
+
+    /** The event the answer to Add or Dismiss raises on the pressed button. */
+    function settle(id, allowed) {
+        document.getElementById(id).dispatchEvent(new CustomEvent("host-name-settled", {bubbles: true, detail: {allowed}}));
+    }
+
+    it("leaves the notice in place and writes the new list into the field after Add", () => {
+        render();
+        const kept = document.getElementById("page-scroll");
+
+        settle("add-1", "nas, media.lan");
+
+        expect(document.getElementById("page-scroll")).toBe(kept);
+        expect(document.getElementById("add-1")).toBeNull();
+        expect(document.getElementById("add-2")).not.toBeNull();
+        expect(document.getElementById("allowed_host_names").value).toBe("nas, media.lan");
+        expect(document.activeElement).toBe(document.getElementById("add-2"));
+    });
+
+    it("keeps an edit of the field and adds the name to it", () => {
+        render();
+        const field = document.getElementById("allowed_host_names");
+        field.value = "nas, office";
+
+        settle("add-1", "nas, media.lan");
+
+        expect(field.value).toBe("nas, office, media.lan");
+    });
+
+    it("takes the notice away with its last name after Dismiss, and the field keeps the focus", () => {
+        render();
+        settle("dismiss-1", null);
+        settle("dismiss-2", null);
+
+        expect(document.getElementById("security-refused-host-names")).toBeNull();
+        expect(document.getElementById("allowed_host_names").value).toBe("nas");
+        expect(document.activeElement).toBe(document.getElementById("allowed_host_names"));
+    });
+});

@@ -31,6 +31,7 @@ $reload = [
     'hx-get'     => '/settings/libraries/mediainfo-waiting',
     'hx-trigger' => 'scan-state-changed from:body, active-task-count-changed from:body delay:500ms, live-updates-opened from:body',
     'hx-swap'    => 'outerHTML',
+    'data-live-morph' => true,
 ];
 
 if (!is_array($mediainfo_waiting ?? null)) {
