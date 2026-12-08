@@ -1362,9 +1362,10 @@ final class SettingsRegistry
     public const int OUTSIDE_LIBRARY_HEALTH_COUNT_LIMIT = 10000;
 
     /**
-     * How long a file check may take before {@see \App\Core\Files\UnreachableRootGuard}
-     * treats its storage root as unreachable. A local disk or a working share answers in
-     * under 2 ms.
+     * How long a question about a file may go unanswered before
+     * {@see \App\Core\Files\UnreachableRootGuard} treats its storage root as unreachable. A
+     * local disk or a working share answers in under 2 ms. A root that answered is never treated
+     * so however long its answer took, because a busy disk is slow and still serves its files.
      */
     public const int UNREACHABLE_ROOT_SLOW_PROBE_MS = 250;
 
@@ -4473,7 +4474,7 @@ final class SettingsRegistry
      *
      * @var list<int>
      */
-    public const array MEDIASERVER_OWED_READ_DELAYS_SECONDS = [60, 300, 900];
+    public const array MEDIASERVER_OWED_READ_DELAYS_SECONDS = [60, 240, 600];
 
     /**
      * How many scans of its library a media server may finish without listing a waiting file

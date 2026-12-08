@@ -610,7 +610,7 @@ Original Language Audio is one style. A title's original language is a name and 
 normalized language is a code, and no comparison reads one against the other, so its Only When
 pairs each language's name with its code on track Same, joined with OR. The test fails when a
 language of `LanguageUtils` has no pair. A Cantonese title takes a Chinese track, because the
-normalized code of both is `ZH`, and a Norwegian title takes a Bokmal or Nynorsk track too.
+normalized code of both is `ZH`, and a Norwegian title takes a Bokmål or Nynorsk track too.
 
 A style value on a size, bitrate, duration, or date field takes the units a filter value does.
 `StyleEvaluator` parses `40GB`, `2Mbps`, `1h30m`, and `7 days ago` through `FilterValueParser`

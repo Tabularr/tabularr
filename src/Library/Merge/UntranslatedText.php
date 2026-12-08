@@ -16,7 +16,7 @@ use App\Core\Utils\LanguageUtils;
 final readonly class UntranslatedText
 {
     /** Names that stand for one written language, so a title in one is a title in the other. */
-    private const array SAME = [['Chinese', 'Cantonese'], ['Norwegian', 'Norwegian Bokmal', 'Norwegian Nynorsk'], ['Serbo-Croatian', 'Serbian', 'Croatian']];
+    private const array SAME = [['Chinese', 'Cantonese'], ['Norwegian', 'Norwegian Bokmål', 'Norwegian Nynorsk'], ['Serbo-Croatian', 'Serbian', 'Croatian']];
 
     public function __construct(private LanguageUtils $languages) {}
 

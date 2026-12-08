@@ -299,12 +299,17 @@ function layOutLines(el, text) {
  * recenter is clamped to the viewport, and `--arrow-x` carries the midpoint in the layer's
  * own pixels so the arrow still points at the trigger after the clamp moved the layer.
  *
+ * The left offset is counted from the origin the layer's own fixed position resolves against,
+ * which is the window for a layer that hangs from the body. A transformed box around the
+ * trigger, such as the media panel's Metadata line, holds only the trigger's fixed children,
+ * so counted from that box the layer opened that far to the left of its trigger.
+ *
  * @param {HTMLElement} trigger
  * @param {HTMLElement} layer
  */
 function centerOnTrigger(trigger, layer) {
     const rect = trigger.getBoundingClientRect();
-    const origin = fixedOriginFor(trigger);
+    const origin = fixedOriginFor(layer);
     const width = layer.offsetWidth;
     const midpoint = rect.left + rect.width / 2;
 

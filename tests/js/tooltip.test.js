@@ -336,6 +336,25 @@ describe("the hover tooltip", () => {
         expect(tooltipIsOpen()).toBe(false);
     });
 
+    /**
+     * The tooltip hangs from the body, so a transformed box around its trigger, such as the media
+     * panel's Metadata line, is not the box its fixed position resolves against. Centered against
+     * that box's origin, it opened that far to the left of its trigger.
+     */
+    it("centers on a trigger inside a transformed box against the window", () => {
+        document.body.innerHTML = '<p id="line" style="transform: translateY(-50%)">'
+            + '<span id="name" data-tooltip="Sonarr gave 9 of this title\'s details.">Sonarr</span></p>';
+        const line = /** @type {HTMLElement} */ (document.getElementById("line"));
+        const name = /** @type {HTMLElement} */ (document.getElementById("name"));
+        line.getBoundingClientRect = () => new DOMRect(850, 200, 170, 14);
+        name.getBoundingClientRect = () => new DOMRect(900, 200, 40, 14);
+
+        keyboardFocus(name);
+
+        expect(tooltip().style.left).toBe("920px");
+        expect(tooltip().style.getPropertyValue("--arrow-x")).toBe("0px");
+    });
+
     it("creates one element and reuses it for every trigger", () => {
         document.body.innerHTML = '<span id="a" data-tooltip="First."></span>'
             + '<span id="b" data-tooltip="Second."></span>';

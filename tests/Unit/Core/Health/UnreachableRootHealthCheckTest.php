@@ -54,7 +54,7 @@ final class UnreachableRootHealthCheckTest extends TestCase
     public function testAMarkedRootIsReportedAsAWarningNamingIt(): void
     {
         $guard = $this->guard();
-        $guard->recordProbe('//nas/media/a.mkv', 2_301.0);
+        $guard->recordChildProbe('//nas/media/a.mkv', 2_301.0);
 
         $issues = (new UnreachableRootHealthCheck($guard))->issues();
 
@@ -68,8 +68,8 @@ final class UnreachableRootHealthCheckTest extends TestCase
     public function testTheTitleCountsTheRoots(): void
     {
         $guard = $this->guard();
-        $guard->recordProbe('//nas/media/a.mkv', 2_301.0);
-        $guard->recordProbe('//nas/downloads/a.mkv', 2_301.0);
+        $guard->recordChildProbe('//nas/media/a.mkv', 2_301.0);
+        $guard->recordChildProbe('//nas/downloads/a.mkv', 2_301.0);
 
         $issues = (new UnreachableRootHealthCheck($guard))->issues();
 
@@ -81,7 +81,7 @@ final class UnreachableRootHealthCheckTest extends TestCase
     {
         $guard = $this->guard();
         foreach (['a', 'b', 'c', 'd', 'e'] as $share) {
-            $guard->recordProbe('//nas/' . $share . '/a.mkv', 2_301.0);
+            $guard->recordChildProbe('//nas/' . $share . '/a.mkv', 2_301.0);
         }
 
         $issues = (new UnreachableRootHealthCheck($guard))->issues();
@@ -93,7 +93,7 @@ final class UnreachableRootHealthCheckTest extends TestCase
     public function testTheIssueClearsOnceTheMarkExpires(): void
     {
         $guard = $this->guard();
-        $guard->recordProbe('/srv/media/a.mkv', 2_301.0);
+        $guard->recordChildProbe('/srv/media/a.mkv', 2_301.0);
         self::assertCount(1, (new UnreachableRootHealthCheck($guard))->issues());
 
         $this->clock->advance(SettingsRegistry::UNREACHABLE_ROOT_RETRY_SECONDS + 1);
@@ -108,7 +108,7 @@ final class UnreachableRootHealthCheckTest extends TestCase
     public function testAShareIssueLastsUntilTheShareAnswers(): void
     {
         $guard = $this->guard();
-        $guard->recordProbe('//nas/media/a.mkv', 2_301.0);
+        $guard->recordChildProbe('//nas/media/a.mkv', 2_301.0);
         self::assertCount(1, (new UnreachableRootHealthCheck($guard))->issues());
 
         $this->clock->advance(SettingsRegistry::UNREACHABLE_ROOT_RETRY_SECONDS + 1);
@@ -129,7 +129,7 @@ final class UnreachableRootHealthCheckTest extends TestCase
             $this->clock,
             new MountTable(sys_get_temp_dir() . '/tabularr-no-such-mounts-file'),
         );
-        $guard->recordProbe('//nas/media/a.mkv', 2_301.0);
+        $guard->recordChildProbe('//nas/media/a.mkv', 2_301.0);
         $guard->recorded = [];
 
         (new UnreachableRootHealthCheck($guard))->issues();

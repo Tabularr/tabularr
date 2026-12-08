@@ -21,9 +21,13 @@ use App\Core\Utils\PathReachability;
  *
  * A stat of a path on an unreachable SMB host blocks for seconds, so a caller that probes
  * one path per row turns a page of rows into minutes of blocked request. This keeps that
- * cost to one probe per storage root: the first slow answer marks the root, and every
- * later path under it is skipped until {@see SettingsRegistry::UNREACHABLE_ROOT_RETRY_SECONDS}
- * has passed.
+ * cost to one probe per storage root: the first question that gets no answer in time marks the
+ * root, and every later path under it is skipped until
+ * {@see SettingsRegistry::UNREACHABLE_ROOT_RETRY_SECONDS} has passed. A root that answered is
+ * never marked, however long the answer took, because a slow answer comes from a busy disk,
+ * which still serves its files. Measured on a server on 2026-12-08, a library pool busy with a
+ * scan and three subtitle tasks took 311 ms for one stat, and a mark for that answer refused
+ * every file of the library for five minutes.
  *
  * Measured 2026-09-16 on a Windows host with the shares offline: `is_file()` takes 2,307 ms
  * for a path under one UNC share and 5,858 ms under another, against under 2 ms for a local
@@ -515,22 +519,24 @@ class UnreachableRootGuard
     }
 
     /**
-     * Record what a completed probe cost, so a slow root is skipped next time.
-     *
-     * Every probe counts against the window budget. A probe over
-     * {@see SettingsRegistry::UNREACHABLE_ROOT_SLOW_PROBE_MS} also marks its root, which is
-     * what keeps an offline share to one timeout instead of one per row.
+     * Records what a probe that the disk answered cost. Every probe counts against the window
+     * budget, and the root counts as answering however long the answer took, so a slow answer
+     * from a busy disk never marks it and clears a mark it had. Only a question that gets no
+     * answer in time marks a root, as {@see ask()} and {@see recordChildProbe()} record it.
      */
     public function recordProbe(string $path, float $elapsedMs): void
     {
         $this->openWindowIfStale($this->clock->now());
         $this->spentMs += $elapsedMs;
-        $this->judge($path, $elapsedMs);
+        $root = $this->rootOf($path);
+        unset($this->retryAfter[$root]);
+        $this->proveFast($root);
     }
 
     /**
-     * Records what a child's question about `$path` cost, as {@see recordProbe()} does for a
-     * probe in this process, without spending the window budget.
+     * Records how long a child asked about `$path` with no answer, which marks its root once it
+     * reaches {@see SettingsRegistry::UNREACHABLE_ROOT_SLOW_PROBE_MS}, without spending the
+     * window budget.
      */
     public function recordChildProbe(string $path, float $elapsedMs): void
     {

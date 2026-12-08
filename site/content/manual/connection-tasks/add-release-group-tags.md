@@ -43,7 +43,7 @@ A release profile is a rule in Sonarr or Radarr about which releases a title may
 1. It finds the Sonarr or Radarr connection whose root folder holds the file, and reads the title's tags.
 2. A title with the *Opt-Out Tag* is skipped.
 3. With *Remove Duplicate Group Tags* on, a title with two or more tags from *Release Groups to Tag* keeps the one listed first and loses the rest.
-4. It reads the release group Sonarr or Radarr recorded for the file, which a library scan keeps. The file name is not read, because a group read from a name can be wrong, and a file Sonarr or Radarr does not track belongs to no title it could tag. Such a file reads "Sonarr records no release group for this file".
+4. It reads the release group Sonarr or Radarr recorded for the file, which a library scan keeps. When Tabularr holds no group for the file yet, as for a file Sonarr imported a second before its trigger started the run, the task asks Sonarr or Radarr for the title's files, in one request, and takes the group from there. The file name is not read, because a group read from a name can be wrong, and a file Sonarr or Radarr does not track belongs to no title it could tag. Such a file reads "Sonarr records no release group for this file".
 5. A group in *Release Groups to Tag* becomes the tag `-group`, in lower case. A title that already has another tag from the list keeps that one and gets no second.
 6. It sends each change to Sonarr or Radarr, which creates any tag that does not exist yet. A dry run sends nothing.
 
@@ -57,7 +57,7 @@ The task changes no file and keeps no list of its tags. To take a tag off, remov
 
 <!-- task:needs 5184af5c -->
 
-It needs a Sonarr or Radarr connection with a root folder that holds the title, and the title added there. The release group comes from Sonarr's or Radarr's record of the file, so a library scan has to have read the title from Sonarr or Radarr since the file arrived.
+It needs a Sonarr or Radarr connection with a root folder that holds the title, and the title added there. The release group comes from Sonarr's or Radarr's record of the file, which the task asks Sonarr or Radarr for when no library scan has read the title since the file arrived.
 
 ## Options
 
@@ -85,7 +85,7 @@ A title whose tags are already right is listed as unchanged, with its tags.
 
 <!-- task:overrides 5184af5c -->
 
-*Skip Processed Files* starts off, and by default the run reads only video files. The task works well from a [trigger](/guides/connections/triggers-from-sonarr-and-radarr) on Sonarr's or Radarr's import, which runs it for each new file once a scan has read the file from Sonarr or Radarr.
+*Skip Processed Files* starts off, and by default the run reads only video files. The task works well from a [trigger](/guides/connections/triggers-from-sonarr-and-radarr) on Sonarr's or Radarr's import, which runs it for each new file as soon as Sonarr or Radarr has imported it.
 
 ## Pitfalls and quirks
 

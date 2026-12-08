@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\User\Manage;
 
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
+use App\Connections\Servarr\Models\ServarrApiFile;
 use App\Connections\Servarr\Updates\ServarrProcessor;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -13,6 +14,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Core\ValueCatalog;
 use App\Library\Release\ReleaseFactsParser;
+use App\MediaManager\MediaManagerFileReaders;
 use App\MediaManager\MediaManagerTitleTaggers;
 use App\MediaManager\Models\MediaManagerFileRecord;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
@@ -376,6 +378,7 @@ final class FilenameTagTasksTest extends TestCase
             $this->taskRunOptions,
             $this->silentBatchLogPresenter(),
             $this->mediaManagerFiles(),
+            new MediaManagerFileReaders(MediaManagerPorts::keyed(MediaManagerPorts::servarrRecords($this->servarr))),
         );
     }
 
@@ -859,6 +862,52 @@ final class FilenameTagTasksTest extends TestCase
         $outcome = $this->makeTask()->processItem(new TaskRunFile($path))->getValue();
 
         self::assertFalse($outcome->changed);
+        self::assertSame('Main records no release group for this file', $outcome->report?->summary);
+    }
+
+    /**
+     * A run that Sonarr's On Import trigger starts reaches a file Sonarr imported a second ago,
+     * before any scan stored Sonarr's record of it, as run #1347 did on 2026-12-08 with an
+     * episode by playWEB. The run asks Sonarr for the series' files, once, and tags the group
+     * Sonarr records for the file. A stored record with no group is asked about the same way.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('storedCopiesWithoutTheGroup')]
+    public function testAFileSonarrJustImportedIsTaggedWithTheGroupSonarrRecords(?false $stored): void
+    {
+        $path = '/library/Only Murders in the Building (2021)/Season 06/Only Murders in the Building (2021) - S06E01 - [DSNP][WEBDL-1080p][EAC3 5.1][h264] - The Changing of the Guard -playWEB.mkv';
+        $this->sonarrGroups[$path] = $stored;
+        $this->taskRunOptions->initialize(['release_groups' => ['-playweb']]);
+        $this->servarr->method('getTags')->willReturn([]);
+        $this->servarr->expects(self::once())->method('getFilesByTitlePath')->with($path)->willReturn([
+            ServarrApiFile::fromApiData(['seriesId' => 5825, 'relativePath' => 'Season 06/Only Murders in the Building (2021) - S05E10 - Finale -NTb.mkv', 'releaseGroup' => 'NTb'], 'seriesId'),
+            ServarrApiFile::fromApiData(['seriesId' => 5825, 'relativePath' => 'Season 06/' . basename($path), 'releaseGroup' => 'playWEB'], 'seriesId'),
+        ]);
+        $this->servarr->expects(self::once())->method('addTag')->with($path, '-playweb')->willReturn(Result::successWithBool(true));
+
+        self::assertTrue($this->makeTask()->processItem(new TaskRunFile($path))->getValue()->changed);
+    }
+
+    /** @return iterable<string, array{false|null}> */
+    public static function storedCopiesWithoutTheGroup(): iterable
+    {
+        yield 'no stored record yet' => [false];
+        yield 'a stored record with no group' => [null];
+    }
+
+    /** Only when Sonarr itself records no group for the file does the run skip with that reason. */
+    public function testAFileSonarrRecordsNoGroupForLiveIsStillSkipped(): void
+    {
+        $path = '/library/Show/Season 01/Show S01E01 1080p WEB-DL-GROUP.mkv';
+        $this->sonarrGroups[$path] = false;
+        $this->taskRunOptions->initialize(['release_groups' => ['-group']]);
+        $this->servarr->method('getTags')->willReturn([]);
+        $this->servarr->method('getFilesByTitlePath')->willReturn([
+            ServarrApiFile::fromApiData(['seriesId' => 1, 'relativePath' => 'Season 01/' . basename($path), 'releaseGroup' => ''], 'seriesId'),
+        ]);
+        $this->servarr->expects(self::never())->method('addTag');
+
+        $outcome = $this->makeTask()->processItem(new TaskRunFile($path))->getValue();
+
         self::assertSame('Main records no release group for this file', $outcome->report?->summary);
     }
 
