@@ -1279,13 +1279,37 @@ own. Only the Aired row keeps names and dates.
   Tabularr matched to a special while its media manager names a regular episode is a different
   number in Compare Episodes and stays right in Set Episode Order in Media Servers. Its words say so: a file
   "stays right" or "is not known" there, and is "at the same episode number" here.
-- `EpisodeOrderLists` fetches the orders of TMDB and TVDB, each in its provider's own pass, for the
-  series the pass fetched whose files do not fit that provider's Aired order, `NOT_FITTING` of
-  `EpisodeOrderRepository`. A series that fits costs no request, and no page load asks for one,
-  because each order costs a request, and a TVDB order one for each 500 of its episodes. It builds
-  their maps first, so a new series has its orders from the scan that finds it.
-  `EPISODE_ORDERS_PER_TITLE` caps them. It asks for places only, in the title's own language, so an
-  episode group sends no request for the crew and a TVDB order none for its seasons' plots.
+- Every series holds every order TMDB and TVDB offer for it, whether or not its files fit Aired,
+  because a person may number a series by any of them and a media server may show it in any of them.
+  `EpisodeOrderLists` fetches them in each provider's own pass and asks only for what Tabularr does
+  not hold:
+  - A pass that fetches a series whose orders were never fetched, `episode_lists_fetched_at` empty,
+    asks for each order it does not hold, so a new series has every order from the scan that finds
+    it, as LIBRARY_SCAN_CONTRACT.md asks of a new item.
+  - A series whose files do not fit the provider's Aired order, `NOT_FITTING` of
+    `EpisodeOrderRepository`, asks for each order that is due, as the upkeep below owes it.
+  - A series a media server in use shows in an order of the provider that is not held,
+    `EpisodeOrderRepository::shownUnheld()`, is due on the provider's next pass, so a card never says
+    that the season table has no row for the order a server shows.
+  - A series the provider's change feed lists, through `changedIds()` of `TvdbTitles` and
+    `TmdbTitles`, asks for each order again, as a recheck of Deep Scan & Update does. No other pass
+    asks for an order Tabularr holds, Scan & Update and the age refetch included, so an airing
+    show's orders follow its new episodes about once a week and an ended show's are fetched once.
+  - Aired is left out of a series whose files fit it, because the members of Aired are the
+    provider's episodes `metadataprovider_entries` holds already, which Set Episode Order lists
+    Aired from. A series that does not fit stores Aired, because its scores and the Set Episode
+    Order listing read the stored order's members.
+  - A series that holds its orders costs no request, and no page load asks for one, because each
+    order costs a request, and a TVDB order one for each 500 of its episodes. One call asks for
+    every order of a slice, so the requests run at the client's concurrency. It builds the maps
+    first. `EPISODE_ORDERS_PER_TITLE` caps them. It asks for places only, in the title's own
+    language, so an episode group sends no request for the crew and a TVDB order none for its
+    seasons' plots.
+  - Orders are deleted with the rest of a provider's data before they are six months old, which
+    empties `episode_lists_fetched_at`, so the next pass that fetches the series asks for them again.
+  - A library scanned before every series held every order catches up through the Fetch Other
+    Orders task, which pages through the series whose `episode_lists_fetched_at` is empty and asks
+    for what each lacks.
 - Each order that answers is kept whatever the others do. One goes only where the provider answers
   that it holds no such order, or where a record that lists the series' orders no longer names it. A failure,
   an empty answer, a pass that ends first, and a record without its list take nothing away.
@@ -1299,7 +1323,9 @@ own. Only the Aired row keeps names and dates.
 - A person who chooses Fetch Other Orders on a card, or Look for New Orders in Set Episode Order in
   Plex, asks TMDB and TVDB for every order at once through `EpisodeOrderFetch`, each provider that
   has a connection on and an ID of the series, and reads on the Episodes tab and in Episode: No Match
-  why an order failed. A series that fits has its other orders fetched only so.
+  why an order failed. The card's season table lists only the orders Tabularr holds, so for the
+  short time before a series' orders are fetched, and after a fetch failed, the card offers Fetch
+  Other Orders among its actions and says the failure's reason in its note.
 - `EpisodeOrderUpkeep` runs after each rebuild of the map. It counts the files again in the orders
   whose `score_key` is of another map, and owes a fetch to the connection of TMDB or TVDB whose row
   of a series does not fit that provider's Aired order and whose `episode_lists_fetched_at` is empty.

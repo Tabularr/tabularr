@@ -101,16 +101,15 @@ class EpisodeOrderLists
     }
 
     /**
-     * Fetches the orders of the series a pass fetched. A series whose files do not fit the Aired
-     * order is asked for every order that is due, and any other for each order it does not hold but
-     * Aired, which costs no request once it holds them. A series the provider's change
-     * feed lists asks for each again, through `$asks`. Their maps are built first, because a new list
-     * of episodes says nothing of the files until then.
+     * Fetches the orders of the series a pass fetched that Tabularr does not hold: every order of a
+     * series whose files do not fit the Aired order, and every order but Aired of one whose files
+     * fit, which costs no request once the series holds them. A series the provider's change feed
+     * lists asks for each again, through `$asks`. Their maps are built first, because a new list of
+     * episodes says nothing of the files until then.
      *
      * @param list<array{titleId: int, title: MetadataProviderTitle}> $jobs
-     * @param array<int, EpisodeOrderAsk> $asks What to ask for of a series, keyed by title: every due
-     *                                         order of one that does not fit where none is given, and
-     *                                         the missing orders of any other.
+     * @param array<int, EpisodeOrderAsk> $asks What to ask for of a series, keyed by title, the orders
+     *                                         it does not hold where none is given.
      * @return list<int> The series the pass ended before.
      */
     public function fetchForPass(MetadataProviderSyncContext $context, MetadataProviderEpisodes $service, array $jobs, array $asks = []): array
@@ -144,7 +143,7 @@ class EpisodeOrderLists
                 continue;
             }
             $notFitting = isset($wanted[$job['titleId']]);
-            $ask = $asks[$job['titleId']] ?? ($notFitting ? EpisodeOrderAsk::Due : EpisodeOrderAsk::Missing);
+            $ask = $asks[$job['titleId']] ?? EpisodeOrderAsk::Missing;
             if (!$notFitting && $ask !== EpisodeOrderAsk::Every && isset($settled[$job['titleId']])) {
                 continue;
             }
@@ -305,7 +304,6 @@ class EpisodeOrderLists
     {
         return match ($ask) {
             EpisodeOrderAsk::Every   => true,
-            EpisodeOrderAsk::Due     => $held === null || !$held->waits(DbClock::now()),
             EpisodeOrderAsk::Missing => $held === null || ($held->failure !== '' && !$held->waits(DbClock::now())),
         };
     }

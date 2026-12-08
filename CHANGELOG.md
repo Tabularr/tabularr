@@ -30,8 +30,20 @@ All notable changes to this project are documented here. The format follows
   file at the exact half and hold the parts in Staged Files. To keep splitting such files, turn on
   Allow Unconfirmed Cuts, under Advanced in the task's options, and keep Auto-accept Output off when
   you want to check the parts before they replace the original.
+- **Tasks — Run Fetch Other Orders once after you update, so every series gets its episode orders.**
+  Tabularr now holds every episode order TMDB and TVDB offer for each series, such as TVDB's DVD
+  and Absolute, and a scan fetches them for each series it finds, but not for a series it found
+  before this update. Run Fetch Other Orders from Run Task once. It asks only for the orders
+  Tabularr does not hold, and on a library of about 10,900 series it sends tens of thousands of
+  requests, so let it run while you go on using Tabularr.
 
 ### Added
+
+- **Tasks — Fetch Other Orders fetches the episode orders of the whole library.**
+  The new Fetch Other Orders task, under Run Task, fetches the episode orders TMDB and TVDB offer
+  for every series whose orders Tabularr does not hold yet. Run it once after this update, so the
+  series a scan found before it get their orders too. A series whose orders Tabularr holds costs no
+  request, and a run that stops partway leaves the rest for the next run.
 
 - **Tasks — Find Tracks Longer Than Video can compare audio or subtitles alone.** Its new
   Tracks to Compare option offers Audio and Subtitles, Audio, and Subtitles. With Audio, a long
@@ -1717,6 +1729,15 @@ All notable changes to this project are documented here. The format follows
   and the history of changes made before the first release is gone.
 
 ### Fixed
+
+- **Connections — Every series holds every episode order TMDB and TVDB offer.**
+  Tabularr fetched a series' other orders, such as TVDB's DVD and Absolute, only when its files did
+  not fit the Aired order, so a series such as Cowboy Bebop (1998) had no row for TVDB Absolute on
+  its Episode Matching card while Plex showed it in that order. A scan now fetches every order of
+  each series it finds and of each series a media server shows in an order Tabularr does not hold,
+  asking only for what Tabularr does not hold, and fetches a series' orders again only on a day
+  TMDB or TVDB lists the series as changed. The Aired order of a series whose files fit it is not
+  stored a second time, because its episodes are stored already.
 
 - **Connections — Every series Jellyfin or Emby matched to the same show keeps its server data.**
   When the server matched two or more series folders to one show, it listed only one of them to

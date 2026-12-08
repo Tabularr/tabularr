@@ -222,7 +222,7 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
         $this->rebuild();
         $this->pass();
         $this->failure = MetadataProviderFailure::NotFound;
-        $this->pass();
+        $this->pass(EpisodeOrderAsk::Every);
 
         self::assertSame(['aired:'], array_map(static fn(StoredEpisodeOrder $order): string => $order->value(), $this->stored()));
         self::assertSame([], $this->failed());
@@ -254,8 +254,8 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
 
         $this->asked = [];
         $this->failure = null;
-        $this->pass(EpisodeOrderAsk::Due);
-        self::assertSame(['aired:'], $this->asked, 'A pass that fetched the series again leaves it too.');
+        $this->pass(EpisodeOrderAsk::Missing);
+        self::assertSame([], $this->asked, 'A pass that fetched the series again asks for no order it holds, and leaves the one that failed too.');
         $this->asked = [];
         $this->pass(EpisodeOrderAsk::Every);
         self::assertSame(['aired:', 'alternate:g1'], $this->asked, 'A person and Scan & Update do not wait.');
@@ -283,7 +283,7 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
         $before = $this->rows("SELECT members_json, at_number, fetched_at FROM metadataprovider_episode_orders WHERE order_id = 'g1'");
 
         $this->failure = MetadataProviderFailure::BadAnswer;
-        $this->pass();
+        $this->pass(EpisodeOrderAsk::Every);
         self::assertSame($before, $this->rows("SELECT members_json, at_number, fetched_at FROM metadataprovider_episode_orders WHERE order_id = 'g1'"));
         self::assertCount(2, $this->stored(), 'It is shown with what it held.');
 
@@ -464,7 +464,7 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
     }
 
     /** @return list<int> */
-    private function pass(EpisodeOrderAsk $ask = EpisodeOrderAsk::Due): array
+    private function pass(EpisodeOrderAsk $ask = EpisodeOrderAsk::Missing): array
     {
         $service = self::createStub(MetadataProviderEpisodes::class);
         $service->method('episodes')->willReturnCallback(function (Connection $connection, array $requests): array {
