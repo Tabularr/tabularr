@@ -1305,7 +1305,10 @@ while another step shows, so Back keeps its scroll and every check and choice.
 - The server numbers the episodes from the files and reads each number's episode from the provider the
   library fetches it from, so `ServerShow::$numbersByFile` is true, the show's GUID is the item ID, and the
   planner takes what each file becomes in another order from the episodes Tabularr stores of that order
-  (`OrderTargetRepository::listing()`), by the provider the server reads the series from. Jellyfin keeps a
+  (`OrderTargetRepository::listing()`), by the provider the server reads the series from. A series whose
+  files all fit that provider's Aired order has no stored order of it, because the orders are fetched only
+  for a series that does not fit, so Aired is then listed from the provider's episodes Tabularr holds in
+  Aired, with no request to the provider. Jellyfin keeps a
   watched mark on the file, so `ServerShow::$marksFollowEpisode` is false and `WatchMarkMoves` has nothing to
   carry. Emby keeps it on the episode number, which moved marks to other files on the lab, so it is true
   there and the run saves and puts back watch history as for Plex. Emby's Absolute on files of several

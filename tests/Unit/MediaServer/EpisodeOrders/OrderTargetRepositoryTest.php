@@ -97,6 +97,39 @@ final class OrderTargetRepositoryTest extends EpisodeOrderDatabaseTest
     }
 
     /**
+     * EPISODE-MATCHING-DIALOG-ROWS 1: a series whose files all fit a provider's Aired order has no
+     * stored order of it, because the orders are fetched only for a series that does not fit, so the
+     * Aired listing comes from that provider's episodes Tabularr holds in Aired, with no remote read.
+     * The listing follows the provider the server reads the series from, and episodes held in another
+     * order list nothing.
+     */
+    public function testAnAiredOrderWithNoStoredOrderIsListedFromTheEpisodesTabularrHolds(): void
+    {
+        $jellyfin = $this->readFrom(5, 'jellyfin', 'tvdb_id');
+        $now = self::NOW;
+        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_order, episodes_fit, episodes_fetched_at, created_at, updated_at) VALUES
+            (1, 3, 'themoviedb', '30', 'source_id', '{$now}', 'aired', 1, '{$now}', '{$now}', '{$now}'),
+            (1, 4, 'thetvdb', '20', 'source_id', '{$now}', 'aired', 1, '{$now}', '{$now}', '{$now}')");
+        $this->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, position, provider_id, name, air_date, fetched_at, created_at, updated_at) VALUES
+            (1, 4, 'thetvdb', 1, 2, 0, 'v2', 'Second', '2020-01-08', '{$now}', '{$now}', '{$now}'),
+            (1, 4, 'thetvdb', 1, 1, 0, 'v1', 'First', '2020-01-01', '{$now}', '{$now}', '{$now}'),
+            (1, 3, 'themoviedb', 1, 1, 0, 'm1', 'First', '2020-01-01', '{$now}', '{$now}', '{$now}')");
+        $show = new ServerShow('j1', 'j1', 'Some Show', 2019, 'lib', 'Series', '', JellyfinFamilyItemMapper::offeredOrders(false), '', null, 1, numbersByFile: true);
+        $listed = fn(Connection $server, ServerShow $show, string $orderId): array|string => ($read = $this->targets()->listing($server, 1, $show, $orderId))->isFailure()
+            ? $read->getMessage()
+            : array_map(static fn(ServerEpisode $one): string => $one->season . 'x' . $one->number . ' ' . $one->guid . ' ' . $one->title, $read->getValue());
+
+        self::assertSame(['1x1 tvdb://v1 First', '1x2 tvdb://v2 Second'], $listed($jellyfin, $show, ''), 'Jellyfin reads the series from TVDB.');
+        self::assertSame('Tabularr cannot tell which episodes Jellyfin shows in DVD for this series, because it holds no order of TMDB or TVDB that DVD names.', $listed($jellyfin, $show, 'dvd'), 'Only Aired is held.');
+
+        $this->exec("UPDATE mediaserver_entries SET tvdb_id = NULL, tmdb_id = 99 WHERE media_entry_id = 9001");
+        self::assertSame(['1x1 tmdb://m1 First'], $listed($jellyfin, $show, ''), 'Read from TMDB, the listing is TMDB\'s.');
+
+        $this->exec("UPDATE metadataprovider_titles SET episode_order = 'dvd' WHERE service = 'themoviedb'");
+        self::assertSame('Tabularr cannot tell which episodes Jellyfin shows in Aired for this series, because it holds no order of TMDB or TVDB that Aired names.', $listed($jellyfin, $show, ''), 'The episodes held are in another order.');
+    }
+
+    /**
      * Jellyfin reads this series' episodes from TVDB, so the best fit is the TVDB order that fits
      * best, by the ID Jellyfin gives it, even though a TMDB order is counted, and before any TVDB
      * order is counted the refusal names TVDB and Jellyfin.

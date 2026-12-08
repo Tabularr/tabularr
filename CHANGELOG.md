@@ -1718,6 +1718,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — Set Episode Order on Jellyfin and Emby lists Aired for a series whose files all fit it.**
+  Such a series has no stored order of its provider, so the dialog said that Tabularr cannot tell
+  which episodes the server shows in Aired, and Set could not be reviewed, which was the common case
+  on these servers. The dialog now lists Aired from the provider's episodes Tabularr already holds,
+  with no request to the provider, marks the files the server shows wrong, and lets Set be reviewed.
+
 - **UI — Set Episode Order's Media Server menu is as wide as the longest server name.**
   The menu ran across the whole dialog, though it holds only the name of a server. A field that
   fits its value now keeps its own width wherever it stands.
