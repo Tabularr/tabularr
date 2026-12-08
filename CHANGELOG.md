@@ -315,6 +315,30 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Metadata — A series whose episode order comes from Sonarr is numbered by TVDB's order.** Sonarr
+  numbers your files in TVDB's order, so Tabularr now numbers such a series by TVDB's order of the
+  same kind, such as TVDB Aired, where it used TMDB's before. An order you chose yourself, and an
+  order a Plex server sets through a TMDB episode group, stay as they are, and a series without
+  TVDB's episodes stays on TMDB's order. The icon of Tabularr in a card's Used By column, the
+  warning about the next episode, Next Episode at Same Number, and Rename Files to Episode Order all
+  follow the order Tabularr numbers the series by, of either provider.
+- **UI — Episode Matching compares every order of TMDB and TVDB, on every media server.** A series is
+  Episode: Matched when the order Tabularr numbers it by, of TMDB or of TVDB, has every file at its
+  episode number and no media server shows a file as the wrong episode. It is in Episode: Order
+  Found when an order of either provider has every file at its number but is not set yet, and in
+  Episode: No Match only when no order of either provider has. Plex, Jellyfin, Emby, and a series
+  on no media server are judged alike, so Episode: Kept on TVDB is gone, and Pin to TVDB… stays in
+  the right-click menu of several series. A series matched on TVDB alone now has its card, Episode:
+  Missing TMDB is now Episode: Missing a Match and holds a series with neither provider's episodes,
+  and you can hide a series matched on TVDB alone. A card lists every TVDB order a scan or Fetch
+  Other Orders stored, such as DVD, Absolute, and the alternate orders, beside TMDB's, Fetch Other
+  TMDB Orders is now Fetch Other Orders and asks both providers, and Closest is the order of either
+  provider with the most files at the same episode number. The In Plex column and every line about
+  Plex show only where a Plex server holds the series.
+- **UI — Title Matching asks about TMDB only when Series Matching does.** Title: Potential Match,
+  Title: Missing TMDB, and the top bar no longer ask about a TMDB match for every series while
+  Series Matching, on the Metadata page of Settings, is TVDB alone, because Episode Matching needs
+  no TMDB match. Episode Matching works while TMDB or TVDB is turned on.
 - **UI — Show Folder Values is off by default.** Folder rows in Folder View show their folder's name
   across the row and no longer show what the files inside them share, because the table looks
   neater without the values. To see the values, turn on Show Folder Values in the Folder View group
