@@ -24,18 +24,6 @@ use App\Core\Utils\Json;
  */
 final class PreviewServer
 {
-    /**
-     * The branches whose schema steps a worktree's preview on the main checkout's data root may
-     * apply to the shared database copy, of which the first that exists counts.
-     */
-    public const array TRUNKS = ['develop', 'master'];
-
-    /**
-     * What `TABULARR_SHARED_COPY_STEPS` holds for a preview that may update no database, which
-     * no fingerprint of steps equals.
-     */
-    public const string NO_STEPS = 'none';
-
     /** The placeholder in a command argument that stands for the main checkout. */
     public const string MAIN_PLACEHOLDER = '{main}';
 
@@ -238,13 +226,12 @@ final class PreviewServer
     }
 
     /**
-     * Whether the preview serves a worktree's code on the main checkout's own data root, whose
-     * database copy only the schema steps the trunk has may update.
+     * Whether the data root is the main checkout's own, the one whose database copy every
+     * checkout on the machine shares, which then carries the marker that names the main checkout.
      */
-    public static function borrowsMainRoot(string $dataRoot, string $codeRoot, string $mainCheckout, HostPlatform $platform, string $home, bool $caseInsensitive): bool
+    public static function isMainRoot(string $dataRoot, string $mainCheckout, HostPlatform $platform, string $home, bool $caseInsensitive): bool
     {
-        return !self::samePath($codeRoot, $mainCheckout, $caseInsensitive)
-            && self::samePath($dataRoot, AppDataRoot::defaultRootFor($platform, $mainCheckout, $home), $caseInsensitive);
+        return self::samePath($dataRoot, AppDataRoot::defaultRootFor($platform, $mainCheckout, $home), $caseInsensitive);
     }
 
     /**
@@ -262,78 +249,6 @@ final class PreviewServer
         $directory = is_string($global['db_dir'] ?? null) ? trim($global['db_dir']) : '';
 
         return rtrim($directory !== '' ? $directory : rtrim($dataRoot, '/\\') . '/databases', '/\\') . '/' . MainDatabase::DEFAULT_FILE_NAME;
-    }
-
-    /**
-     * Each file's blob, by its path, from the lines `git ls-tree -r <branch> -- <folder>` prints.
-     *
-     * @return array<string, string>
-     */
-    public static function treeBlobs(string $lsTree): array
-    {
-        $blobs = [];
-        foreach (preg_split('/\R/', $lsTree) ?: [] as $line) {
-            if (preg_match('/^\d+ blob ([0-9a-f]+)\t(.+)$/', $line, $match) === 1) {
-                $blobs[$match[2]] = $match[1];
-            }
-        }
-
-        return $blobs;
-    }
-
-    /**
-     * `$file` relative to `$root`, with forward slashes as git writes it, or null when the file
-     * lies outside the root.
-     */
-    public static function relativeTo(string $root, string $file, bool $caseInsensitive): ?string
-    {
-        $root = rtrim(str_replace('\\', '/', $root), '/') . '/';
-        $file = str_replace('\\', '/', $file);
-        $inside = $caseInsensitive ? stripos($file, $root) === 0 : str_starts_with($file, $root);
-
-        return $inside ? substr($file, strlen($root)) : null;
-    }
-
-    /**
-     * The schema steps whose file the trunk does not hold, or holds with other contents, by
-     * class name. Two branches can each hold a different step with one version number, so the
-     * file's contents decide, and not the number.
-     *
-     * @param array<string, string|null> $stepFiles each step's file relative to the checkout, by class name
-     * @param array<string, string> $trunkBlobs each file's blob on the trunk, by path
-     * @param array<string, string> $treeBlobs each step file's blob in this checkout, by path
-     * @return list<string>
-     */
-    public static function stepsTrunkLacks(array $stepFiles, array $trunkBlobs, array $treeBlobs): array
-    {
-        $lacking = [];
-        foreach ($stepFiles as $class => $path) {
-            $blob = $path === null ? null : ($treeBlobs[$path] ?? null);
-            if ($blob === null || ($trunkBlobs[$path] ?? null) !== $blob) {
-                $lacking[] = $class;
-            }
-        }
-
-        return $lacking;
-    }
-
-    /**
-     * The refusal for a worktree's preview on the main checkout's data root whose
-     * `TABULARR_DB_PATH` names another database at another schema. Updating that database there
-     * writes its backup into the main checkout's data root and runs backup retention there from
-     * the rows the database holds, which a copy of the shared database shares with it.
-     */
-    public static function otherDatabaseRefusal(string $databasePath, string $dataRoot): string
-    {
-        return sprintf(
-            "TABULARR_DB_PATH names %s, which is not the database copy of the main checkout's data root, %s, and its schema "
-            . "is not this worktree's. Updating it there would write its backup into that data root and remove backups there "
-            . 'by the rows it holds, so the preview does not start. Start it on a private data root instead, with '
-            . '--data-root=<folder> before the -- of its launch configuration, as docs/RUNNING_LOCALLY.md "A worktree preview '
-            . 'on the shared copy" describes.',
-            $databasePath,
-            $dataRoot,
-        );
     }
 
     /** Whether two paths name one folder or file, ignoring the separators and, where asked, the case. */

@@ -8,79 +8,133 @@ use App\Core\Database\DatabaseFileInspector;
 use App\Core\Database\Migration\RuntimeSchemaMigrator;
 use App\Core\Database\Migration\SchemaMigrator;
 use App\Core\Database\Migration\SharedCopyGuard;
+use App\Core\Database\Migration\TrunkSchemaSteps;
 use App\Core\Database\SqliteConnection;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * A worktree's preview on the main checkout's data root opens the shared database copy only at
- * its own schema, or to bring an older copy up with the steps its preview compared with develop.
- * A copy newer than the code, or steps that changed since the preview started, hold the start
- * before anything opens the copy, and an install, which sets no variable, is never held.
+ * The main checkout's data root names the checkout whose code owns its database copy, and code
+ * from any other git checkout opens that copy only at its own schema, or to bring an older copy up
+ * with steps the trunk has. A copy newer than the code, a step the trunk lacks, and another
+ * database at another schema hold the start before anything opens the copy. A root without the
+ * marker, and a program folder that is not a git checkout, are never held.
  */
 final class SharedCopyGuardTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
+    private string $dataRoot;
+
     private string $mainPath;
+
+    private string $worktree;
+
+    /** @var list<list<string>> The git commands the guard ran. */
+    private array $gitCalls = [];
 
     protected function setUp(): void
     {
-        $this->mainPath = $this->createTemporaryDirectory('shared-copy') . '/tabularr.db';
+        $this->dataRoot = $this->createTemporaryDirectory('shared-copy');
+        mkdir($this->dataRoot . '/databases');
+        $this->mainPath = $this->dataRoot . '/databases/tabularr.db';
+        $this->worktree = $this->createTemporaryDirectory('worktree');
+        file_put_contents($this->worktree . '/.git', "gitdir: elsewhere\n");
     }
 
-    protected function tearDown(): void
-    {
-        putenv(SharedCopyGuard::ENV_VAR);
-        parent::tearDown();
-    }
-
-    public function testAnInstallIsNeverHeldWhateverTheCopy(): void
+    public function testARootWithoutTheMarkerIsNeverHeldWhateverTheCopy(): void
     {
         $this->stamp(SchemaMigrator::SCHEMA_VERSION + 1, RuntimeSchemaMigrator::SCHEMA_VERSION);
 
-        self::assertNull($this->guard()->refusal($this->mainPath));
+        self::assertNull(SharedCopyGuard::referenceCheckout($this->dataRoot));
+        self::assertNull($this->guard()->refusal($this->dataRoot, $this->worktree, $this->mainPath, $this->mainPath));
+        self::assertNull($this->guard()->watch($this->dataRoot, $this->worktree, $this->mainPath, $this->mainPath));
     }
 
-    public function testACopyAtTheCodesSchemaIsServed(): void
+    public function testTheMarkerNamesTheReferenceCheckoutWithForwardSlashes(): void
     {
-        putenv(SharedCopyGuard::ENV_VAR . '=steps-of-another-tree');
+        self::assertTrue(SharedCopyGuard::writeMarker($this->dataRoot, 'C:\\Work\\tabularr'));
+
+        self::assertSame('C:/Work/tabularr', SharedCopyGuard::referenceCheckout($this->dataRoot));
+        self::assertFileExists($this->dataRoot . '/' . SharedCopyGuard::MARKER_FILE_NAME);
+    }
+
+    public function testAMarkerThatNamesNoCheckoutHoldsNothing(): void
+    {
+        file_put_contents($this->dataRoot . '/' . SharedCopyGuard::MARKER_FILE_NAME, '{"reference_checkout": ""}');
+
+        self::assertNull(SharedCopyGuard::referenceCheckout($this->dataRoot));
+        self::assertFalse(SharedCopyGuard::holds($this->dataRoot, $this->worktree));
+    }
+
+    /** The checkout the marker names, and a program folder that is not a git checkout, are never held. */
+    public function testOnlyAnotherGitCheckoutIsHeld(): void
+    {
+        $main = $this->createTemporaryDirectory('main');
+        $installed = $this->createTemporaryDirectory('installed');
+        SharedCopyGuard::writeMarker($this->dataRoot, $main);
+
+        self::assertTrue(SharedCopyGuard::holds($this->dataRoot, $this->worktree));
+        self::assertFalse(SharedCopyGuard::holds($this->dataRoot, $main));
+        self::assertFalse(SharedCopyGuard::holds($this->dataRoot, $installed));
+    }
+
+    public function testACopyAtTheCodesSchemaIsServedWithoutAskingGit(): void
+    {
+        $this->markAnotherCheckout();
         $this->stamp(SchemaMigrator::SCHEMA_VERSION, RuntimeSchemaMigrator::SCHEMA_VERSION);
 
-        self::assertNull($this->guard()->refusal($this->mainPath), 'Nothing would change the copy.');
+        self::assertNull($this->guard()->refusal($this->dataRoot, $this->worktree, $this->mainPath, $this->mainPath), 'Nothing would change the copy.');
+        self::assertSame([], $this->gitCalls);
     }
 
-    public function testAnOlderCopyIsBroughtUpWithTheStepsThePreviewCompared(): void
+    public function testAnOlderCopyIsBroughtUpWhenTheTrunkHasEveryStep(): void
     {
-        putenv(SharedCopyGuard::ENV_VAR . '=' . SharedCopyGuard::fingerprint());
+        $this->markAnotherCheckout();
         $this->stamp(SchemaMigrator::SCHEMA_VERSION - 1, RuntimeSchemaMigrator::SCHEMA_VERSION - 1);
 
-        self::assertNull($this->guard()->refusal($this->mainPath));
+        self::assertNull($this->guard(lacking: [])->refusal($this->dataRoot, $this->worktree, $this->mainPath, $this->mainPath));
+        self::assertSame(['rev-parse', 'ls-tree', 'hash-object'], array_map(static fn(array $call): string => $call[0], $this->gitCalls));
     }
 
-    public function testAnOlderCopyIsHeldWhenTheStepsChangedSinceThePreviewStarted(): void
+    public function testAnOlderCopyIsHeldWhenTheTrunkLacksAStep(): void
     {
-        putenv(SharedCopyGuard::ENV_VAR . '=steps-before-a-merge');
+        $this->markAnotherCheckout();
         $this->stamp(SchemaMigrator::SCHEMA_VERSION - 1, RuntimeSchemaMigrator::SCHEMA_VERSION);
+        $lastStep = array_key_last(SharedCopyGuard::stepFiles());
+        self::assertNotNull($lastStep);
 
-        $refusal = $this->guard()->refusal($this->mainPath);
+        $refusal = $this->guard(lacking: [$lastStep])->refusal($this->dataRoot, $this->worktree, $this->mainPath, $this->mainPath);
 
         self::assertNotNull($refusal);
-        self::assertStringContainsString('changed after its preview started', $refusal);
-        self::assertStringContainsString(sprintf('from schema v%d and runtime schema v%d', SchemaMigrator::SCHEMA_VERSION - 1, RuntimeSchemaMigrator::SCHEMA_VERSION), $refusal);
+        self::assertStringContainsString('has schema steps that develop does not have, or has in another form: ' . substr((string) strrchr('\\' . $lastStep, '\\'), 1) . '.', $refusal);
+        self::assertStringContainsString(sprintf('is at schema v%d and runtime schema v%d', SchemaMigrator::SCHEMA_VERSION - 1, RuntimeSchemaMigrator::SCHEMA_VERSION), $refusal);
         self::assertStringContainsString('--data-root=<folder>', $refusal);
+        self::assertStringContainsString('TABULARR_DATA_DIR set to that folder for a script', $refusal);
     }
 
-    public function testACopyNewerThanTheCodeIsHeldEvenWithTheComparedSteps(): void
+    public function testAnOlderCopyIsHeldWhenGitCannotCompare(): void
     {
-        putenv(SharedCopyGuard::ENV_VAR . '=' . SharedCopyGuard::fingerprint());
+        $this->markAnotherCheckout();
+        $this->stamp(SchemaMigrator::SCHEMA_VERSION - 1, RuntimeSchemaMigrator::SCHEMA_VERSION);
+        $guard = new SharedCopyGuard(new DatabaseFileInspector(new SpyLogger()), new TrunkSchemaSteps(static fn(): ?string => null));
+
+        $refusal = $guard->refusal($this->dataRoot, $this->worktree, $this->mainPath, $this->mainPath);
+
+        self::assertNotNull($refusal);
+        self::assertStringContainsString('This repository has no develop or master branch', $refusal);
+    }
+
+    public function testACopyNewerThanTheCodeIsHeldWithoutAskingGit(): void
+    {
+        $this->markAnotherCheckout();
         foreach ([[1, 0], [0, 1]] as [$mainAhead, $runtimeAhead]) {
             @unlink($this->mainPath);
             @unlink(dirname($this->mainPath) . '/runtime.db');
             $this->stamp(SchemaMigrator::SCHEMA_VERSION + $mainAhead, RuntimeSchemaMigrator::SCHEMA_VERSION + $runtimeAhead);
 
-            $refusal = $this->guard()->refusal($this->mainPath);
+            $refusal = $this->guard(lacking: [])->refusal($this->dataRoot, $this->worktree, $this->mainPath, $this->mainPath);
 
             self::assertNotNull($refusal);
             self::assertStringContainsString(sprintf(
@@ -91,21 +145,38 @@ final class SharedCopyGuardTest extends TestCase
                 RuntimeSchemaMigrator::SCHEMA_VERSION,
             ), $refusal);
         }
+        self::assertSame([], $this->gitCalls);
+    }
+
+    /**
+     * `TABULARR_DB_PATH` at another database at another schema on the shared root is refused,
+     * because its update would write its backup there and prune there by the rows it holds.
+     */
+    public function testAnotherDatabaseAtAnotherSchemaIsHeld(): void
+    {
+        $this->markAnotherCheckout();
+        $this->stamp(SchemaMigrator::SCHEMA_VERSION - 1, RuntimeSchemaMigrator::SCHEMA_VERSION);
+
+        $refusal = $this->guard(lacking: [])->refusal($this->dataRoot, $this->worktree, $this->mainPath, $this->dataRoot . '/other/tabularr.db');
+
+        self::assertNotNull($refusal);
+        self::assertStringContainsString('TABULARR_DB_PATH names ', $refusal);
+        self::assertStringContainsString('which is not the database copy of the main checkout\'s data root', $refusal);
+        self::assertSame([], $this->gitCalls);
     }
 
     public function testTheCheckLeavesNoFileBesideTheCopy(): void
     {
-        putenv(SharedCopyGuard::ENV_VAR . '=steps-before-a-merge');
+        $this->markAnotherCheckout();
         $this->stamp(SchemaMigrator::SCHEMA_VERSION - 1, RuntimeSchemaMigrator::SCHEMA_VERSION);
         $before = scandir(dirname($this->mainPath));
 
-        $this->guard()->refusal($this->mainPath);
+        $this->guard(lacking: ['Elsewhere'])->refusal($this->dataRoot, $this->worktree, $this->mainPath, $this->mainPath);
 
         self::assertSame($before, scandir(dirname($this->mainPath)));
     }
 
-    /** Two step lists that differ in one step's file give two fingerprints. */
-    public function testTheFingerprintNamesEveryStep(): void
+    public function testEveryStepIsNamedWithItsFile(): void
     {
         $files = SharedCopyGuard::stepFiles();
 
@@ -113,27 +184,59 @@ final class SharedCopyGuardTest extends TestCase
         foreach ($files as $class => $file) {
             self::assertFileExists($file, $class);
         }
-        self::assertSame(SharedCopyGuard::fingerprint(), SharedCopyGuard::fingerprint());
-        self::assertMatchesRegularExpression('/^[0-9a-f]{64}$/', SharedCopyGuard::fingerprint());
     }
 
-    public function testTheUnlandedStepsRefusalNamesEachStepByItsClass(): void
+    /**
+     * A guard whose git says develop exists and holds every step but `$lacking`, or a guard whose
+     * git is never expected to run when `$lacking` is null.
+     *
+     * @param list<string>|null $lacking
+     */
+    private function guard(?array $lacking = null): SharedCopyGuard
     {
-        $refusal = SharedCopyGuard::unlandedStepsRefusal(
-            $this->mainPath,
-            ['main' => 310, 'runtime' => 106],
-            ['App\\Core\\Database\\Migration\\Steps\\V311StagedSplitReviewRows'],
-            'develop',
-        );
+        /** @param list<string> $arguments */
+        $git = function (string $checkout, array $arguments, string $input) use ($lacking): string {
+            $this->gitCalls[] = array_values(array_filter($arguments, 'is_string'));
+            if ($lacking === null) {
+                self::fail('Git was asked although the schemas settle the answer.');
+            }
 
-        self::assertStringContainsString('has schema steps that develop does not have, or has in another form: V311StagedSplitReviewRows.', $refusal);
-        self::assertStringContainsString('is at schema v310 and runtime schema v106', $refusal);
-        self::assertStringContainsString('Start the preview on a private data root', $refusal);
+            return match ($arguments[0]) {
+                'rev-parse' => "abc\n",
+                'ls-tree' => $this->listing($lacking),
+                default => implode("\n", array_map(static fn(string $path): string => sha1($path), array_filter(explode("\n", $input)))) . "\n",
+            };
+        };
+
+        return new SharedCopyGuard(new DatabaseFileInspector(new SpyLogger()), new TrunkSchemaSteps($git));
     }
 
-    private function guard(): SharedCopyGuard
+    /**
+     * A `git ls-tree` listing that holds every step file of this code with the blob the fake
+     * `hash-object` gives it, except the steps in `$lacking`.
+     *
+     * @param list<string> $lacking
+     */
+    private function listing(array $lacking): string
     {
-        return new SharedCopyGuard(new DatabaseFileInspector(new SpyLogger()));
+        $root = dirname(__DIR__, 5);
+        $lines = '';
+        foreach (SharedCopyGuard::stepFiles() as $class => $file) {
+            $path = (string) TrunkSchemaSteps::relativeTo($root, $file, true);
+            if (!in_array($class, $lacking, true)) {
+                $lines .= '100644 blob ' . sha1($path) . "\t" . $path . "\n";
+            }
+        }
+
+        return $lines;
+    }
+
+    /** Points the guard's checkout at this test's code, which the marker does not name. */
+    private function markAnotherCheckout(): void
+    {
+        $this->worktree = dirname(__DIR__, 5);
+        self::assertFileExists($this->worktree . '/.git', 'The suite runs from a git checkout.');
+        SharedCopyGuard::writeMarker($this->dataRoot, $this->createTemporaryDirectory('main'));
     }
 
     private function stamp(int $main, int $runtime): void

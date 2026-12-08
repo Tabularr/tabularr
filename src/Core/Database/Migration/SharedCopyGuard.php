@@ -6,54 +6,117 @@ namespace App\Core\Database\Migration;
 
 use App\Core\Database\DatabaseFileInspector;
 use App\Core\Database\RuntimeDatabase;
+use App\Core\Platform\HostPlatform;
+use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 
 /**
- * Holds a worktree's preview on the main checkout's data root to the schema steps develop has.
+ * Holds a worktree's code on the main checkout's data root to the schema steps develop has.
  *
  * A development machine's main checkout serves a copy of a real library, and every worktree's
- * preview serves the same data root. A worktree whose code holds a schema step develop does not
- * have would apply that step to the shared copy, write its backup into the shared root, and run
- * backup retention there, and every other checkout then meets a database it cannot read. So
- * `tools/preview-server.php` compares this worktree's steps with develop's before it starts and
- * refuses a worktree with a step develop lacks, or a copy newer than the worktree's code. When
- * it starts the preview, it names the steps it compared in {@see ENV_VAR}, as a fingerprint.
+ * preview, and every script a session runs with `TABULARR_DATA_DIR` at that root, opens the same
+ * copy. A worktree whose code holds a schema step develop does not have would apply that step to
+ * the copy, write its backup into the shared root, and run backup retention there, and every
+ * other checkout then meets a database it cannot read.
  *
- * The running app asks {@see refusal()} at every start, before anything opens the database. It
- * serves a copy at its own schema, and it brings an older copy up only while its steps are still
- * the ones the preview compared. A merge into the worktree while the preview runs changes them,
- * so the app then holds at a page that says why rather than apply steps nobody compared. No
- * package or installer sets the variable, so an installed app never asks.
+ * So the shared root says so itself. Its {@see MARKER_FILE_NAME} names the one checkout whose code
+ * owns the copy, the main checkout, and `tools/preview-server.php` writes it there. Every start
+ * on a root with the marker, web or command line, asks {@see refusal()} before anything opens
+ * the database, and code from any other git checkout opens the copy at its own schema, brings an
+ * older copy up only when every one of its steps is develop's, and never opens a copy newer than
+ * its code. A data root without the marker, which is every install's, is never held, and neither
+ * is a program folder that is not a git checkout, such as an installed app's that shares a root.
  */
 final readonly class SharedCopyGuard
 {
-    /** The fingerprint of the schema steps `tools/preview-server.php` compared with develop's. */
-    public const string ENV_VAR = 'TABULARR_SHARED_COPY_STEPS';
+    /** The file in a data root that names the checkout whose code owns the root's database copy. */
+    public const string MARKER_FILE_NAME = 'shared-copy.json';
 
-    public function __construct(private DatabaseFileInspector $inspector) {}
+    /** The key of {@see MARKER_FILE_NAME} that holds that checkout's folder. */
+    private const string MARKER_KEY = 'reference_checkout';
 
-    /**
-     * Why this start must not open the database at `$mainPath`, or null when it may.
-     *
-     * It is null when {@see ENV_VAR} is not set, when both schemas match this code's, and when
-     * the copy is older and this code's steps are the ones the preview compared with develop.
-     */
-    public function refusal(string $mainPath): ?string
+    public function __construct(private DatabaseFileInspector $inspector, private TrunkSchemaSteps $trunk) {}
+
+    /** The checkout the marker in `$dataRoot` names, or null when the root has no readable marker. */
+    public static function referenceCheckout(string $dataRoot): ?string
     {
-        $compared = trim((string) getenv(self::ENV_VAR));
-        if ($compared === '') {
+        $path = self::markerPath($dataRoot);
+        if (!is_file($path)) {
             return null;
         }
+        $document = Json::decodeValue(Json::withoutBom((string) @file_get_contents($path)), $jsonError);
+        $checkout = is_array($document) ? ($document[self::MARKER_KEY] ?? null) : null;
 
-        $versions = $this->versions($mainPath);
+        return is_string($checkout) && trim($checkout) !== '' ? trim($checkout) : null;
+    }
+
+    /** Writes the marker that names `$checkout` into `$dataRoot`, and says whether it is there. */
+    public static function writeMarker(string $dataRoot, string $checkout): bool
+    {
+        $json = Json::encodeValue([self::MARKER_KEY => PathNormalizer::normalize($checkout)], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+
+        return is_string($json) && file_put_contents(self::markerPath($dataRoot), $json . "\n") !== false;
+    }
+
+    /**
+     * Whether the code in `$codeRoot` is held on `$dataRoot`: the root's marker names another
+     * checkout, and `$codeRoot` is a git checkout.
+     */
+    public static function holds(string $dataRoot, string $codeRoot): bool
+    {
+        $reference = self::referenceCheckout($dataRoot);
+
+        return $reference !== null
+            && !PathNormalizer::equalsOnDisk($reference, $codeRoot)
+            && file_exists(rtrim($codeRoot, '/\\') . '/.git');
+    }
+
+    /**
+     * Why the code in `$codeRoot` must not open the database at `$mainPath` on `$dataRoot`, or
+     * null when it may. `$ownPath` is the root's own copy, which `$mainPath` differs from when
+     * `TABULARR_DB_PATH` names another database.
+     */
+    public function refusal(string $dataRoot, string $codeRoot, string $mainPath, string $ownPath): ?string
+    {
+        return self::holds($dataRoot, $codeRoot)
+            ? $this->refusalFor($dataRoot, $codeRoot, $mainPath, $ownPath, $this->versions($mainPath))
+            : null;
+    }
+
+    /**
+     * The watch a started worker asks at each request, or null when the code is not held on
+     * `$dataRoot`, so an install never pays for one.
+     */
+    public function watch(string $dataRoot, string $codeRoot, string $mainPath, string $ownPath): ?SharedCopyWatch
+    {
+        return self::holds($dataRoot, $codeRoot) ? new SharedCopyWatch($dataRoot, $codeRoot, $mainPath, $ownPath) : null;
+    }
+
+    /**
+     * The rule for held code, given the schemas the copy is at. A copy newer than the code is
+     * refused, a copy at the code's schema is served, another database at another schema is
+     * refused, and an older copy is brought up only when the trunk has every step of the code.
+     *
+     * @param array{main: ?int, runtime: ?int} $versions
+     */
+    public function refusalFor(string $dataRoot, string $codeRoot, string $mainPath, string $ownPath, array $versions): ?string
+    {
         if (self::isNewer($versions)) {
             return self::newerCopyRefusal($mainPath, $versions);
         }
-        if (self::matches($versions) || hash_equals($compared, self::fingerprint())) {
+        if (self::matches($versions)) {
             return null;
         }
+        if (!PathNormalizer::equalsOnDisk($mainPath, $ownPath)) {
+            return self::otherDatabaseRefusal($mainPath, $dataRoot);
+        }
 
-        return self::changedStepsRefusal($mainPath, $versions);
+        $compared = $this->trunk->compare($codeRoot, self::stepFiles(), HostPlatform::current()->isWindows());
+        if (is_string($compared)) {
+            return $compared . ' ' . ucfirst(self::wayOn());
+        }
+
+        return $compared['lacking'] === [] ? null : self::unlandedStepsRefusal($mainPath, $versions, $compared['lacking'], $compared['trunk']);
     }
 
     /**
@@ -110,21 +173,6 @@ final readonly class SharedCopyGuard
     }
 
     /**
-     * One hash of every schema step's class name, target version, and file, so two trees give
-     * the same fingerprint only when they hold the same steps.
-     */
-    public static function fingerprint(): string
-    {
-        $context = hash_init('sha256');
-        foreach ([...SchemaMigrator::migrationSteps(), ...RuntimeSchemaMigrator::migrationSteps()] as $step) {
-            $file = (string) (new \ReflectionClass($step))->getFileName();
-            hash_update($context, $step::class . "\0" . $step->targetVersion() . "\0" . (string) hash_file('sha256', $file) . "\n");
-        }
-
-        return hash_final($context);
-    }
-
-    /**
      * The refusal for a copy newer than this code.
      *
      * @param array{main: ?int, runtime: ?int} $versions
@@ -133,7 +181,7 @@ final readonly class SharedCopyGuard
     {
         return sprintf(
             'The shared database copy %s is at %s, which is newer than this worktree\'s code, at %s. '
-            . 'A preview from a worktree never opens a copy newer than its code on the main checkout\'s data root, '
+            . 'A worktree never opens a copy newer than its code on the main checkout\'s data root, '
             . 'so it does not start. Merge develop into this worktree, or %s',
             PathNormalizer::forDisplay($mainPath),
             self::describe($versions['main'], $versions['runtime']),
@@ -154,7 +202,7 @@ final readonly class SharedCopyGuard
 
         return sprintf(
             'This worktree\'s code, at %s, has schema steps that %s does not have, or has in another form: %s. '
-            . 'The shared database copy %s is at %s, and a preview from this worktree on the main checkout\'s data root '
+            . 'The shared database copy %s is at %s, and this worktree on the main checkout\'s data root '
             . 'could apply those steps to it, so it does not start. Only steps %s has may update that copy. %s',
             self::describe(SchemaMigrator::SCHEMA_VERSION, RuntimeSchemaMigrator::SCHEMA_VERSION),
             $trunk,
@@ -167,21 +215,27 @@ final readonly class SharedCopyGuard
     }
 
     /**
-     * The refusal for an older copy after this code's steps changed while the preview ran.
-     *
-     * @param array{main: ?int, runtime: ?int} $versions
+     * The refusal for a worktree on the main checkout's data root whose `TABULARR_DB_PATH` names
+     * another database at another schema. Updating that database there writes its backup into
+     * the main checkout's data root and runs backup retention there from the rows the database
+     * holds, which a copy of the shared database shares with it.
      */
-    public static function changedStepsRefusal(string $mainPath, array $versions): string
+    public static function otherDatabaseRefusal(string $databasePath, string $dataRoot): string
     {
         return sprintf(
-            'This worktree\'s schema steps changed after its preview started, so the preview cannot tell whether develop '
-            . 'has them, and it does not update the shared database copy %s from %s to %s. Restart the preview, which '
-            . 'compares the steps with develop again, or %s',
-            PathNormalizer::forDisplay($mainPath),
-            self::describe($versions['main'], $versions['runtime']),
-            self::describe(SchemaMigrator::SCHEMA_VERSION, RuntimeSchemaMigrator::SCHEMA_VERSION),
-            self::wayOn(),
+            "TABULARR_DB_PATH names %s, which is not the database copy of the main checkout's data root, %s, and its schema "
+            . "is not this worktree's. Updating it there would write its backup into that data root and remove backups there "
+            . 'by the rows it holds, so this worktree does not start. %s',
+            PathNormalizer::forDisplay($databasePath),
+            PathNormalizer::forDisplay($dataRoot),
+            ucfirst(self::wayOn()),
         );
+    }
+
+    /** The marker's path in `$dataRoot`. */
+    private static function markerPath(string $dataRoot): string
+    {
+        return rtrim($dataRoot, '/\\') . '/' . self::MARKER_FILE_NAME;
     }
 
     /** A main and a runtime schema version, as the refusals write them. */
@@ -197,8 +251,8 @@ final readonly class SharedCopyGuard
     /** The one way to try this code anyway, which ends each refusal. */
     private static function wayOn(): string
     {
-        return 'start the preview on a private data root that holds its own copy of the database, with '
-            . '--data-root=<folder> before the -- of its launch configuration, '
-            . 'as docs/RUNNING_LOCALLY.md "A worktree preview on the shared copy" describes.';
+        return 'use a private data root that holds its own copy of the database, with --data-root=<folder> before '
+            . 'the -- of a preview\'s launch configuration, or with TABULARR_DATA_DIR set to that folder for a script, '
+            . 'as docs/RUNNING_LOCALLY.md "A worktree on the shared copy" describes.';
     }
 }
