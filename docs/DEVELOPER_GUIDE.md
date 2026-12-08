@@ -13,13 +13,13 @@ covers:
 
 # Developer guide
 
-This guide holds the workflow and architecture detail behind the summary in `CLAUDE.md`.
-`CLAUDE.md` is loaded into every agent session, so it states what each rule asks. The
+This guide holds the workflow and architecture detail behind the summary in `AGENTS.md`.
+`AGENTS.md` is loaded into every agent session, so it states what each rule asks. The
 reasons, the mechanics, and the edge cases are here.
 
 ## Tooling notes
 
-These tools serve one area each. The everyday commands are the table in `CLAUDE.md`.
+These tools serve one area each. The everyday commands are the table in `AGENTS.md`.
 
 | Task | Command |
 |---|---|

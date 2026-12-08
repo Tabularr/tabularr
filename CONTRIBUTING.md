@@ -227,7 +227,7 @@ sources, and one of the Linux recipe changes the macOS runtime too, as [docs/PAC
 [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md) holds the coding standards, and most of
 them are enforced by custom PHPStan rules rather than by review. Read its opening rules and the
 sections your change touches. The architecture summary is in
-[CLAUDE.md](CLAUDE.md), which is written for a contributor and for a contributor's
+[AGENTS.md](AGENTS.md), which is written for a contributor and for a contributor's
 LLM alike.
 
 A guide or manual page follows the writing rules in

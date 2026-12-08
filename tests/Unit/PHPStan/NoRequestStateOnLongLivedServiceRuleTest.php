@@ -22,7 +22,7 @@ final class NoRequestStateOnLongLivedServiceRuleTest extends RuleTestCase
         . 'the first request or run through the process would pin its answer for every later one, '
         . 'silently and only under load. Read the value where you use it (a local, a method argument, '
         . 'or a template global rebuilt in WebRuntimeBootstrapper::beginRequest()); hold the per-run '
-        . 'options OBJECT and ask it live instead of freezing its answer. See CLAUDE.md "Runtime '
+        . 'options OBJECT and ask it live instead of freezing its answer. See AGENTS.md "Runtime '
         . 'shape" and CODING_STANDARDS.md "Caching & cross-worker invalidation" / "Task options — '
         . 'three tiers, one owner".';
 

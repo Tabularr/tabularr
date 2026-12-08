@@ -11,8 +11,8 @@ covers:
 # Coding standards
 
 This document holds the engineering standards, which are the rules a human teammate follows
-too. The behavioral rules for an AI agent live in [`CLAUDE.md`](../CLAUDE.md) and
-[`AGENTS.md`](../AGENTS.md).
+too. The behavioral rules for an AI agent live in [`AGENTS.md`](../AGENTS.md), which Claude Code
+loads through [`CLAUDE.md`](../CLAUDE.md).
 
 Every rule here is binding, and most are machine-enforced. The Enforced line names the
 PHPStan rules or tests, and their mechanics, allowlists, and edge cases are documented on the
