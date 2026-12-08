@@ -19,6 +19,7 @@ use App\MediaManager\MediaManagerTitleTaggers;
 use App\MediaManager\Models\MediaManagerFileRecord;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
@@ -892,6 +893,45 @@ final class FilenameTagTasksTest extends TestCase
     {
         yield 'no stored record yet' => [false];
         yield 'a stored record with no group' => [null];
+    }
+
+    /**
+     * A run asks Sonarr once for the files of a title, however many of its files Tabularr holds
+     * no group for, so a Sonarr that does not answer costs one wait a title rather than one a file,
+     * and the next run asks again.
+     */
+    #[DataProvider('sonarrAnswers')]
+    public function testARunAsksSonarrOnceATitleForTheGroupsItHoldsNone(bool $answers): void
+    {
+        $folder = '/library/Show (2020)/Season 01';
+        $paths = [];
+        foreach (['S01E01', 'S01E02', 'S01E03'] as $episode) {
+            $paths[] = $path = $folder . '/Show (2020) - ' . $episode . ' - [WEBDL-1080p] -GROUP.mkv';
+            $this->sonarrGroups[$path] = false;
+        }
+        $this->taskRunOptions->initialize(['release_groups' => ['-group']]);
+        $this->servarr->method('getTags')->willReturn([]);
+        $this->servarr->method('addTag')->willReturn(Result::successWithBool(true));
+        $this->servarr->expects(self::exactly(2))->method('getFilesByTitlePath')->willReturn($answers ? array_map(
+            static fn(string $path): ServarrApiFile => ServarrApiFile::fromApiData(['seriesId' => 1, 'relativePath' => 'Season 01/' . basename($path), 'releaseGroup' => 'GROUP'], 'seriesId'),
+            $paths,
+        ) : null);
+        $task = $this->makeTask();
+
+        foreach ([1, 2] as $run) {
+            self::assertInstanceOf(RunStartProcessorInterface::class, $task);
+            $task->beforeRun($paths);
+            foreach ($paths as $path) {
+                self::assertSame($answers, $task->processItem(new TaskRunFile($path))->getValue()->changed, 'run ' . $run);
+            }
+        }
+    }
+
+    /** @return iterable<string, array{bool}> */
+    public static function sonarrAnswers(): iterable
+    {
+        yield 'Sonarr answers' => [true];
+        yield 'Sonarr does not answer' => [false];
     }
 
     /** Only when Sonarr itself records no group for the file does the run skip with that reason. */

@@ -19,6 +19,7 @@ use App\MediaManager\MediaManagerTitleTagger;
 use App\MediaManager\MediaManagerTitleTaggers;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
@@ -47,8 +48,17 @@ use App\Tasks\Logging\BatchLogPresenter;
  * holds no group, as a file imported a second before its import trigger started the run has,
  * is looked up in Sonarr or Radarr itself.
  */
-abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements TaskOptionValidator
+abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements TaskOptionValidator, RunStartProcessorInterface
 {
+    /**
+     * What Sonarr or Radarr answered this run for each title's files, keyed by the title's folder,
+     * or by the file's folder when Tabularr knows no title for it, with null where it gave no
+     * answer. A run asks once a title, so a manager that does not answer costs one wait a title.
+     *
+     * @var array<string, array<string, string>|null>
+     */
+    private array $askedGroups = [];
+
     /** @var list<string> */
     public const array DEFAULT_TAG_LIST = [];
 
@@ -78,7 +88,6 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
 
     #[SkipReason(when: 'Sonarr or Radarr records no release group for the file, as for a file it does not track or a release whose group it could not tell, so Add Release Group Tags has no group to tag.')]
     private const string NO_RELEASE_GROUP = '{manager} records no release group for this file';
-
     public function __construct(
         Config           $config,
         LoggerInterface  $logger,
@@ -231,7 +240,7 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
      * does not track the file. A run of library files names each file's row, and a file a run
      * reached by path alone is looked up by it. When Tabularr's stored copy holds no group for
      * the file, as for a file the media manager imported a second before its import trigger
-     * started this run, the media manager is asked for the title's files, once.
+     * started this run, the media manager is asked for the title's files, once a run.
      */
     private function recordedReleaseGroup(TaskRunFile $file): ?string
     {
@@ -246,8 +255,11 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
             return $stored;
         }
 
-        $groups = $this->router->serviceFor($this->fileReaders, $path, 'getFilesByTitlePath')?->fileReleaseGroups($path) ?? [];
-        foreach ($groups as $recordedPath => $group) {
+        $title = $file->getTitlePath() ?? dirname($path);
+        if (!array_key_exists($title, $this->askedGroups)) {
+            $this->askedGroups[$title] = $this->router->serviceFor($this->fileReaders, $path, 'getFilesByTitlePath')?->fileReleaseGroups($path);
+        }
+        foreach ($this->askedGroups[$title] ?? [] as $recordedPath => $group) {
             if (self::namesFile((string) $recordedPath, $path)) {
                 $this->logger->verbose(sprintf(
                     'Tabularr holds no release group for the file yet, so %s was asked, and it records "%s".',
@@ -260,6 +272,13 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
         }
 
         return null;
+    }
+
+    /** Each run asks Sonarr or Radarr afresh. */
+    #[\Override]
+    public function beforeRun(array $files): void
+    {
+        $this->askedGroups = [];
     }
 
     /**
