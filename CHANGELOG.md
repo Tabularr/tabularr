@@ -2286,6 +2286,12 @@ changed anything.
   on Metadata Matches and on the movie's own page listed *Seasons unknown* among its signals, though
   a movie has no seasons. The signal is now left out for a movie.
 
+### Security
+
+- **Desktop — The desktop window reads JSON with serde_json 1.0.157.** The version before it had
+  three advisories, RUSTSEC-2026-0649, RUSTSEC-2026-0650, and RUSTSEC-2026-0659, which 1.0.157
+  fixes, so the crate audit of `composer security` names none of them.
+
 ## [0.1.0-beta] - 2026-12-03
 
 The first public release, and a beta. 0.0.1 was everything before GitHub.
