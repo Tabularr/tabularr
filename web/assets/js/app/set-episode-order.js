@@ -1135,6 +1135,52 @@ async function forgetKept(root, chosenParts) {
     return true;
 }
 
+/**
+ * Fetch Other Orders for one series whose order the dialog cannot list, because Tabularr never
+ * fetched the series' other orders, the fetch the series' card makes. It runs only when a person
+ * presses the button. The button spins and takes no second press while TMDB and TVDB answer, and
+ * the series is then read again in its place, under a cover, with the files the server shows wrong
+ * marked. A fetch that fails says why below the list and leaves the button to press again.
+ *
+ * @param {HTMLElement} button
+ */
+async function fetchOtherOrders(button) {
+    const root = dialog();
+    const part = button.closest("[data-set-order-series]");
+    if (!root || !(part instanceof HTMLElement)) {
+        return;
+    }
+    const pressed = /** @type {HTMLButtonElement} */ (button);
+    const box = button.closest("[data-set-order-unfetched]");
+    const busy = (/** @type {boolean} */ on) => {
+        pressed.disabled = on;
+        for (const element of [pressed, box]) {
+            element?.classList.toggle("htmx-request", on);
+        }
+    };
+    busy(true);
+    const response = await requestJson("/ui/title/" + encodeURIComponent(String(part.dataset.setOrderSeries)) + "/set-episode-order/fetch-orders", {json: {
+        connection: root.dataset.setOrderConnection,
+    }});
+    if (dialog() !== root) {
+        return;
+    }
+    if (!response.ok) {
+        busy(false);
+        say(root, response.message || "Tabularr could not fetch the other orders of this series.", {tone: "error"});
+        return;
+    }
+    const list = stepOf(root) === "detail" ? listPartOf(root, part) : null;
+    if (!await forgetKept(root, list ? [part, list] : [part])) {
+        busy(false);
+        return;
+    }
+    say(root, String(response.data?.data?.message ?? ""));
+    const uncover = coverWhileReading(part, wordsOf(root).readingSeries);
+    await readOne(root, part, String(part.dataset.setOrderWish)).finally(uncover);
+    sync(root);
+}
+
 /** Read Again from the server for the shown page. */
 async function readAgain() {
     const root = dialog();
@@ -1456,6 +1502,7 @@ registerActions({
     "set-episode-order.read-again": () => void readAgain(),
     "set-episode-order.read-one": (button) => void readOneAgain(button),
     "set-episode-order.new-orders": (button) => void lookForNewOrders(button),
+    "set-episode-order.fetch-orders": (button) => void fetchOtherOrders(button),
     "set-episode-order.episodes": filterEpisodes,
     "set-episode-order.choose-order": chooseOrder,
     "set-episode-order.library": showLibrary,

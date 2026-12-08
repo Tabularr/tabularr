@@ -122,7 +122,7 @@ final class FakeShowOrders implements MediaServerShowOrders
         }
         $shows = [];
         foreach ($this->items as $remoteId => $library) {
-            $shows[] = new ServerShow((string) $remoteId, $this->guid, 'Some Show', 2019, $library, 'Library ' . $library, $this->order, $this->offered, $this->libraryOrders[$library], $this->refreshedAt, 4, $this->fingerprintOf((string) $remoteId));
+            $shows[] = new ServerShow((string) $remoteId, $this->guid, 'Some Show', 2019, $library, 'Library ' . $library, $this->order, $this->offered, $this->libraryOrders[$library], $this->refreshedAt, 4, $this->fingerprintOf((string) $remoteId), numbersByFile: $this->numbersByFile);
         }
 
         return Result::successWithArray($shows);

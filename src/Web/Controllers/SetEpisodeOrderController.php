@@ -15,6 +15,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CsvWriter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DateFormatterFactory;
+use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MediaServer\EpisodeOrders\OrderServer;
@@ -148,7 +149,44 @@ final class SetEpisodeOrderController
             'dateFormatter' => $dates,
             'now'           => time(),
             'fix'           => $row ? null : $this->fix($preview, $key, $dates),
+            'fetchOrders'   => !$row && $this->ordersUnfetched($preview),
         ]));
+    }
+
+    /**
+     * Whether the series' other orders were never fetched where the dialog cannot list the episodes
+     * of the order on a server that takes each episode's number from its file, which lists only the
+     * orders Tabularr stores. The dialog then offers the fetch the series' card offers as Fetch
+     * Other Orders, which runs only when a person presses it.
+     */
+    private function ordersUnfetched(OrderPreview $preview): bool
+    {
+        if ($preview->problem === '' || $preview->plan !== null || !($preview->shows[0] ?? null)?->numbersByFile) {
+            return false;
+        }
+        $found = $this->review->rowFor($preview->titleId)->log($this->resultHandler, __METHOD__);
+
+        return $found->isSuccess() && $found->getValue()?->canFetchOrders === true;
+    }
+
+    /**
+     * POST /ui/title/{id}/set-episode-order/fetch-orders, the fetch Fetch Other Orders on the series'
+     * card makes: every order TMDB and TVDB offer for this one series, fetched and counted. The
+     * dialog's button asks it when a person presses it, and the dialog then reads the series again.
+     */
+    public function fetchOrders(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+        if ($titleId === null) {
+            $this->logger->notice('Set Episode Order fetched no orders: the request named no series.', LogCategory::forClass(self::class));
+
+            return ApiResponder::error('That series is no longer in the library.', 422, 'invalid_argument');
+        }
+        $done = $this->review->fetchOrders($titleId)->log($this->resultHandler, __METHOD__);
+
+        return $done->isFailure()
+            ? ApiResponder::error(ReaderMessage::of($done), 502, 'dependency_failure')
+            : ApiResponder::ok(['message' => 'Tabularr fetched the other orders of this series from ' . ListWords::joined($done->getValue()) . '.']);
     }
 
     /**

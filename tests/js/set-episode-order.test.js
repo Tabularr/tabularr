@@ -1088,6 +1088,58 @@ describe("set-episode-order", () => {
     });
 
     /**
+     * EPISODE-MATCHING-DIALOG-ROWS 2: a series whose other orders were never fetched offers Fetch
+     * Other Orders. Opening the dialog fetches nothing; the button fetches that one series' orders,
+     * spins while it waits, and the series is then read again in its place with its marks.
+     */
+    it("fetches a series' other orders only when its button is pressed, and reads the series again in place", async () => {
+        const root = one(9, {server: "Jellyfin"});
+        answers = {9: `<div data-set-order-read data-set-order-order="now" data-set-order-blocked><div class="callout" data-set-order-unfetched><button type="button" class="btn btn--holds-press" data-action="set-episode-order.fetch-orders">Fetch Other Orders</button></div></div>`};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        expect(posted.filter(({url}) => url.endsWith("/fetch-orders"))).toEqual([]);
+
+        /** @type {(value: unknown) => void} */
+        let answer = () => {};
+        requestJson.mockImplementationOnce((url, {json}) => {
+            posted.push({url, json});
+            return new Promise((resolve) => {
+                answer = resolve;
+            });
+        });
+        const button = /** @type {HTMLButtonElement} */ (document.querySelector("[data-action='set-episode-order.fetch-orders']"));
+        actions["set-episode-order.fetch-orders"](button);
+        await settle();
+        expect(posted.at(-1)).toEqual({url: "/ui/title/9/set-episode-order/fetch-orders", json: {connection: "plex-1"}});
+        expect([button.disabled, button.classList.contains("htmx-request"), button.closest("[data-set-order-unfetched]")?.classList.contains("htmx-request")]).toEqual([true, true, true]);
+
+        answers = {9: `<div data-set-order-read data-set-order-order="now" data-set-order-now><table><tbody><tr data-set-order-shown="1"></tr></tbody></table></div>`};
+        asked = [];
+        answer({ok: true, data: {data: {message: "Tabularr fetched the other orders of this series from TMDB and TVDB."}}});
+        await settle();
+        expect(posted.map(({url}) => url).slice(-2)).toEqual(["/ui/title/9/set-episode-order/fetch-orders", "/ui/set-episode-order/forget"]);
+        expect(asked.filter((url) => url.startsWith("/partials/title/9/set-episode-order"))).toHaveLength(1);
+        expect(document.querySelector("[data-set-order-shown='1']")).not.toBeNull();
+        expect(document.querySelector("[data-set-order-unfetched]")).toBeNull();
+        expect(document.querySelector("[data-set-order-status]")?.textContent).toContain("fetched the other orders");
+    });
+
+    it("leaves the button to press again when the fetch fails, and says why", async () => {
+        const root = one(9);
+        answers = {9: `<div data-set-order-read data-set-order-order="now"><div data-set-order-unfetched><button type="button" data-action="set-episode-order.fetch-orders">Fetch Other Orders</button></div></div>`};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        requestJson.mockImplementationOnce(() => Promise.resolve({ok: false, message: "TMDB did not answer."}));
+        const button = /** @type {HTMLButtonElement} */ (document.querySelector("[data-action='set-episode-order.fetch-orders']"));
+
+        actions["set-episode-order.fetch-orders"](button);
+        await settle();
+
+        expect([button.disabled, button.classList.contains("htmx-request")]).toEqual([false, false]);
+        expect(document.querySelector("[data-set-order-status]")?.textContent).toContain("TMDB did not answer.");
+    });
+
+    /**
      * EPISODE-MATCHING-DIALOG-ROWS 3: every sentence of the script that names a media server names
      * the one the dialog is for, which the view puts on the dialog's root, and never another.
      */

@@ -1718,6 +1718,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — Set Episode Order offers to fetch a series' other orders where it cannot list them.**
+  On Jellyfin and Emby, for a series whose other orders Tabularr had not fetched, the dialog could
+  not tell which files the server shows wrong, so its Shown as Wrong filter stayed empty. The
+  dialog now says so and offers Fetch Other Orders, the same fetch as on the series' card, which
+  runs only when you press it, and then draws the series again in place with its files marked.
+
 - **Connections — Set Episode Order on Jellyfin and Emby lists Aired for a series whose files all fit it.**
   Such a series has no stored order of its provider, so the dialog said that Tabularr cannot tell
   which episodes the server shows in Aired, and Set could not be reviewed, which was the common case
