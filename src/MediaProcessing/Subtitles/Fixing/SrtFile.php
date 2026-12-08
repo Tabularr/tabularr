@@ -75,6 +75,12 @@ class SrtFile
         private readonly EnglishRepairRule    $englishRepairRule,
         /** The subtitle's text when a caller supplies it, so the file at `$realPath` is never read. */
         private readonly ?string              $sourceText = null,
+        /**
+         * The text of the cues before the clean that ran first, one cue after another, or null when
+         * no clean ran. {@see LostMusicNotes} reads it, because the clean turns a lyric written
+         * between `#` signs into one between notes, which would hide the notes the subtitle lost.
+         */
+        private readonly ?string              $textBeforeClean = null,
     ) {
         $this->realPath = $realPath;
         $this->fileStats = new SubFixerStats();
@@ -100,9 +106,9 @@ class SrtFile
         $this->droppedLines = [];
         $this->readRefusal = null;
         $this->parseLines();
-        $cueTexts = array_map(static fn(TracedCue $cue): string => $cue->text, $this->sourceCues);
-        $this->englishRepairs = $this->englishRepairRule->appliesTo(implode("\n", $cueTexts));
-        $this->lostMusicNotes = $this->englishRepairs && LostMusicNotes::foundIn($cueTexts);
+        $cueText = implode("\n", array_map(static fn(TracedCue $cue): string => $cue->text, $this->sourceCues));
+        $this->englishRepairs = $this->englishRepairRule->appliesTo($cueText);
+        $this->lostMusicNotes = $this->englishRepairs && LostMusicNotes::foundIn($this->textBeforeClean ?? $cueText);
         // No step runs while the text rules do, because each rule records its own reason.
         $this->initLines();
         $this->initStats();

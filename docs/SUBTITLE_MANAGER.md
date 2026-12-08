@@ -915,7 +915,10 @@ the checks the same nameable language, and a correct subtitle in Italian, Polish
 which write "i" as a word, raises no `TextErrors`, named or not. In a subtitle that gets those
 repairs, the fixer also writes back as music notes the question marks that a code page with no
 music note, such as Windows-1252, left in their place, as in `?if it told that i love`, which
-`LostMusicNotes` decides once for the whole subtitle. It decides so when at least three lines open
+`LostMusicNotes` decides once for the whole subtitle. It reads the cues as they were before the
+clean that runs first, which `FixPreview` and Fix Subtitle Files pass to `SubFixerRunner`, because
+that clean turns a lyric between `#` signs into one between notes, and a subtitle may write some
+lyrics between `#` signs and lose the notes of others. It decides so when at least three lines open
 with a question mark before a word, no cue holds a music note in any form a repair turns into one,
 and no question mark stands between two letters, as a lost apostrophe leaves one in `don?t`. It
 then turns into notes a question mark that opens a word, one with a space before it and a space,

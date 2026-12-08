@@ -114,8 +114,28 @@ final class LostMusicNotesTest extends TestCase
 
     public function testASubtitleNeedsThreeLinesThatOpenWithAQuestionMarkBeforeAWord(): void
     {
-        self::assertFalse(LostMusicNotes::foundIn(['?la la', '?la la la', '?!', '? ?']));
-        self::assertTrue(LostMusicNotes::foundIn(['?la la', '?la la la', "<i>? la la la la</i>"]));
+        self::assertFalse(LostMusicNotes::foundIn("?la la
+?la la la
+?!
+? ?"));
+        self::assertTrue(LostMusicNotes::foundIn("?la la
+?la la la
+<i>? la la la la</i>"));
+    }
+
+    /**
+     * A subtitle may write some lyrics between # signs and lose the notes of others, as one of
+     * the contest's subtitles does. The clean that runs first turns the # lyric into a note, so the
+     * signs are read from the cues before the clean.
+     */
+    public function testALyricBetweenHashSignsDoesNotHideTheLostNotesAfterTheClean(): void
+    {
+        $cues = ['#So put another dime in the jukebox, baby #', '?la la la', '?la la la la', "?Doesn't mean you're gonna die ?"];
+
+        self::assertSame(
+            ['♪So put another dime in the jukebox, baby ♪', '♪la la la', '♪la la la la', "♪Doesn't mean you're gonna die ♪"],
+            $this->fixedCues('show.en.srt', $cues),
+        );
     }
 
     /**

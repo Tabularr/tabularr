@@ -136,9 +136,10 @@ final class SubFixerPipelineFactory
      *
      * Lives here rather than on {@see SubFixerPipeline} so that every `new` of a
      * class with injectable dependencies stays inside the factory. `$sourceText` replaces
-     * the file's text, so a preview never reads or needs the file.
+     * the file's text, so a preview never reads or needs the file. `$textBeforeClean` is the text of
+     * the cues before the clean that ran first, which {@see LostMusicNotes} reads.
      */
-    public function createSrtFile(SubFixerPipeline $pipeline, string $realPath, ?string $sourceText = null): SrtFile
+    public function createSrtFile(SubFixerPipeline $pipeline, string $realPath, ?string $sourceText = null, ?string $textBeforeClean = null): SrtFile
     {
         return new SrtFile(
             $realPath,
@@ -150,6 +151,7 @@ final class SubFixerPipelineFactory
             $pipeline->srtLineFactory,
             new EnglishRepairRule($this->englishByName(basename($realPath)), $this->detector),
             $sourceText,
+            $textBeforeClean,
         );
     }
 

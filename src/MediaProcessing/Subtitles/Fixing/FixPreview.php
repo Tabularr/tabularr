@@ -87,7 +87,8 @@ final readonly class FixPreview
 
         $flags = $this->mapper->map($taskOptions);
         $flags->NO_OVERLAPS_ENABLED = $noOverlaps;
-        $fixed = $this->runner->fixText($fixInput, $name, $flags);
+        $textBeforeClean = $fixInput === $text ? null : implode("\n", array_map(static fn(Cue $cue): string => $cue->text, $before->cues));
+        $fixed = $this->runner->fixText($fixInput, $name, $flags, $textBeforeClean);
         if ($fixed->isFailure()) {
             return $fixed;
         }

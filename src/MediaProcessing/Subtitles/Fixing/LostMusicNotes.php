@@ -21,7 +21,9 @@ use Closure;
  *
  * The signs are these. At least {@see MIN_OPENERS} lines open with a question mark before a word,
  * because a single one may be a typing slip. No cue holds a music note, in any of the forms that a
- * repair turns into one, because a subtitle that writes notes lost none. No question mark stands
+ * repair turns into one, because a subtitle that writes notes lost none. The signs are read from
+ * the text before the clean, because the clean turns a lyric between `#` signs into one between
+ * notes, and a subtitle may write some lyrics between `#` signs and lose the notes of others. No question mark stands
  * between two letters, as in `don?t`, because that subtitle lost its apostrophes or its letters as
  * well, and a question mark at the start of its lines may be a lost quotation mark.
  */
@@ -48,19 +50,15 @@ final class LostMusicNotes
     /**
      * Whether a subtitle shows the signs of lost notes.
      *
-     * @param list<string> $cueTexts the text of each of the subtitle's cues, as it was read
+     * @param string $cueText the text of the subtitle's cues, one after another, as the file holds them before any clean
      */
-    public static function foundIn(array $cueTexts): bool
+    public static function foundIn(string $cueText): bool
     {
-        $openers = 0;
-        foreach ($cueTexts as $text) {
-            if (preg_match(self::NOTE, $text) === 1 || preg_match(self::INSIDE_WORD, $text) === 1) {
-                return false;
-            }
-            $openers += (int) preg_match_all(self::OPENER, $text);
+        if (preg_match(self::NOTE, $cueText) === 1 || preg_match(self::INSIDE_WORD, $cueText) === 1) {
+            return false;
         }
 
-        return $openers >= self::MIN_OPENERS;
+        return (int) preg_match_all(self::OPENER, $cueText) >= self::MIN_OPENERS;
     }
 
     /**
