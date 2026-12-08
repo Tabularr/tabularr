@@ -15961,6 +15961,14 @@
                     "when": "No video track of the file carries a duration, so there is nothing to compare."
                 },
                 {
+                    "reason": "The file has no audio track",
+                    "when": "*Tracks to Compare* is Audio, and the file has no audio track, so there is nothing to compare."
+                },
+                {
+                    "reason": "The file has no subtitle track",
+                    "when": "*Tracks to Compare* is Subtitles, and the file has no subtitle track, so there is nothing to compare."
+                },
+                {
                     "reason": "Every audio and subtitle track ends within {tolerance} of the video",
                     "when": "*Tracks to Compare* is Audio and Subtitles, and every audio and subtitle track that carries a duration ends within *Track Overrun Tolerance* of the longest video track."
                 },

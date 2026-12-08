@@ -141,6 +141,28 @@ final class FindTracksLongerThanVideoTest extends TestCase
         self::assertSame('The file has no video duration', $outcome->report?->summary);
     }
 
+    /**
+     * A file with no track of the chosen kind has nothing to compare, so "Every subtitle track
+     * ends within" would be true of no track, and the file is skipped instead.
+     *
+     * @param array<string, mixed> $options
+     */
+    #[DataProvider('noTrackOfTheChosenKind')]
+    public function testAFileWithNoTrackOfTheChosenKindIsSkipped(MediaInfoRecord $record, array $options, string $summary): void
+    {
+        $outcome = $this->decide($record, $options);
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame($summary, $outcome->report?->summary);
+    }
+
+    /** @return iterable<string, array{MediaInfoRecord, array<string, mixed>, string}> */
+    public static function noTrackOfTheChosenKind(): iterable
+    {
+        yield 'subtitles' => [self::record([3600.0], [3655.0], []), ['tracks_to_compare' => 'subtitles'], 'The file has no subtitle track'];
+        yield 'audio' => [self::record([3600.0], [], [3655.0]), ['tracks_to_compare' => 'audio'], 'The file has no audio track'];
+    }
+
     public function testAMediaInfoFailureIsReturned(): void
     {
         $service = self::createStub(MediaInfoService::class);
