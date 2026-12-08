@@ -577,6 +577,23 @@ final class TaskDashboardContentViewTest extends TestCase
         self::assertStringNotContainsString('Retry deferred files', $this->renderHistory($job, selfRetryingTasks: ['remux']));
     }
 
+    /**
+     * A run that went back to the queue to wait has started before, and its row says what it
+     * waits for and when it looks again above its folder, where a queued run that never started
+     * shows no line.
+     */
+    public function testARunThatWaitsInTheQueueSaysWhatItWaitsFor(): void
+    {
+        $line = 'The Voice (2011) waits for S26E13, which is still being written. Tabularr asks Sonarr to rescan it once it is done. This run looks again at 6:18 PM.';
+        $row = ['id' => 23094, 'task_key' => 'remux', 'status' => 'queued', 'not_before' => '2026-10-16 10:05:00', 'target_paths_json' => json_encode(['/tv/The Voice (2011)']), 'latest_log_line' => $line, 'updated_at' => '2026-10-16 10:00:00'];
+
+        $waiting = $this->renderHistory(self::assertSucceeded(TaskJob::fromRow([...$row, 'started_at' => '2026-10-16 09:59:00'])));
+        self::assertStringContainsString(htmlspecialchars($line, ENT_QUOTES), $waiting);
+        self::assertStringContainsString('td-path-stack', $waiting, 'Its folder follows the line.');
+
+        self::assertStringNotContainsString(htmlspecialchars($line, ENT_QUOTES), $this->renderHistory(self::assertSucceeded(TaskJob::fromRow($row))));
+    }
+
     /** A task that looks at its busy files again by itself has not stopped short, so its run is never Nothing done. */
     public function testATaskThatRetriesItsDeferredFilesItselfIsNeverNothingDone(): void
     {
