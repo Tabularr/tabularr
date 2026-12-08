@@ -114,8 +114,7 @@ final class EpisodeMatchByTitleTest extends TestCase
      */
     public function testAFileThatGivesItsEpisodeUpTakesTheOneItsTitleNames(): void
     {
-        /** @param list<string> $servers */
-        $file = static fn(int $number, string $sonarr, string $date, string $title, array $servers): FileEpisode => new FileEpisode(
+        $file = static fn(int $number, string $sonarr, string $date, string $title, string ...$servers): FileEpisode => new FileEpisode(
             100 + $number,
             1,
             $number,
@@ -125,14 +124,14 @@ final class EpisodeMatchByTitleTest extends TestCase
             2700.0,
             [$number],
             'Modern Marvels (1993) - S01E0' . $number . ' - [SDTV][x265] - ' . $title . '.mkv',
-            $servers,
+            array_values($servers),
             '',
         );
         $files = [
-            $file(1, 'Fireworks', '1992-11-11', 'Grand Coulee Dam', ['296638']),
-            $file(2, 'Grand Coulee Dam', '1993-12-10', 'Empire State Building', ['296646', '320422']),
-            $file(3, 'Transatlantic Cable', '1998-08-17', 'Panama Canal', ['320408']),
-            $file(4, 'Empire State Building', '1994-01-21', 'Mount Rushmore', ['320418']),
+            $file(1, 'Fireworks', '1992-11-11', 'Grand Coulee Dam', '296638'),
+            $file(2, 'Grand Coulee Dam', '1993-12-10', 'Empire State Building', '296646', '320422'),
+            $file(3, 'Transatlantic Cable', '1998-08-17', 'Panama Canal', '320408'),
+            $file(4, 'Empire State Building', '1994-01-21', 'Mount Rushmore', '320418'),
             new FileEpisode(105, 1, 5, null, 'Panama Canal', '1994-03-04', null, [], '', [], ''),
         ];
         $episodes = [
