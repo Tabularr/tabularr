@@ -39,16 +39,17 @@ final class SubFixerRunner
      *
      * @param string $realPath The `.srt` to fix.
      * @param SubFixerOptions $options The run's options.
+     * @param string|null $textBeforeClean The text of the subtitle's cues before the clean that ran first, one cue after another, which {@see LostMusicNotes} reads, or null when no clean ran.
      * @return Result<SubFixerFileOutcome>
      */
-    public function fixFile(string $realPath, SubFixerOptions $options): Result
+    public function fixFile(string $realPath, SubFixerOptions $options, ?string $textBeforeClean = null): Result
     {
         if (!is_file(WindowsLongPath::forPhp($realPath))) {
             return Result::fileNotFoundFailure('Not a file: ' . LogText::path($realPath))->withCategory(LogCategory::forClass(self::class))
                 ->log($this->resultHandler, __METHOD__);
         }
 
-        return $this->fixOne($realPath, null, $options);
+        return $this->fixOne($realPath, null, $options, $textBeforeClean);
     }
 
     /**
@@ -57,15 +58,16 @@ final class SubFixerRunner
      * The Fix preview calls this. Nothing reads or writes `$sourcePath`, which names the
      * subtitle in the console and in the language rule for the English OCR repairs.
      *
+     * @param string|null $textBeforeClean The text of the subtitle's cues before the clean that ran first, as {@see fixFile()} takes it.
      * @return Result<SubFixerFileOutcome>
      */
-    public function fixText(string $text, string $sourcePath, SubFixerOptions $options): Result
+    public function fixText(string $text, string $sourcePath, SubFixerOptions $options, ?string $textBeforeClean = null): Result
     {
-        return $this->fixOne($sourcePath, $text, $options);
+        return $this->fixOne($sourcePath, $text, $options, $textBeforeClean);
     }
 
     /** @return Result<SubFixerFileOutcome> */
-    private function fixOne(string $realPath, ?string $sourceText, SubFixerOptions $options): Result
+    private function fixOne(string $realPath, ?string $sourceText, SubFixerOptions $options, ?string $textBeforeClean): Result
     {
         $pipelineResult = $this->pipelineFactory->create($options);
         if ($pipelineResult->isFailure()) {
@@ -75,7 +77,7 @@ final class SubFixerRunner
         }
         $pipeline = $pipelineResult->getValue();
 
-        $srtFile = $this->pipelineFactory->createSrtFile($pipeline, $realPath, $sourceText);
+        $srtFile = $this->pipelineFactory->createSrtFile($pipeline, $realPath, $sourceText, $textBeforeClean);
 
         ob_start();
         try {

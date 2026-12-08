@@ -80,6 +80,29 @@ final class SubtitleFixChecksTest extends TestCase
     }
 
     /**
+     * The music notes that a code page without one turned into question marks are text errors,
+     * and the real question marks of the same subtitle are not.
+     */
+    public function testMusicNotesThatACodePageLostAreTextErrors(): void
+    {
+        $texts = ['Where were you last night?', '?Boys and things that come dime a dozen ?', '?Hold me close', "Lord, what you're doing to me? ?", '?Dance with me', 'What?!'];
+
+        $findings = $this->checks()->findings(self::srt($texts), 'srt', [], [], 'en');
+
+        self::assertSame([SubtitleContentCheck::TextErrors], array_map(static fn(SubtitleContentFinding $finding): SubtitleContentCheck => $finding->check, $findings));
+        self::assertSame(4, $findings[0]->count);
+        self::assertSame('?Boys and things that come dime a dozen ?', $findings[0]->example);
+    }
+
+    /** A Spanish question that lost its opening mark is no lost note, so it raises no text error. */
+    public function testASpanishQuestionThatLostItsOpeningMarkIsNoTextError(): void
+    {
+        $texts = ['?Qué pasa?', '?Dónde estás?', '?Por qué no vienes?', 'No sé.'];
+
+        self::assertSame([], $this->checks()->findings(self::srt($texts), 'srt', [], [], 'es'));
+    }
+
+    /**
      * A malformed timing line inside a cue makes its line longer than the wrap length, but the
      * text corrections remove it before Fix measures the line, so the cue is a text error and
      * not a long line.

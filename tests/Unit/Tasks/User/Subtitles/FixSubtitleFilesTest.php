@@ -912,6 +912,33 @@ The fix would keep 5 of 12 cues.", FileReport::failure($result)->details[0]->tex
         self::assertStringNotContainsString('opensubtitles', (string) file_get_contents($path));
     }
 
+    /**
+     * A subtitle that writes some lyrics between # signs and lost the notes of others gets its
+     * lost notes back after the real cleaner ran first, because the fixer reads the signs of lost
+     * notes from the cues before the clean, where the # lyric is no note yet.
+     */
+    public function testLostMusicNotesAreToldFromTheCuesBeforeTheClean(): void
+    {
+        $path = $this->tempDir . '/Show.en.srt';
+        $cues = ['#So put another dime in the jukebox, baby #', '?If it told that I love', "?If I'm falling over you", "?Doesn't mean you're gonna die ?"];
+        $text = '';
+        foreach ($cues as $i => $cue) {
+            $text .= ($i + 1) . "\n" . sprintf('00:00:%02d,000 --> 00:00:%02d,000', 1 + $i * 4, 4 + $i * 4) . "\n" . $cue . "\n\n";
+        }
+        file_put_contents($path, $text);
+        $this->config->method('getAppDir')->willReturn(dirname(__DIR__, 5));
+        [, $this->subtitleCleaner] = SubtitleCleanerFactory::pipeline($this->config, self::createStub(DisplayUtils::class), $this->runOptions);
+        $this->givenTaskOptions([...FixBuiltInPresets::SAFE_TEXT, 'clean_first' => true, 'cleaning_languages' => []]);
+
+        $result = $this->newTask()->processItem(new TaskRunFile($path));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $fixed = (string) file_get_contents($path);
+        self::assertStringContainsString('♪So put another dime in the jukebox, baby ♪', $fixed);
+        self::assertStringContainsString("♪If it told that I love\n", $fixed);
+        self::assertStringContainsString("♪Doesn't mean you're gonna die ♪", $fixed);
+    }
+
     /** @return iterable<string, array{string, bool, bool, bool}> */
     public static function reportPaths(): iterable
     {

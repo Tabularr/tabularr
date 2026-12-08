@@ -1536,6 +1536,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — Repair Text Errors turns lost music notes back into notes.** A subtitle saved in
+  an encoding with no music note gets a question mark wherever a `♪` was, so its sung cues read
+  `?if it told that i love`, and Fix Subtitle Files used to leave the question mark there. In an
+  English subtitle where at least three lines start with a question mark before a word, no cue
+  holds a music note, and no question mark stands inside a word, Repair Text Errors now writes
+  those question marks as `♪` again, and the Fix step of Edit Subtitles shows the change under
+  Repair Text Errors. Real question marks, such as the one in `What?!`, stay, and so does every
+  question mark of a subtitle in another language, where it may be a lost `¿` or a lost capital
+  with an accent. New Subtitles counts such cues in its Text errors alert, and it reads every
+  listed subtitle again after the update to find them.
+- **Processing — Repair Text Errors and Repair Broken Characters repair an ellipsis that a wrong
+  encoding broke.** Text such as `â€¦that's` or `â¦that's` now becomes `…that's` in Fix Subtitle
+  Files, Clean Subtitle Files, and the conversions, and New Subtitles counts it in its Text errors
+  alert.
 - **Connections — Set Episode Order in Plex no longer waits three minutes for each series while
   Plex updates something else.** After it set a series' order, the task waited for Plex to finish
   every metadata update on the server, so a library refresh or another series' update held each

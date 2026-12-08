@@ -89,6 +89,7 @@ final class FixRuleTierTest extends TestCase
         yield 'an HTML escape code' => ['film.en.srt', 'Tom &amp; Jerry', 'Tom & Jerry'];
         yield 'an apostrophe escape code keeps the space after it' => ['film.en.srt', 'The boys&#39; car', "The boys' car"];
         yield 'a line break escape code' => ['film.en.srt', 'First row\NSecond row', "First row\nSecond row"];
+        yield 'an ellipsis a wrong encoding broke, and an apostrophe written twice' => ['film.en.srt', "-Well, I didn't.\n-â¦that''s-- Oh, okay.", "-Well, I didn't.\n-…that's-- Oh, okay."];
         yield 'a music note a wrong encoding broke' => ['film.en.srt', 'â™ª Sing along â™ª', '♪ Sing along ♪'];
         yield 'I misread as a small L before a contraction' => ['film.en.srt', "Wait, l'm coming.", "Wait, I'm coming."];
         yield 'I misread as a pipe before a contraction' => ['film.en.srt', "|'m here.", "I'm here."];
