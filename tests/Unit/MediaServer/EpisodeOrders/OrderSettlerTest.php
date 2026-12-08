@@ -43,6 +43,7 @@ final class OrderSettlerTest extends TestCase
 
         $differing = $this->settler()->wait($this->server($orders), self::show(), [self::planned()]);
 
+        self::assertTrue($differing->isSuccess());
         self::assertSame(0, $differing->getValue());
         self::assertSame(4, $orders->reads, 'The episodes are read until the planned one moved and two reads agree.');
         self::assertSame([500, 3000, 3000, 3000], $this->slept, 'The wait takes 9.5 s, not the 180 s the update of another item held it.');
@@ -54,7 +55,10 @@ final class OrderSettlerTest extends TestCase
         $own = new ServerActivity('u-1', 'Updating Metadata', 'Firefly S01', true);
         $orders = new ScriptedShowOrders([[$other], [$own], [$own], [], []], [[self::shown('A')], [self::shown('B')], [self::shown('B')]]);
 
-        self::assertSame(0, $this->settler()->wait($this->server($orders), self::show(), [self::planned()])->getValue());
+        $differing = $this->settler()->wait($this->server($orders), self::show(), [self::planned()]);
+
+        self::assertTrue($differing->isSuccess());
+        self::assertSame(0, $differing->getValue());
         self::assertSame(3, $orders->reads, 'No episode is read while the series\' own update is listed.');
         self::assertSame([500, 3000, 500, 500, 500], $this->slept);
     }
