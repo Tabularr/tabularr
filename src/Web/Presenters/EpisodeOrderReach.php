@@ -133,7 +133,11 @@ final readonly class EpisodeOrderReach
             self::DONE         => 'Done',
             self::NOT_NEEDED   => 'Not needed',
             self::NOT_POSSIBLE => 'Not possible',
-            self::CHECK        => 'Check in ' . ($this->typeLabel !== '' ? $this->typeLabel : 'Plex'),
+            self::CHECK        => match ($this->typeLabel) {
+                'Jellyfin' => 'Check in Jellyfin',
+                'Emby'     => 'Check in Emby',
+                default    => 'Check in Plex',
+            },
             default            => '',
         };
     }
