@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Integration\Core\Database\Migration;
 
 use App\Core\Database\Migration\SchemaMigrator;
-use App\Core\Database\Migration\SharedCopyGuard;
 use App\Core\Database\SqliteConnection;
 use App\Core\Process\ProcessEnvironment;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -50,7 +49,7 @@ final class SharedCopyCliTest extends TestCase
     #[DataProvider('scripts')]
     public function testAWorktreesScriptIsHeldAtACopyNewerThanItsCode(string $script, array $arguments): void
     {
-        SharedCopyGuard::writeMarker($this->root, $this->createTemporaryDirectory('main-checkout'));
+        $this->markRoot($this->createTemporaryDirectory('main-checkout'));
         $this->seed($this->root . '/db', SchemaMigrator::SCHEMA_VERSION + 1);
         $before = $this->fingerprints($this->root . '/db');
 
@@ -67,7 +66,7 @@ final class SharedCopyCliTest extends TestCase
      */
     public function testAWorktreesMigrationOfAnotherDatabaseIsHeld(): void
     {
-        SharedCopyGuard::writeMarker($this->root, $this->createTemporaryDirectory('main-checkout'));
+        $this->markRoot($this->createTemporaryDirectory('main-checkout'));
         mkdir($this->root . '/other');
         $this->seed($this->root . '/other', SchemaMigrator::SCHEMA_VERSION - 1);
         $before = $this->fingerprints($this->root . '/other');
@@ -82,7 +81,7 @@ final class SharedCopyCliTest extends TestCase
     /** The checkout the marker names runs as it does on any root, and meets the newer copy's own refusal. */
     public function testTheCheckoutTheMarkerNamesIsNotHeld(): void
     {
-        SharedCopyGuard::writeMarker($this->root, self::checkout());
+        $this->markRoot(self::checkout());
         $this->seed($this->root . '/db', SchemaMigrator::SCHEMA_VERSION + 1);
 
         [$exitCode, $output] = $this->runScript('bin/run.php', ['--list'], '');
@@ -164,5 +163,14 @@ final class SharedCopyCliTest extends TestCase
     private static function checkout(): string
     {
         return dirname(__DIR__, 5);
+    }
+
+    /**
+     * Writes the marker the main checkout's data root carries, naming `$checkout`, in the form
+     * `tools/preview-server.php` writes it.
+     */
+    private function markRoot(string $checkout): void
+    {
+        file_put_contents($this->root . '/shared-copy.json', (string) json_encode(['reference_checkout' => str_replace('\\', '/', $checkout)]));
     }
 }

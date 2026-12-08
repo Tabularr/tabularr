@@ -9,7 +9,6 @@ use App\Config\Loading\ConfigDocumentLoader;
 use App\Core\Background\BackgroundSupervisor;
 use App\Core\Database\Migration\RuntimeSchemaMigrator;
 use App\Core\Database\Migration\SchemaMigrator;
-use App\Core\Database\Migration\SharedCopyGuard;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\BootError;
 use App\Kernel\Bootstrap;
@@ -78,7 +77,7 @@ final class WebKernelSharedCopyTest extends TestCase
     #[DataProvider('heldCopies')]
     public function testThePreviewSaysWhyAndChangesNothingInTheRoot(int $version, string $folder, string $reason): void
     {
-        SharedCopyGuard::writeMarker($this->root, $this->createTemporaryDirectory('main-checkout'));
+        $this->markRoot($this->createTemporaryDirectory('main-checkout'));
         if ($folder !== 'db') {
             mkdir($this->root . '/' . $folder);
             putenv('TABULARR_DB_PATH=' . $this->root . '/' . $folder . '/tabularr.db');
@@ -133,7 +132,7 @@ final class WebKernelSharedCopyTest extends TestCase
         $built = new WebKernel(new Bootstrap());
         $built->warmRuntimeBootstrap();
         self::assertSame(SchemaMigrator::SCHEMA_VERSION, $this->schemaVersion(), 'A fresh copy was built at the code\'s schema.');
-        SharedCopyGuard::writeMarker($this->root, $this->createTemporaryDirectory('main-checkout'));
+        $this->markRoot($this->createTemporaryDirectory('main-checkout'));
 
         $kernel = new WebKernel(new Bootstrap());
         $kernel->warmRuntimeBootstrap();
@@ -196,5 +195,14 @@ final class WebKernelSharedCopyTest extends TestCase
         $config['connections'] = [];
 
         file_put_contents($this->root . '/config.json', (string) json_encode($config, JSON_PRETTY_PRINT));
+    }
+
+    /**
+     * Writes the marker the main checkout's data root carries, naming `$checkout`, in the form
+     * `tools/preview-server.php` writes it.
+     */
+    private function markRoot(string $checkout): void
+    {
+        file_put_contents($this->root . '/shared-copy.json', (string) json_encode(['reference_checkout' => str_replace('\\', '/', $checkout)]));
     }
 }
