@@ -632,6 +632,7 @@ until 1.0.
 | Thanks | One line by hand, with the names `git shortlog -sn <last tag>..<this tag>` lists beside the maintainer's. Left out when there are none |
 | Downloads and checksums | The published files, with `SHA256SUMS` |
 | License and no warranty | The text below, which README and the download page carry too. `LicenseDeclarationTest` holds the three together |
+| Full Changelog | GitHub's comparison of this release's tag with the tag of the release before it, the newest dated block below this one in `CHANGELOG.md`, as the last line, the way GitHub's own release notes end. The first release has none |
 
 ```markdown
 <summary>
@@ -671,4 +672,6 @@ version 3 or later, with the additional terms in NOTICE. It comes with no warran
 the law allows.
 
 Tabularr can rename, change, and delete files. Keep backups of anything you cannot replace.
+
+**Full Changelog**: https://github.com/tabularr/tabularr/compare/v<previous version>...v<version>
 ```

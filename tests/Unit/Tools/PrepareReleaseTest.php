@@ -1242,7 +1242,11 @@ final class PrepareReleaseTest extends TestCase
         self::assertStringContainsString("| Windows runtime, to build the packages | [frankenphp-9.9.9-windows-x86_64.zip]({$address}frankenphp-9.9.9-windows-x86_64.zip) |\n", $post);
         self::assertStringContainsString("| Licenses of what these files hold | [THIRD-PARTY-NOTICES.txt]({$address}THIRD-PARTY-NOTICES.txt) |\n", $post);
         self::assertSame(count(ReleaseFile::cases()) + count(self::builders()) + 1, substr_count($post, $address));
-        self::assertStringEndsWith("Keep backups of anything you cannot replace.\n", $post);
+        self::assertStringEndsWith(
+            "Keep backups of anything you cannot replace.\n\n"
+            . "**Full Changelog**: https://github.com/tabularr/tabularr/compare/v0.1.0-beta...v0.2.0-beta\n",
+            $post,
+        );
         self::assertStringNotContainsString('Older', $post);
         self::assertStringNotContainsString('A refactor', $post);
     }
@@ -1252,7 +1256,7 @@ final class PrepareReleaseTest extends TestCase
     {
         $doc = (string) file_get_contents(self::REPOSITORY . '/docs/VERSIONING.md');
         self::assertSame(1, preg_match('/^## The release post\n.*?^```markdown\n(.*?)^```$/ms', $doc, $template));
-        $flat = static fn(string $text): string => (string) preg_replace('/\s+/', ' ', str_replace('0.2.0-beta', '<version>', $text));
+        $flat = static fn(string $text): string => (string) preg_replace('/\s+/', ' ', str_replace(['0.2.0-beta', '0.1.0-beta'], ['<version>', '<previous version>'], $text));
         $post = $flat(ReleasePost::text($this->facts(), self::CHANGELOG, self::HIGHLIGHTS));
         $fixed = array_filter(
             explode("\n\n", trim($template[1] ?? '')),
@@ -1290,6 +1294,20 @@ final class PrepareReleaseTest extends TestCase
         $post = ReleasePost::text($this->facts(), "## [0.2.0-beta] - 2026-12-01\n\nThe summary.\n\n### Added\n\n- **UI — A new thing.**\n", "---\nhighlights: []\n---\n");
 
         self::assertStringContainsString("without one.\n\n[Every change", $post);
+        self::assertStringNotContainsString('Full Changelog', $post, 'The first release has no release before it to compare with.');
+    }
+
+    /** The comparison starts at the newest dated release below this one, whatever lies between. */
+    public function testTheFullChangelogComparesWithTheReleaseBefore(): void
+    {
+        $changelog = "## [Unreleased]\n\n## [0.3.0-beta] - 2027-01-02\n\nThe summary.\n\n"
+            . "## [0.2.1-beta] - 2026-12-20\n\nEarlier.\n\n## [0.2.0-beta] - 2026-12-01\n\nOlder.\n";
+        $facts = new ReleaseFacts('0.3.0-beta', '0.3.0.1-beta', str_repeat('a', 40), 'beta', '{}', []);
+
+        self::assertStringEndsWith(
+            "\n\n**Full Changelog**: https://github.com/tabularr/tabularr/compare/v0.2.1-beta...v0.3.0-beta\n",
+            ReleasePost::text($facts, $changelog, "---\nhighlights: []\n---\n"),
+        );
     }
 
     #[DataProvider('incompletePosts')]

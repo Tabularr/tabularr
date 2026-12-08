@@ -79,7 +79,7 @@ use Site\View\SiteUrls;
 
 <footer>
     <div class="wrap">
-        <div><a class="brand" href="<?= Html::e($view->urls->main('/')) ?>"><?= Logo::lockupHtml(24) ?></a><p class="tag">Every file. Every track. Every source. One table.</p><p class="made-by">Created by Christian Malazarte &middot; &copy; 2023&ndash;2026 <span>Free software under the <a href="<?= Html::e($view->urls->main('/download#license')) ?>">GNU AGPL</a></span></p></div>
+        <div><a class="brand" href="<?= Html::e($view->urls->main('/')) ?>"><?= Logo::lockupHtml(24) ?></a><p class="tag">Every file. Every track. Every source. One table.</p><p class="made-by">Created by Christian Malazarte, &copy; 2023&ndash;2026 <span>Free software under the <a href="<?= Html::e($view->urls->main('/download#license')) ?>">GNU AGPL</a></span></p></div>
         <div><h4 class="caps">Product</h4><?php foreach ($view->product() as [$label, $href]): ?><a href="<?= Html::e($href) ?>"><?= Html::e($label) ?></a><?php endforeach; ?></div>
         <div><h4 class="caps">Docs</h4><?php foreach ($view->docs() as [$label, $href]): ?><a href="<?= Html::e($href) ?>"><?= Html::e($label) ?></a><?php endforeach; ?></div>
         <div><h4 class="caps">Project</h4><a href="<?= Html::e($view->urls->main('/about')) ?>">About</a><a href="<?= Html::e($view->urls->main('/brand')) ?>">Brand</a><a href="<?= Html::e($view->urls->main('/download#license')) ?>">License</a><a href="<?= Html::e($view->urls->main('/feedback')) ?>">Feedback</a><a href="<?= Html::e($view->urls->main(LayoutView::PRIVACY)) ?>">Privacy</a></div>

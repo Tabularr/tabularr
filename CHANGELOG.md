@@ -6,33 +6,302 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0-beta] - 2026-12-08
+
+The second beta. 0.2.0-beta finishes work that didn't make it into 0.1.0 and fixes what came up
+since. It is a minor version because it changes the database, and from 0.2.0 on, an older version
+that finds a database a newer version changed offers to restore the backup the update made before it
+changed anything.
+
 ### Before You Update
 
+- **Library — Shorten Long Filenames is now Shorten Long Paths for Windows, and it keeps a number of
+  characters rather than of words.** *Fewest Words Kept in the Title* and *Fewest Words Kept in the
+  Show's Title* are now *Fewest Characters Kept in the Title* and *Fewest Characters Kept in the
+  Show's Title*, with 12 characters of the episode's or the movie's title and 20 of the show's title
+  by default. A saved run, preset, schedule, or trigger that set a number of words takes these
+  defaults, because a count of words is no count of characters, so set the new options again where
+  you changed the old ones. With the defaults, more files may fail than before, because a title
+  keeps more of itself, and the new *Shorten the Title Folder* option can make room for them. The
+  task keeps its key, so saved runs, schedules, triggers, and the API keep working, and a system
+  schedule, a preset, or a trigger that Tabularr named after the old name takes the new one, while a
+  name you gave stays. The manual page moved to
+  `/manual/rename-tasks/shorten-long-paths-for-windows`.
+- **Processing — Remove Subtitles in Other Languages and Remove Audio in Other Languages keep `en`
+  and `mul` by default.** *Subtitle Languages to Keep* and *Audio Languages to Keep* started on
+  `en`, `und`, and `mul`, and `und` changed nothing, because *Remove Undetermined Subtitles* and
+  *Remove Undetermined Audio* decide a track with no language before the list is read. The update
+  gives the new default to every preset and schedule that held the old one, in any order, and to
+  each run still waiting in the queue, so these tasks remove what they removed before. A list you
+  changed keeps every language you gave it, `und` included, and a run that already ran keeps the
+  list it ran with in its Run Info.
+- **Connections — A trigger that starts a task no longer runs it for a file that Sonarr, Radarr, or
+  Lidarr renamed.** Only a trigger that starts a library scan acts on a rename, because a renamed
+  file is a file the library already holds. A webhook that still sends the rename event to another
+  trigger starts nothing, and the trigger's *Activity* says which event to uncheck in that webhook
+  in the app. The webhook Tabularr adds for such a trigger checks only *On File Import* and *On File
+  Upgrade*, or *On Release Import* and *On Upgrade* in Lidarr, and is named *Tabularr:* and the
+  task's name.
+- **Deploy — On a Mac that runs Tabularr's server with Homebrew, update it with Homebrew too.** The
+  Mac app opens only a server that carries Tabularr's signature, and a Homebrew server from
+  0.1.0-beta carries none, so run `brew upgrade tabularr` in Terminal when you update the Mac app.
+- **UI — The Metadata line of the detail band and the Metadata Sources column fill in at the next
+  library scan.** Tabularr now records how many of a title's details each source gave, and the next
+  library scan or *Rebuild Title Metadata* works that out for every title from what the sources
+  already sent, with no request to any of them. Until then, a title shows no Metadata line and an
+  empty Metadata Sources cell.
 - **UI — Folder rows no longer show their values unless you turn them on.** Show Folder Values is
   off by default now, so if you never changed it, Folder View shows each folder row's name alone
   after the update. Turn on Show Folder Values in the Folder View group of the media table's
   options menu to see the values again.
-- **Library — Shorten Long Paths for Windows forgets how many words it kept.** *Fewest Words Kept in
-  the Title* and *Fewest Words Kept in the Show's Title* are now *Fewest Characters Kept in the
-  Title* and *Fewest Characters Kept in the Show's Title*, with 12 characters of the episode's or
-  the movie's title and 20 of the show's title by default. A saved run, preset, schedule, or
-  trigger that set a number of words takes these defaults, because a count of words is no count of
-  characters, so set the new options again where you changed the old ones. One that keeps 20
-  characters of the title takes 12, and one that keeps another number keeps it. With the
-  defaults, more files may fail than before, because a title keeps more of itself, and *Shorten the
-  Title Folder* can make room for them.
-- **Deploy — On a Mac that runs Tabularr's server with Homebrew, update it with Homebrew too.** The
-  Mac app opens only a server that carries Tabularr's signature, and a Homebrew server from
-  0.1.0-beta carries none, so run `brew upgrade tabularr` in Terminal when you update the Mac app.
 - **Processing — Split Multi-Episode Files no longer splits a file whose cut nothing confirms unless
   you allow it.** A saved run, preset, schedule, or trigger of the task with Allow Unconfirmed Cuts
   off now skips a file with no black screen or chapter mark near a cut, where it used to cut the
   file at the exact half and hold the parts in Staged Files. To keep splitting such files, turn on
   Allow Unconfirmed Cuts, under Advanced in the task's options, and keep Auto-accept Output off when
   you want to check the parts before they replace the original.
+- **Performance — The update keeps Tabularr closed for about two and a half minutes on a library of
+  a million files.** On a library of 1,072,115 files, on a computer with 4 cores, the Media Table
+  answered 141 seconds after Tabularr started with the new version. The backup that the update makes
+  before it changes the database took 126 seconds of that, 114 of them for the check that the backup
+  is whole, and every step that changes the database took 13 seconds together, of which the index of
+  file names that the Media Table's Search box reads took about 8. The backup is compressed after
+  Tabularr opens again, so the update page shows for less time than before. A smaller library waits
+  less, because the backup and the new indexes grow with the database.
 
 ### Added
 
+- **Processing — New Subtitles works out each subtitle's alerts in the background, and each alert
+  opens the step that fixes it.** Once a subtitle is listed on New Subtitles, whether a scan, the
+  folder watcher, Bazarr, a task, or List Existing Subtitles listed it, the system task Read New
+  Subtitles reads it, ten at a time and the newest first, so the page already shows its alerts when
+  you open it, and an open page draws each row again as soon as the task has read it. The task never
+  runs while a library scan runs, and it does not count toward the most tasks that run at once. The
+  extractions of embedded subtitle tracks that it asks for wait while a library scan runs, and an
+  extraction that Edit Subtitles or an open page asks for still runs and goes before them, because a
+  person waits for it. An *Alerts* menu after *Language* narrows the list to one kind of alert, such
+  as Reads as Another Language, Ads Found, Timing, or No Alerts, each with how many subtitles show
+  it. The menu always lists every kind, and a kind no subtitle shows has 0 in a muted color, so a
+  check such as Reads as Another Language never looks gone. The list is drawn first and the menu
+  counts once the list is on screen, so counting a large list no longer holds the page back. A
+  subtitle Tabularr has not read yet is under *Not Read*. An address such as
+  `/new-subtitles?alert=reads_as` opens that kind, and the show, origin, and language the page
+  remembers fill in only what the address leaves out. *Select All Shown* then takes every subtitle
+  of that kind on every page, so *Move to Trash* deletes them all. Pressing an alert opens the step
+  of *Edit Subtitles* that fixes it, such as *Clean* for *Ads found* or *Basic Sync* for *Ends 44 s
+  late*, with any offset or speed the alert names filled in, and *Review* highlights every step that
+  answers one of the subtitle's alerts.
+- **Tasks — Run for Real works while a dry run waits or works.** When the first results of a dry run
+  already look right, *Run for Real* in the task monitor no longer waits for the dry run to finish.
+  Its question says that the dry run stops first and that the real run takes every file the dry run
+  was given, including the files it has not reached yet. The dry run then ends as canceled, and its
+  monitor has a button that opens the real run. The Task Monitor moves to the real run every time,
+  also when a live update draws its footer again while the request runs. A task that cannot run for
+  real, such as one while Library Access is read only, says why and leaves the dry run working. A
+  series that the stopped dry run of Lock Titles and Summaries in Media Servers never reached is
+  locked as each media server shows it then.
+- **UI — Metadata Matches' search finds a title by its ID.** The search field of every view of
+  Metadata Matches finds a title by its TMDB, TVDB, or IMDb ID, such as `tmdb-85940`,
+  `tvdb-356032`, or `tt9348718`, and a series by the ID of a TMDB episode group Tabularr fetched for
+  it, as well as by its name, year, and folder name. The field's placeholder says that IDs work, and
+  a link whose address holds a search opens the view already searched.
+- **UI — The Order tab opens the place on Metadata Matches that lists the series.** When a series
+  waits under Episode: Order Found or Episode: No Match, or a media server shows some of its files
+  as the wrong episode, its Order tab has one button, such as *Open Episode: No Match*, that opens
+  that view with the series found by its TMDB ID.
+- **Docs — The manual says what the Order tab shows and how to search by an ID.** The episode
+  orders page describes the Order tab that changes nothing, and the Metadata Matches page lists
+  each kind of ID the search field takes.
+- **UI — Compare Episodes ends in Set in Tabularr and Set in Plex.** The foot of *Compare
+  Episodes* holds *Close*, *Set in Tabularr*, which numbers the series by the order compared and
+  turns into *Undo* once pressed, and *Set in Plex*. *Set in Plex* sets the order at once when Plex
+  would show every file as the list does and no watch mark can move, and otherwise opens *Set
+  Episode Order in Plex* on that order with the files that change shown, the reason it opened, and
+  *Back* to the comparison. An order Plex does not offer for the series leaves *Set in Plex* off,
+  with the reason beside it. A *Compare Episodes* opened from the *Task Monitor* opens *Set Episode
+  Order in Plex* over it and goes *Back* there, so the *Task Monitor* stays open under both.
+- **UI — Set in Tabularr lists every series whose episode order you set.** A view of that name
+  under *Episode Matching* on *Metadata Matches* lists each series whose order a person set in
+  Tabularr, the newest first, with *Undo* on each, and every *Use in Tabularr* button is named *Set
+  in Tabularr*.
+- **UI — Your Matches lists every title match you chose.** A view of that name under *Title
+  Matching* on *Metadata Matches* lists each match a person chose, the newest first, with *Clear
+  Decision* on each.
+- **Tasks — Add Streaming Service Tags removes duplicate service tags.** With *Remove Duplicate
+  Service Tags* on, a title that carries two or more tags from *Streaming Services to Tag* keeps
+  the one listed first and loses the rest, as *Remove Duplicate Group Tags* does in *Add Release
+  Group Tags*. The option is off by default, and a dry run lists the tags it would remove.
+- **UI — The Move to Folder and Copy to Folder dialogs show the destination under its field,** with
+  each folder name read in its own direction.
+- **UI — A Library Folder column and condition name the folder of a library that holds each file.**
+  The column picker offers Library Folder beside Library, and its cells show the folder of the
+  file's library, as the Libraries page lists its folders, that holds the file. The filter builder
+  lists every library's folders under the library's name, with the library beside each path, and a
+  search for a library's name finds its folders, so you pick a folder rather than type a path,
+  though a path typed by hand still works. The condition finds its files through the index of the
+  folders they are in, so it answers at once on a library of a million files. A condition keeps
+  working after its folder moves, a condition on a folder no library has anymore matches no file and
+  shows Removed Folder, and an exported or shared preset carries each folder by its path, as it
+  carries a library by its name. An API search names the folder by its path too.
+- **Backup — The support exports download from the Logs page.** Once *Create Export* or *Create Log
+  Export* has run, the *Support* section of *Settings*, *Logs* has a button for each file it wrote:
+  *Download Library* and *Download Task Logs and Events* for the database export, and *Download Logs*
+  for the log export. Each opens the *Download Support Export* dialog, which asks for your current
+  password while sign-in is on, as a backup's download does, because the file holds the paths and
+  titles of your library, and its address works only in your own browser for a minute.
+- **Backup — Back Up Database shows in Backup History while it runs, and says how far it is.** The
+  running backup shows on top of the list on the Backups page of Settings, also when another tab or
+  a schedule started it, where the list left it out until its file was written. Its row reads
+  *Creating, 45%*, the task monitor and the row's tooltip show the copy of the database, the check
+  of the copy, and the compression as they run, such as *Copying the database: 2.61 GB of 6.30 GB.*,
+  and the list changes the row to *Created* by itself when the backup finishes.
+- **Backup — A backup that was stopped or that failed stays in Backup History for a day.** Its row
+  says *Stopped* or *Failed* and why beside the backup's name: *Stopped by a person*, *Stopped when
+  Tabularr stopped*, or the reason it failed, such as *The disk was full.* It has no size and no
+  *Download* or *Restore* button, because it has no file, retention never counts it, and the list
+  removes it a day after the backup ended. A failed backup used to leave no row, and a stopped one a
+  row the list hid.
+- **Tasks — Run Task's System tiles say what each task changes.** Each tile carries an effect label
+  as the other tiles do, *Library data* for the tasks that change no file and only what Tabularr
+  knows of your library, *Irreversible* on *Find Unrecorded Trash Files*, whose *Delete* removes
+  files for good, and *Adds files* or *Connected apps* where those fit. *Get Latest from TMDB* and
+  *Get Latest from TVDB* carry their connection's chip, as the tasks of one media server do.
+- **Library — Shorten Long Paths for Windows can shorten the title folder too.** With the new
+  *Shorten the Title Folder* option, off by default, a file that still cannot fit once its own name
+  is cut gets a shorter title folder: the title part of the folder's name is cut after a whole word
+  with three dots, and the year and the tags in brackets or braces stay, so `The Very Long Show
+  Title (2024) {tvdb-1}` can become `The Very Long... (2024) {tvdb-1}`. Sonarr or Radarr moves the
+  folder, so it holds the new path and keeps every file's history, and the media servers are told.
+  The folder is cut once for the title, by the most any of its files needs, down to *Fewest
+  Characters Kept in the Folder's Title*, 20 by default, and no season folder or library folder
+  changes. A title no Sonarr or Radarr holds keeps its folder, and so does a folder Sonarr or Radarr
+  cannot or does not move, and the result says why. A folder whose name holds no ID tag that each
+  media server showing its library reads, such as `{tmdb-603}` for Plex or `[tmdbid-603]` for
+  Jellyfin, keeps its name too, because a media server matches a folder without one by its name and
+  could match the shorter name to another work, and the result says how to add the ID through the
+  folder format in Sonarr or Radarr. Plex also reads an IMDb ID in brackets, such as
+  `[imdbid-tt0133093]`, so a folder named that way for Jellyfin is cut on a library both show. The
+  title and its files keep their history in Tabularr at the new folder. A dry run lists each folder
+  it would rename once, with the files the shorter folder lets fit, and a file that fits only
+  because its folder is shorter counts as one that would change, or in a real run as one that was
+  renamed, because its path changes. A folder or a file that the task shortened stays shortened:
+  *Rename Title Folders to Match Media Manager* skips a folder it shortened while *Rename Kept
+  Folder Names* is off, *Find Renamed Title Folders* lists the folder as kept, with *Kept, Shortened
+  for Windows* in its Kept column, and *Rename Files in Media Manager* skips a file that still has
+  the shorter name, with a reason that says so, unless its new option *Rename Shortened Files* is
+  on. A file renamed since by anything else is renamed as usual.
+- **UI — The detail band names every source a title's details came from.** The band of the Media
+  Table says, for example, *Metadata from Radarr, TMDB, and Plex*, the source that gave the most
+  details first, where it said *Metadata from TheTVDB* alone for any title TVDB answered for. A
+  title from Sonarr also names TheTVDB, a title from Radarr names TMDB, and an album from Lidarr
+  names MusicBrainz, where that manager's details come from, even when that source gave no detail of
+  its own. Each name links to the title's page in that source where Tabularr knows one, and its
+  tooltip says how many of the title's details it gave. NFO files and File tags are named without a
+  link, and a title whose sources gave nothing shows no line. The line takes two lines at most
+  beside the tabs, and where it needs more it moves under the tabs to the top of the open sheet, so
+  the band keeps one layout and one height at every width.
+- **UI — The Media Table has a Metadata Sources column and filter.** *Metadata Sources*, under
+  *Title*, lists the sources a title's details came from, the source that gave the most first, and
+  names a media manager's source right after it, as the detail band does, so a series from Sonarr
+  reads "Sonarr, TheTVDB, Plex". Its filter finds the titles a source gave anything to, such as
+  every title TMDB gave details to, and a filter on TheTVDB, TMDB, or MusicBrainz also finds the
+  titles whose details came from Sonarr, Radarr, or Lidarr.
+- **Desktop — A launch that asks for another port says which port the open Tabularr keeps.**
+  Opening Tabularr with `--port=N` while it is already open opens a new window on the server the
+  open Tabularr shows, as every launch on Windows does, and a dialog in that window names the port
+  it keeps and the one you asked for. It says to close every Tabularr window, or on Linux and macOS
+  to quit Tabularr from its icon in the tray or the menu bar, and then to open Tabularr again with
+  `--port=N`.
+- **Tasks — Run Task's folder step has a Libraries list, where checking a library checks all its
+  folders.** The step opens on *Library Paths*, the list of every library folder, each time. The up
+  arrow button above it goes to *Libraries*, which lists your libraries in the order *Settings*,
+  *Libraries* shows them, under an *All Library Paths* row that goes back. Checking a library checks
+  every folder it holds, a library with only some of its folders checked shows a bar in its box, and
+  the arrow at the end of its row opens a list of that library's folders alone. A check made on one
+  list shows on the others, the line under the list names what is checked, such as “The Movies
+  library and 1 other folder are selected.”, and *Select All* checks everything on the list that is
+  open. The run still gets the folders, so saved runs and the API work as before. The *Browse
+  folders* list of the *Move* and *Copy* dialogs says *Library Paths* too, where it said
+  *Libraries*.
+- **Tasks — Two library folders with the same name say which library each belongs to.** On
+  *Library Paths*, in Run Task and in the *Browse folders* list of the *Move* and *Copy*
+  dialogs, a folder whose name another library's folder shares, such as two folders called
+  `Movies`, shows its library after its name, such as “in the Kids Movies library”.
+- **Settings — Every list of tags on the Title Tags page has one menu for a tag, and a connection's
+  Imported list sets each link's direction.** The menu of a tag in *All tags* is now the menu of a
+  tag in every list of the page. A connection's *Imported* list on *Settings*, *Title Tags* has a
+  *Direction* column that says *Pull* or *Both Ways*, and each row's menu holds *Direction* and
+  *Unlink…* for its link. Checking links there shows the selection bar of *All tags*, with *Set
+  Group*, *Set Appearance…*, *Archive*, and *Clear*, and adds *Direction*, whose two choices each
+  say what they do, and *Unlink…*, which asks once and then unlinks every checked link. The bar
+  stays pinned under the page's title while a long list scrolls, and in a pane too narrow for their
+  words its buttons show only their icons. An action from a connection's list answers with that
+  list, and its counts and the left column stay current.
+- **UI — The Templates view of the preset builders links to the page where you share a preset.**
+  *Share a Preset on presets.tabularr.com*, beside *Back* at the bottom of *Templates* in the
+  column, filter, and style builders, opens presets.tabularr.com's form for sending a preset in a
+  new tab, where you can paste a preset's text from *Export*. It is there whether Online Presets is
+  on or off, because sharing asks nothing of it.
+- **Settings — A library path can move to another library while its files stay where they are.**
+  *Move to Library…*, in the menu of each path on *Settings*, *Libraries*, moves the path to the
+  library you choose in its dialog. Its files stay live and keep their MediaInfo and their matches
+  in Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby, the path keeps its own settings and its first
+  scan, and no scan or read starts. Nothing changes on disk or in those apps. A config.json edited
+  by hand that moves a path from one library to another in one edit is applied at the next start
+  too, where the bulk deletion guard held it before. Tabularr then points every file under the path
+  at its new library, at most 500 folders at a time, so another change made meanwhile waits at most
+  about 0.3 seconds, and when Tabularr stops in between, its next start finishes it.
+- **Settings — Each library names the view the Media Table switches to when you pick it.** The *Add
+  Library* and *Edit Library* dialogs on *Settings*, *Libraries* have a *Default View* with *Last
+  Used*, *Flat*, *Folder*, *Tree*, and *Posters*, each with the icon of its view button. A library
+  added there starts on *Last Used*, which leaves the Media Table in your own view. Setup's *Add
+  Library* dialog shows the *Default View* under *Media Type*, and choosing a media type chooses a
+  view, *Flat* for a movie library, *Folder* for a TV library, and *Last Used* for any other, as it
+  does for each library Setup suggests from Sonarr, Radarr, Lidarr, or a media server. When you pick
+  one library whose view is not *Last Used*, or several that all name the same view, the Media Table
+  switches to it, and while it shows, the view buttons carry an accent edge with a tooltip such as
+  *Flat View, set by the Movies library.* A library's view is never remembered as yours, and a view
+  you pick by hand meanwhile lasts until you pick libraries again. The choice is kept in the
+  library's entry in config.json, so a backup of the settings carries it.
+- **UI — Every ID on Metadata Matches has a button that copies it.** Pointing at an ID on a
+  title, in a candidate's *Details*, or in the table after *Confirm* shows a copy button after it,
+  and the site's name before the ID still links to the title's page on that site.
+- **UI — Metadata Matches marks an ID that its site no longer holds.** An ID that TMDB or TVDB
+  answered it no longer holds reads *No longer exists* after it, and pointing at the mark says that
+  the site deleted the record or merged it into the record of another title.
+- **UI — The Seasons row of a candidate's Details says how many of your episodes the record
+  holds.** A line under the record's seasons, such as “Holds 14 of the 15 episodes on disk”, says
+  what the row's score measures, so two season counts that read differently but score in full are
+  no longer a puzzle.
+- **Connections — Plex shows a match you choose on Metadata Matches without a refresh by hand.**
+  When a Plex takes a title's text from the Tabularr Metadata Provider, Tabularr asks it to refresh
+  the title once the details of the match you confirmed are fetched, and the line after *Confirm*
+  says so. When that Plex matched the title to another show or movie, the line says that too, and
+  that *Fix Match* in Plex changes it. This holds also for a title in a library that *Add to Plex*
+  has just given the provider, before Plex's next sync.
+- **Docs — The website sends a manual page's old address to its new one.** The pages of Shorten
+  Long Paths for Windows and Rename Files to Episode Order moved when their tasks were renamed, and
+  a bookmark or a link to `/manual/rename-tasks/shorten-long-filenames` or
+  `/manual/rename-tasks/rename-to-episode-order` now opens the page at its new address.
+- **Docs — The Mac guides say what macOS asks, where Shut Down is, and show the Mac app as it is
+  now.** The Mac app and Homebrew on a Mac guides say to choose Allow when macOS asks, soon after
+  Tabularr first starts, whether Tabularr may find devices on local networks, because without it
+  Tabularr cannot reach Sonarr, Radarr, Plex, or any other app on another computer, and that
+  Tabularr is listed under System Settings → Privacy & Security → Local Network, where you can turn
+  it on later. The Homebrew guide says that macOS 15 and earlier can show "Item from unidentified
+  developer" under Tabularr's name in Login Items, and that the entry is still Tabularr's own
+  service. Both say where *Shut Down* is, in the menu under the power button at the top right of
+  Tabularr, and their pictures of the menu bar menu, the window, Login Items, and the questions
+  macOS asks were taken again on macOS 27 in dark and light.
+- **Docs — The manual says how automatic matching weighs each signal.** "How a title gets matched
+  by name" on the Metadata Matches page says how much the name, the year, the seasons, the
+  runtime, the audio language, and the provider's own order each count, how a near year or
+  runtime scores, and the three things a candidate needs to be matched without you: a score of at
+  least 85%, a lead of at least 10 points, and a name that scores at least 90%.
+- **Internal — A development install can send TMDB's requests to a stand-in.** While development
+  mode is on, `development.tmdb_base_url` in `config.json` names the address that TMDB's requests
+  and its connection test go to, so a test machine can confirm a match and watch Plex take the new
+  text without TMDB's key or network. Any other install ignores it.
 - **Connections — Sync Title Tags reaches Jellyfin and Emby.** Title tags link to the tags of
   Jellyfin and Emby as they link to Plex labels, so a tag you add in Tabularr reaches the movie or
   series on the server, and a tag added on the server comes into Tabularr when it syncs. Each server
@@ -46,21 +315,6 @@ All notable changes to this project are documented here. The format follows
   photos the server holds. A plain scan fills in a title that has no cast yet, and Scan & Update
   reads the cast again. Each server's cast stays its own, so turning a server off or clearing its
   data removes only the cast it brought.
-
-- **Processing — New Subtitles works out each subtitle's alerts in the background.** Once a
-  subtitle is listed on New Subtitles, whether a scan, the folder watcher, Bazarr, a task, or List
-  Existing Subtitles listed it, the system task Read New Subtitles reads it, ten at a time and the
-  newest first, so the page already shows its alerts when you open it. An open page draws each row
-  again as soon as the task has read it. The task never runs while a library scan runs, and it
-  does not count toward the most tasks that run at once.
-- **UI — New Subtitles has an Alerts filter.** A menu after Language narrows the list to one kind
-  of alert, such as Reads as Another Language, Ads Found, Timing, or No Alerts, each with how many
-  subtitles show it, so you can deal with all the subtitles of one kind at once. The menu always
-  lists every kind, and a kind no subtitle shows has 0 in a muted color, so a check such as Reads
-  as Another Language never looks gone while no subtitle reads as another language. Select All Shown
-  then takes every subtitle of that kind on every page, so Move to Trash deletes them all. A
-  subtitle Tabularr has not read yet is under Not Read. The address holds your choice, but the page
-  does not remember it for your next visit.
 - **Connections — Lock and Unlock Titles and Summaries work in Jellyfin and Emby.** The two tasks
   lock and unlock a series' or a movie's title and summary in every Plex, Jellyfin, and Emby server
   that holds it, so a refresh in any of them keeps the text you see in Tabularr. Their names now say
@@ -89,433 +343,25 @@ All notable changes to this project are documented here. The format follows
   page shows Set Episode Order in Plex with each file beside the episode Plex shows now and the one it
   will show, and a New Subtitles section shows the list's alerts beside *Fix* in Edit Subtitles
   repairing broken music notes and removing advertisements.
-- **Tasks — Run for Real works while a dry run waits or works.** When the first results of a dry
-  run already look right, *Run for Real* in the task monitor no longer waits for the dry run to
-  finish. Its question says that the dry run stops first and that the real run takes every file the
-  dry run was given, including the files it has not reached yet. The dry run then ends as canceled,
-  and its monitor has a button that opens the real run. A task that cannot run for real, such as one
-  while Library Access is read only, says why and leaves the dry run working. A series that the
-  stopped dry run of Lock Titles and Summaries in Media Servers never reached is locked as each
-  media server shows it then.
-
-- **UI — Metadata Matches' search finds a title by its ID.** The search field of every view of
-  Metadata Matches finds a title by its TMDB, TVDB, or IMDb ID, such as `tmdb-85940`,
-  `tvdb-356032`, or `tt9348718`, and a series by the ID of a TMDB episode group Tabularr fetched for
-  it, as well as by its name, year, and folder name. The field's placeholder says that IDs work, and
-  a link whose address holds a search opens the view already searched.
-- **UI — The Order tab opens the place on Metadata Matches that lists the series.** When a series
-  waits under Episode: Order Found or Episode: No Match, or a media server shows some of its files
-  as the wrong episode, its Order tab has one button, such as *Open Episode: No Match*, that opens
-  that view with the series found by its TMDB ID.
-- **Docs — The manual says what the Order tab shows and how to search by an ID.** The episode
-  orders page describes the Order tab that changes nothing, and the Metadata Matches page lists
-  each kind of ID the search field takes.
-- **Connections — A development install can send TMDB's requests to a stand-in.** While
-  development mode is on, `development.tmdb_base_url` in `config.json` names the address that
-  TMDB's requests and its connection test go to, so a test machine can confirm a match and watch
-  Plex take the new text without TMDB's key or network. Any other install ignores it.
-- **UI — Compare Episodes ends in Set in Tabularr and Set in Plex.** The foot of *Compare
-  Episodes* holds *Close*, *Set in Tabularr*, which numbers the series by the order compared and
-  turns into *Undo* once pressed, and *Set in Plex*. *Set in Plex* sets the order at once when Plex
-  would show every file as the list does and no watch mark can move, and otherwise opens *Set
-  Episode Order in Plex* on that order with the files that change shown, the reason it opened, and
-  *Back* to the comparison. An order Plex does not offer for the series leaves *Set in Plex* off,
-  with the reason beside it. A *Compare Episodes* opened from the *Task Monitor* opens *Set Episode
-  Order in Plex* over it and goes *Back* there, so the *Task Monitor* stays open under both.
-- **UI — Set in Tabularr lists every series whose episode order you set.** A view of that name
-  under *Episode Matching* on *Metadata Matches* lists each series whose order a person set in
-  Tabularr, the newest first, with *Undo* on each, and every *Use in Tabularr* button is named *Set
-  in Tabularr*.
-- **UI — Your Matches lists every title match you chose.** A view of that name under *Title
-  Matching* on *Metadata Matches* lists each match a person chose, the newest first, with *Clear
-  Decision* on each.
-
-- **Tasks — Add Streaming Service Tags removes duplicate service tags.** With *Remove Duplicate
-  Service Tags* on, a title that carries two or more tags from *Streaming Services to Tag* keeps
-  the one listed first and loses the rest, as *Remove Duplicate Group Tags* does in *Add Release
-  Group Tags*. The option is off by default, and a dry run lists the tags it would remove.
-
-- **UI — The episode order card says when the newest episode does not fit.** On *Metadata
-  Matches*, the card of a continuing series whose newest episode does not fit the episode order
-  Tabularr uses says so in one sentence under its table. The *Move to Folder* and *Copy to Folder*
-  dialogs show the destination under its field, with each folder name read in its own direction.
-- **UI — A Library Folder column and condition name the folder of a library that holds each file.**
-  The column picker offers Library Folder beside Library, and its cells show the folder of the
-  file's library, as the Libraries page lists its folders, that holds the file. The filter builder
-  lists every library's folders under the library's name, so you pick a folder rather than type a
-  path. A condition keeps working after its folder moves, a condition on a folder no library has
-  anymore matches no file and shows Removed Folder, and an exported or shared preset carries each
-  folder by its path, as it carries a library by its name. An API search names the folder by its
-  path too.
-- **Backup — The support exports download from the Logs page.** Once *Create Export* or *Create Log
-  Export* has run, the *Support* section of *Settings*, *Logs* has a button for each file it wrote:
-  *Download Library* and *Download Task Logs and Events* for the database export, and *Download Logs*
-  for the log export. Each opens the *Download Support Export* dialog, which asks for your current
-  password while sign-in is on, as a backup's download does, because the file holds the paths and
-  titles of your library, and its address works only in your own browser for a minute.
-
-- **Backup — Back Up Database says how far it is.** The task monitor shows the copy of the
-  database, the check of the copy, and the compression as they run, such as *Copying the database:
-  2.61 GB of 6.30 GB.*, and the backup's row in *Backup History* reads *Creating, 45%* with that line
-  as its tooltip, where both said 20 percent for the whole run, three to five minutes on a large
-  library.
-
-- **Backup — A backup that was stopped or that failed stays in Backup History for a day.** Its row
-  says *Stopped* or *Failed* and why beside the backup's name: *Stopped by a person*, *Stopped when
-  Tabularr stopped*, or the reason it failed, such as *The disk was full.* It has no size and no
-  *Download* or *Restore* button, because it has no file, retention never counts it, and the list
-  removes it a day after the backup ended. A failed backup used to leave no row, and a stopped one a
-  row the list hid.
-
-- **Tasks — Run Task's System tiles say what each task changes.** Each tile carries an effect label
-  as the other tiles do, *Library data* for the tasks that change no file and only what Tabularr
-  knows of your library, *Irreversible* on *Find Unrecorded Trash Files*, whose *Delete* removes
-  files for good, and *Adds files* or *Connected apps* where those fit. *Get Latest from TMDB* and
-  *Get Latest from TVDB* carry their connection's chip, as the tasks of one media server do.
-
-- **Docs — Install with Docker says how to run Tabularr day to day and how to remove it.** Run It Day
-  to Day gives the commands that stop it, start it, and show its log, and Remove It says that
-  `docker compose down` keeps the data volume and which command deletes it as well.
-
-- **Docs — Install on Linux names the systems no package fits.** Gentoo, NixOS, and the rest run
-  Tabularr with Docker or rootless Podman, and the four package guides say what to do when an NFS
-  share's folders belong to a group number this computer has no name for.
-
-- **Library — Shorten Long Paths for Windows can shorten the title folder too.** With the new
-  *Shorten the Title Folder* option, off by default, a file that still cannot fit once its own name
-  is cut gets a shorter title folder: the title part of the folder's name is cut after a whole word
-  with three dots, and the year and the tags in brackets or braces stay, so `The Very Long Show
-  Title (2024) {tvdb-1}` can become `The Very Long... (2024) {tvdb-1}`. Sonarr or Radarr moves the
-  folder, so it holds the new path and keeps every file's history, and the media servers are told.
-  The folder is cut once for the title, by the most any of its files needs, down to *Fewest
-  Characters Kept in the Folder's Title*, 20 by default, and no season folder or library folder
-  changes. A title no Sonarr or Radarr holds keeps its folder, and so does a folder Sonarr or
-  Radarr cannot or does not move, and the result says why. A folder whose name holds no ID tag that
-  each media server showing its library reads, such as `{tmdb-603}` for Plex or `[tmdbid-603]` for
-  Jellyfin, keeps its name too, because a media server matches a folder without one by its name and
-  could match the shorter name to another work, and the result says how to add the ID through the
-  folder format in Sonarr or Radarr. Plex also reads an IMDb ID in brackets, such as
-  `[imdbid-tt0133093]`, so a folder named that way for Jellyfin is cut on a library both show. The
-  title and its files keep their history in Tabularr at the new folder. A dry run lists each folder it would rename once, with the files the shorter folder
-  lets fit, and a file that fits only because its folder is shorter counts as one that would
-  change, or in a real run as one that was renamed, because its path changes.
-
-- **Library — A folder or a file that Shorten Long Paths for Windows shortened stays shortened.**
-  *Rename Title Folders to Match Media Manager* skips a folder it shortened while *Rename Kept
-  Folder Names* is off, and *Find Renamed Title Folders* lists the folder as kept, with
-  *Kept, Shortened for Windows* in its Kept column. *Rename Files in Media Manager* has a new
-  option, *Rename Shortened Files*, off by default, so a file that still has the shorter name the
-  task gave it is skipped, with a reason that says so, and Sonarr or Radarr is not asked to give it
-  its long name back. A file renamed since by anything else is renamed as usual.
-
-- **UI — The detail band names every source a title's details came from.** The bottom right of the
-  band on the Media page says, for example, *Metadata from Radarr, TMDB, and Plex*, the source that
-  gave the most details first, where it said *Metadata from TheTVDB* alone for any title TheTVDB
-  answered for. Each name links to the title's page in that source where Tabularr knows one, and its
-  tooltip says how many of the title's details it gave. NFO files and File tags are named without a
-  link. A title whose sources gave nothing shows no line. In a window narrower than 960 pixels, the
-  line has a row of its own above the tabs, and the band is one line taller.
-
-- **UI — The Metadata line names the source a media manager's details come from.** A title from
-  Sonarr also names TheTVDB, a title from Radarr names TMDB, and an album from Lidarr names
-  MusicBrainz, even where that source gave no detail of its own, and its tooltip says, for example,
-  *Sonarr's details come from TheTVDB.* TheTVDB's name always links to thetvdb.com.
-
-- **Library — Each title keeps how many of its details each source gave.** The merge that picks a
-  title's name, year, genres, and other details from its sources now also records how many each
-  source won, which the detail band and the Media Table read. After the update, the next library
-  scan or *Rebuild Title Metadata* fills it in for every title from what the sources already sent,
-  with no request to any of them.
-
-- **UI — The Media Table has a Metadata Sources column and filter.** *Metadata Sources*, under
-  *Title*, lists the sources a title's details came from, the source that gave the most first, and
-  its filter finds the titles a source gave anything to, such as every title TMDB gave details to.
-- **Desktop — A launch that asks for another port says which port the open Tabularr keeps.**
-  Opening Tabularr with `--port=N` while it is already open opens a new window on the server the
-  open Tabularr shows, as every launch on Windows does, and a dialog in that window names the port
-  it keeps and the one you asked for. It says to close every Tabularr window, or on Linux and macOS
-  to quit Tabularr from its icon in the tray or the menu bar, and then to open Tabularr again with
-  `--port=N`.
-- **Tasks — Run Task's folder step has a Libraries list, where checking a library checks all its
-  folders.** The up arrow button above *Library Paths* goes to *Libraries*, which lists your
-  libraries in the order *Settings*, *Libraries* shows them. Checking a library checks every
-  folder it holds, a library with only some of its folders checked shows a bar in its box, and
-  the arrow at the end of its row opens a list of that library's folders alone, with *Libraries*
-  above it to go back. A check made on one list shows on the others, and the run still gets the
-  folders, so saved runs and the API work as before.
-
-- **Tasks — Two library folders with the same name say which library each belongs to.** On
-  *Library Paths*, in Run Task and in the *Browse folders* list of the *Move* and *Copy*
-  dialogs, a folder whose name another library's folder shares, such as two folders called
-  `Movies`, shows its library after its name, such as “in the Kids Movies library”.
-
-- **Settings — A connection's Imported list on the Title Tags page shows each link's direction and
-  sets it for several links at once.** The *Imported* list of a connection on *Settings*, *Title
-  Tags* has a *Direction* column that says *Pull* or *Both Ways*. Checking links there shows the
-  same selection bar as *All tags*, with *Set Group*, *Set Appearance…*, *Archive*, and *Clear*,
-  and adds *Direction*, whose two choices each say what they do, and *Unlink…*, which asks once
-  and then unlinks every checked link. The message afterward names what changed.
-
-- **UI — The Templates view of the preset builders links to the page where you share a preset.**
-  *Share a Preset on presets.tabularr.com*, beside *Back* at the bottom of *Templates* in the
-  column, filter, and style builders, opens presets.tabularr.com's form for sending a preset in a
-  new tab, where you can paste a preset's text from *Export*. It is there whether Online Presets is
-  on or off, because sharing asks nothing of it.
-
-- **Settings — A library path can move to another library while its files stay where they are.**
-  *Move to Library…*, in the menu of each path on *Settings*, *Libraries*, moves the path to the
-  library you choose in its dialog. Its files stay live and keep their MediaInfo and their matches
-  in Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby, the path keeps its own settings and its
-  first scan, and no scan or read starts. Nothing changes on disk or in those apps. A config.json
-  edited by hand that moves a path from one library to another in one edit is applied at the next
-  start too, where the bulk deletion guard held it before.
-
-- **Settings — Each library names the view the Media Table switches to when you pick it.** The
-  *Add Library* and *Edit Library* dialogs on *Settings*, *Libraries* have a *Default View* with
-  *Last Used*, *Flat*, *Folder*, *Tree*, and *Posters*, each with the icon of its view button on
-  the Media Table. Every library starts on *Last Used*, which leaves the Media Table in your own view,
-  and the choice is kept in the library's entry in config.json, so a backup of the settings carries
-  it too.
-
-- **Library — Setup's *Add Library* sets the new library's *Default View* from its media type.** A
-  movie library takes *Flat* and a TV library *Folder*, and any other type takes *Last Used*. A
-  library added on *Settings*, *Libraries* starts on *Last Used* whatever it holds.
-
-- **UI — The Media page shows the view a picked library names.** When you pick one library whose
-  *Default View* is not *Last Used*, or several libraries that all name the same view, the Media
-  page switches to that view, both when you change the libraries and when the page opens with them
-  picked. Otherwise it shows your own view, which is the *Default View* on *Settings*, *Media
-  Table* when that names a view, or else the view you last picked. A library's view is never
-  remembered as yours, and while it shows, the view buttons carry the accent edge that *Filters*
-  carries for an active filter, with a tooltip such as *Flat View, set by the Movies library.* A
-  view you pick by hand while a library's view shows lasts until you pick libraries again, and it
-  leaves your own view as it was.
-
-- **UI — Every ID on Metadata Matches has a button that copies it.** Pointing at an ID on a
-  title, in a candidate's *Details*, or in the table after *Confirm* shows a copy button after it,
-  and the site's name before the ID still links to the title's page on that site.
-
-- **UI — Metadata Matches marks an ID that its site no longer holds.** An ID that TMDB or TVDB
-  answered it no longer holds reads *No longer exists* after it, and pointing at the mark says that
-  the site deleted the record or merged it into the record of another title.
-
-- **UI — The Seasons row of a candidate's Details says how many of your episodes the record
-  holds.** A line under the record's seasons, such as “Holds 14 of the 15 episodes on disk”, says
-  what the row's score measures, so two season counts that read differently but score in full are
-  no longer a puzzle.
-
-- **Connections — Plex shows a match you choose on Metadata Matches without a refresh by hand.**
-  When a Plex takes a title's text from the Tabularr Metadata Provider, Tabularr asks it to refresh
-  the title once the details of the match you confirmed are fetched, and the line after *Confirm*
-  says so. When that Plex matched the title to another show or movie, the line says that too, and
-  that *Fix Match* in Plex changes it.
-
-- **Tasks — Run Task's list of libraries has an All Library Paths row.** The first row of
-  *Libraries* in the folder step goes back to the list of every folder your libraries hold.
-- **Docs — README.md thanks the open source projects Tabularr is built on.** Its Thank you section
-  lists, as the website's About page does, each project Tabularr is built on and each one that
-  inspired it, with its link, its license, and what it does for Tabularr, and gives TMDB's and
-  TheTVDB's attribution. `tools/export-site-credits.php` writes the two lists from the app's
-  credits, so the README keeps up with the About page.
-- **Docs — The website sends a manual page's old address to its new one.** The pages of Shorten
-  Long Paths for Windows and Rename Files to Episode Order moved when their tasks were renamed, and
-  a bookmark or a link to `/manual/rename-tasks/shorten-long-filenames` or
-  `/manual/rename-tasks/rename-to-episode-order` now opens the page at its new address.
-- **Docs — The Mac guides say more about Login Items and the local network question.** The
-  Homebrew on a Mac guide says that macOS 15 and earlier can show "Item from unidentified
-  developer" under Tabularr's name in Login Items, and that the entry is still Tabularr's own
-  service. Both Mac guides say that Tabularr is listed under System Settings → Privacy & Security →
-  Local Network, where you can turn it on later, and their Login Items picture shows Tabularr's row
-  alone.
-- **Docs — The manual says how automatic matching weighs each signal.** "How a title gets matched
-  by name" on the Metadata Matches page says how much the name, the year, the seasons, the
-  runtime, the audio language, and the provider's own order each count, how a near year or
-  runtime scores, and the three things a candidate needs to be matched without you: a score of at
-  least 85%, a lead of at least 10 points, and a name that scores at least 90%.
 
 ### Changed
 
-- **Processing — Split Multi-Episode Files follows Allow Unconfirmed Cuts as its name reads.**
-  With the option off, which is the default, a file whose cut no black screen or chapter mark
-  confirms is no longer cut at the exact half and held in Staged Files. It is left as it is, and
-  the task monitor lists it as skipped with the time and what would cut it, such as "No black
-  screen or chapter mark near 11:47, so the file is not split" and "Turn on Allow Unconfirmed Cuts
-  to cut it at the exact half." With the option on, the cut is made at the exact share of the
-  runtime and the parts follow Auto-accept Output like any other split, and the task monitor says
-  that the cut is at the exact half because no black screen or chapter mark was found. A cut at a
-  chapter mark or at a black screen far from where it was expected, and a subtitle file whose
-  times cannot be moved, still hold the split in Staged Files for a look, and the row says why.
-- **Docs — The website's home page shows a Split Multi-Episode Files run in the task monitor.** The
-  picture beside "Check what a task made" is a run over four files of two episodes of SpongeBob
-  SquarePants, each split into two parts that wait in Staged Files, with each part's name and where
-  it starts, in place of the dry run of Convert Embedded ASS to SRT.
-- **Library — A series whose episode order comes from Sonarr is numbered by TVDB's order.** Sonarr
-  numbers your files in TVDB's order, so Tabularr now numbers such a series by TVDB's order of the
-  same kind, such as TVDB Aired, where it used TMDB's before. An order you chose yourself, and an
-  order a Plex server sets through a TMDB episode group, stay as they are, and a series without
-  TVDB's episodes stays on TMDB's order. The icon of Tabularr in a card's Used By column, the
-  warning about the next episode, Next Episode at Same Number, and Rename Files to Episode Order all
-  follow the order Tabularr numbers the series by, of either provider.
-- **UI — Episode Matching compares every order of TMDB and TVDB, on every media server.** A series is
-  Episode: Matched when the order Tabularr numbers it by, of TMDB or of TVDB, has every file at its
-  episode number and no media server shows a file as the wrong episode. It is in Episode: Order
-  Found when an order of either provider has every file at its number but is not set yet, and in
-  Episode: No Match only when no order of either provider has. Plex, Jellyfin, Emby, and a series
-  on no media server are judged alike, so Episode: Kept on TVDB is gone, and Pin to TVDB… stays in
-  the right-click menu of several series. A series matched on TVDB alone now has its card, Episode:
-  Missing TMDB is now Episode: Missing a Match and holds a series with neither provider's episodes,
-  and you can hide a series matched on TVDB alone. A card lists every TVDB order a scan or Fetch
-  Other Orders stored, such as DVD, Absolute, and the alternate orders, beside TMDB's, Fetch Other
-  TMDB Orders is now Fetch Other Orders and asks both providers, and Closest is the order of either
-  provider with the most files at the same episode number. The In Plex column and every line about
-  Plex show only where a Plex server holds the series.
-- **UI — Set in Tabularr sets any order of TMDB or TVDB.** The Tabularr panel of an order on a
-  series' card under Episode Matching offers Set in Tabularr for every order the card lists, TVDB
-  Aired, DVD, Absolute, and TVDB's alternate orders included, so you can number a series the way
-  Sonarr numbers its files. It saves the order as the series' Episode Order in Metadata Choices,
-  exactly as choosing it there does: it takes back an order chosen for the other provider, makes
-  the order's provider the series' first source, and fetches the series' episodes from it again,
-  and Undo puts back the order and the first source the series had before. Episode: Set by You
-  lists TVDB's orders you set beside TMDB's.
-- **UI — Title Matching asks about TMDB only when Series Matching does.** Title: Potential Match,
-  Title: Missing TMDB, and the top bar no longer ask about a TMDB match for every series while
-  Series Matching, on the Metadata page of Settings, is TVDB alone, because Episode Matching needs
-  no TMDB match. Episode Matching works while TMDB or TVDB is turned on.
-- **Library — Tabularr names Norwegian Bokmål with its ring.** Every list, filter, and alert
-  that said Norwegian Bokmal now says Norwegian Bokmål, and a subtitle or a track named Norwegian
-  Bokmal, Bokmal, or Bokmål is still read as Bokmål.
-
-- **Performance — Get Recent Changes reads a Jellyfin or Emby library at most once a run, also
-  when it read only what changed.** A library read by its changes since the last read counts as
-  read for the rest of the run, as a library read whole does, so a later part of the same changes
-  does not read it again.
-
-- **UI — Show Folder Values is off by default.** Folder rows in Folder View show their folder's name
-  across the row and no longer show what the files inside them share, because the table looks
-  neater without the values. To see the values, turn on Show Folder Values in the Folder View group
-  of the media table's options menu, or under Appearance on the Media Table page of Settings. If you
-  turned the setting on or off yourself, or saved the Media Table page of Settings, Tabularr keeps
-  the value you have.
-- **Internal — Tabularr is analyzed with PHPStan 2.3.** Every finding the new version reports is
-  fixed in the code or its test, and the custom rules and their tests run as before.
-- **Internal — The bulk-read rule reads the bound a list of IDs gives.** `SqlBoundList::in()` and
-  `SqlBoundValues::of()` build a list of bound values that the rule reads as a bound when its column
-  names a few rows, and the rule now reads SQL built in steps and a hole of another kind as text it
-  cannot vouch for, so a read it passed before because of a hole is now bounded or marked.
-- **Performance — A page reads the database's change marks once.** A page load or a list that asks
-  for several kept counts reads the marks that say whether a table changed once and gives them to
-  each kept count, until the request writes, so the Media page runs 66 statements where it ran 87,
-  and the top bar's alerts 22 where they ran 40.
-- **Docs — The website draws the default of an option the page fills in as Filled in by the
-  page.** The options table of Keep as One Title showed Title Pair to Join with the default 0, a
-  value the option refuses, and the restore tasks did the same.
-- **UI — An Episode Matching card shows one episode order at a time.** A card opens with one
-  sentence that says which order has every file at the same episode number, or that none has and
-  which comes closest, and whether the series already shows right in Tabularr and on every media
-  server. Clicking an order's name in its season table gives that row a highlight and shows what
-  the order would do in Tabularr, on each media server, in the .plexmatch files, in the files on
-  disk, and on TMDB or TVDB, each place saying Done, Not needed, or Not possible with its reason, or
-  offering the button that does it. Clicking the name again closes them. Compare Episodes compares
-  that order. This replaces the list of ways out, which mixed several orders under one card, and
-  the menus on the names of the orders. The order Tabularr uses is no longer in bold, because its
-  icon in Used By marks it, and the On Disk row is the only bold row of the table, because every
-  order is compared with it.
-- **UI — Each media server's panel on an Episode Matching card says what the server shows.** What
-  Each Media Server Shows under the card and the line about Plex no longer offering TVDB's orders
-  are gone, and each server's panel says how many of the files it shows as the right episode, with
-  the media servers' panels together after Tabularr's. Set in Plex says how many files Plex would
-  show as the right episode in the order, and warns first when that is fewer than Plex shows now. A
-  Jellyfin or Emby server that reads a series' episodes from TVDB says that its display orders are
-  TVDB's and where to change it, and the .plexmatch Files panel says when Tabularr has not read the
-  order Plex shows the series in yet.
-- **UI — Every panel on an Episode Matching card holds its state or its button beside its name.**
-  Done, Not needed, and Not possible are badges, green with a check, gray, and blue, so none looks
-  like a button, and the panels of a row line up. The buttons are named for what they do, because
-  the panel names the place: Write Files, Rename Files, and Open on TMDB or Open on TVDB. A panel's
-  sentence is in the text's color, which reads clearly in the dark theme too.
-- **UI — Episode Matching offers Write .plexmatch Files only where the task would write a file.**
-  The card offered it where the task then wrote nothing, such as for an order Plex does not show
-  the series in or when Plex lists an order that has every file at its own episode number. The
-  panel and the task now ask the same rule, and the panel says why the task would not write one.
-- **UI — The .plexmatch tasks say every file is at its own episode number.** Write .plexmatch Files
-  and Remove .plexmatch Files said that every file fits an order, and now say "Every file is at its
-  own episode number in" the order Plex uses, and that Plex lists another order "which has every
-  file at its own episode number".
-- **Tasks — Finish Media Server Reads reads a file again at most three times.** A file a media
-  server has not listed yet after a scan is now read again 1, 5, and 15 minutes after the scan,
-  where it was read up to six times over almost two hours, so the scans the folder monitor starts
-  as the episodes of a season arrive no longer bring a task every few minutes. Reads that fall due
-  within 2 minutes of each other run as one task, where the window was 30 seconds. After the third
-  read the file waits for the server's next scan of its library, and Get Recent Changes from
-  Managers and Servers reads it once the server lists it. A file that an earlier version left
-  waiting for a fourth or later read gets none and waits for the library scan instead.
-- **UI — New Subtitles tells a subtitle with no language apart from one with the wrong language.**
-  A subtitle whose name gives no language, and whose text reads as French, now shows French, no tag
-  beside the green check, where it showed Reads as French, the alert of a subtitle whose name gives
-  another language than its text. So a row under No Language Tag no longer looks like one under
-  Reads as Another Language.
-- **UI — The preset builders say which fields of the preset need a source you have not set up.** The
-  Style, Column, and Filter Preset Builders now say that the preset uses fields from that source,
-  such as NFO Files or Sonarr, then what stays inactive, stays empty, or matches nothing, and then
-  how to set up each source, such as turning on Read NFO Files for a library path or adding a
-  Sonarr connection on the Connections settings page. A preset you did not make, such as Tabularr
-  Default, can hold fields of a source you never set up, and the note read as if you had turned it on.
-
-- **Performance — A library scan no longer waits on the track extractions Read New Subtitles started.**
-  While a library scan runs, the extractions of embedded subtitle tracks that Read New Subtitles asked
-  for wait, and they go on once the scan ends. An extraction that Edit Subtitles or an open page asks
-  for still runs during a scan and goes before them, because a person waits for it.
-- **Performance — New Subtitles draws its list without waiting for the Alerts menu's counts.** The
-  list is drawn first, and the Alerts menu asks for how many subtitles show each kind of alert once
-  the list is on screen, so counting a large list no longer holds the page back.
-- **UI — Edit Subtitles says which subtitles Move to Trash left where they were, and when they can
-  go.** Tabularr leaves a file that a program wrote less than 2 minutes before, in case it is still
-  being written. When Move to Trash leaves a subtitle for that reason, Edit Subtitles now names it and
-  says the time from which it can move to the trash, so you know when to apply Move to Trash again.
-- **UI — The reasons under Ask Connections to Rescan say where a library path's media servers are
-  chosen.** When no media server is asked to rescan, each reason is a whole sentence that says what is
-  missing and where to change it, under Media Servers in the settings of the library path.
-- **UI — An episode order's name stands out inside a sentence.** Every episode order's name inside a
-  sentence, such as TMDB Absolute from Aired on an Episode Matching card's header line and its ways
-  out, *Write .plexmatch Files*, the Order tab, *Compare Episodes*, and *Set Episode Order in Plex*,
-  is drawn at a medium weight, so it no longer blends into the words around it. The names in the
-  season table stay as they were.
-- **UI — The season table heads its counts Matches on Disk.** The season table on an Episode
-  Matching card and on the Order tab heads the column of counts *Matches on Disk*, whose tooltip says
-  it counts the files on disk that have the same season and episode number in the row's order, and
-  On Disk's cell in that column says how many files on disk every order is counted against, such as
-  60 files.
-- **UI — A movie's Video cell on New Subtitles tells two videos apart by their codec and their file
-  name.** When two videos of a movie show the same release group, each adds its video codec after
-  the group, such as Bluray-1080p NCmt x265. A video that nothing gives a quality or a resolution
-  shows its file name, with the whole name in its tooltip, and shows its resolution once MediaInfo
-  reads the video, without a reload.
-- **UI — Empty Trash's question says what it deletes in words.** The question says how many files it
-  deletes from the trash and their size, and that a file already gone from the disk is marked as
-  gone.
-- **UI — Edit Subtitles' Move to Trash step draws its icon in red.** The step's icon is red in the
-  stepper and over its list, as its row in the More menu and its button are, because it moves files
-  to the trash.
 - **UI — The Order tab shows the season table of the series' card and changes nothing.** A series'
   Order tab in the media panel draws the same season table as the series' card under Episode
-  Matching on Metadata Matches, with the On Disk row, how many files each order has at the same
-  episode number, In Plex, Closest, and the Used in Tabularr tag, and says in a sentence when no
-  order is compared yet or no Plex server shows the series. Its two Automatic choices, In Use, Set
-  in Tabularr, Set in Plex…, and Compare are gone from it, because Metadata Matches offers each of
-  them. An episode order of your own for one provider is chosen in Metadata Choices, as before.
-- **UI — Fetch Other TMDB Orders and the next episode's warning move to the series' card.** The card
-  of a series under Episode Matching offers *Fetch Other TMDB Orders* until TMDB's other orders are
-  fetched, and shows the warning that the next episode will have another number with *Hide for This
-  Series* beside it. The Order tab still shows the warning.
+  Matching on Metadata Matches, with the On Disk row, Matches on Disk, Used By, In Plex, and
+  Closest, and says in a sentence when no order is compared yet or no Plex server shows the series.
+  Its two Automatic choices, In Use, Set in Tabularr, Set in Plex…, and Compare are gone from it,
+  because Metadata Matches offers each of them. An episode order of your own for one provider is
+  chosen in Metadata Choices, as before.
 - **UI — Each view of Metadata Matches is named by a short term for its state.** Title Matching's
   views are *Potential Match*, *No Match*, *Missing TMDB* and its siblings, *Moved*, *Matched TMDB*
   and its siblings, *Set by You*, and *Hidden*. Episode Matching's are *Order Found*, *No Match*,
-  *Kept on TVDB*, *Missing TMDB*, *Not Fetched*, *No Episodes*, *Matched*, *Hidden*, *Set by You*,
-  and *Set in Plex*. The area Media Server Episodes is *Media Server Matching*, with *Wrong
-  Episodes* and *Order Pending*, and Compare Providers' Missing Titles is *Only on TVDB* or *Only on
-  TMDB*. Each area's page has *Show What Each View's Name Means*, which lists its terms with what
-  each one means, and the manual lists them all. Outside its own list a view is named with its
-  area's short name, such as *Title: Missing TVDB* or *Episode: Order Found*, so the Suggested
+  *No Episode Number*, *Missing a Match*, *Not Fetched*, *No Episodes*, *Matched*, *Hidden*, *Set by
+  You*, and *Set in Media Servers*. The area Media Server Episodes is *Media Server Matching*, with
+  *Wrong Episodes* and *Order Pending*, and Compare Providers' Missing Titles is *Only on TVDB* or
+  *Only on TMDB*. Each area's page has *Show What Each View's Name Means*, which lists its terms
+  with what each one means, and the manual lists them all. Outside its own list a view is named with
+  its area's short name, such as *Title: Missing TVDB* or *Episode: Order Found*, so the Suggested
   boxes' buttons read *Open Title: Potential Match* and the like. A series' card and its Order tab
   name its view by the same term, and a note beside it says what the term leaves out, such as that
   Plex does not offer the order that matches. The addresses of the views are unchanged.
@@ -530,9 +376,12 @@ All notable changes to this project are documented here. The format follows
   series' orders from TMDB again and asks Plex to refresh it, and the line under the list says
   which series it is at, such as "Looking for new orders of 3 of 20 series…", so the rest of
   Tabularr answers while it works on many series.
-- **UI — A movie's Video cell on New Subtitles names the release group when two videos look
-  alike.** When another video of the same movie shows the same edition and release, each cell adds
-  its release group, such as WEBDL-1080p TURG, so the two can be told apart.
+- **UI — A movie's Video cell on New Subtitles tells two videos apart.** When another video of the
+  same movie shows the same edition and release, each cell adds its release group, such as
+  WEBDL-1080p TURG, and when two videos show the same release group, each adds its video codec after
+  the group, such as Bluray-1080p NCmt x265. A video that nothing gives a quality or a resolution
+  shows its file name, with the whole name in its tooltip, and shows its resolution once MediaInfo
+  reads the video, without a reload.
 - **UI — Two filters and a column name the episode number they compare.** The filter *Newest
   Episode Fits* is *Newest Episode at Same Number*, and the column *Next Episode Fit* is *Next
   Episode at Same Number*. Saved presets and filters that use them keep working.
@@ -549,26 +398,10 @@ All notable changes to this project are documented here. The format follows
   track's own title, with a track's number before the language. The file icon, the file box, and
   the words External Subtitle are gone, the copy button shows only while the pointer is over the
   file's name, and a row reads the same whether *List Embedded Subtitles* is on or off.
-- **Docs — The Mac guides say to choose Allow when macOS asks whether Tabularr may find devices on
-  local networks.** The Mac app and Homebrew on a Mac guides say macOS asks this once, soon after
-  Tabularr first starts, and that without it Tabularr cannot reach Sonarr, Radarr, Plex, or any
-  other app on another computer.
-- **Docs — The Mac app and Homebrew guides show pictures of Tabularr's Mac app as it is now.** The
-  menu bar menu, the question before Stop Server, the window, Login Items, the folder question, and
-  Finder's replace question were taken again on macOS 27 in dark and light.
 - **Desktop — A run nobody started raises a desktop notification only when it brings news.** A
   scheduled or automatic run, such as the nightly Check for Updates, raises one only when it finds
   something to tell, such as a new version, while a run a person started still raises one whatever
   it found. This holds in the window on Windows, Linux, and macOS.
-- **Desktop — Sign In with Plex in the desktop window leaves plex.tv on its own page after the
-  approval.** The window opens plex.tv in the computer's web browser, which holds no Tabularr
-  session, so the sign-in no longer asks plex.tv to send that browser back to Tabularr. Sign In
-  with Plex in a browser tab still returns to Tabularr.
-- **Desktop — Sign In with Plex in the desktop window says when to come back.** plex.tv's page
-  after the approval says only that you signed in and may close the window, and never names
-  Tabularr. Before the browser opens, the Plex Account row of the connection dialog, the line under
-  a Plex that Setup found, and the dialog's status line say that plex.tv opens in your web browser
-  and that you come back to this window once plex.tv says that you signed in.
 - **Performance — Set Episode Order in Plex ends a series as soon as Plex has applied its order.**
   After it changes a series, Tabularr asks Plex every half second whether it is still updating
   metadata, and reads the series once it is done, rather than reading the series every 3 seconds
@@ -577,28 +410,22 @@ All notable changes to this project are documented here. The format follows
 - **Performance — The put-back reads the accounts' watch history together.** After *Set Episode
   Order in Plex* changes a series, the watch history of several accounts is read a few at a time,
   as the save reads it, and each account's once.
-- **UI — Set Episode Order in Plex for several series starts with one series at a time.** Each
-  row of the list ends in *Review*, which opens the series' page with every file before and after,
-  and that page's *Review* leads to the review and *Set Order* for that series alone. *Review* in a
-  row is off, with the reason when you point at it, when Plex shows the series in the order chosen
-  already. *Choose Several* above the list shows a box before each series, for a run of many
-  series. Opened for one series with no order chosen, the dialog starts on the series' closest
-  order where Tabularr counted one.
-- **UI — Episode Matching counts the files at the same episode number instead of saying an order
-  fits.** An order reads "143 of 144 at the same episode number, 1 to review" on its card, in
-  *Compare Episodes*, and on the *Order* tab, a file to review at its own number counts as at the
-  same number, the view of series Plex shows right is named *Shows Right*, and the order with the
-  most such files is named *Closest*. The long headings of the *Order* tab wrap, so its table keeps
-  beside the provider choices.
+- **UI — Set Episode Order in Plex for several series sums each series up on a row, and reviews one
+  series or the checked ones.** A series' row reads its result as one chip, such as "12 not right of
+  89", *Order Now* gives the order's name first, and a read more than a week old shows *Out of Date*
+  beside the series' name. *Read Again from Plex* in the toolbar is the one button that reads the
+  series again, and the *New Order* menu marks an order Plex stopped offering. Each row ends in
+  *Review*, which opens the series' page with every file before and after, under *All Series > the
+  series' name*, with the series' *New Order* menu above them, and that page's *Review* leads to the
+  review and *Set Order* for that series alone. *Review* in a row is off, with the reason when you
+  point at it, when Plex shows the series in the order chosen already. *Choose Several* shows a box
+  before each series, and *Review* at the dialog's foot lists the checked series with their new
+  order, their libraries, and what happens to their watch history, before *Dry Run* and *Set Order*.
+  *Back* returns to the list with every check and choice kept. Opened for one series with no order
+  chosen, the dialog starts on the series' closest order where Tabularr counted one.
 - **UI — Title Matching names where Tabularr's own values came from.** The column of what Tabularr
   knows of a title is headed, for example, *In Tabularr (from Sonarr)*, after the source that gave
   the most of the title's details, and pointing at the heading lists how many each source gave.
-- **UI — Set Episode Order in Plex holds the whole count in its chip and names an order Plex
-  stopped offering.** The result of a series reads as one chip, such as "12 not right of 89", the
-  reason a series cannot be set is muted text, and the *New Order* menu marks an order Plex stopped
-  offering with the words *Order Now* uses. The *Changed in Plex* view of *Episode Matching* is named
-  *Set in Plex*.
-
 - **UI — A note that explains how something works has an X that hides it.** The notes above the
   schedule lists of the Desktop install, about the drive of the trash folder, about the copies of
   the media tools for each system, about the files of a library list, and about access to watch
@@ -611,18 +438,6 @@ All notable changes to this project are documented here. The format follows
 - **UI — The Settings side list keeps its place from one Settings page to the next.** A person who
   scrolled down the list and chose a page finds the list where it was, and a page opened from
   elsewhere brings its own entry into view.
-
-- **UI — One press of Save and Continue on Setup's Automation step sets up every app's webhook.**
-  The button waits while Tabularr adds the webhook in each app that is checked, names the apps it
-  still waits for, and moves on once every app answered. When an app failed, the step stays, a
-  message names the app and the reason, and the next press asks that app again. *Skip* leaves the
-  step at any time, and the webhooks are still added.
-- **Connections — The webhook of a trigger that runs a task leaves On Rename unchecked.** The
-  webhook Tabularr adds in Sonarr, Radarr, or Lidarr for a trigger that starts a task other than
-  *Library Scan* checks only *On File Import* and *On File Upgrade*, or *On Release Import* and *On
-  Upgrade* in Lidarr, because a renamed file is a file the library already holds. Its name is
-  *Tabularr:* and the task's name, without the app's name a second time. A Rename event that still
-  reaches such a trigger starts nothing, and the trigger's *Activity* says so and what to uncheck.
 - **UI — The trigger wizard's Set up step shows its two ways apart, and a webhook that was added
   shows as done.** *Add to Sonarr*, *Add to Radarr*, and *Add to Lidarr* carry a wand, and a line
   that reads *Or Set It Up Manually* separates the button from the numbered steps. Once the webhook
@@ -632,20 +447,13 @@ All notable changes to this project are documented here. The format follows
 - **Settings — The tag sync dialog of an app Tabularr never read offers Read Tags Now.** The dialog
   of an app whose tags were never read, such as before the first scan, has *Read Tags Now*, or *Read
   Labels Now* for Plex, which reads the app's tags and lists them, or says the app has none. *Sync
-  Title Tags* reads the labels of every enabled Plex connection, whatever its sync mode, so the
-  Plex dialogs list them after one run.
-
-- **Performance — The Library Folder condition answers at once.** A filter on *Library Folder*
-  finds the files of each chosen folder through the index of the folders the files are in, so an
-  empty *Media Table* with the condition answered in about 0.2 seconds against about 25 seconds on
-  a library of a million files, with the same files as before.
+  Title Tags* reads the labels of every enabled Plex connection, whatever its sync mode, so the Plex
+  dialogs list them after one run. A dialog whose last read failed says so, with the reason, where
+  it said the app had no tags.
 - **Performance — Set Episode Order in Plex asks plex.tv for the accounts once a run.** The save of
   the watch history, each read just before a change, and the put-back share one list of the
   accounts, so a run asks plex.tv three times rather than nine. An account that left the server
   during the run is still named as gone.
-- **UI — The Library Folder values name their library.** In the *Filter Preset Builder*, the value
-  list of a *File > Library Folder* condition shows each library folder's library beside its path,
-  and a search for a library's name finds its folders. A path typed by hand still works.
 - **Internal — runtime.db drops two columns nothing reads.** Step 103 drops the `accounts` and
   `marks_json` columns of the kept episode order reads.
 - **Internal — A development server's answer memo names the time the server started.** A new
@@ -658,11 +466,11 @@ All notable changes to this project are documented here. The format follows
   becomes a row of chips on a narrower window, every chip, the selected one and *All Libraries*
   included, shows the library's name alone, so the rows of chips stand evenly apart. The list at
   the left of a wider window keeps the paths, files, and size under each name.
-- **Tasks — Seven system tasks say what failed in a sentence.** A failed run of *Back Up
-  Database*, *Export Library List*, a library scan, *Read Missing MediaInfo*, *Rebuild Title
-  Metadata*, a media server sync, or *Measure Folder Sizes* says in a whole sentence what went
-  wrong, and *Run Info* keeps the system's own message. A support download whose file is gone says
-  so and names the button that makes a new one, and a kind whose newest export failed shows no
+- **Tasks — Eight system tasks say what failed in a sentence.** A failed run of *Back Up Database*,
+  *Export Library List*, a library scan, *Read Missing MediaInfo*, *Rebuild Title Metadata*, a media
+  server sync, *Measure Folder Sizes*, or *Update Library Statistics* says in a whole sentence what
+  went wrong, and *Run Info* keeps the system's own message. A support download whose file is gone
+  says so and names the button that makes a new one, and a kind whose newest export failed shows no
   *Download* button.
 - **UI — No dot sets two parts of a line apart.** A line of parts, such as a size, a date, and a
   count, sets them apart by a gap, and parts inside one sentence read as words. The top bar's
@@ -693,30 +501,42 @@ All notable changes to this project are documented here. The format follows
   provider, and Match with only the rows that differ and their Edit on buttons. The confirmation
   no longer repeats the title, as in "Confirmed as this title's TMDB record.", and names the title
   Tabularr knows only when its name or year differs from the record's.
-- **UI — The episode order card on Metadata Matches says less, in one place each.** The chips under
-  a series' name are gone, and the line under it says whether the series continues, how many
-  seasons and episodes it has, and its TMDB and TVDB IDs with their links and copy buttons. The
-  row of the order Tabularr uses is in bold, and its Used in Tabularr tag says where that order
-  came from, as in "Used in Tabularr (from Sonarr)" or "(your choice)". The In Plex cell of an
-  order Plex stopped offering reads "Library Default, but Plex stopped offering it", with the date
-  in its tooltip. The two Compare dropdowns start blank, the Baseline and Compared tags, the blue
-  seasons, and the captions under the dropdowns show once both are chosen, only a chosen pair is
-  remembered, and the captions are in the normal text color with only Baseline and Compared in
-  color.
-- **UI — Metadata Matches separates the parts of a line with space.** The facts
-  under a title, a file's folder line, and a candidate's original title, language, and ID are set
-  apart by a gap rather than a middle dot.
-- **UI — Undo takes the place of the button you pressed on an episode order card.** After you use an
-  order in Tabularr, with the button on the card or from an order's menu, Undo stands where you pressed, and the result
-  shows in a message beside the button rather than in a line under the series' name. Undo brings
-  the Use button back with its own message beside it.
+- **UI — An episode order card on Metadata Matches shows one order at a time and what it would do in
+  Tabularr, on each media server, and in your files.** Under Episode Matching, the line under a
+  series' name says whether the series continues, how many seasons and episodes it has, and its TMDB
+  and TVDB IDs with their links and copy buttons, and the card opens with one sentence that says
+  which order has every file at the same episode number, or that none has and which comes closest,
+  and whether the series already shows right in Tabularr and on every media server. It also says
+  when the newest episode of a continuing series does not fit the order Tabularr uses, with *Hide
+  for This Series*. The season table heads its counts *Matches on Disk*, the files on disk at the
+  same season and episode number in the row's order, such as 143 of 144, where it said an order
+  fits, and On Disk's cell says how many files every order is counted against. *Closest* marks the
+  order with the most such files, and when several do equally well, Tabularr chooses the one Plex
+  offers. A *Used By* column puts the icon of Tabularr, Sonarr, and each Plex, Jellyfin, and Emby
+  server on the row of the order it uses, side by side and clear of the next column, with a tooltip
+  that says why, such as "matches Sonarr", and a Jellyfin or Emby server that reads a series'
+  episodes from TVDB stands on TVDB's order. *In Plex* says Offered, Not offered, or No longer
+  offered, from the default of the Plex library too, which Tabularr reads at a library scan. The On
+  Disk row is the only bold row. A tip before the table, which you can hide for good, says to click
+  an order's name. Clicking it gives the row a highlight and opens a panel for Tabularr, each media
+  server, the .plexmatch files, the files on disk, and TMDB or TVDB, each with a badge, green Done,
+  gray Not needed, or blue Not possible, and its reason, or with the button that does it: *Set in
+  Tabularr*, *Set in Plex…*, *Write Files*, *Rename Files*, or *Open on TMDB*. Clicking the name
+  again closes them, and *Compare Episodes* compares that order. Each media server's panel says how
+  many files the server shows as the right episode, leaving the specials out as the table does, and
+  *Set in Plex…* says how many it would show and warns when that is fewer than now. The .plexmatch
+  panel offers *Write Files* only where the task would write one, and says why not otherwise. After
+  *Set in Tabularr* or *Set in Plex*, the icons of the order in use move at once, with a spinner
+  until the work has finished and a red mark if it failed, and *Undo* puts back the order and the
+  first source. The card offers *Fetch Other Orders* until the other orders of TMDB and TVDB are
+  fetched. The parts of a line stand apart by a gap rather than a middle dot, and a long order name
+  with no spaces breaks at the card's edge.
 - **UI — The Compare Episodes dialog keeps every row the same height.** Its rows are the app's
   usual height, tall enough for two lines, so a row whose episode title wraps is as tall as the
   rest, and the file's column and the provider's episode column share the width alike.
 - **UI — The "Try searching for" names on Metadata Matches are spaced evenly.** The names have a
   wider gap between them and a small one between lines, and every line is the same height whether
   its names are in Latin, Japanese, Arabic, or another script.
-
 - **UI — An empty Media table of fewer than all libraries says how many files its filters match in
   the other libraries.** When the Libraries menu names fewer than all libraries and a filter preset
   or a filter leaves the table empty, Tabularr counts the same filters in all your libraries, and
@@ -724,7 +544,6 @@ All notable changes to this project are documented here. The format follows
   files in other libraries match these filters.", with the Show All Libraries and Clear All Filters
   buttons side by side. When no library has a match, it says "No files match your filters." as
   before. A table with rows costs nothing more.
-
 - **Performance — A scan reads MediaInfo faster while it reads the media servers.** A scan wrote each
   file's MediaInfo in a transaction of its own, and each one waited while a media server step
   wrote, with no new read started in the meantime. It now writes fifty files at once, or the files
@@ -737,75 +556,49 @@ All notable changes to this project are documented here. The format follows
   *Updated the statistics of the library Movies: 1,204 titles, 1,377 files.*, or *No Plex
   connection is enabled, so nothing was read.*, where they read *System maintenance finished*,
   *Library statistics computed for library #1*, or *No enabled Plex connections configured.*
-
 - **Processing — Task messages name their options as the options read.** Clean Subtitle Files
   stops with *Cleaning stops, because it would remove every line of the subtitle. Check the cleaning
   options.*, which named a regular expression no one set. The messages of Cover Burned-In Subtitles,
   Embed Subtitles, Fix Audio Delay, and Extract Audio name *Font Name*, *Convert Video to MKV*, and
   *Extract Commentary Tracks* as the options do, and say FFmpeg and task monitor as the rest of
   Tabularr does.
-
-- **Processing — Remove Subtitles in Other Languages lists only the languages it keeps.** *Subtitle
-  Languages to Keep* starts on `en` and `mul`. It held `und` too, which changed nothing, because
-  *Remove Undetermined Subtitles* decides a track with no language before the list is read. A saved
-  run, preset, schedule, or trigger that held the old default takes the new one, and one you set
-  keeps its list.
-
-- **Processing — Remove Audio in Other Languages lists only the languages it keeps.** *Audio
-  Languages to Keep* starts on `en` and `mul`. It held `und` too, which changed nothing, because
-  *Remove Undetermined Audio* decides a track tagged `und`, or with no language, before the list is
-  read. A saved run, preset, schedule, or trigger that held the old default takes the new one, and
-  one you set keeps its list.
-
 - **Diagnostics — The actions on the Status page read as buttons do.** Each item's action is in
   title case, such as *Review Library Paths*, *Edit Path*, *Open Security Settings*, and *Read the
   Changelog on tabularr.com*, where they read *Review library paths* and *Edit path*.
-
 - **UI — The Libraries menu on the Media Table ends with Edit Libraries…** It read *Edit
   libraries…*, while the preset menus beside it end with *Edit Column Presets…* and the others.
-
 - **Backup — Back Up Database's closing line and a failed backup's line read as sentences.** A run
   ends with *Back Up Database made a backup of 1.32 GB, compressed, and keeps the newest 4
   backups.*, where it read *Database backup created (1.32 GB, compressed); retention applied.* A
   failed backup's line on the *Backups* page and in the task monitor says what failed and what to
   do, such as *The backup failed, because a disk was full, so no backup file was kept. Free some
   space, then run Back Up Database again.*, and the system's own message stays in the run's *Run
-  Info* and in the log.
-
+  Info* and in the log. A stopped backup reads *The backup was stopped, so no backup file was
+  kept.*, and a stopped support export says that it wrote no new file, where both read *Job
+  canceled.*
 - **Docs — The website's pictures show Tabularr as it is now.** The pictures of the task monitor,
-  the Run Task dialog, the detail band, Episode Matching, the Libraries page, the Help page, and
-  the others that changed since the release are taken again, and the detail band's pictures show
-  its Metadata Sources line. *Your First Hour* shows Setup's own *Add Library* dialog in its
-  *Choose your libraries* step, where it showed the *Add Library Path* dialog of the *Libraries*
-  settings page, which a person in Setup never sees.
-
+  the Run Task dialog, the detail band with its Metadata Sources line, Episode Matching, the
+  Libraries page, the Help page, the preset builders, Edit Subtitles, and the others that changed
+  since the release are taken again. The home page shows Tom and Jerry waiting under *To Decide* on
+  Metadata Matches with the details of its first candidate open, Slam Dunk's episode order card, and
+  Batman: The Brave and the Bold in Compare Episodes, and its three preset builder pictures line up
+  at one size. *Your First Hour* shows Setup's own *Add Library* dialog.
 - **UI — The switch at the top of a settings page reads Show Advanced.** It read *Show advanced*.
-
 - **UI — Menu items and choices take one name each.** The preset menus end with *Edit Column
   Presets…*, *Edit Filter Presets…*, and *Edit Style Presets…*, the style builder's choice is *Show
   As*, the media panel's *Location* offers *Library and Title Folder*, *Full Folder Path*, and *Off*,
   the file tags source is *File Tags* in every place, and the Title Tags tag menu's checkbox is *All
   Styles*.
-
 - **Settings — A beta build offers no Stable update channel.** *Update Channel* on *Settings*,
   *General* offers *Automatic* and *Beta* until 1.0, because no stable version exists yet to update
   to.
-
-- **Docs — The README counts the templates as presets.tabularr.com does.** More than 260 templates
-  for column, filter, and style presets come with Tabularr and the preset website lists each, while
-  more than a dozen for track presets come only with Tabularr. It also says that a task set to *Dry
-  Run* lists what it would change, where it said every task does, while *Live* is Run Task's
-  default. The guide, the manual, and the changelog call the page a library's *Default View* opens
-  the Media Table, and the manual has a page of its own for the *Edit Tracks* dialog.
 - **Deploy — Tabularr drops the steps it took for installs made before 0.1.0-beta.** Windows Setup
   no longer offers to move a kept service off Local System, a Desktop install that stores no
   network setting is no longer moved to this computer alone with a notice, an Events row, and a
   Status item, and a claim code nobody entered is removed without a notice. Every supported install
   went through 0.1.0-beta, which made those changes already.
-
 - **Docs — The Tracks Preset Builder is described on the manual's Edit Tracks page,** with every
   setting, how each one treats a track, and *Result*, and the Task Presets guide links there.
-
 - **Performance — The Posters view opens sooner the first time for a filter.** The browser asks
   for the first two blocks of the Posters view at once, and each of Tabularr's two workers worked
   out the filter's titles on its own. Now one worker works them out and keeps them, with the values
@@ -813,14 +606,12 @@ All notable changes to this project are documented here. The format follows
   what it kept. On a library of a million files, the first visit of the Posters view filtered to
   files with no subtitles took 298 to 577 ms and now takes 207 to 249 ms, and one filtered to
   duplicate files 683 to 907 ms and now 488 to 536 ms.
-
 - **Performance — The first visit of a filter on a calculated field is quicker.** Tabularr keeps
   the values of a calculated field, such as Duplicate Group Size, where both of its workers read
   them, and now writes them once, in the order the table reads them, rather than as a table and an
   index of it. On a library of a million files, working out Duplicate Group Size took 485 to 510 ms
   and now takes 303 to 318 ms, so the first visit of the Folder View filtered to duplicate files
   took 707 to 753 ms and now takes 483 to 524 ms.
-
 - **Performance — The Preview of the styles Problem Marks, Release Flag Marks, and Collection Health
   finds its files sooner.** These styles read a file's general track, its release, its tracks, its
   Sonarr, Radarr, or Lidarr rows, and the completion of its title, and their Preview tested every
@@ -829,7 +620,6 @@ All notable changes to this project are documented here. The format follows
   million files, Problem Marks finds its files in 31 to 97 ms instead of 242 to 334 ms, Release Flag
   Marks in 26 to 29 ms instead of 34 to 35 ms, and Collection Health in 0.66 to 0.74 s instead of
   1.5 s the first time and in 4 ms instead of half a second after that.
-
 - **Tasks — A run's sentence stays short however many folders, files, or servers it names.** A
   run of *Shorten Long Paths for Windows* that failed on 212 folders listed every one of them in the
   sentence on its Task Dashboard row. Now each list in a run's sentence names at most three, the
@@ -841,39 +631,21 @@ All notable changes to this project are documented here. The format follows
   were checked, and 3,171 would change." The Task Dashboard row shows a run's sentence in at most
   two lines, with the whole sentence in its tooltip and in the task monitor, and a chat
   notification and the desktop app's notification cut a sentence longer than 600 characters.
-- **Docs — The getting-started guides state facts rather than test reports.** The Docker Desktop
-  pages name the versions their steps are for, the rootless Podman table gives the version each
-  system installs, and More Web Workers gives its figures as facts. Both Docker Desktop pages word
-  Docker's terms the same way, and the Mac page's commands show their `$` prompt as every other
-  page's do.
-
-- **Docs — Your First Hour is easier to follow.** Its install step has a tab for the Mac, what
-  Setup does when you leave a step or come back later is in a fold, the Add Library paragraph is
-  shorter, and the Automation step names *Back Up Database* and *Check for Updates*, says that a
-  network share does not report changes made by another computer, and the scan step says what
-  *Fast Scan Only* does.
-
-- **Docs — The Windows installer guide moves Windows Firewall's details into a fold,** and its
-  extras table uses the labels Setup shows. The optional claim code page says how to open
-  PowerShell in a folder on Windows 10 too, has a one-sentence description, and its table says that
-  the Mac app's own window enters the code itself.
-
-- **Docs — The Mac guides say where Shut Down is,** in the menu under the power button at the top
-  right of Tabularr, and mark *Open in the Menu Bar When I Sign In* as the name the app shows.
-
-- **Docs — The rootless Podman guide explains its `Network` line in a fold below the table,** and
-  Sign In and Secure It says that only Podman's slirp4netns network, not the pasta network the
-  guide sets, hides who a visitor is.
-
-- **Docs — Install with Docker says why a rollback needs `.local` and `.config` deleted,** because
-  the container can otherwise restart over and over on the web server's certificate store.
-- **Docs — The manual's task pages are shorter and say what a newcomer needs.** The rename pages
-  give the long pitfalls about a stopped run and the folders beside a video in two sentences and
-  link to the whole text on Rename from Template, and Edit Tracks, Shorten Long Paths for Windows,
-  Rename Files to Episode Order, Fix Audio Sync Delay, Check Browser Stream Skips, Write NFO Files, and
-  Rename from MediaInfo say the same in fewer, plainer words. The pages write FFmpeg and FFprobe
-  as Settings does, put another program's labels in quotes, and say what Tabularr does rather
-  than what a test once showed.
+- **Docs — The install guides were followed step by step on real systems and say what each step
+  does.** Every install guide's compose file is the one that comes with Tabularr, with a fold that
+  says what its lines do, and Install with Docker says how to run Tabularr day to day, how to remove
+  it, and why a rollback needs `.local` and `.config` deleted. Install on Linux names what Gentoo,
+  NixOS, and the other systems no package fits use, and the package guides match what the packages
+  do, with what `zypper` and `dnf` ask about the signing key, `EDITOR=nano` for the settings file,
+  and the `polkit` that Arch's tray icon needs. The rootless Podman guide explains its `Network`
+  line and carries the health check options for a container run by hand. The Docker Desktop guides
+  name the versions their steps are for and say what `127.0.0.1:7676:7676` allows. The Windows
+  installer guide folds Windows Firewall's details away, Sign In and Secure It edits a Docker
+  install's settings inside its volume, Behind a Reverse Proxy gives Arch Linux's nginx the
+  `include` line it lacks, and Your First Hour counts nine steps, has a tab for the Mac, and says
+  what *Fast Scan Only* does. The guides drop the steps for installs older than the first release,
+  state facts rather than test reports, and link to Choose the Address wherever a container's
+  Sonarr, Radarr, or Bazarr needs another address.
 - **Performance — A filter you used before is quick again on every request of the Media table.**
   Tabularr answers the browser with two workers, and the browser asks for the first two blocks of
   the table at once, so each worker worked out a filter on its own. Tabularr now keeps what the
@@ -886,13 +658,6 @@ All notable changes to this project are documented here. The format follows
   takes about 0.1 seconds longer, 0.5 seconds rather than 0.4, because Tabularr stores its values
   for both workers. A Flat View filtered on a calculated field now keeps its order for its later
   blocks as well.
-- **UI — The Media Table's Metadata Sources column names a media manager's source right after it,
-  as the media panel's Metadata line does.** Sonarr's details come from TheTVDB, Radarr's from TMDB,
-  and Lidarr's from MusicBrainz, so a series from Sonarr reads "Sonarr, TheTVDB, Plex" in the
-  column as in the panel, drawn as the other names are. A filter on TheTVDB, TMDB, or MusicBrainz
-  also finds the titles whose details came from Sonarr, Radarr, or Lidarr, and the filter's values
-  now offer MusicBrainz. A title whose sources already name TheTVDB, TMDB, or MusicBrainz keeps them
-  where they were.
 - **Internal — Every index of the media, MediaInfo, media server, and metadata provider tables
   that a statement reads is held by a test of that statement's plan.** 67 of them now have a test
   that plans the statement the app runs on a large library's statistics and fails when the index
@@ -900,64 +665,21 @@ All notable changes to this project are documented here. The format follows
   the list of indexes no plan test names lost 69 rows. Five more that no statement of the app reads
   on a large library are kept with the reason each is not read, because no index is removed, so the
   list lost 74 rows and names only indexes still owed a plan test.
-- **UI — An Episode Matching card says which order Plex shows a series in and which order Tabularr
-  numbers it by.** The line under a series' name reads, for example, *Plex: the library's default,
-  The Movie Database (Aired) · Tabularr: TMDB Aired, from Sonarr*, naming where Tabularr's order came
-  from, and *your choice* for one you chose. A library set to Alternate reads *Alternate, which is
-  TVDB Aired*. The row of the order Tabularr uses is tagged *Used in Tabularr*, and *In Plex* says
-  *Offered (Current)* on the order the series is set to in Plex, *Offered (Library Default)* on its
-  library's order where the series follows its library, and on TVDB's, where it said *Until
-  December 3, 2026* after that day had passed, *Plex stopped offering it on December 3, 2026*, as
-  the warning of Set Episode Order in Plex now says too.
-
 - **UI — Set Episode Order in Plex calls TMDB by the name the rest of Tabularr uses.** The
   tooltip of *Look for New Orders*, the line it shows when it is done, and the note over a series
   whose TMDB orders Plex has not listed yet say TMDB where they said The Movie Database. The note
   now reads *Plex lists only TMDB's aired order for this series*. The orders in the menus keep the
   names Plex gives them, such as *The Movie Database (Aired)*.
-
-- **UI — The selection bar of the Title Tags page stays in reach down a long list.** *Set Group*,
-  *Set Appearance…*, *Archive*, *Direction*, *Unlink…*, and *Clear* stay pinned under the page's
-  title while the list of tags or a connection's *Imported* list scrolls, as the toolbars of the
-  Events, Logs, and Trash pages do, where the bar scrolled away with the list and could stop
-  half under the title.
-
-- **UI — The comparison of Episode Matching names its Baseline and Compared choices, and stays in
-  sight.** A line under each menu of *Compare* says how its choice shows in the season tables, in
-  the color of its tag: the first menu's row is tagged *Baseline*, where it said *Compared Against*,
-  and the second menu's row *Compared*, where it said *Marked*, with its seasons that differ from
-  the baseline in blue rather than teal. The toolbar that holds *Compare* stays pinned under the top
-  bar while the page scrolls, on every view of Metadata Matches, and the filters of New Subtitles
-  and the chips, *All Runs*, and the search box of Staged Files stay pinned the same way. On the
-  Events, Logs, and Trash pages of Settings, the list's filters, search box, and column headings
-  stay pinned under the page's title and *Save* while the list scrolls.
-
+- **UI — The toolbars of long lists stay in sight while the page scrolls.** The toolbar that holds
+  *Compare* stays pinned under the top bar on every view of Metadata Matches, where the first menu's
+  row is tagged *Baseline* and the second menu's *Compared*, with its seasons that differ in blue.
+  The filters of New Subtitles and the chips, *All Runs*, and the search box of Staged Files stay
+  pinned the same way, and on the Events, Logs, and Trash pages of Settings, the list's filters,
+  search box, and column headings stay pinned under the page's title and *Save*.
 - **Tasks — Rename to Episode Order is named Rename Files to Episode Order.** Presets, schedules,
   and triggers that Tabularr named after the task take the new name, a settings file exported
   before takes it when imported, and its manual page moves to
   `/manual/rename-tasks/rename-files-to-episode-order`.
-
-- **UI — Set Episode Order in Plex for several series goes in two steps.** You choose each series'
-  order in the first step, where *Result* sums up each series in rows 50 pixels tall and *Order
-  Now* takes up to two lines, and *Review*, which names how many series are checked, lists only the
-  checked series with their new order, their libraries, and their watch history before *Dry Run*
-  and *Set Order*. The arrow before a series' name opens its episodes in place of the list, under
-  *All Series > the series' name*, with the series' *New Order* menu above them, so you can try an
-  order and see what it does, and *Back* returns to the list at the same place with every check
-  and choice kept.
-
-- **Library — Shorten Long Filenames is now Shorten Long Paths for Windows.** Its key stays
-  `180674e4`, so saved runs, schedules, triggers, and the API keep working, and the system schedule,
-  presets, and triggers Tabularr named after the old name take the new one, while a name you gave
-  stays. The manual page moved to `/manual/rename-tasks/shorten-long-paths-for-windows`, and the
-  Events page lists the task's older events under the new name too.
-
-- **Library — Shorten Long Paths for Windows keeps a number of characters of a title rather than of
-  words.** *Fewest Characters Kept in the Title* and *Fewest Characters Kept in the Show's Title*,
-  20 characters by default, replace the word counts. A cut still ends after a whole word, or after a
-  whole character in a title without spaces, with three dots, and a title no longer than its floor
-  is never cut. The result of a file that cannot fit counts its figures in characters, such as
-  *To keep the first 24 characters of the episode title, it would have to lose 17 characters.*
 - **Performance — The counts of Media Server Episodes no longer read every media server file on a
   database that has no statistics of its tables yet.** The counts of the files a media server shows
   as the wrong episode, which Metadata Matches shows and the task worker and your own hides and
@@ -965,7 +687,6 @@ All notable changes to this project are documented here. The format follows
   database whose media server files had not been analyzed yet, as on a new install whose media
   server is read outside a library scan until the night's maintenance, read every file of each
   media server for each count.
-
 - **Performance — A library scan's check of the files a media server has not listed yet takes
   seconds where it took minutes.** The *Unlisted files* step of a scan keys the folders a media
   server holds once and looks each changed file up among them, where it compared every file with
@@ -976,14 +697,12 @@ All notable changes to this project are documented here. The format follows
   on a scan that changed no file, the scan of 10,000 changed files went from 1,090 s to 742 s,
   and the first scan after a busy week went from 1,818 s to 1,276 s, with Jellyfin's part of it
   from 479 s to 5 s.
-
 - **Connections — A change to a Plex music library is read by its album.** Get Recent Changes from
   Managers and Servers, and a scan's later pass over the titles it changed, read the tracks of the
   changed albums by Plex's ID for each album, 200 albums in a request. Before, they read every
   album of each artist folder that changed, and the whole music library once more than 50 artist
   folders changed. A Plex that does not answer with exactly the albums asked for is read by artist
   folder as before.
-
 - **Tasks — The Monitor dialog of a scan shows each step's state, its own count, and what it waits
   for on lines of their own.** Each step's row has a column for its state, which is waiting,
   running, done, nothing to do, stopped, or failed, and a count of the step's own work only, such
@@ -992,13 +711,11 @@ All notable changes to this project are documented here. The format follows
   name what it waits for, as in "TVDB waits for Sonarr to answer first.", where TVDB and
   TMDB showed 938 of 938 while they waited, and a note about a step's work has a line of its own
   under its name rather than sharing the row with the count.
-
 - **Performance — Automatic MediaInfo Workers reaches its number of reads within the first seconds
   of a read.** When MediaInfo Workers is Automatic, the measuring that doubles the reads at the
   start of a scan's MediaInfo step or of Read Detailed MediaInfo takes steps of a second rather
   than four, so a fast disk reads at its full number a few seconds in. A slow disk or a network
   share, which finishes the files of a step more slowly, measures as before.
-
 - **Deploy — The Linux runtime build refuses a SQLite that cannot make the index the search of file
   names reads.** The build's check of the runtime makes a trigram FTS5 table through SQLite3 and
   through PDO, as the Windows build's check does, so a runtime whose SQLite lacks the trigram
@@ -1009,20 +726,11 @@ All notable changes to this project are documented here. The format follows
   read the addresses a window's permissions name, left the window with it, so the crate audit of
   `composer security` warns of six crates rather than eleven. Building the window needs Rust 1.90
   or newer, which the pinned Rust 1.99.1 is.
-
-- **Desktop — On Windows the plugin that keeps the window to one process follows Tauri 2.12.**
-  Tabularr's copy of it moved to 2.5.5, the release made for Tauri 2.12, and keeps the two fixes
-  that "On Windows a later launch reaches the open Tabularr whole" under Fixed describes: an
-  argument that holds a `|` arrives as one argument, and a launch made while Tabularr is still
-  opening waits for it. With 2.5.5, the open window may come to the front when a later launch asks
-  it to, and lets go of its lock when Tabularr exits.
-
 - **Security — The desktop window's pages still cannot open the Open and Save dialogs.** The dialog
   plugin's release that goes with Tauri 2.12, 2.8.4, still adds every file or folder picked in
   those dialogs to what the window may read, which CVE-2026-95627 describes, and no release fixes
   it yet. The window's pages keep only the message dialog, and the folder and program pickers of
   Settings stay Tabularr's own.
-
 - **UI — News, a person's own choices, and limits are drawn in blue rather than amber.** Amber now
   means only that something is wrong or needs care before acting. A newer release on Settings,
   Status, in the Updates section, a newer build of a media tool, the developer-only Settings
@@ -1034,74 +742,47 @@ All notable changes to this project are documented here. The format follows
   Subtitles' note also reads as one sentence again, where its words stood in three columns.
 - **UI — Each page of Tabularr's own shows in the top bar at every count, and a button with three
   dots holds what the bar has no room for.** *Staged*, *Matches*, and *Subtitles* show only their
-  icons while nothing waits there, and their names and counts while something does, so the
-  *Pages* button is gone. When the window is too narrow, the icons where nothing waits fold into
-  the button with three dots first and the pages where something waits last, and its menu lists
-  each folded page with its count or *None waiting*. Once every page has folded, the button shows
-  the sum of their counts, and its tooltip lists what waits on a line each. *Tasks* shows only its
-  icon while nothing runs, and its name and count while something does. *Tasks* and *Settings*
-  never fold, and every icon shown alone keeps its name as its tooltip.
-
+  icons while nothing waits there, and their names and counts while something does, so the *Pages*
+  button is gone. When the window is too narrow, the icons where nothing waits fold into the button
+  with three dots first and the pages where something waits last, and its menu lists each folded
+  page with its count or *None waiting*. Once every page has folded, the button shows the sum of
+  their counts, and its tooltip lists what waits on a line each. *Tasks* shows only its icon while
+  nothing runs, and its name and count while something does. *Tasks* and *Settings* never fold, and
+  every icon shown alone keeps its name as its tooltip. Its menu closes when its button leaves the
+  bar, and a screen reader calls it More Pages.
 - **Security — The Mac app opens a Server only when it carries Tabularr's own signature.** The
   window checks the program on Tabularr's port against the Developer ID signature of Tabularr's
   team, which it reads from its own signature, rather than against the folder the program runs from.
   A program that Tabularr did not sign, even one put in the folder of a stopped Server, gets no
   request, and the start screen names it and the file it runs and says why the window does not open
-  it.
-
+  it. A program whose file holds anything its signature does not cover is refused too, as macOS's
+  own codesign refuses it. The check proves that the program is Tabularr's, not that the site it
+  serves is, and SECURITY.md says so.
 - **Deploy — The Tabularr server that Homebrew installs carries Tabularr's signature.** Its
   FrankenPHP and the server bundle it runs from carry Tabularr's Developer ID signature, as the Mac
   app's server does, so the Mac app opens a Homebrew server. A Homebrew server from 0.1.0-beta
   carries no signature, so the Mac app's start screen says to run `brew upgrade tabularr` in
   Terminal. macOS asks once more about each protected folder after that update, and keeps your
-  answers at later updates.
-
+  answers at later updates. The release check refuses a Homebrew server signed by another team than
+  the Mac app's.
 - **Desktop — The startup problem on Windows names each program that holds the port on a line of its
-  own.** The report under *Show Startup Problem* in the tray icon's menu, on the start screen, and in
-  the notification starts with the sentence that says the port is taken, and then the program's full
-  path and its process ID on a line of its own, where the sentence went on with "It is" before. More
-  than one program is each named on a line of its own. The tray icon shows it, and every other message
-  of the tray icon, in its own dialog, like its questions, wide enough that a program's path stays on
-  one line and with no paragraph ending in one word alone. The start screen's message is wider too,
-  so a typical program path and its process ID stand on one line.
-
-- **UI — The notices inside the Media table are tinted strips with no border.** The notice of a
-  filter that was refused, of a column preset, of a filter, and of the styles each spans the
-  table's card under the path bar with its tint and text and no border or rounded corners, so two
-  of them read as one strip.
-- **Tasks — The list of every library folder says *Library Paths*.** The path above the list in
-  Run Task's folder step and in the *Browse folders* list of the *Move* and *Copy* dialogs said
-  *Libraries*, although the list holds folders rather than libraries.
-
-- **Tasks — The line under Run Task's folder list names the checked libraries.** It says what is
-  checked in a sentence, such as “The Movies library and 1 other folder are selected.”, and
-  *Select All* there checks everything on the list that is open, the libraries included.
-
-- **Library — Setup shows each new library's *Default View*, which you can change before it is
-  added.** Setup's *Add Library* dialog has the *Default View* of *Settings*, *Libraries* under
-  *Media Type*, and choosing a media type chooses its view: *Flat* for a movie library, *Folder*
-  for a TV library, and *Last Used* for any other. Each library Setup suggests from Sonarr, Radarr,
-  Lidarr, or a media server shows its *Default View* too, chosen the same way, and the step adds
-  each library with the view its card shows.
-
-- **Settings — *New Group* on the Title Tags page starts with no color, as *New Tag* does.** A group
-  gets a color only when you choose one, and *No Color* takes a chosen color away again.
-
+  own.** The report under *Show Startup Problem* in the tray icon's menu, on the start screen, and
+  in the notification starts with the sentence that says the port is taken, and then the program's
+  full path and its process ID on a line of its own, where the sentence went on with "It is" before.
+  More than one program is each named on a line of its own. The tray icon shows it, and every other
+  message of the tray icon, in its own dialog, like its questions, wide enough that a program's path
+  stays on one line and with no paragraph ending in one word alone. The start screen's message is
+  wider too, so a typical program path and its process ID stand on one line. The start screen's
+  message is laid out in short paragraphs, with the ways to start Tabularr in one bulleted list and
+  the path of `config.json` and the command to run each on a line of its own, and it reads the same
+  in the startup problem dialog of the Windows tray, in Setup, and in the log.
 - **Settings — The tags in the lists of the Title Tags page sit on a fainter gray in the light
   theme.** A column of tags reads as tags rather than as buttons, and its names are easier to read.
   The dark theme keeps its gray.
-
-- **Settings — Every list of tags on the Title Tags page has the same menu for a tag.** The menu
-  of a tag in *All tags* is now the menu of a tag in every list of the page, and a row of a
-  connection's *Imported* list holds it too, with *Direction* and *Unlink…* for the link in place of
-  the lone *Unlink* button. An action from a connection's list answers with that list, and its
-  counts and the left column stay current.
-
 - **Settings — The Title Tags page calls Sonarr, Radarr, Lidarr, and Plex connections, as
   *Settings*, *Connections* does.** The left column's heading, the page header, the rule dialog's
   *Send to Connections*, the tag editor's *Linked connection tags*, and the other texts of the
   page and its manual page say connection where they said app.
-
 - **Settings — Four connection cards fit on a row of the Title Tags page, and a card's footer shows
   the Sync Now icon in place of the word Synced.** A card that syncs reads *50 minutes ago* after
   the icon, and its tooltip and a screen reader still say *Synced 50 minutes ago*. A card's footer
@@ -1112,69 +793,61 @@ All notable changes to this project are documented here. The format follows
   that at once, so the panel of a file took 0.07 s warm on a library of 1,072,115 files instead of
   0.31 to 0.37 s, and 0.22 s instead of 2.1 s the first time, and the title page 0.11 s instead of
   0.34 to 0.46 s.
-- **UI — The Active Now cards on the Task Dashboard show after 2 seconds and go oldest first.** A
-  run's card shows once the run has existed for 2 seconds instead of 5, and stays 3 seconds after
-  the run ends instead of 10. The cards now go in the order the runs were queued, so the run that
-  has been going longest has the first card on the left, a new run's card is added at the end, and
-  when a card goes, the cards after it move left. A burst of short runs, such as several updates of
-  the library statistics, still shows no card.
+- **Tasks — Active Now on the Task Dashboard waits a moment before it adds or removes a card, goes
+  oldest first, and can be turned off.** A run's card shows once the run has existed for 2 seconds,
+  so a burst of short runs, such as several updates of the library statistics, shows no card, and a
+  card stays 3 seconds after its run ends, with how it ended and how long it took. The cards go in
+  the order the runs were queued, so the run that has been going longest has the first card on the
+  left, and when a card goes, the cards after it move left. The *Active Now* switch beside *Run
+  Task* hides the cards, and the browser remembers it. The history, its *Active* filter, the *Task
+  Activity* list, the task chips, and the top bar's count still count every run from the moment it
+  starts.
 - **Performance — The file count on the Scanning page, the Preview of a style or filter, and the
   list of extensions in the filter builder no longer count the library each time.** Each kept a
   count of the whole library that Tabularr counted again on every load. They now read stored counts,
   which every change to the library brings up to date, as the top bar's counts do, so the list of
   extensions took 8 ms the first time instead of 0.87 s on a library of 1,072,115 files.
 - **Performance — The Search box of the Media page finds files without reading every file.** A
-  search tested each file's name and title in turn, so `batman` took 0.65 to 0.77 s to show its
-  rows on a library of 1,072,115 files, *the office* 1.1 s, and *dark knight* 1.5 s, and the first
-  search after a while took several seconds. Tabularr now keeps an index of the parts of every
-  file's name and looks a word up there and in the index of the titles' names, so those searches
-  took 0.10 s. A word most files hold, such as `x265`, still walks the table in its order, which
-  fills a page of them at once. The index takes about 240 bytes for each file, 254 MB for that
-  library, and the update builds it in about 20 seconds there. A scan that adds a file writes
-  about 14 more pages to the database's journal for it, and a scan of files Tabularr already
-  knows writes nothing more. A scan that adds more than 20,000 files writes them without the
-  index and builds it once when its walk ends, and a search meanwhile still finds every file. On
-  a lab guest running the package, a first scan of 1,072,115 files in three parts took 1,268
-  seconds, against 1,401 when each new file went into the index as it was written, and building
-  the index of all of them takes about 9 seconds. A scan that stops, fails, or whose process dies
-  leaves the index to the next scan or to the next start of Tabularr, which builds it.
+  search tested each file's name and title in turn, so `batman` took 0.65 to 0.77 s to show its rows
+  on a library of 1,072,115 files, *the office* 1.1 s, and *dark knight* 1.5 s, and the first search
+  after a while took several seconds. Tabularr now keeps an index of the parts of every file's name
+  and looks a word up there and in the index of the titles' names, so those searches took 0.10 s. A
+  word most files hold, such as `x265`, still walks the table in its order, which fills a page of
+  them at once. The index takes about 240 bytes for each file, 254 MB for that library, and the
+  update builds it in about 8 seconds there. A scan that adds a file writes about 14 more pages to
+  the database's journal for it, and a scan of files Tabularr already knows writes nothing more. A
+  scan that adds more than 20,000 files writes them without the index and builds it once when its
+  walk ends, and a search meanwhile still finds every file. On a lab guest running the package, a
+  first scan of 1,072,115 files in three parts took 1,268 seconds, against 1,401 when each new file
+  went into the index as it was written, and building the index of all of them takes about 9
+  seconds. A scan that stops, fails, or whose process dies leaves the index to the next scan or to
+  the next start of Tabularr, which builds it.
 - **Settings — The paths card on *Settings*, *Libraries* has no *Paths* title in its head.**
   *Select Multiple* stands at the left of the head and *Add Path* at the right, both for one
   library and for *All Libraries*.
-
 - **Performance — After an update, a browser fetches only the files of the Media page that changed.**
   Each stylesheet and script address now carries a hash of the file's own contents instead of the
   time the file was written, so the files an update leaves as they were keep their addresses and
   stay in the browser's cache. Over a local network, the first Media page after an update fetched
   573 of its 580 files again, 2.6 MB, and now fetches only the files that changed.
-
 - **Performance — The Posters view after a file changes takes a tenth of a second on a library of a
   million files.** The Posters view's titles are now brought up to date from the files that changed
   since the last scan rather than matched again from every file, which takes 0.06 s instead of
   0.23 s on a Linux server and 0.1 s instead of 0.35 to 0.57 s on Windows. A filter on a title's
   own fields, such as its kind, still matches every file.
-
 - **Performance — The Preview of a style on duplicates, genres, or another field of a title takes a
   fraction of a second.** On a library of a million files, the Preview of *Duplicate Marks* now
   finds its files in 0.1 to 0.2 s instead of 1.6 to 9 s, and the Preview of *Genre Mood Dots* in
   0.03 to 0.06 s instead of 2.3 to 4 s, because each now reads the copies of a file from their own
   index and the titles of a genre from the table of titles instead of testing every file. Styles
   such as *Bitrate Bars*, *Country Flags*, and *Release Year Scale* gain the same way.
-
-- **UI — The notices above the Media table have square corners, and a media manager that cannot be
-  used is named once.** A notice that sits flush against the edges of the table, such as the notice
-  that a filter or the styles read a media manager that cannot be used, no longer leaves gaps at
-  its rounded corners. When both the filter's notice and the styles' notice about the same media
-  manager apply, they become one notice on one line, such as *Not connected: Sonarr Main. The
-  filter's conditions on the media manager columns match none of its files, and the styles on those
-  columns mark none of them.*
-
-- **Desktop — The start screen's message about a port another program uses is laid out in short
-  paragraphs.** Each paragraph wraps at the width of the text, the ways to start Tabularr are one
-  bulleted list in which each choice is said once, and the path of `config.json` and the command to
-  run each stand on a line of their own in a monospace font. The same message reads in paragraphs in
-  the startup problem dialog of the Windows tray, in Setup, and in the log.
-
+- **UI — The notices inside the Media Table are tinted strips, and a media manager that cannot be
+  used is named once.** The notice of a filter that was refused, of a column preset, of a filter,
+  and of the styles each spans the table's card under the path bar with its tint and text, and no
+  border or rounded corners, so two of them read as one strip. When both the filter's notice and the
+  styles' notice about the same media manager apply, they become one notice on one line, such as
+  *Not connected: Sonarr Main. The filter's conditions on the media manager columns match none of
+  its files, and the styles on those columns mark none of them.*
 - **Performance — A Flat View that the table's indexes cannot page scrolls in milliseconds after its
   first 200 rows.** Tabularr keeps the order of such a view, such as one filtered to series or sorted
   by Audio Bit Depth, and brings it up to date from the change journal, so each later block reads 200
@@ -1183,7 +856,6 @@ All notable changes to this project are documented here. The format follows
   Bit Depth took 0.6 to 4.6 seconds and now takes 10 to 38 ms. The first block is read as before and
   Tabularr builds the order once that block is sent, so the first block takes as long as it did
   before: about 0.2 seconds for the series and 0.6 seconds by Audio Bit Depth.
-
 - **Performance — Tabs that open the same page at once get its rows and panels together.** Chrome
   sends a request for an address only after an earlier tab's request for the same address has its
   answer, unless the request asks it not to keep the answer, so six tabs of the Media page got their
@@ -1214,23 +886,10 @@ All notable changes to this project are documented here. The format follows
   is now built before the worker takes requests. On a lab guest running the
   package, which starts its workers before they answer, a new worker's first request took a median
   of 2 ms, as before. The log also says how long the start spent on `config.json`.
-
 - **UI — Every list with bullets or numbers stands at the same indent.** The gate pages, dialogs, help
   pages, confirmations, and notes in Settings each set their own room before a list's markers, from
   10 to 24 pixels, so the bullets of one page stood elsewhere than another's. Every such list now
   stands two characters in from its text.
-- **Backup — A data root of throwaway data can skip the backup before an update.** The new
-  `skip_update_backup` key in `config.json` makes an update skip the backup it takes before it
-  changes the database, which saves minutes on a large test database. It counts only while
-  `development_mode` is on too, so an ordinary install always backs up, and only a person editing
-  `config.json` can set it. An update that skips the backup writes the reason to the log, and the
-  Updating the Database page says that no backup was made. The development tools' scratch data
-  roots and a preview's new private data root turn it on.
-- **Backup — The page that offers the backup from before an update is wider.** When this version
-  of Tabularr finds data that a newer version changed, the page that offers to restore the backup
-  from before the update showed the backup's file name and its folder broken over two lines. The
-  page is wider now, so a usual name and folder fit on one line each, and a longer one wraps inside
-  the page with the backup's size kept whole.
 - **Performance — The first scan of a large library takes about half as long.** A library scan
   wrote each new file it found in a write of its own, so the first scan of a large library spent
   most of its time saving. It now writes the new files of a folder together, up to 100 at once,
@@ -1238,32 +897,19 @@ All notable changes to this project are documented here. The format follows
   itself. On a large test library the first scan took half the time it did. While such a scan
   runs, a setting saved or another change can wait up to about a second and a half for the
   group being written.
-
-- **UI — The Episode Matching area of Metadata Matches names the order a series follows through its
-  Plex library.** A series that sets no order of its own in Plex follows its library's default, and
-  its card now says which one, such as *Plex: the library's default, The Movie Database (Aired)*, as *Set
-  Episode Order in Plex* does. Tabularr reads each Plex library's default order when it reads the
-  server's libraries, so the name appears after the next scan of the library that reads Plex.
-
-- **UI — *Set Episode Order in Plex* for several series sums each series up on one line.** The
-  Episodes column says how many files are not right afterward and of how many, such as *12 not right
-  of 89*, and Order Now gives the order's name first. The toolbar's *Read Again from Plex* is the one
-  button that reads the series again, a read more than a week old shows *Out of Date* beside the
-  series' name, the note on what happens when the task runs stands at the top of the dialog, the
-  progress keeps to the toolbar's line, and an opened series stands inset under its row.
-
 - **UI — Four long tooltips say what the control does, and a help popover beside it gives the
   reason.** The sort buttons in the Column Preset Builder, the *Kept* badge on the Backups page of
   Settings, and *Keep Held Libraries* and *Remove Held Libraries* on the Status page of Settings
   now say in one short sentence what they do. The help icon over the sort buttons says how a sort
   works in Folder View, the one beside *Kept* says why that backup stays, and the one beside the two
   held-library buttons says which to press when.
-
 - **UI — Help on buttons, badges, and headers shows in Tabularr's own tooltip.** About 440 hints
-  that the browser showed late, in its own font, on one long line, such as the Column Builder's
-  sort button, now open in Tabularr's tooltip after a short pause, at once on a keyboard focus,
-  and wrapped to fit. The browser's own hover stays only for a value cut off at its edge, such as
-  a long file name, and a test fails when a page shows one anywhere else.
+  that the browser showed late, in its own font, on one long line, such as the Column Builder's sort
+  button, now open in Tabularr's tooltip after a short pause, at once on a keyboard focus, and
+  wrapped to fit. The browser's own hover stays only for a value cut off at its edge, such as a long
+  file name, and a test fails when a page shows one anywhere else. A tooltip that runs past one line
+  starts each sentence on a line of its own, keeps a name such as Mr. Robot or U.S. together, and
+  ends no line with one word alone.
 - **Tasks — A Bazarr trigger of Edit Tracks plans its files when its run starts, 135 seconds after
   the call.** The plan used to be made at the call, so a video that landed in the named folder
   during the wait was left out of the run, and a file that changed during the wait was edited from
@@ -1271,13 +917,6 @@ All notable changes to this project are documented here. The format follows
   such as whether the folder is in a library, and a problem only the plan finds, such as a folder
   with no video in it, ends the run with that reason in its task log and on the *Tasks* page
   rather than *Rejected* under the trigger's *Activity*.
-
-- **Docs — Every install guide's compose file is the compose file that comes with Tabularr.** The
-  compose files of Install with Docker, Behind a Reverse Proxy, and the two Docker Desktop guides
-  now carry every line of `deploy/docker/compose.yaml` in its order, with `init: false`, the
-  `user:` line turned off with a `#`, and the volume `tabularr-data` for `/data`, and a fold under
-  each file says what the lines a newcomer would not know do. A line a guide changes, such as the
-  image, the media folder, or Docker Desktop's `127.0.0.1`, says why in the guide.
 - **Deploy — The feedback website and the preset website send their mail through Hostinger's mail
   server as noreply@tabularr.com.** The mail is signed with tabularr.com's DKIM key, so it passes
   DMARC, where PHP's `mail()` sent it with the host's own address and no signature. Each website
@@ -1313,13 +952,6 @@ All notable changes to this project are documented here. The format follows
   Settings sidebar showed no sign of an update before. A dismissed reminder comes back when a newer
   release is found, and installing the update clears it. The dot beside the version in the
   Settings sidebar and the update card stay as they were.
-- **UI — An alert on New Subtitles opens the step of Edit Subtitles that fixes it.** Pressing
-  *Ads found* opens *Clean*, *Long lines* and *Text errors* open *Fix*, a language alert opens
-  *Label*, and a timing alert such as *Ends 44 s late* opens *Basic Sync*, on the subtitle and with
-  any offset or speed the alert names filled in, and each alert's tooltip names the step it opens.
-  *Review* highlights every step that fixes one of the subtitle's alerts in the bar under the list,
-  and *More* with them when *Basic Sync* is one, and each highlighted step's tooltip names the
-  alerts it answers. The alerts in the strip of *Edit Subtitles* open their steps too.
 - **Performance — The Posters view opens in about a second the first time after an idle spell.**
   On a library of a million files, the first visit to the Posters view read the whole table of
   files from the disk and took 5 to 10 seconds, and the grid's first block, served by Tabularr's
@@ -1335,66 +967,23 @@ All notable changes to this project are documented here. The format follows
   match, of matched titles, and of the titles missing for each reason read the fetched records of
   each provider once, from a new index, so counting them all again takes about 560 milliseconds
   instead of about a second.
-- **Tasks — Active Now on the Task Dashboard waits a moment before it adds or removes a card, and
-  can be turned off.** A run shows its card once it has existed for 5 seconds, so a burst of short
-  runs no longer makes cards appear and vanish several times a second or the history under them jump
-  up and down, and a run whose card showed keeps it for 10 seconds after it ends, with how it ended
-  and how long it took. The *Active Now* switch beside *Run Task* hides the cards, and the browser
-  remembers it. The history, its *Active* filter, the *Task Activity* list, the task chips, and the
-  top bar's count still count every run from the moment it starts.
 - **UI — Every Suggested box on Metadata Matches opens the view it names.** The sentence on the
   overview, in the head of each area, and on Compare Providers ends with a button such as *Open
   Ready to Switch* or *Open To Decide*, so "Set the 135 series that fit a TMDB order in Plex" leads
   to those series rather than leaving you to find them.
-- **Docs — Two pictures on the website's home page show new examples.** The Metadata Matches
-  picture shows Tom and Jerry waiting under *To Decide* with three close candidates and the details
-  of the first one open, so you see what its score is made of, and the Episode Orders picture shows
-  Slam Dunk, an anime whose sources number its episodes differently.
-
-- **Docs — The website's picture of Compare Episodes shows an anime whose files no TMDB order fits.**
-  It shows The Prince of Tennis II in TMDB Aired, whose first season fits, so the *State* column
-  marks each later file that has a different number, needs a review, or is not in the order.
-
-- **Docs — The website's Episode Orders picture shows Slam Dunk's card as Episode Matching draws it
-  now,** with how many files each order holds at their own numbers and whether Plex offers it. The
-  Metadata Matches picture keeps Tom and Jerry, which its scenario now finds by the title's own
-  heading, so a later run shows it too.
-
-- **Docs — The website's Style Preset Builder picture shows the side where the styles are,** each
-  style's *When*, its *Style*, and the preview of a cell, and the Filter Preset Builder picture shows
-  the column picker of its last row open under the two rows above it.
-
-- **Docs — The website's pictures of the Custom Metadata Provider for Plex section, the preset
-  menu, and Edit Subtitles read more easily.** The section is taken in a narrower and taller window,
-  so its text reads without opening the picture, the preset menu shows *Share…* as a pointer over
-  it shows it, and the player of Edit Subtitles shows the episode's video.
-
-- **Docs — The home page's "Tabularr Metadata Provider" links to its guide,** as the other links of
-  the home page do.
 - **Docs — The website's own pages say what Tabularr does today.** The home page lists the task
   categories Run Task shows, finds *Templates…* in the menu beside Preset, and names movies beside
   TV shows for the Tabularr Metadata Provider, and its timeline is the one the About page links to.
   The download page shows the compose file that comes with Tabularr, the systems the Docker image
   was tested on, each platform's install guide, the browsers and memory Tabularr needs, how each
   install gets the media tools, and links to LICENSE and NOTICE. A version shows all three of its
-  numbers, such as 0.1.0 beta. The changelog shows what to do before you update first and open,
-  and the next version has highlights. The About page says where a question, a bug, a message, and
-  a security problem go, and that AI assistance was used to build Tabularr. The Reference pages,
-  the preset website's rules and report pages, and the Brand page are clearer, and the preset
-  website sends a security problem to GitHub's private reporting, as every other page does.
-- **Docs — The manual's menu marks Task categories with an icon,** so the heading lines up with
-  the group headings around it.
-
-- **UI — The Episode Matching card shows what each order can do, and Set Episode Order in Plex keeps its settings over its list.**
-  The name of each order in a series' season table opens a menu with *Use in Tabularr*, *Set in
-  Plex…*, and *Compare Episodes*, and a note that you can close says so. The table says how many
-  files each order holds at their own number and whether Plex offers it. When several orders fit
-  equally well, Tabularr chooses the one Plex offers and names the others. *Use* keeps the card
-  with a line that says what changed and an *Undo* that puts back the order and the first source.
-  A way out the series doesn't need says *Not needed* and why. For one series, Set Episode Order
-  in Plex puts its libraries, its order now, and *New Order* over the columns they change, only its
-  list scrolls, each file takes one line, *Read Again from Plex* shows that it is reading, and
-  *Look for New Orders* says when Plex didn't take the refresh instead of blaming a permission.
+  numbers, such as 0.1.0 beta. The changelog shows what to do before you update first and open, and
+  the next version has highlights. The About page says where a question, a bug, a message, and a
+  security problem go, and that AI assistance was used to build Tabularr. The Reference pages, the
+  preset website's rules and report pages, and the Brand page are clearer, and the preset website
+  sends a security problem to GitHub's private reporting, as every other page does. The home page's
+  "Tabularr Metadata Provider" links to its guide, and the manual's menu marks Task categories with
+  an icon.
 - **Internal — Running `land` again for a branch that waits in the line keeps its place.** The
   second `php tools/gate.php land` checks the new tip for conflicts and docs, gives the waiting place
   the new tip and options, and exits, and the command that first submitted the branch lands the new
@@ -1427,11 +1016,11 @@ All notable changes to this project are documented here. The format follows
 - **UI — The slim band covers the library band too, so the media table stays where it is.** With
   Band Height set to Slim, the band above the media table was one 44 px line for a file or a
   selection but went back to the 122 px library band whenever nothing was selected, so the table
-  jumped 78 px each time you clicked a row or went back to the library. The library band is now a
-  44 px line too, with the library's name, its titles, files, and size on disk, the titles added in
-  the last 30 days, and Explore Library, which still opens the drawer under it. The shelf of recent
-  posters shows only with Full.
-
+  jumped 78 px each time you clicked a row or went back to the library. The library band is now a 44
+  px line too, with the library's name, its titles, files, and size on disk, the titles added in the
+  last 30 days, and Explore Library, which still opens the drawer under it. The shelf of recent
+  posters shows only with Full. A long library name on it ends in an ellipsis rather than pushing
+  Explore Library past the band's edge.
 - **UI — Edges read more clearly in the dark theme.** A panel's edge is a little stronger, and
   the edge of a field, a button, a chip, a pill, or a badge, a divider inside a menu or a combo
   menu, and the rule under a table's head are a step stronger than a panel's, so each control
@@ -1444,16 +1033,18 @@ All notable changes to this project are documented here. The format follows
   the dev server's rendered files, a gate check's output, and Infection's working files no longer
   land in the checkout. The table benchmark removes a snapshot nothing has used for 30 days, and a
   test fails when a tool names a new throwaway folder under the checkout.
+- **Internal — A data root of throwaway data can skip the backup before an update.** The new
+  `skip_update_backup` key in `config.json` makes an update skip the backup it takes before it
+  changes the database, which saves minutes on a large test database. It counts only while
+  `development_mode` is on too, so an ordinary install always backs up, and only a person editing
+  `config.json` can set it. An update that skips the backup writes the reason to the log, and the
+  Updating the Database page says that no backup was made. The development tools' scratch data roots
+  and a preview's new private data root turn it on.
 - **Internal — The license notices describe only the macOS runtime this project builds.** The
   notices' inputs no longer hold a second description of FrankenPHP's own macOS release, which no
   package ships, nor the sources of its libraries, so the sources archive is the Windows runtime's
   alone and the notices build refuses a pin of that release. The notices and the archive are the
   same as before.
-- **Desktop — Opening Tabularr again while its window is open brings that window to the front.**
-  On Windows and Linux, opening Tabularr from the Start menu, the desktop icon, or the app menu
-  while its window was open opened a second window exactly over the first, on the home page. The
-  window that is open now comes to the front, restored if it was minimized, and a window opens only
-  when none is open, as on a Mac. Ctrl+N, the window's New Window command, opens a second window.
 - **UI — Tabularr says folder where it said directory.** The settings call their folders Backup
   Folder, Temp Folder, Trash Folder, Transcode Folder, Log Folder, Database Folder, and Data
   Folder, the Settings → Tasks page has a Working Folder section with a Custom Folder choice, the
@@ -1463,10 +1054,10 @@ All notable changes to this project are documented here. The format follows
   of config.json, the environment variables, the API, and the addresses of the settings pages, so
   no configuration, script, or saved link changes.
 - **Desktop — On Linux, opening Tabularr again while its window is open brings that window to the
-  front.** Opening Tabularr from the app menu or a dock while its window was open opened a second
-  window exactly over the first, on the home page. The window that is open now comes to the front,
-  restored if it was minimized, and a window opens only when none is open, as on a Mac. The tray
-  icon's New Window and Ctrl+N open a second window.
+  front.** Opening Tabularr from the app menu, a dock, or a terminal while its window was open
+  opened a second window exactly over the first, on the home page. The open window now comes to the
+  front, restored if it was minimized, on GNOME and on KDE Plasma alike, and a window opens only
+  when none is open, as on a Mac. The tray icon's *New Window* and Ctrl+N open a second window.
 - **Desktop — On Windows, the tray icon and the taskbar button's menu have New Window.** Every
   launch of Tabularr on Windows opens a new window, from the Start menu, the desktop icon, or
   Shift+click on the taskbar button, as Chrome, Edge, and File Explorer do, while a plain click on
@@ -1483,14 +1074,17 @@ All notable changes to this project are documented here. The format follows
   that counts a view holds one of 256 locks rather than one of 16, so a page of another view
   rarely waits for that count. Prune History and Logs also deletes the counts Tabularr stores for
   the top bar and the pages that nothing has counted again for 30 days.
-- **Connections — Setup's save and Update Webhooks ask each app in the background.** Saving
-  Setup's *Automation* step and choosing *Update Webhooks* on the Status page used to wait for
-  every Sonarr, Radarr, Lidarr, and Bazarr before the page answered, so three apps that never
-  answered held it for about two minutes. Both now end at once and ask every app at the same
-  time, and each app's result shows on the page as soon as that app answers or its 40-second wait
-  ends. Leaving the page does not stop them, and the page shows the results when you come back.
-- **Backup — An older version offers the backup from before the update.** When Tabularr starts on
-  a database or a settings file that a newer version changed, it no longer only refuses. It shows
+- **Connections — Setup's Automation step and Update Webhooks add every app's webhook in the
+  background, all at once.** One press of *Save and Continue* on Setup's *Automation* step, or of
+  *Update Webhooks* on the Status page, asks every checked Sonarr, Radarr, Lidarr, and Bazarr at the
+  same time, and each app's result shows on the page as soon as that app answers or its 40-second
+  wait ends, where the page waited for every app in turn, about two minutes when three apps never
+  answered. Setup's button names the apps it still waits for and moves on once every app answered.
+  When an app failed, the step stays, a message names the app and the reason, and the next press
+  asks that app again. *Skip* leaves the step at any time, and leaving the page stops nothing, so
+  the page shows the results when you come back.
+- **Backup — An older version offers the backup from before the update.** When Tabularr starts on a
+  database or a settings file that a newer version changed, it no longer only refuses. It shows
   *This Data Comes from a Newer Version*, which names the backup Tabularr made before that update,
   says when it was made, and that everything recorded since then is lost and your media files are
   not touched. It restores the backup only when you confirm, moves the newer files aside rather than
@@ -1498,7 +1092,9 @@ All notable changes to this project are documented here. The format follows
   The newest backup made before an update is now kept outside *Retention Count* until the next
   update makes another, and Settings → Backups marks it *Kept*. Windows Setup no longer refuses to
   install an older version over newer data. It says whether such a backup is there, names it by when
-  it was made, by which update, and by its folder, says what is lost, and asks. This works when you go back to 0.2.0 or any later version.
+  it was made, by which update, and by its folder, says what is lost, and asks. This works when you
+  go back to 0.2.0 or any later version. The restore records each step first, so one stopped
+  partway, as by a power cut, is finished or undone at the next start.
 - **Deploy — A release of bug fixes is a patch release.** A version whose last number moves, such as
   0.2.1, now holds bug fixes of any size, and still never changes the database or the settings file,
   so you can go back from it by installing the version before it. A new feature or a change to the
@@ -1550,330 +1146,191 @@ All notable changes to this project are documented here. The format follows
   its own window on the same computer now allows that address, `http://ipc.localhost` on Windows
   and `ipc:` on macOS and Linux, and a page that Tabularr serves to a browser, on the same computer
   or another one, allows no address but Tabularr's own, as before.
-
 - **UI — The line after Confirm on Metadata Matches names the record and the title.** It reads,
   for example, “Confirmed TMDB's Severance (2022) for Severance (2022).”, so after several decisions
   each line says which title it is about. The table under it leaves out an ID the provider has no
   field for on that kind of title, such as a TVDB ID on a TMDB movie.
-
 - **UI — Each view of Metadata Matches keeps its own Details choice.** Turning *Details* off on one
   view leaves the others as they were, and every *Matched* view starts with *Details* on.
-
 - **UI — Hide, Hide All, and Unhide on Metadata Matches draw the page again in place.** The rows
   after the one that left move up, the page stays full and scrolled where it was, and the count and
   the pages follow. When the last row of the last page leaves, the page before it opens.
-
-- **UI — A tooltip that runs past one line starts each sentence on a line of its own.** No line of
-  a tooltip ends with one word alone, because the tooltip widens a little or moves a word down.
-
-- **Tasks — Run Task's folder step opens on Library Paths each time.** It no longer opens on the
-  library or the list you left it on the last time.
-
 - **Tasks — Run & Monitor shows no message that the run was queued.** The task monitor it opens
   shows the run from the start.
-
 - **Settings — The Development section is drawn as every other section.** It no longer carries a
   blue Dev mark in the list of sections or a blue icon.
 - **Docs — README.md is rewritten for a person deciding whether to try Tabularr and for a person
   installing it.** It now links the website at the top, says where Tabularr fits beside Sonarr,
-  Radarr, Plex, and the rest, lists what it needs, shows a quick way to try it with the promise
-  that a new install changes no file, and has a Help section and two more pictures. The install
-  table gains openSUSE and Homebrew on a Mac, the media tools table gains the Mac, openSUSE, and
-  Arch Linux, and the README now says which installs answer only their own computer and that the
-  Windows uninstaller can delete the data when you check its box. Building the packages, a
-  package updated from a checkout, and the reasons behind running it on a NAS moved to
-  `docs/PACKAGING.md`, and the README points a NAS owner to the Install with Docker guide.
-
-- **Docs — The manual's scan pages say once what every scan shares.** *Include All Libraries*,
-  *Libraries to Cover*, and *Worker Memory Limit*, and the two pitfalls every Get Latest task
-  shares, are on How the scan tasks work, and the twelve scan pages link there. That page names a
-  scan's steps as the task monitor does, and the System group lists its pages by what they do:
-  scans, connections, metadata, MediaInfo, watch history, the trash and restores, maintenance,
-  exports, and updates.
-- **Docs — The manual's task pages are shorter where they explained Tabularr's inner workings.**
-  Library Scan, Get Recent Changes from Managers and Servers, Set Episode Order in Plex, Get Latest
-  from TMDB and from TVDB, and Prune History and Logs keep what a person needs, and long
-  paragraphs on Accept Staged Output, Split Multi-Episode Files, Join Video Parts, Library Scan,
-  and Back Up Database are lists. Pitfalls that several Manage pages repeated are written once on
-  Move Files, Rename Files and Move Files link to the stopped run and the folders beside a video on
-  Rename from Template as the rename pages do, and the right-click menu is written once on the Task
-  Dashboard, and the other pages link there.
-- **Docs — The manual's task pages say what to press instead of a command to run.** The pages of
-  the system tasks that Run Task does not offer point to *Run Now* on the Schedules or System
-  Schedules page, and the descriptions of thirteen system tasks lead with what the task does for
-  you.
-- **Docs — The manual's task pages no longer report what somebody once tried.** Timings and
-  results read as facts of the task rather than as a test, the pages say run instead of job,
-  links between manual pages are written so the site checks them, and the pages drop the history
-  of upgrades that no installation of the released version went through.
+  Radarr, Plex, and the rest, lists what it needs, shows a quick way to try it with the promise that
+  a new install changes no file, and has a Help section and two more pictures. The install table
+  gains openSUSE and Homebrew on a Mac, the media tools table gains the Mac, openSUSE, and Arch
+  Linux, and the README now says which installs answer only their own computer and that the Windows
+  uninstaller can delete the data when you check its box. Building the packages, a package updated
+  from a checkout, and the reasons behind running it on a NAS moved to `docs/PACKAGING.md`, and the
+  README points a NAS owner to the Install with Docker guide. It counts more than 260 templates for
+  column, filter, and style presets, as presets.tabularr.com lists them, and its Thank you section
+  lists each open source project Tabularr is built on and each one that inspired it, with its link
+  and its license, as the website's About page does.
+- **Docs — The manual's task pages are shorter and say what Tabularr does today.** How the scan
+  tasks work says once what every scan shares, counts twelve scan tasks, and names a scan's steps as
+  the task monitor does, and the System group lists its pages by what they do. Pitfalls that several
+  pages repeated are written once and linked, long paragraphs are lists, timings read as facts of
+  the task rather than as a test, and the pages of the system tasks that Run Task does not offer
+  point to *Run Now* on the Schedules or System Schedules page. Seven pages give the right names and
+  examples, Install Update says how the Mac app updates, Export Support Database says where the
+  `support` folder is on each kind of install, and Set Episode Order in Plex says what changed for
+  Plex on December 3, 2026.
 - **Docs — The manual's Media Table and Settings pages are easier to find your way in.** Episode
   orders and Compare providers sit under Metadata Matches in the menu, the table's own pages come
   first, and Metadata Matches opens on its overview. The Views page describes the table options
   menu, Columns lists the title's own fields and the columns Tabularr works out, Filters keeps the
   rules about empty values together, and New subtitles says which subtitles it lists before how to
   read a row. The settings pages open with what you come to them for and end with their pitfalls,
-  the settings rows give their default and their range, and long paragraphs on Backups,
-  Connections, Scanning, Status, Title Tags, and New subtitles became lists and tables. The pages
-  name tasks, pages, and settings as links, the Edit Subtitles page links to Checking a subtitle
-  rather than repeat it, and the history of changes made before the first release is gone.
-
-- **Docs — The guides on connections, your library, tasks, and scripts are easier to follow.**
-  Triggers from Sonarr and Radarr is now Triggers from other apps, because Lidarr, Bazarr, and
-  scripts call triggers too, and Names and Episode Numbers in Each App is now Names and episode
-  numbers in each app, with the same addresses as before, and the Connections step of Setup names
-  the guide by its new title. On the triggers page, Let Setup add it for you follows the steps for
-  a script or another app. The rules for which changes ask Sonarr
-  to rescan are told once, on the Sonarr page, and Scan and update links to them. Long paragraphs
-  on Tabularr Metadata Provider and Libraries on network storage became lists, the Sonarr page
-  says that Metadata Priority needs Show Advanced, and the Bazarr page asks for the API key after
-  the step that opens the connection dialog. The guides name tasks and the Media Table as links,
-  and the history of changes made before the first release is gone.
+  the settings rows give their default and their range, and long paragraphs on Backups, Connections,
+  Scanning, Status, Title Tags, and New subtitles became lists and tables. The pages name tasks,
+  pages, and settings as links, the Edit Subtitles page links to Checking a subtitle rather than
+  repeat it, and the history of changes made before the first release is gone. The pages also
+  correct what they said of the app, such as where the scheduler rules are, the source the column
+  picker calls Container, and the update channels, and the Keyboard page lists *Copy Rows as Text*.
+- **Docs — The guides on connections, your library, tasks, and scripts are easier to follow and say
+  what the app does.** Triggers from Sonarr and Radarr is now Triggers from other apps, because
+  Lidarr, Bazarr, and scripts call triggers too, and Names and Episode Numbers in Each App is now
+  Names and episode numbers in each app, with the same addresses as before. The field tables of
+  every connection list *Enabled* and *Use SSL*, the Plex permissions follow the dialog's order, the
+  rules for which changes ask Sonarr to rescan are told once, on the Sonarr page, and long
+  paragraphs became lists. The guides and the manual say the Media Table where they said the Media
+  page, name tasks and pages as links, name a button that the app shows as an icon alone by its
+  tooltip, and drop the history of changes made before the first release.
+- **Processing — Split Multi-Episode Files follows Allow Unconfirmed Cuts as its name reads.**
+  With the option off, which is the default, a file whose cut no black screen or chapter mark
+  confirms is no longer cut at the exact half and held in Staged Files. It is left as it is, and
+  the task monitor lists it as skipped with the time and what would cut it, such as "No black
+  screen or chapter mark near 11:47, so the file is not split" and "Turn on Allow Unconfirmed Cuts
+  to cut it at the exact half." With the option on, the cut is made at the exact share of the
+  runtime and the parts follow Auto-accept Output like any other split, and the task monitor says
+  that the cut is at the exact half because no black screen or chapter mark was found. A cut at a
+  chapter mark or at a black screen far from where it was expected, and a subtitle file whose
+  times cannot be moved, still hold the split in Staged Files for a look, and the row says why.
+- **Docs — The website's home page shows a Split Multi-Episode Files run in the task monitor.** The
+  picture beside "Check what a task made" is a run over four files of two episodes of SpongeBob
+  SquarePants, each split into two parts that wait in Staged Files, with each part's name and where
+  it starts, in place of the dry run of Convert Embedded ASS to SRT.
+- **Library — A series whose episode order comes from Sonarr is numbered by TVDB's order.** Sonarr
+  numbers your files in TVDB's order, so Tabularr now numbers such a series by TVDB's order of the
+  same kind, such as TVDB Aired, where it used TMDB's before. An order you chose yourself, and an
+  order a Plex server sets through a TMDB episode group, stay as they are, and a series without
+  TVDB's episodes stays on TMDB's order. The icon of Tabularr in a card's Used By column, the
+  warning about the next episode, Next Episode at Same Number, and Rename Files to Episode Order all
+  follow the order Tabularr numbers the series by, of either provider.
+- **UI — Episode Matching compares every order of TMDB and TVDB, on every media server.** A series is
+  Episode: Matched when the order Tabularr numbers it by, of TMDB or of TVDB, has every file at its
+  episode number and no media server shows a file as the wrong episode. It is in Episode: Order
+  Found when an order of either provider has every file at its number but is not set yet, and in
+  Episode: No Match only when no order of either provider has. Plex, Jellyfin, Emby, and a series
+  on no media server are judged alike, so Episode: Kept on TVDB is gone, and Pin to TVDB… stays in
+  the right-click menu of several series. A series matched on TVDB alone now has its card, Episode:
+  Missing TMDB is now Episode: Missing a Match and holds a series with neither provider's episodes,
+  and you can hide a series matched on TVDB alone. A card lists every TVDB order a scan or Fetch
+  Other Orders stored, such as DVD, Absolute, and the alternate orders, beside TMDB's, Fetch Other
+  TMDB Orders is now Fetch Other Orders and asks both providers, and Closest is the order of either
+  provider with the most files at the same episode number. The In Plex column and every line about
+  Plex show only where a Plex server holds the series.
+- **UI — Set in Tabularr sets any order of TMDB or TVDB.** The Tabularr panel of an order on a
+  series' card under Episode Matching offers Set in Tabularr for every order the card lists, TVDB
+  Aired, DVD, Absolute, and TVDB's alternate orders included, so you can number a series the way
+  Sonarr numbers its files. It saves the order as the series' Episode Order in Metadata Choices,
+  exactly as choosing it there does: it takes back an order chosen for the other provider, makes
+  the order's provider the series' first source, and fetches the series' episodes from it again,
+  and Undo puts back the order and the first source the series had before. Episode: Set by You
+  lists TVDB's orders you set beside TMDB's.
+- **UI — Title Matching asks about TMDB only when Series Matching does.** Title: Potential Match,
+  Title: Missing TMDB, and the top bar no longer ask about a TMDB match for every series while
+  Series Matching, on the Metadata page of Settings, is TVDB alone, because Episode Matching needs
+  no TMDB match. Episode Matching works while TMDB or TVDB is turned on.
+- **Library — Tabularr names Norwegian Bokmål with its ring.** Every list, filter, and alert
+  that said Norwegian Bokmal now says Norwegian Bokmål, and a subtitle or a track named Norwegian
+  Bokmal, Bokmal, or Bokmål is still read as Bokmål.
+- **Performance — Get Recent Changes reads a Jellyfin or Emby library at most once a run, also
+  when it read only what changed.** A library read by its changes since the last read counts as
+  read for the rest of the run, as a library read whole does, so a later part of the same changes
+  does not read it again.
+- **UI — Show Folder Values is off by default.** Folder rows in Folder View show their folder's name
+  across the row and no longer show what the files inside them share, because the table looks
+  neater without the values. To see the values, turn on Show Folder Values in the Folder View group
+  of the media table's options menu, or under Appearance on the Media Table page of Settings. If you
+  turned the setting on or off yourself, or saved the Media Table page of Settings, Tabularr keeps
+  the value you have.
+- **Internal — Tabularr is analyzed with PHPStan 2.3.** Every finding the new version reports is
+  fixed in the code or its test, and the custom rules and their tests run as before.
+- **Internal — The bulk-read rule reads the bound a list of IDs gives.** `SqlBoundList::in()` and
+  `SqlBoundValues::of()` build a list of bound values that the rule reads as a bound when its column
+  names a few rows, and the rule now reads SQL built in steps and a hole of another kind as text it
+  cannot vouch for, so a read it passed before because of a hole is now bounded or marked.
+- **Performance — A page reads the database's change marks once.** A page load or a list that asks
+  for several kept counts reads the marks that say whether a table changed once and gives them to
+  each kept count, until the request writes, so the Media page runs 66 statements where it ran 87,
+  and the top bar's alerts 22 where they ran 40.
+- **Docs — The website draws the default of an option the page fills in as Filled in by the
+  page.** The options table of Keep as One Title showed Title Pair to Join with the default 0, a
+  value the option refuses, and the restore tasks did the same.
+- **UI — The .plexmatch tasks say every file is at its own episode number.** Write .plexmatch Files
+  and Remove .plexmatch Files said that every file fits an order, and now say "Every file is at its
+  own episode number in" the order Plex uses, and that Plex lists another order "which has every
+  file at its own episode number".
+- **Tasks — Finish Media Server Reads reads a file again at most three times.** A file a media
+  server has not listed yet after a scan is now read again 1, 5, and 15 minutes after the scan,
+  where it was read up to six times over almost two hours, so the scans the folder monitor starts
+  as the episodes of a season arrive no longer bring a task every few minutes. Reads that fall due
+  within 2 minutes of each other run as one task, where the window was 30 seconds. After the third
+  read the file waits for the server's next scan of its library, and Get Recent Changes from
+  Managers and Servers reads it once the server lists it. A file that an earlier version left
+  waiting for a fourth or later read gets none and waits for the library scan instead.
+- **UI — New Subtitles tells a subtitle with no language apart from one with the wrong language.**
+  A subtitle whose name gives no language, and whose text reads as French, now shows French, no tag
+  beside the green check, where it showed Reads as French, the alert of a subtitle whose name gives
+  another language than its text. So a row under No Language Tag no longer looks like one under
+  Reads as Another Language.
+- **UI — The preset builders say which fields of the preset need a source you have not set up.** The
+  Style, Column, and Filter Preset Builders now say that the preset uses fields from that source,
+  such as NFO Files or Sonarr, then what stays inactive, stays empty, or matches nothing, and then
+  how to set up each source, such as turning on Read NFO Files for a library path or adding a
+  Sonarr connection on the Connections settings page. A preset you did not make, such as Tabularr
+  Default, can hold fields of a source you never set up, and the note read as if you had turned it on.
+- **UI — Edit Subtitles says which subtitles Move to Trash left where they were, and when they can
+  go.** Tabularr leaves a file that a program wrote less than 2 minutes before, in case it is still
+  being written. When Move to Trash leaves a subtitle for that reason, Edit Subtitles now names it and
+  says the time from which it can move to the trash, so you know when to apply Move to Trash again.
+- **UI — The reasons under Ask Connections to Rescan say where a library path's media servers are
+  chosen.** When no media server is asked to rescan, each reason is a whole sentence that says what is
+  missing and where to change it, under Media Servers in the settings of the library path.
+- **UI — An episode order's name stands out inside a sentence.** Every episode order's name inside a
+  sentence, such as TMDB Absolute from Aired on an Episode Matching card's header line and its ways
+  out, *Write .plexmatch Files*, the Order tab, *Compare Episodes*, and *Set Episode Order in Plex*,
+  is drawn at a medium weight, so it no longer blends into the words around it. The names in the
+  season table stay as they were.
+- **UI — Empty Trash's question says what it deletes in words.** The question says how many files it
+  deletes from the trash and their size, and that a file already gone from the disk is marked as
+  gone.
+- **UI — Edit Subtitles' Move to Trash step draws its icon in red.** The step's icon is red in the
+  stepper and over its list, as its row in the More menu and its button are, because it moves files
+  to the trash.
+- **Docs — The website's home page and footer separate their parts without a middle dot.** The label
+  above the home page's title shows the version and Media Library Manager apart by a space, and the
+  footer joins its credit and its years with a comma. The title in the browser's tab stays as it
+  was.
+- **Internal — The GitHub release's text ends with a link to every change since the release
+  before.** `tools/prepare-release.php` ends `POST.md` with GitHub's Full Changelog line, which
+  compares the release's tag with the tag of the newest release below it in `CHANGELOG.md`, so the
+  first release, which has none, ends without it.
 
 ### Fixed
 
-- **Library — Choosing the episode order a series' episodes are stored in already takes effect.**
-  When you chose an order in Metadata Choices, or with Set in Tabularr under Episode Matching, and
-  the series' episodes were already stored in that order, for example TMDB Aired, Tabularr asked
-  the provider nothing, which is right, but it also kept numbering the series as before, and the
-  spinner in the Used By column never cleared. Tabularr now numbers the series by the order you
-  chose as soon as the fetch it starts has finished, still without asking the provider again.
-- **Tasks — Staged Files keeps what you are looking at when a run stages another file.** Every
-  file a run staged redrew the whole Staged Files page, so an open Outputs or Changes panel
-  closed, an open run menu closed, and the button you had last used lost its focus.
-  The page now changes only what changed: a new file arrives as a new row, the totals and the
-  task filters update, a file accepted or rejected elsewhere leaves with its panel, and every
-  other row keeps its open panel, what its Changes panel showed, and the focus. A filter, a sort,
-  or a page you choose fetches the page as before.
-
-- **Connections — Add Release Group Tags tags a file Sonarr or Radarr has only just imported.** A
-  run that Sonarr's or Radarr's import trigger started reached the new file before any scan had
-  stored Sonarr's or Radarr's record of it, so it said "Sonarr records no release group for this
-  file" and tagged nothing. When Tabularr holds no group for a file, the run now asks Sonarr or
-  Radarr for the title's files in one request and tags the group recorded there, and it skips a
-  file only when Sonarr or Radarr itself records no group.
-
-- **Library — A busy disk no longer shuts its files out of Edit Subtitles and playback.** A
-  library disk that answered one question slowly, such as a busy ZFS disk that took a third of a
-  second, was taken for storage that is not reachable for five minutes, so every step of Edit
-  Subtitles said "The storage holding the file is not reachable." and the video stayed black. A
-  disk or a share that answers is now never taken for unreachable, and only a share that gives no
-  answer in time is, which is still refused at once.
-
-- **Connections — Get Recent Changes reads a title whose metadata Plex refreshed.** Plex leaves a
-  library's own times as they were when it refreshes an item's metadata, so Get Recent Changes
-  from Managers and Servers missed that refresh until the next scan. It now asks each Plex movie,
-  TV, and music library which items Plex updated since its last run, at one request a library
-  when nothing changed.
-
-- **UI — The Tags pane shows the tags Save Tags saved.** After Save Tags in a title's media panel,
-  the Tags pane reads the title's tags again, as it does after a change of columns, so it no longer
-  shows the tags from before the save.
-
-- **UI — A Metadata line name's tooltip opens beside the name.** The tooltip of a name on the
-  Metadata line of a title's detail band opened at the band's far left, and now opens centered on
-  the name, at every width and in the narrow media panel.
-
-- **Processing — Repair Text Errors turns lost music notes back into notes.** A subtitle saved in
-  an encoding with no music note gets a question mark wherever a `♪` was, so its sung cues read
-  `?if it told that i love`, and Fix Subtitle Files used to leave the question mark there. In an
-  English subtitle where at least three lines start with a question mark before a word, no cue
-  holds a music note, and no question mark stands inside a word, Repair Text Errors now writes
-  those question marks as `♪` again, and the Fix step of Edit Subtitles shows the change under
-  Repair Text Errors. Real question marks, such as the one in `What?!`, stay, and so does every
-  question mark of a subtitle in another language, where it may be a lost `¿` or a lost capital
-  with an accent. New Subtitles counts such cues in its Text errors alert, and it reads every
-  listed subtitle again after the update to find them.
-- **Processing — Repair Text Errors and Repair Broken Characters repair an ellipsis that a wrong
-  encoding broke.** Text such as `â€¦that's` or `â¦that's` now becomes `…that's` in Fix Subtitle
-  Files, Clean Subtitle Files, and the conversions, and New Subtitles counts it in its Text errors
-  alert.
-- **Connections — Set Episode Order in Plex no longer waits on a series whose title only starts
-  with the title of the series it set.** Plex names the series it updates by title, and the task
-  took an update of Dragon Ball Z for one of Dragon Ball, or of Doctor Who from 1963 for the one
-  from 2005, and waited up to three minutes on it. It now waits only on an update Plex names by the
-  series' own title, alone, with its year, or with a season.
-- **UI — A click anywhere on a subtitle in the list of an Edit Subtitles step opens it.** In a step
-  such as Clean, only a click on a subtitle's name opened it in the panel beside the list, and a
-  click on the line below the name, which holds results such as "1 removed" and "134 corrected",
-  did nothing. A click anywhere on the subtitle's card opens it now, except on its checkbox, which
-  still only includes the subtitle or leaves it out, and a subtitle that is left out opens nothing.
-- **UI — New Subtitles says that no subtitle matches the filters when a search or a filter finds
-  none.** A search or a filter that matched no subtitle said "No new subtitle has arrived yet." and
-  told you how to list the subtitles your libraries already hold, although other subtitles were
-  waiting. It now says that no subtitle matches the filters and how to see the others.
-- **Connections — Set Episode Order in Plex no longer waits three minutes for each series while
-  Plex updates something else.** After it set a series' order, the task waited for Plex to finish
-  every metadata update on the server, so a library refresh or another series' update held each
-  series for the full three minutes. It now waits only while Plex updates that series, and the
-  task's log names each update it waited for. The Task Monitor also no longer names every account
-  in turn while the task saves the watch history first, which read as if each person had watched
-  the series. It now says "Reading what each account has watched of this series: 12 of 64".
-- **UI — The tip before an Episode Matching card's season table is back.** The small
-  tip that says to click an order's name, which you can hide for good, had turned into a plain line
-  under the table that could not be hidden. It stands before the table again and says to click an
-  order's name to see what it would do in Tabularr, Plex, your files, and TMDB.
-- **Tasks — A run that waited behind a stopped run starts as soon as the stop ends it.** When Stop
-  or Run for Real had to force a run's worker to end, the run that waited behind it, such as the
-  real run that Run for Real starts, said "Waiting for an available worker" for up to half a
-  minute, until Tabularr next looked at the queue. It now starts at once.
-- **UI — The labels on the Run Task tiles explain themselves in Tabularr's own tooltip.** Pointing
-  at a label such as Adds files or Lossy showed the browser's plain tooltip, which in development
-  mode also logged an error to the browser console for every label, and now shows the tooltip
-  every other help text uses.
-- **Library — A Linux folder name with a backslash stays one name when Sonarr or Radarr renames it.**
-  Rename Title Folders to Match Media Manager and Rename Files in Media Manager read a
-  backslash in a suggested name as a folder separator on every system, so a series folder such as
-  AC\DC on Linux was cut in two and refused. A backslash now separates folders only when Sonarr,
-  Radarr, or Tabularr runs on Windows.
-- **UI — Run for Real moves the Task Monitor to the real run every time.** Now and then the monitor
-  stayed on the stopped dry run with no message, because the footer that held the button was drawn
-  again while the request ran, by a live update or by the file list's refresh, and the answer was
-  handed to no part of the page.
-- **UI — A canceled run's Task Monitor counts only the files it reached.** A run stopped partway
-  said "20,000 of 20,000 files" at 32%, and now counts the files it never reached apart.
-- **Tasks — A canceled purge's kept line counts its last batch.**
-- **Library — A Linux or macOS folder whose name holds a backslash is scanned as one folder.** A
-  scan passed such a folder or file by with a warning that the library cannot store its name, and
-  the Scope card drew the backslash as a slash. On Linux and macOS a backslash is now part of the
-  name everywhere a path is split, joined, compared, or shown, and on Windows every backslash still
-  separates names.
-- **UI — The detail band's TVDB and IMDb chips cut a long ID.** An ID over ten characters shows its
-  first ten with the whole ID in its tooltip, as the Links pane shows it, so it leaves room for the
-  title.
-- **UI — Episode Matching lists nothing while no TMDB connection works.** The menu counted every
-  group as 0 while each group still listed the series stored in it, and each list is now empty with
-  a note that says TMDB has to be connected, as Compare Providers does.
-- **UI — A New Subtitles address that names a kind of alert opens that kind.** Opening
-  `/new-subtitles?alert=reads_as` while the page remembered a view, such as Shows, opened the whole
-  list in the remembered view. An address now keeps the alert, the status, the show, and the
-  languages it names, and the remembered Show, Origin, and Language fill in only what it leaves out.
-- **UI — A season table marks which app uses which episode order.** A Used By column puts the icon
-  of Tabularr, Sonarr, and each Plex, Jellyfin, and Emby server on the row of the order it uses,
-  and its tooltip says why. It replaces the Used in Tabularr tag, which said "from Sonarr" when
-  Sonarr named only a kind of order: Tabularr's tooltip says "matches Sonarr", and "from Plex" only
-  when Plex named the TMDB order itself, as the Episode Order column and Metadata Choices now do.
-  In Plex says only Offered, Not offered, or No longer offered.
-- **UI — The Used By icons no longer run into the next column.** At a narrow width, the season
-  table's Used By icons ran into the Matches on Disk counts beside them. Each row now shows only the
-  apps that use its order, side by side in the middle of the column, Tabularr first, then the media
-  manager, then the media servers, with no empty place kept for an app that uses another order, and
-  the column is as wide as its row with the most apps, so even a row with every app at once stays
-  clear of the next column.
-- **UI — TVDB Aired says how many files it has at their own episode numbers.** Its Matches on Disk
-  cell was always empty, and now gives TheTVDB's own count, such as "100 of 100", in teal
-  when that is every file.
-- **UI — Set in Tabularr and Set in Plex move the marks of the order in use at once.** The icons
-  followed only after the fetch or the change in Plex, and now move when the choice is saved, with
-  a spinner in place of the Tabularr or Plex icon until the work has finished, a red mark if it
-  failed, and the card drawn again by itself when it ends. Episode: Set by You says the same of each
-  order.
-- **UI — An Episode Matching card stays in its place after anything you do on it.** Set in
-  Tabularr, its Undo, the end of the fetch or of Set Episode Order in Plex, and the live update
-  that follows it loaded the whole list again, so the card could leave the page or jump while you
-  read it. The card is now drawn again in its own place, open on the order it was open on, with the
-  page's scroll and every other card kept, and a series moves to the group it now belongs to when
-  you load the list again. Hide and Unhide still take a card off the page. A card left open and
-  shown again with the browser's Back or Forward button opens with no order chosen, as on any load.
-- **UI — A Jellyfin or Emby icon in Used By stands on the order the server shows.** A server that
-  reads a series' episodes from TVDB stood on TMDB's order of the same kind, because the first row
-  of the kind was taken, so on Aikatsu Stars! it marked TMDB Aired, which has 50 of the 100 files at
-  their numbers, while the server shows all 100 right in TVDB's order. The icon now stands on the
-  order of the provider the server reads the episodes from.
-- **UI — A media server's count on an Episode Matching card leaves the specials out, as the table
-  does.** A series with a special said that the server shows all 61 files, under a table that counts
-  60 files on disk.
-- **UI — The Rename dialog shows a safety policy's refusal as the policy's own words.** A name
-  that a safety policy refuses was reported as a name that is not allowed, and the dialog now says
-  which policy refused it and why.
-- **Tasks — Get Recent Changes from Managers and Servers reads a library whole at most once a
-  run.** When Plex, Jellyfin, or Emby changed thousands of titles in one library, as Plex does
-  after a library is switched to another metadata agent, each part of 1,000 changed titles read
-  the whole library again, so one run read a library of 21,560 movies 8 or 9 times, used its
-  whole 10 minutes, and left the next run to start from the same place. The first read of the
-  library now answers every change the server made there before it began, the later parts read
-  only the titles they name in other libraries, and the next run asks only for what the server
-  changed after that read began. A change the server made in the same second as the read began is
-  read again by the next run, because a server's times count whole seconds, so the read may have
-  passed that title before the server saved it.
-- **Docs — The website calls each view of Metadata Matches by the name the app gives it.** The
-  manual still said Not Found where the app says Title: No Match, the home page named the Media
-  Server Episodes step, which is Media Server Matching, Compare Providers named an Open Missing
-  Titles button, which is Open Compare: Only on TVDB, and the manual of Keep as One Title and of
-  the two .plexmatch tasks still said the Moved Titles view and an order that fits every file. A
-  test now fails on each name a view or an area no longer has, in the website and in the app's
-  own text.
-- **Docs — The website names what the app shows on a page and in a picture.** The Bazarr guide
-  names the From Bazarr line of a subtitle's row, the caption of Setup's Add Library picture names
-  the Libraries step, and the home page describes its pictures as they are: The Office under
-  Title: Potential Match, four of nine new subtitles with a green check, and Slam Dunk's Episode
-  Matching card. The guide to adding a library says that Purge Scanned Data runs as a task on the
-  Tasks page, Shorten Long Paths for Windows names the Folder View of the Media Table, and the two
-  Media Server Matching rows of the Metadata settings page end their first sentence before saying
-  that they start on.
-- **UI — An episode order's name with no spaces stays inside its card.** A long order name with no
-  spaces in the heading of a way out on an Episode Matching card ran under the way's buttons and past
-  the card. It now breaks where it meets the card's edge.
-- **Tasks — A dry run runs for real once.** Run for Real pressed twice, from two tabs, or as the
-  dry run finished could start two real runs over the same files. A dry run now runs for real
-  once, a second press is refused with a sentence that says so, and the tab it came from then
-  offers Open Task for the real run. A finished dry run that ran for real offers Open Task in
-  place of Run for Real.
-- **Tasks — Two runs of a task that allows one run at a time no longer start together.** Two
-  purges of one library pressed at the same instant both started and each removed part of it.
-- **Tasks — Shorten Long Paths for Windows gives every episode of a season one show's title.** It
-  could cut the show's title of one episode inside a word, so a folder held two forms of the
-  title. That episode now fails as too long and says why.
-- **Tasks — The first line a task writes after its worker starts always shows.** Remove Empty
-  Titles and Remove Albums Without Audio or Video said only Worker started while they worked.
-- **Settings — Remove Albums Without Audio or Video removes every checked album when thousands
-  are checked.** The web server reads only the first 1,000 fields of a form, so a larger
-  selection was cut short. The dialog now sends the albums in one request, and a form the web
-  server may have cut short is refused with a message rather than acted on in part.
-- **UI — A purge's Task Monitor names its choices in words and counts the checked titles.** Run
-  Info showed the purge's settings as raw values and the checked titles as a long list of numbers.
-- **UI — A canceled run keeps saying how far it got.** A purge stopped partway lost its progress
-  line, and its monitor said it had no stages.
-- **UI — The questions of Purge Scanned Data, Delete Library, and Delete Path name the library or
-  the path they act on.**
-- **UI — A long library name in the detail band is cut with an ellipsis inside the band.** The
-  name ran past the band's edge and pushed the folder out of sight. Resting the pointer on it
-  shows the whole name.
-- **UI — A working run's Task Monitor counts its deferred files as done.** A run whose files were
-  all deferred so far read 0 of its total while it worked.
-- **UI — A message a Task Monitor footer button answers with stays on screen while the run
-  works.** The footer is drawn again with each update of a working run, which removed the message
-  before it could be read.
-- **Internal — The timed speed run times the page of the first title the Media Table lists.**
-  `tools/speed-run.php` looked for that title under a name the Flat view's rows do not use, so it
-  timed the page of title 1 in every run. It now reads the title of the first row that has one,
-  and it stops with a message when the first block lists no title rather than time another page.
-- **UI — A long order name in a right-to-left script keeps its first words.** The season table of an
-  Episode Matching card cut a long order name written in a right-to-left script, such as a TMDB group
-  named in Hebrew, at its start. It now cuts the name at its own end, so the name keeps its first
-  words.
-- **UI — Edit Subtitles' preview goes back to its hint after a subtitle is moved to the trash.** When
-  the refreshed list held no subtitle, the preview column still showed the cues of the trashed file.
-  It now shows its hint to click a subtitle.
-- **UI — A movie's possible matches no longer list a Seasons signal.** Each possible match of a movie
-  on Metadata Matches and on the movie's own page listed *Seasons unknown* among its signals, though
-  a movie has no seasons. The signal is now left out for a movie.
-- **Performance — Remove Empty Titles and Remove Albums Without Audio or Video run in the
-  background too.** On the *Settings → Database* page, both removed their titles inside the
-  page's request while every other purge ran as a task. Each now runs as the *Purge Scanned Data*
-  task with the titles you checked in its dialog, and shows its progress in the dialog and on the
-  *Tasks* page as the other purges do. A dialog closed while the removal runs leaves the page's
-  banner following it.
 - **Performance — The message at the end of a run takes the same memory for any number of
   files.** A Discord, ntfy, or Apprise target receives one message for the files a run changed,
   and to name the title they all belong to, Tabularr kept the ID of every changed file until the
   run ended, which for a run over a whole library was hundreds of thousands of IDs. It now reads
   the title of each thousand files as they change and keeps only the titles it found, and the
   message says what it said before.
-- **Performance — Metadata Matches finds a title by its ID as fast as by its name.** A search of
-  Metadata Matches by a TMDB, TVDB, or IMDb ID read every provider record Tabularr keeps, so on a
-  library of 90,000 records it took 52 to 57 ms where a search by name took 20 ms. The records are
-  now indexed by the IDs they name, and an ID search takes 19 to 21 ms. Updating adds the indexes
-  in a fraction of a second.
 - **UI — The slim selection band shows a task's message beside Choose Task.** With the media
   panel's band set to Slim, the message a task launch writes beside *Choose Task...*, such as
   "Queued Rename Files for 2 files.", was hidden, and no toast said it either. It shows on the
@@ -1886,32 +1343,23 @@ All notable changes to this project are documented here. The format follows
   order, and pressing it reads the order from Plex first and acts on what Plex shows. The footer
   says when Tabularr last read the series' order from Plex, and a sync or Set in Plex keeps that
   time. Updating adds the column that holds it.
-- **Performance — Purging a library's scanned data starts at once, however large the
-  library.** Before *Purge Scanned Data* removed anything, it listed the files and titles to
-  remove by reading every file Tabularr keeps, which took about 20 seconds on a library of a
-  million files whichever library it purged. It now reads only the files and titles under the
-  library's own folders, which takes under a quarter of a second for 535,000 files. The purge of
-  TV Shows took 62.7 and 75.2 seconds against the 72.2 and 72.7 seconds the purge inside the
-  page took before it ran in the background, and Music 64.5 seconds twice against 62.1 and 65.6,
-  while the purge's memory stayed near 100 MB.
-- **UI — The detail band's Metadata line gives way at narrow widths, and Links keeps its columns
-  apart.** The "Metadata from Sonarr, Plex, TheTVDB, and TMDB" line beside the tabs wrapped
-  upward toward the IDs from 960 pixels to 1,450 pixels wide, and below 960 pixels it took a line
-  of its own over the tabs. It now takes two lines at most beside the tabs, and where it needs
-  more it moves under the tabs to the top of the open sheet as one line, so the band keeps the
-  same layout and height at every width. It is a touch fainter, in the band's muted text color.
-  On the *Links* tab, an ID longer than 10 characters, such as a Jellyfin item's, shows its first
-  10 and an ellipsis, with the whole ID in its tooltip and its copy button, and *Connections*
-  takes the room *Sites* does not need, so no column runs over another and the library names
-  stay readable at 960 and 720 pixels.
+- **UI — The Links tab of the detail band keeps its columns apart.** An ID longer than 10
+  characters, such as a Jellyfin item's, shows its first 10 and an ellipsis, with the whole ID in
+  its tooltip and its copy button, and *Connections* takes the room *Sites* does not need, so no
+  column runs over another and the library names stay readable at 960 and 720 pixels.
 - **Performance — A purge runs in the background, so a large library's purge no longer stops the
-  page.** *Purge Scanned Data*, *Delete Library* and *Delete Path* with their purge, a work
-  folder's *Remove*, and *Purge Orphaned Files* ran the whole purge inside the page's request, which
-  kept the page waiting for minutes and held every file of the library in memory, nearly 200 MB of
-  the web worker's 256 MB for a library of 535,000 files. Each now runs as the *Purge Scanned Data* task, which deletes a batch at a time with the
-  same memory for any size of library, shows its progress in its dialog and on the *Tasks* page,
-  and waits for a scan of the library that is running. A purge stopped partway keeps every title
-  it had not reached whole, and leaves the library or the path in place to purge again.
+  page.** *Purge Scanned Data*, *Delete Library* and *Delete Path* with their purge, a work folder's
+  *Remove*, *Purge Orphaned Files*, and *Remove Empty Titles* and *Remove Albums Without Audio or
+  Video* on *Settings → Database* ran inside the page's request, which kept the page waiting for
+  minutes and held every file of the library in memory, nearly 200 MB of the web worker's 256 MB for
+  a library of 535,000 files. Each now runs as the *Purge Scanned Data* task, which starts at once
+  by reading only the files under the library's own folders, deletes a batch at a time with the same
+  memory for any size of library, shows its progress in its dialog and on the *Tasks* page, and
+  waits for a scan of the library that is running. A purge stopped partway keeps every title it had
+  not reached whole, and leaves the library or the path in place to purge again. Its Task Monitor
+  names the purge's choices in words and counts the checked titles, keeps saying how far it got when
+  it is canceled, and counts the last batch in its kept line, and *Remove Empty Titles* and *Remove
+  Albums Without Audio or Video* show the first line they write as soon as their worker starts.
 - **Performance — The event at the end of a run reads only the files it names.** A run's end
   event, which a webhook or a script receives, read the output of every file the run wrote to
   find the few it sends, so the end of a run over a whole library read hundreds of thousands of
@@ -1922,21 +1370,15 @@ All notable changes to this project are documented here. The format follows
   band's dark artwork. It now takes the band's light text, and a light shade of each tone, with its
   spinner and icons, in every theme.
 - **Library — Shorten Long Paths for Windows cuts the show's title the same in every episode of a
-  season folder.** With *Shorten the Show's Title* on, the episodes of a season folder in the run all
-  get the same show's title when each of them needs it cut, as short as the one that needs the most,
-  so the episode numbers line up and the episodes sort in their order. When only some episodes need
-  it cut, those fail and keep their names, and the result says how to make room for the whole show's
-  title, rather than giving one episode a show's title the others do not have. An episode whose
-  show's title an earlier run cut shorter than the others end up with fails too, and the run's
+  season folder.** With *Shorten the Show's Title* on, the episodes of a season folder in the run
+  all get the same show's title when each of them needs it cut, as short as the one that needs the
+  most, so the episode numbers line up and the episodes sort in their order. When only some episodes
+  need it cut, those fail and keep their names, and the result says how to make room for the whole
+  show's title, rather than giving one episode a show's title the others do not have. An episode
+  whose show's title an earlier run cut shorter than the others end up with fails too, and the run's
   closing note names it, while one an earlier run cut less than the others is cut further to match.
-- **Docs — The home page's three preset builder pictures line up at one size.** The picture of the
-  Style Preset Builder shows the whole right side of the builder, with the preview of how each cell
-  looks and the buttons at its foot, at the same size as the Column Preset Builder and Filter Preset
-  Builder pictures beside it, and the three start at one height.
-- **Docs — The home page's pictures of Episode Matching show it as it is now.** The Episode Orders
-  picture shows the card's current words, Compare Episodes shows Batman: The Brave and the Bold with
-  its three files at another number among the rest, and the preset menu picture shows the Filter
-  Preset Builder with nothing behind it.
+  An episode whose show's title would be cut inside a word fails as too long and says why, so a
+  season folder never holds two forms of the title.
 - **Connections — Every TMDB episode order of a series has a name of its own.** Tabularr's own order,
   which numbers TMDB's aired seasons in one run, is named *Absolute from Aired*, so it is no longer
   listed beside an episode group named Absolute as if they were one order, and when two of a
@@ -1944,24 +1386,12 @@ All notable changes to this project are documented here. The format follows
 - **UI — A card of Episode Matching leaves every open tab once its series is set in Plex.** After
   *Set Episode Order in Plex* sets a series, its card leaves *Ready to Switch* in each tab that
   shows it, not only in the tab that set it.
-- **Performance — A Folder view opened while a library scan fills in new titles no longer stops
-  the page.** After a library is purged, its first scan fills in a year, its ids, and its added
-  date on thousands of new titles at once, and a Folder view kept across the scan read every file
-  of those titles into memory, so the web worker ran out of memory and every later open of the
-  view failed the same way. A Folder view or a Flat view's order now counts the files a change
-  stands for, builds itself again when more than 100,000 files changed, and brings itself up to
-  date in the database, using no more memory for a large change than for a small one.
 - **Diagnostics — `/api/health` reads the disk each time it is asked.** A data folder whose disk
   filled after Tabularr started answers that storage is full, with status 503, rather than the
   free space it had at the start.
-- **UI — Names that read right to left keep their own direction in more places.** The *Title Tags*
-  page, each subtitle step's video and file names, the file heading of *Edit Tracks*, the sample
-  file of the track preset builder, the names in option lists, and the episode menus of *Compare
-  Episodes* show a Hebrew or Arabic name that ends in digits, such as "4K", with the digits at its
-  end rather than split from it.
-- **UI — Compare Episodes keeps an episode's number with its long name.** A provider's episode
-  name of many characters with no spaces wraps inside its column with the episode number on its
-  first line, rather than leaving the number alone on a line above it.
+- **UI — A long episode name stays in its column in Compare Episodes.** A provider's episode name
+  with a long word wraps inside its column with the episode number on its first line, so *Change*,
+  the dates, *State*, and *Proofs* stay in view.
 - **UI — A button that shows a name stays inside its row and its dialog.** The *Check from* and
   *Waiting for* buttons on the *Automation* step of *Setup*, the *Open* button of an NFO file,
   *Merge and Delete*, *Set in*, and the connection buttons of the tag editor cut a long name with
@@ -1984,12 +1414,6 @@ All notable changes to this project are documented here. The format follows
 - **Desktop — The desktop window opens a link in the web browser only when it leads to another
   site.** A link to an address of this computer is refused, so the window's own pages are never
   opened outside it.
-- **UI — The Title Tags dialog of a connection whose last read failed says so.** It said the app
-  had no tags, while Tabularr had read none, and it now gives the reason and offers Read Tags Now
-  again.
-- **Docs — Running Tabularr by hand with Podman shows as healthy.** The podman run command in the
-  rootless Podman guide carries the health check options, because Podman reads no health check
-  from the published image.
 - **Connections — A put-back no longer lets the marks of two files meet.** When a series is in
   two libraries, the put-back waits until both show each file as one episode, and asks Plex to
   refresh the series, before it writes a mark.
@@ -1999,50 +1423,30 @@ All notable changes to this project are documented here. The format follows
 - **UI — The card's Set in Plex stays pressed while its run goes on.** After *Set in Plex* on an
   *Episode Matching* card, the button stays pressed and busy through a redraw of the card, and once
   the run ends the card leaves a view it no longer belongs to, in every open tab.
-- **UI — A long episode name no longer pushes Compare Episodes' columns out of view.** A provider
-  episode name with a long word breaks inside its column, so *Change*, the dates, *State*, and
-  *Proofs* stay in view.
-
-- **Tasks — A run that cannot start because the disk is full says that the database or disk is
-  full.** It said that a rollback found no transaction, because the failed write's error was
-  replaced by the line Tabularr logged about it.
 - **Security — A visitor gets the page that says the disk is full while every block of the disk is
   used.** That page showed only while the disk had no free inodes, so a disk with free inodes and
   no free space let a visitor in to pages that could not save anything.
-- **Backup — A backup, working, or app folder on a full disk is told to free some space there.**
-  The message said to check its ownership and permissions, which were right.
-- **Library — A copy whose destination share stopped answering names that share when the
-  destination folder has a right-to-left name.**
-- **Diagnostics — The Events search finds a row by a right-to-left path pasted from a file
-  manager, or by words that run across a name.**
 - **Tasks — Emptying a task preset's description clears it, and emptying its name is refused.**
   Both kept the stored text before.
-- **Tasks — A failed Update Library Statistics run says what failed in a sentence.**
 - **UI — The empty Media Table's heading speaks of one library**, since the Libraries menu chooses
   one.
 - **UI — An out-of-date library panel reads itself once per refresh, not twice.**
-- **UI — A name in a right-to-left script keeps its own order in the library list of Settings,
-  the media detail, Setup's Automation step, and the Title Tags sync settings.** A library named
-  "סרטים בעברית 4K" read "4 סרטים בעברית K" in the library list, and the folder path of a file in
-  the media detail could turn around at a folder with such a name.
 - **UI — The toolbar of the Logs, Events, and Trash pages of Settings passes under the bar that
   holds Save** as its list scrolls away, instead of covering the page's title and Save in a
   narrow window.
-
 - **Security — The page you get while sign-in is on and no account exists says how to get in.** It
   gives the steps to turn sign-in off in config.json and restart Tabularr, and links to *If you
   are locked out* in the guide, which gives the place of config.json for each kind of install.
   Tabularr also writes the steps to the system's log once each time it starts.
-- **Desktop — Sign In with Plex opens Plex's sign-in page in your web browser.** In the Tabularr
-  desktop app the button always said that the browser blocked the sign-in window, and the window
-  has no pop-up setting to change. *Sign In with Plex* on *Settings*, *Connections* and in Setup now
-  opens Plex's sign-in page in your default web browser, and the dialog says so. When you come back
-  to Tabularr's window after signing in, the dialog lists your servers, and *Continue* stays for a
-  sign-in Plex has not confirmed yet. A browser tab still opens the page in a window of its own.
-- **UI — Setup's Automation step no longer waits on an app whose webhook was already added.** When
-  several apps answered at the same moment, the step could keep waiting for the last of them until
-  the job limit passed.
-
+- **Desktop — Sign In with Plex in the desktop window opens Plex's sign-in page in your web browser
+  and says when to come back.** In the desktop app the button always said that the browser blocked
+  the sign-in window, and the window has no pop-up setting to change. *Sign In with Plex* on
+  *Settings*, *Connections* and in Setup now opens plex.tv in your default web browser, and the Plex
+  Account row, the line under a Plex that Setup found, and the dialog's status line say that you
+  come back to the window once plex.tv says that you signed in. plex.tv's page after the approval
+  then says only that you signed in and may close it, and the dialog lists your servers, with
+  *Continue* for a sign-in Plex has not confirmed yet. A browser tab still opens the page in a
+  window of its own and returns to Tabularr.
 - **UI — *Undo* after *Use in Tabularr* puts back the series' first source.** On an episode
   order card of *Metadata Matches*, a *Use* that made TMDB the first source of a series whose first
   source was the default kept TMDB first after its *Undo*, so the series kept TMDB's name, season
@@ -2055,18 +1459,21 @@ All notable changes to this project are documented here. The format follows
 - **UI — A long record name stays inside its card on *Metadata Matches*.** A TMDB or TVDB record
   whose name holds a long word with no spaces ran past the card in *To Decide* and in the card
   *Confirm* draws, and gave the page a sideways scrollbar. The name now breaks at the card's edge.
-- **Library — A Jellyfin or Emby library with thousands of items of one sort name is read in
-  full.** A Jellyfin walk sorts by sort name, name, and date added, and an Emby walk by sort name
-  and item id, so a music library of 7,000 tracks with one sort name is stored and counted rather
-  than left partial at every scan.
-- **UI — A full disk gets a page that says so.** While the disk that holds Tabularr's data is full,
+- **Library — A Jellyfin or Emby library with thousands of items of one sort name is read in full.**
+  A Jellyfin walk sorts by sort name, name, and date added, and an Emby walk by sort name and item
+  id, so a music library of 7,000 tracks with one sort name is stored and counted rather than left
+  partial at every scan. A larger page, which a walk asks for while the items at the end of a page
+  share one sort name, stays under 8 MB, so *Finish Media Server Reads* no longer stops at its
+  memory limit on such a library, and a page that would pass it is counted as failed with a warning
+  on the Events page.
+- **UI — A full disk gets messages that say so.** While the disk that holds Tabularr's data is full,
   a visitor who has not signed in yet reads a page that says the disk is full and what to do, in
-  place of an error, and with development mode on no warning of PHP is printed into an answer.
+  place of an error, a run that cannot start says that the database or the disk is full, and a
+  backup, working, or app folder on that disk is told to free some space there, where the messages
+  spoke of a rollback or of the folder's permissions. With development mode on, no warning of PHP is
+  printed into an answer.
 - **UI — The Result column of Set Episode Order in Plex keeps a pill on one line.** The column is as
   wide as its longest pill, such as "No TMDB order is counted for this series yet".
-- **UI — Name and path fields read in their own direction.** A field that holds a name or a path,
-  such as a library's name, a destination folder, or a path translation, shows a name written right
-  to left in its own direction while a person types it and after, and the saved value is unchanged.
 - **UI — A long name breaks instead of running off the page.** A library name of hundreds of
   letters with no space breaks inside the empty Media Table's message and the library list of
   *Settings → Libraries*.
@@ -2081,18 +1488,11 @@ All notable changes to this project are documented here. The format follows
 - **UI — The Groups heading of Title Tags stands as far down as the other headings.** On
   *Settings → Title Tags*, the side list's *Groups* heading has the same space above it as
   *Connections*, *Media Panel*, and *Automation*, in the wide list and in the narrow menu.
-- **Diagnostics — Names in the log read in their own direction.** Every name and path a log line
-  or an error message joins is isolated, so a name written right to left no longer turns the
-  words around it on the *Events* page and in the log files.
-- **UI — Names read in their own direction, and small tables keep even rows.** Every name a page
-  shows, such as a library, a title, a tag, or a file, and every name a task's log line joins, is
-  isolated, so a name written right to left no longer turns the words around it. The small tables
-  of the History, report, Watch History, Plex provider, and task option dialogs keep one line a row,
-  cut with an ellipsis and shown whole in a tooltip. At 960 pixels, a settings page whose header
-  buttons take two lines shows *Save*'s status on *Save*'s line. In *Compare Episodes*, *Change*
-  stands in the middle of a row whose title takes two lines. A toast after *Use in Tabularr* or
-  *Undo* from an order's menu sits under the season table and its notes, where it covers neither
-  them nor the side bar.
+- **UI — Small tables keep even rows.** The small tables of the History, report, Watch History, Plex
+  provider, and task option dialogs keep one line a row, cut with an ellipsis and shown whole in a
+  tooltip. At 960 pixels, a settings page whose header buttons take two lines shows *Save*'s status
+  on *Save*'s line, and in *Compare Episodes*, *Change* stands in the middle of a row whose title
+  takes two lines.
 - **Library — A library folder whose name holds an underscore or a percent sign holds only its own
   files.** Tabularr read an `_` or a `%` in a library folder's path as a wildcard when it worked out
   which library and which Library Folder hold a file, so with folders such as `TV_Shows` and
@@ -2104,58 +1504,25 @@ All notable changes to this project are documented here. The format follows
   Failed to create the support export folder" and a path. It now says, as a failed backup does,
   whether a disk was full or a folder or a file could not be used, and that the run's Run Info names
   the folder.
-- **Tasks — Updating Tabularr leaves the saved options of a task as they were written when it has
-  nothing to change in them.** The schema steps that move the defaults of Shorten Long Paths for
-  Windows, Remove
-  Subtitles in Other Languages, and Remove Audio in Other Languages wrote every saved run of those
-  tasks again in their own spelling, so a list written by hand lost its spacing and a `1.0` became
-  `1`. They now write only a run whose options they change.
 - **Docs — The website's list of the app's button names holds Task Monitor.** The list that the
   website checks its pages against held pieces of the code that draws four buttons, such as the Task
   Monitor button of a task card, rather than their names.
-- **Performance — The Media Table answers at once while another process writes runtime.db.** A
-  Folder view waited about two minutes and a Posters view failed with an error while another
-  process held runtime.db, because each bookkeeping write of the table's caches waited out the
-  whole 30 s busy timeout, and a failed write to runtime.db reopened the main database's
-  connection. Those writes now wait at most a quarter of a second and are left out after it, so the
-  views answer in about a second, as they do with runtime.db free.
-- **UI — The Folder view shows a file moved to another folder in its new folder after runtime.db
-  was busy.** When another process held runtime.db while a file moved to another folder, the Folder
-  view's later pages still showed the file under its old folder, and an emptied folder stayed
-  listed, as long as the number of files was the same. Those pages now read the folders the view
-  keeps only when that kept view is up to date, and count them afresh otherwise.
-- **Performance — The Media page and a new worker no longer wait for a busy runtime.db.** While
-  another process held runtime.db, the Media page waited more than two minutes, because the counts
-  it shares with other pages waited out the whole 30 s busy timeout each time they were stored or
-  settled, and a worker that had just started waited about three and a half minutes before its
-  first page, because it recorded each data folder's write check the same way. Those writes now
-  wait at most a quarter of a second, a count is still answered from its own query, and a write
-  check that was left out is stored at the next start. A shared filter set whose read time was left
-  out is written again at its next read, so it is no longer cleared as unused while a page uses it.
-- **Performance — A page no longer waits for the Events page's record while runtime.db is busy.**
-  A page that logged a warning while another process held runtime.db, such as one that took longer
-  than expected, held its worker for 31 s while it recorded the warning for the Events page, and the
-  next page waited behind it, and the warning was then lost. A worker now waits at most a quarter of
-  a second and keeps the warning for a later record, which it tries again after 5 seconds, and so
-  does a running task. The last record a process makes before it stops still waits as long as it
-  must.
-
+- **Performance — Pages no longer wait for a busy runtime.db.** While another process held
+  runtime.db, the Media Table waited more than two minutes and a Posters view failed with an error,
+  because each bookkeeping write of the table's caches and of its counts waited out the whole 30 s
+  busy timeout, a worker that had just started waited about three and a half minutes before its
+  first page, and a page that logged a warning held its worker for 31 s and then lost the warning.
+  Those writes now wait at most a quarter of a second and are left for later, a count is still
+  answered from its own query, and a warning is kept and recorded for the Events page a few seconds
+  later. The last record a process makes before it stops still waits as long as it must.
 - **Performance — A scan's MediaInfo reads no longer wait for a media server step's write to move
   the progress bar.** The progress a scan writes between its milestones waited for the database
   while a media server step wrote, and held the next file's MediaInfo read for up to 5 seconds. It
   now waits at most 100 ms and leaves that write to the next one.
-
-- **Performance — The scan's progress bar keeps pace with the check of the files the media servers
-  did not list after a scan that was cut off.** The bar priced that check by the scan's changed
-  files alone, while the check also asks each media server about every file of a library an
-  earlier scan left unsettled, so a catch-up scan's bar stood still for that time. It now counts
-  those files before the scan starts and prices each one.
-
 - **Backup — The Backups page lists the backup from before an update once.** The backup an update
   makes before its first schema step could be compressed while a list of the backups moved it into
   the backup folder, so the folder held both the plain copy and its archive, listed twice. Only a
   copy already in the backup folder is compressed now.
-
 - **UI — Set Episode Order in Plex names an order Plex no longer offers the same way in every
   column.** On a Plex signed in to plex.tv, Order Now showed Plex's name "Deprecated - TheTVDB
   (Aired)" while the New Order menu said "TheTVDB (Aired)". Both now say "TheTVDB (Aired)", and a
@@ -2168,7 +1535,6 @@ All notable changes to this project are documented here. The format follows
   such a database, such as a copy made for checking, the export failed with *The database reported
   an error*, because the pass that removes stored secrets from text gave every token one value.
   The tokens keep their own values, and every secret is still removed from the file.
-
 - **Internal — A `php -S` server keeps its folder checks and the Windows version between
   requests.** It wrote and read back a file in each of the app's folders and asked the registry
   for the Windows version on every request, about a second a page on Windows under load, while a
@@ -2181,159 +1547,79 @@ All notable changes to this project are documented here. The format follows
   read Folder Path. It now reads every Library, Library Folder, File Path, and Folder Path condition
   of each OR group, takes only "is" and "starts with", and its tooltip names the condition and the
   libraries.
-
-- **Library — An update no longer leaves files out of the Media Table's search.** A library scan
-  that adds many files builds the index of the file names once when it ends, and an update that
-  stopped such a scan made the index's triggers again without building it, so the files that scan
-  had added were never found by name. The update now leaves the index to be built when Tabularr
-  starts again or by the next library scan.
 - **Backup — A backup that two compressions reach at once keeps its archive.** The compression
   that ended second found the plain copy already removed and then removed its own archive too, so
   the backup made before an update could be left with no copy at all. It now keeps the archive.
 - **UI — The notes about first scans, the line that says the index of the file names was
   built, and the update step that indexes the file names say the Media Table, as the page is
   called.**
-- **Connections — Finish Media Server Reads no longer stops on a Jellyfin or Emby library whose
-  items share one sort name.** A walk asks for a larger page while the items at the end of a page
-  share one sort name, and a library of thousands of episodes with one sort name made pages of
-  tens of megabytes that ended the task at its memory limit, again on every run. A larger page now
-  stays under 8 MB as well as under 32 times the page size, and a page that would pass it is
-  counted as failed with a warning on the Events page, and the other libraries are still read.
-- **UI — Live updates start at once where the browser's shared connection cannot reach Tabularr.**
-  In the Claude desktop app's browser pane and in the Tabularr desktop window on Windows, the shared
-  worker that carries live updates for every tab never connected, so each page waited 3 to 6 seconds
-  before it opened a connection of its own and missed what Tabularr sent in that time. A page now
-  opens its own connection at once when the shared worker is missing or silent, and every page that
-  shows a state reads it again when its live connection opens or comes back. A page that was open
-  while Tabularr restarted, such as Script Tasks with a row at Checking, now connects again and shows
-  the row's result, where it stayed at Checking until a reload.
-
-- **UI — A right-to-left name or path no longer turns its sentence around.** Every library, title,
-  folder, file, tag, and connection name a sentence carries, and every path a page shows as the disk
-  has it, such as the path under a Task Dashboard row, the folders in Run Task, and the From and To
-  of Move, now stands apart from the words around it. A name in Hebrew or Arabic, or one that holds
-  a direction mark such as U+202E or U+2067, reads as it is, and the rest of the sentence and the
-  path read left to right around it. A path still copies exactly as it is on disk.
-
+- **UI — Live updates start at once and catch up after the connection comes back.** Where the shared
+  worker that carries live updates for every tab never connected, as in the Tabularr desktop window
+  on Windows, each page waited 3 to 6 seconds before it opened a connection of its own and missed
+  what Tabularr sent in that time, and it now opens its own connection at once. Every page that
+  shows a state reads it again when its live connection opens or comes back after a restart of
+  Tabularr, so a row of Script Tasks no longer stays at Checking until a reload.
+- **UI — A name or a path written right to left keeps its own direction and no longer turns its
+  sentence around.** Every library, title, folder, file, tag, and connection name that a page, a
+  task's line, a toast, a desktop notification, or the log carries, and every path a page shows as
+  the disk has it, now stands apart from the words around it, so a name in Hebrew or Arabic reads as
+  it is, a name that ends in digits, such as "4K", keeps them at its end, and the rest of the
+  sentence reads left to right around it. A field that holds a name or a path shows it in its own
+  direction while you type it. An invisible direction character, such as U+202E, shows as its escape
+  in a run's sentence, as the Events page and the logs show it, and the Events search finds a row by
+  a right-to-left path pasted from a file manager. A path still copies exactly as it is on disk.
 - **UI — A toast no longer covers the head of a page.** The toast a failed run raises, such as after
   Run Again on the Task Dashboard, rose over the page's Run Task button, and a toast in the corner
   could sit over the Save button of a settings page. A toast now stays below the head of every page.
-
 - **UI — A filter whose rules share stored results matches the files it should.** The Media Table
   keeps the files that a rule matched to answer the next request sooner, and storing the files of
   one rule of a request could remove the stored files of another rule of the same request before it
   was read, so that rule matched no file. Each rule's stored files are now looked up just before
   they are read.
-
-- **Processing — An SRT cue whose timing line joins its times with a tilde keeps its own timing.** A
-  timing line such as `00:00:51,500 ~ 00:00:53,200` was read as text of the cue before it, so the
-  cleaner and Fix Subtitle Files joined the two cues. A tilde in place of the arrow on a timing line
-  of its own is now read as the arrow, and two times joined by a tilde inside a line of text stay
-  text. Of 3,349 subtitle files read before and after, only the two files that hold such lines are
-  read differently.
-
-- **Desktop — The Linux start screen calls a renamed link to Tabularr's own server program what it
-  is.** When the port was held by the package's FrankenPHP started under another name, the start
-  screen called it another copy of Tabularr, but the account can run that file with a site of its
-  own. It now says that a copy of Tabularr's server program is using the port.
-
-- **Docs — SECURITY.md says what the Mac signature check proves.** The desktop window on a Mac checks
-  that the program on Tabularr's port is the release's signed FrankenPHP, which proves the program is
-  Tabularr's and not that the site it serves is. A program of the signed-in account can run that
-  file with a site of its own and get the window's commands, which is an accepted limit, because
-  that account can already do what the commands do.
-
+- **Processing — A timing line written with a tilde is read as a timing line, and a time that
+  dialogue reads out stays.** An SRT timing line such as `00:00:51,500 ~ 00:00:53,200` was read as
+  text of the cue before it, so the cleaner and *Fix Subtitle Files* joined the two cues or left the
+  tilde in the cue's text. A tilde in place of the arrow on a timing line of its own is now read as
+  the arrow, and two times joined by a tilde inside a line of text stay text. A line such as "At
+  00:00:10,000 we leave." keeps its time, where a whole time alone was taken for a stray timing
+  line.
 - **UI — A decided title leaves Metadata Matches in every open tab.** When a person confirmed a
   match or hid a title on Metadata Matches in one browser tab, another tab of the page kept the
   title's card while its count read 0, so the card waited there for a second decision. The
   decision's live update now names the title, and every open tab takes its card away.
-
 - **Connections — A second Confirm of the same match sends nothing again.** A Confirm from a second
   tab, or a second click, of the match a title already has queued another fetch and asked the media
   server to refresh the title's folder a second time. It now changes nothing, queues nothing, and
   says that the match was already confirmed, so nothing was sent again.
-
 - **Library — Find Mixed Release Groups no longer takes an episode's title for its release group.**
   In a name in Sonarr's default format, such as `Show (2019) - S02E04 - Return [HDTV-1080p].mkv`,
   the title after the last dash read as the group, so every episode had a group of its own and every
   season was listed. A group after a spaced dash now counts only after a source or a resolution, and
   the files read before are read again.
-
 - **Tasks — Rename Files in Media Manager says why it skips a Lidarr title.** The reason read that
   Lidarr offers no rename preview, which is not so. It now says that Tabularr renames files through
   Sonarr and Radarr only.
-
 - **Tasks — Run Task no longer shows an empty band above a task's options.** The row that holds
   the task's presets reads *Presets* while they load, where it stood empty for as long as the
   request took.
-
-- **Settings — The Title Tags selection bar stays on one line.** Where the pane is too narrow for
-  the buttons' words, as a connection's list of tags is in a window 1,280 pixels wide, *Set Group*,
-  *Set Appearance*, *Archive*, *Direction*, and *Unlink* show only their icons and name themselves
-  in their tooltips, where *Unlink* or *Clear* went alone onto a second line.
-
 - **UI — A long library name no longer squeezes the Media Table's toolbar.** The *Libraries* control
   takes a share of the toolbar and cuts a longer name short, with the whole name in its tooltip,
   where a long name squeezed *Styles*, *Columns*, and *Filters* until their words ran over their
   icons.
-
-- **Backup — A stopped backup or support export says what became of it.** The status line under the
-  buttons read *Job canceled.* It now reads *The backup was stopped, so no backup file was kept.*,
-  and for the support exports that the export was stopped and wrote no new file. A backup that fails
-  without a reason of its own says that no backup file was kept.
 - **UI — The Folder View filtered to a File Extension that is not two or more extensions lists
   every other file.** A rule such as File Extension is not srt, jpg was counted from the index of
   file extensions as if it named those extensions, so the Folder View said that no files matched
   its filters while 672,080 files of a large library did. Only a rule that names the extensions a
   file has reads that index now.
-- **UI — A Flat View sorted by a column the table works out shows every row after the first 200 in
-  that order.** Sorted by a title's year or kind, a calculated field such as Duplicate Group Size,
-  or another column that is not stored with the file, the rows after the first 200 came in another
-  order, so some files showed twice and others not at all. The order Tabularr keeps for the next
-  rows now sorts by the same value as the first 200.
-- **Tasks — A task's new name reaches only the triggers that the trigger wizard named.** When a
-  task was renamed, an update also renamed a trigger a person had named after the task with a
-  number and more words, such as `Sonarr: Rename to Episode Order 10 seconds later`. Such a trigger
-  now keeps its name, and a trigger the wizard named, with or without its number, takes the new
-  one.
 - **UI — A control that Shift+Tab or Tab reaches is never hidden under a pinned row.** A list's
   pinned toolbar, the Title Tags selection bar, the Settings action bar, and a table's pinned
   column headings stay at the top while the page scrolls, and the browser left a control just
   under them hidden behind them. The page now scrolls back far enough that the control shows just
   under the lowest pinned row, and a control in a dialog or an open menu stays where it is.
-
 - **UI — A help tooltip no longer comes back with the page after Back or Forward.** A tooltip open
   on the link that was followed, such as Next page under a list, came back with the page and hung
   over the list with nothing under the pointer. Help that is open when the page changes now closes
   first, so the page comes back as it was without it.
-
-- **UI — A tooltip keeps a name whole where the name holds a period.** A tooltip that runs past one
-  line starts each sentence on a line of its own, and it took the period of "Mr.", "Dr.", "St.",
-  or initials such as "U.S." for the end of a sentence, so it broke names such as Mr. Robot over
-  two lines. A period after an initial or after such a short form now leaves the name together.
-- **Docs — The guides were followed step by step on real systems, and the steps that did not work
-  as written were corrected.** The openSUSE guide says what `zypper` asks when the signing key is
-  missing and shows the folder listing as SELinux prints it. Home Assistant's restart names the
-  choice in the window that opens. The uptime monitor guide gives the address a monitor uses under
-  rootless Podman 4. The Homebrew guide says when Homebrew asks nothing, which versions record and
-  check the trust in a formula, and that uninstalling forgets it. Both Docker Desktop guides name
-  the versions they were followed with, and say in one sentence that the first start asks you to
-  accept Docker's Subscription Service Agreement and which companies pay for Docker Desktop.
-
-- **Docs — Links to the triggers guide and the episode numbers guide use the pages' current
-  titles,** and a button the app fills in with a value, such as *Update to* and a version on
-  Install Update's page, or a name the app builds as it runs, such as *Media managers*, now reads
-  as the app draws it.
-
-- **Docs — The guides and the manual say the Media Table where they said the Media page,** which is
-  the name the app shows, such as on the Trash, Staged Files, Library Scan, and System Schedules
-  pages and in Your First Hour.
-
-- **Docs — The Trash page names the buttons of a row as the app shows them.** Its table said View and
-  Log, which the app never shows. It now names the play or preview button, *Delete This Copy*, and
-  *Open the task log for this file*, and the guides and the manual may name any button that the app
-  shows as an icon alone, by the name its tooltip gives it.
-
 - **Library — A title folder is never moved onto a folder or file that is already there.** Rename
   Title Folders to Match Media Manager and the Shorten the Title Folder option of Shorten Long Paths
   for Windows asked Sonarr or Radarr to move a title folder even when a folder of the new name was
@@ -2341,54 +1627,17 @@ All notable changes to this project are documented here. The format follows
   replaced any file of the same name. Such a folder now keeps its name, nothing is asked, and the
   run's result says which folder is in the way. Two titles of one run whose shorter names would be
   the same no longer both take it either.
-
-- **Library — A title folder that Sonarr or Radarr moved is followed even when the run could not
-  ask whether the move finished.** When the media manager took the request and then stopped
-  answering, Shorten the Title Folder said the folder kept its name while it was already at its
-  new name, and the title stayed at its old path until the next scan. The run now looks at the
-  folder itself, so the title and its files follow it at once. A reason quoted from the media
-  manager also no longer ends a sentence with two periods.
-
-- **Tasks — A name that holds a direction override no longer turns a run's sentence around.** A
-  folder or file whose name holds a right-to-left override, or a similar invisible direction
-  character, reversed the rest of the sentence on the Task Dashboard row, in Run Info, in a toast,
-  and in a desktop notification. Those characters are now shown as their escape, such as
-  `\u{202e}`, as the Events page and the logs already show them.
-
 - **Backup — A backup's download address is written to the log without its ticket.** The line the
   log writes for a slow request named a backup download's one-minute ticket in full, and it now
   shows it as hidden, as it shows the other secrets an address can carry.
-
-- **Desktop — A desktop notification never cuts a character in half.** The notification shortens
-  a long sentence to 600 characters, and it counted an emoji or another character outside the
-  Basic Multilingual Plane as two, so a cut there left half a character at the end. It now counts
-  and cuts whole characters, as the Task Dashboard row does.
-- **Connections — A match confirmed on Metadata Matches right after Add to Plex reaches Plex.**
-  Add to Plex now keeps which libraries hold the Tabularr Metadata Provider in their agent as soon
-  as it gives them the agent, so a title confirmed on Metadata Matches in such a library is
-  refreshed in Plex once its details are fetched, and the line after *Confirm* says so. Until
-  Plex's next sync, such a title was fetched again but never refreshed in Plex, and the line named
-  no Plex.
-
 - **Tasks — The Monitor dialog of a scan drops a step the scan drops.** A scan that finds no folder
   for a media manager or media server once it has walked the files leaves that step out of its
   plan, and the Monitor dialog, opened before then, kept the step's row waiting to the end. The
   row now leaves the list when the scan drops the step.
-- **Processing — Fix Subtitle Files and Clean Subtitle Files keep a time that dialogue reads out
-  and remove a timing line written with a tilde.** A line such as "At 00:00:10,000 we leave." lost
-  its time, because a whole time alone was taken for a stray timing line, and a timing line written
-  as "00:01:02,000 ~ 00:01:04,000" left its tilde in the cue's text. A time inside a sentence now
-  stays, and a timing line joined by a tilde is removed whole, as one joined by an arrow is.
 - **UI — The video preview draws one subtitle track after a quick change of bitmap track.** Choosing
   a VobSub track while a PGS or DVB track was still loading left both drawing over the video, one
   on top of the other. Only the track chosen last is drawn now, and a track that finishes loading
   after the preview closed draws nothing.
-- **UI — Pages that follow live updates catch up after the connection drops and comes back.** A
-  restart of Tabularr drops the connection for a moment, and the browser reconnects on its own, but
-  the pages were never told, so what changed meanwhile, such as a check of a script task, waited for
-  a reload. Each page now reads what it shows again when the connection comes back, and Settings →
-  Script Tasks also reads its list when the connection first opens, so a row no longer stays at
-  Checking after its check has ended.
 - **Tasks — The Task Dashboard keeps a finished run's results in its Results cell.** A run sends its
   last update twice as it ends, and the second one replaced the counts the dashboard had drawn, such
   as "6 checked" and "No samples", with the word Completed until the page was loaded again. With
@@ -2404,25 +1653,10 @@ All notable changes to this project are documented here. The format follows
   around.** A series named "AC\DC" was offered as "AC\DC - Aired.csv", which Windows does not save
   under that name, and a right-to-left override in a name showed the saved file's name back to front.
   Both are left out of the name now.
-- **UI — The top bar's More Pages menu closes when its button leaves the bar.** Widening the window
-  while the menu was open hid the three-dot button but left an empty menu hanging under the bar.
-  The menu is also named More Pages for a screen reader, as its button is.
-
 - **Settings — The Title Tags page's lists fit long names in a window 1280 pixels wide.** A long
   tag name from a connection or a long group name ends in an ellipsis and shows its whole text on
   hover, so the tag here, the direction, the title count, and each row's menu stay in view, and a
   linked tag's name shows in full on hover when it is cut short.
-
-- **Settings — The Set Group and Direction menus of the Title Tags selection bar stay inside the
-  window.** The Direction menu ran past the window's right edge in a window 1280 pixels wide and
-  cut off what each choice does.
-
-- **UI — With the Slim band height, a long library name gives way to Explore Library.** The name
-  now ends in an ellipsis rather than pushing the Explore Library button past the band's edge.
-
-- **Settings — The Default View help in the Add Library and Edit Library dialogs names the Media
-  Table.** It said the Media page, in Settings and in Setup.
-
 - **Tasks — Run Task's folder step lists Library Paths again each time it opens.** After a run
   moved a title folder, such as one *Shorten Long Paths for Windows* shortened, the folder step went
   on listing the folder by its old name until the page was loaded again. It now reads the list
@@ -2433,113 +1667,21 @@ All notable changes to this project are documented here. The format follows
   many rows outside a library scan, such as the first sync of a newly connected Plex, Jellyfin, or
   Emby, now refreshes the statistics of the tables it grew, as a library scan does, so the pages
   that read them stay fast on a new install.
-- **Docs — The getting-started guides no longer describe installs from before the first release.**
-  The Windows installer guide, Sign In and Secure It, the rootless Podman guide, and the optional
-  claim code page dropped the steps for older installs, which no released version needs.
-
-- **Docs — The Linux guides match what the packages do.** The install report puts the command that
-  adds the missing media tools above the lines that say where to open Tabularr, a service waiting
-  for its port moves to a new one within seconds of the save without a restart, and the commands
-  that edit the settings file name `EDITOR=nano`, because Rocky and RHEL otherwise open it in `vi`.
-  Fedora's guide says that `dnf` prints a signature error before it imports the key, and Arch's
-  window command installs `polkit`, which the tray icon needs to start and stop the server.
-
-- **Docs — Your First Hour counts nine steps,** shows the lines `systemctl status tabularr` prints
-  today, and names the switch *List New Subtitles* as Setup shows it.
-
-- **Docs — Every page that sends a container's Sonarr, Radarr, or Bazarr to another address links
-  to Choose the Address,** which lists the address for each kind of install.
-
-- **Docs — macOS settings are named by the path System Settings shows,** such as System Settings →
-  General → Login Items & Extensions, and Windows share paths show their two backslashes.
-
-- **Docs — The Docker Desktop guides say what `127.0.0.1:7676:7676` allows.** This computer and
-  other containers reach Tabularr, nothing reaches it at the computer's network address, and the
-  caution under Reach It from Another Computer says why a password comes first.
-
-- **Docs — Install with Docker matches the image.** The last start line names the volume, the
-  paragraph about publishing on IPv6 is gone, the `stop_grace_period` row says that the 45 seconds
-  cover Tabularr's 30-second wait for tasks and its shutdown, and the sample `stat` output matches
-  the compose file's account.
-
-- **Docs — Sign In and Secure It edits a Docker install's settings inside its volume,** which the
-  Docker guide makes, by copying `config.json` out and back with `docker cp`, and says that *Local
-  Network Only* needs a password on *In My Windows Account* and in the Mac app as well.
-
-- **Docs — Behind a Reverse Proxy tells Arch Linux's nginx to read its `conf.d` folder,** with the
-  `include` line its `nginx.conf` lacks.
-- **Docs — The guides on connections, your library, tasks, and scripts say what the app does.**
-  The field tables for Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby now list *Enabled* and
-  *Use SSL*, the Plex permissions are listed in the dialog's order, and the Sonarr page gains the
-  address for a container on host networking. The Sonarr page gave the wrong reason why the
-  rename tasks skip music: Lidarr has file names to offer, and the tasks work on Sonarr and Radarr
-  titles only. TVDB and TMDB said where the credits are, which is Settings, About, and gave an old
-  time for a full refetch. The triggers page now names the wizard's third choice, for a script or
-  another app, and says that a new Webhook in Sonarr starts with every event checked. Libraries on
-  network storage wrote a Windows share with one backslash, Add a library mentions the optional
-  *Description* and *Move to Library…*, and Scan and update lists *Inactive*, the fourth value of
-  the *Watch* column. Dry runs names the *Deferred* and *All* tabs, Schedules names *Monitor for
-  Changes*, Notifications marks each event's name, and Your first API call shows all three tasks
-  the search for `release` finds, under a tab named Linux and macOS.
-- **Desktop — The Mac app checks the server's signature as strictly as macOS's own codesign does.**
-  A server program whose file holds anything its signature does not cover is refused like a
-  program that Tabularr did not sign, and the start screen names it.
-
 - **Desktop — Tabularr refuses a launch whose arguments are not text, and says so.** A first
   launch with such an argument showed nothing and ended at once, on every system, and now it shows
   the message that names the argument, as it does for any option it does not know. On Windows, a
   message that hands the open app arguments that are not text no longer opens a window, as on a Mac
   and on Linux.
-
 - **Desktop — On a Mac, a later launch of Tabularr is answered even while another program holds
   its way in.** The open app reads each later launch for at most five seconds and refuses one
   longer than any launch can be, so a program that connects to it and keeps sending can no longer
   keep every later launch from bringing Tabularr to the front.
-
-- **Desktop — The Linux start screen calls a program another copy of Tabularr only when it runs the
-  package's own file.** A program of your account that runs its own file where its own view of the
-  folders puts the package's path is now called another program, as any other program of the
-  account is.
-
-- **Deploy — A release's Homebrew server is signed by the same team as its Mac app.** The release
-  check reads each Mac signature's team from its Developer ID certificate, and refuses a Homebrew
-  tarball signed by another team than the Mac app's disk image, because the Mac app would refuse
-  that server.
-
-- **Docs — The manual's Media Table and Settings pages say what the app does.** Schedules said the
-  scheduler rules were on System Schedules, which are on Settings, Tasks. Filters and Title Tags
-  named a General source the column picker calls Container. The media panel page said Settings,
-  Status credits TMDB and TVDB, which Settings, About does, and Compare providers named the
-  Episodes area, now Episode Matching. File Naming read as if the version tag were on by default,
-  the Database pitfall named a button *Optimize*, which is *Optimize Databases*, General gave
-  Stable as an update channel, and Triggers said to paste a password where the calling app takes
-  the token in its Password field. The Keyboard page now lists *Copy Rows as Text*, and Media
-  Tools says how a Mac gets its tools and where `config.json` is.
-- **Docs — Seven task pages of the manual give the right names and examples.** Find Mixed Audio
-  Language quotes the line the task writes, Find Renamed Title Folders filters on `ID changed`,
-  Add Titles Back to Media Manager names the *Files to List* option, Fix AAC 5.1 Channel Layout's
-  second example uses a layout the task fixes at its defaults, Rename from MediaInfo's first
-  example names the *Language-Tag Folders* it needs, Fix Subtitle Files' French example is in
-  French, and Convert Embedded VTT to SRT shows its own VTT track.
-- **Backup — Backup History shows a backup while it runs.** While Back Up Database ran, the list on
-  the Backups page of Settings left the backup out until its file was written, so a person who
-  reloaded the page saw the previous backup on top and could take it for the new one. The running
-  backup now shows on top as Creating, also when another tab or a schedule started it, and the
-  list changes it to Created by itself when it finishes.
-
 - **Backup — A download manager can save a backup.** Internet Download Manager and other download
   managers fetch a file again a moment after the browser, often in several parts at once, and each
   of those requests was refused, because the address of a backup download opened the file only
   once. The address now opens the file for every request of the signed-in browser that asked for
   it during its minute, so a download manager and a resumed download save the whole file, while it
   still opens only that backup, only for that browser, and only after the password check.
-
-- **Desktop — On KDE Plasma, opening Tabularr again brings its open window to the front.** A second
-  launch from the application menu or from a terminal left the window behind the one in front and
-  only marked its button in the taskbar, because the window was raised without the launch's
-  activation. The later launch now hands its activation to the running window, which raises
-  itself with it, as GNOME and the Mac already did.
-
 - **Desktop — The search box keeps its room in a narrow desktop window with large counts.** In a
   window about 1024 pixels wide with a count in the thousands on every page in the top bar, the
   search box shrank below 280 pixels once every other control had given way. Back, Forward, and
@@ -2550,20 +1692,11 @@ All notable changes to this project are documented here. The format follows
   the series it held before while its list left out each series that had moved, so Ready to Switch
   could count 135 series and say that no series was in the group. The list now holds the series
   the count counts until the background runner has stored the new groups.
-- **Connections — A card names the order a Plex library follows right after a first scan.**
-  Tabularr read a library's default order only when it read every library of the Plex server, which
-  a first scan and a scan of selected folders don't do, so a card said only *the library's default
-  order* until the next such reading. A first scan and a scan of selected folders now read the
-  default order of each Plex library of shows they reach whose order Tabularr does not know yet, one
-  request a library, so a later scan asks nothing new. Reading a series in Set Episode Order in Plex
-  stores the order of each library that holds it too.
-
 - **UI — The button that copies a title shows wherever the pointer is beside the title.** On the
   detail band of the Media page, the copy button showed only while the pointer was on the title's
   words, so moving the pointer to the empty space where the button appears hid it again. The whole
   space from the title to its alternate titles icon, or to the end of the title's line when it has
   none, now shows the button, and focusing the button with the keyboard shows it as before.
-
 - **UI — A provider's credit stays readable under the pointer.** The link in a *Candidates from
   TheTVDB* or *Metadata from TheTVDB* line, on Metadata Matches, Compare Providers, and the detail
   panel, took the accent color under the pointer and disappeared into the band over artwork. It now
@@ -2594,22 +1727,22 @@ All notable changes to this project are documented here. The format follows
   machine's memory twice, which made each page take over a second and every test of
   `setup-titles.spec.js` pass its time limit. Those tests, which open nine pages each, also get the
   time of three tests.
-
-- **Desktop — The Linux start screen calls a program another copy of Tabularr only when it is.**
-  When a program of your own account holds Tabularr's port, the start screen says another copy of
-  Tabularr holds it only when that program is the package's own FrankenPHP, and calls any other
-  program another program, even one that is also named frankenphp. Each program stands on a line of
-  its own.
-
+- **Desktop — The Linux start screen names the program that holds Tabularr's port for what it is.**
+  It says that another copy of Tabularr is using the port only when that program is a Tabularr
+  Server of the same account running the package's own FrankenPHP, and then says to open that copy
+  or stop it first, in the same words as on a Mac. The package's server program started under
+  another name is called a copy of Tabularr's server program, and any other program, even one named
+  frankenphp, is called another program. Each program stands on a line of its own.
 - **Desktop — On Windows a later launch reaches the open Tabularr whole.** An argument that holds a
   `|` arrives as one argument, where it arrived as two, and a launch made while Tabularr was still
   opening waits for it and opens its window there, rather than exiting with nothing opened.
-
+  Tabularr's copy of the plugin that keeps the window to one process now follows Tauri 2.12, at
+  2.5.5, and keeps both fixes, and with it the open window may come to the front when a later launch
+  asks it to, and lets go of its lock when Tabularr exits.
 - **Settings — Below 960 pixels a section's buttons stand under its description.** On a window
   narrower than 960 pixels, the buttons in the header of a section, such as *Measure Now* under
   *Storage* on *Settings*, *Status*, stood in the middle of the header. They now stand on a line of
   their own under the description, lined up with its text.
-
 - **Connections — Moving the webhooks to a new port waits long enough for a slow Sonarr, Radarr, or
   Lidarr.** Moving a webhook reads the app five times and sends two tests, which can take up to
   105 seconds, but the step's time limit allowed for four reads, so a slow app could have the
@@ -2621,14 +1754,7 @@ All notable changes to this project are documented here. The format follows
   while *Color* or *Icon* is chosen, and choosing another option clears it, so a save stores no
   color or icon. *New Tag* starts with no color, *Set Appearance* shows no color under *Choose*
   until you select one, and *No Color* beside *Custom Color…* removes a color as *No Icon* removes
-  an icon. Editing a tag still shows its saved color.
-
-- **Settings — The files of a path moved to another library are moved with it after a restart.**
-  Move to Library on Settings, Libraries answers first and then points the files under the path at
-  the library they joined. When Tabularr stopped in between, as at a restart of its service, those
-  files stayed in the library they left on the Media page and in its figures until a scan was
-  started from the page. The next start of Tabularr now points them at their library.
-
+  an icon. Editing a tag still shows its saved color. *New Group* starts with no color too.
 - **Settings — Two changes to the libraries saved at the same moment are both kept.**
   When Settings, Libraries was open in two browser tabs, or on two computers, and a change was
   saved in each at nearly the same moment, such as a path moved with Move to Library in one and
@@ -2640,28 +1766,12 @@ All notable changes to this project are documented here. The format follows
   replaced database for up to five minutes, when the restored files happened to give the same
   stamp. A restore now moves every library's stamp past any the replaced database reached, so the
   next page reads the restored files.
-
 - **Desktop — On Windows, the start screen names the program that holds Tabularr's port now.** When
   that program ended and another one took the port while the start screen was open, the screen kept
   naming the first one. It now reads the report again while it waits and names each new program.
-- **Deploy — On Windows, a request never finds the file of trusted roots missing while Tabularr
-  writes it again.** Windows PowerShell removed the old file before it moved the new one into its
-  place, so a request or a live page update that started in that moment failed its secure
-  connection. The new file now replaces the old one in a single step.
 - **Security — A picture your browser kept keeps its own protections when Tabularr says it has not
   changed.** That answer carried the policy of a page, which the browser then kept with the picture
   in place of the stricter policy the picture was served with.
-- **Security — A folder path with a NUL byte encoded twice is refused.** The folder events, the
-  detail panel's folder reads, and a tree row's folder decode the path they are given once more,
-  after the check every request goes through, so a NUL byte encoded twice reached them as a real
-  NUL. Each now checks the text it decodes, refuses it, and writes a line to the log, as the
-  request's own check does.
-
-- **Backup — A backup whose settings or jobs hold a backslash followed by the text u0000 can be
-  restored.** A restore refuses a backup that holds a path with a NUL byte, which JSON writes as
-  `\u0000`, and it also refused a backup whose path held a backslash followed by the letters u0000,
-  which holds no such byte. It now counts the backslashes before each match and refuses only the
-  real byte.
 - **Library — Deep Scan & Update leaves an unchanged NFO file alone where its values are not
   read.** In a library path that does not read NFO files, Tabularr still notes a file it wrote that
   somebody changed, and every Deep Scan & Update wrote that file's record again and counted it as
@@ -2673,37 +1783,17 @@ All notable changes to this project are documented here. The format follows
   too while Tabularr showed its update page, which took minutes for a large database. Tabularr now
   compresses that backup once the update has finished and its pages are open again. The backup is
   still made and checked before the update changes anything.
-- **Performance — Moving a large library path to another library no longer holds up other
-  changes.** After *Move to Library…* answers, Tabularr points every file under the path at its
-  new library, and it did that in one write, so another change made meanwhile, such as a setting
-  saved or a task started, waited for the whole write, which takes seconds for a path that holds a
-  large share of a library. It now writes the files in parts of at most 500 folders, and such a
-  change waits at most about 0.3 seconds.
-- **Library — The progress bar times the Lidarr step by how fast that Lidarr answers.** A scan
-  that found new albums, or had albums to read again from Lidarr, priced that step at the pace
-  of a Lidarr with thousands of artists, so on a small Lidarr the bar ran far behind the time
-  and then jumped to the end: 46 new albums were priced at 3.3 seconds and took half a second.
-  Each scan that reads a Lidarr connection's artists now measures that connection's own pace,
-  per artist, per album, and for its artist list, and the next scan's bar uses it. A connection
-  that has no earlier scan keeps the old estimate.
-- **Library — The progress bar of Deep Scan & Update keeps to the time while TMDB and TheTVDB are
-  asked again.** Deep Scan & Update asks TMDB and TheTVDB about every movie and series in its
-  scope, but its bar priced those steps by the new titles the file scan found, which in a library
-  with nothing new is none. Over a large library of movies the bar read about half when the file
-  scan ended and then crept to 98% for the rest of the run, most of its time. The bar now prices
-  each of those steps by every title in scope and the requests each title takes.
-- **Library — The progress bar of Deep Scan & Update no longer waits at 99% while the merge catches
-  up.** A connection turned on or off leaves every title it touches owing a merge, and the next
-  scan pays those merges after its own, but the bar priced none of them. On a lab guest running the
-  package, a Deep Scan & Update of two series folders whose copy owed about 69,500 merges held the
-  bar at 99% for about 110 seconds. The bar now counts the owed merges into the merge step and
-  prices a merge by what the providers changed and by the files of each changed title, so on the
-  same run it climbed from 70% to 99% through those seconds.
-- **Library — The progress bar of a scan with no media server no longer waits on the check for
-  unlisted files.** That check was priced at 3.7 seconds whatever it opened, which is what it takes
-  when it asks three media servers, so a Music scan with Lidarr and no media server read 42% when
-  the check began and then jumped, though the check took 5 ms on that lab guest. It is now priced
-  at 1.23 seconds for each media server the scan reads.
+- **Library — The progress bar of a scan keeps to the time.** The bar now prices each step by the
+  work it really does. The TMDB and TVDB steps of Deep Scan & Update count every title in scope
+  rather than the new titles alone, which left the bar creeping toward 98% for most of a run over a
+  large library of movies, and the merges that a connection turned on or off leaves owed count in
+  the merge step, where they held the bar at 99% for about 110 seconds. Each Lidarr connection's own
+  pace times its step, and the check for files the media servers have not listed costs 1.23 seconds
+  for each media server the scan reads, nothing without one, and counts the files an earlier scan
+  that was cut off left unsettled. On a slow network share, a slow walk makes the MediaInfo estimate
+  slower by the same factor, up to four times, a fast MediaInfo read counts as a full one, and
+  MediaInfo beside the connections sizes what is left by its own pace, so the bar no longer reads
+  89% or 96% with much of the scan still to go.
 - **Library — A sidecar renamed with its video takes the place of a record whose file is gone.**
   When Rename Files in Media Manager or Rename Temporary Episode Names ran again on an episode or a
   movie, or a run that was stopped before it finished was carried on, a sidecar such as an `.edl`
@@ -2717,7 +1807,6 @@ All notable changes to this project are documented here. The format follows
   so every pass, those of Scan & Update and Deep Scan & Update included, sent 12 requests a second.
   A pass now sends batches of 10, so a Deep Scan & Update checks a library of 35,000 movies against
   each provider in about 30 minutes rather than 47.
-
 - **UI — A media manager column in the Media Table is read for each file by the file's own
   manager.** While one media manager can be used and another one is turned on but cannot be,
   because its API key or address is blank, the other manager's files take no style marks and match
@@ -2729,13 +1818,11 @@ All notable changes to this project are documented here. The format follows
   in two libraries, the filters over the list counted both libraries' episodes, such as *All 46*
   over a list of 23. Each filter now counts the library chosen beside it, and its count changes with
   that choice.
-
 - **UI — The library header on the Media page keeps Explore Library at its top right when it shows
   no posters.** A library with no file yet, or with nothing on its shelf, drew *Recently added* and
   *Explore Library* halfway down the header, and started the recent line in the middle of it. They
   now sit at the top right, with the recent line right after the library's name, as they do over a
   shelf of posters.
-
 - **Internal — The container image passes its install check again.** The check's artifact row
   expects the status line sender the image keeps on purpose, and its PUID and PGID rows turn on
   Merge and Split Cues, which Merge Duplicate Cues needs, so the three rows no longer fail an image
@@ -2746,31 +1833,26 @@ All notable changes to this project are documented here. The format follows
   and failed when the disk had no room for a second copy. Tabularr now addresses such a track by
   its number in the file and edits it where it is, as it already did for a track with a UID, and
   File History can still undo the edit.
-
 - **Tasks — A second run of the same Edit Tracks preset that starts while the first is still
   planning no longer fails with "other tracks".** When a schedule and a trigger start the same
   preset a moment apart, the second run made its plan before the first edited the file, then found
   tracks it did not expect. Each run now looks at the file again just before it edits it, and skips
   a file a run since its plan already changed, with the reason the task monitor gives for a preset
   that changes a file only once.
-
 - **Tasks — A run started for a file or folder whose name ends in a space finds it.** A script, a
   trigger, or *Run Task* that named such a path had the space cut off, so the run looked for a
   name that does not exist and found no file. Only the line break at the end of a pasted path is
   removed now.
-
 - **Processing — A subtitle file that is rewritten no longer keeps the cached facts of its older
   versions.** Each time a subtitle file changed, the facts New Subtitles compares were stored for
   the new version while the rows of every earlier version stayed in the runtime database until
   the night's maintenance. Storing a new version now deletes the rows of the file's other
   versions, and their comparisons with it.
-
 - **Connections — A restart of the background runner no longer makes New Subtitles ask a failing
   Bazarr again at once.** After a pass in which Bazarr answered nothing, Tabularr leaves it alone
   for five minutes, and the row's tooltip says when it last tried. That time was kept only in the
   runner's memory, so a restart within the five minutes asked again straight away and the tooltip
   lost the time. It is now kept in the runtime database until a pass stores an answer.
-
 - **Performance — Pages are fast right after an update, without a restart.** The web workers that
   showed the "Updating" page kept the database statistics they read before the update, so after an
   update from 0.1.0-beta on a large library a file's detail panel in the Flat view took 7 to 25
@@ -2788,30 +1870,21 @@ All notable changes to this project are documented here. The format follows
   The restore now moves the restored database's counts past every count the replaced one reached.
 - **UI — The feedback website's notice of one message says "Read it in the Inbox:".** It said
   "Read them" for one message too.
-- **Backup — A restore refuses a backup that holds a path with a NUL byte anywhere.** A restore
-  read only the columns a library move rewrites, so a backup whose settings snapshot, waiting
-  tasks, token path mappings, scripts, or list of backups held such a path was restored, and its
-  libraries were written into the settings file. Every column of the database that holds a path or
-  a file name is now read, and such a backup is refused with nothing changed.
 - **Backup — A backup keeps the copy that a restore still running is using.** A backup, such as the
   scheduled one, deleted the copy of a backup that a restore had put beside the database once the
   copy was an hour old, even while that restore still ran. It now deletes only a copy that no
   running restore holds, which is one a stopped restore left.
-- **Backup — The restore offer and Setup's downgrade check name the folder a waiting backup is
-  in.** When an update left its backup waiting in the `.backup-working` folder beside the database,
-  because the backup folder is on another disk, the page of an older version that offers to restore
-  it and Setup's message on Windows both said it was in the backup folder. Both now name the folder
-  it is in.
 - **Library — A video's `.trickplay` folder and its folder in `Subs` follow it in every task that
   renames or moves it.** Rename Files, Rename from Template, Rename Files in Media Manager, Rename
-  Temporary Episode Names, Shorten Long Filenames, Rename from MediaInfo, Replace Special Characters
-  in Filenames, Move Files, and the tasks that install a new version of a file under a new name now
-  take the folder named after the video with `.trickplay` after it, and the folder named after the
-  video inside `Subs`, as Rename to Episode Order did, so a rename no longer leaves Jellyfin's seek
-  previews or a release's subtitles under a name no video has. Move Files takes them only to a
-  folder on the same disk, because a folder is only ever renamed, and the next run of a task that
-  changes files renames a folder a stopped run left behind. A run no longer lists the files inside
-  those folders as files of its own, which it then reported as not found once the folder had moved.
+  Temporary Episode Names, Shorten Long Paths for Windows, Rename from MediaInfo, Replace Special
+  Characters in Filenames, Move Files, and the tasks that install a new version of a file under a
+  new name now take the folder named after the video with `.trickplay` after it, and the folder
+  named after the video inside `Subs`, as Rename Files to Episode Order did, so a rename no longer
+  leaves Jellyfin's seek previews or a release's subtitles under a name no video has. Move Files
+  takes them only to a folder on the same disk, because a folder is only ever renamed, and the next
+  run of a task that changes files renames a folder a stopped run left behind. A run no longer lists
+  the files inside those folders as files of its own, which it then reported as not found once the
+  folder had moved.
 - **Library — After Rename Files in Media Manager, the library follows the files Sonarr or Radarr
   renamed itself.** Sonarr renames every file named after the video that it knows of, such as a
   subtitle, an EDL file, and a thumbnail, and the library kept those files at their old names until
@@ -2834,7 +1907,6 @@ All notable changes to this project are documented here. The format follows
   and moving them, it hands them to the next run of a task that changes files at once, or forgets
   them when the video never moved, rather than leaving them under a worker that may run other tasks
   for a long time.
-
 - **Backup — The next start deletes the copy of a backup that a stopped restore left.** A restore
   that was stopped after it copied the backup beside the database, such as by a power cut or a
   killed process, left a file named like `tabularr.db.restore-<hex>.tmp`, the size of the whole
@@ -2856,26 +1928,6 @@ All notable changes to this project are documented here. The format follows
   scan runs for each title it changed plans from true figures at once. On a large library whose
   upgrade added 13 indexes, merging one title took about two minutes until Prune History and
   Logs ran, and now takes under a second.
-
-- **Backup — A restore from *This Data Comes from a Newer Version* that is stopped partway no longer
-  leaves Tabularr without a database.** A power cut or a killed process between moving the newer
-  database aside and putting the backup in its place left no database, and the next start showed
-  *The database is missing*. The restore now records each step first, so the next start either
-  finishes it, with the newer databases kept beside the restored one, or puts the newer databases
-  back and offers the backup again.
-- **Deploy — Windows Setup names the same backup the older version offers when you install it over
-  newer data.** Setup's question could name a backup from a version too old for the one being
-  installed, or say there was none while a backup made before the update still waited beside the
-  database because the backup folder is on another disk.
-- **Backup — Retention Count keeps the backup that an older version offers to restore.** Of the
-  backups made before an update, Tabularr kept the one with the newest row, so a backup you named
-  by hand like one, with an older date in its name, took its place and the offered backup could be
-  deleted. It now keeps the newest by the date in its name, as the offer picks it.
-- **Library — The scan's progress bar no longer runs ahead while MediaInfo reads files from a slow
-  network share.** After a slow walk of the folders, the bar priced each fast MediaInfo read at a
-  ninth of a full read, but over a slow share a fast read waits on the network as long as a full
-  one, so the bar reached 89% at 70% of the scan's time. It now counts those reads as full reads,
-  and a scan of a fast disk keeps its pace.
 - **Performance — Metadata Matches opens at once after a restart and while a library scan runs.**
   The counts that the Metadata Matches pages, their Matches list, and the top bar's Matches count
   show were kept in the memory of each of Tabularr's web workers, so after a restart, and after each
@@ -2895,17 +1947,12 @@ All notable changes to this project are documented here. The format follows
   this browser could not draw the subtitles.** When the browser cannot draw a bitmap subtitle
   track, the Bitmap Subtitles hint is hidden while the badge shows the error, and it shows again
   once another track draws.
-- **Library — A movie collection's folder split into a title per film no longer gives every film
-  the TMDB or TVDB match you confirmed for the collection.** A match you confirmed on the Metadata
-  Matches page, and a title you marked as not on TMDB or TVDB there, now go to a new title only
-  when all of the old title's files went to that one title, as the matches TMDB and TVDB found do,
-  so TMDB and TVDB search for each film. Hiding a title and the episode order you chose still go to
-  every new title.
-- **Library — A movie collection's folder split into a title per film no longer gives every film
-  the collection's TMDB or TVDB match.** When a library added inside a removed library's folder
-  makes a title of each folder one level deeper, the new titles take the old title's matches. A
-  TMDB or TVDB match names one show or film, so a new title now takes it only when all of the old
-  title's files went to that one title, and TMDB and TVDB search for each film otherwise.
+- **Library — A movie collection's folder split into a title per film no longer gives every film the
+  collection's TMDB or TVDB match.** When a library added inside a removed library's folder makes a
+  title of each folder one level deeper, a new title takes the old title's TMDB or TVDB match, the
+  match you confirmed on Metadata Matches, and a mark that the title is not on TMDB or TVDB, only
+  when all of the old title's files went to that one title, so TMDB and TVDB search for each film
+  otherwise. Hiding a title and the episode order you chose still go to every new title.
 - **Library — A Library Scan that stops before the new titles take an old title's matches leaves
   them to the next scan.** The new titles used to stay without the old title's tags, choices, and
   matches when the scan was stopped, or the computer shut down, between placing the files in their
@@ -2918,23 +1965,29 @@ All notable changes to this project are documented here. The format follows
   provider the merge put first, so a title could show TVDB's cast beside TMDB's name. The cast now
   follows the order the merge uses.
 - **Connections — A path with a NUL byte that a connection sends is logged wherever Tabularr leaves
-  it out.** Plex, Jellyfin, Emby, Bazarr, Tdarr, Lidarr, and the other connections already mapped such
-  a path to no file, because no file name can hold the byte, but most of them left it out without a
-  word. Each now writes one Warning on the Events page for each such path, with the byte shown as
-  `\0`. Playing, streaming, or downloading a file whose stored path holds the byte now answers that the
-  file is not on disk before asking the disk, and logs the same Warning.
-- **Backup — A backup that holds a path with a NUL byte is not restored.** No file name can hold
-  the byte, and a restore cannot leave out one file of a backup, so Restore on Settings → Backups,
-  the recovery at startup, and the offer to restore an older version's backup now refuse such a
-  backup before it replaces the database, name where the paths are, and change nothing. A backup
-  Tabularr made holds no such path unless a connection sent one before Tabularr refused them.
+  it out.** Plex, Jellyfin, Emby, Bazarr, Tdarr, Lidarr, and the other connections already mapped
+  such a path to no file, because no file name can hold the byte, but most of them left it out
+  without a word. Each now writes one Warning on the Events page for each such path, with the byte
+  shown as `\0`. Playing, streaming, or downloading a file whose stored path holds the byte now
+  answers that the file is not on disk before asking the disk, and logs the same Warning. A sync or
+  a page no longer stops with an error at such a path, which PHP 8.6 threw at the first check of the
+  disk.
+- **Backup — A backup that holds a path with a NUL byte is not restored.** No file name can hold the
+  byte, and a restore cannot leave out one file of a backup, so Restore on Settings → Backups, the
+  recovery at startup, and the offer to restore an older version's backup now refuse such a backup
+  before it replaces the database, name where the paths are, and change nothing. A backup Tabularr
+  made holds no such path unless a connection sent one before Tabularr refused them. A restore reads
+  every column of the database that holds a path or a file name, where it read only the columns a
+  library move rewrites, and it restores a backup whose path holds a backslash followed by the
+  letters u0000, which is no such byte.
 - **Security — A path with a NUL byte is refused where Tabularr takes it in.** A request, a file
   imported with Import from File, a settings file, the online presets, and a command line's
   `--option` can each carry a path or a name that holds a NUL byte, which no file name can hold.
   Tabularr now leaves such a text out where it takes it in, goes on with the rest, and writes a
   Warning on the Events page that says where the text came from, with the byte shown as `\0`. A
   settings file, config.json, that holds such a setting is refused as one that cannot be read, and
-  the message names the setting to correct.
+  the message names the setting to correct. The folder events, the detail panel's folder reads, and
+  a tree row's folder, which decode a path once more, also refuse a NUL byte encoded twice.
 - **Desktop — The folder picker of the desktop app is titled "Choose a folder".** The picker that
   the folder button beside a path field opens, as in Add Library Path, was titled "Choose
   directory", with no article and with a word the operating system's own picker does not use.
@@ -2945,12 +1998,6 @@ All notable changes to this project are documented here. The format follows
   the track holds no picture, the badge beside Bitmap Subtitles now gives the reason and suggests
   *Burn in at 480p* or *Burn in at Full Quality*, where it said "Drawn by this browser". After a
   seek back to a moment between two VobSub subtitles, the later subtitle no longer stays on screen.
-- **Library — The scan bar keeps to the time on a slow network share.** On a share slow enough
-  that the file walk took 4.5 times its estimate, the bar read 89% when the walk ended at a fifth
-  of the scan's time and then crept through the MediaInfo step. A walk that runs one and a half
-  times or more slower than its estimate now makes the MediaInfo step's estimate slower by the same
-  factor, up to four times, so the same scan read 64% when its walk ended.
-
 - **Library — After a metadata provider is turned on, later Library Scans reach every title it
   still owes.** A plain Library Scan asks the provider about at most 1,000 of the titles it still
   owes, the ones that waited longest first. A title it could not answer, such as one no source
@@ -2958,12 +2005,6 @@ All notable changes to this project are documented here. The format follows
   such titles waited there, every later scan asked about the same titles and never reached the
   rest. A title a scan could not answer now goes to the back, so the next scan reaches the titles
   behind it.
-- **Security — A trigger's token goes to Bazarr only at an address that leads to this Tabularr.**
-  Bazarr sends no test message, so before Setup's Automation step or Set in Bazarr in the trigger
-  wizard writes Bazarr's webhook, Tabularr sends its own check message to the address and writes the
-  webhook only when it received that message itself. A mistyped address gets no token, and the step
-  says why. Deleting a Bazarr trigger now says that Bazarr's webhook still calls it and where to
-  clear it in Bazarr, because Tabularr leaves Bazarr's one webhook as it is.
 - **UI — The list of what Setup adds under an app shows the new trigger's own URL as soon as its
   save ends**, instead of a placeholder for its ID until the page is reloaded. A page drawn while a
   webhook job writes its result no longer shows the run as missing for a moment, and a job that
@@ -2972,12 +2013,13 @@ All notable changes to this project are documented here. The format follows
 - **Deploy — Deleting the data root on Windows when Tabularr is uninstalled also deletes the
   receipts of the address check**, which it used to keep and list as a folder that is not
   Tabularr's.
-- **Security — A trigger's token goes to Sonarr, Radarr, or Lidarr only after this Tabularr received
-  the app's test message at that address.** Setup's Automation step, Add to Sonarr in the trigger
-  wizard, and Update Webhooks on Settings, Status ask the app to send a test with a check code first,
-  and the app reports that test as passed when any server answers it, so an address where a server
-  other than Tabularr answers every request now reads as a server that did not answer as Tabularr, and
-  gets no token and no webhook.
+- **Security — A trigger's token goes to Sonarr, Radarr, Lidarr, or Bazarr only at an address that
+  leads to this Tabularr.** Setup's Automation step, the trigger wizard, and Update Webhooks on the
+  Status page first have the app send a test with a check code, or, for Bazarr, which sends no test,
+  send Tabularr's own check message to the address, and write the webhook only when this Tabularr
+  received it. An address where another server answers every request gets no token and no webhook,
+  and the step says why. Deleting a Bazarr trigger says that Bazarr's webhook still calls it and
+  where to clear it in Bazarr.
 - **Library — Keep Both on a moved title stays kept, and a moved title a scan finds stays offered,
   when another page counts the moved titles at the same moment.** The count could write over a
   decision made or a pair found while it read, so a kept pair came back on the Moved Titles view of
@@ -2993,24 +2035,13 @@ All notable changes to this project are documented here. The format follows
   Update no longer writes them again every time.** Each provider replaces only the cast it gave, so a
   second Deep Scan & Update of a title that did not change writes no credit. The title shows the cast
   of its first provider in Metadata Priority, or of the next provider when the first has no cast.
-- **Deploy — A root certificate removed from Windows stops being trusted within a minute.** The
-  file of trusted roots that an installed Tabularr on Windows reads was written only at a start,
-  so a root removed from Windows stayed trusted until the next start, and one added was not trusted
-  until then. While Tabularr runs, it now writes the file again within a minute of a change. A
-  Windows certificate store that cannot be read is named in a warning in the log, where it was left
-  out without a word.
-- **Deploy — A root certificate added to or removed from Windows reaches the real-time updates
-  within two minutes.** The connection that sends live page updates to a Mercure hub at an https
-  address is used for many requests, and it kept the trusted roots it read at its first request for
-  24 hours, so a change to the file of trusted roots reached it only a day later. It now reads the
-  file again every 60 seconds, as often as Tabularr writes it.
-- **Deploy — A Mercure hub whose root certificate was removed from Windows stops being trusted
-  within about a minute.** The connection that sends live page updates to a hub at an https
-  address stays open and resumes its encrypted session, and neither is checked against the trusted
-  roots again, so a hub whose root was removed stayed trusted for as long as Tabularr kept sending.
-  Tabularr now opens a new connection to the hub as soon as it writes the change to its file of
-  trusted roots, which it does within a minute, and at least every minute, and the new connection
-  checks the hub's certificate in full.
+- **Deploy — On Windows, a root certificate added to or removed from Windows reaches Tabularr within
+  a minute.** The file of trusted roots that an installed Tabularr reads was written only at a
+  start. While Tabularr runs, it now writes the file again within a minute of a change, in one step
+  so that no request finds it missing, and the connection that sends live page updates to a Mercure
+  hub at an https address reads it again every 60 seconds and opens a new connection, which checks
+  the hub's certificate in full, when it changes. A Windows certificate store that cannot be read is
+  named in a warning in the log.
 - **UI — A VobSub subtitle inside a video shows in the video player.** The player drew nothing for
   a VobSub track when it drew picture subtitles in the browser, because Tabularr sent every picture
   subtitle in the form that holds only PGS subtitles. Tabularr now sends a VobSub track in a
@@ -3053,10 +2084,6 @@ All notable changes to this project are documented here. The format follows
   when all the files went to one title. The artist title keeps everything it held, so nothing is
   lost, and the scan's connections still read each new title and replace a copied match with what
   they answer.
-- **Library — The progress bar of a scan with connections follows MediaInfo reads that are slower
-  than expected.** MediaInfo that reads beside the connections now sizes what is left by its own
-  pace, as it already did as a step of its own, so a scan of new files on a slow share no longer
-  reads 96% with a third of its time still to go.
 - **UI — Every column template's Size column holds a size such as "1,016.31 MB" whole.** Episode Anomalies, Folder
   Review, Music Browser, Playback Summary, Quality Review, Season Consistency, Storage Review, and TV Episode Browser
   give their Size column 110 pixels rather than 100, as Movie Browser does, so the last digits of a size are no
@@ -3064,15 +2091,9 @@ All notable changes to this project are documented here. The format follows
 - **UI — The tables of Media Server Episodes fit a window of 1280 pixels.** Wrong Episodes and Waiting for Episode
   Matching no longer scroll sideways at 1280 pixels, the File column is wider at 1366 pixels, so more of a long file
   name shows, and in a wide window a long series name such as "My Magic Pet Morphle (2023)" stays on one line.
-- **UI — The chevron of a series in Set Episode Order in Plex turns when its episodes open.** The button that shows
-  a series' episodes points down while they show and to the right while they are hidden, as other rows that open do.
 - **UI — Clean in Edit Subtitles counts the lines a cue loses.** A cue of a notice, a credit, and a request for a
   donation said "The cue holds an ad line, which is removed" although it loses two lines. It now says "two ad lines,
   which are removed", and a cue that loses one line reads as before.
-- **Connections — A path that holds a NUL byte no longer stops a sync or a page with an error.**
-  Such a path names no file. When Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby sends one, or a
-  stored row holds one, Tabularr leaves it out and says so in the log, where PHP 8.6, which Tabularr
-  runs on, threw an error at the first check of the disk.
 - **Processing — Clean Subtitle Files and Fix Subtitle Files leave a UTF-16 or UTF-32 subtitle that needs
   nothing as it is.** Both tasks write such a subtitle back in its own encoding, but they still counted
   reading it as a change, so Clean Subtitle Files rewrote a clean UTF-16 subtitle and said its encoding
@@ -3093,22 +2114,177 @@ All notable changes to this project are documented here. The format follows
   own folders.** The window took any program under a folder named `Cellar/tabularr` for a Server
   that Homebrew installed. It now trusts one only under `/opt/homebrew/Cellar/tabularr` and
   `/usr/local/Cellar/tabularr`, the two folders Homebrew installs into.
-- **Desktop — On Linux, the start screen says that another copy of Tabularr holds the port when it
-  does.** When the program that holds Tabularr's port is a Tabularr Server of the same account, the
-  start screen says that another copy of Tabularr is using the port, and that you should open that
-  copy or stop it first, in the same words as on a Mac.
 - **Deploy — The toolchain record of the Mac runtime names the version of the macOS SDK it was built
   with.** It asks `xcrun` for the version of the macOS SDK by name, and reads the SDK's
   `SDKSettings.json` when `xcrun` names none. On macOS 27.2, whose `xcrun` names no version unless
   it is asked for an SDK by name, the record held no version.
-- **Docs — The manual's task pages say what Tabularr does today.** How the scan tasks work counts
-  twelve scan tasks and names the steps the task monitor shows. Install Update says how the Mac
-  app updates and names its button, Clean Up Tabularr Data names the files its second step
-  deletes, Find Unrecorded Trash Files names the Trash Folder setting on the Trash page, and the
-  Get Latest from Jellyfin and Emby pages say tags where they said labels. Export Support Database
-  says where the `support` folder is on each kind of install and how to copy a file out of it,
-  Set Episode Order in Plex says what changed for Plex on December 3, 2026, and Matcher
-  Calibration names the option behind each level and explains each name style.
+- **Library — Choosing the episode order a series' episodes are stored in already takes effect.**
+  When you chose an order in Metadata Choices, or with Set in Tabularr under Episode Matching, and
+  the series' episodes were already stored in that order, for example TMDB Aired, Tabularr asked
+  the provider nothing, which is right, but it also kept numbering the series as before, and the
+  spinner in the Used By column never cleared. Tabularr now numbers the series by the order you
+  chose as soon as the fetch it starts has finished, still without asking the provider again.
+- **Tasks — Staged Files keeps what you are looking at when a run stages another file.** Every
+  file a run staged redrew the whole Staged Files page, so an open Outputs or Changes panel
+  closed, an open run menu closed, and the button you had last used lost its focus.
+  The page now changes only what changed: a new file arrives as a new row, the totals and the
+  task filters update, a file accepted or rejected elsewhere leaves with its panel, and every
+  other row keeps its open panel, what its Changes panel showed, and the focus. A filter, a sort,
+  or a page you choose fetches the page as before.
+- **Connections — Add Release Group Tags tags a file Sonarr or Radarr has only just imported.** A
+  run that Sonarr's or Radarr's import trigger started reached the new file before any scan had
+  stored Sonarr's or Radarr's record of it, so it said "Sonarr records no release group for this
+  file" and tagged nothing. When Tabularr holds no group for a file, the run now asks Sonarr or
+  Radarr for the title's files in one request and tags the group recorded there, and it skips a
+  file only when Sonarr or Radarr itself records no group.
+- **Library — A busy disk no longer shuts its files out of Edit Subtitles and playback.** A
+  library disk that answered one question slowly, such as a busy ZFS disk that took a third of a
+  second, was taken for storage that is not reachable for five minutes, so every step of Edit
+  Subtitles said "The storage holding the file is not reachable." and the video stayed black. A
+  disk or a share that answers is now never taken for unreachable, and only a share that gives no
+  answer in time is, which is still refused at once.
+- **Connections — Get Recent Changes reads a title whose metadata Plex refreshed.** Plex leaves a
+  library's own times as they were when it refreshes an item's metadata, so Get Recent Changes
+  from Managers and Servers missed that refresh until the next scan. It now asks each Plex movie,
+  TV, and music library which items Plex updated since its last run, at one request a library
+  when nothing changed.
+- **UI — The Tags pane shows the tags Save Tags saved.** After Save Tags in a title's media panel,
+  the Tags pane reads the title's tags again, as it does after a change of columns, so it no longer
+  shows the tags from before the save.
+- **UI — A Metadata line name's tooltip opens beside the name.** The tooltip of a name on the
+  Metadata line of a title's detail band opened at the band's far left, and now opens centered on
+  the name, at every width and in the narrow media panel.
+- **Processing — Repair Text Errors turns lost music notes back into notes.** A subtitle saved in
+  an encoding with no music note gets a question mark wherever a `♪` was, so its sung cues read
+  `?if it told that i love`, and Fix Subtitle Files used to leave the question mark there. In an
+  English subtitle where at least three lines start with a question mark before a word, no cue
+  holds a music note, and no question mark stands inside a word, Repair Text Errors now writes
+  those question marks as `♪` again, and the Fix step of Edit Subtitles shows the change under
+  Repair Text Errors. Real question marks, such as the one in `What?!`, stay, and so does every
+  question mark of a subtitle in another language, where it may be a lost `¿` or a lost capital
+  with an accent. New Subtitles counts such cues in its Text errors alert, and it reads every
+  listed subtitle again after the update to find them.
+- **Processing — Repair Text Errors and Repair Broken Characters repair an ellipsis that a wrong
+  encoding broke.** Text such as `â€¦that's` or `â¦that's` now becomes `…that's` in Fix Subtitle
+  Files, Clean Subtitle Files, and the conversions, and New Subtitles counts it in its Text errors
+  alert.
+- **Connections — Set Episode Order in Plex no longer waits on a series whose title only starts
+  with the title of the series it set.** Plex names the series it updates by title, and the task
+  took an update of Dragon Ball Z for one of Dragon Ball, or of Doctor Who from 1963 for the one
+  from 2005, and waited up to three minutes on it. It now waits only on an update Plex names by the
+  series' own title, alone, with its year, or with a season.
+- **UI — A click anywhere on a subtitle in the list of an Edit Subtitles step opens it.** In a step
+  such as Clean, only a click on a subtitle's name opened it in the panel beside the list, and a
+  click on the line below the name, which holds results such as "1 removed" and "134 corrected",
+  did nothing. A click anywhere on the subtitle's card opens it now, except on its checkbox, which
+  still only includes the subtitle or leaves it out, and a subtitle that is left out opens nothing.
+- **UI — New Subtitles says that no subtitle matches the filters when a search or a filter finds
+  none.** A search or a filter that matched no subtitle said "No new subtitle has arrived yet." and
+  told you how to list the subtitles your libraries already hold, although other subtitles were
+  waiting. It now says that no subtitle matches the filters and how to see the others.
+- **Connections — Set Episode Order in Plex no longer waits three minutes for each series while
+  Plex updates something else.** After it set a series' order, the task waited for Plex to finish
+  every metadata update on the server, so a library refresh or another series' update held each
+  series for the full three minutes. It now waits only while Plex updates that series, and the
+  task's log names each update it waited for. The Task Monitor also no longer names every account
+  in turn while the task saves the watch history first, which read as if each person had watched
+  the series. It now says "Reading what each account has watched of this series: 12 of 64".
+- **Tasks — A run that waited behind a stopped run starts as soon as the stop ends it.** When Stop
+  or Run for Real had to force a run's worker to end, the run that waited behind it, such as the
+  real run that Run for Real starts, said "Waiting for an available worker" for up to half a
+  minute, until Tabularr next looked at the queue. It now starts at once.
+- **UI — The labels on the Run Task tiles explain themselves in Tabularr's own tooltip.** Pointing
+  at a label such as Adds files or Lossy showed the browser's plain tooltip, which in development
+  mode also logged an error to the browser console for every label, and now shows the tooltip
+  every other help text uses.
+- **Library — A Linux folder name with a backslash stays one name when Sonarr or Radarr renames it.**
+  Rename Title Folders to Match Media Manager and Rename Files in Media Manager read a
+  backslash in a suggested name as a folder separator on every system, so a series folder such as
+  AC\DC on Linux was cut in two and refused. A backslash now separates folders only when Sonarr,
+  Radarr, or Tabularr runs on Windows.
+- **UI — A canceled run's Task Monitor counts only the files it reached.** A run stopped partway
+  said "20,000 of 20,000 files" at 32%, and now counts the files it never reached apart.
+- **Library — A Linux or macOS folder whose name holds a backslash is scanned as one folder.** A
+  scan passed such a folder or file by with a warning that the library cannot store its name, and
+  the Scope card drew the backslash as a slash. On Linux and macOS a backslash is now part of the
+  name everywhere a path is split, joined, compared, or shown, and on Windows every backslash still
+  separates names.
+- **UI — The detail band's TVDB and IMDb chips cut a long ID.** An ID over ten characters shows its
+  first ten with the whole ID in its tooltip, as the Links pane shows it, so it leaves room for the
+  title.
+- **UI — Episode Matching lists nothing while no TMDB connection works.** The menu counted every
+  group as 0 while each group still listed the series stored in it, and each list is now empty with
+  a note that says TMDB has to be connected, as Compare Providers does.
+- **UI — An Episode Matching card stays in its place after anything you do on it.** Set in
+  Tabularr, its Undo, the end of the fetch or of Set Episode Order in Plex, and the live update
+  that follows it loaded the whole list again, so the card could leave the page or jump while you
+  read it. The card is now drawn again in its own place, open on the order it was open on, with the
+  page's scroll and every other card kept, and a series moves to the group it now belongs to when
+  you load the list again. Hide and Unhide still take a card off the page. A card left open and
+  shown again with the browser's Back or Forward button opens with no order chosen, as on any load.
+- **UI — The Rename dialog shows a safety policy's refusal as the policy's own words.** A name
+  that a safety policy refuses was reported as a name that is not allowed, and the dialog now says
+  which policy refused it and why.
+- **Tasks — Get Recent Changes from Managers and Servers reads a library whole at most once a
+  run.** When Plex, Jellyfin, or Emby changed thousands of titles in one library, as Plex does
+  after a library is switched to another metadata agent, each part of 1,000 changed titles read
+  the whole library again, so one run read a library of 21,560 movies 8 or 9 times, used its
+  whole 10 minutes, and left the next run to start from the same place. The first read of the
+  library now answers every change the server made there before it began, the later parts read
+  only the titles they name in other libraries, and the next run asks only for what the server
+  changed after that read began. A change the server made in the same second as the read began is
+  read again by the next run, because a server's times count whole seconds, so the read may have
+  passed that title before the server saved it.
+- **Docs — The website calls each view of Metadata Matches by the name the app gives it.** The
+  manual still said Not Found where the app says Title: No Match, the home page named the Media
+  Server Episodes step, which is Media Server Matching, Compare Providers named an Open Missing
+  Titles button, which is Open Compare: Only on TVDB, and the manual of Keep as One Title and of
+  the two .plexmatch tasks still said the Moved Titles view and an order that fits every file. A
+  test now fails on each name a view or an area no longer has, in the website and in the app's
+  own text.
+- **Docs — The website names what the app shows on a page and in a picture.** The Bazarr guide
+  names the From Bazarr line of a subtitle's row, the caption of Setup's Add Library picture names
+  the Libraries step, and the home page describes its pictures as they are: The Office under
+  Title: Potential Match, four of nine new subtitles with a green check, and Slam Dunk's Episode
+  Matching card. The guide to adding a library says that Purge Scanned Data runs as a task on the
+  Tasks page, Shorten Long Paths for Windows names the Folder View of the Media Table, and the two
+  Media Server Matching rows of the Metadata settings page end their first sentence before saying
+  that they start on.
+- **Tasks — A dry run runs for real once.** Run for Real pressed twice, from two tabs, or as the
+  dry run finished could start two real runs over the same files. A dry run now runs for real
+  once, a second press is refused with a sentence that says so, and the tab it came from then
+  offers Open Task for the real run. A finished dry run that ran for real offers Open Task in
+  place of Run for Real.
+- **Tasks — Two runs of a task that allows one run at a time no longer start together.** Two
+  purges of one library pressed at the same instant both started and each removed part of it.
+- **Settings — Remove Albums Without Audio or Video removes every checked album when thousands
+  are checked.** The web server reads only the first 1,000 fields of a form, so a larger
+  selection was cut short. The dialog now sends the albums in one request, and a form the web
+  server may have cut short is refused with a message rather than acted on in part.
+- **UI — The questions of Purge Scanned Data, Delete Library, and Delete Path name the library or
+  the path they act on.**
+- **UI — A long library name in the detail band is cut with an ellipsis inside the band.** The
+  name ran past the band's edge and pushed the folder out of sight. Resting the pointer on it
+  shows the whole name.
+- **UI — A working run's Task Monitor counts its deferred files as done.** A run whose files were
+  all deferred so far read 0 of its total while it worked.
+- **UI — A message a Task Monitor footer button answers with stays on screen while the run
+  works.** The footer is drawn again with each update of a working run, which removed the message
+  before it could be read.
+- **Internal — The timed speed run times the page of the first title the Media Table lists.**
+  `tools/speed-run.php` looked for that title under a name the Flat view's rows do not use, so it
+  timed the page of title 1 in every run. It now reads the title of the first row that has one,
+  and it stops with a message when the first block lists no title rather than time another page.
+- **UI — A long order name in a right-to-left script keeps its first words.** The season table of an
+  Episode Matching card cut a long order name written in a right-to-left script, such as a TMDB group
+  named in Hebrew, at its start. It now cuts the name at its own end, so the name keeps its first
+  words.
+- **UI — Edit Subtitles' preview goes back to its hint after a subtitle is moved to the trash.** When
+  the refreshed list held no subtitle, the preview column still showed the cues of the trashed file.
+  It now shows its hint to click a subtitle.
+- **UI — A movie's possible matches no longer list a Seasons signal.** Each possible match of a movie
+  on Metadata Matches and on the movie's own page listed *Seasons unknown* among its signals, though
+  a movie has no seasons. The signal is now left out for a movie.
 
 ## [0.1.0-beta] - 2026-12-03
 
