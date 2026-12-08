@@ -128,6 +128,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
     $seasonPicks = true;
     $seasonCardLine = $card;
     $seasonCardOrders = $cardOrders;
+    $seasonOrderTip = $row->lines !== [];
     require __DIR__ . '/review-matches-seasons.php';
     ?>
     <?php if ($row->orderDoubt() !== ''): ?>
@@ -159,10 +160,9 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
         </ul>
     <?php endif; ?>
     <?php if ($cardLine === null): ?>
-        <?php if ((string) $finding !== '' || $row->lines !== []): ?>
+        <?php if ((string) $finding !== ''): ?>
             <div class="pm-finding" data-card-finding>
-                <?php if ((string) $finding !== ''): ?><p class="pm-finding__line"><?= $finding->namedHtml() ?></p><?php endif; ?>
-                <?php if ($row->lines !== []): ?><p class="pm-finding__hint">Click an order's name to see what it would do in Tabularr, Plex, your files, and TMDB.</p><?php endif; ?>
+                <p class="pm-finding__line"><?= $finding->namedHtml() ?></p>
             </div>
         <?php endif; ?>
     <?php else: ?>

@@ -5,17 +5,22 @@ declare(strict_types=1);
 namespace App\MediaServer\EpisodeOrders;
 
 use App\Config\SettingsRegistry;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
 
 /**
  * Waits until a media server shows a series in its new order.
  *
  * The server fetches the episodes by itself after a change. Plex lists that work under its
- * activities until it is done, so a server that says whether it updates is asked every half second,
- * its episodes are read only once it is done, and two equal reads half a second apart in which each
- * episode that was to change did end the wait. A server that cannot say keeps the reads three seconds
- * apart. When the time is up, what the server shows is reported as it is.
+ * activities until it is done, so a server that says what it updates is asked every half second, and
+ * an update of this series holds the wait, which reads the episodes only once that update is done.
+ * Two equal reads half a second apart in which each episode that was to change did end the wait.
+ * While the server updates only other items, this series' update may wait behind them, so the wait
+ * reads the episodes three seconds apart, as it does on a server that cannot say. When the time is
+ * up, what the server shows is reported as it is.
  */
 class OrderSettler
 {
@@ -23,8 +28,10 @@ class OrderSettler
     private readonly \Closure $sleep;
 
     /** @param (\Closure(int): void)|null $sleep Waits that many milliseconds. */
-    public function __construct(?\Closure $sleep = null)
-    {
+    public function __construct(
+        private readonly ResultHandler $resultHandler,
+        ?\Closure $sleep = null,
+    ) {
         $this->sleep = $sleep ?? static function (int $milliseconds): void {
             usleep($milliseconds * 1000);
         };
@@ -40,13 +47,17 @@ class OrderSettler
         $limit = SettingsRegistry::EPISODE_ORDER_SETTLE_MAX_SECONDS * 1000;
         $waited = 0;
         $before = null;
+        $logged = [];
         $pause = SettingsRegistry::EPISODE_ORDER_SETTLE_ACTIVITY_POLL_MS;
         while (true) {
             ($this->sleep)($pause);
             $waited += $pause;
-            $updating = $server->orders->updating($server->connection, $server->baseUrl);
-            $knows = $updating->isSuccess();
-            if ($knows && $updating->getValue() === true && $waited < $limit) {
+            $updating = $server->orders->updating($server->connection, $server->baseUrl, $show);
+            $activities = $updating->isSuccess() ? $updating->getValue() : null;
+            $own = array_values(array_filter($activities ?? [], static fn(ServerActivity $activity): bool => $activity->ofShow));
+            $logged = $this->logHeld($server, $show, $own, $logged);
+            if ($own !== [] && $waited < $limit) {
+                $pause = SettingsRegistry::EPISODE_ORDER_SETTLE_ACTIVITY_POLL_MS;
                 continue;
             }
             $read = $this->read($server, $show, $byId);
@@ -59,8 +70,36 @@ class OrderSettler
             if (($stable && $waiting === 0) || $waited >= $limit) {
                 return Result::successWithInt($differing, '', LogLevel::Debug);
             }
-            $pause = $knows ? SettingsRegistry::EPISODE_ORDER_SETTLE_ACTIVITY_POLL_MS : SettingsRegistry::EPISODE_ORDER_SETTLE_POLL_SECONDS * 1000;
+            $pause = $activities === []
+                ? SettingsRegistry::EPISODE_ORDER_SETTLE_ACTIVITY_POLL_MS
+                : SettingsRegistry::EPISODE_ORDER_SETTLE_POLL_SECONDS * 1000;
         }
+    }
+
+    /**
+     * Logs each update of the series the wait holds for once, so a slow run says what it waited on,
+     * and gives the keys of every update logged so far.
+     *
+     * @param list<ServerActivity> $own
+     * @param array<string, true> $logged the keys of the updates logged before
+     * @return array<string, true>
+     */
+    private function logHeld(OrderServer $server, ServerShow $show, array $own, array $logged): array
+    {
+        foreach ($own as $activity) {
+            $key = $activity->id !== '' ? $activity->id : $activity->title . "\0" . $activity->subtitle;
+            if (isset($logged[$key])) {
+                continue;
+            }
+            $logged[$key] = true;
+            Result::success(
+                'The wait for ' . LogText::name($show->label()) . ' to show its new order holds while ' . LogText::name($server->connection->name)
+                . ' lists the activity ' . LogText::name($activity->title) . ' of ' . LogText::name($activity->subtitle) . '.',
+                LogLevel::Info,
+            )->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
+        }
+
+        return $logged;
     }
 
     /**

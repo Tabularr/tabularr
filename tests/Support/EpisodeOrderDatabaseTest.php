@@ -121,7 +121,7 @@ abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
             $this->planner(),
             $this->targets(),
             $this->changes(),
-            new OrderSettler(static function (int $seconds): void {}),
+            new OrderSettler(new ResultHandler($this->logger), static function (int $milliseconds): void {}),
             $this->saver(),
             $this->restorer(),
             $this->connectionRows(),

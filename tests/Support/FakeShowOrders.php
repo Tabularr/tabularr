@@ -163,7 +163,7 @@ final class FakeShowOrders implements MediaServerShowOrders
 
     /** A fake server cannot say whether it updates, so a wait reads its episodes as before. */
     #[Override]
-    public function updating(Connection $connection, string $baseUrl): Result
+    public function updating(Connection $connection, string $baseUrl, ServerShow $show): Result
     {
         return Result::runtimeFailure('The fake server lists no activities.');
     }
