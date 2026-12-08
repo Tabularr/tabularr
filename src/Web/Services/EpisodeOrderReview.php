@@ -1054,7 +1054,7 @@ class EpisodeOrderReview
                 continue;
             }
             [$rows, $wishes, $read] = $this->displayLists($server, $lines);
-            $user = self::displayMove($server, $name, $type->logo ?? '', $lines, $wishes) ?? self::displayOrderUser($server, $name, $type->logo ?? '', $lines);
+            $user = self::displayMove($server, $name, $type->logo ?? '', $lines, $wishes) ?? self::displayOrderUser($server, $name, $type->logo ?? '', $lines, $wishes);
             $users[] = $user->asServer(EpisodeOrderUser::DISPLAY_ORDER, $server['connectionId'], $type->label ?? $server['service'], $rows, $read, wishes: $wishes, connectionKey: $server['key'] ?? '');
         }
 
@@ -1337,21 +1337,29 @@ class EpisodeOrderReview
 
     /**
      * A Jellyfin or Emby server, which shows the series in the display order the series sets, or in
-     * the aired order when it sets none. A display order names only a kind of order, so its icon
+     * the aired order when it sets none. A display order that a row's Set Episode Order would set,
+     * such as Jellyfin's DVD on TMDB's one DVD group, puts its icon on that row, so the icon stands
+     * where the Set was offered. Any other display order names only a kind of order, so its icon
      * stands on the row of that kind from the provider the server reads the series' episodes from,
      * which the IDs on its episodes say, or on the first row of that kind, TMDB's before TheTVDB's,
      * when they say neither. An alternate display order, such as Story Arc, has no row.
      *
      * @param array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string, key?: string} $server
      * @param list<EpisodeOrderLine> $lines
+     * @param array<int, string> $wishes The order each row of the server opens Set Episode Order with.
      */
-    private static function displayOrderUser(array $server, string $name, string $logo, array $lines): EpisodeOrderUser
+    private static function displayOrderUser(array $server, string $name, string $logo, array $lines, array $wishes): EpisodeOrderUser
     {
         $set = EpisodeOrder::tryFrom($server['kind']);
         $kind = $set ?? EpisodeOrder::Aired;
         $from = $server['readsFrom'] ?? '';
         $kinds = array_filter($lines, static fn(EpisodeOrderLine $line): bool => $line->value === $kind->value . ':');
-        $index = $kind === EpisodeOrder::Alternate ? null : array_find_key($kinds, static fn(EpisodeOrderLine $line): bool => $from === '' || $line->provider === $from);
+        $wished = $set === null || $server['own'] === '' ? false : array_search(OrderWish::forOrder($server['own'])->toString(), $wishes, true);
+        $index = match (true) {
+            is_int($wished)                   => $wished,
+            $kind === EpisodeOrder::Alternate => null,
+            default                           => array_find_key($kinds, static fn(EpisodeOrderLine $line): bool => $from === '' || $line->provider === $from),
+        };
         $order = $set === null ? 'the aired order' : 'its ' . ($server['ownName'] !== '' ? $server['ownName'] : $kind->label()) . ' order';
         $why = $set === null ? ', its default, because the series sets no display order of its own' : ', the display order the series sets';
         $reads = $from === '' ? '' : ', and ' . $name . ' reads its episodes from ' . $from;

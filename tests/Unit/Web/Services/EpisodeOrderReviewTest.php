@@ -909,6 +909,16 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
         self::assertSame(['aired:' => 'library', 'dvd:d1' => 'order:dvd'], $wishes());
 
+        // After a Set in Jellyfin to DVD, the icon stands on the group the Set was offered on, not on another row of the kind.
+        $this->exec($dvd(''));
+        $this->exec("UPDATE mediaserver_titles SET episode_order = 'dvd', remote_episode_order = 'dvd', remote_episode_order_name = 'DVD' WHERE connection_id = 5");
+        $card = $this->card(1);
+        $den = array_find($card->usedBy, static fn(EpisodeOrderUser $user): bool => $user->name === 'Den');
+        self::assertNotNull($den);
+        self::assertSame('dvd:d1', $card->lines[$den->line ?? -1]->value ?? null, 'Jellyfin\'s DVD shows TMDB\'s one DVD group, where Set in Jellyfin was offered.');
+        $this->exec("DELETE FROM metadataprovider_episode_orders WHERE order_id = '' AND episode_order = 'dvd'");
+        $this->exec("UPDATE mediaserver_titles SET episode_order = NULL, remote_episode_order = NULL, remote_episode_order_name = NULL WHERE connection_id = 5");
+
         $this->exec($dvd('d2'));
         self::assertSame(['aired:' => 'library'], $wishes(), 'Two DVD groups: which one Jellyfin shows is not known.');
     }
