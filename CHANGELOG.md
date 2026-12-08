@@ -577,7 +577,8 @@ All notable changes to this project are documented here. The format follows
   15 minutes, with the Episode Matching card following each read. Only a file the server still
   shows otherwise after those reads is reported as wrong. A file the server's own list of the order
   gives another episode or none is named in the result and is no error, because the order sets it
-  so.
+  so. Under Episode: Set in Media Servers, the column that says what a Set did is now named Result,
+  because it says what the server showed as well as what became of the watch marks.
 - **UI — Set in Plex, Set in Jellyfin, and Set in Emby say what the server's own list of the order
   gives.** Before you press the button, the panel on an Episode Matching card reads the order from
   the server and says how many files the server would show as the right episode in it, and names

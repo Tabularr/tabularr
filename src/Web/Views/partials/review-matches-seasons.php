@@ -43,7 +43,7 @@ use App\Web\Presenters\ViewEscape;
  * Matches is where a person chooses an order. No comparison is marked in it, because the tab has
  * no comparison picker.
  *
- * @var array{seasons: list<int>, rows: list<array{label: string, provider?: string, own?: string, keys: list<string>, best: bool, cells: list<int>, wish?: string, wishConnection?: string, wishServer?: string, fit?: string, fits?: bool, inPlex?: string, plexNow?: string, inDisplay?: list<string>, usedBy?: list<EpisodeOrderUser>, tvdb?: bool, inUse?: bool, service?: string, value?: string}>, elsewhere?: list<EpisodeOrderUser>, plex?: bool, displayServers?: list<array{label: string, name: string}>} $seasonTable
+ * @var array{seasons: list<int>, rows: list<array{label: string, provider?: string, own?: string, keys: list<string>, best: bool, cells: list<int>, wish?: string, wishConnection?: string, wishServer?: string, fit?: string, fits?: bool, inPlex?: string, plexNow?: string, inDisplay?: list<string>, usedBy?: list<EpisodeOrderUser>, tvdb?: bool, inUse?: bool, service?: string, value?: string}>, elsewhere?: list<EpisodeOrderUser>, plexColumn?: bool, displayServers?: list<array{label: string, name: string}>} $seasonTable
  * @var int $seasonTitleId The series the orders belong to, which a row that names an order opens the dialog for.
  * @var bool $seasonPicks Whether each order's name opens the card on it and the order columns show.
  * @var int|null $seasonCardLine The line of the order the card is open on, whose row is washed, or null for a closed card.
@@ -59,7 +59,7 @@ $picks = $seasonPicks && $seasonTitleId > 0 && !$seasonInfo;
 // The columns of the card, which the Order tab shows too.
 $columns = $picks || $seasonInfo;
 // In Plex stands while a Plex server shows the series, TheTVDB's rows included, whose words the view gives.
-$plexColumn = $columns && (($seasonTable['plex'] ?? false) || array_any($seasonTable['rows'], static fn(array $line): bool => ($line['inPlex'] ?? '') !== ''));
+$plexColumn = $columns && (($seasonTable['plexColumn'] ?? false) || array_any($seasonTable['rows'], static fn(array $line): bool => ($line['inPlex'] ?? '') !== ''));
 // Each Jellyfin or Emby server that holds the series has a column of its own after In Plex, once a
 // sync has stored the orders it offers, and the keys stay the places of the rows' `inDisplay` cells.
 $displayColumns = $columns ? array_filter(
