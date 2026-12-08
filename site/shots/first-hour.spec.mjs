@@ -106,7 +106,8 @@ shot("monitor-dry", {}, async (page) => openDryRun(page, "Remove Subtitles in Ot
 // path, the two parts it was split into with where each starts, and that they wait in Staged Files.
 shot("monitor-split", {}, async (page) => {
     const monitor = await openRun(page, "Split Multi-Episode Files");
-    await monitor.getByLabel("Full paths").check({force: true});
+    await monitor.getByText("Full paths", {exact: true}).click();
+    await monitor.locator('[data-view-toggle="full-paths"]:checked').waitFor({state: "attached"});
     await settle(page);
 
     return monitor;
