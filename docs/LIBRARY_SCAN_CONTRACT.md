@@ -913,7 +913,8 @@ before the last read and when they outnumber the shortfall, and one whose count 
 not explain is still walked in full.
 
 Plex gives no count of a section's items that a filtered walk could be checked against, and its
-section stamps move on every change in the section, so a plain scan checks a Plex TV section
+section stamps move on every file its scan adds or changes in the section, though not on a
+metadata refresh, a label or summary edit, or a media analysis, so a plain scan checks a Plex TV section
 whose stamps moved show by show instead of walking every show and episode of it, through
 `PlexSyncService::checkEachShow()`. A plain scan reads a new episode or a new show the change
 feed named by the feed's ID and walks nothing, 11 and 17 Plex requests on lab guest 650 on

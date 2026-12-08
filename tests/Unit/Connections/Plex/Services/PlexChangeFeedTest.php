@@ -14,15 +14,22 @@ use App\Library\RecentChanges\ConnectionChangeQuery;
 use PHPUnit\Framework\TestCase;
 
 /**
- * A section whose stamps did not move lists nothing, and every other lists its items updated since
- * the moment and the items added since then that Plex has not updated, which are those it has not
- * matched yet.
+ * Every section lists its items updated since the moment, and a section whose stamps moved also
+ * lists the items added since then that Plex has not updated, which are those it has not matched
+ * yet.
  */
 final class PlexChangeFeedTest extends TestCase
 {
-    public function testOnlyASectionWhoseStampsMovedIsListed(): void
+    /**
+     * Plex moves neither stamp of a section when it refreshes one of its items, which a lab Plex
+     * with its agents online showed on 2026-12-08, although the item's own `updatedAt` moves. So a
+     * section whose stamps did not move is still asked what was updated since the moment, in one
+     * request while nothing was, and only a section whose stamps moved is asked what was added,
+     * because a file Plex adds moves `contentChangedAt`.
+     */
+    public function testASectionWhoseStampsDidNotMoveIsAskedOnlyWhatWasUpdated(): void
     {
-        $listed = [];
+        $asked = [];
         $client = self::createStub(PlexApiClient::class);
         $client->method('getIdentity')->willReturn(Result::successWithString('machine-1'));
         $client->method('getSections')->willReturn(Result::successWithArray([
@@ -30,13 +37,21 @@ final class PlexChangeFeedTest extends TestCase
             ['key' => '2', 'type' => 'show', 'updatedAt' => 100, 'contentChangedAt' => 30760],
             ['key' => '9', 'type' => 'photo', 'updatedAt' => 100, 'contentChangedAt' => 1],
         ]));
-        $client->method('getSectionItemsAddedSince')->willReturn(Result::successWithArray(['items' => [], 'total' => 0]));
+        $client->method('getSectionItemsAddedSince')->willReturnCallback(
+            static function (string $baseUrl, string $token, string $key, int $type, int $since, int $start) use (&$asked): Result {
+                $asked[] = ['addedAt', $key, $type, $since, $start];
+
+                return Result::successWithArray(['items' => [], 'total' => 0]);
+            },
+        );
         $client->method('getSectionItemsUpdatedSince')->willReturnCallback(
-            static function (string $baseUrl, string $token, string $key, int $type, int $since, int $start) use (&$listed): Result {
-                $listed[] = [$key, $type, $since, $start];
-                return Result::successWithArray(['items' => [
-                    ['ratingKey' => '1265', 'updatedAt' => 1795245100, 'Media' => [['Part' => [['file' => '/media/Show/S01E01.mkv']]]]],
-                ], 'total' => 1]);
+            static function (string $baseUrl, string $token, string $key, int $type, int $since, int $start) use (&$asked): Result {
+                $asked[] = ['updatedAt', $key, $type, $since, $start];
+
+                return Result::successWithArray(['items' => match ($key) {
+                    '1' => [['ratingKey' => '3', 'updatedAt' => 1796732269, 'Media' => [['Part' => [['file' => '/media/Anime/5 Centimeters per Second.mkv']]]]]],
+                    default => [['ratingKey' => '1265', 'updatedAt' => 1795245100, 'Media' => [['Part' => [['file' => '/media/Show/S01E01.mkv']]]]]],
+                }, 'total' => 1]);
             },
         );
         $feed = new PlexChangeFeed($client, self::createStub(ConnectionRegistry::class));
@@ -44,8 +59,15 @@ final class PlexChangeFeedTest extends TestCase
         $page = $feed->changesSince($this->connection(), new ConnectionChangeQuery(1795244400, ['section:1' => '100:6064', 'section:2' => '100:30759']));
 
         self::assertTrue($page->isSuccess(), $page->getMessage());
-        self::assertSame([['2', 4, 1795244400, 0]], $listed);
-        self::assertEquals([new ConnectionChange('1265:1795245100', 1795245100, ['/media/Show/S01E01.mkv'])], $page->getValue()->changes);
+        self::assertSame([
+            ['updatedAt', '1', 1, 1795244400, 0],
+            ['updatedAt', '2', 4, 1795244400, 0],
+            ['addedAt', '2', 4, 1795244400, 0],
+        ], $asked);
+        self::assertEquals([
+            new ConnectionChange('3:1796732269', 1796732269, ['/media/Anime/5 Centimeters per Second.mkv'], titleItemId: '3'),
+            new ConnectionChange('1265:1795245100', 1795245100, ['/media/Show/S01E01.mkv']),
+        ], $page->getValue()->changes);
         self::assertSame(['server' => 'machine-1', 'section:1' => '100:6064', 'section:2' => '100:30760'], $page->getValue()->state);
     }
 
