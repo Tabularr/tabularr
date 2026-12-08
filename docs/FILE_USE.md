@@ -91,12 +91,34 @@ copied yet. `MediaManagerRescanLauncher` queues that run with Skip Files in Use 
 deferred, nor one where `MediaManagerRescanLauncher::firstInUse()` finds the title folder, a
 folder below it, or a file on disk in use. Sonarr gives each copied file its source's
 modification time and the scan has not indexed the file still arriving, so the indexed files
-alone read settled mid-move, while each file the copy starts keeps its folder hot. A held title
-goes to `MediaManagerRescanLauncher::queueHeld()`, which queues it again once the newest of
-those paths leaves the hot window, or after `OTHER_USE_WAIT_SECONDS` for any other use, and
-never sooner than `HELD_MIN_WAIT_SECONDS`, so a title held again cannot requeue in a loop. Titles
-held by a write and titles held for another use are queued in separate runs, so a title whose
-copy settles in two minutes never waits half an hour behind one being played.
+alone read settled mid-move, while each file the copy starts keeps its folder hot.
+
+A held title is one skip of the title, "The title waits for a file in use", and never a deferral
+of each of its files, so a free file is never counted as in use and the cause of the hold is never
+Other. `MediaManagerRescanLauncher::titleWait()` collects every path of the title in use with the
+verdict of each, and `TitleWait::sentence()` turns them into the sentence the skip carries, which
+names the title, each holding file by its episode number or name, each holding folder, the cause of
+each, and the program when a probe named it, such as "The Voice (2011) waits for S26E07, which is
+still being copied into its folder, and for 23 files Tdarr has staged to replace. Tabularr asks
+Sonarr to rescan it once they are done." A probe gives the words for its program's part through
+`FileUseVerdict::$action`, so the sentence names no connection type itself.
+
+One wait is one run. A run whose every title waits and that sent nothing asks `RunWait` to look
+again at the moment `MediaManagerRescanLauncher::looksAgainIn()` gives, which is once the newest of
+the paths in use leaves the hot window, or after `OTHER_USE_WAIT_SECONDS` for any other use, never
+sooner than `HELD_MIN_WAIT_SECONDS` and never later than the hold limit. The worker then puts the
+same run back in the queue, as [TASK_ENGINE.md](TASK_ENGINE.md#a-run-that-waits-goes-back-to-the-queue)
+says, so the Tasks page keeps one row that says what the title waits for and when the run looks
+again, and shows the run's result once the files settle. A scan's new ask for a title a run already
+waits for joins that run: `MediaManagerRescanLauncher::queueRescan()` and `queueHeld()` leave out
+every title `MediaManagerRescanHoldRepository::waitingRuns()` finds an unfinished run waiting for
+with the same connections to ask, and a run that finds a title another run waits for skips it with
+"Task run N already waits for the title". A run that also asked about other titles cannot wait,
+because its rescans are sent, so it hands its held titles to `queueHeld()`, which queues one run for
+them once they settle. Titles held by a write and titles held for another use are queued in
+separate runs, so a title whose copy settles in two minutes never waits half an hour behind one
+being played. The task's row offers no Retry deferred files button, as
+`TaskRegistry::keysThatRetryDeferredFiles()` says, because the run that waits already looks again.
 
 A hold ends `MEDIAMANAGER_RESCAN_HOLD_LIMIT_SECONDS`, 12 hours, after the title was first held,
 because a folder something always writes to never settles. The run that finds the title held that

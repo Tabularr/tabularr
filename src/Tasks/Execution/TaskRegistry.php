@@ -345,6 +345,21 @@ class TaskRegistry implements TaskLabels
     }
 
     /**
+     * The keys of the tasks that queue the files a run deferred again by themselves, so a
+     * person never has to.
+     *
+     * Ask Connections to Rescan lets a title wait while a file of it is in use and asks about it
+     * once the file settles, in the run that waits for it. A Retry Deferred Files button on its
+     * row would only start another run that finds the same wait.
+     *
+     * @return list<string>
+     */
+    public function keysThatRetryDeferredFiles(): array
+    {
+        return [$this->keyFor(\App\Tasks\User\Manage\AskConnectionsToRescan::class)];
+    }
+
+    /**
      * Whether a task conflicts with every other task, whichever were registered after it.
      *
      * Optimize Databases vacuums every database, and no other process writes one while it does.

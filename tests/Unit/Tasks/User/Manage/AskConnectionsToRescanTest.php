@@ -35,6 +35,7 @@ use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Contracts\Task;
+use App\Tasks\Execution\RunWait;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -83,6 +84,9 @@ final class AskConnectionsToRescanTest extends TestCase
     private TaskDeadline $deadline;
     private SpyLogger $logger;
 
+    /** The wait a run asks for when every title it holds waits. */
+    private RunWait $runWait;
+
     private MediaServerNotifier&MockObject $mediaServers;
 
     /** @var array<string, bool> The run's own options. */
@@ -97,7 +101,10 @@ final class AskConnectionsToRescanTest extends TestCase
     {
         $this->holds = new RescanHoldsFactory();
         $this->deadline = self::createStub(TaskDeadline::class);
-        $this->holds->job(3, 'queued');
+        $this->runWait = new RunWait();
+        // The run under test is run #3, the run the holds below record, as a worker names it.
+        $this->holds->job(3, 'running');
+        putenv('TASK_JOB_ID=3');
         $this->logger = new SpyLogger();
         $meta = ServarrTypeMeta::forType('sonarr');
         self::assertNotNull($meta);
@@ -116,6 +123,12 @@ final class AskConnectionsToRescanTest extends TestCase
         $this->mediaServers->method('rescanOnRequest')->willReturnCallback(fn(array $paths): array => $this->serversFor(array_values(array_filter($paths, is_string(...)))));
         $this->libraryRescan = self::createStub(MediaManagerLibraryRescan::class);
         $this->libraryRescan->method('types')->willReturn(['sonarr', 'radarr']);
+    }
+
+    protected function tearDown(): void
+    {
+        putenv('TASK_JOB_ID');
+        parent::tearDown();
     }
 
     /** @var list<string> The media servers that hold the paths asked about. */
@@ -261,12 +274,14 @@ final class AskConnectionsToRescanTest extends TestCase
     /**
      * With Skip Files in Use on, admission defers the episode Sonarr is still copying. A
      * rescan then would store its partial size and drop the episodes not copied yet, so the
-     * title is held and queued again, and the other title is rescanned.
+     * title waits, and the other title is rescanned. The run keeps its result and hands the
+     * waiting title to a run of its own. The title's settled file is free, so it is skipped
+     * with the sentence that names the file in use, and it is never counted as deferred.
      */
-    public function testATitleWithAFileAdmissionDeferredIsNotRescannedAndIsQueuedAgain(): void
+    public function testATitleWithAFileAdmissionDeferredIsNotRescannedAndIsHandedOn(): void
     {
         $title = $this->createTemporaryDirectory('rescan-held');
-        $copying = $title . '/E02.mkv';
+        $copying = $title . '/Show S01E02.mkv';
         file_put_contents($copying, 'x');
         $this->verdicts[$copying] = FileUseVerdict::inUse('mtime', 'modified 0 s ago', FileUseCause::RecentModification);
         $this->processState->incrementTotalSkipped();
@@ -275,8 +290,11 @@ final class AskConnectionsToRescanTest extends TestCase
         $held = $this->runHeldTitle($title);
 
         self::assertTrue($held->isSkipped());
-        self::assertTrue($held->deferred);
-        self::assertSame('Another file of the title is in use', self::summary($held));
+        self::assertFalse($held->deferred, 'A free file of a waiting title is not in use.');
+        self::assertSame('The title waits for a file in use', self::summary($held));
+        self::assertSame(basename($title) . ' waits for S01E02, which is still being written. Tabularr asks for its rescan once it is done.', self::detail($held));
+        self::assertSame(['recent_modification' => 1], $this->processState->getDeferredCauses(), 'Only the file in use is counted, with its own cause.');
+        self::assertNull($this->runWait->until(), 'A run that asked about another title keeps its result.');
     }
 
     /**
@@ -295,16 +313,18 @@ final class AskConnectionsToRescanTest extends TestCase
 
         $held = $this->runHeldTitle($title);
 
-        self::assertTrue($held->deferred);
-        self::assertSame('Another file of the title is in use', self::summary($held));
+        self::assertFalse($held->deferred);
+        self::assertSame('The title waits for a file in use', self::summary($held));
+        self::assertStringStartsWith(basename($title) . ' waits for E03.mkv, which is still being written.', self::detail($held));
     }
 
     /**
-     * A title held by its folder also lists its own files as deferred, because they share its
-     * outcome. Those files are settled, so the requeue must keep the folder that held the title
-     * and wait out its hot window, rather than start again at once and hold the title again.
+     * A run whose every title waits does not end. It goes back to the queue as the same run,
+     * and looks again once the folder that holds the title has been quiet for the hot window,
+     * rather than at once, which would only hold the title again. Its row says what it waits for
+     * and when it looks again, and nothing is queued beside it.
      */
-    public function testATitleHeldByItsFolderWaitsForTheFolderNotForItsSettledFiles(): void
+    public function testARunWhoseEveryTitleWaitsLooksAgainAsTheSameRun(): void
     {
         $title = $this->createTemporaryDirectory('rescan-held');
         $settledFile = $title . '/E01.mkv';
@@ -313,18 +333,38 @@ final class AskConnectionsToRescanTest extends TestCase
         $this->verdicts[$title] = FileUseVerdict::inUse('mtime', 'modified 0 s ago', FileUseCause::RecentModification);
         $this->commands->expects(self::never())->method('rescanAndWait');
         $this->heldHandler->expects(self::never())->method('launch');
-        $this->heldHandler->expects(self::once())->method('launchDelayed')
-            ->with(self::anything(), self::greaterThan(MediaManagerRescanLauncher::HELD_MIN_WAIT_SECONDS + 60))
-            ->willReturn(Result::successWithInt(9));
+        $this->heldHandler->expects(self::never())->method('launchDelayed');
 
         $titles = self::createStub(TitlePathResolver::class);
         $titles->method('getTitlePath')->willReturn($title);
         $task = $this->task(titles: $titles, checkUse: true);
-        $this->runBatch($task, [new TaskRunFile($settledFile)]);
-        // The engine records the held title's own file as deferred once the batch resolves.
-        $this->processState->incrementTotalSkipped();
-        $this->processState->incrementTotalDeferred(path: $settledFile);
+        $outcome = self::outcome($this->runBatch($task, [$file = new TaskRunFile($settledFile)]), $file);
         $task->afterRun();
+
+        self::assertFalse($outcome->deferred);
+        self::assertSame(0, $this->processState->getTotalDeferred());
+        self::assertGreaterThan(time() + MediaManagerRescanLauncher::HELD_MIN_WAIT_SECONDS + 60, $this->runWait->until() ?? 0);
+        self::assertStringStartsWith(basename($title) . ' waits for its folder, where files were added or removed in the last 2 minutes. Tabularr asks for its rescan once it is done. This run looks again at ', $this->runWait->line());
+        self::assertSame([PathNormalizer::normalize($title) => 3], $this->holds->jobs(), 'The run itself keeps the hold.');
+    }
+
+    /** A title another run already waits for is left to that run, which the file's row names. */
+    public function testATitleAnotherRunWaitsForIsLeftToThatRun(): void
+    {
+        $title = $this->busyTitle('busy');
+        $this->holds->job(7, 'queued');
+        $this->holds->hold($title, time() - 300, 7, RescanAsks::Both);
+        $this->commands->expects(self::never())->method('rescanAndWait');
+        $this->heldHandler->expects(self::never())->method('launchDelayed');
+
+        $task = $this->task(titles: self::parentTitles(), checkUse: true);
+        $file = new TaskRunFile($title . '/E01.mkv');
+        $outcome = self::outcome($this->runBatch($task, [$file]), $file);
+        $task->afterRun();
+
+        self::assertSame('Task run #7 already waits for the title', self::summary($outcome));
+        self::assertFalse($outcome->deferred);
+        self::assertNull($this->runWait->until());
     }
 
     /** With Skip Files in Use off, as a person runs the task, nothing on disk is checked. */
@@ -368,7 +408,7 @@ final class AskConnectionsToRescanTest extends TestCase
         $task->afterRun();
 
         self::assertSame('Asked connections to rescan', self::summary($sent));
-        self::assertTrue($held->deferred);
+        self::assertSame('The title waits for a file in use', self::summary($held));
         self::assertCount(1, $this->limitLines());
         self::assertStringStartsWith('Rescanned ' . $busy . ' although ' . $busy . ' is in use, because its rescan had been held for 12 hours', $this->limitLines()[0]);
         self::assertSame([PathNormalizer::normalize($moving) => 12], $this->holds->jobs());
@@ -395,7 +435,7 @@ final class AskConnectionsToRescanTest extends TestCase
         self::assertSame([], $this->holds->jobs());
     }
 
-    /** A run past its own time limit sends no more rescans, and the title is queued again. */
+    /** A run past its own time limit sends no more rescans, and the title is handed to a run of its own. */
     public function testNoRescanIsSentPastTheRunsTimeLimit(): void
     {
         $film = $this->busyTitle('film');
@@ -411,18 +451,26 @@ final class AskConnectionsToRescanTest extends TestCase
         self::assertSame([PathNormalizer::normalize($film) => 12], $this->holds->jobs());
     }
 
-    /** A film played for less than the limit stays held, and its first hold is recorded. */
+    /**
+     * A film played for less than the limit stays held, its first hold is recorded, and the run
+     * waits for it as the same run. The file being played is the one deferred, with its cause
+     * and the media server that plays it.
+     */
     public function testATitleWhoseEveryFileIsPlayedUnderTheLimitStaysHeld(): void
     {
-        $film = $this->busyTitle('film');
+        $film = $this->createTemporaryDirectory('rescan-film');
         $this->deferAtAdmission($film . '/E01.mkv');
+        touch($film . '/E01.mkv', time() - 4000);
+        $this->verdicts[$film . '/E01.mkv'] = FileUseVerdict::inUse('Plex', 'Plex is playing it', FileUseCause::Playback, 'plex');
         $this->commands->expects(self::never())->method('rescanAndWait');
-        $this->heldHandler->expects(self::once())->method('launchDelayed')->willReturn(Result::successWithArray(['job_id' => 12]));
+        $this->heldHandler->expects(self::never())->method('launchDelayed');
 
         $this->task(titles: self::parentTitles(), checkUse: true)->afterRun();
 
-        self::assertSame([PathNormalizer::normalize($film) => 12], $this->holds->jobs());
-        self::assertTrue($this->processState->deferredRetried(), 'The run says that Tabularr tries the title again by itself.');
+        self::assertSame([PathNormalizer::normalize($film) => 3], $this->holds->jobs());
+        self::assertSame(['playback' => 1], $this->processState->getDeferredCauses());
+        self::assertStringStartsWith(basename($film) . ' waits for E01.mkv, which is playing in Plex.', $this->runWait->line());
+        self::assertGreaterThanOrEqual(time() + MediaManagerRescanLauncher::OTHER_USE_WAIT_SECONDS - 5, $this->runWait->until() ?? 0);
     }
 
     /** A run that waited beside the one that sent the rescan at the limit neither rescans nor holds the title again. */
@@ -573,7 +621,9 @@ final class AskConnectionsToRescanTest extends TestCase
         $this->runBatch($task, [new TaskRunFile($settled . '/E01.mkv')]);
         $task->afterRun();
 
-        self::assertTrue($held->deferred);
+        self::assertSame('The title waits for a file in use', self::summary($held));
+        self::assertNull($this->runWait->until(), 'A dry run waits for nothing.');
+        self::assertStringContainsString(basename($busy) . ' waits for its folder', (string) $task->closingSentence());
         self::assertCount(2, $this->holds->jobs());
     }
 
@@ -590,7 +640,7 @@ final class AskConnectionsToRescanTest extends TestCase
         self::assertTrue($task->prepareDiscovery()->isSuccess());
         $file = new TaskRunFile($title . '/E01.mkv');
 
-        self::assertTrue(self::outcome($this->runBatch($task, [$file]), $file)->deferred);
+        self::assertSame('The title waits for a file in use', self::summary(self::outcome($this->runBatch($task, [$file]), $file)));
     }
 
     /** A title folder in use on disk. */
@@ -891,6 +941,12 @@ final class AskConnectionsToRescanTest extends TestCase
         return $outcome->report === null ? '' : $outcome->report->summary;
     }
 
+    /** The text of the outcome's first detail, which names what holds a waiting title. */
+    private static function detail(ProcessOutcome $outcome): string
+    {
+        return $outcome->report?->details[0]->text ?? '';
+    }
+
     private static function outcome(BatchContext $batch, TaskRunFile $file): ProcessOutcome
     {
         $outcome = $batch->getOutcome($file);
@@ -928,6 +984,8 @@ final class AskConnectionsToRescanTest extends TestCase
             $this->launcher(),
             $this->taskOptions(),
             $this->deadline,
+            $this->runWait,
+            new \App\Core\Utils\DateFormatterFactory($config, new \App\Config\Automatic\AutomaticSettings()),
         );
     }
 

@@ -46,6 +46,7 @@ final class TdarrQueueProbeTest extends TestCase
         self::assertSame(FileUseCause::ProcessingQueue, $verdict->cause);
         self::assertSame('tdarr', $verdict->connectionType);
         self::assertSame('Basement Tdarr is processing it', $verdict->reason);
+        self::assertSame('has staged to replace', $verdict->action);
         self::assertSame('Basement Tdarr', $verdict->source);
     }
 
@@ -57,6 +58,7 @@ final class TdarrQueueProbeTest extends TestCase
 
         self::assertSame(FileUseState::InUse, $verdict->state);
         self::assertSame('Attic Tdarr has it queued', $verdict->reason);
+        self::assertSame('has queued', $verdict->action);
         self::assertSame('Attic Tdarr', $verdict->source);
     }
 

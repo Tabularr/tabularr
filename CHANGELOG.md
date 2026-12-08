@@ -1652,6 +1652,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Ask Connections to Rescan says what holds a title back, and no longer counts its free
+  files as in use.** While Tdarr or a copy wrote into a series folder, each run counted every file
+  of the title as deferred and in use for no reason it named. The run now skips the title once,
+  with a sentence such as "The Voice (2011) waits for S26E07, which is still being copied into its
+  folder, and for 23 files Tdarr has staged to replace. Tabularr asks Sonarr to rescan it once they
+  are done.", which names each file or folder that holds the title, why, and the program when
+  Tabularr knows it.
+- **Tasks — A title Ask Connections to Rescan waits for is one run on the Tasks page.** Each copied
+  file made a scan queue another run, and each run found the title still held and queued one more,
+  so the Tasks page filled with orange Nothing done rows. The run now waits as the same run: its
+  row goes back to Queued, says what the title waits for and when the run looks again, and shows
+  the run's result once the files settle. A scan that asks for the same title meanwhile joins that
+  run, the 12-hour limit still sends the rescan, and the row offers no Retry deferred files button,
+  because the run looks again by itself.
 - **UI — A media server's panel on an Episode Matching card is no longer Done while the server shows
   files as the wrong episode.** Where the server shows the series in the card's order but shows
   some of its files wrong, the panel points to another order the server lists that has every file

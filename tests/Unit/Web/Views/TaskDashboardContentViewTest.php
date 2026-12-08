@@ -565,6 +565,19 @@ final class TaskDashboardContentViewTest extends TestCase
     }
 
     /**
+     * A task that runs its deferred files again itself, in the run that waits for them, offers no
+     * Retry Deferred Files button, because the button would only start another run that finds the
+     * same wait.
+     */
+    public function testATaskThatRetriesItsDeferredFilesItselfOffersNoRetryDeferredFiles(): void
+    {
+        $job = self::assertSucceeded(TaskJob::fromRow(['id' => 23092, 'task_key' => 'remux', 'status' => 'completed', 'result_total' => 5, 'result_evaluated' => 3, 'result_skipped' => 2, 'result_deferred' => 2, 'updated_at' => '2026-10-16 10:00:00']));
+
+        self::assertStringContainsString('hx-post="/ui/tasks/23092/retry"', $this->retryDeferredFilesButton($this->renderHistory($job)));
+        self::assertStringNotContainsString('Retry deferred files', $this->renderHistory($job, selfRetryingTasks: ['remux']));
+    }
+
+    /**
      * A finished run whose deferred files wait for their Detailed MediaInfo offers Read Detailed
      * MediaInfo and Run Again in its row, which its menu lists, and a run whose deferred files
      * wait for something else does not.
@@ -1007,6 +1020,7 @@ final class TaskDashboardContentViewTest extends TestCase
         self::assertStringNotContainsString('td-row-notice', $html);
     }
 
+    /** @param list<string> $selfRetryingTasks */
     private function renderHistory(
         TaskJob $job,
         string $status = '',
@@ -1016,11 +1030,13 @@ final class TaskDashboardContentViewTest extends TestCase
         ?TaskRunLinks $runLinks = null,
         ?TaskFailureReasons $failureReasons = null,
         ?TaskJobActions $jobActions = null,
+        array $selfRetryingTasks = [],
     ): string {
         $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         return $renderer->render('partials/task-dashboard-content.php', [
             ...($jobActions !== null ? ['jobActions' => $jobActions] : []),
+            'selfRetryingTasks' => $selfRetryingTasks,
             'jobs'           => [$job],
             'activeJobs'     => [],
             'summary'        => $summary ?? new TaskHistorySummary([$job->status => 1]),

@@ -74,6 +74,8 @@ use App\Web\Presenters\ViewEscape;
  * @param array<int, int> $stagedCounts Files each listed run still has waiting in Staged Files, by job id.
  * @param \App\Web\Models\TaskRunLinks $runLinks Each listed run's retries and an error run's later clean run.
  * @param \App\Web\Models\TaskFailureReasons $failureReasons Why each error run whose message only repeats its counts failed.
+ * @param list<string> $selfRetryingTasks The tasks that queue their deferred files again by
+ *        themselves, whose rows offer no Retry Deferred Files, because Tabularr already does it.
  */
 
 /** @var array<int, \App\Tasks\Jobs\TaskJob> $jobs */
@@ -148,6 +150,8 @@ $resultSnapshots = is_array($resultSnapshots ?? null) ? $resultSnapshots : [];
 
 /** @var array<string, bool> $writingTasks */
 $writingTasks = is_array($writingTasks ?? null) ? $writingTasks : [];
+/** @var list<string> $selfRetryingTasks */
+$selfRetryingTasks = is_array($selfRetryingTasks ?? null) ? array_values($selfRetryingTasks) : [];
 $readOnlyNow = (bool) ($libraryReadOnly ?? false);
 /** @var TaskResultPresenter $resultPresenter */
 $resultPresenter = ($resultPresenter ?? null) instanceof TaskResultPresenter
@@ -813,7 +817,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                     <i class="fa-solid fa-rotate-right"></i>
                                 </button>
                             <?php endif; ?>
-                            <?php if (in_array($jobStatus, ['completed', 'completed_with_errors'], true) && $job->resultDeferred > 0): ?>
+                            <?php if (in_array($jobStatus, ['completed', 'completed_with_errors'], true) && $job->resultDeferred > 0 && !in_array($job->taskKey, $selfRetryingTasks, true)): ?>
                                 <?php $noRetry = $rowPresenter->retryRefused($job->taskKey, $readOnlyNow, $writingTasks); ?>
                                 <button class="btn btn--icon<?= $noRetry ? ' is-inert' : '' ?>" type="button" data-row-action="retry-deferred"
                                         <?= $noRetry ? 'disabled' : '' ?>

@@ -60,10 +60,10 @@ final class TdarrQueueProbe implements FileUseProbe
         $inProgress = $this->tdarrProcessor->inProgressHolder($path);
         $queued = $scope->checksQueued() ? $this->tdarrProcessor->queuedHolder($path) : null;
         if ($inProgress !== null) {
-            return $this->inUse($inProgress, $inProgress->name . ' is processing it');
+            return $this->inUse($inProgress, $inProgress->name . ' is processing it', 'has staged to replace');
         }
         if ($queued !== null) {
-            return $this->inUse($queued, $queued->name . ' has it queued');
+            return $this->inUse($queued, $queued->name . ' has it queued', 'has queued');
         }
 
         $failed = $this->tdarrProcessor->failedConnection($scope);
@@ -74,8 +74,12 @@ final class TdarrQueueProbe implements FileUseProbe
         return FileUseVerdict::free(self::SOURCE);
     }
 
-    private function inUse(Connection $connection, string $reason): FileUseVerdict
+    /**
+     * A verdict that names the connection. A file in progress is in Tdarr's staging area, which
+     * holds it until Tdarr replaces the original, so the action says it is staged to replace.
+     */
+    private function inUse(Connection $connection, string $reason, string $action): FileUseVerdict
     {
-        return FileUseVerdict::inUse($connection->name, $reason, FileUseCause::ProcessingQueue, connectionType: $connection->type);
+        return FileUseVerdict::inUse($connection->name, $reason, FileUseCause::ProcessingQueue, connectionType: $connection->type, action: $action);
     }
 }

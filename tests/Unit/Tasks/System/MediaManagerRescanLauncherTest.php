@@ -246,10 +246,44 @@ final class MediaManagerRescanLauncherTest extends TestCase
         self::assertTrue($this->launcher($handler)->queueHeld(['/m/nearest' => [$copying]], self::NOW)->isSuccess());
     }
 
-    /** A scan's launch can fold into a run the rescan at the limit answered, which then has its rescan to send. */
-    public function testALaunchIsRecordedForTheTitlesThatAreHeld(): void
+    /**
+     * A scan asks again each time a copy into the title finishes. While a run waits for the
+     * title, the ask joins that run, so one wait stays one run, and only the other title is
+     * launched.
+     */
+    public function testAScansAskForATitleARunWaitsForJoinsThatRun(): void
+    {
+        $this->holds->job(3, 'queued');
+        $this->holds->hold('/m/busy', self::NOW, 3);
+        $handler = $this->createMock(TaskHandler::class);
+        $handler->expects(self::once())->method('launch')
+            ->with(self::callback(static fn(array $input): bool => $input['target_paths'] === ['/m/settled']))
+            ->willReturn(Result::successWithArray(['job_id' => 12]));
+
+        self::assertTrue($this->launcher($handler)->queueRescan(['/m/busy', '/m/settled'])->isSuccess());
+
+        self::assertSame(['/m/busy' => 3], $this->holds->jobs());
+        self::assertSame(1, $this->holds->db->querySingle('SELECT COUNT(*) FROM runtime.mediamanager_rescan_hold_runs'));
+    }
+
+    /** An ask joins no run when every title already waits, and nothing is launched. */
+    public function testAnAskWhoseEveryTitleWaitsLaunchesNothing(): void
     {
         $this->holds->job(3, 'running');
+        $this->holds->hold('/m/busy', self::NOW, 3);
+        $handler = $this->createMock(TaskHandler::class);
+        $handler->expects(self::never())->method('launch');
+
+        self::assertTrue($this->launcher($handler)->queueRescan(['/m/busy'])->isNoOp());
+    }
+
+    /**
+     * A title whose run has ended, or was asked to stop, has no run that waits for it, so a
+     * scan's launch is recorded for it, and the held title keeps its count.
+     */
+    public function testALaunchIsRecordedForTheTitlesThatAreHeld(): void
+    {
+        $this->holds->job(3, 'completed');
         $this->holds->job(12, 'queued');
         $this->holds->hold('/m/busy', self::NOW, 3);
         $handler = $this->createStub(TaskHandler::class);
@@ -261,10 +295,13 @@ final class MediaManagerRescanLauncherTest extends TestCase
         self::assertSame(2, $this->holds->db->querySingle('SELECT COUNT(*) FROM runtime.mediamanager_rescan_hold_runs'));
     }
 
-    /** A title is queued at the limit of the rescan its next run sends, which asks what the held run asked. */
+    /**
+     * A title is queued at the limit of the rescan its next run sends, which asks what the held
+     * run asked. The run that hands the title on holds it too, and is not a run that waits for it.
+     */
     public function testTheWaitAndTheQueuedRunAreThoseOfTheConnectionsAsked(): void
     {
-        $this->holds->job(3, 'queued');
+        $this->holds->job(3, 'running');
         $this->holds->hold('/m/near', self::NOW - 43_100, 3);
         $this->holds->hold('/m/near', self::NOW - 43_160, 3, RescanAsks::Both);
         $copying = $this->file('Near.mkv', self::NOW - 1);
@@ -272,10 +309,16 @@ final class MediaManagerRescanLauncherTest extends TestCase
         $handler = $this->createMock(TaskHandler::class);
         $handler->expects(self::once())->method('launchDelayed')->with(self::anything(), 40)->willReturn(Result::successWithArray(['job_id' => 12]));
 
-        self::assertTrue($this->launcher($handler)->queueHeld(['/m/near' => [$copying]], self::NOW, [
-            AskConnectionsToRescan::ASK_MEDIA_MANAGERS => true,
-            AskConnectionsToRescan::ASK_MEDIA_SERVERS  => true,
-        ])->isSuccess());
+        putenv('TASK_JOB_ID=3');
+        try {
+            $queued = $this->launcher($handler)->queueHeld(['/m/near' => [$copying]], self::NOW, [
+                AskConnectionsToRescan::ASK_MEDIA_MANAGERS => true,
+                AskConnectionsToRescan::ASK_MEDIA_SERVERS  => true,
+            ]);
+        } finally {
+            putenv('TASK_JOB_ID');
+        }
+        self::assertTrue($queued->isSuccess());
 
         self::assertSame('both:3|both:12|media_managers:3', $this->holds->db->querySingle(
             "SELECT group_concat(asks || ':' || job_id, '|') FROM (SELECT asks, job_id FROM runtime.mediamanager_rescan_hold_runs ORDER BY asks, job_id)",

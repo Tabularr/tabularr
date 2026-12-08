@@ -43,6 +43,7 @@ final class EncoderQueueProbeTest extends TestCase
         self::assertSame(FileUseCause::ProcessingQueue, $verdict->cause);
         self::assertSame('unmanic', $verdict->connectionType);
         self::assertSame('Lab Unmanic is processing it', $verdict->reason);
+        self::assertSame('is processing', $verdict->action);
         self::assertSame(FileUseState::Free, $probe->probe('/library/b.mkv')->state);
         self::assertSame(['in_progress'], $probe->fetches);
     }

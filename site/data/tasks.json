@@ -19355,8 +19355,12 @@
                     "when": "The media manager gives no answer before the wait ends. The rescan may still finish there."
                 },
                 {
-                    "reason": "Another file of the title is in use",
-                    "when": "Skip Files in Use is on and another file of the title is in use, such as a copy still arriving. The title is queued again once the file settles."
+                    "reason": "The title waits for a file in use",
+                    "when": "Skip Files in Use is on and another file or folder of the title is in use, such as a copy still arriving. The sentence that follows names what holds the title, and the run looks at it again once that settles."
+                },
+                {
+                    "reason": "Task run {run} already waits for the title",
+                    "when": "Skip Files in Use is on, a file of the title is in use, and another run already waits for the title, so this run leaves it to that one."
                 },
                 {
                     "reason": "Its rescan was sent while this run waited",

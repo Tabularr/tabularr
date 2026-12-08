@@ -323,6 +323,7 @@ class TaskPartialsController
             'kind'            => $kind,
             'resultSnapshots' => $this->resultSnapshotMap(),
             'writingTasks'    => $this->writingTaskMap(),
+            'selfRetryingTasks' => $this->taskRegistry->keysThatRetryDeferredFiles(),
             'resultPresenter' => new \App\Web\Presenters\TaskResultPresenter(),
             'rowPresenter'    => new TaskDashboardRowPresenter(),
         ]);

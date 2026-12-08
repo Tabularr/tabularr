@@ -84,7 +84,7 @@ A file directly in a library's root folder has no title folder, so it is skipped
 
 *Skip Processed Files* starts off, so every run asks again. The check for a file in use starts off too, because a rescan changes no file.
 
-A run that a library scan queues has the check for a file in use on, as {setting:tasks.default_check_file_use} says, and so does a run a trigger queues for a file Sonarr or Radarr reported missing. Such a run asks only the media manager. A title with a file in use is then not rescanned, and is queued again for when the file settles or 12 hours have passed. The run's result says that Tabularr tries those files again by itself once they are free, so there is nothing to retry by hand.
+A run that a library scan queues has the check for a file in use on, as {setting:tasks.default_check_file_use} says, and so does a run a trigger queues for a file Sonarr or Radarr reported missing. Such a run asks only the media manager. A title with a file in use is then not rescanned yet, and the same run waits until the file settles or 12 hours have passed, as [A file still being copied waits](#a-file-still-being-copied-waits) says. The run looks again by itself, so its row on the {page:Tasks} offers no *Retry deferred files* button.
 
 ## Pitfalls and quirks
 
@@ -102,7 +102,11 @@ When a service sees a different path than Tabularr and no mapping links the two,
 
 ### A file still being copied waits
 
-Sonarr and Radarr move a title to another drive by copying it one file at a time. A library scan that finds the copy in progress asks for a rescan when the connection's *Scan Requests* is *All Changes*. A rescan during the copy would make Radarr record the part copied so far as the file's size, and make Sonarr forget the episodes not copied yet. So the rescan waits until the copy has finished, judged the way *Skip Files in Use* judges a file, and the task log says how many titles it queued again.
+Sonarr and Radarr move a title to another drive by copying it one file at a time. A library scan that finds the copy in progress asks for a rescan when the connection's *Scan Requests* is *All Changes*. A rescan during the copy would make Radarr record the part copied so far as the file's size, and make Sonarr forget the episodes not copied yet. So the rescan waits until the copy has finished, judged the way *Skip Files in Use* judges a file.
+
+The run says what the title waits for, by title and by the file or folder that holds it, with the reason and the program when Tabularr knows it, such as "The Voice (2011) waits for S26E07, which is still being copied into its folder, and for 23 files Tdarr has staged to replace. Tabularr asks Sonarr to rescan it once they are done." Only those files hold the title. The title is skipped with "The title waits for a file in use", and none of its files is counted as in use.
+
+The run waits as one run. Its row on the {page:Tasks} goes back to *Queued*, says what the title waits for and at what time the run looks again, and stays one row until the files settle, when it shows the run's result. Each later scan that asks for the same title while it waits joins that run, so no new row is added. A run that also asked about other titles has sent their rescans, so it cannot wait, and it queues one new run for the titles still held.
 
 The wait ends 12 hours after the title was first held back, because some folders are always being written to, such as one a download client saves into. The rescan is then sent regardless, and the task log names the title and the file or folder that held it back. A file being played counts the same way. The 12 hours start again after that rescan, or once the title has settled.
 
