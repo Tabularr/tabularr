@@ -7,6 +7,7 @@ namespace App\Tasks\User\Manage;
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
@@ -52,10 +53,11 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
 {
     /**
      * What Sonarr or Radarr answered this run for each title's files, keyed by the title's folder,
-     * or by the file's folder when Tabularr knows no title for it, with null where it gave no
-     * answer. A run asks once a title, so a manager that does not answer costs one wait a title.
+     * or by the file's folder when Tabularr knows no title for it, with null where it holds no
+     * item for the title and false where it did not answer. A run asks once a title, so a
+     * manager that does not answer costs one wait a title.
      *
-     * @var array<string, array<string, string>|null>
+     * @var array<string, array<string, string>|false|null>
      */
     private array $askedGroups = [];
 
@@ -88,6 +90,13 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
 
     #[SkipReason(when: 'Sonarr or Radarr records no release group for the file, as for a file it does not track or a release whose group it could not tell, so Add Release Group Tags has no group to tag.')]
     private const string NO_RELEASE_GROUP = '{manager} records no release group for this file';
+
+    /**
+     * The failure of a file whose release group Sonarr or Radarr did not answer for, which a retry
+     * can fix. The line after it names the connection.
+     */
+    private const string NO_ANSWER = 'The media manager did not answer when Tabularr asked for the release group of this file';
+
     public function __construct(
         Config           $config,
         LoggerInterface  $logger,
@@ -156,6 +165,10 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
         }
 
         $releaseGroup = $this->tagsReleaseGroups() ? $this->recordedReleaseGroup($taskRunFile) : null;
+        if ($releaseGroup === false) {
+            return Result::dependencyFailure(self::NO_ANSWER . "
+" . $this->router->connectionName($filePath) . ' gave no answer.', LogLevel::Warning);
+        }
         $added = $this->tagsReleaseGroups()
             ? $this->processReleaseGroup($releaseGroup, $filePath, $currentTags)
             : $this->processStreamingService($this->releaseFactsParser->parse($filename, $this->streamingServices())->streamingService, $filePath, $currentTags);
@@ -236,13 +249,14 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
     }
 
     /**
-     * The release group Sonarr or Radarr records for the file, or null when it records none or
-     * does not track the file. A run of library files names each file's row, and a file a run
-     * reached by path alone is looked up by it. When Tabularr's stored copy holds no group for
-     * the file, as for a file the media manager imported a second before its import trigger
-     * started this run, the media manager is asked for the title's files, once a run.
+     * The release group Sonarr or Radarr records for the file, null when it records none or
+     * does not track the file, or false when it did not answer. A run of library files names each
+     * file's row, and a file a run reached by path alone is looked up by it. When Tabularr's
+     * stored copy holds no group for the file, as for a file the media manager imported a second
+     * before its import trigger started this run, the media manager is asked for the title's
+     * files, once a run.
      */
-    private function recordedReleaseGroup(TaskRunFile $file): ?string
+    private function recordedReleaseGroup(TaskRunFile $file): string|false|null
     {
         $path = $file->getRealPath();
         $mediaFileId = $file->getMediaFileId();
@@ -257,7 +271,10 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
 
         $title = $file->getTitlePath() ?? dirname($path);
         if (!array_key_exists($title, $this->askedGroups)) {
-            $this->askedGroups[$title] = $this->router->serviceFor($this->fileReaders, $path, 'getFilesByTitlePath')?->fileReleaseGroups($path);
+            $this->askedGroups[$title] = $this->askedReleaseGroups($title, $path);
+        }
+        if ($this->askedGroups[$title] === false) {
+            return false;
         }
         foreach ($this->askedGroups[$title] ?? [] as $recordedPath => $group) {
             if (self::namesFile((string) $recordedPath, $path)) {
@@ -272,6 +289,27 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
         }
 
         return null;
+    }
+
+    /**
+     * The release group Sonarr or Radarr records for each file of the title, null when it holds
+     * no item for the title, or false when it did not answer. Its file list answers null for both
+     * of the last two, so the paths of the title's files, whose answer tells a title it does not
+     * hold from a request that got no answer, are asked for only then.
+     *
+     * @return array<string, string>|false|null
+     */
+    private function askedReleaseGroups(string $title, string $path): array|false|null
+    {
+        $reader = $this->router->serviceFor($this->fileReaders, $path, 'getFilesByTitlePath');
+        $groups = $reader?->fileReleaseGroups($path);
+        if ($reader === null || $groups !== null) {
+            return $groups;
+        }
+        $known = $reader->knownFilePaths($title)->log($this->resultHandler, __METHOD__);
+
+        // A folder with no external id is refused as an invalid argument, which is no lost request.
+        return $known->isFailure() && !$known->isInvalidArgumentFailure() ? false : null;
     }
 
     /** Each run asks Sonarr or Radarr afresh. */

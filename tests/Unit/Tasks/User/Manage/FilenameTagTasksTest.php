@@ -82,9 +82,19 @@ final class FilenameTagTasksTest extends TestCase
      */
     private array $sonarrGroups = [];
 
+    /**
+     * Sonarr's answer for the paths of a title's files: a title it holds no item for, unless a
+     * test makes it a request that got no answer.
+     *
+     * @var Result<list<string>>
+     */
+    private Result $knownFiles;
+
     protected function setUp(): void
     {
         $this->servarr = $this->createMock(ServarrProcessor::class);
+        $this->knownFiles = Result::noOp('Main has not matched the title yet.');
+        $this->servarr->method('getKnownFilePathsByTitlePath')->willReturnCallback(fn(): Result => $this->knownFiles);
         $this->config = self::createStub(Config::class);
         $this->runOptions = self::createStub(RunOptions::class);
         $this->config->method('runOptions')->willReturn($this->runOptions);
@@ -932,6 +942,51 @@ final class FilenameTagTasksTest extends TestCase
     {
         yield 'Sonarr answers' => [true];
         yield 'Sonarr does not answer' => [false];
+    }
+
+    /**
+     * Sonarr answers no file list both for a title it does not hold and when it did not answer, so
+     * the run asks it once a title for the title's files to tell the two apart. A file whose
+     * group Sonarr did not answer for fails and names Sonarr, rather than reading as a file Sonarr
+     * records no group for, as every file of run #40 on 2026-12-08 did while Sonarr was stopped.
+     */
+    #[DataProvider('titlesSonarrGivesNoFilesFor')]
+    public function testAFileWhoseGroupSonarrDidNotAnswerForFailsAndSaysSo(bool $answered): void
+    {
+        $folder = '/library/Show (2020)/Season 01';
+        $paths = [];
+        foreach (['S01E01', 'S01E02'] as $episode) {
+            $paths[] = $path = $folder . '/Show (2020) - ' . $episode . ' - [WEBDL-1080p] -GROUP.mkv';
+            $this->sonarrGroups[$path] = false;
+        }
+        if (!$answered) {
+            $this->knownFiles = Result::dependencyFailure('Connection refused');
+        }
+        $this->taskRunOptions->initialize(['release_groups' => ['-group']]);
+        $this->servarr->method('getTags')->willReturn([]);
+        $this->servarr->expects(self::once())->method('getFilesByTitlePath')->willReturn(null);
+        $this->servarr->expects(self::never())->method('addTag');
+        $task = $this->makeTask();
+        $task->beforeRun($paths);
+
+        foreach ($paths as $path) {
+            $result = $task->processItem(new TaskRunFile($path));
+            if ($answered) {
+                self::assertSame('Main records no release group for this file', $result->getValue()->report?->summary);
+                continue;
+            }
+            self::assertTrue($result->isFailure());
+            $report = \App\Tasks\Batch\Results\FileReport::failure($result);
+            self::assertSame('The media manager did not answer when Tabularr asked for the release group of this file', $report->summary);
+            self::assertSame('Main gave no answer.', $report->details[0]->text ?? null);
+        }
+    }
+
+    /** @return iterable<string, array{bool}> */
+    public static function titlesSonarrGivesNoFilesFor(): iterable
+    {
+        yield 'a title Sonarr does not hold' => [true];
+        yield 'a Sonarr that did not answer' => [false];
     }
 
     /** Only when Sonarr itself records no group for the file does the run skip with that reason. */
