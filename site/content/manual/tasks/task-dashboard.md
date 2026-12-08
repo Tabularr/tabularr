@@ -93,7 +93,7 @@ Some runs carry a badge. *Dry run* changed no file, *Catch-up* is a scheduled ru
 |---|---|---|
 | *Run Again* | A failed run | Runs the whole task again, on the same folders and files with the same options |
 | *Retry failed files* | A run that completed with errors | Runs the task again on the files that failed |
-| *Retry deferred files* | A finished run that passed over files another program had open | Runs the task again on those files |
+| *Retry deferred files* | A finished run that passed over files another program had open, except a run of {task:eb7dd9e5}, which waits for those files and looks again by itself | Runs the task again on those files |
 | *Read Detailed MediaInfo and Run Again* | A finished run that left files out because their *Detailed MediaInfo* was not read yet | Runs the task again on those files, and the new run reads the *Detailed MediaInfo* of each file right before it works on it |
 | *Undo Rename* | A run that renamed files | Gives every file its previous name back, after asking |
 | *Undo Lock* | A run of {task:20c92dd9} | Unlocks what that run locked, after asking |

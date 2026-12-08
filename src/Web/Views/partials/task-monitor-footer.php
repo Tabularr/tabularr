@@ -79,6 +79,9 @@ $footerRealRunIn = $dryRun && in_array($footerStatus, ['canceled', 'completed', 
 $footerRealWhileWorking = $dryRun && $footerActive && $footerStatus !== 'cancel_requested';
 // The files the run left out because they wait for their Detailed MediaInfo.
 $footerDetailedWaits = Cast::toInt($detailedWaits ?? 0);
+// A task that runs its deferred files again itself, in the run that waits for them, offers no
+// Retry Deferred, because the button would only start another run that finds the same wait.
+$footerRetriesDeferredItself = (bool) ($retriesDeferredItself ?? false);
 $footerStaged = Cast::toInt($tabCounts[TaskMonitorTab::Staged->value] ?? 0);
 $footerPagination = $footerMode === TaskMonitorMode::Files && is_array($pagination ?? null) ? $pagination : null;
 // The file an Export Table View as CSV run saved, which the controller names only once the run finished.
@@ -143,7 +146,7 @@ $footerNext = match (true) {
                 <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Retry Failed <?= ViewEscape::escape(CountFormatter::format($footerFailed)) ?>
             </button>
         <?php endif; ?>
-        <?php if ($footerCompleted && $footerRetriedIn < 1 && ($job->resultDeferred ?? 0) > 0): ?>
+        <?php if ($footerCompleted && $footerRetriedIn < 1 && ($job->resultDeferred ?? 0) > 0 && !$footerRetriesDeferredItself): ?>
             <button class="btn btn--ghost" type="button"
                     <?= $footerRetryRefused ? 'disabled data-tooltip="Library Access is read only"' : '' ?>
                     hx-post="/ui/tasks/<?= $jobId ?>/retry"

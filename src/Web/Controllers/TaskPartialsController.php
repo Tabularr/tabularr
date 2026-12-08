@@ -973,6 +973,7 @@ class TaskPartialsController
             'retryIds'         => $this->retryIdsOf($id),
             'realRunIds'       => $this->realRunIdsOf($job),
             'detailedWaits'    => $jobActions->detailedMediaInfoWaits($id),
+            'retriesDeferredItself' => $job !== null && in_array($job->taskKey, $this->taskRegistry->keysThatRetryDeferredFiles(), true),
             'scanSources'      => $job !== null ? ($this->scanSourcesOf([$job])[$job->id] ?? '') : '',
             'exportDownloadUrl' => $this->exportedViewFiles->downloadUrl($id),
         ];
@@ -1094,6 +1095,7 @@ class TaskPartialsController
             'retryIds'      => $this->retryIdsOf($id),
             'realRunIds'    => $this->realRunIdsOf($job),
             'detailedWaits' => $jobActions->detailedMediaInfoWaits($id),
+            'retriesDeferredItself' => in_array($job->taskKey, $this->taskRegistry->keysThatRetryDeferredFiles(), true),
             'scanSources'   => $this->scanSourcesOf([$job])[$job->id] ?? '',
             'noopsClearedDays' => $noopsClearedDays,
             'notReached'    => $this->notReachedOf($job),
