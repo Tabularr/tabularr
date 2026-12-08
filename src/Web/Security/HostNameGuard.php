@@ -92,7 +92,7 @@ final readonly class HostNameGuard
     /**
      * Adds `$name` to {@see AppHostNames::SETTING} and takes it off the refused list.
      *
-     * @return Result<null>
+     * @return Result<string> the list as the add stored it
      */
     public function allow(string $name): Result
     {
@@ -101,12 +101,14 @@ final readonly class HostNameGuard
             return Result::invalidArgumentFailure('A host name is letters, digits, hyphens, and dots.', LogLevel::Notice);
         }
 
+        $stored = '';
         $mutated = $this->configJsonStore->mutate(
             $this->config->getConfigJsonPath(),
-            static function (array $document) use ($name): array {
+            static function (array $document) use ($name, &$stored): array {
                 $globalConfig = (array) ($document['global_config'] ?? []);
                 $current = is_string($globalConfig[AppHostNames::SETTING] ?? null) ? $globalConfig[AppHostNames::SETTING] : '';
-                $globalConfig[AppHostNames::SETTING] = AppHostNames::withName($current, $name);
+                $stored = AppHostNames::withName($current, $name);
+                $globalConfig[AppHostNames::SETTING] = $stored;
                 $document['global_config'] = $globalConfig;
 
                 return $document;
@@ -117,7 +119,7 @@ final readonly class HostNameGuard
         }
         $this->refused->forget($name);
 
-        return Result::success(sprintf('Allowed the host name %s.', LogText::name($name)))
+        return Result::successWithString($stored, sprintf('Allowed the host name %s.', LogText::name($name)))
             ->withCategory(LogCategory::forClass(self::class));
     }
 

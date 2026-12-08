@@ -44,6 +44,7 @@ $reload = [
     'hx-get'     => '/libraries/first-scan-notice',
     'hx-trigger' => $reloads,
     'hx-swap'    => 'outerHTML',
+    'data-live-morph' => true,
 ];
 
 if ($libraries === [] && $unfinished === []) {

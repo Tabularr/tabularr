@@ -335,6 +335,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Live updates patch more of the page in place.** The notice that the first library scan
+  runs, the Libraries page's notices about MediaInfo still to read and refreshes still owed, the
+  library statistics panel, the Title Tags page's list of groups and its list of tags, and Setup's
+  webhook and add results now change only what changed when a live update arrives, so a fold you
+  opened, the place you scrolled to, and the control that has the focus stay as they were.
+- **UI — A notice with a button keeps its message readable.** When the button's label is long
+  beside a short message, the button moves under the message instead of squeezing it into a
+  narrow column.
+
 - **Processing — Split Multi-Episode Files follows Allow Unconfirmed Cuts as its name reads.**
   With the option off, which is the default, a file whose cut no black screen or chapter mark
   confirms is no longer cut at the exact half and held in Staged Files. It is left as it is, and
@@ -1651,6 +1660,20 @@ All notable changes to this project are documented here. The format follows
   and the history of changes made before the first release is gone.
 
 ### Fixed
+
+- **UI — Creating or revoking an API token no longer reloads the Security page.** The list of
+  tokens is drawn again in place, the new token's card scrolls into view, and after a revoke the
+  focus moves to the next token's Revoke button.
+- **UI — A finished Change Media Location no longer reloads the Libraries page.** The list of
+  libraries is drawn again with the new paths, and the rest of the page stays where it was.
+- **UI — Deleting a title tag group no longer leaves the Title Tags page.** The dialog closes, the
+  group leaves the list, and the pane shows the ungrouped tags, where the group's tags went.
+- **UI — Scan This Path no longer takes you to the media table.** The scan starts and a notice
+  beside the search box says which folder Tabularr is scanning, with an Open in Media Table button
+  for when you want to see it there.
+- **UI — Allowing or dismissing a refused host name no longer redraws the Security page.** The
+  host name leaves the notice, Allowed Host Names shows the added name while keeping any edit you
+  made to it, and the focus moves to the next host name's button.
 
 - **UI — A media server's panel on an Episode Matching card is no longer Done while the server shows
   files as the wrong episode.** Where the server shows the series in the card's order but shows

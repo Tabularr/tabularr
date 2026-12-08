@@ -36,7 +36,7 @@ $renderTokenCard = static function (#[SensitiveParameter] ApiToken $token, bool 
     $cardClasses = 'api-token-item' . ($isActive ? '' : ' api-token-item--revoked api-token-row--revoked api-token-row--hidden');
     ob_start();
     ?>
-    <div class="<?= $cardClasses ?>"<?= $isActive ? '' : ' hidden' ?>>
+    <div id="api-token-<?= (int) $token->id ?>" class="<?= $cardClasses ?>"<?= $isActive ? '' : ' hidden' ?>>
         <div class="api-token-item-head">
             <div class="api-token-item-name">
                 <i class="fa-solid fa-key api-token-item-name-icon" aria-hidden="true"></i>

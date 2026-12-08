@@ -91,7 +91,7 @@ $sections = array_filter($sections, static fn(array $items): bool => $items !== 
 <nav id="ttag-nav" class="ttag-nav" aria-label="Tag views"<?= $outOfBand ? ' hx-swap-oob="true"' : '' ?>
      hx-get="/partials/tags/nav"
      hx-trigger="ttag-sync-changed from:body, ttag-tags-changed from:body, titleTagsChanged from:body delay:500ms, title-tags-refresh from:body, live-updates-opened from:body"
-     hx-swap="outerHTML">
+     hx-swap="outerHTML" data-live-morph>
     <?php foreach ($sections as $heading => $items): ?>
         <?php if ($heading === 'Groups'): ?>
             <div class="ttag-nav-heading ttag-nav-heading--action"><?= ViewEscape::escape($heading) ?>
