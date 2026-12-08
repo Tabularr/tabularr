@@ -124,7 +124,8 @@ partial.
 
 ## 3. Event Catalog
 
-Every event carries `version` and `timestamp`, except `mem.summary`, which carries neither.
+Every event carries `version` and `timestamp`, except `mem.summary`, which carries neither, and
+`setup.webhooks.updated`, which carries no `timestamp`.
 
 | Event | Topics | Payload beyond `version`, `event_type`, and `timestamp` | Producer |
 |---|---|---|---|
@@ -140,7 +141,7 @@ Every event carries `version` and `timestamp`, except `mem.summary`, which carri
 | `events.flushed` | `/events` | Up to 20 new event rows | `MercureFlushedEventsAnnouncer` |
 | `script_tasks.updated` | `/script-tasks` | Nothing, because the page reads its list again | `ScriptTaskChangeNotifier`, from `ScriptTaskSwitch`, `ScriptTaskProbeRun`, and `ScriptTaskLoader` after a write that moved a row |
 | `library.stats.ready` | `/library/stats` | The library ID | `UpdateLibraryStatisticsSystemTask`. A stale panel's watcher reads the panel again, and so does the loader of a panel rendered from fresh statistics, because statistics computed during a scan are fresh and the scan computes them again at its end |
-| `title.tags.changed` | `/media/title-tags` | The catalog, or the title IDs that changed | The title tag controllers, the API, and `SyncTitleTagsSystemTask` |
+| `title.tags.changed` | `/media/title-tags` | The catalog, or the title IDs that changed | The title tag controllers, the API, `MetadataChoicesController`, `EpisodeOrderChoices`, `TitleActionController`, `SyncTitleTagsSystemTask`, and `RebuildTitleMetadataSystemTask` |
 | `staged.outputs.changed` | `/tasks` | The count of staged outputs | `StagedOutputNotifier` |
 | `subtitles.new.changed` | `/tasks` | The count of subtitles waiting on New Subtitles, in `checked` the rows a person marked as checked, and in `ignored` the rows a person ignored, which a New Subtitles page draws in their place | `NewSubtitlesNotifier`, from `SubtitleChecks` after every change but a scan's, because the top bar link also follows `scan-state-changed` |
 | `subtitle.arrived` | `/tasks` | The toast of a subtitle Bazarr downloaded that waits on New Subtitles: an ID of its own, the sentence, the address that opens the subtitle, and the page's | `NewSubtitlesNotifier::bazarrDownloaded()`, from the Bazarr hook and from the run a Bazarr call starts, which `app/subtitle-arrival-toast` gathers for 2.5 seconds into one toast |
@@ -152,6 +153,7 @@ Every event carries `version` and `timestamp`, except `mem.summary`, which carri
 | `embedded.text.extracted` | `/subtitles/embedded/{mediaFileId}` | `media_file_id`, `cache_key`, `state` of `ready` or `failed`, `reason` | `EmbeddedTextExtractionRunner` |
 | `mediainfo.read` | `/mediainfo/read` | `media_file_ids`, the files whose MediaInfo one write stored | `MediaInfoService`, after each write of a scan's or a task's reads and after a detailed read, through `MercurePublisher::publishMediaInfoRead()`, which fails closed, so nothing is sent while no page listens |
 | `notification.delivered` | `/notifications` | `target_id`, `delivery_id`, `event_id`, `event_kind`, `state` of `delivered`, `failed`, or `pending`, `status`, `error`, `duration_ms` | `NotificationSender` through `MercurePublisher::publishNotificationDelivered()` |
+| `setup.webhooks.updated` | `/setup/webhooks` | `kind`, the kind of Setup run whose app job ended, and no `timestamp`, because the page draws the result again from the run's record | `SetupWebhookJobRunner`, when each app's job that writes a webhook Setup adds ends. mercure.js raises `setup-webhooks-updated`, which Setup's Automation step and the Status page's Health section follow |
 
 ### `task.progress`
 

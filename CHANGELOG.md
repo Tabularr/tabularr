@@ -1743,6 +1743,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Docs — The manual and the guides say what Tabularr does in eleven places where they did not.**
+  Scan and Update says a media server is read again 1, 5, and 15 minutes after a scan, and then
+  through Get Recent Changes from Managers and Servers. Dry Runs names the *Blocked* tab. The notes
+  on a title's language or original title say that Rename Title Folders to Match Media Manager
+  names a folder as Sonarr or Radarr does, so the choice renames files, not folders. Filename
+  Tokens and Rename from MediaInfo name every token and option that waits for Detailed MediaInfo,
+  Move Files shows an example the dialog allows, Embed Subtitles counts the three files of its
+  example, Names and Episode Numbers in Each App says that Set Episode Order in Media Servers sets
+  the order in Jellyfin and Emby too, and Triggers says when a Bazarr call waits. The topic docs
+  for developers have the same kind of fixes, among them the cast rules of Jellyfin and Emby, the
+  data folder on a Mac, and the tag sync of every media server.
 - **UI — Saving or deleting a library keeps the Libraries page as it was.** The list of
   libraries changes only the library that changed, so a library you opened stays open and the
   focus stays where it was, which a finished Change Media Location keeps as well.

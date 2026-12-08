@@ -10,7 +10,8 @@ use App\Core\Models\Result;
  * Starts the tag sync of the connections that sync with their app, after that app's sync.
  *
  * A Sonarr, Radarr or Lidarr connection syncs its tags after the Servarr phase of Scan &
- * Update, and a Plex connection after a full Plex sync. A plain library scan never calls it.
+ * Update, and a Plex, Jellyfin or Emby connection after a full sync of its server. A plain
+ * library scan never calls it.
  * `App\Tasks` implements it, because starting a sync queues a task.
  */
 interface TagSyncTrigger

@@ -51,7 +51,7 @@ Nineteen of those lines, all at INFO, in about 7 seconds. Afterwards:
 |---|---|---|
 | live `media_files` | 136,000 | 200 |
 | `mediainfo_general_tracks` | 136,000 | 2 |
-| `servarr_files` | 126,000 | 0 |
+| `mediamanager_files` | 126,000 | 0 |
 | `mediaserver_files` | 340,000 | 1 |
 | `media_titles` / `media_volumes` / `media_entries` / `media_items` | unchanged | unchanged |
 

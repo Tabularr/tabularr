@@ -654,7 +654,7 @@ WHAT" below.
 
 A connection whose title tag sync runs with its app is synced after that app's own sync. For
 Sonarr, Radarr, and Lidarr that sync is the force Servarr phase, and for a media server its force
-phase and its Get Latest from All Libraries task. Plex is the only media server with a tag sync. `ScanEnrichmentRunner` then queues one
+phase and its Get Latest from All Libraries task, for Plex, Jellyfin, and Emby alike. `ScanEnrichmentRunner` then queues one
 `sync-title-tags` scoped to those connections through `TagSyncTrigger`, at both
 enrichment arrangements. It queues and never runs, because the reconcile reads whole catalogs
 and satellite tables.
@@ -4282,7 +4282,7 @@ unplaceable on the previous run, and on the run before that.
 | `MediaServerOwedReadsTest::testAWaitingFileTheServerListsEndsWithoutAListing` | a listed or gone file ends its row before any request |
 | `MediaServerOwedReadsTest::testOnlyAServerWithWaitingRowsIsListedAndOnlyOnce` | no waiting row, no listing |
 | `MediaServerOwedReadsTest::testAMarkTheServerCouldNotGiveIsNoScan` | a missing mark never counts as a scan |
-| `MediaServerOwedReadsTest::testAFileUnlistedAfterTheLastTimedReadWaitsOnItsLibrarysNextScan` | the sixth timed read hands its file to the library's scans |
+| `MediaServerOwedReadsTest::testAFileUnlistedAfterTheLastTimedReadWaitsOnItsLibrarysNextScan` | the third timed read hands its file to the library's scans |
 | `MediaServerOwedReadsTest::testAFirstFillAServerHasScannedRecordsNoneOfItsFiles` | a first fill a server lists files of records no row, and a later new file does |
 | `MediaServerOwedReadsTest::testAFirstFillWaitsOnAFileNewerThanTheServersLastScan` | a left-out file newer than the server's last scan waits, an hour of clock slip included, and an older one does not |
 | `MediaServerOwedReadsTest::testALateFirstFillFileWaitsOnTheMarkTheWalkStored` | on a server no timed read confirms, such a file waits on the walk's mark, so a server scan since the walk reads it at the next settle |

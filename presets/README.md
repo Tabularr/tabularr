@@ -460,7 +460,6 @@ An entry of version 2's list:
   never learns what someone looked at in the app.
 - The API compresses an answer with gzip when the app takes it so, unless PHP's `zlib.output_compression` compresses what
   the script prints, which would pack it twice.
-- An answer is compressed with gzip when the request takes it, whatever the host does with what a script sends.
 - Every answer holds what is public and no more. While the website is closed they hold nothing people made, to the operator
   too, and the list is empty.
 - No cookie is read and none is set, and no other website's page may read an answer.
