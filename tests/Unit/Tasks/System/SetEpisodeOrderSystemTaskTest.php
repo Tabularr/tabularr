@@ -15,6 +15,7 @@ use App\MediaServer\EpisodeOrders\OrderOutcome;
 use App\MediaServer\EpisodeOrders\OrderRequest;
 use App\MediaServer\EpisodeOrders\OrderRunReport;
 use App\MediaServer\EpisodeOrders\OrderShown;
+use App\MediaServer\EpisodeOrders\OrderWish;
 use App\MediaServer\WatchHistory\WatchHistoryStore;
 use App\Realtime\Mercure\Events\ProviderMatchesChangedEvent;
 use App\Realtime\Mercure\MercureEvent;
@@ -43,7 +44,7 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
         $report = new OrderRunReport();
         $report->set = ['2 Broke Girls (2011)'];
         $report->outcomes['2 Broke Girls (2011)'] = OrderOutcome::of(null, false)->withShown($shown);
-        $request = new OrderRequest([213 => 'order:tvdbDvd'], false, false);
+        $request = new OrderRequest([213 => OrderWish::forOrder('tvdbDvd')], false, false);
 
         self::assertSame(
             "The order of 1 series is set. 2 Broke Girls (2011): Plex's list of the order gives 2 files another episode or none: S06E06 And the Rom-Commie and S06E07 And the Sophie Doll.",
