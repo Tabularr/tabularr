@@ -62,7 +62,7 @@ require __DIR__ . '/_sections.php';
                 <tbody>
                 <?php foreach ($rows as $row): ?>
                     <?php $name = $row['label'] !== '' ? $row['label'] : $row['fileName']; ?>
-                    <tr id="script-task-<?= hash('xxh3', $row['fileName']) ?>" class="script-tasks-row <?= $row['quiet'] ? 'is-disabled' : '' ?>"
+                    <tr id="script-task-<?= ViewEscape::escape(hash('xxh3', $row['fileName'])) ?>" class="script-tasks-row <?= $row['quiet'] ? 'is-disabled' : '' ?>"
                         data-script-file="<?= ViewEscape::escape($row['fileName']) ?>"
                         data-script-label="<?= ViewEscape::escape($name) ?>"
                         data-script-sha256="<?= ViewEscape::escape($row['sha256']) ?>"

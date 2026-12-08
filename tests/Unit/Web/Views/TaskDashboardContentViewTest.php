@@ -227,7 +227,7 @@ final class TaskDashboardContentViewTest extends TestCase
     public function testAPlainVisitOpensWithTheRememberedChoices(): void
     {
         self::assertMatchesRegularExpression(
-            '~<div id="task-activity-content"\s+data-task-dashboard-remembered\s+hx-get="/partials/task-dashboard"~',
+            '~<div id="task-activity-content" data-live-morph\s+data-task-dashboard-remembered\s+hx-get="/partials/task-dashboard"~',
             $this->renderPage([]),
         );
     }
