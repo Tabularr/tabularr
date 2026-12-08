@@ -358,8 +358,81 @@ final class EpisodeOrderReviewRowTest extends TestCase
         self::assertSame([
             ['text' => 'Plex Main shows 2 specials as the wrong episode. Tabularr counts no special in an episode order, so no order fixes them, and Fix Match on the series in Plex matches them again', 'connection' => '', 'type' => 'Plex'],
             ['text' => 'Den shows 1 special as the wrong episode. Tabularr counts no special in an episode order, so no order fixes it, and Identify on the series in Jellyfin matches it again', 'connection' => '', 'type' => 'Jellyfin'],
-            ['text' => 'Attic shows 3 files as the wrong episode', 'connection' => 'emby_1', 'type' => 'Emby'],
+        ], $row->wrongOnServers(), 'Attic says its 3 wrong files in its own cell.');
+    }
+
+    /**
+     * EPISODE-MATCHING-DIALOG-ROWS m458i: each media server says what it shows in its own column, on
+     * the row of the order it uses: how many files it shows as the wrong episode and as none, each
+     * value on a line of its own and the cell opening its Set Episode Order, All right where it shows
+     * every file right, and Not read yet where Tabularr holds no read of its episodes. Every other
+     * cell keeps whether the server offers the order, and a server so placed has no line in the note.
+     */
+    public function testEachServerSaysWhatItShowsInItsColumnOnTheRowOfItsOrder(): void
+    {
+        $lines = [
+            self::line('Aired', 'aired:', [1 => 30], new EpisodeOrderScore(9, 21, 0, 0, null), offered: EpisodeOrderLine::OFFERED),
+            self::line('DVD', 'dvd:', [1 => 30], new EpisodeOrderScore(30, 0, 0, 0, null), best: true, offered: EpisodeOrderLine::OFFERED),
+            self::tvdb([1 => 30]),
+        ];
+        $plex = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 2, 'Plex', [0, 1], true, connectionKey: 'plex_main');
+        $jellyfin = (new EpisodeOrderUser('jellyfin', 'Den', 'Den shows this series.', 2))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 7, 'Jellyfin', [0, 2], true, connectionKey: 'jellyfin_den');
+        $emby = (new EpisodeOrderUser('emby', 'Attic', 'Attic shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 8, 'Emby', [0, 1], true, connectionKey: 'emby_attic');
+        $loft = (new EpisodeOrderUser('jellyfin', 'Loft', 'Loft shows this series.', 1))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 9, 'Jellyfin', [1], true, connectionKey: 'jellyfin_loft');
+        $row = self::row(EpisodeOrderGroup::Switch, [1 => 30], $lines, [
+            new EpisodeServerShows(2, 'Plex Main', 'plex', 30, 20, 1, true, 'Plex'),
+            new EpisodeServerShows(7, 'Den', 'jellyfin', 30, 0, 0, false, 'Jellyfin'),
+            new EpisodeServerShows(8, 'Attic', 'emby', 30, 21, 0, false, 'Emby'),
+        ], usedBy: [$plex, $jellyfin, $emby, $loft]);
+        $table = $row->seasonTable();
+        $wrong = static fn(array $values, string $connection, string $type): array => ['values' => $values, 'connection' => $connection, 'type' => $type, 'wrong' => true];
+        $plain = static fn(string $value): array => ['values' => [$value], 'connection' => '', 'type' => '', 'wrong' => false];
+
+        self::assertSame([null, $wrong(['20 wrong', '1 missing'], 'plex_main', 'Plex'), null, null], array_column($table['rows'], 'plexShows'));
+        self::assertSame([
+            [null, null, null],
+            [null, $wrong(['21 wrong'], 'emby_attic', 'Emby'), null],
+            [null, null, $plain('Not read yet')],
+            [$plain('All right'), null, null],
+        ], array_column($table['rows'], 'displayShows'));
+        self::assertSame(['', 'Offered', 'Offered', ''], array_column($table['rows'], 'inPlex'), 'The cells the counts leave keep what they say.');
+        self::assertSame([], $row->wrongOnServers(), 'Every server says what it shows in its own cell.');
+    }
+
+    /**
+     * EPISODE-MATCHING-DIALOG-ROWS m458i: a server whose order has no row in the table, or whose
+     * column the table does not draw because its sync stored no orders, keeps its line in the note,
+     * with its link to Set Episode Order, because the table has no cell for it.
+     */
+    public function testAServerTheTableHasNoCellForKeepsItsLineInTheNote(): void
+    {
+        $lines = [self::line('Aired', 'aired:', [1 => 16], new EpisodeOrderScore(16, 0, 0, 0, null), best: true)];
+        $jellyfin = (new EpisodeOrderUser('jellyfin', 'Den', 'Den shows this series in an order this table has no row for.', null))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 7, 'Jellyfin', [], true, connectionKey: 'jellyfin_den');
+        $emby = (new EpisodeOrderUser('emby', 'Attic', 'Attic shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 8, 'Emby', connectionKey: 'emby_attic');
+        $row = self::row(EpisodeOrderGroup::Switch, [1 => 16], $lines, [
+            new EpisodeServerShows(7, 'Den', 'jellyfin', 16, 8, 0, false, 'Jellyfin'),
+            new EpisodeServerShows(8, 'Attic', 'emby', 16, 2, 0, false, 'Emby'),
+        ], serverOrder: '', usedBy: [$jellyfin, $emby]);
+
+        self::assertSame([
+            ['text' => 'Den shows 8 files as the wrong episode', 'connection' => 'jellyfin_den', 'type' => 'Jellyfin'],
+            ['text' => 'Attic shows 2 files as the wrong episode', 'connection' => 'emby_attic', 'type' => 'Emby'],
         ], $row->wrongOnServers());
+    }
+
+    /**
+     * EPISODE-MATCHING-DIALOG-ROWS m458i: the card's note says nothing the table shows, so an order
+     * that has every file at its number, which the table shows by its count, its Closest tag, and
+     * Tabularr's icon, gets no sentence, while what the table cannot show stays: why no order has
+     * every file at its number, the files to review, and a random order.
+     */
+    public function testTheReasonLeavesOutWhatTheTableShows(): void
+    {
+        $fits = self::row(EpisodeOrderGroup::Switch, [1 => 3], [self::line('Aired', 'aired:', [1 => 3], new EpisodeOrderScore(3, 0, 0, 0, null), best: true)], usedBy: [new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', '', 0)]);
+        $short = self::row(EpisodeOrderGroup::Needs, [1 => 3], [self::line('Aired', 'aired:', [1 => 3], new EpisodeOrderScore(1, 2, 0, 0, null), best: true)]);
+
+        self::assertSame('', (string) $fits->reason());
+        self::assertSame('No order has every file at the same episode number. In the closest, TMDB Aired, 2 files are at another number.', (string) $short->reason());
     }
 
     private static function server(string $type, int $another, int $unmatched): EpisodeServerShows

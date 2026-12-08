@@ -66,7 +66,7 @@ Nothing overrides it. Tabularr deletes an order it fetched more than six months 
 
 ### A large library takes a while
 
-A library of about 10,900 series asks TMDB and TVDB for about 70,000 orders and records the first time, because each series has two or three orders on each provider. The requests run side by side, but each provider limits how fast it answers, so let it run, and keep using Tabularr meanwhile.
+A library of about 10,900 series sends TMDB and TVDB about 49,000 requests the first time, about two or three for each series on each provider, which took about 45 minutes in all and added about 22 MB to the database. The requests run side by side, but each provider limits how fast it answers, so let it run, and keep using Tabularr meanwhile. A second run asks only for the series whose orders Tabularr still does not hold, so it sends almost nothing.
 
 ### A provider can end the run
 

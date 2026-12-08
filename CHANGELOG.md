@@ -34,8 +34,8 @@ All notable changes to this project are documented here. The format follows
   Tabularr now holds every episode order TMDB and TVDB offer for each series, such as TVDB's DVD
   and Absolute, and a scan fetches them for each series it finds, but not for a series it found
   before this update. Run Fetch Other Orders from Run Task once. It asks only for the orders
-  Tabularr does not hold, and on a library of about 10,900 series it sends tens of thousands of
-  requests, so let it run while you go on using Tabularr.
+  Tabularr does not hold, and on a library of about 10,900 series it sends about 49,000 requests
+  over about 45 minutes, so let it run while you go on using Tabularr.
 
 ### Added
 
@@ -358,6 +358,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — An Episode Matching card shows what each media server shows in the server's own column.**
+  On the row of the order a media server shows the series in, its column in the season table, In
+  Plex, In Jellyfin, or In Emby, says how many files it shows as the wrong episode and as no episode,
+  such as 20 wrong and 1 missing, each on a line of its own, or All right, or Not read yet, and a
+  count opens that server's Set Episode Order in place. The blue note under the title now says only
+  what the table cannot show, such as why an order could not be fetched or what a server shows
+  whose order has no row, and a card with nothing of that kind has no note.
 - **UI — TMDB shows its square logo everywhere, at the size of TheTVDB's.** TMDB's wide logo is
   gone, and TMDB has a square logo for a light ground, one for a dark ground, and one in a single
   color, as every other service has, so the dark theme shows TMDB's logo for a dark ground. Settings

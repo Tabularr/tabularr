@@ -20,10 +20,10 @@ use App\Web\Presenters\EpisodeServerShows;
 use PHPUnit\Framework\TestCase;
 
 /**
- * OWNER-ORDER-CARD-ONE-ORDER: an Episode Matching card opens with no order chosen and says its
- * finding in one sentence, and the order a person clicks gets one panel for each place it has to
- * reach, each saying only Done, a button, Not needed, or Not possible with its reason, naming no
- * other order.
+ * OWNER-ORDER-CARD-ONE-ORDER: an Episode Matching card opens with no order chosen and says in a
+ * sentence only what its season table cannot show, and the order a person clicks gets one panel
+ * for each place it has to reach, each saying only Done, a button, Not needed, or Not possible
+ * with its reason, naming no other order.
  */
 final class EpisodeOrderReachesTest extends TestCase
 {
@@ -31,18 +31,20 @@ final class EpisodeOrderReachesTest extends TestCase
 
     private const string AFTER_TVDB_STOP = '2026-12-07';
 
-    public function testTheReasonSaysWhichOrderHasEveryFileOrWhatKeepsTheClosestFromIt(): void
+    /**
+     * The reason says what keeps the closest order from having every file at its number, each kind
+     * of file counted apart, and the files to review in an order that has every other file at its
+     * number. An order that has every file at its number gets no sentence, TMDB's or TheTVDB's,
+     * because the card's season table shows it by its count and its Closest tag.
+     */
+    public function testTheReasonSaysWhatKeepsTheClosestFromEveryFileAndNothingOfAnOrderThatFits(): void
     {
-        self::assertSame('TMDB DVD has all 10 files at the same episode number, and Tabularr does not number the series by it yet.', (string) self::row([self::dvd(), self::aired(), self::tvdb()])->reason());
+        self::assertSame('', (string) self::row([self::dvd(), self::aired(), self::tvdb()])->reason(), 'A TMDB order that fits gets no sentence.');
         self::assertSame(
             'No order has every file at the same episode number. In the closest, TMDB Aired, 3 files are at another number.',
             (string) self::row([self::aired(best: true), self::tvdb(new EpisodeOrderScore(6, 4, 0, 0, null))])->reason(),
         );
-        self::assertSame(
-            'TVDB Aired has all 10 files at the same episode number, and Tabularr does not number the series by it yet.',
-            (string) self::row([self::aired(best: true), self::tvdb()])->reason(),
-            'TheTVDB\'s order is named where no TMDB order has every file.',
-        );
+        self::assertSame('', (string) self::row([self::aired(best: true), self::tvdb()])->reason(), 'TheTVDB\'s order that fits where no TMDB order does gets no sentence either.');
         self::assertSame('', (string) self::row([])->reason(), 'A series with no counted order says nothing.');
         self::assertSame(
             'No order has every file at the same episode number. In the closest, TVDB Aired, 5 files are at another number, 2 are to review, and 1 matches no episode.',
@@ -64,15 +66,23 @@ final class EpisodeOrderReachesTest extends TestCase
         );
     }
 
-    public function testTheReasonSaysWhenTheSeriesShowsRightEverywhereOrWhatStillShowsItWrong(): void
+    /**
+     * Whether Tabularr numbers the series by the order that fits, and whether every media server
+     * shows it right, the reason says nothing of it, because the Used By icons and each server's
+     * column of the season table show it. A server the table has no cell for, such as a Plex server
+     * while no In Plex column stands, keeps its own line through wrongOnServers().
+     */
+    public function testTheReasonSaysNothingOfAnOrderThatFitsWhereverTabularrAndTheServersStand(): void
     {
         $right = self::row([self::dvd(), self::aired(), self::tvdb()], [self::tabularr(0), self::plex(0, [0, 1])], [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex')]);
         $wrong = self::row([self::dvd(), self::aired(), self::tvdb()], [self::tabularr(0), self::plex(1, [0, 1])], [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 3, 0, true, 'Plex')]);
         $elsewhere = self::row([self::dvd(), self::aired(), self::tvdb()], [self::tabularr(1)]);
 
-        self::assertSame('TMDB DVD has all 10 files at the same episode number, and the series shows right in Tabularr and on every media server.', (string) $right->reason());
-        self::assertSame('TMDB DVD has all 10 files at the same episode number, and Tabularr numbers the series by it.', (string) $wrong->reason(), 'What a server shows wrong follows in a sentence of its own.');
-        self::assertSame('TMDB DVD has all 10 files at the same episode number, but Tabularr numbers the series by TMDB Aired.', (string) $elsewhere->reason());
+        self::assertSame('', (string) $right->reason(), 'A series that shows right everywhere needs no sentence.');
+        self::assertSame([], $right->wrongOnServers());
+        self::assertSame('', (string) $wrong->reason(), 'What a server shows wrong is no part of the reason.');
+        self::assertSame(['Plex Main shows 3 files as the wrong episode'], array_column($wrong->wrongOnServers(), 'text'), 'A server with no cell in the table keeps its own line.');
+        self::assertSame('', (string) $elsewhere->reason(), 'The Used By icons show that Tabularr numbers the series by another order.');
     }
 
     public function testTheReasonSaysWhenTvdbListsTheSeriesInARandomOrder(): void
