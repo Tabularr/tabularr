@@ -68,10 +68,39 @@ final class LookForNewOrdersSystemTaskTest extends EpisodeOrderDatabaseTest
 
     public function testTheClosingSentenceSaysWhatBecameOfTheRefresh(): void
     {
-        self::assertStringContainsString('Tabularr asked Plex to refresh 2 series.', LookForNewOrdersSystemTask::sentence(0, 2, true, []));
-        self::assertSame('Plex did not take the request to refresh the series. Plex did not answer.', LookForNewOrdersSystemTask::sentence(0, 0, true, ['Plex did not answer.']));
-        self::assertSame('Tabularr did not ask Plex to refresh the series, because Allow Setting Episode Orders is off in its connection.', LookForNewOrdersSystemTask::sentence(0, 0, false, []));
-        self::assertStringStartsWith('Tabularr fetched the orders of 2 series from TMDB again.', LookForNewOrdersSystemTask::sentence(2, 0, true, [], ['TMDB']), 'A series that only TMDB holds names TMDB alone.');
+        self::assertStringContainsString('Tabularr asked Plex to refresh 2 series.', LookForNewOrdersSystemTask::sentence('Plex', 0, 2, true, []));
+        self::assertSame('Plex did not take the request to refresh the series. Plex did not answer.', LookForNewOrdersSystemTask::sentence('Plex', 0, 0, true, ['Plex did not answer.']));
+        self::assertSame('Tabularr did not ask Plex to refresh the series, because Allow Setting Episode Orders is off in its connection.', LookForNewOrdersSystemTask::sentence('Plex', 0, 0, false, []));
+        self::assertStringStartsWith('Tabularr fetched the orders of 2 series from TMDB again.', LookForNewOrdersSystemTask::sentence('Plex', 2, 0, true, [], ['TMDB']), 'A series that only TMDB holds names TMDB alone.');
+    }
+
+    /**
+     * A run on a Jellyfin or Emby connection asks that server to refresh the series, so the sentence
+     * names it and its own Read Again button, never Plex (guest 1091, 2026-12-08, where a Jellyfin run
+     * said it asked Plex).
+     */
+    public function testTheClosingSentenceNamesTheServerTheRunAsked(): void
+    {
+        self::assertSame(
+            'Tabularr asked Jellyfin to refresh 4 series. Jellyfin takes a few seconds for each series, so an order it adds after that shows when you press Read Again from Jellyfin or open the dialog again.',
+            LookForNewOrdersSystemTask::sentence('Jellyfin', 0, 4, true, []),
+        );
+        self::assertSame('Tabularr did not ask Emby to refresh the series, because Allow Setting Episode Orders is off in its connection.', LookForNewOrdersSystemTask::sentence('Emby', 0, 0, false, []));
+    }
+
+    /**
+     * A run over several series names the series a problem is about, because "this series" says
+     * nothing in a sentence about many (guest 1091, 2026-12-08: "Jellyfin matched this series to
+     * nothing" in a run of five).
+     */
+    public function testAProblemNamesItsSeries(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders];
+        $this->orders->away = true;
+
+        $ran = $this->runWith([1]);
+
+        self::assertStringEndsWith(' Some Show: Plex did not answer.', $ran->getMessage());
     }
 
     public function testNoSeriesIsRefused(): void
