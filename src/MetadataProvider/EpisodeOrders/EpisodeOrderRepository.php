@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MetadataProvider\EpisodeOrders;
 
+use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
@@ -86,6 +87,56 @@ class EpisodeOrderRepository
     public function notFittingAired(array $titleIds, int $connectionId): Result
     {
         return $this->titles($titleIds, $connectionId, '');
+    }
+
+    /**
+     * The series of a connection whose orders were never fetched or expired, with the provider's ID
+     * of each, a page at a time after the title `$after`, for Fetch Other Orders over the library. A
+     * series whose record the provider has not answered yet is left to the next scan.
+     *
+     * @return Result<array<int, string>> The provider's ID of each series, keyed by title.
+     */
+    public function seriesWithoutLists(int $connectionId, int $after, int $limit): Result
+    {
+        $rows = $this->runner->fetchAll(
+            "SELECT p.media_title_id, p.provider_id FROM metadataprovider_titles p JOIN media_titles mt ON mt.id = p.media_title_id
+              WHERE p.connection_id = :connection_id AND mt.kind = :kind AND p.provider_id <> '' AND p.fetched_at IS NOT NULL
+                AND p.episode_lists_fetched_at IS NULL AND p.media_title_id > :after
+              ORDER BY p.media_title_id LIMIT :limit",
+            [
+                ':connection_id' => [$connectionId, SQLITE3_INTEGER],
+                ':kind'          => [MediaKind::Series->titleKind(), SQLITE3_TEXT],
+                ':after'         => [$after, SQLITE3_INTEGER],
+                ':limit'         => [$limit, SQLITE3_INTEGER],
+            ],
+            'series whose orders were never fetched',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $series = [];
+        foreach ($rows->getValue() as $row) {
+            $series[RowCast::int($row['media_title_id'] ?? null)] = RowCast::string($row['provider_id'] ?? null);
+        }
+
+        return Result::successWithArray($series, 'Series read.', LogLevel::Debug);
+    }
+
+    /**
+     * How many series of a connection {@see seriesWithoutLists()} pages through.
+     *
+     * @return Result<int>
+     */
+    public function countSeriesWithoutLists(int $connectionId): Result
+    {
+        return $this->runner->fetchScalarInt(
+            "SELECT COUNT(*) FROM metadataprovider_titles p JOIN media_titles mt ON mt.id = p.media_title_id
+              WHERE p.connection_id = :connection_id AND mt.kind = :kind AND p.provider_id <> '' AND p.fetched_at IS NOT NULL AND p.episode_lists_fetched_at IS NULL",
+            [':connection_id' => [$connectionId, SQLITE3_INTEGER], ':kind' => [MediaKind::Series->titleKind(), SQLITE3_TEXT]],
+            'series whose orders were never fetched',
+            LogCategory::forClass(self::class),
+        );
     }
 
     /**

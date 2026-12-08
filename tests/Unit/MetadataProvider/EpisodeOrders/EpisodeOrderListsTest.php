@@ -196,6 +196,27 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
         self::assertSame([], $lists->due($context, [1]), 'A server that is off shows nothing.');
     }
 
+    /**
+     * Fetch Other Orders pages through the series of a connection whose orders were never fetched,
+     * and a series whose orders were fetched, or whose record never answered, is not in a page.
+     */
+    public function testTheSeriesWithoutOrdersArePagedForFetchOtherOrders(): void
+    {
+        foreach ([2 => 'Two', 3 => 'Three', 4 => 'Four'] as $titleId => $name) {
+            $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES ({$titleId}, '{$name}', '/tv/{$name}', 'series', '" . self::NOW . "', '" . self::NOW . "')");
+            $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, created_at, updated_at)
+                VALUES ({$titleId}, 3, 'themoviedb', '{$titleId}0', 'source_id', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+        }
+        $this->exec("UPDATE metadataprovider_titles SET episode_lists_fetched_at = '" . self::NOW . "' WHERE media_title_id = 3");
+        $this->exec('UPDATE metadataprovider_titles SET fetched_at = NULL WHERE media_title_id = 4');
+
+        self::assertSame([1 => '10', 2 => '20'], $this->orders()->seriesWithoutLists(3, 0, 50)->getValue());
+        self::assertSame([1 => '10'], $this->orders()->seriesWithoutLists(3, 0, 1)->getValue());
+        self::assertSame([2 => '20'], $this->orders()->seriesWithoutLists(3, 1, 50)->getValue());
+        self::assertSame(2, $this->orders()->countSeriesWithoutLists(3)->getValue());
+        self::assertSame([], $this->orders()->seriesWithoutLists(4, 0, 50)->getValue(), 'Another connection has none.');
+    }
+
     public function testAnOrderTheProviderNoLongerHoldsGoesWithTheRestKept(): void
     {
         $this->rebuild();

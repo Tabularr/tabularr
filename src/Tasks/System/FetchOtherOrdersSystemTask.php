@@ -1,0 +1,130 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\System;
+
+use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\ReaderMessage;
+use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\ListWords;
+use App\Core\Utils\ResultHandler;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch;
+use App\MetadataProvider\Models\ExternalIdScheme;
+use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
+use App\Tasks\Execution\Models\TaskOutcome;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Execution\TaskDeadline;
+use Override;
+
+/**
+ * Fetch Other Orders over the whole library: every series whose episode orders TMDB or TVDB were
+ * never fetched gets them, so a library Tabularr scanned before every series held every order
+ * catches up once. A scan fetches the orders of each series it finds, so a new install needs no run.
+ *
+ * Only what Tabularr does not hold is asked for: a series whose orders were fetched costs no
+ * request, and a run that stops partway, at its time limit or when a provider ends it, leaves the
+ * rest for the next run. Each page of series reads its records in one call and its orders in
+ * another, so the requests run at the provider client's concurrency.
+ */
+final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
+{
+    /** The series one page reads, whose records and orders each go out in one call. */
+    public const int PAGE = 50;
+
+    public function __construct(
+        private EpisodeOrderFetch $fetch,
+        private TaskDeadline $deadline,
+        private ResultHandler $resultHandler,
+    ) {}
+
+    /** @return Result<null> */
+    #[Override]
+    public function validate(TaskExecutionContext $context): Result
+    {
+        return $this->fetch->available()
+            ? Result::success('Input validated.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
+            : Result::invalidArgumentFailure('Neither TMDB nor TVDB is connected, so there are no orders to fetch. Add one under Settings → Connections.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** @return Result<TaskOutcome|null> */
+    #[Override]
+    public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
+    {
+        $schemes = array_values(array_filter([ExternalIdScheme::Tmdb, ExternalIdScheme::Tvdb], $this->fetch->availableFor(...)));
+        $total = array_sum(array_map($this->fetch->countMissing(...), $schemes));
+        $seen = 0;
+        $fetched = 0;
+        $requests = 0;
+        $providers = [];
+        $problems = [];
+        foreach ($schemes as $scheme) {
+            $after = 0;
+            while (true) {
+                if ($reporter->isCancelRequested() || $this->deadline->runLimitFailure() !== null) {
+                    break 2;
+                }
+                $page = $this->fetch->fetchMissingPage($scheme, $after, self::PAGE)->log($this->resultHandler, __METHOD__);
+                if ($page->isFailure()) {
+                    $problems[] = ReaderMessage::of($page);
+                    break;
+                }
+                $done = $page->getValue();
+                if ($done['last'] === 0) {
+                    break;
+                }
+                $after = $done['last'];
+                $seen += $done['series'];
+                $fetched += $done['fetched'];
+                $requests += $done['requests'];
+                if ($done['fetched'] > 0) {
+                    $providers[self::providerLabel($scheme)] = true;
+                }
+                $reporter->emit('running', $total > 0 ? min(99, intdiv(100 * $seen, $total)) : 0, self::progress($seen, $total), null, 'info');
+                if ($done['stopped']) {
+                    $problems[] = self::providerLabel($scheme) . ' ended the run before every series was asked, so the next run fetches the rest.';
+                    break;
+                }
+            }
+        }
+        $stopped = $this->deadline->runLimitFailure();
+        if ($stopped !== null) {
+            return $stopped;
+        }
+        $message = self::sentence($fetched, $requests, array_keys($providers), $problems);
+
+        return Result::successWithObject(new SystemTaskOutcome($message, $fetched > 0, $problems !== []), $message)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** The progress line, such as "Fetching the orders of 150 of 10,900 series…". */
+    public static function progress(int $at, int $of): string
+    {
+        return 'Fetching the orders of ' . CountFormatter::format($at) . ' of ' . CountFormatter::withNoun(max($at, $of), 'series', 'series') . '…';
+    }
+
+    /**
+     * The closing sentence: how many series got their orders and from which providers, with how
+     * many requests, or that every series holds its orders already, and each problem once.
+     *
+     * @param list<string> $providers
+     * @param list<string> $problems
+     */
+    public static function sentence(int $fetched, int $requests, array $providers, array $problems): string
+    {
+        $first = $fetched > 0
+            ? 'Tabularr fetched the episode orders of ' . CountFormatter::withNoun($fetched, 'series', 'series') . ' from ' . ListWords::joined($providers) . ', in ' . CountFormatter::withNoun($requests, 'request', 'requests') . '.'
+            : 'Every series holds the episode orders its metadata providers offer, so nothing was fetched.';
+
+        return implode(' ', [$first, ...array_values(array_unique($problems))]);
+    }
+
+    private static function providerLabel(ExternalIdScheme $scheme): string
+    {
+        return $scheme === ExternalIdScheme::Tmdb ? 'TMDB' : 'TVDB';
+    }
+}

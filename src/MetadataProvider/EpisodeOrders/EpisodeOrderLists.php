@@ -136,10 +136,8 @@ class EpisodeOrderLists
         foreach ($shown !== null && $shown->isSuccess() ? array_keys($shown->getValue()) : [] as $titleId) {
             unset($settled[$titleId]);
         }
-        $fetched = [];
         $waiting = [];
-        $plans = [];
-        $requests = [];
+        $chosen = [];
         foreach ($jobs as $job) {
             if ($context->pass->isOver()) {
                 $waiting[] = $job['titleId'];
@@ -150,17 +148,38 @@ class EpisodeOrderLists
             if (!$notFitting && $ask !== EpisodeOrderAsk::Every && isset($settled[$job['titleId']])) {
                 continue;
             }
-            $plan = $this->plan($context->connectionId, $context->localeFor($job['titleId']), $job['titleId'], $job['title'], $ask, !$notFitting)->log($this->resultHandler, __METHOD__);
-            // A series that fits and holds every order it is offered costs nothing.
-            if ($plan->isFailure() || (!$notFitting && $plan->getValue()['requests'] === [])) {
+            $chosen[] = ['titleId' => $job['titleId'], 'title' => $job['title'], 'locale' => $context->localeFor($job['titleId']), 'ask' => $ask, 'withoutAired' => !$notFitting, 'always' => $notFitting];
+        }
+        $done = $this->fetchMany($context->connection, $context->connectionId, $service, $context->pass, $chosen, $context->recheck);
+        $context->stats->requests += $done['requests'];
+
+        return [...$waiting, ...$done['waiting']];
+    }
+
+    /**
+     * Fetches the orders of several series, every request of them in one call, so they run at the
+     * client's concurrency rather than one series at a time, keeps what answered, and scores the
+     * series. A job that is not `always` and has nothing to ask for costs nothing and is not kept.
+     *
+     * @param list<array{titleId: int, title: MetadataProviderTitle, locale: MetadataProviderLocale, ask: EpisodeOrderAsk, withoutAired: bool, always: bool}> $jobs
+     * @return array{fetched: list<int>, waiting: list<int>, requests: int} The series kept, those the
+     *         provider or the pass ended before every order was asked, and the requests sent.
+     */
+    public function fetchMany(Connection $connection, int $connectionId, MetadataProviderEpisodes $service, MetadataProviderPass $pass, array $jobs, bool $recheck = false): array
+    {
+        $plans = [];
+        $requests = [];
+        foreach ($jobs as $job) {
+            $plan = $this->plan($connectionId, $job['locale'], $job['titleId'], $job['title'], $job['ask'], $job['withoutAired'])->log($this->resultHandler, __METHOD__);
+            if ($plan->isFailure() || (!$job['always'] && $plan->getValue()['requests'] === [])) {
                 continue;
             }
             $plans[] = ['plan' => $plan->getValue(), 'from' => count($requests)];
             $requests = [...$requests, ...$plan->getValue()['requests']];
         }
-        // One call asks for every order of the slice, so the requests run at the client's
-        // concurrency rather than one series at a time.
-        $answered = $requests === [] ? [] : $service->episodes($context->connection, $requests, $context->pass);
+        $answered = $requests === [] ? [] : $service->episodes($connection, $requests, $pass);
+        $fetched = [];
+        $waiting = [];
         foreach ($plans as ['plan' => $plan, 'from' => $from]) {
             $mine = [];
             foreach (array_keys($plan['requests']) as $index) {
@@ -168,11 +187,10 @@ class EpisodeOrderLists
                     $mine[$index] = $answered[$from + $index];
                 }
             }
-            $asked = $this->settle($context->connection, $context->connectionId, $plan, $mine, $context->recheck)->log($this->resultHandler, __METHOD__);
+            $asked = $this->settle($connection, $connectionId, $plan, $mine, $recheck)->log($this->resultHandler, __METHOD__);
             if ($asked->isFailure()) {
                 continue;
             }
-            $context->stats->requests += $asked->getValue()->requests;
             $fetched[] = $plan['titleId'];
             if (!$asked->getValue()->complete) {
                 $waiting[] = $plan['titleId'];
@@ -182,7 +200,7 @@ class EpisodeOrderLists
             $this->upkeep->score($fetched)->log($this->resultHandler, __METHOD__);
         }
 
-        return $waiting;
+        return ['fetched' => $fetched, 'waiting' => $waiting, 'requests' => count($requests)];
     }
 
     /**

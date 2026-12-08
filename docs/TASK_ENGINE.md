@@ -1670,6 +1670,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Export Support Database](../site/content/manual/system-tasks/export-support-database.md) | `export-support-database` | `a7825133` | `CreateSupportExportSystemTask` |
 | [Export Support Logs](../site/content/manual/system-tasks/export-support-logs.md) | `export-support-logs` | `d1f1d7e4` | `SupportLogsExportSystemTask` |
 | [Export Table View as CSV](../site/content/manual/export-tasks/export-table-view-as-csv.md) | `export-table-view-as-csv` | `09d9afa7` | `ExportAsCsvSystemTask` |
+| [Fetch Other Orders](../site/content/manual/system-tasks/fetch-other-orders.md) | `fetch-other-orders` | `6e993606` | `FetchOtherOrdersSystemTask` |
 | [Find Unrecorded Trash Files](../site/content/manual/system-tasks/find-unrecorded-trash-files.md) | `find-unrecorded-trash-files` | `ee46c31f` | `FindUnrecordedTrashSystemTask` |
 | [Finish Media Server Reads](../site/content/manual/system-tasks/finish-media-server-reads.md) | `finish-media-server-reads` | `aaae34bd` | `FinishMediaServerReadsSystemTask` |
 | [Finish Restores](../site/content/manual/system-tasks/finish-restores.md) | `finish-restores` | `8e1ef84d` | `FinishRestoresSystemTask` |
