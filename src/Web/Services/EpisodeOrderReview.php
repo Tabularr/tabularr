@@ -750,10 +750,11 @@ class EpisodeOrderReview
      * the series' Episode Matching card shows for that server on the order compared, so Compare
      * Episodes offers Set in Plex, Set in Jellyfin, and Set in Emby as the card does, with the
      * card's states. `$dates` words the dates those panels name, such as the day Plex stopped
-     * offering TVDB's orders. `usedBy` holds the apps that use the order compared, as the card's
-     * Used By column shows them on that order's row, so the order's box carries their icons.
+     * offering TVDB's orders. `usedBy` holds, for every order the box offers, keyed as the box's
+     * values are, the apps that use it, as the card's Used By column shows them on that order's
+     * row, so each order in the box carries their icons.
      *
-     * @return Result<array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, rows: list<EpisodeCompareRow>, free: list<array{value: string, label: string}>, held: list<array{value: string, label: string}>, answered: bool, servers: list<EpisodeCompareServer>, usedBy: list<EpisodeOrderUser>}>
+     * @return Result<array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, rows: list<EpisodeCompareRow>, free: list<array{value: string, label: string}>, held: list<array{value: string, label: string}>, answered: bool, servers: list<EpisodeCompareServer>, usedBy: array<string, list<EpisodeOrderUser>>}>
      */
     public function compare(int $titleId, string $service, string $value, ?DateFormatter $dates = null): Result
     {
@@ -794,8 +795,28 @@ class EpisodeOrderReview
             'held'     => $held,
             'answered'  => array_any($rows, static fn(EpisodeCompareRow $compared): bool => $compared->state === EpisodeMatchState::Person),
             'servers'   => $cardRow === null || $cardLine === null ? [] : EpisodeCompareServer::listOf($cardRow, $cardLine, $dates ?? new DateFormatter()),
-            'usedBy'    => $cardRow === null || $cardLine === null ? [] : array_values(array_filter($cardRow->usedBy, static fn(EpisodeOrderUser $user): bool => $user->line === $cardLine)),
+            'usedBy'    => self::usersOfEachOrder($cardRow, $lines->getValue()),
         ], 'Episodes compared.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The apps that use each order of the series, as the card's Used By column shows them on the
+     * order's row, keyed by the order's service and value, as the order box of Compare Episodes
+     * names its choices. An order the card has no row for has no apps.
+     *
+     * @param list<EpisodeOrderLine> $lines
+     * @return array<string, list<EpisodeOrderUser>>
+     */
+    private static function usersOfEachOrder(?EpisodeOrderReviewRow $cardRow, array $lines): array
+    {
+        $users = [];
+        foreach ($lines as $line) {
+            $key = $line->service . '|' . $line->value;
+            $cardLine = $cardRow?->lineOf($key);
+            $users[$key] = $cardRow === null || $cardLine === null ? [] : array_values(array_filter($cardRow->usedBy, static fn(EpisodeOrderUser $user): bool => $user->line === $cardLine));
+        }
+
+        return $users;
     }
 
     /**

@@ -1130,11 +1130,17 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             ['Den', 'Set in Jellyfin…', EpisodeOrderReach::ACTION, 'order:dvd'],
         ], $servers('dvd:d1'));
 
+        $compared = $this->review()->compare(1, self::TMDB, 'aired:')->getValue();
+        self::assertSame(
+            array_map(static fn(EpisodeOrderLine $line): string => $line->service . '|' . $line->value, $compared['lines']),
+            array_keys($compared['usedBy']),
+            'Every order in the box of Compare Episodes carries the marks of its users, not only the order compared, so the open list shows them.',
+        );
         $users = fn(string $order): array => array_map(
             static fn(EpisodeOrderUser $user): string => $user->name,
-            $this->review()->compare(1, self::TMDB, $order)->getValue()['usedBy'],
+            $this->review()->compare(1, self::TMDB, 'aired:')->getValue()['usedBy'][self::TMDB . '|' . $order] ?? [],
         );
-        self::assertContains('Den', $users('aired:'), 'The order box of Compare Episodes carries the marks of the apps the card shows on the order.');
+        self::assertContains('Den', $users('aired:'), 'Each order carries the marks of the apps the card shows on that order.');
         self::assertNotContains('Den', $users('dvd:d1'));
 
         $this->exec('UPDATE connections SET enabled = 0 WHERE id = 5');

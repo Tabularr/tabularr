@@ -11,6 +11,7 @@
  * ends, the footer is drawn again, as the series' card is, so a busy Set shows how it ended.
  */
 import {registerActions} from "app/actions";
+import {getComboboxFromElement} from "app/combobox";
 import {extractErrorMessage} from "app/core";
 import {setInlineStatus} from "app/inline-status";
 import {CARDS_EVENT} from "app/review-matches-refill";
@@ -145,6 +146,11 @@ export function showFailure(event) {
         toast.error(message);
         return;
     }
+    // The order's combo box goes back to the order the dialog shows.
+    const combo = elt.matches("[data-combo]") ? getComboboxFromElement(elt) : null;
+    if (combo) {
+        combo.setValue(String(comboConfig(elt).value ?? ""), true);
+    }
     if (elt instanceof HTMLSelectElement) {
         for (const option of elt.options) {
             option.selected = option.defaultSelected;
@@ -229,26 +235,6 @@ export function setInServer(button) {
 }
 
 /**
- * A press on the marks in the order's box opens the box's list, as a press anywhere else on the box
- * does, because the marks stand over the box to show their tooltips. A browser that cannot open a
- * list from a script puts the focus on the box, where a key opens it.
- *
- * @param {HTMLElement} marks
- */
-export function openOrder(marks) {
-    const pick = marks.closest(".eo-order-pick")?.querySelector("select");
-    if (!(pick instanceof HTMLSelectElement)) {
-        return;
-    }
-    pick.focus();
-    try {
-        pick.showPicker();
-    } catch {
-        // The focus stays on the box.
-    }
-}
-
-/**
  * The modal anchor Compare Episodes is drawn in, such as the one stacked over the Task Monitor, so
  * Set Episode Order in Media Servers opens in the same layer and leaves what is under it open.
  *
@@ -270,15 +256,16 @@ function layerOf(button) {
  * @returns {Promise<void>}
  */
 export async function redrawFooter(titleIds) {
-    const pick = document.querySelector("#episode-compare-modal select[name='pick']");
+    const pick = document.querySelector("#episode-compare-modal #eo-order-pick");
     const source = pick?.getAttribute("hx-get") ?? "";
     const title = /\/partials\/title\/(\d+)\//.exec(source)?.[1] ?? "";
-    if (!(pick instanceof HTMLSelectElement) || title === "" || !titleIds.map(String).includes(title)) {
+    const chosen = pick?.querySelector("input[name='pick']");
+    if (!(pick instanceof HTMLElement) || !(chosen instanceof HTMLInputElement) || title === "" || !titleIds.map(String).includes(title)) {
         return;
     }
     let body = "";
     try {
-        const response = await fetch(source + "&pick=" + encodeURIComponent(pick.value));
+        const response = await fetch(source + "&pick=" + encodeURIComponent(chosen.value));
         if (!response.ok) {
             return;
         }
@@ -305,29 +292,35 @@ export async function redrawFooter(titleIds) {
 }
 
 /**
- * Puts the marks of the apps that use the order, which the body drawn again holds, in the order's
- * box, and leaves the box itself and the list as they are, so the box keeps its focus and choice.
+ * Gives the orders in the order's combo box the marks of the apps that use them, which the body
+ * drawn again holds, and leaves the box itself and its choice as they are, so it keeps its focus.
  *
- * @param {HTMLSelectElement} pick the order's box
+ * @param {HTMLElement} pick the order's combo box
  * @param {Document} answer the body drawn again
  */
 function redrawMarks(pick, answer) {
-    const box = pick.closest(".eo-order-pick");
-    const drawnBox = answer.querySelector(".eo-order-pick");
-    if (!(box instanceof HTMLElement) || !(drawnBox instanceof HTMLElement)) {
+    const drawn = answer.getElementById("eo-order-pick");
+    const combo = getComboboxFromElement(pick);
+    if (!drawn || !combo) {
         return;
     }
-    box.className = drawnBox.className;
-    box.querySelector(".eo-order-pick__users")?.remove();
-    const marks = drawnBox.querySelector(".eo-order-pick__users");
-    if (marks) {
-        box.append(marks);
+    const options = comboConfig(drawn).options;
+    if (Array.isArray(options)) {
+        combo.setOptions(options);
     }
-    const described = drawnBox.querySelector("select")?.getAttribute("aria-describedby") ?? null;
-    if (described === null) {
-        pick.removeAttribute("aria-describedby");
-    } else {
-        pick.setAttribute("aria-describedby", described);
+}
+
+/**
+ * The configuration a combo box was drawn with.
+ *
+ * @param {Element} element its container
+ * @returns {{value?: string, options?: Array<{value: string, label: string, marksHtml?: string}>}}
+ */
+function comboConfig(element) {
+    try {
+        return JSON.parse(element.getAttribute("data-combo") ?? "{}") ?? {};
+    } catch {
+        return {};
     }
 }
 
@@ -337,6 +330,14 @@ document.addEventListener(CARDS_EVENT, (event) => {
 });
 
 ["htmx:responseError", "htmx:sendError", "htmx:timeout"].forEach((name) => document.addEventListener(name, showFailure));
+
+// Choosing an order draws the body again with a new order box, so the focus goes back to it.
+document.addEventListener("htmx:afterSettle", (event) => {
+    const asked = /** @type {CustomEvent} */ (event).detail?.requestConfig?.elt;
+    if (asked instanceof HTMLElement && asked.id === "eo-order-pick") {
+        document.getElementById("eo-order-pick-input")?.focus();
+    }
+});
 
 document.addEventListener("htmx:beforeRequest", (event) => {
     const elt = /** @type {CustomEvent} */ (event).detail?.elt;
@@ -358,5 +359,4 @@ registerActions({
     "episode-compare.add": (button) => addEpisode(button),
     "episode-compare.export": (link, event) => void exportList(link, event),
     "episode-compare.set-in-server": (button) => void setInServer(button),
-    "episode-compare.open-order": (marks) => openOrder(marks),
 });

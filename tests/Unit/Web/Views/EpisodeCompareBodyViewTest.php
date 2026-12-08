@@ -60,7 +60,7 @@ final class EpisodeCompareBodyViewTest extends TestCase
             $this->row(EpisodeMatchState::Review, EpisodeOrderFit::Same),
         ], [$line]);
 
-        self::assertStringContainsString('>TMDB Aired: All 2 at the same episode number, 1 to review</option>', $html);
+        self::assertSame(['TMDB Aired: All 2 at the same episode number, 1 to review'], array_column($this->combo($html)['options'], 'label'));
         self::assertMatchesRegularExpression('~data-fit="review">Needs Review<span class="segmented-control__count">1</span>~', $html);
         self::assertSame(1, substr_count($html, '<tr data-fit="review"'));
         self::assertSame(0, substr_count($html, 'eo-note'), 'The state already says Review.');
@@ -180,36 +180,63 @@ final class EpisodeCompareBodyViewTest extends TestCase
     }
 
     /**
-     * The order's box carries the marks of the apps that use the order chosen, as the card's Used By
-     * column shows them, at its right end, so the footer need not say who uses it. Each mark is named
-     * by its tooltip, and the box is described by them.
+     * The order's box is Tabularr's own combo box, so every order in its open list carries the marks
+     * of the apps that use it, as the card's Used By column shows them, each named by its tooltip,
+     * and the box shows the chosen order's marks before its chevron. Choosing an order asks for the
+     * body again with that order.
      */
-    public function testTheOrderBoxCarriesTheMarksOfTheAppsThatUseTheOrder(): void
+    public function testEveryOrderInTheBoxCarriesTheMarksOfTheAppsThatUseIt(): void
     {
-        $users = [
-            new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr numbers this series by TMDB Aired.', 0),
-            new EpisodeOrderUser('jellyfin', 'Den', 'Den shows this series in TMDB Aired.', 0),
-        ];
-        $html = $this->render([], [], $users);
+        $aired = new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, true, 0), true);
+        $dvd = new EpisodeOrderLine('themoviedb', 'TMDB', 'DVD', 'dvd:d1', [1 => 2], new EpisodeOrderScore(1, 1, 0, 0, false, 0), false);
+        $html = $this->render([], [$aired, $dvd], [
+            'themoviedb|aired:' => [new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr numbers this series by TMDB Aired.', 0)],
+            'themoviedb|dvd:d1' => [new EpisodeOrderUser('jellyfin', 'Den', 'Den shows this series in TMDB DVD.', 1)],
+        ]);
 
-        self::assertMatchesRegularExpression('~<div class="eo-order-pick eo-order-pick--two">\s*<select class="control control--sm eo-order" name="pick" aria-label="Episode Order" aria-describedby="eo-order-users"~', $html);
-        self::assertMatchesRegularExpression('~<span class="eo-order-pick__users" id="eo-order-users" data-action="episode-compare\.open-order"><span class="pm-users">\s*<span class="pm-users__app" data-tooltip="Tabularr numbers this series by TMDB Aired\."><span class="pm-users__logo pm-users__logo--tabularr" role="img" aria-label="Tabularr numbers this series by TMDB Aired\.">~', $html);
-        self::assertStringContainsString('aria-label="Den shows this series in TMDB Aired."', $html);
+        self::assertMatchesRegularExpression('~<div id="eo-order-pick" class="eo-order-pick" data-combo="[^"]+"\s+hx-get="/partials/title/1/episode-compare\?body=1" hx-trigger="change" hx-target="#episode-compare-body" hx-swap="innerHTML" hx-include="#eo-order-pick input\[name=\'pick\'\]"></div>~', $html);
+        $combo = $this->combo($html);
+        self::assertSame(['pick', 'themoviedb|aired:', 'combobox--sm', 'Episode Order'], [$combo['name'], $combo['value'], $combo['className'], $combo['ariaLabel']]);
+        self::assertSame(['themoviedb|aired:', 'themoviedb|dvd:d1'], array_column($combo['options'], 'value'));
+        $marks = array_column($combo['options'], 'marksHtml');
+        self::assertMatchesRegularExpression('~^<span class="pm-users"><span class="pm-users__app" data-tooltip="Tabularr numbers this series by TMDB Aired\."><span class="pm-users__logo pm-users__logo--tabularr" role="img" aria-label="Tabularr numbers this series by TMDB Aired\.">~', $marks[0] ?? '');
+        self::assertStringContainsString('data-tooltip="Den shows this series in TMDB DVD."', $marks[1] ?? '');
+        self::assertStringNotContainsString('Den', $marks[0] ?? '', 'An order carries only the marks of its own users.');
     }
 
-    /** An order no app uses gives its box no marks. */
-    public function testAnOrderNoAppUsesHasABoxWithoutMarks(): void
+    /** An order no app uses has no marks in the box. */
+    public function testAnOrderNoAppUsesHasNoMarks(): void
     {
-        $html = $this->render([]);
+        $aired = new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, true, 0), true);
+        $combo = $this->combo($this->render([], [$aired], ['themoviedb|aired:' => []]));
 
-        self::assertStringNotContainsString('eo-order-pick__users', $html);
-        self::assertStringNotContainsString('aria-describedby="eo-order-users"', $html);
+        self::assertSame([''], array_column($combo['options'], 'marksHtml'));
+    }
+
+    /**
+     * The configuration of the order's combo box, as the page reads it.
+     *
+     * @return array{name: string, value: string, className: string, ariaLabel: string, options: list<array{value: string, label: string, marksHtml: string}>}
+     */
+    private function combo(string $html): array
+    {
+        self::assertMatchesRegularExpression('~id="eo-order-pick" class="eo-order-pick" data-combo="([^"]*)"~', $html);
+        preg_match('~id="eo-order-pick" class="eo-order-pick" data-combo="([^"]*)"~', $html, $match);
+        $config = Json::decodeArrayOrEmpty(html_entity_decode($match[1] ?? '{}', ENT_QUOTES));
+        $text = static fn(array $from, string $key): string => is_string($from[$key] ?? null) ? $from[$key] : '';
+        $options = [];
+        foreach (is_array($config['options'] ?? null) ? $config['options'] : [] as $option) {
+            $option = is_array($option) ? $option : [];
+            $options[] = ['value' => $text($option, 'value'), 'label' => $text($option, 'label'), 'marksHtml' => $text($option, 'marksHtml')];
+        }
+
+        return ['name' => $text($config, 'name'), 'value' => $text($config, 'value'), 'className' => $text($config, 'className'), 'ariaLabel' => $text($config, 'ariaLabel'), 'options' => $options];
     }
 
     /**
      * @param list<EpisodeCompareRow> $rows
      * @param list<EpisodeOrderLine> $lines
-     * @param list<EpisodeOrderUser> $usedBy
+     * @param array<string, list<EpisodeOrderUser>> $usedBy
      */
     private function render(array $rows, array $lines = [], array $usedBy = []): string
     {

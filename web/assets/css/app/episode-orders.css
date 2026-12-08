@@ -78,66 +78,13 @@
     margin-bottom: var(--space-6);
 }
 
-/* The order picker of Compare Episodes is as wide as its longest sentence up to 540px, so a
-   sentence that ends with how many files are to review stays whole beside the filters. */
-.eo-order {
-    flex: none;
-    width: auto;
-    max-width: 540px;
-}
-
-/*
- * The order picker carries the marks of the apps that use the order chosen at its right end,
- * before the chevron's cell, as the card's Used By column draws them. The marks take no press, so a
- * press on them opens the list, and the picker keeps room for as many marks as it carries, so the
- * order's sentence never runs under them: the view names how many marks it draws, up to six, as
- * a word in its class. Each mark is 16px wide with the marks' gap after it.
- */
-.eo-order-pick {
-    --eo-marks: 0;
-    --eo-mark-room: calc(var(--eo-marks) * (16px + var(--space-3)));
-
-    position: relative;
-    display: inline-flex;
-    flex: none;
-}
-
-.eo-order-pick--one {
-    --eo-marks: 1;
-}
-
-.eo-order-pick--two {
-    --eo-marks: 2;
-}
-
-.eo-order-pick--three {
-    --eo-marks: 3;
-}
-
-.eo-order-pick--four {
-    --eo-marks: 4;
-}
-
-.eo-order-pick--five {
-    --eo-marks: 5;
-}
-
-.eo-order-pick--six {
-    --eo-marks: 6;
-}
-
-.eo-order-pick select.control.eo-order {
-    max-width: calc(540px + var(--eo-mark-room));
-    padding-right: calc(24px + var(--space-6) + var(--space-2) + var(--eo-mark-room));
-}
-
-/* The marks stand a clear gap before the small picker's 24px chevron cell, so they read as part of the box's text rather than of its button. */
-.eo-order-pick__users {
-    position: absolute;
-    top: 50%;
-    right: calc(24px + var(--space-6));
-    transform: translateY(-50%);
-    cursor: pointer;
+/* The order's combo box of Compare Episodes is wide enough for a sentence that ends with how many
+   files are to review and the marks of the apps that use the order, rather than the 170px a
+   toolbar's filter box gets, and gives way beside the filters on a narrow dialog. */
+.list-toolbar.eo-toolbar > .eo-order-pick {
+    flex: 0 1 40rem;
+    min-width: 16rem;
+    max-width: none;
 }
 
 .eo-choice {

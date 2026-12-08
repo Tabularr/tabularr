@@ -41,10 +41,11 @@ All notable changes to this project are documented here. The format follows
   while Tabularr sets the order, pressed when the server shows the series in the order already,
   ready again with the reason when a Set failed, and off with the reason when the server does not
   offer the order, and pointing at a button says why. A ready Set says the card's warning beside
-  the buttons, and when a Set ends, the footer of an open Compare Episodes shows how it ended. The
-  box that picks the order shows at its right end the icons of the apps that use that order, as
-  the card's Used By column does, so the line beside the buttons says only what the icons cannot. Plex's Set in Compare Episodes now
-  opens the same dialog as the card rather than setting the order at once.
+  the buttons, and when a Set ends, the footer of an open Compare Episodes shows how it ended. Each
+  order in the box that picks the order carries the icons of the apps that use it, as the card's
+  Used By column does, at the end of its row in the open list and at the right end of the box for
+  the order compared, so the line beside the buttons says only what the icons cannot. Plex's Set
+  in Compare Episodes now opens the same dialog as the card rather than setting the order at once.
 - **UI — Each TMDB and TVDB order on an Episode Matching card has its provider's mark.** In the
   Episodes in Each Season column, a name that starts with TMDB, such as TMDB Aired, has TMDB's
   small square logo before it, and one that starts with TVDB has TheTVDB's, so the two providers'

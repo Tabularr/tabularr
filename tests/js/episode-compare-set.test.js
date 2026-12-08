@@ -4,8 +4,6 @@
  * chosen, as the series' Episode Matching card opens it, in the layer Compare Episodes is in and
  * with a way back to the list.
  *
- * A press on the marks in the order's box opens the box's list, as a press on the box does.
- *
  * Mirrors: web/assets/js/app/episode-compare.js
  */
 import {beforeEach, describe, expect, it, vi} from "vitest";
@@ -13,7 +11,23 @@ import {beforeEach, describe, expect, it, vi} from "vitest";
 const openEpisodeOrder = vi.fn(() => Promise.resolve());
 vi.mock("app/set-episode-order", () => ({openEpisodeOrder}));
 
-const {openOrder, setInServer} = await import("app/episode-compare");
+const {setInServer} = await import("app/episode-compare");
+const {getComboboxFromElement, initComboboxAuto} = await import("app/combobox");
+const {toast} = await import("app/toast");
+
+/**
+ * The `data-combo` attribute of the order's combo box, as the view draws it.
+ *
+ * @param {string} marksHtml the marks of TMDB Aired
+ * @returns {string}
+ */
+function orderCombo(marksHtml) {
+    const config = {name: "pick", value: "themoviedb|aired:", className: "combobox--sm", ariaLabel: "Episode Order", options: [
+        {value: "themoviedb|aired:", label: "TMDB Aired: All 2 at the same episode number", marksHtml},
+        {value: "themoviedb|dvd:d1", label: "TMDB DVD: 1 of 2 at the same episode number", marksHtml: ""},
+    ]};
+    return JSON.stringify(config).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+}
 
 /**
  * A footer's Set of one server, in a Compare Episodes opened in the modal anchor named.
@@ -71,10 +85,9 @@ describe("A media server's Set in Compare Episodes", () => {
  * one of them draws its footer again, so a busy Set there ends as the card's does.
  */
 describe("A run that ends while Compare Episodes is open", () => {
-    const answered = `<div class="list-toolbar eo-toolbar"><div class="eo-order-pick eo-order-pick--one">
-            <select name="pick" aria-describedby="eo-order-users"><option value="themoviedb|aired:" selected>TMDB Aired</option></select>
-            <span class="eo-order-pick__users" id="eo-order-users"><span class="pm-users"><span class="pm-users__app">Den</span></span></span>
-        </div></div>
+    const den = '<span class="pm-users"><span class="pm-users__app" data-tooltip="Den shows it">Den</span></span>';
+    const answer = (marksHtml) => `<div class="list-toolbar eo-toolbar">
+            <div id="eo-order-pick" class="eo-order-pick" data-combo="${orderCombo(marksHtml)}" hx-get="/partials/title/7/episode-compare?body=1"></div></div>
         <div class="modal-footer" id="episode-compare-footer" hx-swap-oob="true">
             <div class="inline-status" id="episode-compare-footer-status" data-compare-footer-status>Lab Jellyfin shows this series in TMDB Aired already.</div>
             <button type="button" class="btn btn--primary" disabled aria-pressed="true">Set in Jellyfin…</button>
@@ -84,20 +97,18 @@ describe("A run that ends while Compare Episodes is open", () => {
     function openCompare() {
         document.body.innerHTML = `<div id="task-log-modal-anchor"><div class="modal-backdrop" id="episode-compare-modal">
             <div class="modal-body" id="episode-compare-body">
-                <div class="eo-order-pick eo-order-pick--one">
-                    <select name="pick" hx-get="/partials/title/7/episode-compare?body=1" aria-describedby="eo-order-users"><option value="themoviedb|aired:" selected>TMDB Aired</option></select>
-                    <span class="eo-order-pick__users" id="eo-order-users"><span class="pm-users"><span class="pm-users__app">spinner</span></span></span>
-                </div>
+                <div id="eo-order-pick" class="eo-order-pick" data-combo="${orderCombo('<span class="pm-users"><span class="pm-users__app">spinner</span></span>')}" hx-get="/partials/title/7/episode-compare?body=1"></div>
                 <div id="eo-table">the list</div>
             </div>
             <div class="modal-footer" id="episode-compare-footer">
                 <div class="inline-status" id="episode-compare-footer-status" data-compare-footer-status>Tabularr sets this order in Jellyfin.</div>
                 <button type="button" class="btn btn--primary" disabled aria-busy="true">Set in Jellyfin…</button>
             </div></div></div>`;
+        initComboboxAuto();
     }
 
     beforeEach(() => {
-        vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(answered, {status: 200}))));
+        vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(answer(den), {status: 200}))));
     });
 
     it("draws the footer of its series again and leaves the list as it was", async () => {
@@ -114,27 +125,28 @@ describe("A run that ends while Compare Episodes is open", () => {
         expect(document.getElementById("eo-table")).toBe(list);
     });
 
-    it("draws the marks in the order's box again and keeps the box itself", async () => {
+    it("draws the marks in the order's box again and keeps the box and its choice", async () => {
         openCompare();
-        const pick = document.querySelector("select[name='pick']");
+        const box = document.querySelector("#eo-order-pick .combobox");
+        getComboboxFromElement(/** @type {HTMLElement} */ (box))?.setValue("themoviedb|dvd:d1", true);
 
         document.body.dispatchEvent(new CustomEvent("episode-order-cards-redraw", {bubbles: true, detail: {titleIds: ["7"]}}));
-        await vi.waitFor(() => expect(document.getElementById("eo-order-users")?.textContent).toBe("Den"));
+        await vi.waitFor(() => expect(getComboboxFromElement(/** @type {HTMLElement} */ (box))?.getOptions()[0].marksHtml).toBe(den));
 
-        expect(document.querySelector("select[name='pick']")).toBe(pick);
-        expect(pick?.getAttribute("aria-describedby")).toBe("eo-order-users");
-        expect(document.querySelector(".eo-order-pick")?.className).toBe("eo-order-pick eo-order-pick--one");
+        expect(document.querySelector("#eo-order-pick .combobox")).toBe(box);
+        expect(getComboboxFromElement(/** @type {HTMLElement} */ (box))?.getValue()).toBe("themoviedb|dvd:d1");
     });
 
-    it("takes the marks away when no app uses the order any more", async () => {
+    it("shows the new marks in the box when they are the chosen order's, and none once no app uses it", async () => {
         openCompare();
-        vi.mocked(fetch).mockResolvedValueOnce(new Response(answered.replace(/<span class="eo-order-pick__users[\s\S]*?<\/span><\/span><\/span>/, "").replace(" eo-order-pick--one", "").replace(' aria-describedby="eo-order-users"', ""), {status: 200}));
+        expect(document.querySelector("#eo-order-pick .combobox-marks")?.textContent).toBe("spinner");
 
         document.body.dispatchEvent(new CustomEvent("episode-order-cards-redraw", {bubbles: true, detail: {titleIds: ["7"]}}));
-        await vi.waitFor(() => expect(document.getElementById("eo-order-users")).toBeNull());
+        await vi.waitFor(() => expect(document.querySelector("#eo-order-pick .combobox-marks")?.textContent).toBe("Den"));
 
-        expect(document.querySelector(".eo-order-pick")?.className).toBe("eo-order-pick");
-        expect(document.querySelector("select[name='pick']")?.hasAttribute("aria-describedby")).toBe(false);
+        vi.mocked(fetch).mockResolvedValueOnce(new Response(answer(""), {status: 200}));
+        document.body.dispatchEvent(new CustomEvent("episode-order-cards-redraw", {bubbles: true, detail: {titleIds: ["7"]}}));
+        await vi.waitFor(() => expect(document.querySelector("#eo-order-pick .combobox-marks")?.hasAttribute("hidden")).toBe(true));
     });
 
     it("leaves the footer of another series as it is", async () => {
@@ -148,28 +160,53 @@ describe("A run that ends while Compare Episodes is open", () => {
     });
 });
 
-describe("The marks in the order's box", () => {
-    it("open the box's list when pressed", () => {
-        document.body.innerHTML = `<div class="eo-order-pick eo-order-pick--one"><select name="pick"><option>TMDB Aired</option></select>
-            <span class="eo-order-pick__users" data-action="episode-compare.open-order"><span class="pm-users"><span class="pm-users__app"></span></span></span></div>`;
-        const pick = /** @type {HTMLSelectElement} */ (document.querySelector("select"));
-        pick.showPicker = vi.fn();
+/** A request for another order that fails puts the order the dialog shows back in the box. */
+describe("The order's combo box when the dialog cannot draw another order", () => {
+    it("goes back to the order the dialog shows and says why", () => {
+        document.body.innerHTML = `<div class="modal-backdrop" id="episode-compare-modal"><div class="modal-body">
+            <div id="eo-order-pick" class="eo-order-pick" data-combo="${orderCombo("")}" hx-get="/partials/title/7/episode-compare?body=1"></div>
+            <div class="inline-status" id="episode-compare-status" role="alert"></div></div></div>`;
+        initComboboxAuto();
+        const pick = /** @type {HTMLElement} */ (document.getElementById("eo-order-pick"));
+        const combo = getComboboxFromElement(pick);
+        combo?.setValue("themoviedb|dvd:d1", true);
+        vi.spyOn(toast, "error");
 
-        openOrder(/** @type {HTMLElement} */ (document.querySelector(".eo-order-pick__users")));
+        pick.dispatchEvent(new CustomEvent("htmx:sendError", {bubbles: true, detail: {elt: pick, xhr: {status: 0, responseText: ""}}}));
 
-        expect(pick.showPicker).toHaveBeenCalledOnce();
-        expect(document.activeElement).toBe(pick);
+        expect(combo?.getValue()).toBe("themoviedb|aired:");
+        expect(/** @type {HTMLInputElement} */ (document.querySelector("#eo-order-pick input[name='pick']")).value).toBe("themoviedb|aired:");
+        expect(document.getElementById("episode-compare-status")?.textContent?.trim()).toBe("The server did not answer.");
+    });
+});
+
+/**
+ * Choosing an order draws the dialog's body again, the order's combo box with it, so the focus
+ * goes back to the new box rather than to the page.
+ */
+describe("The order's combo box after another order is drawn", () => {
+    it("takes the focus back", () => {
+        document.body.innerHTML = `<div class="modal-backdrop" id="episode-compare-modal"><div class="modal-body" id="episode-compare-body">
+            <div id="eo-order-pick" class="eo-order-pick" data-combo="${orderCombo("")}" hx-get="/partials/title/7/episode-compare?body=1"></div></div></div>`;
+        const asked = document.createElement("div");
+        asked.id = "eo-order-pick";
+        initComboboxAuto();
+
+        document.getElementById("episode-compare-body")?.dispatchEvent(new CustomEvent("htmx:afterSettle", {bubbles: true, detail: {requestConfig: {elt: asked}}}));
+
+        expect(document.activeElement).toBe(document.getElementById("eo-order-pick-input"));
     });
 
-    it("put the focus on the box when the browser cannot open its list", () => {
-        document.body.innerHTML = `<div class="eo-order-pick eo-order-pick--one"><select name="pick"><option>TMDB Aired</option></select>
-            <span class="eo-order-pick__users" data-action="episode-compare.open-order"><span class="pm-users"><span class="pm-users__app"></span></span></span></div>`;
-        const pick = /** @type {HTMLSelectElement} */ (document.querySelector("select"));
-        pick.showPicker = vi.fn(() => {
-            throw new DOMException("Not allowed", "NotAllowedError");
-        });
+    it("leaves the focus alone after another request of the dialog", () => {
+        document.body.innerHTML = `<div class="modal-backdrop" id="episode-compare-modal"><div class="modal-body" id="episode-compare-body">
+            <div id="eo-order-pick" class="eo-order-pick" data-combo="${orderCombo("")}" hx-get="/partials/title/7/episode-compare?body=1"></div>
+            <button id="clear">Clear My Choices</button></div></div>`;
+        initComboboxAuto();
+        const clear = /** @type {HTMLElement} */ (document.getElementById("clear"));
+        clear.focus();
 
-        expect(() => openOrder(/** @type {HTMLElement} */ (document.querySelector(".eo-order-pick__users")))).not.toThrow();
-        expect(document.activeElement).toBe(pick);
+        document.getElementById("episode-compare-body")?.dispatchEvent(new CustomEvent("htmx:afterSettle", {bubbles: true, detail: {requestConfig: {elt: clear}}}));
+
+        expect(document.activeElement).toBe(clear);
     });
 });
