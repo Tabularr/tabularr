@@ -159,7 +159,7 @@ final class ReviewMatchesContentViewTest extends TestCase
 
     /**
      * EPISODE-MATCHING-WRONG-FILE-DIALOG items 1 and 2: a media server that shows files of a series
-     * wrong says so in its panel of an open card and beside the card's facts, open or closed, and
+     * wrong says so in its panel of an open card and in the callout under the card's title, open or closed, and
      * each line is a button that opens that server's Set Episode Order over the page, on the order
      * the server shows the series in now. It no longer leaves the page for Media Server Matching,
      * which showed an episode number and nothing to do and lost the person's place. Each server that
@@ -174,7 +174,7 @@ final class ReviewMatchesContentViewTest extends TestCase
             (new EpisodeOrderUser('jellyfin', 'Jellyfin Den', 'Jellyfin Den shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 6, 'Jellyfin', [0], true, connectionKey: 'jellyfin_den'),
         ];
         $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', false, true, null, servers: $servers, tmdbService: 'themoviedb', usedBy: $users);
-        $card = static fn(string $order): string => (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => $order]);
+        $card = static fn(string $order): string => str_replace('&nbsp;', ' ', (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => $order]));
         $button = static fn(string $connection, string $type, string $text): string => '<button type="button" class="btn btn--link" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="5" data-set-order-wish="now" data-set-order-connection="' . $connection . '" data-tooltip="Shows these files in Set Episode Order in ' . $type . ', and what fixes them"><span class="pm-reach__wrong">' . $text . '</span></button>';
 
         $open = $card('themoviedb|alternate:g1');
@@ -182,11 +182,43 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('<p class="pm-reach__fact">' . $button('jellyfin_den', 'Jellyfin', 'Jellyfin Den shows 2 files as the wrong episode and 1 file as no episode.') . '</p>', $open);
         $closed = $card('');
         self::assertStringNotContainsString('pm-reach__fact', $closed, 'A closed card has no panels.');
-        preg_match('~<p class="pm-row-facts">(.*?)</p>~s', $closed, $facts);
-        self::assertStringContainsString('<span data-card-wrong>' . $button('plex_main', 'Plex', 'Plex Main shows 1 file as the wrong episode') . '</span>', $facts[1] ?? '', 'The reason stands beside the facts on a closed card.');
-        self::assertStringContainsString('<span data-card-wrong>' . $button('jellyfin_den', 'Jellyfin', 'Jellyfin Den shows 2 files as the wrong episode and 1 file as no episode') . '</span>', $facts[1] ?? '');
-        self::assertSame(2, substr_count($open, '<span data-card-wrong>'), 'An open card keeps the reasons beside its facts.');
+        preg_match('~data-card-reason>(.*?)</div>~s', $closed, $reason);
+        self::assertStringContainsString(' <span data-card-wrong>' . $button('plex_main', 'Plex', 'Plex Main shows 1 file as the wrong episode') . '</span>.', $reason[1] ?? '', 'The reason stands in the callout under the title of a closed card.');
+        self::assertStringContainsString(' <span data-card-wrong>' . $button('jellyfin_den', 'Jellyfin', 'Jellyfin Den shows 2 files as the wrong episode and 1 file as no episode') . '</span>.', $reason[1] ?? '');
+        self::assertSame(2, substr_count($open, '<span data-card-wrong>'), 'An open card keeps the reasons in its callout.');
         self::assertStringNotContainsString('/metadata-matches/servers', $open . $closed, 'Nothing on the card leaves the page for Media Server Matching.');
+    }
+
+    /**
+     * EPISODE-MATCHING-WRONG-FILE-DIALOG m446g: under its title every card says why the series is in
+     * its group in the info callout the app uses for notes, through its component, before the season
+     * table: what keeps the closest order from fitting, by kind, on a No Match card, the order that
+     * fits and what Tabularr does on an Order Found one, and that TVDB lists a series in a random
+     * order where it does. The card says it once, so no other line repeats it.
+     */
+    public function testEveryCardSaysWhyTheSeriesIsInItsGroupInAnInfoCallout(): void
+    {
+        $render = static fn(EpisodeOrderReviewRow $row, string $order = ''): string => str_replace('&nbsp;', ' ', (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => $order]));
+        $callout = '<div class="callout callout--info callout--sm" data-card-reason>';
+        $closest = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 10], new EpisodeOrderScore(2, 5, 2, 1, null), true, best: true);
+        $noMatch = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 10], [$closest], '', '', '', false, true, null, tmdbService: 'themoviedb');
+
+        $html = $render($noMatch);
+        self::assertStringContainsString($callout, $html);
+        self::assertStringContainsString('No order has every file at the same episode number. In the closest, <span class="order-name">TVDB Aired</span>, 5 files are at another number, 2 are to review, and 1 matches no episode.', $html);
+        self::assertLessThan(strpos($html, 'class="pm-seasons-box"'), strpos($html, 'data-card-reason'), 'The callout stands under the title, before the season table.');
+        self::assertStringContainsString($callout, $render($noMatch, 'thetvdb|aired:'), 'A card open on an order keeps it.');
+
+        $fits = new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 10], new EpisodeOrderScore(10, 0, 0, 0, null), false, best: true);
+        $tabularr = new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr numbers this series by it.', 1);
+        $found = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 10], [$fits, $closest], '', '', '', false, true, null, tmdbService: 'themoviedb', usedBy: [$tabularr]);
+        self::assertStringContainsString('<span class="order-name">TMDB Aired</span> has all 10 files at the same episode number, but Tabularr numbers the series by <span class="order-name">TVDB Aired</span>.', $render($found));
+
+        $random = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 10], new EpisodeOrderScore(10, 0, 0, 0, null, 10), true, best: true);
+        $randomized = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 10], [$random], '', '', '', false, true, null, orderRandomized: true, tmdbService: 'themoviedb');
+        $html = $render($randomized);
+        self::assertStringContainsString('TVDB lists this series in a random order, so Tabularr asks a person to check each file. All 10 files are to review in <span class="order-name">TVDB Aired</span>.', $html);
+        self::assertStringNotContainsString('TVDB marks the episode order of this series as randomized', $html, 'The card says it once.');
     }
 
     /** A card whose media servers show every file right gives no reason beside its facts. */
@@ -294,9 +326,9 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringNotContainsString('is-used', $html, 'No row is bold.');
         self::assertStringContainsString('<td class="pm-seasons__fit is-all">2 of 2</td>', $html, 'The table says how many files each order holds at their own numbers.');
         self::assertStringContainsString('<td class="pm-seasons__plex">Offered</td>', $html);
-        self::assertStringContainsString('<p class="pm-finding__line"><span class="order-name">TMDB Seasons</span> has all 2 files at the same episode number.</p>', $html);
+        self::assertStringContainsString('<span class="order-name">TMDB Seasons</span> has all 2 files at the same episode number, and Tabularr does not number the series by it yet.', str_replace('&nbsp;', ' ', $html));
         self::assertSame(1, substr_count($html, 'Click an order&#039;s name to see what it would do in Tabularr, Plex, your files, TMDB, and TVDB.'), 'Only the tip says it, naming the server that holds the series and the providers of its orders, and no line under the table.');
-        self::assertStringNotContainsString('pm-finding__hint', $html);
+        self::assertStringNotContainsString('pm-finding', $html, 'The reason is said once, in the callout under the title.');
         self::assertStringNotContainsString('data-card-panels', $html);
         self::assertStringContainsString('<span class="pm-seasons__label"><bdi>On Disk</bdi></span>', $html, 'On Disk is no order to choose.');
         self::assertStringNotContainsString('pm-season-marks', $html, 'The card draws no chips under its header, because its table shows what they said.');
@@ -746,8 +778,8 @@ final class ReviewMatchesContentViewTest extends TestCase
             'query' => new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, providers: self::PROVIDERS),
         ]);
 
-        self::assertStringContainsString('TVDB marks the episode order of this series as randomized, so Tabularr asks you to check each episode before it trusts the order.', $render(true));
-        self::assertStringNotContainsString('randomized', $render(false));
+        self::assertStringContainsString('TVDB lists this series in a random order, so Tabularr asks a person to check each file.', str_replace('&nbsp;', ' ', $render(true)));
+        self::assertStringNotContainsString('random order', str_replace('&nbsp;', ' ', $render(false)));
     }
 
     /**

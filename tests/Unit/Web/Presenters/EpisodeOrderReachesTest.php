@@ -31,33 +31,58 @@ final class EpisodeOrderReachesTest extends TestCase
 
     private const string AFTER_TVDB_STOP = '2026-12-07';
 
-    public function testAClosedCardSaysWhichOrderHasEveryFileOrHowCloseTheClosestComes(): void
+    public function testTheReasonSaysWhichOrderHasEveryFileOrWhatKeepsTheClosestFromIt(): void
     {
-        self::assertSame('TMDB DVD has all 10 files at the same episode number.', (string) self::row([self::dvd(), self::aired(), self::tvdb()])->finding());
+        self::assertSame('TMDB DVD has all 10 files at the same episode number, and Tabularr does not number the series by it yet.', (string) self::row([self::dvd(), self::aired(), self::tvdb()])->reason());
         self::assertSame(
-            'No order has every file at the same episode number, and the closest, TMDB Aired, has 7 of the 10.',
-            (string) self::row([self::aired(best: true), self::tvdb(new EpisodeOrderScore(6, 4, 0, 0, null))])->finding(),
+            'No order has every file at the same episode number. In the closest, TMDB Aired, 3 files are at another number.',
+            (string) self::row([self::aired(best: true), self::tvdb(new EpisodeOrderScore(6, 4, 0, 0, null))])->reason(),
         );
         self::assertSame(
-            'TVDB Aired has all 10 files at the same episode number.',
-            (string) self::row([self::aired(best: true), self::tvdb()])->finding(),
+            'TVDB Aired has all 10 files at the same episode number, and Tabularr does not number the series by it yet.',
+            (string) self::row([self::aired(best: true), self::tvdb()])->reason(),
             'TheTVDB\'s order is named where no TMDB order has every file.',
         );
-        self::assertSame('', (string) self::row([])->finding(), 'A series with no counted order says nothing.');
-        self::assertSame('TVDB Aired has all 10 files at the same episode number.', (string) self::row([self::tvdb()])->finding(), 'A series with only TVDB\'s orders is counted by them.');
+        self::assertSame('', (string) self::row([])->reason(), 'A series with no counted order says nothing.');
         self::assertSame(
-            'No order has every file at the same episode number, and the closest, TVDB Aired, has 6 of the 10.',
-            (string) self::row([self::tvdb(new EpisodeOrderScore(6, 4, 0, 0, null))])->finding(),
+            'No order has every file at the same episode number. In the closest, TVDB Aired, 5 files are at another number, 2 are to review, and 1 matches no episode.',
+            (string) self::row([self::tvdb(new EpisodeOrderScore(2, 5, 2, 1, null))])->reason(),
+            'Each kind of file that keeps the closest order from fitting is counted apart.',
+        );
+        self::assertSame(
+            'No order has every file at the same episode number. In the closest, TVDB Aired, 1 file matches no episode.',
+            (string) self::row([self::tvdb(new EpisodeOrderScore(9, 0, 0, 1, null))])->reason(),
+        );
+        self::assertSame(
+            '4 files are to review in TVDB Aired, which has every other file at its number.',
+            (string) self::row([self::tvdb(new EpisodeOrderScore(8, 0, 2, 0, null, 2))])->reason(),
+            'A file to review at its own number is one to review too.',
+        );
+        self::assertSame(
+            '1 file is to review in TVDB Aired, which has every other file at its number.',
+            (string) self::row([self::tvdb(new EpisodeOrderScore(9, 0, 1, 0, null))])->reason(),
         );
     }
 
-    public function testAClosedCardSaysWhenTheSeriesShowsRightEverywhere(): void
+    public function testTheReasonSaysWhenTheSeriesShowsRightEverywhereOrWhatStillShowsItWrong(): void
     {
         $right = self::row([self::dvd(), self::aired(), self::tvdb()], [self::tabularr(0), self::plex(0, [0, 1])], [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex')]);
         $wrong = self::row([self::dvd(), self::aired(), self::tvdb()], [self::tabularr(0), self::plex(1, [0, 1])], [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 3, 0, true, 'Plex')]);
+        $elsewhere = self::row([self::dvd(), self::aired(), self::tvdb()], [self::tabularr(1)]);
 
-        self::assertSame('TMDB DVD has all 10 files at the same episode number, and the series shows right in Tabularr and on every media server.', (string) $right->finding());
-        self::assertSame('TMDB DVD has all 10 files at the same episode number.', (string) $wrong->finding());
+        self::assertSame('TMDB DVD has all 10 files at the same episode number, and the series shows right in Tabularr and on every media server.', (string) $right->reason());
+        self::assertSame('TMDB DVD has all 10 files at the same episode number, and Tabularr numbers the series by it.', (string) $wrong->reason(), 'What a server shows wrong follows in a sentence of its own.');
+        self::assertSame('TMDB DVD has all 10 files at the same episode number, but Tabularr numbers the series by TMDB Aired.', (string) $elsewhere->reason());
+    }
+
+    public function testTheReasonSaysWhenTvdbListsTheSeriesInARandomOrder(): void
+    {
+        $row = self::row([self::tvdb(new EpisodeOrderScore(10, 0, 0, 0, null, 10))], randomized: true);
+
+        self::assertSame(
+            'TVDB lists this series in a random order, so Tabularr asks a person to check each file. All 10 files are to review in TVDB Aired.',
+            (string) $row->reason(),
+        );
     }
 
     public function testThePanelsStandInTheOrderOfThePlacesTheOrderHasToReach(): void
@@ -121,6 +146,31 @@ final class EpisodeOrderReachesTest extends TestCase
         self::assertSame(['Plex Main shows all 10 files as the right episode.', false], [self::named($panels, 'Plex Main')->fact, self::named($panels, 'Plex Main')->factWrong]);
         self::assertSame(['Jellyfin shows 3 files as the wrong episode.', true], [self::named($panels, 'Jellyfin')->fact, self::named($panels, 'Jellyfin')->factWrong]);
         self::assertSame('', self::named($panels, 'Tabularr')->fact, 'Only a server has a fact.');
+    }
+
+    /**
+     * EPISODE-MATCHING-WRONG-FILE-DIALOG: the .plexmatch panel says Not needed only while Plex shows
+     * every file right. Where the order Plex shows has every file at its own number and Plex still
+     * shows files wrong, it offers Write Files, with the hints for exactly those files.
+     */
+    public function testThePlexmatchPanelOffersHintsWherePlexShowsFilesWrongInAnOrderThatFits(): void
+    {
+        $lines = [self::dvd(), self::aired(), self::tvdb()];
+        $right = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex')];
+        $wrong = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 2, 0, true, 'Plex')];
+
+        $notNeeded = self::named(self::row($lines, [self::tabularr(0), self::plex(0, [0, 1])], $right)->reaches(0, new DateFormatter()), '.plexmatch Files');
+        self::assertSame(EpisodeOrderReach::NOT_NEEDED, $notNeeded->state);
+
+        $hints = self::named(self::row($lines, [self::tabularr(0), self::plex(0, [0, 1])], $wrong)->reaches(0, new DateFormatter()), '.plexmatch Files');
+        self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::WritePlexmatch], [$hints->state, $hints->action]);
+        self::assertSame('Every file has its own episode number in this order, but Plex lists the episodes of the 2 files it shows as the wrong episode at other numbers, so no order Plex lists places them right. The hints tell Plex the episode of each of those files alone.', $hints->why);
+
+        $nfo = self::named(self::row($lines, [self::tabularr(0), self::plex(0, [0, 1], readsNfo: true)], $wrong)->reaches(0, new DateFormatter()), '.plexmatch Files');
+        self::assertSame(EpisodeOrderReach::NOT_POSSIBLE, $nfo->state);
+        $elsewhere = self::named(self::row($lines, [self::tabularr(0), self::plex(1, [0, 1])], $wrong)->reaches(0, new DateFormatter()), '.plexmatch Files');
+        self::assertSame(EpisodeOrderReach::NOT_POSSIBLE, $elsewhere->state, 'The hints use the order Plex shows, which is another one than the order of the card.');
+        self::assertSame(2, EpisodeOrderReaches::plexmatchFacts(self::row($lines, [self::tabularr(0), self::plex(0, [0, 1])], $wrong))->shownWrong);
     }
 
     /**
@@ -442,7 +492,7 @@ final class EpisodeOrderReachesTest extends TestCase
      * @param list<EpisodeServerShows> $servers
      * @param array<int, int> $onDisk
      */
-    private static function row(array $lines, array $usedBy = [], array $servers = [], string $managedBy = '', array $onDisk = [1 => 10]): EpisodeOrderReviewRow
+    private static function row(array $lines, array $usedBy = [], array $servers = [], string $managedBy = '', array $onDisk = [1 => 10], bool $randomized = false): EpisodeOrderReviewRow
     {
         return new EpisodeOrderReviewRow(
             1,
@@ -458,6 +508,7 @@ final class EpisodeOrderReachesTest extends TestCase
             '',
             false,
             true,
+            orderRandomized: $randomized,
             tmdbService: 'themoviedb',
             tmdbId: '1396',
             servers: $servers,

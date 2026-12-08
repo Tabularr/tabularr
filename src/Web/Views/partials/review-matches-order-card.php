@@ -8,6 +8,8 @@ use App\Core\Utils\TitleYear;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
+use App\Web\Presenters\Callout;
+use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderReach;
 use App\Web\Presenters\EpisodeOrderReaches;
@@ -22,10 +24,12 @@ use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ViewEscape;
 
 /**
- * One series of Metadata Matches' Episode Matching area. A card opens closed: no row of its season
- * table is washed, and where the panels would stand it says its finding in one sentence, the order
- * that has every file at the same episode number or how close the closest comes, with a line that
- * says to click an order's name. A click on an order's name opens the card on that order: its row
+ * One series of Metadata Matches' Episode Matching area. Under its title, on every card, an info
+ * callout says why the series stands in its group: that TVDB lists it in a random order where it
+ * does, the order that has every file at the same episode number and whether Tabularr and every
+ * media server show it, or what keeps the closest order from fitting, each kind of file counted
+ * apart, and each media server that shows a file as the wrong episode. A card opens closed, with no
+ * row of its season table washed. A click on an order's name opens the card on that order: its row
  * is washed in the accent highlight, and under a heading that names it stands one panel for each
  * place the order has to reach, Tabularr, each media server, .plexmatch Files, the files on disk,
  * and the provider, each saying only Done, a button, Not needed, or Not possible with its reason.
@@ -45,7 +49,7 @@ use App\Web\Presenters\ViewEscape;
  *
  * Orange marks only a media server that shows files as the wrong episode, and teal everything
  * else that needs a look, as the badges and the marks of the season table do. Such a server's line,
- * beside the facts near the top of the card and in its panel, is a button that opens the server's
+ * in the callout under the title and in its panel, is a button that opens the server's
  * Set Episode Order over the page, on the order the server shows the series in now, with those files
  * marked and what fixes them at its top, so closing it leaves the card, the list, and its scroll as
  * they were.
@@ -59,17 +63,20 @@ use App\Web\Presenters\ViewEscape;
 $done ??= null;
 $group = $row->group;
 // A media server's line that says it shows files as the wrong episode opens its Set Episode Order on the order it shows now.
+$wrongTip = static fn(string $type): string => sprintf('Shows these files in Set Episode Order in %s, and what fixes them', $type !== '' ? $type : 'Media Servers');
 $wrongButton = static fn(string $text, string $connection, string $type): string => $connection === ''
     ? ViewEscape::escape($text)
     : '<button type="button" class="btn btn--link" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="' . (int) $row->titleId . '" data-set-order-wish="now" data-set-order-connection="' . ViewEscape::escape($connection) . '"'
-        . ' data-tooltip="' . ViewEscape::escape('Shows these files in Set Episode Order in ' . ($type !== '' ? $type : 'Media Servers') . ', and what fixes them') . '"><span class="pm-reach__wrong">' . ViewEscape::escape($text) . '</span></button>';
+        . ' data-tooltip="' . ViewEscape::escape($wrongTip($type)) . '"><span class="pm-reach__wrong">' . ViewEscape::escape($text) . '</span></button>';
 $cardDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dateFormatter : new DateFormatter();
 $card = $row->lineOf(isset($cardOrder) && is_string($cardOrder) ? $cardOrder : '');
 $cardLine = $card === null ? null : $row->lines[$card];
 $cardKey = $card === null ? '' : $row->cardOrderOf($card);
 $panels = $card === null ? [] : $row->reaches($card, $cardDates);
 $compared = $cardLine ?? $row->best();
-$finding = $row->finding();
+// Why the series stands in its group, and each media server that shows a file as the wrong episode, whose sentence opens that server's Set Episode Order.
+$reason = $row->reason();
+$wrongOnServers = $row->wrongOnServers();
 $nextEpisode = $row->nextEpisodeWarning($cardDates);
 // A button that changes the series: htmx disables it and marks the card busy until the answer arrives.
 $busy = ' hx-disabled-elt="this" hx-indicator="closest [data-match-target]"';
@@ -97,9 +104,6 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                 <?php foreach ($row->factTexts() as $fact): ?>
                     <span><?= $fact->namedHtml() ?></span>
                 <?php endforeach; ?>
-                <?php foreach ($row->wrongOnServers() as $wrong): ?>
-                    <span data-card-wrong><?= $wrongButton($wrong['text'], $wrong['connection'], $wrong['type']) ?></span>
-                <?php endforeach; ?>
                 <?php if ($row->tmdbId !== ''): ?><span><?= SiteIdLink::withCopy('TMDB', $row->tmdbId, $row->tmdbUrl) ?></span><?php endif; ?>
                 <?php if ($row->tvdbId !== ''): ?><span><?= SiteIdLink::withCopy('TVDB', $row->tvdbId, $row->tvdbUrl) ?></span><?php endif; ?>
             </p>
@@ -119,6 +123,11 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
             <?php endif; ?>
         </div>
     </header>
+    <?php if ((string) $reason !== '' || $wrongOnServers !== []): ?>
+        <?= Callout::open(CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-card-reason' => true]) ?>
+            <span><?= $reason->namedHtml() ?><?php foreach ($wrongOnServers as $wrong): ?><?= (string) $reason !== '' || $wrong !== $wrongOnServers[0] ? ' ' : '' ?><span data-card-wrong><?= $wrongButton($wrong['text'], $wrong['connection'], $wrong['type']) ?></span>.<?php endforeach; ?></span>
+        <?= Callout::close() ?>
+    <?php endif; ?>
     <?php if ($done !== null && !$inTabularr): ?>
         <?php // Where the pressed button has no place on the card drawn again, the toast stands in the corner, with the Undo here.?>
         <div class="pm-done">
@@ -140,9 +149,6 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
     $seasonOrderHint = EpisodeOrderReaches::hint($row);
     require __DIR__ . '/review-matches-seasons.php';
     ?>
-    <?php if ($row->orderDoubt() !== ''): ?>
-        <?= InlineStatus::html($row->orderDoubt(), StatusTone::Neutral, small: true) ?>
-    <?php endif; ?>
     <?php if ($row->note() !== ''): ?>
         <?= InlineStatus::markupHtml($row->noteText()->namedHtml(), StatusTone::Neutral, small: true) ?>
     <?php endif; ?>
@@ -168,13 +174,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
             <?php endforeach; ?>
         </ul>
     <?php endif; ?>
-    <?php if ($cardLine === null): ?>
-        <?php if ((string) $finding !== ''): ?>
-            <div class="pm-finding" data-card-finding>
-                <p class="pm-finding__line"><?= $finding->namedHtml() ?></p>
-            </div>
-        <?php endif; ?>
-    <?php else: ?>
+    <?php if ($cardLine !== null): ?>
         <h3 class="pm-ways-head">What <?= ViewEscape::name($cardLine->name()) ?> Would Do</h3>
         <ul class="pm-reach" data-card-panels>
             <?php foreach ($panels as $panel): ?>

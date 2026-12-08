@@ -226,7 +226,7 @@ final class EpisodeOrderControllerTest extends TestCase
         $card = $this->render('partials/review-matches-order-card.php', ['row' => $row]);
 
         self::assertStringContainsString('<span>' . $name . ' matches every file</span>', $card);
-        self::assertStringContainsString($name . ' has all 2 files at the same episode number.', $card);
+        self::assertStringContainsString($name . ' has all 2&nbsp;files at the same episode number', $card);
         self::assertStringNotContainsString('<span class="order-name"><span', $card, 'A name is escaped once.');
 
         $orders = self::createStub(EpisodeOrderReview::class);
@@ -662,8 +662,8 @@ final class EpisodeOrderControllerTest extends TestCase
     }
 
     /**
-     * OWNER-ORDER-CARD-ONE-ORDER: a card opens closed, with its finding and the line that says to
-     * click an order's name, and no washed row. The card drawn for an order's name is open on it:
+     * OWNER-ORDER-CARD-ONE-ORDER: a card opens closed, with the reason under its title, and no
+     * washed row. The card drawn for an order's name is open on it:
      * its row is washed, its name's click closes the card again, and the panels stand under a
      * heading that names it. An order the series no longer has draws a closed card.
      */
@@ -677,8 +677,9 @@ final class EpisodeOrderControllerTest extends TestCase
         $closed = $view('');
         self::assertStringNotContainsString('is-card-order', $closed);
         self::assertStringNotContainsString('data-card-panels', $closed);
-        self::assertStringContainsString('<p class="pm-finding__line"><span class="order-name">TMDB Seasons &lt;i&gt;</span> has all 2 files at the same episode number.</p>', $closed);
-        self::assertStringNotContainsString('pm-finding__hint', $closed, 'No line under the table says what a click on a name does, because the callout before it does.');
+        self::assertStringContainsString('data-card-reason><i class="fa-solid fa-circle-info"', $closed);
+        self::assertStringContainsString('<span class="order-name">TMDB Seasons &lt;i&gt;</span> has all 2&nbsp;files at the same episode number', $closed);
+        self::assertStringNotContainsString('pm-finding', $closed, 'No line under the table repeats the reason the callout under the title gives.');
         self::assertMatchesRegularExpression('~<button type="button" class="pm-seasons__label pm-seasons__pick pm-seasons__pick--card" aria-pressed="false" hx-get="/partials/title/1/episode-order-card" hx-vals="\{&quot;card_order&quot;:&quot;themoviedb\|aired:&quot;\}"~', $closed, 'TMDB Aired\'s name opens the card on it.');
 
         $open = $view('themoviedb|aired:');
@@ -687,7 +688,7 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertMatchesRegularExpression('~aria-pressed="true" hx-get="/partials/title/1/episode-order-card" hx-vals="\{&quot;card_order&quot;:&quot;&quot;\}"~', $open, 'The washed name closes the card.');
         self::assertStringContainsString('<h3 class="pm-ways-head">What <bdi>TMDB Aired</bdi> Would Do</h3>', $open);
         self::assertStringContainsString('compare" hx-get="/partials/title/1/episode-compare?service=themoviedb&amp;order=aired%3A"', $open, 'Compare Episodes compares the card\'s order.');
-        self::assertStringNotContainsString('pm-finding', $open);
+        self::assertStringContainsString('data-card-reason', $open, 'A card open on an order keeps the reason under its title.');
         self::assertStringNotContainsString('role="menu"', $open, 'No order has a menu.');
         self::assertStringNotContainsString('What Each Media Server Shows', $open);
         self::assertMatchesRegularExpression('~data-reach="tabularr".*?data-reach="files".*?data-reach="provider"~s', $open, 'Tabularr first, the files on disk, then TMDB.');
