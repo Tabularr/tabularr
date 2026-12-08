@@ -100,7 +100,7 @@ $presetLine = static function (string ...$names): string {
                     $offReason = $row['offReason'];
                     $enabled = $trigger->isEnabled && $offReason === '';
                     ?>
-                    <tr class="triggers-row<?= $enabled ? '' : ' is-disabled' ?>"
+                    <tr id="trigger-<?= ViewEscape::escape($trigger->id) ?>" class="triggers-row<?= $enabled ? '' : ' is-disabled' ?>"
                         data-trigger-id="<?= ViewEscape::escape($trigger->id) ?>"
                         data-trigger-uid="<?= ViewEscape::escape($trigger->uid) ?>"
                         <?= $trigger->retiredHookPath !== null ? 'data-retired-hook-path="' . ViewEscape::escape($trigger->retiredHookPath) . '"' : '' ?>
@@ -142,7 +142,7 @@ $presetLine = static function (string ...$names): string {
                                 'aria-label'         => 'Enable ' . $trigger->name,
                             ] + ($offReason !== '' ? ['disabled' => true] : []), small: true) ?>
                         </td>
-                        <td class="data-table__actions"><div id="trigger-actions-<?= ViewEscape::escape($trigger->id) ?>" class="triggers-actions-combo" data-trigger-combo="<?= ViewEscape::jsonAttribute($rowActions) ?>"></div></td>
+                        <td class="data-table__actions"><div id="trigger-actions-<?= ViewEscape::escape($trigger->id) ?>" class="triggers-actions-combo" data-script-filled data-menu-name="<?= ViewEscape::escape($trigger->name) ?>" data-trigger-combo="<?= ViewEscape::jsonAttribute($rowActions) ?>"></div></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>

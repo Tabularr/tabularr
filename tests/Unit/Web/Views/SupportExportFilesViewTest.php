@@ -40,6 +40,6 @@ final class SupportExportFilesViewTest extends TestCase
             'supportFiles' => [],
         ]);
 
-        self::assertMatchesRegularExpression('~<div id="support-database-files" class="settings-item-row" hidden\s+hx-get="/partials/settings/support-exports/database" hx-trigger="refresh"~', $html);
+        self::assertMatchesRegularExpression('~<div id="support-database-files" class="settings-item-row" data-live-morph hidden\s+hx-get="/partials/settings/support-exports/database" hx-trigger="refresh"~', $html);
     }
 }

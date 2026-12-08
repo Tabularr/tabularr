@@ -23,7 +23,7 @@ export const GLOBAL_READ_ONLY_REASON = "Library Access is read only";
 export const LIBRARY_ACCESS_URL = "/settings/general?setting=library_read_only#safety";
 
 /** The name of the button, the link and the menu item that open the switch. */
-export const LIBRARY_ACCESS_ACTION_LABEL = "Change Access";
+export const LIBRARY_ACCESS_ACTION_LABEL = "Open Library Access";
 
 /** The sentence for one library path, matching the `LibraryReadOnly` verdict. */
 export const LIBRARY_READ_ONLY_REASON = "This library is read only";

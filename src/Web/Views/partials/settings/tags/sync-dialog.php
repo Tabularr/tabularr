@@ -228,7 +228,7 @@ $filterRows = $settings->filters->filters();
                             </template>
                             <button type="button" class="btn btn--ghost btn--sm" data-action="ttag-editor.add-filter"><?= Icon::AddItem->html() ?> Filter</button>
                         </div>
-                        <div id="ttag-sync-summary" class="ttag-sync-summary" aria-live="polite"
+                        <div id="ttag-sync-summary" class="ttag-sync-summary" aria-live="polite" data-live-morph
                              hx-post="/partials/tags/sync/<?= (int) $id ?>/live"
                              hx-trigger="ttag-sync-input from:#ttag-sync-form delay:350ms"
                              hx-target="this"

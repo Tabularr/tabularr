@@ -1,7 +1,7 @@
 import {registerActions} from "app/actions";
 import {getComboboxFromElement} from "app/combobox";
 import {collectTabState} from "app/control-registry";
-import {ALL_LIBRARIES_ID, buildCrossPagePathNavUrl, buildCrossPageTitleUrl, isMediaTablePage, isPathInput, SHOW_ALL_FILTER_PRESET_ID} from "app/core";
+import {ALL_LIBRARIES_ID, buildCrossPagePathNavUrl, buildCrossPageTitleUrl, isMediaTablePage, SHOW_ALL_FILTER_PRESET_ID} from "app/core";
 import {postForm} from "app/csrf";
 import {selectSuggestionTitle} from "app/detail-panel";
 import {beginJump, cancelFilterAutoApply, queueFilterAutoApply, submitFilters} from "app/filters";
@@ -116,16 +116,8 @@ export function showTopSearchSuggestionsIfReady() {
         return;
     }
 
-    // Offer no suggestion for a value that looks like a path, because a path belongs in
-    // path-nav-input.
-    if (isPathInput(input.value)) {
-        suggestionsEscapeLayer?.release();
-        suggestionsEscapeLayer = null;
-        suggestions.classList.add("is-hidden");
-        markTopSearchExpanded(false);
-        return;
-    }
-
+    // A value shaped like a path is shown too, because the server answers it with Scan This
+    // Path when the path lies in a library, and with its matches otherwise.
     if (document.activeElement === input && String(suggestions.innerHTML || "").trim() !== "") {
         suggestions.classList.remove("is-hidden");
         markTopSearchExpanded(true);

@@ -48,9 +48,11 @@ $historyActionsHtml = Cast::toString(ob_get_clean());
                    hx-trigger="input changed delay:400ms, search">
             <?= SearchField::close() ?>
         </div>
-        <div id="events-table"
+        <?php // data-live-morph patches each refresh in place, so a live event draws only the new rows,
+        // and app/events-page opens again the details the person opened.?>
+        <div id="events-table" data-live-morph
              hx-get="/settings/events/table"
-             hx-trigger="refresh"
+             hx-target="this" hx-disinherit="hx-target" hx-trigger="refresh"
              hx-include="#events-filters"
              hx-swap="innerHTML">
             <?php require __DIR__ . '/../../events-table.php'; ?>
