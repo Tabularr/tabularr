@@ -582,6 +582,17 @@ final class TaskRunSummaryTest extends TestCase
         );
     }
 
+    /** The note a task closes with follows the sentence of a run whose every file was busy, as it follows every other. */
+    public function testARunWhoseEveryFileWasBusyEndsWithItsClosingNote(): void
+    {
+        $summary = new TaskRunSummary(1, 0, 0, 1, 0, deferred: 1, deferredCauses: ['processing_queue' => 1], deferredRetried: true, closingNote: 'The Voice (2011) waits for S26E07, which Tdarr has staged to replace.');
+
+        self::assertSame(
+            'Nothing was processed: 1 file was deferred because it is reported in use. Tabularr tries it again by itself once it is free. The Voice (2011) waits for S26E07, which Tdarr has staged to replace.',
+            $summary->terminalMessage(),
+        );
+    }
+
     /** A file that waits for its Detailed MediaInfo is free, so the line never says a program uses it. */
     public function testARunWhoseFilesAllWaitForDetailedMediaInfoSaysSo(): void
     {

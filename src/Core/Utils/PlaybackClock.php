@@ -27,4 +27,16 @@ final class PlaybackClock
             ? sprintf('%d:%02d:%02d', $hours, $minutes, $secs)
             : sprintf('%d:%02d', $minutes, $secs);
     }
+
+    /**
+     * A position to the tenth of a second, "1:09.4", for two times that a whole-second clock
+     * would show a misleading distance apart. The tenth is floored like the seconds, with a
+     * hair of slack so a stored 69.4 that reads as 69.39999 still shows 1:09.4.
+     */
+    public static function formatTenths(float $seconds): string
+    {
+        $tenths = max(0, (int) floor($seconds * 10 + 1e-6));
+
+        return sprintf('%s.%d', self::format(intdiv($tenths, 10)), $tenths % 10);
+    }
 }

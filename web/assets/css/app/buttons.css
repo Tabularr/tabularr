@@ -190,9 +190,10 @@
     --ctl-focus-border: var(--ctl-focus-border-danger);
 }
 
-/* A toned button's focus stands clear of it, because a border in the tone is lost on a fill of
-   that tone and is the hover of the toned outlines. */
-.btn:is(.btn--primary-warning, .btn--primary-danger, .btn--danger):focus-visible {
+/* A primary or toned button's focus stands clear of it, because a border or a faint shadow in
+   the tone is lost on a fill of that tone and is the hover of the toned outlines. The outline in
+   the focus color stands on the page, where it reads at 3 to 1 in every theme. */
+.btn:is(.btn--primary, .btn--primary-warning, .btn--primary-danger, .btn--danger):focus-visible {
     border-color: var(--ctl-border-hover);
     box-shadow: none;
     outline: 2px solid var(--ctl-focus-border);

@@ -182,7 +182,7 @@ class ServarrTagClient extends AbstractServarrClient
     {
         $url = $context->getApiPrefix() . '/autotagging';
         $headers = ['X-Api-Key: ' . $context->getApiKey()];
-        $response = $this->httpClient->get($url, $headers, ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]);
+        $response = $this->httpClient->get($url, $headers, self::readOptions());
         if ($response['status'] === 404) {
             return Result::successWithArray([], LogText::name($context->getConnectionName()) . ' has no auto tagging rules.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
@@ -240,10 +240,10 @@ class ServarrTagClient extends AbstractServarrClient
 
         $url = $context->getApiPrefix() . '/' . $endpoint;
         $headers = ['X-Api-Key: ' . $context->getApiKey()];
-        $response = $this->httpClient->get($url, $headers, ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]);
+        $response = $this->httpClient->get($url, $headers, self::readOptions());
         if ($response['status'] === 404 && $context->isRadarr() && $role === RemoteTagRole::ReleaseProfile) {
             $url = $context->getApiPrefix() . '/restriction';
-            $response = $this->httpClient->get($url, $headers, ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]);
+            $response = $this->httpClient->get($url, $headers, self::readOptions());
         }
         $rows = $response['ok'] ? Json::decodeValue($response['body'], $error) : null;
         if (!is_array($rows) || !array_is_list($rows)) {

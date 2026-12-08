@@ -13,6 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\FileUseInspector;
 use App\Library\FileUse\Probes\MtimeRecencyProbe;
@@ -72,12 +73,59 @@ final class MediaManagerRescanLauncher implements MediaManagerRescanRequest
     #[Override]
     public function queueRescan(array $titlePaths): Result
     {
+        $titlePaths = $this->withoutJoined($titlePaths, RescanAsks::fromOptions($this->runOptions()));
+        if ($titlePaths === []) {
+            return Result::noOp('Each title already waits in a run of its own.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
         $launched = $this->taskHandler->launch($this->input($titlePaths));
         if ($launched->isSuccess()) {
             $this->queued($titlePaths, self::jobOf($launched));
         }
 
         return $launched;
+    }
+
+    /**
+     * The run that already waits for the title with these asks, other than `$exceptJobId`, or
+     * null when none does. A scan's ask for a title such a run holds joins that run, so one
+     * wait stays one run.
+     */
+    public function runWaitingFor(string $titlePath, RescanAsks $asks, int $exceptJobId = 0): ?int
+    {
+        $waiting = $this->holds->waitingRuns([$titlePath], $asks, $exceptJobId)->log($this->resultHandler, __METHOD__);
+
+        return $waiting->isSuccess() ? ($waiting->getValue()[PathNormalizer::normalize($titlePath)] ?? null) : null;
+    }
+
+    /**
+     * The titles no run waits for already. A title a run waits for joins it, and the log says
+     * which run that is. The run that asks is left out, because a run that hands its waiting
+     * titles on is about to end and must not join itself.
+     *
+     * @param list<string> $titlePaths
+     * @return list<string>
+     */
+    private function withoutJoined(array $titlePaths, RescanAsks $asks): array
+    {
+        $waiting = $this->holds->waitingRuns($titlePaths, $asks, max(0, (int) getenv('TASK_JOB_ID')))->log($this->resultHandler, __METHOD__);
+        if (!$waiting->isSuccess() || $waiting->getValue() === []) {
+            return $titlePaths;
+        }
+        $left = [];
+        foreach ($titlePaths as $titlePath) {
+            $jobId = $waiting->getValue()[PathNormalizer::normalize($titlePath)] ?? null;
+            if ($jobId === null) {
+                $left[] = $titlePath;
+                continue;
+            }
+            $this->logger->verbose(sprintf(
+                'The rescan of %s joins task run #%d, which already waits for the title.',
+                LogText::path($titlePath),
+                $jobId,
+            ), LogCategory::forClass(self::class));
+        }
+
+        return $left;
     }
 
     /**
@@ -91,11 +139,37 @@ final class MediaManagerRescanLauncher implements MediaManagerRescanRequest
      */
     public function firstInUse(string $titlePath): ?string
     {
+        return $this->inUseBelow($titlePath, firstOnly: true)?->firstPath();
+    }
+
+    /**
+     * What holds the title back from its rescan: every path at or below `$titlePath` the
+     * inspector finds in use, folders included, each with its verdict, or null when none is.
+     * The run names them all, because one file in use holds the title while its other files
+     * are free.
+     */
+    public function titleWait(string $titlePath): ?TitleWait
+    {
+        return $this->inUseBelow($titlePath, firstOnly: false);
+    }
+
+    /**
+     * The walk behind {@see firstInUse()} and {@see titleWait()}. A folder that vanished or
+     * cannot be read mid-walk ends it with what it found, and the rescan that follows reads
+     * what is there.
+     */
+    private function inUseBelow(string $titlePath, bool $firstOnly): ?TitleWait
+    {
         if (!is_dir(WindowsLongPath::forPhp($titlePath))) {
             return null;
         }
-        if ($this->fileUseInspector->inspect($titlePath)->isInUse()) {
-            return $titlePath;
+        $holds = [];
+        $verdict = $this->fileUseInspector->inspect($titlePath);
+        if ($verdict->isInUse()) {
+            $holds[] = ['path' => $titlePath, 'folder' => true, 'verdict' => $verdict];
+            if ($firstOnly) {
+                return new TitleWait($titlePath, $holds);
+            }
         }
 
         try {
@@ -105,19 +179,23 @@ final class MediaManagerRescanLauncher implements MediaManagerRescanRequest
             );
             foreach ($walk as $entry) {
                 $path = $entry instanceof \SplFileInfo ? WindowsLongPath::fromPhp($entry->getPathname()) : '';
-                if ($path !== '' && $this->fileUseInspector->inspect($path)->isInUse()) {
-                    return $path;
+                if ($path === '') {
+                    continue;
+                }
+                $verdict = $this->fileUseInspector->inspect($path);
+                if (!$verdict->isInUse()) {
+                    continue;
+                }
+                $holds[] = ['path' => $path, 'folder' => $entry instanceof \SplFileInfo && $entry->isDir(), 'verdict' => $verdict];
+                if ($firstOnly) {
+                    break;
                 }
             }
         } catch (\UnexpectedValueException $e) {
-            // A folder that vanished or cannot be read mid-walk holds nothing back. The rescan
-            // that follows reads what is there.
             $this->logger->debug('The walk of ' . LogText::path($titlePath) . ' for a file in use stopped: ' . $e->getMessage(), LogCategory::forClass(self::class));
-
-            return null;
         }
 
-        return null;
+        return $holds === [] ? null : new TitleWait($titlePath, $holds);
     }
 
     /**
@@ -188,14 +266,13 @@ final class MediaManagerRescanLauncher implements MediaManagerRescanRequest
     {
         $now ??= time();
         $asks = RescanAsks::fromOptions([...$this->runOptions(), ...$options]);
+        $joined = $this->withoutJoined(array_map(strval(...), array_keys($titles)), $asks);
+        $titles = array_intersect_key($titles, array_flip($joined));
         $held = $this->holds->heldSince(array_map(strval(...), array_keys($titles)), $asks)->log($this->resultHandler, __METHOD__);
         $since = $held->isSuccess() ? $held->getValue() : [];
         $groups = [];
         foreach ($titles as $title => $files) {
-            $wait = self::HELD_MIN_WAIT_SECONDS;
-            foreach ($files as $file) {
-                $wait = max($wait, $this->waitFor($file, $now) ?? 0);
-            }
+            $wait = $this->settlesIn($files, $now);
             $left = SettingsRegistry::MEDIAMANAGER_RESCAN_HOLD_LIMIT_SECONDS - ($now - ($since[(string) $title] ?? $now));
             if ($left <= 0) {
                 $wait = self::OTHER_USE_WAIT_SECONDS;
@@ -223,6 +300,45 @@ final class MediaManagerRescanLauncher implements MediaManagerRescanRequest
         }
 
         return $result;
+    }
+
+    /**
+     * The seconds until a run that holds the titles looks at them again: when the first of them
+     * settles, as {@see queueHeld()} reckons it, or when the first reaches its limit, and never
+     * sooner than {@see HELD_MIN_WAIT_SECONDS}. A title already past its limit, whose rescan its
+     * media manager did not take, is tried again after {@see OTHER_USE_WAIT_SECONDS}.
+     *
+     * @param array<string, list<string>> $titles title path => the paths that hold it
+     */
+    public function looksAgainIn(array $titles, RescanAsks $asks, ?int $now = null): int
+    {
+        $now ??= time();
+        $held = $this->holds->heldSince(array_map(strval(...), array_keys($titles)), $asks)->log($this->resultHandler, __METHOD__);
+        $since = $held->isSuccess() ? $held->getValue() : [];
+        $soonest = null;
+        foreach ($titles as $title => $files) {
+            $left = SettingsRegistry::MEDIAMANAGER_RESCAN_HOLD_LIMIT_SECONDS - ($now - ($since[(string) $title] ?? $now));
+            $wait = $left <= 0 ? self::OTHER_USE_WAIT_SECONDS : min($this->settlesIn($files, $now), max($left, self::HELD_MIN_WAIT_SECONDS));
+            $soonest = $soonest === null ? $wait : min($soonest, $wait);
+        }
+
+        return $soonest ?? self::HELD_MIN_WAIT_SECONDS;
+    }
+
+    /**
+     * The seconds until the last of the paths settles, and never less than
+     * {@see HELD_MIN_WAIT_SECONDS}.
+     *
+     * @param list<string> $files
+     */
+    private function settlesIn(array $files, int $now): int
+    {
+        $wait = self::HELD_MIN_WAIT_SECONDS;
+        foreach ($files as $file) {
+            $wait = max($wait, $this->waitFor($file, $now) ?? 0);
+        }
+
+        return $wait;
     }
 
     /** @param Result<mixed> $launched */

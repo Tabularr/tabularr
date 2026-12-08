@@ -189,6 +189,18 @@ final class TaskMonitorFooterViewTest extends TestCase
         self::assertSame('Open Task #57', trim($open->textContent));
     }
 
+    /** A task that runs its deferred files again itself offers no Retry Deferred, which would only find the same wait, and its run is never Nothing done. */
+    public function testATaskThatRetriesItsDeferredFilesItselfOffersNoRetryDeferred(): void
+    {
+        $retryDeferred = '//button[contains(normalize-space(.), "Retry Deferred")]';
+        self::assertSame(1, $this->countNodes($this->render('completed', deferred: 2), $retryDeferred));
+        self::assertSame(0, $this->countNodes($this->render('completed', deferred: 2, retriesDeferredItself: true), $retryDeferred));
+
+        $nothingDone = '//*[@id="task-monitor-footer"][@data-nothing-done="1"]';
+        self::assertSame(1, $this->countNodes($this->render('completed', deferred: 2), $nothingDone));
+        self::assertSame(0, $this->countNodes($this->render('completed', deferred: 2, retriesDeferredItself: true), $nothingDone), 'Its run is never Nothing done.');
+    }
+
     /**
      * A finished run that left files out because they wait for their Detailed MediaInfo offers
      * Read Detailed MediaInfo and Run Again beside Retry Deferred, and a run whose deferred files
@@ -231,7 +243,7 @@ final class TaskMonitorFooterViewTest extends TestCase
      * @param list<int> $retryIds
      * @param list<int> $realRunIds
      */
-    private function render(string $status, bool $dryRun = false, TaskMonitorMode $mode = TaskMonitorMode::Files, array $counts = [], bool $cancelRequested = false, string $exportUrl = '', int $deferred = 0, array $retryIds = [], int $detailedWaits = 0, array $realRunIds = []): DOMXPath
+    private function render(string $status, bool $dryRun = false, TaskMonitorMode $mode = TaskMonitorMode::Files, array $counts = [], bool $cancelRequested = false, string $exportUrl = '', int $deferred = 0, array $retryIds = [], int $detailedWaits = 0, array $realRunIds = [], bool $retriesDeferredItself = false): DOMXPath
     {
         $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $html = $renderer->render('partials/task-monitor-footer.php', [
@@ -248,6 +260,7 @@ final class TaskMonitorFooterViewTest extends TestCase
             'retryIds' => $retryIds,
             'realRunIds' => $realRunIds,
             'detailedWaits' => $detailedWaits,
+            'retriesDeferredItself' => $retriesDeferredItself,
             'definition' => ['category' => 'find', 'result_profile' => 'finder'],
             'mode' => $mode,
             'dryRun' => $dryRun,

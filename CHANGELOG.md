@@ -379,6 +379,18 @@ All notable changes to this project are documented here. The format follows
   as Within video now reads, for instance, "Every audio track ends within 10.0 s of the video",
   or "Every audio and subtitle track" when the run compares both, rather than "Every track".
 
+- **Connections — A Sonarr, Radarr, or Lidarr that never answers holds a task for 30 seconds on
+  each title, not two minutes.** A read of one title or one setting, such as a series, its
+  episode files, or its tags, now waits 30 seconds for the answer, so a manager that accepts the
+  connection and never answers, as a frozen one does, costs Add Release Group Tags and every other
+  task 30 seconds for each title it asks about. A manager that is slow but working still answers
+  in time: the slowest read measured on a small machine took 3.4 seconds. A lookup the manager
+  forwards to its metadata service, a rename preview, and a command still wait two minutes,
+  because each does long work before it answers.
+- **Processing — Split Multi-Episode Files says how far apart two cuts that fall too close are.**
+  A file left whole because two cuts fall less than a minute apart now says the gap in seconds and
+  both times to the tenth of a second, such as "Two cuts fall 59.96 seconds apart, at 11:40.0 and
+  12:39.9", where it said the same time twice for cuts a fraction of a second apart.
 - **UI — Live updates patch more of the page in place.** The notice that the first library scan
   runs, the Libraries page's notices about MediaInfo still to read and refreshes still owed, the
   library statistics panel, the Title Tags page's list of groups and its list of tags, and Setup's
@@ -1751,6 +1763,23 @@ All notable changes to this project are documented here. The format follows
 - **UI — Plex's panel on an Episode Matching card offers Refresh in Plex.** Where Plex has not
   listed TMDB's orders for the series yet, the panel asks Plex to refresh the series itself, and
   says what to do in Plex only where Tabularr cannot ask.
+- **Tasks — Ask Connections to Rescan says what holds a title back, and no longer counts its free
+  files as in use.** While Tdarr or a copy wrote into a series folder, each run counted every file
+  of the title as deferred and in use for no reason it named. The run now skips the title once,
+  with a sentence such as "The Voice (2011) waits for S26E07, which is still being copied into its
+  folder, and for 23 files Tdarr has staged to replace. Tabularr asks Sonarr to rescan it once they
+  are done.", which names each file that holds the title, why, and the program when Tabularr knows
+  it, and names a folder only when no file in it is in use. Only the files in use are deferred,
+  each with its own cause.
+- **Tasks — A title Ask Connections to Rescan waits for is one run on the Tasks page.** Each copied
+  file made a scan queue another run, and each run found the title still held and queued one more,
+  so the Tasks page filled with orange Nothing done rows. The run now waits as the same run: its
+  row goes back to Queued, says what the title waits for and when the run looks again, and shows
+  the run's result once the files settle. A scan that asks for the same title meanwhile joins that
+  run, the 12-hour limit still sends the rescan, and the row offers no Retry deferred files button,
+  because the run looks again by itself. A run of the task whose files were all in use, such as a
+  dry run during a copy, is no longer an orange Nothing done row, and its result ends with the
+  sentence that says what holds the title.
 - **Library — A file's own episode title decides which episode it holds.** Where a file's name
   names one of the provider's episodes, by the same name or one very like it, such as "The End"
   for "The End?", Tabularr matches the file to that episode, even when Sonarr, Plex, Jellyfin, or
@@ -1782,6 +1811,27 @@ All notable changes to this project are documented here. The format follows
   series and pointed to Read Again from Plex, and a problem such as "Jellyfin matched this series to
   nothing" named no series. The closing sentence now names the connection's server, each problem
   starts with its series' name, and the task's option is called Media Server Connection.
+- **Library — A library scan no longer waits for a share already marked as not answering.** When
+  Tabularr has already found that a library's share does not answer, a scan of a folder there goes
+  on without it at once, says so in the scan's progress, and treats nothing indexed there as
+  deleted. Once the share answers again, Tabularr scans each folder it passed over while the share
+  was silent.
+- **Library — Norwegian Bokmål is spelled with its å everywhere.** A title's original language, or a
+  language Sonarr or Radarr lists for a file, stored as "Norwegian Bokmal" is rewritten to
+  "Norwegian Bokmål" when you update, so a filter offers the language once and New Subtitles names it the way
+  the rest of Tabularr does. The Original Language Audio style template lists it once.
+- **UI — Save Tags for a title removed while its dialog was open says the title is gone.** Saving
+  the tags of a title that a purge removed from the library while the Tags dialog was open now
+  says "This title is no longer in the library." and keeps the dialog open, where it said the tags
+  were saved, closed the dialog, and saved nothing.
+- **UI — A primary button's keyboard focus is as easy to see as any other button's.** A primary,
+  warning, or danger button reached with the keyboard now shows an outline that stands clear of
+  its fill, in light and dark, where the ring blended into the button's own color.
+- **UI — A folder picker that cannot list a folder keeps its crumbs above the error.** The path
+  you were in stays at the top of the picker with the reason below it, so you can step back to a
+  folder above, where the error replaced the whole picker. A folder on a share that stops
+  answering while the picker lists it now says that the drive or share did not answer, where it
+  said the folder had no subfolders.
 - **UI — Creating or revoking an API token no longer reloads the Security page.** The list of
   tokens is drawn again in place, the new token's card scrolls into view, and after a revoke the
   focus moves to the next token's Revoke button.

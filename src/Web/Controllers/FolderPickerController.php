@@ -8,12 +8,12 @@ use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
+use App\Core\Platform\HostPlatform;
 use App\Core\Utils\PathGuard;
+use App\Core\Utils\PathNormalizer;
 use App\Library\Access\LibraryPathGuard;
-use App\Web\Config\Icon;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
-use App\Web\Presenters\EmptyState;
 use App\Web\Services\ServerFilesystemRoots;
 use App\Web\Templating\ViewRenderer;
 
@@ -140,6 +140,7 @@ final class FolderPickerController
             $viewData['errorMessage'] = $scope === self::SCOPE_LIBRARIES
                 ? 'No library paths are configured.'
                 : 'No server folders are accessible.';
+            $viewData['crumbs'] = $this->errorCrumbs('', [], $scope, $libraryLevel);
             return Response::html($this->viewRenderer->render('partials/folder-picker.php', $viewData));
         }
 
@@ -190,11 +191,11 @@ final class FolderPickerController
         // paths decide that without asking the disk.
         if ($path !== '' && $scope !== self::SCOPE_OUTSIDE_LIBRARIES && $this->guard->isInsideLibrary($path) && $this->rootGuard->isMarked($path)) {
             $this->logger->notice('childrenPartial: storage did not answer: ' . LogText::path($path), LogCategory::forClass(self::class));
-            return Response::html(EmptyState::line(self::STORAGE_SILENT, Icon::ErrorAlert, error: true));
+            return $this->errorLevel(self::STORAGE_SILENT, $path, $this->guard->configuredLibraryRoots(), $scope, $libraryLevel, $level);
         }
         if ($roots === []) {
             $this->logger->warning('childrenPartial: no accessible roots', LogCategory::forClass(self::class));
-            return Response::html(EmptyState::line('No accessible root paths.', Icon::ErrorAlert, error: true));
+            return $this->errorLevel('No accessible root paths.', '', [], $scope, $libraryLevel, $level);
         }
 
         if ($path === '') {
@@ -210,13 +211,79 @@ final class FolderPickerController
         $realPath = $this->spelledWithin($path, $roots, $scope) ? ($this->nearestThere($path, $roots, $scope) ?? false) : false;
         if ($realPath === false || !$this->guard->isWithin($realPath, $roots) || !$this->allowedDestination($realPath, $scope)) {
             $this->logger->notice('childrenPartial: path outside roots: ' . LogText::path($path), LogCategory::forClass(self::class));
-            return Response::html(EmptyState::line('That folder is outside the allowed paths.', Icon::ErrorAlert, error: true));
+            return $this->errorLevel('That folder is outside the allowed paths.', $path, $roots, $scope, $libraryLevel, $level);
         }
 
-        return Response::html($this->viewRenderer->render(
-            'partials/folder-picker-rows.php',
-            $this->buildLevel($realPath, $roots, $scope, $multi, $libraryLevel, '', $libraryId),
-        ));
+        $listed = $this->buildLevel($realPath, $roots, $scope, $multi, $libraryLevel, '', $libraryId);
+        // A share can answer the folder's own check from its cache and give no answer to the
+        // listing, which marks it, so a level that lists nothing on a share marked now says the
+        // storage did not answer rather than that the folder has no subfolders.
+        if ($listed['children'] === [] && $this->rootGuard->isMarked($realPath)) {
+            $this->logger->notice('childrenPartial: storage stopped answering while listing: ' . LogText::path($realPath), LogCategory::forClass(self::class));
+            return $this->errorLevel(self::STORAGE_SILENT, $path, $this->guard->configuredLibraryRoots(), $scope, $libraryLevel, $level);
+        }
+
+        return Response::html($this->viewRenderer->render('partials/folder-picker-rows.php', $listed));
+    }
+
+    /**
+     * A level the picker cannot list: the crumbs of the way to it above the error, and no row,
+     * so the person goes back up from the error without closing the picker. Nothing on it can
+     * be chosen as the current folder.
+     *
+     * @param list<string> $crumbRoots the roots the crumbs are read against, as spelled, so a
+     *        share that gives no answer is never asked
+     */
+    private function errorLevel(string $message, string $path, array $crumbRoots, string $scope, bool $libraryLevel, string $level): Response
+    {
+        return Response::html($this->viewRenderer->render('partials/folder-picker-rows.php', [
+            'children'     => [],
+            'crumbs'       => $this->errorCrumbs($path, $crumbRoots, $scope, $libraryLevel, $level),
+            'parentPath'   => '',
+            'level'        => '',
+            'libraryId'    => 0,
+            'errorMessage' => $message,
+        ]));
+    }
+
+    /**
+     * The crumbs above an error: the way from the roots to the folder through the root that
+     * holds it, or the roots and the folder's own name when no root holds it, and the roots
+     * alone for the roots list, or the Libraries crumb alone for the libraries list. Each is read
+     * from the spelling, without the disk.
+     *
+     * @param list<string> $crumbRoots
+     * @return list<array{label: string, path: string, isCurrent: bool, level: string, library: int}>
+     */
+    private function errorCrumbs(string $path, array $crumbRoots, string $scope, bool $libraryLevel, string $level = ''): array
+    {
+        if ($libraryLevel && $path === '' && $level === self::LEVEL_LIBRARIES) {
+            return [self::librariesCrumb(true)];
+        }
+        $normalized = $path === '' ? '' : self::nativeSpelling($path);
+        $crumbRoots = array_map(self::nativeSpelling(...), $crumbRoots);
+        if ($normalized !== '' && self::containingRoot($normalized, $crumbRoots) !== null) {
+            return $this->buildCrumbs($normalized, $crumbRoots, $scope, true, $libraryLevel, null);
+        }
+
+        $crumbs = $libraryLevel ? [self::librariesCrumb(false)] : [];
+        $crumbs[] = ['label' => self::rootsLabel($scope), 'path' => '', 'isCurrent' => $normalized === '', 'level' => '', 'library' => 0];
+        if ($normalized !== '') {
+            $crumbs[] = ['label' => $this->rootLabel($normalized), 'path' => $normalized, 'isCurrent' => true, 'level' => '', 'library' => 0];
+        }
+
+        return $crumbs;
+    }
+
+    /**
+     * A path as spelled, with `..` collapsed and the separators of this machine, which the
+     * crumbs split on. A Linux name may hold a backslash, so only Windows turns slashes round.
+     */
+    private static function nativeSpelling(string $path): string
+    {
+        $collapsed = PathNormalizer::collapseTraversal($path);
+
+        return HostPlatform::current()->isWindows() ? str_replace('/', '\\', $collapsed) : $collapsed;
     }
 
     /**

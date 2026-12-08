@@ -13,6 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Execution\Models\TaskRunSummary;
+use App\Tasks\Execution\RunWait;
 use App\Tasks\Logging\TaskLogRepository;
 
 /**
@@ -38,6 +39,7 @@ class BatchTaskFinalizer
         private readonly LoggerInterface   $logger,
         private readonly TaskLogCapture    $taskLogCapture,
         private readonly TaskLogRepository $taskLogRepository,
+        private readonly RunWait $runWait,
     ) {}
 
     /**
@@ -58,7 +60,10 @@ class BatchTaskFinalizer
         // terminal status, the job_files sweep and the final progress event.
         try {
             $jobLog = $this->taskLogCapture->flushJobLogBuffer($taskJobId);
-            if ($jobLog !== null) {
+            // A run that waited and looks again keeps the log of each earlier look before it.
+            if ($jobLog !== null && $this->runWait->resumed()) {
+                $this->taskLogRepository->appendJobLog($taskJobId, $jobLog);
+            } elseif ($jobLog !== null) {
                 $this->taskLogRepository->writeJobLog($taskJobId, $jobLog);
             }
         } catch (\Throwable $e) {

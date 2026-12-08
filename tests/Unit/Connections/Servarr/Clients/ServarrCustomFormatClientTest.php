@@ -48,7 +48,7 @@ final class ServarrCustomFormatClientTest extends TestCase
         $request = match ($operation) {
             'create' => ['post', $url, ['X-Api-Key: ' . Fixture::SECRET], $write, []],
             'update' => ['put', $url . '/12', ['X-Api-Key: ' . Fixture::SECRET], $write],
-            default => ['get', $url, ['X-Api-Key: ' . Fixture::SECRET], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]],
+            default => ['get', $url, ['X-Api-Key: ' . Fixture::SECRET], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS]],
         };
 
         self::assertSame(

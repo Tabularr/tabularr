@@ -276,9 +276,11 @@
     color: var(--ctl-primary-text-hover);
 }
 
+/* The caret is a primary button's half, so its focus is the primary button's outline, which
+   stands clear of the teal fill where an edge in the focus color is lost. */
 :where(.toolbar-scan-split) .combobox .combobox-input:focus-visible ~ .combobox-icon {
-    border-color: var(--ctl-focus-border);
-    box-shadow: var(--ctl-focus-shadow);
+    outline: 2px solid var(--ctl-focus-border);
+    outline-offset: 2px;
 }
 
 /* The primary half already falls back to the neutral disabled button surface.
