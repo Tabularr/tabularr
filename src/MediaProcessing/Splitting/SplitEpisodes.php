@@ -7,9 +7,10 @@ namespace App\MediaProcessing\Splitting;
 /**
  * The episodes one file holds, as {@see SplitEpisodeResolver} found them.
  *
- * Each list runs in the order the parts are cut. A title is the one a media manager or Plex
- * stored for the episode, and it is empty when nothing stored one, which leaves the part to
- * take its title from the file name. An absolute number is the one the scan or Sonarr stored,
+ * Each list runs in the order the parts are cut. A title is the episode's name Tabularr stores,
+ * which the merge takes from a media manager, an NFO file, a media server, or a metadata
+ * provider, and it is empty when none gave one, which leaves the part to take its title from
+ * the file name. An absolute number is the one the scan or Sonarr stored,
  * and null when none is.
  */
 final readonly class SplitEpisodes

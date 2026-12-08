@@ -48,7 +48,7 @@ A file only has a name, such as `Frieren - S01E05.mkv`. To show a poster, a summ
 | Emby | The "Display order" setting of a show, in the dialog that *Edit Metadata* opens from the show's menu in Emby. A library has no setting for it. |
 | Radarr | Radarr holds movies only, so it has no episodes to number. |
 | Sonarr | Sonarr 4 uses TVDB's aired order. Sonarr 5 has an "Episode Order" setting for each series, which you choose when you add the series. The *Edit* button on the series' page changes it only while the series has no episode files. |
-| Tabularr | The *Episode Order* setting of a library path or a title. An order the series has of its own comes before a library path's: the order Sonarr keeps for it, then an order set for the show itself in Plex, then the episode order its NFO file names, where the path reads NFO files. |
+| Tabularr | The *Episode Order* setting of a library path or a title. An order the series has of its own comes before a library path's: the order Sonarr keeps for it, then an order set for the show itself in Plex, Jellyfin, or Emby, then the episode order its NFO file names, where the path reads NFO files. |
 
 ### Which language
 
@@ -103,9 +103,9 @@ A dialog says what a save would change before you save: how many titles, how man
 
 ## Common cases
 
-### The names differ from Plex's
+### The names differ from your media server's
 
-Tabularr takes a title from Sonarr or Radarr first, then from NFO files where a path reads them, then from Plex, unless you changed *Metadata Priority*. To follow Plex instead, choose Plex as *First Source* for the path, or move it to the top of *Metadata Priority* for everything.
+Tabularr takes a title from Sonarr or Radarr first, then from NFO files where a path reads them, then from Plex, Jellyfin, and Emby in that order, unless you changed *Metadata Priority*. To follow your media server instead, choose it as *First Source* for the path, or move it to the top of *Metadata Priority* for everything.
 
 ### The episodes have the wrong names
 
@@ -117,7 +117,7 @@ Set the order that matches the files, because the files are named already. The *
 - *Set in Plex…* in the card's panel of a Plex server sets the order in Plex, and {task:79e7bc1a} sets many series at once. Plex offers only TMDB's orders, and [Plex after TVDB](plex-after-thetvdb.md) explains the choices.
 - *Set in Jellyfin…* or *Set in Emby…* in the card's panel of that server sets the order under Display order there, where the server lists it. Where it does not, the panel says why, and when the server reads the series' episodes from the other provider, it says what to change in the library's settings.
 
-*Episode Order* in Tabularr does not change Plex. It says how your files are numbered, so that Tabularr asks TMDB and TVDB for the right episodes. An order the series has of its own comes before a library path's: the order Sonarr keeps for it, then an order set for the show itself in Plex, then the episode order its NFO file names, where the path reads NFO files. Sonarr's order comes first, because Sonarr names the files.
+*Episode Order* in Tabularr does not change Plex, Jellyfin, or Emby. It says how your files are numbered, so that Tabularr asks TMDB and TVDB for the right episodes. An order the series has of its own comes before a library path's: the order Sonarr keeps for it, then an order set for the show itself in Plex, Jellyfin, or Emby, then the episode order its NFO file names, where the path reads NFO files. Sonarr's order comes first, because Sonarr names the files.
 
 ### A folder in another language
 
@@ -126,7 +126,7 @@ Set the order that matches the files, because the files are named already. The *
 3. Read *What Changes*. It says how many titles are asked for again and about how long that takes.
 4. Choose *Save*.
 
-The titles change as TMDB and TVDB answer. A show neither of them has in that language keeps the name Sonarr or Plex gives it, and so do its episodes. If Plex should match, set the "Language" setting in the library's settings in Plex too.
+The titles change as TMDB and TVDB answer. A show neither of them has in that language keeps the name Sonarr or your media server gives it, and so do its episodes. If your media server should match, set its language setting too, which [Which language](#which-language) names for each server.
 
 ### Titles as they were released
 
@@ -138,5 +138,5 @@ The titles change as TMDB and TVDB answer. A show neither of them has in that la
 ## What these settings never change
 
 - Which show or movie a folder is. The TVDB, TMDB, and IMDb IDs keep an order of their own.
-- Sonarr, Radarr, and Plex. Tabularr reads them, and a choice here writes nothing to them.
+- Sonarr, Radarr, Plex, Jellyfin, and Emby. Tabularr reads them, and a choice here writes nothing to them.
 - Your files. Only a rename you run changes a file's name.

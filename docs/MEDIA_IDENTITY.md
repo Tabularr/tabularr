@@ -849,10 +849,10 @@ not purged, and its skeleton, file-less entries included, is left alone.
 
 ## `media_files.media_item_id` is nullable
 
-`media_files.media_item_id` is nullable, through the migration
-`SchemaMigrator::makeMediaItemIdNullable()`. A live row has no item when its file has no title,
-which the next section describes. The "Purge Scanned Data" path sets it to `NULL` right before
-the ref-counted identity delete, so a purged history row does not hit a foreign-key violation.
+`media_files.media_item_id` is nullable in the schema, `CurrentSchema`. A live row has no item
+when its file has no title, which the next section describes. "Purge Scanned Data" deletes the
+file rows it purges in the same transaction as the ref-counted identity delete, so no row is left
+pointing at an item that delete removes.
 Everywhere else the link is preserved, including when files go missing and when a library or
 path is removed from the configuration.
 

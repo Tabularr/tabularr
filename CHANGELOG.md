@@ -364,6 +364,17 @@ All notable changes to this project are documented here. The format follows
 - **UI — The name column of an Episode Matching card's season table is as wide as a name of about
   30 characters with its Closest tag.** A longer order name ends in an ellipsis and shows in full
   when you point at it, and the tag beside it always shows whole.
+- **UI — A badge holds a short word, and a sentence stands beside it as text.** The Result column
+  of Set in Media Servers on Metadata Matches shows Set or Warning in a small badge and the outcome
+  as ordinary text below it, which wraps at whole words, such as "Plex's list of this order puts 2
+  files at another episode or leaves them out: S06E06, S06E07." A managed tool that cannot run on
+  the Managed Tools section of Settings says Not available in its badge and names the programs
+  Tabularr cannot find in a line below it. A badge that wraps a long value, such as a path, takes a
+  small corner instead of a round end.
+- **UI — Setup's comparison of the apps' settings and the guides name Jellyfin and Emby where a rule
+  holds for every media server.** An order set for a show in Plex, Jellyfin, or Emby comes before a
+  library path's Episode Order, and the names and episode numbers guide, the Scan & Update guide,
+  and Split Multi-Episode Files say so for all three servers.
 - **Tasks — Find Tracks Longer Than Video names the kind of track it compared.** A file listed
   as Within video now reads, for instance, "Every audio track ends within 10.0 s of the video",
   or "Every audio and subtitle track" when the run compares both, rather than "Every track".
@@ -1757,6 +1768,11 @@ All notable changes to this project are documented here. The format follows
   that shows a file as the episode at its number while the file's title names another is counted
   as showing it wrong, and so is one that shows a second copy of an episode, which waits for
   review, as another episode, as Jellyfin shows 42 of Pokémon's Season 21 copies.
+- **Connections — Look for New Orders names the media server it asked to refresh, and the series
+  each problem is about.** A run on a Jellyfin or Emby connection said it asked Plex to refresh the
+  series and pointed to Read Again from Plex, and a problem such as "Jellyfin matched this series to
+  nothing" named no series. The closing sentence now names the connection's server, each problem
+  starts with its series' name, and the task's option is called Media Server Connection.
 - **UI — Creating or revoking an API token no longer reloads the Security page.** The list of
   tokens is drawn again in place, the new token's card scrolls into view, and after a revoke the
   focus moves to the next token's Revoke button.
