@@ -379,20 +379,32 @@
     text-overflow: ellipsis;
 }
 
-/* A card's table names orders as buttons with their tags, so its name column is wider than the
-   comparison's. The name stays on its line, and tags that do not fit beside it, such as Closest
-   and the picker's tag together, wrap under it rather than end in an ellipsis that hides the
-   picker's tag. */
+/* A card's table and a series' Order tab name orders with their tags, so the name column is as wide
+   as an order's name of about 30 characters with its Closest tag, and no wider, so Used By follows
+   close after the names. */
 .pm-seasons--orders .pm-seasons__name {
-    width: 22rem;
-    min-width: 22rem;
-    max-width: 22rem;
-    line-height: 1.4;
-    white-space: normal;
+    width: calc(30ch + 4.5rem);
+    min-width: calc(30ch + 4.5rem);
+    max-width: calc(30ch + 4.5rem);
+    white-space: nowrap;
 }
 
-.pm-seasons--orders .pm-seasons__name > small {
-    white-space: nowrap;
+/* The name and its tags stand on one line. A longer name ends in an ellipsis, whole in its
+   tooltip, and the Closest tag and the comparison picker's tag stay whole beside it. */
+.pm-seasons__name-line {
+    display: flex;
+    align-items: baseline;
+    min-width: 0;
+}
+
+.pm-seasons__name-line > .pm-seasons__label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pm-seasons__name-line > small {
+    flex: none;
 }
 
 /* How many files each order holds at their own numbers, and whether Plex offers it, after the
@@ -678,19 +690,6 @@
     font-size: var(--text-sm);
 }
 
-/* A closed card's finding, where the panels of an order would stand: one sentence that names the
-   closest order and its count, and under it the line that says to click an order's name. */
-.pm-finding {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-}
-
-.pm-finding__line {
-    margin: 0;
-    color: var(--text-emphasis);
-}
-
 /* The panels of the order a card is open on, one for each place the order has to reach, side by
    side and wrapping to the card's width. Every panel has one layout: its first line names the
    place with its icon on the left and holds its state or its button on the right, and its
@@ -782,6 +781,8 @@
     font-size: var(--text-sm);
 }
 
+/* The words of a media server's line that it shows files as the wrong episode, inside the link
+   button that opens its Set Episode Order. */
 .pm-reach__wrong {
     color: var(--warning-text);
     font-weight: 600;

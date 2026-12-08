@@ -21,6 +21,7 @@ use App\MediaServer\Plexmatch\PlexmatchReaders;
 use App\MediaServer\Plexmatch\PlexmatchRecord;
 use App\MediaServer\Plexmatch\PlexmatchRepository;
 use App\MediaServer\Plexmatch\PlexmatchSeriesRepository;
+use App\MediaServer\Plexmatch\PlexmatchShownWrong;
 use App\MediaServer\Plexmatch\PlexmatchState;
 use App\MediaServer\Plexmatch\PlexmatchText;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
@@ -186,7 +187,24 @@ abstract class PlexmatchDatabaseTest extends LibraryMutationDatabaseTest
             new EpisodeOrderRepository($this->main, $this->logger, $this->factory),
             new EpisodeMapRepository($this->main, $this->logger, $this->factory),
             new MetadataProviderTitlesRegistry(['themoviedb' => $tmdb, 'thetvdb' => $tvdb]),
+            $this->shownWrong(),
         );
+    }
+
+    /**
+     * Where Plex's own listing has the episode of each file it shows wrong, by the file's path in
+     * the series folder, which a test of such a series sets.
+     *
+     * @var array<string, array{int, int}>
+     */
+    protected array $shownWrongPlaces = [];
+
+    protected function shownWrong(): PlexmatchShownWrong
+    {
+        $shownWrong = self::createStub(PlexmatchShownWrong::class);
+        $shownWrong->method('places')->willReturnCallback(fn(): Result => Result::successWithArray($this->shownWrongPlaces));
+
+        return $shownWrong;
     }
 
     protected function file(): ?string

@@ -23,6 +23,19 @@ final class OrderPrediction
     private const int NAMED = 5;
 
     /**
+     * The sentence of the panel while Tabularr keeps no read of the server's list of the order. A
+     * card is a preview, which asks a server nothing, so the panel counts no files until the Set
+     * dialog has read the list, which it does when a person opens it.
+     *
+     * @param string $server The name of the server, such as Plex or Living Room.
+     * @param string $type The name of the server's type, such as Plex or Jellyfin, which names its Set button.
+     */
+    public static function notKept(string $server, string $type): string
+    {
+        return 'Tabularr has not read ' . $server . '\'s own list of this order yet, so it counts no files here. Set in ' . ($type !== '' ? $type : 'Plex') . ' reads the list and shows what ' . $server . ' would show.';
+    }
+
+    /**
      * The sentences of the panel, or a sentence that says why the server's list could not be read.
      *
      * @param string $server The name of the server, such as Plex or Living Room.

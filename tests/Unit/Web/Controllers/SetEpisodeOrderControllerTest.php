@@ -18,12 +18,17 @@ use App\MediaServer\EpisodeOrders\MediaServerShowOrdersRegistry;
 use App\MediaServer\EpisodeOrders\OrderServerFactory;
 use App\MediaServer\EpisodeOrders\OrderTarget;
 use App\MediaServer\WatchHistory\WatchState;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
+use App\MetadataProvider\Models\ExternalIdScheme;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\System\SetEpisodeOrderSystemTask;
 use App\Web\Controllers\SetEpisodeOrderController;
 use App\Web\Http\Request;
 use App\Web\Presenters\EpisodeOrderGroup;
+use App\Web\Presenters\EpisodeOrderLine;
+use App\Web\Presenters\EpisodeOrderReviewRow;
+use App\Web\Presenters\EpisodeOrderUser;
 use App\Web\Services\EpisodeOrderReview;
 use App\Web\Services\TitleModalArt;
 use Tests\Support\EpisodeOrderDatabaseTest;
@@ -46,6 +51,9 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
 
     /** A Jellyfin server that holds the series too, or null for Plex alone. */
     private ?FakeShowOrders $jellyfin = null;
+
+    /** The series' Episode Matching row, which the dialog reads what fixes the files from. */
+    private ?EpisodeOrderReviewRow $row = null;
 
     public function testOneSeriesOpensWithOneBoxAndReadsItselfFromPlex(): void
     {
@@ -264,6 +272,25 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertStringNotContainsString('data-set-order-blocked', $html);
     }
 
+    /**
+     * EPISODE-MATCHING-WRONG-FILE-DIALOG item 1: an Episode Matching card's line opens the series on
+     * the order the server shows it in now, which the dialog reads as `now`, so the New Order menu
+     * stands on that order, Set Order has nothing to do, and the list says what the server shows of
+     * each file.
+     */
+    public function testASeriesOpensOnTheOrderTheServerShowsItInNow(): void
+    {
+        $dvd = new EpisodeOrderLine('themoviedb', 'TMDB', 'DVD', 'dvd:5eb730', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, best: true);
+        $plex = (new EpisodeOrderUser('plex', 'Plex', 'Plex shows this series.', null))->asServer(EpisodeOrderUser::SHOW_ORDER, 2, 'Plex', [0], true, connectionKey: 'plex-1');
+        $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [$dvd], 'tmdbAiring', '', '', false, true, tmdbService: 'themoviedb', usedBy: [$plex]);
+
+        $html = $this->series(['wish' => 'now']);
+        self::assertStringContainsString('data-set-order-now>', $html);
+        self::assertStringContainsString('data-set-order-blocked', $html, 'Set Order has nothing to do on the order shown now.');
+        self::assertStringContainsString('<th>Plex Shows</th><th>Shown As</th>', $html);
+        self::assertStringContainsString('data-set-order-choose="' . $dvd->plexWish(ExternalIdScheme::Tmdb) . '">Set in Plex…</button>', $html, 'What fixes the files comes from the Episode Matching row of the series.');
+    }
+
     public function testASeriesWithNoOrderChosenReadsNoMarksAndIsNotSent(): void
     {
         $html = $this->series([]);
@@ -338,6 +365,41 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $this->allowed = [ConnectionChange::EpisodeOrders];
         self::assertStringContainsString('Plex refreshes the series.', $this->controller()->refresh(self::routed('POST', [], ['connection' => 'plex-1']))->getBody());
         self::assertSame(['refresh 900'], $this->orders->asked);
+    }
+
+    /**
+     * EPISODE-MATCHING-WRONG-FILE-DIALOG, from REVIEW-EVERY-ORDER-AND-JELLYFIN-EMBY: the Set panel of
+     * an open card asks for its count as the card is drawn, and a card is a preview, which asks a
+     * server nothing (owner, 2026-12-06). So the panel counts only from a read the dialog already
+     * kept, says plainly when none is kept, and the read happens when the person opens the dialog.
+     */
+    public function testTheCardsSetCountComesOnlyFromAKeptReadAndAsksTheServerNothing(): void
+    {
+        $query = ['connection' => 'plex-1', 'wish' => 'order:tvdbDvd', 'server' => 'Plex'];
+
+        $none = $this->controller()->wouldShow(self::routed('GET', $query))->getBody();
+        self::assertSame([], $this->orders->reads, 'Opening a card on an order reads nothing from the server.');
+        self::assertStringContainsString('Tabularr has not read Plex&#039;s own list of this order yet, so it counts no files here. Set in Plex reads the list and shows what Plex would show.', $none);
+
+        $this->series(['wish' => 'order:tvdbDvd']);
+        $reads = $this->orders->reads;
+        self::assertNotSame([], $reads, 'The dialog reads the series and keeps what it read.');
+        $kept = $this->controller()->wouldShow(self::routed('GET', $query))->getBody();
+        self::assertSame($reads, $this->orders->reads, 'The kept read answers without asking the server again.');
+        self::assertStringContainsString('as the right episode in its own list of this order', $kept);
+    }
+
+    /**
+     * EPISODE-MATCHING-WRONG-FILE-DIALOG 8.4: the Refresh in Plex of an Episode Matching card's Plex
+     * panel says what reads the orders afterwards, the next sync, because no dialog stands open there.
+     */
+    public function testARefreshFromACardSaysTheNextSyncReadsTheOrders(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders];
+        $line = $this->controller()->refresh(self::routed('POST', [], ['connection' => 'plex-1', 'from' => 'card']))->getBody();
+
+        self::assertStringContainsString('Plex refreshes the series, and the next sync of it reads the orders it lists.', $line);
+        self::assertStringNotContainsString('this dialog', $line);
     }
 
     public function testTheEpisodesExportAsCsv(): void
@@ -620,6 +682,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $review = self::createStub(EpisodeOrderReview::class);
         $review->method('titleIds')->willReturnCallback(static fn(EpisodeOrderGroup $group): Result => Result::successWithArray($group === EpisodeOrderGroup::Switch ? [1] : []));
         $review->method('linesFor')->willReturn(Result::successWithArray([]));
+        $review->method('rowFor')->willReturnCallback(fn(): Result => Result::successWithNullableObject($this->row, EpisodeOrderReviewRow::class));
         $review->method('available')->willReturn(true);
         $review->method('fetchOrders')->willReturnCallback(function (int $titleId): Result {
             $this->fetched[] = $titleId;

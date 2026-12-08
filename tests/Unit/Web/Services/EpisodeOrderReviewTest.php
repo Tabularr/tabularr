@@ -790,6 +790,23 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
      * when it follows its library, and the Used in Tabularr tag of the order Tabularr numbers the
      * series by says where it came from.
      */
+    /** The Plex panel warns of the hints Tabularr wrote, so the row names their order, and an emptied file holds none. */
+    public function testARowNamesTheOrderOfTheHintsTabularrWrote(): void
+    {
+        $this->series(1, fits: 0);
+        $this->order(1, '', same: 1, other: 1);
+        $row = fn(): EpisodeOrderReviewRow => $this->review()->rowFor(1)->getValue() ?? self::fail('no row');
+        self::assertSame('', $row()->hintsOrder);
+
+        $records = new \App\MediaServer\Plexmatch\PlexmatchRepository($this->main, $this->logger, $this->factory);
+        $written = new \App\MediaServer\Plexmatch\PlexmatchRecord('/plexmatch/Some Show', 1, \App\MediaServer\Plexmatch\PlexmatchState::Written, 'abc', [], 'tmdbAiring');
+        self::assertTrue($records->save($written)->isSuccess());
+        self::assertSame('tmdbAiring', $row()->hintsOrder);
+
+        self::assertTrue($records->save(new \App\MediaServer\Plexmatch\PlexmatchRecord('/plexmatch/Some Show', 1, \App\MediaServer\Plexmatch\PlexmatchState::Emptied, 'def', [], 'tmdbAiring'))->isSuccess());
+        self::assertSame('', $row()->hintsOrder, 'An emptied file gives no file an episode.');
+    }
+
     public function testARowSaysWhichOrderPlexShowsAndWhichTabularrUses(): void
     {
         $this->series(1, fits: 0);
@@ -1774,6 +1791,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
                 $providers,
             ),
             new \App\Tasks\Execution\TaskRegistry(),
+            new \App\MediaServer\Plexmatch\PlexmatchRepository($this->main, $this->logger, $this->factory),
         );
     }
 

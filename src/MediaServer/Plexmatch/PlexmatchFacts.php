@@ -22,6 +22,7 @@ final readonly class PlexmatchFacts
      * @param string $fittingListed What Plex calls another order it lists that has every file at its own number, or '' for none.
      * @param bool $currentIsTmdb Whether the order Plex shows the series in is one of TMDB's, whose numbers a line holds.
      * @param bool $unread Whether an order Plex lists, or the stored members of the order it shows the series in, are not counted.
+     * @param int $shownWrong How many files the Plex libraries that hold the series show as the wrong episode or as no episode.
      */
     public function __construct(
         public int $places,
@@ -32,5 +33,6 @@ final readonly class PlexmatchFacts
         public string $fittingListed,
         public bool $currentIsTmdb,
         public bool $unread,
+        public int $shownWrong = 0,
     ) {}
 }

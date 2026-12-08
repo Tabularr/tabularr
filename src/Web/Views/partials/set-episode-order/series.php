@@ -11,6 +11,8 @@ use App\Web\Help\HelpSubject;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\EpisodeOrderFix;
+use App\Web\Presenters\EpisodeOrderWayAction;
 use App\Web\Presenters\LearnMore;
 use App\Web\Presenters\OrderPreview;
 use App\Web\Presenters\ValueTitle;
@@ -20,7 +22,16 @@ use App\Web\Presenters\ViewEscape;
  * One series of the Set Episode Order in Media Servers dialog: its order, the orders Plex offers, and each episode
  * before and after. Choosing an order draws it again.
  *
+ * On the order the server shows the series in now, which an Episode Matching card opens it on to show
+ * the files the server shows as the wrong episode, the list shows every episode as the server shows it
+ * now, with those files tinted in the warning tone, and the top of the series counts them and says what
+ * fixes them: an order the server lists that has every file at its own number, with a button that
+ * chooses it, or that none does and what to do in the server instead. `app/set-episode-order` scrolls
+ * the first such file into view.
+ *
  * @var OrderPreview $preview
+ * @var EpisodeOrderFix|null $fix What fixes the files the server shows wrong, on the order it shows now.
+ * @var string $serverName The name of the media server's connection, which the count names.
  * @var string $mode One of the controller's dialogs.
  * @var string $connection
  * @var bool $allowed Whether the connection lets the app set orders.
@@ -32,10 +43,39 @@ $now = $now ?? time();
 $optionName = static fn(string $text): string => '<span class="option-name">' . ViewEscape::escape($text) . '</span>';
 $show = $preview->shows[0] ?? null;
 $plan = $preview->plan;
-$shown = $plan !== null && !$plan->isSame() && $mode === SetEpisodeOrderController::SET;
+$fix = ($fix ?? null) instanceof EpisodeOrderFix ? $fix : null;
+$serverName = isset($serverName) && is_string($serverName) && $serverName !== '' ? $serverName : $preview->server;
+// The order the server shows the series in now, where the list says what the server shows of each file.
+$orderNow = $mode === SetEpisodeOrderController::SET && $preview->showsOrderNow();
+$shown = $plan !== null && $mode === SetEpisodeOrderController::SET && ($orderNow || !$plan->isSame());
 $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish()], '', '&', PHP_QUERY_RFC3986);
 ?>
-<div class="so-stack so-one" data-set-order-read data-set-order-order="<?= ViewEscape::escape($preview->wish()) ?>"<?= $preview->preservesWatchHistory() ? ' data-set-order-preserve' : '' ?><?= $preview->canBeSet() ? '' : ' data-set-order-blocked' ?><?= $preview->kept ? ' data-set-order-kept' : '' ?>>
+<div class="so-stack so-one" data-set-order-read data-set-order-order="<?= ViewEscape::escape($preview->wish()) ?>"<?= $preview->preservesWatchHistory() ? ' data-set-order-preserve' : '' ?><?= $preview->canBeSet() ? '' : ' data-set-order-blocked' ?><?= $preview->kept ? ' data-set-order-kept' : '' ?><?= $orderNow ? ' data-set-order-now' : '' ?>>
+    <?php if ($orderNow): ?>
+        <?php
+        $wrongNow = $preview->shownWrongCount();
+        $fixHtml = match (true) {
+            $fix === null || $wrongNow === 0 => '',
+            $fix->order !== ''               => $optionName($fix->order) . ViewEscape::escape($fix->sentences[0] ?? ''),
+            default                          => ViewEscape::escape(implode(' ', $fix->sentences)),
+        };
+        $hintsBusy = Icon::BusySpinner->html('fa-spin pm-busy');
+        $choose = match (true) {
+            $fix === null || $wrongNow === 0 => '',
+            $fix->wish !== ''                => '<button type="button" class="btn btn--sm btn--primary" data-action="set-episode-order.choose-order" data-set-order-choose="' . ViewEscape::escape($fix->wish) . '">' . ViewEscape::escape($fix->setLabel) . '</button>',
+            // The run's line takes the button's place, and the card is drawn again once the run ends.
+            $fix->writesHints                => '<span data-set-order-hints><button type="button" class="btn btn--sm btn--primary btn--holds-press" hx-post="/ui/title/' . (int) $preview->titleId . '/episode-ways/' . EpisodeOrderWayAction::WritePlexmatch->value . '" hx-target="closest [data-set-order-hints]" hx-swap="innerHTML" hx-disabled-elt="this" hx-indicator="closest [data-set-order-hints]" data-tooltip="Starts Write .plexmatch Files on this series">' . $hintsBusy . ' Write Files</button></span>',
+            default                          => '',
+        };
+        ?>
+        <?= Callout::html(
+            '<span data-set-order-now-count>' . ViewEscape::escape($preview->shownWrongSentence($serverName)) . '</span>' . ($fixHtml === '' ? '' : ' <span data-set-order-now-fix>' . $fixHtml . '</span>'),
+            $wrongNow > 0 ? CalloutTone::Warning : CalloutTone::Info,
+            $wrongNow > 0 ? Icon::StatusWarning : Icon::StatusInfo,
+            small: true,
+            trailing: $choose,
+        ) ?>
+    <?php endif; ?>
     <?php if ($preview->problem !== ''): ?>
         <?= Callout::html(ViewEscape::escape($preview->problem), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
     <?php endif; ?>
@@ -89,7 +129,7 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
             </div>
         </div>
     <?php endif; ?>
-    <?php if ($plan !== null): ?>
+    <?php if ($plan !== null && !$orderNow): ?>
         <div class="so-sum">
             <?= Badge::parts([...$preview->badges(), ...$preview->markBadges()], small: true) ?>
         </div>
@@ -100,7 +140,9 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
         // library's count, which app/set-episode-order shows when the toolbar switches libraries.
         $filterCounts = $preview->filterCounts();
         $firstLibrary = $plan->shows !== [] ? $plan->shows[0]->remoteId : '';
-        $filters = [['', 'All'], ['change', 'Changes'], ['wrong', 'Not Right'], ['mix', 'Watch History Mixes']];
+        $filters = $orderNow
+            ? [['', 'All'], ['shown', 'Shown as Wrong']]
+            : [['', 'All'], ['change', 'Changes'], ['wrong', 'Not Right'], ['mix', 'Watch History Mixes']];
         ?>
         <div class="list-toolbar so-toolbar">
             <?php if (count($plan->shows) > 1): ?>

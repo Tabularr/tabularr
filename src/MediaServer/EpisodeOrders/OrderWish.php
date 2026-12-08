@@ -9,7 +9,7 @@ final readonly class OrderWish
 {
     public function __construct(public OrderWishKind $kind, public string $orderId = '') {}
 
-    /** Reads `order:<id>`, `library`, `best`, `pin`, or `undo`. Null for any other text. */
+    /** Reads `order:<id>`, `library`, `best`, `pin`, `undo`, or `now`. Null for any other text. */
     public static function of(string $text): ?self
     {
         [$name, $id] = [...explode(':', $text, 2), ''];

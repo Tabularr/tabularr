@@ -7,9 +7,10 @@ namespace App\Web\Presenters;
 /**
  * One panel under an Episode Matching card's season table: one place the card's order has to
  * reach, such as Tabularr, a Plex server, or the files on disk, and what that place needs. A panel
- * says Done, a button, Not needed, Not possible, or Check in the server with its reason, and names
- * no order but the card's, which its sentences call "this order", except a server's panel that
- * points to another order it lists because it shows files wrong in the card's.
+ * says Done, a button, Not needed, Not possible, Not counted, Not yet, or Check in the server with
+ * its reason, and names no order but the card's, which its sentences call "this order", except a
+ * server's panel and the .plexmatch panel, which point to another order Plex lists because it shows
+ * files wrong in the card's.
  */
 final readonly class EpisodeOrderReach
 {
@@ -27,6 +28,15 @@ final readonly class EpisodeOrderReach
 
     /** Tabularr cannot move the place to the card's order, which the reason says why. */
     public const string NOT_POSSIBLE = 'not-possible';
+
+    /**
+     * Tabularr has not counted the files in the card's order yet, so the panel gives no advice, and
+     * Tabularr's panel offers Fetch Other Orders, which counts them.
+     */
+    public const string NOT_COUNTED = 'not-counted';
+
+    /** The place's button is offered once something under way ends, which the reason names. */
+    public const string NOT_YET = 'not-yet';
 
     /**
      * The server shows the series in the card's order but shows some of its files as the wrong
@@ -63,8 +73,9 @@ final readonly class EpisodeOrderReach
      *                          name only the site.
      * @param string $fact What a media server shows of the series now, such as "Plex shows all 100
      *                     files as the right episode.", under the panel's state, '' for any other place.
-     * @param bool $factWrong Whether the server shows some files wrong, which links the fact to
-     *                        the files it shows wrong.
+     * @param bool $factWrong Whether the server shows some files wrong, which makes the fact a
+     *                        button that opens the server's Set Episode Order on the order it
+     *                        shows the series in now, with those files marked.
      * @param string $warn A sentence that stands before the panel's button, which says what pressing
      *                     it would make worse, '' for none.
      * @param string $connection The key of the media server's connection Set Episode Order opens on,
@@ -133,6 +144,8 @@ final readonly class EpisodeOrderReach
             self::DONE         => 'Done',
             self::NOT_NEEDED   => 'Not needed',
             self::NOT_POSSIBLE => 'Not possible',
+            self::NOT_COUNTED  => 'Not counted',
+            self::NOT_YET      => 'Not yet',
             self::CHECK        => match ($this->typeLabel) {
                 'Jellyfin' => 'Check in Jellyfin',
                 'Emby'     => 'Check in Emby',

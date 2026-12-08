@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Presenters;
 
+use App\Connections\Jellyfin\Support\JellyfinFamilyItemMapper;
 use App\Library\EpisodeGuard\HeldEpisode;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\MediaServer\EpisodeOrders\PlannedEpisode;
@@ -158,6 +159,24 @@ final class OrderPreviewTest extends TestCase
     }
 
     /**
+     * Jellyfin and Emby list their Aired order under the empty ID, which on Plex means Library
+     * Default, and they have no library order. So Closest Order on Aired selects Aired, the one
+     * choice of the menu with that ID, and the menu offers no Library Default.
+     */
+    public function testAJellyfinSeriesOnAiredSelectsAiredAndOffersNoLibraryDefault(): void
+    {
+        $show = new ServerShow('j1', 'j1', 'Some Show', 2019, 'lib', 'Series', '', JellyfinFamilyItemMapper::offeredOrders(false), '', null, 3, numbersByFile: true);
+        $preview = new OrderPreview(1, 'Some Show', [$show], '', '', null, server: 'Jellyfin');
+
+        self::assertSame([['value' => 'library', 'label' => 'Aired']], array_values(array_map(
+            static fn(array $choice): array => ['value' => $choice['value'], 'label' => $choice['label']],
+            array_filter($preview->choices(), static fn(array $choice): bool => $choice['selected']),
+        )));
+        self::assertNotContains('Library Default', array_column($preview->choices(), 'label'));
+        self::assertSame('library', $preview->wish(), 'The wish that sets the empty ID, which is Aired on Jellyfin.');
+    }
+
+    /**
      * An order Plex stopped offering carries the words Order Now says of it, so the menu and both
      * columns agree before a person chooses it.
      */
@@ -207,6 +226,40 @@ final class OrderPreviewTest extends TestCase
         $plan = new EpisodeOrderPlan(1, [self::show('900', '1')], 'tvdbDvd', ['900' => $episodes]);
 
         return new OrderPreview(1, 'Some Show', $plan->shows, 'tvdbDvd', '', $plan);
+    }
+
+    /**
+     * EPISODE-MATCHING-WRONG-FILE-DIALOG item 1: on the order the server shows the series in now,
+     * the dialog counts the files the server shows as another episode or as none, in the words an
+     * Episode Matching card counts them with, and a chosen order that changes something does not.
+     */
+    public function testTheOrderShownNowCountsTheFilesTheServerShowsWrong(): void
+    {
+        $show = self::show('900', '1', 'tvdbDvd');
+        $wrong = self::planned('1', 'A', 'B', 'B');
+        $right = self::planned('2', 'B', 'B', 'B');
+        $none = new PlannedEpisode(new ServerEpisode('3', 1, 3, '', '', null, []), $right->held, null, ['3']);
+
+        self::assertTrue(self::shownNow($show, [$wrong])->showsOrderNow());
+        self::assertSame(1, self::shownNow($show, [$wrong, $right])->shownWrongCount());
+        self::assertSame('Plex Main shows 1 file as the wrong episode.', self::shownNow($show, [$wrong, $right])->shownWrongSentence('Plex Main'));
+        self::assertSame('Plex Main shows 1 file as the wrong episode and 1 file as no episode.', self::shownNow($show, [$wrong, $right, $none])->shownWrongSentence('Plex Main'));
+        self::assertSame('Plex Main shows 1 file as no episode.', self::shownNow($show, [$right, $none])->shownWrongSentence('Plex Main'));
+        self::assertSame('Plex Main shows no file as the wrong episode.', self::shownNow($show, [$right])->shownWrongSentence('Plex Main'));
+        $counts = self::shownNow($show, [$wrong, $right, $none])->filterCounts();
+        self::assertSame([['900' => 3], ['900' => 2]], [$counts[''], $counts['shown']], 'The Wrong Episodes filter counts the files shown wrong now.');
+        self::assertFalse((new OrderPreview(7, 'Some Show', [$show], 'tvdbAiring', '', new EpisodeOrderPlan(7, [$show], 'tvdbAiring', ['900' => [$wrong]])))->showsOrderNow());
+        self::assertFalse((new OrderPreview(7, 'Some Show', [$show], 'tvdbDvd', 'Gone.', new EpisodeOrderPlan(7, [$show], 'tvdbDvd', ['900' => [$wrong]])))->showsOrderNow(), 'A problem says why instead.');
+    }
+
+    /**
+     * The preview of series 900 on the order the server shows it in now, with these files.
+     *
+     * @param list<PlannedEpisode> $episodes
+     */
+    private static function shownNow(ServerShow $show, array $episodes): OrderPreview
+    {
+        return new OrderPreview(7, 'Some Show', [$show], 'tvdbDvd', '', new EpisodeOrderPlan(7, [$show], 'tvdbDvd', ['900' => $episodes]));
     }
 
     /** @param list<string>|null $origins */

@@ -239,9 +239,12 @@ final class ServarrSyncPersistenceTest extends RecordedSyncDatabaseTest
         self::assertSame(2, $this->db->querySingle('SELECT count(*) FROM media_titles'));
     }
 
-    /** Remote absence preserves identity and decoration while counting one failed title. */
+    /**
+     * A manager that answers it no longer holds a title keeps the title's identity, records one
+     * negative probe, and lets the title go, so none of its rows of the title stay.
+     */
     #[DataProvider('products')]
-    public function testRemoteAbsencePreservesRowsAndRecordsOneNegativeProbe(string $product): void
+    public function testRemoteAbsenceKeepsIdentityReleasesTheManagersRowsAndRecordsOneNegativeProbe(string $product): void
     {
         $service = $this->service($product);
         $service->syncChangedTitles($product, [$this->titlePath]);
@@ -252,10 +255,10 @@ final class ServarrSyncPersistenceTest extends RecordedSyncDatabaseTest
         self::assertSame([], $stats->getUpdatedTitleIds());
         self::assertSame([], $stats->getUpsertedFileIds());
         self::assertSame(2, $this->db->querySingle('SELECT count(*) FROM media_titles'));
-        self::assertSame(1, $this->db->querySingle('SELECT count(*) FROM mediamanager_titles'));
-        self::assertSame(1, $this->db->querySingle('SELECT count(*) FROM mediamanager_files'));
+        self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM mediamanager_titles'));
+        self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM mediamanager_files'));
         self::assertSame('1', $this->db->querySingle('SELECT group_concat(media_title_id) FROM mediamanager_title_absences'));
-        self::assertSame([[1]], $this->merged);
+        self::assertSame([[1], [1]], $this->merged);
     }
 
     /** A failed lookup leaves the title unprobed so recovery can retry it. */

@@ -75,9 +75,11 @@ function outOfBandPairs(fragment, selectOob) {
  * @param {Element} target the live region
  * @param {string} html the response markup
  * @param {string} [select] the selector that picks the region's content from the response, as `hx-select` does
+ * @param {{keep?: string}} [extra] what the patch also leaves as it is, as `app/dom-morph`'s `keep` says
  * @returns {boolean} whether the region was patched, false when the response is left to HTMX
  */
-export function patchLiveRegion(target, html, select = "") {
+export function patchLiveRegion(target, html, select = "", extra = {}) {
+    const options = {...MORPH_OPTIONS, ...extra};
     const template = document.createElement("template");
     template.innerHTML = html;
     const fragment = template.content;
@@ -103,18 +105,18 @@ export function patchLiveRegion(target, html, select = "") {
     }
 
     outOfBand.forEach(([live, part]) => {
-        morphElement(live, part, MORPH_OPTIONS);
+        morphElement(live, part, options);
         window.htmx?.process(live);
     });
     if (self === null) {
-        morphChildren(target, content, MORPH_OPTIONS);
+        morphChildren(target, content, options);
         processInside(target);
         return true;
     }
     // A patch writes every attribute of the response, so the opt-in rides along with it, and
     // HTMX reads the region again only when the answer changed its attributes.
     self.setAttribute(LIVE_MORPH_ATTRIBUTE, "");
-    morphElement(target, self, MORPH_OPTIONS);
+    morphElement(target, self, options);
     window.htmx?.process(target);
     return true;
 }

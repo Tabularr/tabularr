@@ -13,6 +13,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CsvWriter;
+use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -31,6 +32,7 @@ use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Presenters\DirectOrderSet;
 use App\Web\Presenters\EmptyState;
+use App\Web\Presenters\EpisodeOrderFix;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\OrderPrediction;
 use App\Web\Presenters\OrderPreview;
@@ -123,37 +125,72 @@ final class SetEpisodeOrderController
         };
     }
 
-    /** GET /partials/title/{id}/set-episode-order, one series in the order chosen. */
+    /**
+     * GET /partials/title/{id}/set-episode-order, one series in the order chosen. On the order the
+     * server shows the series in now, where the server shows files as the wrong episode, the series
+     * comes with what fixes them, read from the series' Episode Matching row.
+     */
     public function series(Request $request): Response
     {
         $read = $this->read($request)->log($this->resultHandler, __METHOD__);
         $row = $request->getBoolQuery('row');
+        $key = $request->getStringQuery('connection');
+        $connection = $this->preview->connection($key);
+        $dates = $this->dates->forBrowser((string) $request->getHeader('Accept-Language', ''));
+        $preview = $read->isSuccess() ? $read->getValue() : new OrderPreview($request->getRouteId() ?? 0, '', [], null, ReaderMessage::of($read), null);
 
         return Response::html($this->viewRenderer->render($row ? 'partials/set-episode-order/row.php' : 'partials/set-episode-order/series.php', [
-            'preview'       => $read->isSuccess() ? $read->getValue() : new OrderPreview($request->getRouteId() ?? 0, '', [], null, ReaderMessage::of($read), null),
+            'preview'       => $preview,
             'mode'          => $request->getStringQuery('mode'),
-            'connection'    => $request->getStringQuery('connection'),
-            'allowed'       => $this->preview->connection($request->getStringQuery('connection'))?->allows(ConnectionChange::EpisodeOrders) ?? false,
-            'dateFormatter' => $this->dates->forBrowser((string) $request->getHeader('Accept-Language', '')),
+            'connection'    => $key,
+            'serverName'    => $connection->name ?? $preview->server,
+            'allowed'       => $connection?->allows(ConnectionChange::EpisodeOrders) ?? false,
+            'dateFormatter' => $dates,
             'now'           => time(),
+            'fix'           => $row ? null : $this->fix($preview, $key, $dates),
         ]));
+    }
+
+    /**
+     * What fixes the files the server shows as the wrong episode, where the dialog shows the order
+     * the server shows the series in now and the server shows some, else null.
+     */
+    private function fix(OrderPreview $preview, string $connection, DateFormatter $dates): ?EpisodeOrderFix
+    {
+        $wrong = $preview->showsOrderNow() ? $preview->shownWrongCount() : 0;
+        $found = $wrong === 0 ? null : $this->review->rowFor($preview->titleId)->log($this->resultHandler, __METHOD__);
+        $row = $found !== null && $found->isSuccess() ? $found->getValue() : null;
+
+        return $row === null ? null : EpisodeOrderFix::of($row, $connection, $wrong, $dates);
     }
 
     /**
      * GET /partials/title/{id}/set-episode-order/would-show, the sentence of the Set panel of an
      * Episode Matching card, counted from the server's own list of the order the card is open on.
-     * It reads the series as the dialog does, from what the dialog kept where that holds and from
-     * the server otherwise, and keeps what it read, so the dialog shows the series at once later.
+     * A card is a preview, which asks a server nothing, so it counts only from the read the Set
+     * dialog kept, and says plainly when none is kept, because the dialog reads the list when a
+     * person opens it.
      */
     public function wouldShow(Request $request): Response
     {
-        $read = $this->read($request)->log($this->resultHandler, __METHOD__);
+        $titleId = $request->getRouteId() ?? 0;
+        $connection = $this->preview->connection($request->getStringQuery('connection'));
         $server = $request->getStringQuery('server');
-        $preview = $read->isSuccess() ? $read->getValue() : new OrderPreview($request->getRouteId() ?? 0, '', [], null, ReaderMessage::of($read), null);
+        if ($connection === null) {
+            return Response::html($this->viewRenderer->render('partials/review-matches-would-show.php', ['sentence' => 'That series is no longer on the media server.']));
+        }
+        $type = OrderServer::labelOf($connection);
+        $server = $server !== '' ? $server : $type;
+        $read = $this->preview->readMany($connection, [$titleId => OrderWish::of($request->getStringQuery('wish'))], keptOnly: true)->log($this->resultHandler, __METHOD__);
+        $one = $read->isSuccess() ? $read->getValue()[$titleId] ?? null : null;
+        $failed = $read->isFailure() ? ReaderMessage::of($read) : ($one !== null && $one->isFailure() ? ReaderMessage::of($one) : '');
+        $sentence = match (true) {
+            $failed !== '' => OrderPrediction::sentences(new OrderPreview($titleId, '', [], null, $failed, null), $server),
+            $one === null  => OrderPrediction::notKept($server, $type),
+            default        => OrderPrediction::sentences($one->getValue(), $server),
+        };
 
-        return Response::html($this->viewRenderer->render('partials/review-matches-would-show.php', [
-            'sentence' => OrderPrediction::sentences($preview, $server !== '' ? $server : $preview->server),
-        ]));
+        return Response::html($this->viewRenderer->render('partials/review-matches-would-show.php', ['sentence' => $sentence]));
     }
 
     /**
@@ -282,7 +319,12 @@ final class SetEpisodeOrderController
         return Cast::toUniquePositiveIntList(is_array($titles) ? $titles : explode(',', Cast::toString($titles)));
     }
 
-    /** POST /ui/title/{id}/set-episode-order/refresh asks the media server to fetch the series' metadata again. */
+    /**
+     * POST /ui/title/{id}/set-episode-order/refresh asks the media server to fetch the series'
+     * metadata again. The dialog's button and the Plex panel of an Episode Matching card both ask
+     * it, and `from=card` says the answer stands on the card, where no dialog shows the orders, so
+     * it names the next sync, which reads them.
+     */
     public function refresh(Request $request): Response
     {
         $titleId = $request->getRouteId();
@@ -301,7 +343,13 @@ final class SetEpisodeOrderController
 
         return Response::html($asked->isFailure()
             ? self::errorLine(ReaderMessage::of($asked))
-            : EmptyState::line(OrderServer::labelOf($connection) . ' refreshes the series. Open this dialog again in a minute for its orders.', Icon::StatusInfo, attributes: ['role' => 'status']));
+            : EmptyState::line(
+                OrderServer::labelOf($connection) . ($request->getStringInput('from') === 'card'
+                    ? ' refreshes the series, and the next sync of it reads the orders it lists.'
+                    : ' refreshes the series. Open this dialog again in a minute for its orders.'),
+                Icon::StatusInfo,
+                attributes: ['role' => 'status'],
+            ));
     }
 
     /** GET /ui/title/{id}/set-episode-order.csv, the episodes of one series before and after. */

@@ -8,6 +8,9 @@ use App\Connections\Jellyfin\Support\JellyfinFamilyItemMapper;
 use App\Connections\Plex\Support\PlexItemMapper;
 use App\Connections\Registry\Connection;
 use App\Core\Utils\RowCast;
+use App\MediaServer\EpisodeOrders\OrderServer;
+use App\MediaServer\EpisodeOrders\OrderWish;
+use App\MediaServer\EpisodeOrders\OrderWishKind;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
 use App\MediaServer\EpisodeOrders\ServerShow;
 use App\MediaServer\EpisodeOrders\ShowOrder;
@@ -93,6 +96,100 @@ final class OrderTargetRepositoryTest extends EpisodeOrderDatabaseTest
         self::assertSame('Tabularr cannot tell which episodes Jellyfin shows in DVD for this series, because it holds no order of TMDB or TVDB that DVD names.', $guids('dvd'), 'Two DVD groups: which one Jellyfin shows is not known.');
     }
 
+    /**
+     * Jellyfin reads this series' episodes from TVDB, so the best fit is the TVDB order that fits
+     * best, by the ID Jellyfin gives it, even though a TMDB order is counted, and before any TVDB
+     * order is counted the refusal names TVDB and Jellyfin.
+     */
+    public function testAJellyfinSeriesReadFromTvdbIsOfferedTheTvdbOrderThatFitsBest(): void
+    {
+        $jellyfin = $this->readFrom(5, 'jellyfin', 'tvdb_id');
+        $this->counted('themoviedb', 'aired', '', 9);
+        $show = new ServerShow('j1', 'j1', 'Some Show', 2019, 'lib', 'Series', '', JellyfinFamilyItemMapper::offeredOrders(false), '', null, 1, numbersByFile: true);
+
+        self::assertSame('No TVDB order is counted yet, and Jellyfin reads this series from TVDB.', $this->best($jellyfin, $show));
+
+        $this->counted('thetvdb', 'aired', '', 2);
+        $this->counted('thetvdb', 'dvd', '', 3);
+        self::assertSame('dvd', $this->best($jellyfin, $show), 'Jellyfin shows TVDB\'s DVD order under DVD.');
+
+        $this->counted('thetvdb', 'alternate', 'altdvd', 4);
+        self::assertSame('altdvd', $this->best($jellyfin, $show), 'One of TVDB\'s alternate orders, which Jellyfin names by its season type.');
+    }
+
+    /**
+     * Emby reads this series' episodes from TMDB, so the best fit is TMDB's, though a TVDB order
+     * that Emby also offers has more files at their own number.
+     */
+    public function testAnEmbySeriesReadFromTmdbIsOfferedTheTmdbOrderThatFitsBest(): void
+    {
+        $emby = $this->readFrom(6, 'emby', 'tmdb_id');
+        $this->counted('thetvdb', 'dvd', '', 9);
+        $show = new ServerShow('e1', 'e1', 'Some Show', 2019, 'lib', 'Series', '', JellyfinFamilyItemMapper::offeredOrders(true), '', null, 1, numbersByFile: true);
+
+        self::assertSame('No TMDB order is counted yet, and Emby reads this series from TMDB.', $this->best($emby, $show));
+
+        $this->counted('themoviedb', 'aired', '', 3);
+        $target = $this->targets()->targets($emby, [1])->getValue()[0];
+        self::assertSame(['aired', ExternalIdScheme::Tmdb], [$target->bestOrder, $target->provider()]);
+        self::assertSame('', $this->best($emby, $show), 'Emby\'s Aired, which is TMDB\'s aired order for a series Emby reads from TMDB, and not Emby\'s DVD.');
+    }
+
+    /** Plex reads this series' episodes from TMDB, so the best fit is TMDB's order by Plex's ID for it. */
+    public function testAPlexSeriesIsOfferedTheTmdbOrderThatFitsBest(): void
+    {
+        $plex = $this->readFrom(2, 'plex', 'tmdb_id');
+        $this->counted('thetvdb', 'aired', '', 9);
+        $show = new ServerShow('900', $this->orders->guid, 'Some Show', 2019, 'lib', 'TV Shows', '', self::offered(self::AFTER_THE_REFRESH), 'tmdbAiring', null, 1);
+
+        self::assertSame('No TMDB order is counted yet, and Plex reads this series from TMDB.', $this->best($plex, $show));
+
+        $this->counted('themoviedb', 'aired', '', 2);
+        $this->counted('themoviedb', 'alternate', '638e16530e64af00deabedd4', 3);
+        self::assertSame('tmdbGroup-638e16530e64af00deabedd4', $this->best($plex, $show));
+    }
+
+    /**
+     * A series of a media server whose episodes hold an ID of one provider, with the providers
+     * TMDB as connection 3 and TVDB as connection 4.
+     *
+     * @param string $idColumn `tmdb_id` or `tvdb_id`, the provider the server reads the series from.
+     */
+    private function readFrom(int $connectionId, string $type, string $idColumn): Connection
+    {
+        $this->providers = true;
+        $now = self::NOW;
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (3, 'tmdb-1', 'TMDB', 'themoviedb'), (4, 'tvdb-1', 'TVDB', 'thetvdb')");
+        if ($type !== 'plex') {
+            $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES ({$connectionId}, '{$type}-1', 'Den', '{$type}')");
+            $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, guid, created_at, updated_at) VALUES (1, {$connectionId}, '{$type}', 's1', 's1', '{$now}', '{$now}')");
+        }
+        $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (9001, 11, 1, 99, '{$now}', '{$now}')");
+        $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_id, {$idColumn}, created_at, updated_at) VALUES (9001, {$connectionId}, '{$type}', 'e9001', 1234, '{$now}', '{$now}')");
+
+        return $type === 'plex' ? $this->connection() : new Connection($type . '-1', 'Den', $type, true, '127.0.0.1', 8096, false, '', 'key', '');
+    }
+
+    /** An order of TMDB or TVDB that Tabularr counted for the series, with `$atNumber` files at their own number. */
+    private function counted(string $service, string $kind, string $orderId, int $atNumber): void
+    {
+        $now = self::NOW;
+        $connectionId = $service === 'themoviedb' ? 3 : 4;
+        $this->exec("INSERT INTO metadataprovider_episode_orders (media_title_id, connection_id, service, episode_order, order_id, name, seasons_json, at_number, at_another, needs_review, without_match, fetched_at, created_at, updated_at, members_json)
+            VALUES (1, {$connectionId}, '{$service}', '{$kind}', '{$orderId}', 'Order', '{\"1\":1}', {$atNumber}, 0, 0, 0, '{$now}', '{$now}', '{$now}', '[]')");
+    }
+
+    /** The order the best fit sets on the server, or why it sets none. */
+    private function best(Connection $connection, ServerShow $show): string
+    {
+        $target = $this->targets()->targets($connection, [1])->getValue()[0];
+        $wish = OrderWish::of(OrderWishKind::Best->value);
+        self::assertNotNull($wish);
+        $resolved = $this->planner()->resolve($target, [$show], $wish, null, false, OrderServer::labelOf($connection));
+
+        return $resolved->isSuccess() ? $resolved->getValue() : $resolved->getMessage();
+    }
+
     private bool $providers = false;
 
     #[\Override]
@@ -134,7 +231,7 @@ final class OrderTargetRepositoryTest extends EpisodeOrderDatabaseTest
         return $offered;
     }
 
-    private function orderServer(): \App\MediaServer\EpisodeOrders\OrderServer
+    private function orderServer(): OrderServer
     {
         $server = $this->orderServers()->create($this->connection());
         self::assertNotNull($server);

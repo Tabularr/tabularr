@@ -124,11 +124,18 @@ final readonly class EpisodeOrderLine
      */
     public function plexWish(ExternalIdScheme $scheme): string
     {
-        [$kind, $groupId] = [...explode(':', $this->value, 2), ''];
-        $order = EpisodeOrder::tryFrom($kind);
-        $orderId = $order === null ? '' : ServerShow::orderIdOf($scheme, $order, $groupId);
+        $orderId = $this->plexOrderId($scheme);
 
         return $orderId === '' ? '' : OrderWish::forOrder($orderId)->toString();
+    }
+
+    /** Plex's own ID of the order, such as `tmdbAiring`, '' for an order Plex has no ID for. */
+    public function plexOrderId(ExternalIdScheme $scheme): string
+    {
+        [$kind, $groupId] = [...explode(':', $this->value, 2), ''];
+        $order = EpisodeOrder::tryFrom($kind);
+
+        return $order === null ? '' : ServerShow::orderIdOf($scheme, $order, $groupId);
     }
 
     /** The order's name with its provider's. */

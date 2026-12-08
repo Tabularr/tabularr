@@ -335,6 +335,10 @@ final class HxSwapModesArePinnedTest extends TestCase
             // Write .plexmatch Files and Rename Files say beside their buttons that the task is queued.
             ['hx-target=next .pm-reach__status', 'innerHTML'],
             ['hx-target=next .pm-reach__status', 'innerHTML'],
+            // Tabularr's panel offers Fetch Other Orders for an order not counted yet, which draws the card again.
+            ['hx-target=closest [data-match-target]', 'outerHTML'],
+            // Plex's panel offers Refresh in Plex, whose answer stands beside its button.
+            ['hx-target=next .pm-reach__status', 'innerHTML'],
             // The Set panel's sentence is replaced by what the server's own list of the order gives.
             ['hx-get=(php)', 'outerHTML'],
         ],
@@ -361,6 +365,7 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['id=scan-libraries-btn', 'none'],
         ],
         'partials/set-episode-order/series.php' => [
+            ['hx-target=closest [data-set-order-hints]', 'innerHTML'],
             ['hx-target=closest [data-set-order-refresh]', 'innerHTML'],
         ],
         'partials/settings-bundle-modals.php' => [

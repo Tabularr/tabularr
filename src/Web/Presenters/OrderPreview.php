@@ -11,6 +11,7 @@ use App\MediaServer\EpisodeOrders\KeptOrderSummary;
 use App\MediaServer\EpisodeOrders\OrderResult;
 use App\MediaServer\EpisodeOrders\PlannedEpisode;
 use App\MediaServer\EpisodeOrders\ServerShow;
+use App\MediaServer\EpisodeOrders\ShownAs;
 use App\MediaServer\EpisodeOrders\ShowOrder;
 
 /**
@@ -98,8 +99,10 @@ final readonly class OrderPreview
     }
 
     /**
-     * The orders to choose from, Library Default last. An order Plex stopped offering says so with
-     * the words Order Now says it with, so the menu and the columns agree.
+     * The orders to choose from, Library Default last on a server that has a library order. Jellyfin
+     * and Emby list their Aired order under the empty ID, which on Plex is Library Default, so there
+     * Aired stands in its place. An order Plex stopped offering says so with the words Order Now says
+     * it with, so the menu and the columns agree.
      *
      * @return list<array{value: string, label: string, selected: bool}>
      */
@@ -107,11 +110,20 @@ final readonly class OrderPreview
     {
         $choices = [];
         foreach ($this->shows === [] ? [] : $this->shows[0]->orders as $order) {
-            $choices[] = ['value' => 'order:' . $order->id, 'label' => $order->stopped ? $order->name . ', ' . self::STOPPED : $order->name, 'selected' => $order->id === $this->orderId];
+            // Jellyfin and Emby list Aired under the empty ID, which a wish names as the library's order.
+            $choices[] = ['value' => $order->id === '' ? 'library' : 'order:' . $order->id, 'label' => $order->stopped ? $order->name . ', ' . self::STOPPED : $order->name, 'selected' => $order->id === $this->orderId];
         }
-        $choices[] = ['value' => 'library', 'label' => 'Library Default', 'selected' => $this->orderId === ''];
+        if (!$this->listsUnset()) {
+            $choices[] = ['value' => 'library', 'label' => 'Library Default', 'selected' => $this->orderId === ''];
+        }
 
         return $choices;
+    }
+
+    /** Whether the server lists an order of its own under the empty ID, as Jellyfin and Emby list Aired. */
+    private function listsUnset(): bool
+    {
+        return $this->shows !== [] && $this->shows[0]->unsetOrder() !== null;
     }
 
     /** @return list<string> the names of the libraries that hold it */
@@ -129,22 +141,82 @@ final readonly class OrderPreview
     /**
      * How many episodes of each library every filter of the dialog shows, by the filter and then by
      * the library's remote id. The list shows one library at a time, chosen in the toolbar, so a
-     * filter's count is that library's.
+     * filter's count is that library's. `shown` counts the files the server shows as the wrong
+     * episode or as none in the order it shows the series in now, which the list on that order
+     * filters by.
      *
-     * @return array{'': array<string, int>, change: array<string, int>, wrong: array<string, int>, mix: array<string, int>}
+     * @return array{'': array<string, int>, change: array<string, int>, wrong: array<string, int>, mix: array<string, int>, shown: array<string, int>}
      */
     public function filterCounts(): array
     {
-        $counts = ['' => [], 'change' => [], 'wrong' => [], 'mix' => []];
+        $counts = ['' => [], 'change' => [], 'wrong' => [], 'mix' => [], 'shown' => []];
         foreach ($this->plan->shows ?? [] as $show) {
             $episodes = $this->episodesOf($show);
             $counts[''][$show->remoteId] = count($episodes);
             $counts['change'][$show->remoteId] = count(array_filter($episodes, static fn(PlannedEpisode $episode): bool => $episode->changes()));
             $counts['wrong'][$show->remoteId] = count(array_filter($episodes, static fn(PlannedEpisode $episode): bool => $episode->result->notRight()));
             $counts['mix'][$show->remoteId] = count(array_filter($episodes, $this->marksCanMoveOn(...)));
+            $counts['shown'][$show->remoteId] = count(array_filter($episodes, self::shownWrong(...)));
         }
 
         return $counts;
+    }
+
+    /**
+     * Whether the dialog shows the order the server shows the series in now, which Set Order has
+     * nothing to do on, so the list says what the server shows of each file rather than what a
+     * change would do.
+     */
+    public function showsOrderNow(): bool
+    {
+        return $this->problem === '' && $this->plan !== null && $this->plan->isSame();
+    }
+
+    /** Whether the server shows the file as another episode than the one it holds, or as no episode, now. */
+    public static function shownWrong(PlannedEpisode $episode): bool
+    {
+        return $episode->shownNow === ShownAs::Another || $episode->shownNow === ShownAs::Unmatched;
+    }
+
+    /** How many files of every library the server shows as the wrong episode or as none now. */
+    public function shownWrongCount(): int
+    {
+        return $this->plan === null ? 0 : count(array_filter($this->plan->all(), self::shownWrong(...)));
+    }
+
+    /**
+     * The sentence over the list of the order the server shows the series in now, which counts the
+     * files it shows as the wrong episode or as none, in the words an Episode Matching card counts
+     * them with, such as "Plex Main shows 2 files as the wrong episode.", or says that it shows none
+     * as the wrong episode.
+     *
+     * @param string $serverName The name of the media server's connection, such as Plex Main.
+     */
+    public function shownWrongSentence(string $serverName): string
+    {
+        $all = $this->plan === null ? [] : $this->plan->all();
+        $another = count(array_filter($all, static fn(PlannedEpisode $episode): bool => $episode->shownNow === ShownAs::Another));
+        $none = count(array_filter($all, static fn(PlannedEpisode $episode): bool => $episode->shownNow === ShownAs::Unmatched));
+        $anotherWords = CountFormatter::withNoun($another, 'file', 'files') . ' as the wrong episode';
+        $noneWords = CountFormatter::withNoun($none, 'file', 'files') . ' as no episode';
+
+        return $serverName . ' shows ' . match (true) {
+            $another > 0 && $none > 0 => $anotherWords . ' and ' . $noneWords,
+            $another > 0              => $anotherWords,
+            $none > 0                 => $noneWords,
+            default                   => 'no file as the wrong episode',
+        } . '.';
+    }
+
+    /** What the Shown As column says of what the server shows of a file now. */
+    public static function shownText(ShownAs $shown): string
+    {
+        return match ($shown) {
+            ShownAs::Right     => 'Right episode',
+            ShownAs::Another   => 'Wrong episode',
+            ShownAs::Unmatched => 'No episode',
+            ShownAs::Unknown   => 'Not known',
+        };
     }
 
     /**
