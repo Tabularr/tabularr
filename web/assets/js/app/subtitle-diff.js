@@ -471,6 +471,24 @@ function modalOf(element) {
     return /** @type {HTMLElement | null} */ (element.closest("#subtitle-manager"));
 }
 
+/**
+ * Opens the subtitle a name's button names in the view panel, unless the button is turned off
+ * because the subtitle is left out of the step, which a click on a child of the button reaches
+ * all the same.
+ *
+ * @param {HTMLElement} button
+ */
+function pickSource(button) {
+    const key = String(button.dataset.key || "");
+    if (button instanceof HTMLButtonElement && button.disabled) {
+        return;
+    }
+    if (key !== "" && key !== focusKey()) {
+        setFocus(key);
+        requestStepRender();
+    }
+}
+
 registerActions({
     "subtitles.diff-view": (element) => {
         if (!(element instanceof HTMLInputElement)) {
@@ -479,11 +497,16 @@ registerActions({
         setOnlyChanged(modalOf(element), element.checked);
     },
     "subtitles.step-show-all": (element) => setOnlyChanged(modalOf(element), false),
-    "subtitles.step-focus": (element) => {
-        const key = String(element.dataset.key || "");
-        if (key !== "" && key !== focusKey()) {
-            setFocus(key);
-            requestStepRender();
+    "subtitles.step-focus": (element) => pickSource(element),
+    // The card of a subtitle in the list, so that a click on its result chips or around them
+    // opens it as its name does. A click on its checkbox only includes or leaves it out.
+    "subtitles.step-pick-row": (element, event) => {
+        if (event.target instanceof Element && event.target.closest(".checkbox-hit-area") !== null) {
+            return;
+        }
+        const pick = element.querySelector(".sm-si-pick");
+        if (pick instanceof HTMLButtonElement) {
+            pickSource(pick);
         }
     },
     "subtitles.step-line": (element) => {

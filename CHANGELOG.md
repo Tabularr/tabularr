@@ -1550,6 +1550,20 @@ All notable changes to this project are documented here. The format follows
   encoding broke.** Text such as `â€¦that's` or `â¦that's` now becomes `…that's` in Fix Subtitle
   Files, Clean Subtitle Files, and the conversions, and New Subtitles counts it in its Text errors
   alert.
+- **Connections — Set Episode Order in Plex no longer waits on a series whose title only starts
+  with the title of the series it set.** Plex names the series it updates by title, and the task
+  took an update of Dragon Ball Z for one of Dragon Ball, or of Doctor Who from 1963 for the one
+  from 2005, and waited up to three minutes on it. It now waits only on an update Plex names by the
+  series' own title, alone, with its year, or with a season.
+- **UI — A click anywhere on a subtitle in the list of an Edit Subtitles step opens it.** In a step
+  such as Clean, only a click on a subtitle's name opened it in the panel beside the list, and a
+  click on the line below the name, which holds results such as "1 removed" and "134 corrected",
+  did nothing. A click anywhere on the subtitle's card opens it now, except on its checkbox, which
+  still only includes the subtitle or leaves it out, and a subtitle that is left out opens nothing.
+- **UI — New Subtitles says that no subtitle matches the filters when a search or a filter finds
+  none.** A search or a filter that matched no subtitle said "No new subtitle has arrived yet." and
+  told you how to list the subtitles your libraries already hold, although other subtitles were
+  waiting. It now says that no subtitle matches the filters and how to see the others.
 - **Connections — Set Episode Order in Plex no longer waits three minutes for each series while
   Plex updates something else.** After it set a series' order, the task waited for Plex to finish
   every metadata update on the server, so a library refresh or another series' update held each

@@ -87,8 +87,9 @@ $uploadPlan = $step['action'] === 'upload' ? ViewEscape::jsonAttribute($step['up
                         </div>
                         <?php foreach ($group['rows'] as $row): ?>
                             <?php if ($previewable): ?>
+                                <?php // A click anywhere on the card but its checkbox opens the subtitle, as its name's button does for the keyboard.?>
                                 <div class="sm-si is-pickable<?= $row['included'] ? '' : ' is-excluded' ?><?= ($row['focused'] ?? false) ? ' is-focused' : '' ?>"
-                                     data-step-source="<?= ViewEscape::escape($row['key']) ?>"<?= ($row['changed'] ?? null) === null ? '' : ' data-step-changed="' . ($row['changed'] ? '1' : '0') . '"' ?><?= ($row['fingerprint'] ?? '') === '' ? '' : ' data-step-fingerprint="' . ViewEscape::escape($row['fingerprint'] ?? '') . '"' ?>>
+                                     data-action="subtitles.step-pick-row" data-step-source="<?= ViewEscape::escape($row['key']) ?>"<?= ($row['changed'] ?? null) === null ? '' : ' data-step-changed="' . ($row['changed'] ? '1' : '0') . '"' ?><?= ($row['fingerprint'] ?? '') === '' ? '' : ' data-step-fingerprint="' . ViewEscape::escape($row['fingerprint'] ?? '') . '"' ?>>
                                     <label class="checkbox-hit-area"><input type="checkbox" data-step-include value="<?= ViewEscape::escape($row['key']) ?>"<?= $row['included'] ? ' checked' : '' ?>
                                            aria-label="Include <?= ViewEscape::escape($row['name']) ?>" data-action-change="subtitles.step-include"><span class="checkbox-hit-area__ring"></span></label>
                                     <button type="button" class="sm-si-pick" data-action="subtitles.step-focus" data-key="<?= ViewEscape::escape($row['key']) ?>"<?= $row['included'] ? '' : ' disabled' ?>>

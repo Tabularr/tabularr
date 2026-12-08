@@ -181,7 +181,8 @@ foreach ($subtitles['rows'] as $pageRow) {
 
 <?php if ($subtitles['error'] !== ''): ?>
     <?= InlineStatus::error($subtitles['error']) ?>
-<?php elseif ($subtitles['rows'] === [] && $subtitles['counts']['all'] === 0): ?>
+<?php // The status counts follow the filters, so only an unfiltered list that counts no row holds no subtitle at all.?>
+<?php elseif ($subtitles['rows'] === [] && $subtitles['counts']['all'] === 0 && !$query->isFiltered()): ?>
     <?= EmptyState::open() ?>
         <?= Icon::NewSubtitles->html('empty-state__icon') ?>
         <?= EmptyState::textOpen() ?>

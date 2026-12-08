@@ -452,6 +452,26 @@ final class SubtitleManagerControllerTest extends TestCase
         self::assertStringContainsString('data-action="subtitles.step-focus"', $html);
     }
 
+    /**
+     * A click anywhere on a subtitle's card in the list opens it, the line of its result chips
+     * included, so the card itself carries the action and the subtitle's key, beside the button
+     * of its name that the keyboard reaches.
+     */
+    public function testEachPickableCardOfTheListOpensItsSubtitleWhereverItIsClicked(): void
+    {
+        $embedded = 'embedded:' . $this->episodes[2] . ':uid:333';
+        $html = $this->step('clean', ['sources' => [['key' => $this->externalKey()], ['key' => $embedded]]])->getBody();
+
+        foreach ([$this->externalKey(), $embedded] as $key) {
+            $escaped = htmlspecialchars($key, ENT_QUOTES);
+            self::assertMatchesRegularExpression(
+                '~<div class="sm-si is-pickable[^"]*"\s+data-action="subtitles\.step-pick-row" data-step-source="' . preg_quote($escaped, '~') . '"~',
+                $html,
+            );
+            self::assertStringContainsString('class="sm-si-pick" data-action="subtitles.step-focus" data-key="' . $escaped . '"', $html);
+        }
+    }
+
     public function testConvertsStepTwoPreviewsTheFocusedSubtitleWithTheTargetDrawnApart(): void
     {
         file_put_contents($this->season . '/Harbor Lights - S01E01 - Pilot Light.en.srt', "1\n00:00:01,000 --> 00:00:02,000\n<i>One</i>\n");
