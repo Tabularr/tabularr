@@ -9,7 +9,9 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SystemMonotonicClock;
 
 /**
  * Waits until a media server shows a series in its new order.
@@ -20,21 +22,31 @@ use App\Core\Utils\ResultHandler;
  * Two equal reads half a second apart in which each episode that was to change did end the wait.
  * While the server updates only other items, this series' update may wait behind them, so the wait
  * reads the episodes three seconds apart, as it does on a server that cannot say. When the time is
- * up, what the server shows is reported as it is.
+ * up, what the server shows is reported as it is. The time is read from a monotonic clock, so the
+ * seconds a server takes to answer count toward it as the pauses do, because a server that answers
+ * slowly would otherwise hold a series for many times the cap.
  */
 class OrderSettler
 {
     /** @var \Closure(int): void */
     private readonly \Closure $sleep;
 
-    /** @param (\Closure(int): void)|null $sleep Waits that many milliseconds. */
+    private readonly MonotonicClock $clock;
+
+    /**
+     * @param (\Closure(int): void)|null $sleep Waits that many milliseconds.
+     * @param MonotonicClock|null $clock The clock the wait is measured on, which a test that passes its
+     *        own sleep moves with it.
+     */
     public function __construct(
         private readonly ResultHandler $resultHandler,
         ?\Closure $sleep = null,
+        ?MonotonicClock $clock = null,
     ) {
         $this->sleep = $sleep ?? static function (int $milliseconds): void {
             usleep($milliseconds * 1000);
         };
+        $this->clock = $clock ?? new SystemMonotonicClock();
     }
 
     /**
@@ -44,15 +56,15 @@ class OrderSettler
     public function wait(OrderServer $server, ServerShow $show, array $planned): Result
     {
         $byId = array_column(array_map(static fn(PlannedEpisode $episode): array => [$episode->now->remoteId, $episode], $planned), 1, 0);
-        $limit = SettingsRegistry::EPISODE_ORDER_SETTLE_MAX_SECONDS * 1000;
-        $waited = 0;
+        $limit = SettingsRegistry::EPISODE_ORDER_SETTLE_MAX_SECONDS;
+        $started = $this->clock->now();
         $before = null;
         $logged = [];
         $pause = SettingsRegistry::EPISODE_ORDER_SETTLE_ACTIVITY_POLL_MS;
         while (true) {
             ($this->sleep)($pause);
-            $waited += $pause;
             $updating = $server->orders->updating($server->connection, $server->baseUrl, $show);
+            $waited = $this->clock->now() - $started;
             $activities = $updating->isSuccess() ? $updating->getValue() : null;
             $own = array_values(array_filter($activities ?? [], static fn(ServerActivity $activity): bool => $activity->ofShow));
             $logged = $this->logHeld($server, $show, $own, $logged);
@@ -67,7 +79,7 @@ class OrderSettler
             [$differing, $waiting, $guids] = $read->getValue();
             $stable = $guids === $before;
             $before = $guids;
-            if (($stable && $waiting === 0) || $waited >= $limit) {
+            if (($stable && $waiting === 0) || $this->clock->now() - $started >= $limit) {
                 return Result::successWithInt($differing, '', LogLevel::Debug);
             }
             $pause = $activities === []

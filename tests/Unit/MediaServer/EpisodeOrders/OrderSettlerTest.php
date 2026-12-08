@@ -15,6 +15,7 @@ use App\MediaServer\EpisodeOrders\ServerActivity;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
 use App\MediaServer\EpisodeOrders\ServerShow;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\ScriptedShowOrders;
 
@@ -30,6 +31,14 @@ final class OrderSettlerTest extends TestCase
 {
     /** @var list<int> */
     private array $slept = [];
+
+    private SettableMonotonicClock $clock;
+
+    #[\Override]
+    protected function setUp(): void
+    {
+        $this->clock = new SettableMonotonicClock();
+    }
 
     /**
      * A server can list updates of other items for minutes, and a wait that took any of them for the
@@ -105,11 +114,44 @@ final class OrderSettlerTest extends TestCase
         self::assertSame(SettingsRegistry::EPISODE_ORDER_SETTLE_MAX_SECONDS * 1000, array_sum($this->slept));
     }
 
+    /**
+     * A server that takes two seconds to answer each question while it lists an update of the series
+     * would hold a wait that counted only its pauses for 360 questions, 15 minutes, so the time its
+     * answers take counts toward the 180 s too, and the wait ends near 180 s of the clock.
+     */
+    public function testTheTimeTheServerTakesToAnswerCountsTowardTheCap(): void
+    {
+        $orders = new ScriptedShowOrders(array_fill(0, 400, true), [[self::shown('A')]], function (): void {
+            $this->clock->advance(2.0);
+        });
+
+        $differing = $this->settler()->wait($this->server($orders), self::show(), [self::planned()]);
+
+        self::assertTrue($differing->isSuccess());
+        self::assertSame(1, $differing->getValue());
+        self::assertSame(1, $orders->reads, 'The episodes are read once, when the time is up.');
+        self::assertSame(72, $orders->asks, 'Each question takes 2.5 s with its pause, so 72 fill the 180 s.');
+        self::assertLessThanOrEqual(SettingsRegistry::EPISODE_ORDER_SETTLE_MAX_SECONDS + 2.5, $this->clock->now - 1_000.0);
+    }
+
+    /** A server that never answers within its timeout is asked a few times, not 360 times of 30 s each. */
+    public function testAServerWhoseEveryQuestionTimesOutIsAskedOnlyUntilTheTimeIsUp(): void
+    {
+        $orders = new ScriptedShowOrders(array_fill(0, 400, null), array_fill(0, 400, [self::shown('A')]), function (): void {
+            $this->clock->advance(30.0);
+        });
+
+        self::assertTrue($this->settler()->wait($this->server($orders), self::show(), [self::planned()])->isSuccess());
+        self::assertLessThanOrEqual(4, $orders->asks, 'Each round asks and reads, 63 s of the clock, so the third round passes 180 s.');
+        self::assertLessThanOrEqual(SettingsRegistry::EPISODE_ORDER_SETTLE_MAX_SECONDS + 63, $this->clock->now - 1_000.0);
+    }
+
     private function settler(): OrderSettler
     {
         return new OrderSettler(new ResultHandler(new SpyLogger()), function (int $milliseconds): void {
             $this->slept[] = $milliseconds;
-        });
+            $this->clock->advance($milliseconds / 1000);
+        }, $this->clock);
     }
 
     private function server(MediaServerShowOrders $orders): OrderServer

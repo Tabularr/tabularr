@@ -10,7 +10,6 @@ use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderReach;
-use App\Web\Presenters\EpisodeOrderReaches;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeOrderWayAction;
 use App\Web\Presenters\InlineStatus;
@@ -129,8 +128,6 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
     $seasonPicks = true;
     $seasonCardLine = $card;
     $seasonCardOrders = $cardOrders;
-    $seasonOrderTip = $row->lines !== [];
-    $seasonOrderHint = EpisodeOrderReaches::hint($row);
     require __DIR__ . '/review-matches-seasons.php';
     ?>
     <?php if ($row->orderDoubt() !== ''): ?>

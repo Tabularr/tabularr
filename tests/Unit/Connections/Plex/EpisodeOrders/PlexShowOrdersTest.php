@@ -20,6 +20,7 @@ use App\MediaServer\EpisodeOrders\ServerEpisode;
 use App\MediaServer\EpisodeOrders\ServerShow;
 use App\MediaServer\EpisodeOrders\ShowOrder;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Logging\SpyLogger;
 
 /** The requests Plex's episode orders take and give, in the shapes measured on 1.43.3. */
@@ -460,9 +461,11 @@ final class PlexShowOrdersTest extends TestCase
     private function settle(): int
     {
         $planned = new PlannedEpisode(new ServerEpisode('77', 1, 2, 'plex://episode/before', 'One'), null, new ServerEpisode('77', 1, 2, 'plex://episode/a', 'One'), []);
-        $settler = new OrderSettler(new ResultHandler($this->logger), function (int $milliseconds): void {
+        $clock = new SettableMonotonicClock();
+        $settler = new OrderSettler(new ResultHandler($this->logger), function (int $milliseconds) use ($clock): void {
             $this->slept[] = $milliseconds;
-        });
+            $clock->advance($milliseconds / 1000);
+        }, $clock);
         $wait = $settler->wait(new OrderServer($this->service(), $this->connection(), 'http://plex:32400'), $this->show(), [$planned]);
         self::assertTrue($wait->isSuccess());
 

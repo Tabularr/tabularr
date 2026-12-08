@@ -17,13 +17,18 @@ final class ScriptedShowOrders implements MediaServerShowOrders
 {
     public int $reads = 0;
 
+    /** How many times the server was asked what it updates. */
+    public int $asks = 0;
+
     /**
      * @param list<bool|list<ServerActivity>|null> $updating What the server lists at each ask: true
      *        for an update of the show, false for none, the updates themselves, or null where it
      *        cannot say.
      * @param list<list<ServerEpisode>> $episodes
+     * @param (\Closure(): void)|null $answering Runs on each question before it is answered, so a test
+     *        can move its clock by the time a server takes to answer.
      */
-    public function __construct(private array $updating, private array $episodes) {}
+    public function __construct(private array $updating, private array $episodes, private readonly ?\Closure $answering = null) {}
 
     #[Override]
     public function types(): array
@@ -40,6 +45,8 @@ final class ScriptedShowOrders implements MediaServerShowOrders
     #[Override]
     public function updating(Connection $connection, string $baseUrl, ServerShow $show): Result
     {
+        $this->asks++;
+        $this->answering?->__invoke();
         $answer = array_shift($this->updating);
 
         return match (true) {
@@ -54,6 +61,7 @@ final class ScriptedShowOrders implements MediaServerShowOrders
     public function episodes(Connection $connection, string $baseUrl, ServerShow $show): Result
     {
         $this->reads++;
+        $this->answering?->__invoke();
 
         return Result::successWithArray(array_shift($this->episodes) ?? []);
     }

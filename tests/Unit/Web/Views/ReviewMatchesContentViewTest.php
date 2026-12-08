@@ -265,13 +265,13 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('data-action="review-matches.card-order"', $html, 'The wash follows the click at once.');
         self::assertStringNotContainsString('role="menu"', $html);
         self::assertStringContainsString('data-help-tip="review-matches.order-names"', $html, 'A tip a person can close for good says what a click on a name does.');
-        self::assertLessThan(strpos($html, 'class="pm-seasons-box"'), strpos($html, 'pm-order-tip'), 'The tip stands before the table.');
+        self::assertLessThan(strpos($html, 'data-episode-card'), strpos($html, 'pm-order-tip'), 'The tip stands before the first card.');
         self::assertStringNotContainsString('is-card-order', $html, 'A card in the list opens closed.');
         self::assertStringNotContainsString('is-used', $html, 'No row is bold.');
         self::assertStringContainsString('<td class="pm-seasons__fit is-all">2 of 2</td>', $html, 'The table says how many files each order holds at their own numbers.');
         self::assertStringContainsString('<td class="pm-seasons__plex">Offered</td>', $html);
         self::assertStringContainsString('<p class="pm-finding__line"><span class="order-name">TMDB Seasons</span> has all 2 files at the same episode number.</p>', $html);
-        self::assertSame(1, substr_count($html, 'Click an order&#039;s name to see what it would do in Tabularr, Plex, your files, TMDB, and TVDB.'), 'Only the tip says it, naming the server that holds the series and the providers of its orders, and no line under the table.');
+        self::assertSame(1, substr_count($html, 'Click an order&#039;s name on a card to see what it would do in Tabularr, Plex, your files, TMDB, and TVDB.'), 'Only the tip says it, naming the server that holds the series and the providers of its orders, and no line under the table.');
         self::assertStringNotContainsString('pm-finding__hint', $html);
         self::assertStringNotContainsString('data-card-panels', $html);
         self::assertStringContainsString('<span class="pm-seasons__label"><bdi>On Disk</bdi></span>', $html, 'On Disk is no order to choose.');
@@ -283,11 +283,13 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
-     * The line under a closed card names the places an order reaches for this series: Tabularr, the
-     * media servers that hold it, the files, and the providers of its orders, so a series no Plex
-     * holds never reads of Plex.
+     * REVIEW-SET-ORDER-WAIT-AND-WALK-ONCE 2, the owner's pick: the tip stands once, before the first
+     * card, rather than before the table of each of a page's 25 cards, and names the places the
+     * orders of the page's cards reach: Tabularr, the media servers that hold one of them, the
+     * files, and the providers of their orders, so a page on which no Plex holds a series never
+     * reads of Plex.
      */
-    public function testAClosedCardNamesOnlyTheMediaServersThatHoldTheSeries(): void
+    public function testThePageSaysOnceBeforeTheFirstCardWhatAClickOnAnOrderShows(): void
     {
         $aired = new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, best: true);
         $jellyfin = (new EpisodeOrderUser('jellyfin', 'Jellyfin', 'Jellyfin shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 7, 'Jellyfin');
@@ -296,9 +298,10 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$onJellyfin, $onNone], ['switch' => 2]);
 
-        self::assertStringContainsString('Click an order&#039;s name to see what it would do in Tabularr, Jellyfin, your files, and TMDB.', $html);
-        self::assertStringContainsString('Click an order&#039;s name to see what it would do in Tabularr, your files, and TMDB.', $html);
-        self::assertStringNotContainsString('in Tabularr, Plex', $html, 'No line names Plex for a series no Plex holds.');
+        self::assertSame(1, substr_count($html, 'pm-order-tip'), 'One tip stands on the page.');
+        self::assertSame(1, substr_count($html, 'Click an order&#039;s name on a card to see what it would do in Tabularr, Jellyfin, your files, and TMDB.'));
+        self::assertLessThan(strpos($html, 'data-episode-card'), strpos($html, 'pm-order-tip'), 'The tip stands before the first card.');
+        self::assertStringNotContainsString('in Tabularr, Plex', $html, 'No line names Plex when no Plex holds a series of the page.');
     }
 
     /**

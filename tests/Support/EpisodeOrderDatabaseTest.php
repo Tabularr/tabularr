@@ -116,12 +116,16 @@ abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
             return [];
         });
 
+        $settleClock = new SettableMonotonicClock();
+
         return new EpisodeOrderRunner(
             $this->orderServers(),
             $this->planner(),
             $this->targets(),
             $this->changes(),
-            new OrderSettler(new ResultHandler($this->logger), static function (int $milliseconds): void {}),
+            new OrderSettler(new ResultHandler($this->logger), static function (int $milliseconds) use ($settleClock): void {
+                $settleClock->advance($milliseconds / 1000);
+            }, $settleClock),
             $this->saver(),
             $this->restorer(),
             $this->connectionRows(),

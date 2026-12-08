@@ -58,21 +58,29 @@ final class EpisodeOrderReaches
     }
 
     /**
-     * The line under a closed card that says to click an order's name, which names the places the
-     * panels stand for: Tabularr, the type of each media server that holds the series, such as Plex
-     * or Jellyfin, the files, and the provider of each order the card lists. A series no media server
-     * holds names none, so the line never names Plex for a series Plex does not hold.
+     * The tip that stands once before the first card of a page and says to click an order's name,
+     * which names the places the panels of the page's cards stand for: Tabularr, the type of each
+     * media server that holds one of the series, such as Plex or Jellyfin, the files, and the
+     * provider of each order a card lists. A page on which no media server holds a series names
+     * none, so the tip never names Plex when Plex holds none of them.
+     *
+     * @param list<EpisodeOrderReviewRow> $rows the series of the page
      */
-    public static function hint(EpisodeOrderReviewRow $row): string
+    public static function hint(array $rows): string
     {
-        $servers = [
-            ...array_map(static fn(EpisodeOrderUser $server): string => $server->typeLabel !== '' ? $server->typeLabel : $server->name, self::servers($row)),
-            ...array_map(static fn(EpisodeServerShows $server): string => $server->typeLabel, $row->servers),
-        ];
-        $providers = array_map(static fn(EpisodeOrderLine $line): string => $line->provider, $row->lines);
+        $servers = [];
+        $providers = [];
+        foreach ($rows as $row) {
+            array_push(
+                $servers,
+                ...array_map(static fn(EpisodeOrderUser $server): string => $server->typeLabel !== '' ? $server->typeLabel : $server->name, self::servers($row)),
+                ...array_map(static fn(EpisodeServerShows $server): string => $server->typeLabel, $row->servers),
+            );
+            array_push($providers, ...array_map(static fn(EpisodeOrderLine $line): string => $line->provider, $row->lines));
+        }
         $places = array_values(array_unique(array_filter(['Tabularr', ...$servers, 'your files', ...$providers], static fn(string $place): bool => $place !== '')));
 
-        return 'Click an order\'s name to see what it would do in ' . ListWords::joined($places) . '.';
+        return 'Click an order\'s name on a card to see what it would do in ' . ListWords::joined($places) . '.';
     }
 
     /**
