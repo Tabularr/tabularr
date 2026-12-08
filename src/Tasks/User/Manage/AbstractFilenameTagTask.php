@@ -61,6 +61,23 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
      */
     private array $askedGroups = [];
 
+    /**
+     * The titles whose tags Sonarr or Radarr did not answer for this run, keyed as
+     * `$askedGroups` is, so the title's later files fail without another wait.
+     *
+     * @var array<string, true>
+     */
+    private array $unansweredTags = [];
+
+    /**
+     * The tags a dry run would leave on each title it would change, keyed as `$askedGroups` is.
+     * A dry run writes nothing, so the title's later files read these in place of the tags Sonarr
+     * or Radarr still holds, and a tag the run would add is counted once, as a real run adds it.
+     *
+     * @var array<string, list<string>>
+     */
+    private array $projectedTags = [];
+
     /** @var list<string> */
     public const array DEFAULT_TAG_LIST = [];
 
@@ -96,6 +113,13 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
      * can fix. The line after it names the connection.
      */
     private const string NO_ANSWER = 'The media manager did not answer when Tabularr asked for the release group of this file';
+
+    /**
+     * The failure of a file whose title's tags Sonarr or Radarr did not answer for, which a retry
+     * can fix. Read as no tags, the title would pass over its Opt-Out Tag. The line after it names
+     * the connection.
+     */
+    private const string NO_TAGS_ANSWER = 'The media manager did not answer when Tabularr asked for the tags of this title';
 
     public function __construct(
         Config           $config,
@@ -136,7 +160,13 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
         if ($tagger === null) {
             return ItemResult::skipped(TaskSkip::of(self::NO_MEDIA_MANAGER));
         }
-        $currentTags = $tagger->tagLabels($filePath);
+        $title = self::titleKey($taskRunFile);
+        $currentTags = isset($this->unansweredTags[$title]) ? null : ($this->projectedTags[$title] ?? $tagger->tagLabels($filePath));
+        if ($currentTags === null) {
+            $this->unansweredTags[$title] = true;
+
+            return Result::dependencyFailure(self::NO_TAGS_ANSWER . "\n" . $this->router->connectionName($filePath) . ' gave no answer.', LogLevel::Warning);
+        }
 
         $this->logger->debug(sprintf(
             'Current tags on title (%s): %s',
@@ -166,8 +196,7 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
 
         $releaseGroup = $this->tagsReleaseGroups() ? $this->recordedReleaseGroup($taskRunFile) : null;
         if ($releaseGroup === false) {
-            return Result::dependencyFailure(self::NO_ANSWER . "
-" . $this->router->connectionName($filePath) . ' gave no answer.', LogLevel::Warning);
+            return Result::dependencyFailure(self::NO_ANSWER . "\n" . $this->router->connectionName($filePath) . ' gave no answer.', LogLevel::Warning);
         }
         $added = $this->tagsReleaseGroups()
             ? $this->processReleaseGroup($releaseGroup, $filePath, $currentTags)
@@ -188,6 +217,8 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
         // facts. Recording a fact here would put a change into the durable event log that
         // never happened.
         if ($this->runOptions->isDryRun()) {
+            $this->projectedTags[$title] = array_values(array_unique([...$currentTags, ...$addedTags]));
+
             return Result::successWithObject(
                 (new ProcessOutcomeBuilder())->markWouldChange()->report($this->tagReport($addedTags, $removedTags, $currentTags, $filePath))->build(),
             );
@@ -269,7 +300,7 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
             return $stored;
         }
 
-        $title = $file->getTitlePath() ?? dirname($path);
+        $title = self::titleKey($file);
         if (!array_key_exists($title, $this->askedGroups)) {
             $this->askedGroups[$title] = $this->askedReleaseGroups($title, $path);
         }
@@ -317,6 +348,14 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
     public function beforeRun(array $files): void
     {
         $this->askedGroups = [];
+        $this->unansweredTags = [];
+        $this->projectedTags = [];
+    }
+
+    /** The key of the file's title in this run: the title's folder, or the file's folder when Tabularr knows no title for it. */
+    private static function titleKey(TaskRunFile $file): string
+    {
+        return $file->getTitlePath() ?? dirname($file->getRealPath());
     }
 
     /**

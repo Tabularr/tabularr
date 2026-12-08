@@ -1657,7 +1657,11 @@ All notable changes to this project are documented here. The format follows
   Radarr for the title's files in one request a title and tags the group recorded there, and it
   skips a file only when Sonarr or Radarr itself records no group. A file whose group Sonarr or
   Radarr did not answer for, because it was stopped or failed, fails and says so, so a later run
-  tags it.
+  tags it. A title whose tags Sonarr or Radarr did not answer for fails the same way, once for the
+  title rather than after a wait for each of its files, where it was read as a title with no tags,
+  which passed over its Opt-Out Tag. Add Streaming Service Tags does the same, and a dry run of
+  either task counts a tag it would add to a title once, as a real run adds it, where each of the
+  title's files said it would add the same tag.
 
 - **Library — A busy disk no longer shuts its files out of Edit Subtitles and playback.** A
   library disk that answered one question slowly, such as a busy ZFS disk that took a third of a

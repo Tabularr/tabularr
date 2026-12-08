@@ -982,6 +982,59 @@ final class FilenameTagTasksTest extends TestCase
         }
     }
 
+    /**
+     * A title whose tags Sonarr did not answer for fails each of its files and says so, rather than
+     * reading as a title with no tags, which would pass over its Opt-Out Tag. The run asks once a
+     * title, so a Sonarr that does not answer costs one wait a title, where run #33 on 2026-12-08
+     * waited ten seconds for each file.
+     */
+    public function testATitleWhoseTagsSonarrDidNotAnswerForFailsEachFileAfterOneRequest(): void
+    {
+        $folder = '/library/Show (2020)/Season 01';
+        $paths = [$folder . '/Show.S01E01.NF-GROUP.mkv', $folder . '/Show.S01E02.NF-GROUP.mkv'];
+        $this->taskRunOptions->initialize(['release_groups' => ['-group']]);
+        $this->servarr->expects(self::once())->method('getTags')->willReturn(null);
+        $this->servarr->expects(self::never())->method('addTag');
+        $task = $this->makeTask();
+        $task->beforeRun($paths);
+
+        foreach ($paths as $path) {
+            $result = $task->processItem(new TaskRunFile($path));
+            self::assertTrue($result->isFailure());
+            $report = \App\Tasks\Batch\Results\FileReport::failure($result);
+            self::assertSame('The media manager did not answer when Tabularr asked for the tags of this title', $report->summary);
+            self::assertSame('Main gave no answer.', $report->details[0]->text ?? null);
+        }
+    }
+
+    /**
+     * A dry run counts a title's new tag once, as a real run adds it once, so the title's later
+     * files read as already tagged rather than each saying it would add the same tag.
+     */
+    public function testADryRunCountsATitlesNewTagOnce(): void
+    {
+        $dry = self::createStub(RunOptions::class);
+        $dry->method('isDryRun')->willReturn(true);
+        $config = self::createStub(Config::class);
+        $config->method('runOptions')->willReturn($dry);
+        $this->config = $config;
+        $folder = '/library/Show (2020)/Season 01';
+        $paths = [$folder . '/Show.S01E01.NF-GROUP.mkv', $folder . '/Show.S01E02.NF-GROUP.mkv'];
+        $this->taskRunOptions->initialize(['streaming_services' => ['nf']]);
+        $this->servarr->method('getTags')->willReturn([]);
+        $this->servarr->expects(self::never())->method('addTag');
+        $task = $this->makeTask(services: true);
+        $task->beforeRun($paths);
+
+        $seen = [];
+        foreach ($paths as $path) {
+            $outcome = $task->processItem(new TaskRunFile($path))->getValue();
+            $seen[] = [$outcome->wouldChange, $outcome->report?->summary];
+        }
+
+        self::assertSame([[true, 'Would add 1 tag in Main'], [false, 'The title already has its tag']], $seen);
+    }
+
     /** @return iterable<string, array{bool}> */
     public static function titlesSonarrGivesNoFilesFor(): iterable
     {
