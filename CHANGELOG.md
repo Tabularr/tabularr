@@ -342,6 +342,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Settings — The starter rule Wrong Media Server Match looks at every media server.** It takes
+  the place of Wrong Plex Match, which looked at Plex alone, and tags a series where Plex, Jellyfin,
+  or Emby shows a file as another episode than the one its name says. A Wrong Plex Match rule you
+  added and never changed looks at every media server after the update and keeps its name and its
+  tag, and one you changed stays as you left it.
+- **Tasks — A canceled run says on the Task Dashboard what it did before it stopped.** The line
+  under the task's name reads "Canceled before any file was renamed." or "Canceled after 3 files
+  were renamed.", in the task's own words, a dry run says how many files it found that would
+  change, and a finder says how many files it checked, where the row said only Canceled before.
+
 - **UI — A badge holds a short word, and a sentence stands beside it as text.** The Result column
   of Set in Media Servers on Metadata Matches shows Set or Warning in a small badge and the outcome
   as ordinary text below it, which wraps at whole words, such as "Plex's list of this order puts 2
@@ -1694,6 +1704,19 @@ All notable changes to this project are documented here. The format follows
   and the history of changes made before the first release is gone.
 
 ### Fixed
+
+- **Tasks — Find Tracks Longer Than Video skips a file with no track of the kind it compares.** With
+  Tracks to Compare at Audio or Subtitles, a file with no such track read "Every subtitle track
+  ends within 10.0 s of the video", which is true of no track. It is skipped now as "The file has
+  no subtitle track" or "The file has no audio track".
+- **Library — A file whose title two episodes share takes the one beside its neighbors.** Jersey
+  Shore: Family Vacation's S09E05 "Back to School" names TheTVDB's and TMDB's S08E01 and S08E23,
+  and stayed without a match while the file before it took S08E22. It now takes S08E23, and a
+  title whose neighbors point to none of its episodes still waits for you in Compare Episodes.
+- **UI — A long file name in the Task Monitor ends before the Files button.** A name a rename
+  changed near its start, such as one whose special character was replaced, lost its beginning
+  and ran under the Files button at 1024 pixels. It now starts at its beginning and ends in an
+  ellipsis before the button, as every other long name does.
 
 - **Tasks — Ask Connections to Rescan says what holds a title back, and no longer counts its free
   files as in use.** While Tdarr or a copy wrote into a series folder, each run counted every file
