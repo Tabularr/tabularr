@@ -146,6 +146,7 @@ final class TaskCatalogExportTest extends TestCase
                 'The episodes belong to no season',
                 'The filename carries no episode number',
                 'The name has no multi-episode format, such as S01E01-E02',
+                'No black screen or chapter mark near {times}, so the file is not split',
                 'Two cuts fall less than a minute apart, at {first} and {second}, so the file is not split',
             ],
             array_column(self::list($catalog, 'tasks', '0dd0c39e', 'own_skips'), 'reason'),
