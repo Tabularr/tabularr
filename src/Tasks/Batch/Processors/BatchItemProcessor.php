@@ -946,6 +946,9 @@ class BatchItemProcessor
     private function persistUnbuilt(string $file, ItemResolution $resolution, FileReport $report, int $mediaFileId = 0): void
     {
         $reportJson = $report->toJson();
+        if ($resolution === ItemResolution::Skipped && $this->leftLane($report) === 'blocked') {
+            $this->processState->recordBlocked(true);
+        }
         if ($mediaFileId < 1) {
             $mediaFileId = RowCast::int($this->scopeIdentityMap()[$file]['media_file_id'] ?? null);
         }
@@ -1135,6 +1138,12 @@ class BatchItemProcessor
             ItemResolution::Skipped   => $this->processState->incrementTotalSkipped(),
             ItemResolution::Failed    => $this->processState->incrementTotalFailed(),
         };
+
+        // The rows the monitor lists under Blocked are counted apart, so the run's closing
+        // sentence names the same numbers as the monitor's tabs.
+        if ($this->laneOf($outcome) === 'blocked') {
+            $this->processState->recordBlocked($outcome->isSkipped());
+        }
 
         // A deferral is a skip the run was denied, so it is counted on top of the skip above
         // rather than instead of it, and the triple still sums to the total. Without this

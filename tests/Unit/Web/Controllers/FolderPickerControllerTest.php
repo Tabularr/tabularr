@@ -161,7 +161,7 @@ final class FolderPickerControllerTest extends TestCase
      *        null for a data root outside this fixture, which leaves the settings scope with
      *        no reach into it at all.
      */
-    private function controller(?string $serverDataRoot = null): FolderPickerController
+    private function controller(?string $serverDataRoot = null, ?\App\Core\Files\UnreachableRootGuard $rootGuard = null): FolderPickerController
     {
         $guard = new LibraryPathGuard(
             $this->libraryRepository,
@@ -177,7 +177,7 @@ final class FolderPickerControllerTest extends TestCase
             new ServerFilesystemRoots($guard, $config, $serverDataRoot ?? $this->base),
             $this->viewRenderer,
             self::createStub(LoggerInterface::class),
-            \Tests\Support\Files\ProbeGuardFactory::probesEverything(),
+            $rootGuard ?? \Tests\Support\Files\ProbeGuardFactory::probesEverything(),
         );
     }
 
@@ -459,6 +459,24 @@ final class FolderPickerControllerTest extends TestCase
 
         self::assertSame('partials/folder-picker-rows.php', $this->renderedTemplate());
         self::assertSame($this->lib1 . DIRECTORY_SEPARATOR . 'Movies', $this->renderedData()['parentPath']);
+    }
+
+    /**
+     * A folder whose storage gave no answer says so, rather than calling a library folder one
+     * outside the allowed paths, as the picker did on guest 1088 on 2026-12-08 with the NFS
+     * share under a library stalled.
+     */
+    public function testChildrenOfAFolderWhoseStorageDidNotAnswerSayItDidNotAnswer(): void
+    {
+        $this->roots([$this->lib1]);
+
+        $response = $this->controller(null, \Tests\Support\Files\ProbeGuardFactory::skipping($this->lib1))->childrenPartial(new Request('GET', '/partials/folder-picker/children', [
+            'path' => $this->lib1 . DIRECTORY_SEPARATOR . 'Movies',
+        ]));
+
+        self::assertStringContainsString(FolderPickerController::STORAGE_SILENT, $response->getBody());
+        self::assertStringNotContainsString('outside the allowed paths', $response->getBody());
+        self::assertNull($this->rendered);
     }
 
     public function testChildrenReportsNoAccessibleRoots(): void

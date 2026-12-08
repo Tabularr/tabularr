@@ -1464,7 +1464,7 @@
         "0dd0c39e": {
             "label": "Split Multi-Episode Files",
             "description": "Multi-episode video files are split into one file per episode. Each part has the tracks, cover, and attachments of the original and the chapters of its stretch, each subtitle file of the original, beside it or in its Subs folder, is cut at the same points so each part gets its own, and the original goes to the trash with its subtitle files and the other files named after it, such as its NFO file and its thumbnail.",
-            "notice": "A file with no black screen or chapter mark near a cut is not split unless Allow Unconfirmed Cuts is on. A split whose cut is at a chapter mark or at a black screen far from where it was expected, or with a subtitle file whose times cannot be moved, such as a MicroDVD file, which then goes to the trash whole, waits in Staged Files for a look, even with Auto-accept Output on, and its row says why.",
+            "notice": "A file with no black screen or chapter mark near a cut is not split unless Allow Unconfirmed Cuts is on. The row of a split whose cut is at a chapter mark, at a black screen far from where it was expected, or at the exact share of the runtime says why the cut is there. A split with a subtitle file whose times cannot be moved, such as a MicroDVD file, which then goes to the trash whole, waits in Staged Files for a look, even with Auto-accept Output on.",
             "category": "manage",
             "labels": [
                 {
@@ -1540,10 +1540,9 @@
                     "key": "intro_padding_seconds",
                     "label": "Expected Intro Length",
                     "type": "number",
-                    "description": "The cut is sought this far after the exact fraction of the runtime, assuming the next episode opens with credits, and never farther than half the Cut Search Window. Ignored when Allow Unconfirmed Cuts is on, which searches around the exact fraction instead.",
+                    "description": "The cut is sought this far after the exact fraction of the runtime, assuming the next episode opens with credits, and never farther than half the Cut Search Window.",
                     "default": 30,
                     "names": [
-                        "Allow Unconfirmed Cuts",
                         "Cut Search Window"
                     ],
                     "min": 0,
