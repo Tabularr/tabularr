@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Presenters;
 
+use App\Connections\Jellyfin\Support\JellyfinFamilyItemMapper;
 use App\Library\EpisodeGuard\HeldEpisode;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\MediaServer\EpisodeOrders\PlannedEpisode;
@@ -155,6 +156,24 @@ final class OrderPreviewTest extends TestCase
             ['value' => 'order:tvdbDvd', 'label' => 'TheTVDB (DVD)', 'selected' => true],
             ['value' => 'library', 'label' => 'Library Default', 'selected' => false],
         ], $this->preview([])->choices());
+    }
+
+    /**
+     * Jellyfin and Emby list their Aired order under the empty ID, which on Plex means Library
+     * Default, and they have no library order. So Closest Order on Aired selects Aired, the one
+     * choice of the menu with that ID, and the menu offers no Library Default.
+     */
+    public function testAJellyfinSeriesOnAiredSelectsAiredAndOffersNoLibraryDefault(): void
+    {
+        $show = new ServerShow('j1', 'j1', 'Some Show', 2019, 'lib', 'Series', '', JellyfinFamilyItemMapper::offeredOrders(false), '', null, 3, numbersByFile: true);
+        $preview = new OrderPreview(1, 'Some Show', [$show], '', '', null, server: 'Jellyfin');
+
+        self::assertSame([['value' => 'library', 'label' => 'Aired']], array_values(array_map(
+            static fn(array $choice): array => ['value' => $choice['value'], 'label' => $choice['label']],
+            array_filter($preview->choices(), static fn(array $choice): bool => $choice['selected']),
+        )));
+        self::assertNotContains('Library Default', array_column($preview->choices(), 'label'));
+        self::assertSame('library', $preview->wish(), 'The wish that sets the empty ID, which is Aired on Jellyfin.');
     }
 
     /**

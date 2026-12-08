@@ -99,8 +99,10 @@ final readonly class OrderPreview
     }
 
     /**
-     * The orders to choose from, Library Default last. An order Plex stopped offering says so with
-     * the words Order Now says it with, so the menu and the columns agree.
+     * The orders to choose from, Library Default last on a server that has a library order. Jellyfin
+     * and Emby list their Aired order under the empty ID, which on Plex is Library Default, so there
+     * Aired stands in its place. An order Plex stopped offering says so with the words Order Now says
+     * it with, so the menu and the columns agree.
      *
      * @return list<array{value: string, label: string, selected: bool}>
      */
@@ -108,11 +110,20 @@ final readonly class OrderPreview
     {
         $choices = [];
         foreach ($this->shows === [] ? [] : $this->shows[0]->orders as $order) {
-            $choices[] = ['value' => 'order:' . $order->id, 'label' => $order->stopped ? $order->name . ', ' . self::STOPPED : $order->name, 'selected' => $order->id === $this->orderId];
+            // Jellyfin and Emby list Aired under the empty ID, which a wish names as the library's order.
+            $choices[] = ['value' => $order->id === '' ? 'library' : 'order:' . $order->id, 'label' => $order->stopped ? $order->name . ', ' . self::STOPPED : $order->name, 'selected' => $order->id === $this->orderId];
         }
-        $choices[] = ['value' => 'library', 'label' => 'Library Default', 'selected' => $this->orderId === ''];
+        if (!$this->listsUnset()) {
+            $choices[] = ['value' => 'library', 'label' => 'Library Default', 'selected' => $this->orderId === ''];
+        }
 
         return $choices;
+    }
+
+    /** Whether the server lists an order of its own under the empty ID, as Jellyfin and Emby list Aired. */
+    private function listsUnset(): bool
+    {
+        return $this->shows !== [] && $this->shows[0]->unsetOrder() !== null;
     }
 
     /** @return list<string> the names of the libraries that hold it */
