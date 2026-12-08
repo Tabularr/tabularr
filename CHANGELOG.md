@@ -1559,6 +1559,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — Add Release Group Tags tags a file Sonarr or Radarr has only just imported.** A
+  run that Sonarr's or Radarr's import trigger started reached the new file before any scan had
+  stored Sonarr's or Radarr's record of it, so it said "Sonarr records no release group for this
+  file" and tagged nothing. When Tabularr holds no group for a file, the run now asks Sonarr or
+  Radarr for the title's files in one request and tags the group recorded there, and it skips a
+  file only when Sonarr or Radarr itself records no group.
+
 - **Library — A busy disk no longer shuts its files out of Edit Subtitles and playback.** A
   library disk that answered one question slowly, such as a busy ZFS disk that took a third of a
   second, was taken for storage that is not reachable for five minutes, so every step of Edit

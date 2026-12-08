@@ -133,6 +133,24 @@ final readonly class ServarrTitleRecords implements MediaManagerTitleTagger, Med
         return $this->servarrProcessor->getEpisodeFilesCustomFormatScores($titlePath);
     }
 
+    public function fileReleaseGroups(string $path): ?array
+    {
+        $files = $this->servarrProcessor->getFilesByTitlePath($path);
+        if ($files === null) {
+            return null;
+        }
+
+        $groups = [];
+        foreach ($files as $file) {
+            $key = $file->relativePath !== '' ? $file->relativePath : $file->path;
+            if ($key !== '') {
+                $groups[$key] = trim($file->releaseGroup);
+            }
+        }
+
+        return $groups;
+    }
+
     public function qualityCutoff(string $titlePath): ?MediaManagerQualityCutoff
     {
         $profile = $this->servarrProcessor->getQualityProfile($titlePath);
