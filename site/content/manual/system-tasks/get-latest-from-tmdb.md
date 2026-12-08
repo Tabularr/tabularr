@@ -93,6 +93,8 @@ The order comes from the first of these that names one:
 6. *Episode Order* of the library path, in its [Metadata](../settings/libraries.md#metadata-of-a-path).
 7. Aired.
 
+When Sonarr's order decides it and TVDB holds the series' episodes, Tabularr numbers the series by TVDB's order of that kind, because Sonarr numbers the files in TVDB's orders, and TMDB's order still decides TMDB's season and number columns.
+
 An episode group is numbered the way Plex numbers it: its lists become seasons 1 and up, and a list that is mostly specials is season 0. When TMDB no longer offers a group, the next step in the list decides the order.
 
 When TMDB does not offer that order for a series, its aired order is fetched instead, and the media panel says so. An episode the order numbers differently still gives your file its name, date, and image. [How episodes are matched](get-latest-from-tvdb.md#how-episodes-are-matched) covers that. For a file it cannot place, the run also asks TMDB which episode TVDB's ID names.
