@@ -55,6 +55,22 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         self::assertSame(['Some Show', 'S01E02', 'Salt and Copper', 'Landfall', 'Plex'], [$row->title, $row->numberLabel(), $row->holds, $row->shows, $row->connectionName]);
     }
 
+    /**
+     * A file Sonarr numbers as S01E01 whose own name names "Landfall" holds Landfall, so Plex,
+     * which shows it as Sonarr's "The Amber Gate", shows it wrong once the match says Sonarr
+     * differs, and Sonarr's name and date no longer count as the file's.
+     */
+    public function testAServerThatShowsSonarrsEpisodeShowsItWrongWhereTheFilesNameNamesAnother(): void
+    {
+        $this->exec("UPDATE metadataprovider_entry_matches SET provider_id = '4' WHERE media_entry_id = 101");
+        self::assertSame(2, $this->check());
+        self::assertNull($this->marks()[101], 'Sonarr\'s name is the one Plex shows.');
+
+        $this->exec("UPDATE metadataprovider_entry_matches SET proofs_json = '[\"Sonarr Differs\"]' WHERE media_entry_id = 101");
+        self::assertSame(1, $this->check());
+        self::assertSame([101 => 'another', 102 => 'another', 103 => 'unmatched'], $this->marks());
+    }
+
     public function testAMarkGoesWhenTheServerAgrees(): void
     {
         $this->check();
@@ -98,6 +114,25 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         $this->exec("UPDATE metadataprovider_entry_matches SET state = 'review'");
 
         self::assertSame(0, $this->check());
+    }
+
+    /**
+     * Two copies of "Salt and Copper" both name that episode, so neither match is sure and neither
+     * joins the merge. Plex, which shows the copy as "Landfall", still shows it wrong, because the
+     * file's own name names the episode it holds. A name that something refutes judges nothing.
+     */
+    public function testAFileWhoseNameNamesAnEpisodeAnotherFileHoldsIsJudgedByThatEpisode(): void
+    {
+        $this->exec("UPDATE metadataprovider_entry_matches SET state = 'review', joined = 0, proofs_json = '[\"Name\"]'");
+        self::assertSame(2, $this->check());
+        self::assertSame([101 => null, 102 => 'another', 103 => 'unmatched'], $this->marks());
+
+        $this->exec("UPDATE metadataprovider_entry_matches SET proofs_json = '[\"Name\",\"Conflict\"]' WHERE media_entry_id = 102");
+        self::assertSame(1, $this->check());
+        self::assertNull($this->marks()[102]);
+
+        $this->exec("UPDATE metadataprovider_entry_matches SET proofs_json = '[\"Similar Name\"]' WHERE media_entry_id = 102");
+        self::assertSame(0, $this->check(), 'A name that is only alike does not say which episode a file waiting for review holds.');
     }
 
     public function testAnItemThatMatchedAnotherWorkOrAnUnmatchedShowIsNotMarked(): void

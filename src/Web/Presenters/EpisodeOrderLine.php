@@ -154,8 +154,9 @@ final readonly class EpisodeOrderLine
     /**
      * How many of the files the order has at the same episode number, in one sentence. A file to
      * review at its own number is at the same episode number, as the counts Metadata Matches stores
-     * count it, so a card and Compare Episodes give one count, and the sentence ends with how many
-     * of those are still to review, so it never stands over a row that says Needs Review unsaid.
+     * count it, so a card and Compare Episodes give one count. The sentence then says how many are
+     * at another number and how many of those are specials, as {@see elsewhere()} words it, and ends
+     * with how many are still to review, so it never stands over a row that says Needs Review unsaid.
      */
     public function sentence(): string
     {
@@ -171,12 +172,40 @@ final readonly class EpisodeOrderLine
             ? ($total === 1 ? 'The one episode is at the same episode number' : 'All ' . CountFormatter::format($total) . ' at the same episode number')
             : CountFormatter::format($same) . ' of ' . CountFormatter::format($total) . ' at the same episode number';
 
+        $elsewhere = $this->elsewhere();
+        $line = $elsewhere === '' ? $line : $line . ', ' . $elsewhere;
+
         return $this->score->reviewAtNumber > 0 ? $line . ', ' . CountFormatter::format($this->score->reviewAtNumber) . ' to review' : $line;
     }
 
     /**
+     * How many files the order has at another number than their own, and how many of those it
+     * lists only among its specials, such as "21 at another number, 1 of them a special", or ''
+     * when it has none.
+     */
+    public function elsewhere(): string
+    {
+        $other = $this->score->other ?? 0;
+        $specials = $this->score->specials ?? 0;
+        if ($other === 0) {
+            return '';
+        }
+        $line = CountFormatter::format($other) . ' at another number';
+
+        return match (true) {
+            $specials === 0                    => $line,
+            $specials === $other && $other === 1 => $line . ', which is a special',
+            $specials === $other && $other === 2 => $line . ', both of them specials',
+            $specials === $other               => $line . ', all of them specials',
+            $specials === 1                    => $line . ', 1 of them a special',
+            default                            => $line . ', ' . CountFormatter::format($specials) . ' of them specials',
+        };
+    }
+
+    /**
      * Each part of the score that holds files, the fitting ones first. A review at its own number is
-     * one to review.
+     * one to review, and a file at another number that the order lists among its specials is in a
+     * part of its own after the other files at another number.
      *
      * @return list<array{fit: EpisodeOrderFit, files: int, percent: float, text: string}>
      */
@@ -187,13 +216,14 @@ final readonly class EpisodeOrderLine
         }
         $parts = [];
         foreach ([
-            [EpisodeOrderFit::Same, $this->score->fitting(), 'same'],
-            [EpisodeOrderFit::Other, $this->score->other, 'different'],
-            [EpisodeOrderFit::Review, $this->score->toReview(), 'to review'],
-            [EpisodeOrderFit::Missing, $this->score->missing, 'not there'],
-        ] as [$fit, $files, $word]) {
+            [EpisodeOrderFit::Same, $this->score->fitting(), 'same', 'same'],
+            [EpisodeOrderFit::Other, $this->score->other - $this->score->specials, 'different', 'different'],
+            [EpisodeOrderFit::Other, $this->score->specials, 'special', 'specials'],
+            [EpisodeOrderFit::Review, $this->score->toReview(), 'to review', 'to review'],
+            [EpisodeOrderFit::Missing, $this->score->missing, 'not there', 'not there'],
+        ] as [$fit, $files, $one, $many]) {
             if ($files > 0) {
-                $parts[] = ['fit' => $fit, 'files' => $files, 'percent' => 100 * $files / $this->total(), 'text' => CountFormatter::format($files) . ' ' . $word];
+                $parts[] = ['fit' => $fit, 'files' => $files, 'percent' => 100 * $files / $this->total(), 'text' => CountFormatter::withNoun($files, $one, $many)];
             }
         }
 

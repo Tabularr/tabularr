@@ -405,6 +405,7 @@ class SchemaMigrator
             new Steps\V308ProviderIdSearchIndexes(),
             new Steps\V309EpisodeOrderReadAt(),
             new Steps\V310EpisodeOrderGroupRules(),
+            new Steps\V311EpisodeTitleMatches(),
             new Steps\V312NorwegianBokmalName(),
         ];
     }

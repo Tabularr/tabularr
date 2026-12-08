@@ -157,8 +157,8 @@ final class EpisodeOrderReachesTest extends TestCase
         $lines = [self::dvd(), self::aired(), self::tvdb()];
 
         self::assertSame('Tabularr would number this series by this order, which has all 10 files at the same episode number.', self::row($lines, [self::tabularr(1)])->reaches(0, new DateFormatter())[0]->why);
-        self::assertSame('Tabularr would number this series by this order, which has 7 of the 10 files at the same episode number.', self::row($lines, [self::tabularr(0)])->reaches(1, new DateFormatter())[0]->why);
-        self::assertSame('Tabularr numbers this series by this order, which has 7 of the 10 files at the same episode number.', self::row($lines, [self::tabularr(1)])->reaches(1, new DateFormatter())[0]->why, 'Done says how good the order is for the series too.');
+        self::assertSame('Tabularr would number this series by this order, which has 7 of the 10 files at the same episode number, and 3 at another number.', self::row($lines, [self::tabularr(0)])->reaches(1, new DateFormatter())[0]->why);
+        self::assertSame('Tabularr numbers this series by this order, which has 7 of the 10 files at the same episode number, and 3 at another number.', self::row($lines, [self::tabularr(1)])->reaches(1, new DateFormatter())[0]->why, 'Done says how good the order is for the series too.');
     }
 
     /**

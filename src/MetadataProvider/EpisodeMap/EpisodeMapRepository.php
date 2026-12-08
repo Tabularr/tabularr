@@ -434,7 +434,7 @@ class EpisodeMapRepository
             }
             $titles = SqlFragment::inList('media_title_id', $without, new SqlPlaceholderAllocator());
             $uncounted = $this->runner->execute(
-                'UPDATE metadataprovider_episode_orders SET at_number = NULL, at_another = NULL, needs_review = NULL, without_match = NULL, newest_fits = NULL, score_key = NULL
+                'UPDATE metadataprovider_episode_orders SET at_number = NULL, at_another = NULL, at_special = NULL, needs_review = NULL, without_match = NULL, newest_fits = NULL, score_key = NULL
                   WHERE ' . $titles->sql . ' AND service = :service AND score_key IS NOT NULL',
                 $titles->bindings + [':service' => [$service, SQLITE3_TEXT]],
                 'episode order counts without episodes',
@@ -754,13 +754,14 @@ class EpisodeMapRepository
     {
         return $this->runner->execute(
             'UPDATE metadataprovider_titles SET episodes_fit = :fit, episodes_at_number = :at_number, episodes_at_another = :at_another,
-                    episodes_without_match = :without_match, episodes_to_review = :to_review, newest_episode_fits = :newest_fits, episode_map_key = :map_key
+                    episodes_at_special = :at_special, episodes_without_match = :without_match, episodes_to_review = :to_review, newest_episode_fits = :newest_fits, episode_map_key = :map_key
               WHERE id = :id AND COALESCE(episode_map_key, \'\') = :read_key',
             [
                 ':read_key'      => [$write->title->mapKey, SQLITE3_TEXT],
                 ':fit'           => [$write->fits() ? 1 : 0, SQLITE3_INTEGER],
                 ':at_number'     => [$write->atNumber, SQLITE3_INTEGER],
                 ':at_another'    => [$write->atAnother, SQLITE3_INTEGER],
+                ':at_special'    => [$write->atSpecial, SQLITE3_INTEGER],
                 ':without_match' => [$write->withoutMatch, SQLITE3_INTEGER],
                 ':to_review'     => [$write->toReview, SQLITE3_INTEGER],
                 ':newest_fits'   => $write->newestFits === null ? [null, SQLITE3_NULL] : [$write->newestFits ? 1 : 0, SQLITE3_INTEGER],

@@ -24,6 +24,7 @@ final readonly class ShownEpisode
      * @param list<string> $names The episode's known names, the media manager's first.
      * @param list<string> $dates The episode's known dates.
      * @param int $entryId The episode's media_entries row.
+     * @param bool $titleNamed Whether the file's own name names the episode, where Sonarr's names another.
      */
     public function __construct(
         public int $rowId,
@@ -35,9 +36,15 @@ final readonly class ShownEpisode
         public array $dates,
         public ?ShownEpisodeKind $stored,
         public int $entryId = 0,
+        public bool $titleNamed = false,
     ) {}
 
-    /** The kind of wrong this is, or null where the server may be right. */
+    /**
+     * The kind of wrong this is, or null where the server may be right. A server that shows another
+     * episode is wrong where its ID, its name, and its date all disagree, because a server's ID alone
+     * may be the server's mistake. Where the file's own name names the episode, its name is the
+     * proof, so the date need not disagree, because two episodes of a double episode night share it.
+     */
     public function kind(): ?ShownEpisodeKind
     {
         if ($this->nameAgrees()) {
@@ -48,7 +55,7 @@ final readonly class ShownEpisode
             return array_any($this->knownNames(), static fn(EpisodeName $name): bool => !$name->generic) ? ShownEpisodeKind::Unmatched : null;
         }
 
-        return $this->idContradicts && $this->nameContradicts() && $this->dateContradicts() ? ShownEpisodeKind::Another : null;
+        return $this->idContradicts && $this->nameContradicts() && ($this->titleNamed || $this->dateContradicts()) ? ShownEpisodeKind::Another : null;
     }
 
     public function nameAgrees(): bool

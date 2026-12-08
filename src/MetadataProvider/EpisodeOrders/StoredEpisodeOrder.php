@@ -58,6 +58,7 @@ final readonly class StoredEpisodeOrder
                 RowCast::int($row['needs_review'] ?? null),
                 RowCast::int($row['without_match'] ?? null),
                 $newest === null ? null : $newest === 1,
+                specials: RowCast::int($row['at_special'] ?? null),
             ),
             RowCast::string($row['members_json'] ?? null),
             RowCast::string($row['episode_map_key'] ?? null),

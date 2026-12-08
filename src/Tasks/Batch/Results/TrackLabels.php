@@ -25,10 +25,32 @@ final class TrackLabels
      */
     public function withDurations(MediaInfoRecord $record): array
     {
+        return [...$this->audioWithDurations($record), ...$this->subtitlesWithDurations($record)];
+    }
+
+    /**
+     * Each audio track, as its name and its duration in seconds.
+     *
+     * @return list<array{string, ?float}>
+     */
+    public function audioWithDurations(MediaInfoRecord $record): array
+    {
         $tracks = [];
         foreach (array_values($record->audioTracks) as $index => $track) {
             $tracks[] = [$this->name('Audio', $index + 1, $track->language), $track->duration];
         }
+
+        return $tracks;
+    }
+
+    /**
+     * Each subtitle track, as its name and its duration in seconds.
+     *
+     * @return list<array{string, ?float}>
+     */
+    public function subtitlesWithDurations(MediaInfoRecord $record): array
+    {
+        $tracks = [];
         foreach (array_values($record->textTracks) as $index => $track) {
             $tracks[] = [$this->name('Subtitle', $index + 1, $track->language), $track->duration];
         }
