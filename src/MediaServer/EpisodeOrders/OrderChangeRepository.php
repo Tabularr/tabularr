@@ -195,7 +195,7 @@ class OrderChangeRepository
     }
 
     /**
-     * Keeps what became of the watch marks.
+     * Keeps what the run or a later read said of the series, in the tone of {@see OrderOutcome::rowKind()}.
      *
      * @return Result<int>
      */
@@ -206,7 +206,7 @@ class OrderChangeRepository
               WHERE connection_id = :connection_id AND server_id = :server_id AND guid = :guid',
             [
                 ':outcome'       => [$outcome->text, SQLITE3_TEXT],
-                ':outcome_kind'  => [$outcome->kind, SQLITE3_TEXT],
+                ':outcome_kind'  => [$outcome->rowKind(), SQLITE3_TEXT],
                 ':connection_id' => [$connectionId, SQLITE3_INTEGER],
                 ':server_id'     => [$serverId, SQLITE3_TEXT],
                 ':guid'          => [$guid, SQLITE3_TEXT],

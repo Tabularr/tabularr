@@ -11,9 +11,9 @@ use Tests\Support\Web\CheckedViewRenderer;
  * Each row of Tool Status on Settings → Media Tools puts its status chip on the tool's name line.
  *
  * The status chip, with the Update to chip after it when a newer build waits, follows the name
- * in one heading, and the chip that says what runs carries the "Runs from" tooltip. A Not
- * available chip wraps its reason rather than cutting it, and the download size and the Project
- * page link share one line.
+ * in one heading, and the chip that says what runs carries the "Runs from" tooltip. A tool that
+ * cannot run names what is missing in a line of text, and the download size and the Project page
+ * link share one line.
  */
 final class ToolStatusRowHeadingTest extends TestCase
 {
@@ -43,14 +43,23 @@ final class ToolStatusRowHeadingTest extends TestCase
         self::assertStringContainsString('fa-circle-info', $icon->getAttribute('class'));
     }
 
-    public function testATooLongReasonWrapsInsideItsChip(): void
+    /**
+     * A badge holds a short word, so a tool that cannot run says Not available in its chip and names
+     * the missing programs in a line of text under its name, which wraps at whole words.
+     */
+    public function testANotAvailableToolNamesWhatIsMissingAsText(): void
     {
-        $heading = $this->heading($this->render([$this->row('MKVToolNix', ['runnable' => false, 'missing' => 'mkvmerge and mkvextract are not on this computer', 'resolvedPath' => '', 'actionable' => true])]));
+        $html = $this->render([$this->row('MKVToolNix', ['runnable' => false, 'missing' => 'mkvmerge, mkvextract', 'resolvedPath' => '', 'actionable' => true])]);
+        $heading = $this->heading($html);
 
         [, $status] = $this->children($heading);
-        self::assertSame('Not available (mkvmerge and mkvextract are not on this computer)', trim($status->textContent));
-        self::assertStringContainsString('badge--wrap', $status->getAttribute('class'));
+        self::assertSame('Not available', trim($status->textContent));
+        self::assertStringNotContainsString('badge--wrap', $html, 'No chip of the row wraps.');
         self::assertFalse($status->hasAttribute('title'), 'A tool that does not run has no path to name.');
+        $found = $this->xpath($html)->query('//div[@data-tool-package]//span[contains(@class, "settings-row-desc")]');
+        $line = $found === false ? null : $found->item(0);
+        self::assertInstanceOf(\DOMElement::class, $line);
+        self::assertSame('Tabularr cannot find these programs: mkvmerge, mkvextract.', trim($line->textContent));
     }
 
     public function testTheDownloadSizeAndTheProjectPageShareOneLine(): void

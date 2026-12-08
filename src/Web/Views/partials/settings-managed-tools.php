@@ -84,7 +84,7 @@ $instruction = ($instruction ?? null) instanceof InstallInstruction ? $instructi
             $runsFrom = $resolvedPath !== '' ? ['data-tooltip' => 'Runs from ' . $resolvedPath] : [];
             $badges = [];
             if (!$runnable) {
-                $badges[] = [BadgeTone::Warning, Icon::StatusWarning, 'Not available' . ($missing !== '' ? ' (' . $missing . ')' : ''), $runsFrom];
+                $badges[] = [BadgeTone::Warning, Icon::StatusWarning, 'Not available', $runsFrom];
             } elseif (empty($row['runsManagedCopy'] ?? false)) {
                 $badges[] = [BadgeTone::Success, Icon::ActionSucceeded, 'Ready, your own copy', $runsFrom];
             } else {
@@ -108,10 +108,13 @@ $instruction = ($instruction ?? null) instanceof InstallInstruction ? $instructi
                     <span class="settings-row-heading">
                         <strong><?= ViewEscape::escape($label) ?></strong>
                         <?php foreach ($badges as [$badgeTone, $badgeIcon, $badgeText, $badgeAttributes]): ?>
-                            <?php // A long reason wraps inside its chip rather than ending in an ellipsis.?>
-                            <?= Badge::html($badgeText, $badgeTone, wrap: true, icon: $badgeIcon, attributes: $badgeAttributes) ?>
+                            <?= Badge::html($badgeText, $badgeTone, icon: $badgeIcon, attributes: $badgeAttributes) ?>
                         <?php endforeach; ?>
                     </span>
+                    <?php if (!$runnable && $missing !== ''): ?>
+                        <?php /* What is missing is a sentence under the name rather than words in the chip, because a chip holds a short label. */ ?>
+                        <span class="settings-row-desc">Tabularr cannot find these programs: <?= ViewEscape::escape($missing) ?>.</span>
+                    <?php endif; ?>
                     <?php if ($actionable && $optional): ?>
                         <?php /* The offer reads as a line in the row rather than as a hover on the
                                  button. A reader whose own copy already works has no reason to
