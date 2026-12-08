@@ -1592,7 +1592,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Import Files](../site/content/manual/manage-tasks/import-files.md) | `import-files` | `70f261a3` | `ImportFiles` |
 | [Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md) | `join-video-parts` | `5819ec84` | `JoinVideoParts` |
 | [List Library File History](../site/content/manual/find-tasks/list-library-file-history.md) | `list-library-file-history` | `f40cb90c` | `ListLibraryFiles` |
-| [Lock Titles and Summaries in Plex](../site/content/manual/metadata-tasks/lock-titles-and-summaries-in-plex.md) | `lock-titles-and-summaries-in-plex` | `20c92dd9` | `LockMetadataInPlex` |
+| [Lock Titles and Summaries in Media Servers](../site/content/manual/metadata-tasks/lock-titles-and-summaries-in-media-servers.md) | `lock-titles-and-summaries-in-media-servers` | `20c92dd9` | `LockMetadataInPlex` |
 | [Move Files](../site/content/manual/manage-tasks/move-files.md) | `move-files` | `61183c70` | `MoveFiles` |
 | [Move to Trash](../site/content/manual/manage-tasks/move-to-trash.md) | `move-to-trash` | `cb0081ea` | `MoveToTrash` |
 | [Rebuild Frame Count Metadata](../site/content/manual/fix-tasks/rebuild-frame-count-metadata.md) | `rebuild-frame-count-metadata` | `229f8faa` | `RebuildFrameCountMetadata` |
@@ -1625,7 +1625,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Show Custom Format Score](../site/content/manual/find-tasks/show-custom-format-score.md) | `show-custom-format-score` | `4517b819` | `ShowCustomFormatScore` |
 | [Split Multi-Episode Files](../site/content/manual/manage-tasks/split-multi-episode-files.md) | `split-multi-episode-files` | `0dd0c39e` | `SplitMultiEpisodeFile` |
 | [Trim Embedded Subtitles to Video Duration](../site/content/manual/subtitle-tasks/trim-embedded-subtitles-to-video-duration.md) | `trim-embedded-subtitles-to-video-duration` | `bc92b037` | `TrimSubtitlesToVideoDuration` |
-| [Unlock Titles and Summaries in Plex](../site/content/manual/metadata-tasks/unlock-titles-and-summaries-in-plex.md) | `unlock-titles-and-summaries-in-plex` | `f716a4f8` | `UnlockMetadataInPlex` |
+| [Unlock Titles and Summaries in Media Servers](../site/content/manual/metadata-tasks/unlock-titles-and-summaries-in-media-servers.md) | `unlock-titles-and-summaries-in-media-servers` | `f716a4f8` | `UnlockMetadataInPlex` |
 | [Upload Files](../site/content/manual/manage-tasks/upload-files.md) | `upload-files` | `b985d9d8` | `UploadFiles` |
 | [Upload Subtitles](../site/content/manual/subtitle-tasks/upload-subtitles.md) | `upload-subtitles` | `8dd9d4f9` | `UploadSubtitles` |
 | [Write .plexmatch Files](../site/content/manual/metadata-tasks/write-plexmatch-files.md) | `write-plexmatch-files` | `1708a5da` | `WritePlexmatchFiles` |
@@ -1692,7 +1692,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Restore Watch History After Renames](../site/content/manual/system-tasks/restore-watch-history-after-renames.md) | `restore-watch-history-after-renames` | `6f3d725e` | `WatchPutBackSystemTask` |
 | [Save Watch History](../site/content/manual/system-tasks/save-watch-history.md) | `save-watch-history` | `eaed39c0` | `WatchHistorySaveSystemTask` |
 | [Scan & Update](../site/content/manual/system-tasks/scan-update.md) | `scan-update` | `df67aee3` | `LibraryScanSystemTask` |
-| [Set Episode Order in Plex](../site/content/manual/system-tasks/set-episode-order-in-plex.md) | `set-episode-order-in-plex` | `79e7bc1a` | `SetEpisodeOrderSystemTask` |
+| [Set Episode Order in Media Servers](../site/content/manual/system-tasks/set-episode-order-in-media-servers.md) | `set-episode-order-in-media-servers` | `79e7bc1a` | `SetEpisodeOrderSystemTask` |
 | [Sync Title Tags](../site/content/manual/system-tasks/sync-title-tags.md) | `sync-title-tags` | `15411cb5` | `SyncTitleTagsSystemTask` |
 | [Update Library Statistics](../site/content/manual/system-tasks/update-library-statistics.md) | `update-library-statistics` | `02abd637` | `UpdateLibraryStatisticsSystemTask` |
 

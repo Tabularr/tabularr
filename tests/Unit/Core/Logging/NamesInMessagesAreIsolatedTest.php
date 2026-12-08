@@ -46,7 +46,11 @@ final class NamesInMessagesAreIsolatedTest extends TestCase
         'Tasks/System/FileCleanupSystemTask.php $step[\'label\']' => 'The name Tabularr gives a cleanup step.',
         'Tasks/System/PruneHistoryAndLogsSystemTask.php $step[\'label\']' => 'The name Tabularr gives a pruning step.',
         'Tasks/System/InstallExternalToolsSystemTask.php $package->label()' => 'The name of a tool Tabularr installs.',
+        'MetadataProvider/EpisodeOrders/EpisodeOrderFetch.php $label' => 'The name of a kind of metadata provider, such as TMDB.',
         'Tasks/System/MediaServerSyncSystemTask.php $label' => 'The name of a kind of media server, such as Plex.',
+        'Connections/Jellyfin/EpisodeOrders/JellyfinFamilyShowOrders.php $label' => 'The name of a kind of media server, Jellyfin or Emby.',
+        'MediaServer/EpisodeOrders/EpisodeOrderRunner.php $server->typeLabel()' => 'The name of a kind of media server, such as Jellyfin.',
+        'MediaServer/EpisodeOrders/OrderTargetRepository.php $label' => 'The name of a kind of media server, such as Jellyfin.',
         'Tasks/System/UpdateLibraryStatisticsSystemTask.php $label' => 'Words that already hold the library\'s name through LogText::name().',
     ];
 

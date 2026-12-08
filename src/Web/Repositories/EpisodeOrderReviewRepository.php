@@ -124,15 +124,16 @@ class EpisodeOrderReviewRepository
      * snapshot did not work out every owed series, the page lists the series the stored groups put
      * in the group, as the counts count them, until the background runner has stored the new groups.
      *
+     * @param list<string> $orderListServers The media server types that show a series in an order chosen from a list, as {@see EpisodeOrderGrouping::bindings()} takes them.
      * @return Result<list<array<string, mixed>>>
      */
-    public function page(EpisodeOrderGroupSnapshot $snapshot, string $tmdb, string $tvdb, EpisodeOrderGroup $group, int $limit, int $offset, ?TitleSearch $search = null): Result
+    public function page(EpisodeOrderGroupSnapshot $snapshot, string $tmdb, string $tvdb, array $orderListServers, EpisodeOrderGroup $group, int $limit, int $offset, ?TitleSearch $search = null): Result
     {
         $ids = $this->store->ids($snapshot, $group->value, $limit < 0 ? -1 : $limit, $offset, $search);
         if ($ids->isFailure()) {
             return $ids;
         }
-        $read = $this->rowsOf($ids->getValue(), $tmdb, $tvdb);
+        $read = $this->rowsOf($ids->getValue(), $tmdb, $tvdb, $orderListServers);
         if ($read->isFailure()) {
             return $read;
         }
@@ -151,9 +152,10 @@ class EpisodeOrderReviewRepository
      * statement. A title that is no series with files is left out.
      *
      * @param list<int> $titleIds
+     * @param list<string> $orderListServers The media server types that show a series in an order chosen from a list.
      * @return Result<list<array<string, mixed>>>
      */
-    public function rowsOf(array $titleIds, string $tmdb, string $tvdb): Result
+    public function rowsOf(array $titleIds, string $tmdb, string $tvdb, array $orderListServers): Result
     {
         $page = [];
         foreach (array_chunk($titleIds, 500) as $shown) {
@@ -161,7 +163,7 @@ class EpisodeOrderReviewRepository
             /* sql-identifier: EpisodeOrderGrouping::sql() is literal SQL, and the id list is bound */
             $read = $this->runner->fetchAll(
                 EpisodeOrderGrouping::sql(' AND ' . $in->sql),
-                EpisodeOrderGrouping::bindings($tmdb, $tvdb) + $in->bindings,
+                EpisodeOrderGrouping::bindings($tmdb, $tvdb, $orderListServers) + $in->bindings,
                 'episode order group page',
                 LogCategory::forClass(self::class),
             );
@@ -251,14 +253,15 @@ class EpisodeOrderReviewRepository
     /**
      * One series' row, or null for a title that is no series with files.
      *
+     * @param list<string> $orderListServers The media server types that show a series in an order chosen from a list.
      * @return Result<array<string, mixed>|null>
      */
-    public function find(string $tmdb, string $tvdb, int $titleId): Result
+    public function find(string $tmdb, string $tvdb, array $orderListServers, int $titleId): Result
     {
         /* sql-identifier: EpisodeOrderGrouping::sql() is literal SQL */
         return $this->runner->fetchOne(
             EpisodeOrderGrouping::sql(' AND mt.id = :title_id'),
-            EpisodeOrderGrouping::bindings($tmdb, $tvdb) + [':title_id' => [$titleId, SQLITE3_INTEGER]],
+            EpisodeOrderGrouping::bindings($tmdb, $tvdb, $orderListServers) + [':title_id' => [$titleId, SQLITE3_INTEGER]],
             'episode order title',
             LogCategory::forClass(self::class),
         );
@@ -327,16 +330,18 @@ class EpisodeOrderReviewRepository
      * library reads NFO files, the provider it reads the show's episodes from, TMDB when one of its
      * episodes carries a TMDB ID, else TVDB when one carries a TheTVDB ID, else '', and the newest
      * Set Episode Order run that sets it there. A server that holds a series in two libraries
-     * answers once, for its first row. `tabularr` holds when a person last set the series' TMDB order
-     * and when its TMDB rows last changed, which tells a fetch that failed from one that waits. A
+     * answers once, for its first row. `tabularr` holds, for TMDB and for TheTVDB by provider type, when a
+     * person last set the series' order of that provider and when its rows of that provider last
+     * changed, which tells a fetch that failed from one that waits. A
      * series no app holds is left out.
      *
      * @param non-empty-list<int> $titleIds
      * @param string $tmdb The provider type of TMDB.
-     * @param string $setOrderTask The task key of Set Episode Order in Plex.
-     * @return Result<array<int, array{manager?: array{service: string, order: string, name: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo: bool, readsFrom: string, run?: array{status: string, wish: string, error: string}}>, tabularr?: array{chosenAt: string, changedAt: string}}>>
+     * @param string $tvdb The provider type of TheTVDB.
+     * @param string $setOrderTask The task key of Set Episode Order in Media Servers.
+     * @return Result<array<int, array{manager?: array{service: string, order: string, name: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo: bool, readsFrom: string, key: string, run?: array{status: string, wish: string, error: string}}>, tabularr?: array<string, array{chosenAt: string, changedAt: string}>}>>
      */
-    public function appOrders(array $titleIds, string $tmdb, string $setOrderTask): Result
+    public function appOrders(array $titleIds, string $tmdb, string $tvdb, string $setOrderTask): Result
     {
         $in = SqlBoundList::in('mt.id', $titleIds, new SqlPlaceholderAllocator());
         /* sql-identifier: the winning row subquery is a literal built from constants */
@@ -355,7 +360,7 @@ class EpisodeOrderReviewRepository
         $of = SqlBoundList::in('s.media_title_id', $titleIds, new SqlPlaceholderAllocator());
         /* sql-identifier: the in-use predicate is literal SQL over a literal alias */
         $servers = $this->runner->fetchAll(
-            'SELECT s.media_title_id, s.connection_id, c.name, s.service, s.episode_order, s.remote_episode_order, s.remote_episode_order_name, s.remote_episode_orders_json,
+            'SELECT s.media_title_id, s.connection_id, c.name, c.config_key, s.service, s.episode_order, s.remote_episode_order, s.remote_episode_order_name, s.remote_episode_orders_json,
                     (SELECT l.episode_order FROM mediaserver_libraries l WHERE l.connection_id = s.connection_id AND l.remote_library_id = s.remote_library_id) AS library_order,
                     (SELECT l.reads_nfo FROM mediaserver_libraries l WHERE l.connection_id = s.connection_id AND l.remote_library_id = s.remote_library_id) AS reads_nfo,
                     CASE WHEN EXISTS (SELECT 1 FROM media_entries me JOIN mediaserver_entries e ON e.media_entry_id = me.id AND e.connection_id = s.connection_id AND ' . ConnectionInUseSql::predicate('e.connection_id') . ' WHERE me.media_title_id = s.media_title_id AND e.tmdb_id IS NOT NULL) THEN \'TMDB\'
@@ -374,13 +379,13 @@ class EpisodeOrderReviewRepository
         }
         $at = SqlBoundList::in('p.media_title_id', $titleIds, new SqlPlaceholderAllocator());
         $tabularr = $this->runner->fetchAll(
-            'SELECT p.media_title_id, MAX(p.updated_at) AS changed_at,
+            'SELECT p.media_title_id, p.service, MAX(p.updated_at) AS changed_at,
                     (SELECT c.episode_order_chosen_at FROM metadataprovider_title_choices c WHERE c.media_title_id = p.media_title_id AND c.service = p.service) AS chosen_at
                FROM metadataprovider_titles p
-              WHERE ' . $at->sql . ' AND p.service = :tmdb
-              GROUP BY p.media_title_id',
-            $at->bindings + [':tmdb' => [$tmdb, SQLITE3_TEXT]],
-            'when the TMDB order of the series was set and fetched',
+              WHERE ' . $at->sql . ' AND p.service IN (:tmdb, :tvdb)
+              GROUP BY p.media_title_id, p.service',
+            $at->bindings + [':tmdb' => [$tmdb, SQLITE3_TEXT], ':tvdb' => [$tvdb, SQLITE3_TEXT]],
+            'when the TMDB and TVDB orders of the series were set and fetched',
             LogCategory::forClass(self::class),
         );
         if ($tabularr->isFailure()) {
@@ -392,7 +397,7 @@ class EpisodeOrderReviewRepository
         }
         $out = [];
         foreach ($tabularr->getValue() as $row) {
-            $out[RowCast::int($row['media_title_id'] ?? null)]['tabularr'] = [
+            $out[RowCast::int($row['media_title_id'] ?? null)]['tabularr'][RowCast::string($row['service'] ?? null)] = [
                 'chosenAt'  => RowCast::string($row['chosen_at'] ?? null),
                 'changedAt' => RowCast::string($row['changed_at'] ?? null),
             ];
@@ -423,17 +428,18 @@ class EpisodeOrderReviewRepository
                 'list'         => RowCast::string($row['remote_episode_orders_json'] ?? null),
                 'readsNfo'     => RowCast::int($row['reads_nfo'] ?? null) === 1,
                 'readsFrom'    => RowCast::string($row['reads_from'] ?? null),
+                'key'          => RowCast::string($row['config_key'] ?? null),
             ] + (isset($runs->getValue()[$titleId][$connectionId]) ? ['run' => $runs->getValue()[$titleId][$connectionId]] : []);
         }
 
         return Result::successWithArray($out, 'Orders of the apps read.', LogLevel::Debug);
     }
 
-    /** The newest runs of Set Episode Order in Plex read, which only a Set this many runs back can be missed by. */
+    /** The newest runs of Set Episode Order in Media Servers read, which only a Set this many runs back can be missed by. */
     private const int ORDER_RUNS_READ = 200;
 
     /**
-     * The newest run of Set Episode Order in Plex that sets each series on each connection, by
+     * The newest run of Set Episode Order in Media Servers that sets each series on each connection, by
      * title and connection: its status, the order it asks for, and why it failed. A preview changes
      * nothing, so a dry run is left out. The newest runs are read, because a run older than they
      * are no longer stands for what is being set.
@@ -445,7 +451,7 @@ class EpisodeOrderReviewRepository
         $runs = $this->runner->fetchAll(
             'SELECT status, options_json, error_message FROM jobs WHERE task_key = :task_key ORDER BY id DESC LIMIT :limit',
             [':task_key' => [$taskKey, SQLITE3_TEXT], ':limit' => [self::ORDER_RUNS_READ, SQLITE3_INTEGER]],
-            'the newest runs of Set Episode Order in Plex',
+            'the newest runs of Set Episode Order in Media Servers',
             LogCategory::forClass(self::class),
         );
         if ($runs->isFailure()) {
@@ -469,24 +475,35 @@ class EpisodeOrderReviewRepository
             }
         }
 
-        return Result::successWithArray($out, 'Runs of Set Episode Order in Plex read.', LogLevel::Debug);
+        return Result::successWithArray($out, 'Runs of Set Episode Order in Media Servers read.', LogLevel::Debug);
     }
 
     /**
-     * Hides a series from the view, or shows it again.
+     * Hides a series from the view on the row of a person's choices of `$service`, or shows it
+     * again by clearing the hide on the row of every provider, because the grouping hides a series
+     * that any provider's row hides.
      *
      * @return Result<int>
      */
-    public function setHidden(int $titleId, string $tmdb, bool $hidden): Result
+    public function setHidden(int $titleId, string $service, bool $hidden): Result
     {
+        if (!$hidden) {
+            return $this->runner->execute(
+                'UPDATE metadataprovider_title_choices SET episode_orders_hidden_at = NULL WHERE media_title_id = :media_title_id AND episode_orders_hidden_at IS NOT NULL',
+                [':media_title_id' => [$titleId, SQLITE3_INTEGER]],
+                'episode orders unhide',
+                LogCategory::forClass(self::class),
+            );
+        }
+
         return $this->runner->execute(
             'INSERT INTO metadataprovider_title_choices (media_title_id, service, episode_orders_hidden_at)
              VALUES (:media_title_id, :service, :hidden_at)
              ON CONFLICT(media_title_id, service) DO UPDATE SET episode_orders_hidden_at = excluded.episode_orders_hidden_at',
             [
                 ':media_title_id' => [$titleId, SQLITE3_INTEGER],
-                ':service'        => [$tmdb, SQLITE3_TEXT],
-                ':hidden_at'      => $hidden ? [DbClock::now(), SQLITE3_TEXT] : [null, SQLITE3_NULL],
+                ':service'        => [$service, SQLITE3_TEXT],
+                ':hidden_at'      => [DbClock::now(), SQLITE3_TEXT],
             ],
             'episode orders hide',
             LogCategory::forClass(self::class),

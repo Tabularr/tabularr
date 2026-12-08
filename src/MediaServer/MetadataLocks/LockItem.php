@@ -13,6 +13,8 @@ final readonly class LockItem
      * @param string $showId The server's id of the series, its own for a series.
      * @param list<string> $paths An episode's files as the server spells them.
      * @param int $episodes How many episodes a season or a series has there.
+     * @param bool $known Whether the server knows what the item is, as its own match says. Each
+     *        server's adapter says it, because each tells a match its own way.
      */
     public function __construct(
         public string $remoteId,
@@ -28,6 +30,7 @@ final readonly class LockItem
         public int $season = 0,
         public int $number = 0,
         public int $episodes = 0,
+        public bool $known = true,
     ) {}
 
     public function text(LockField $field): string
@@ -52,7 +55,7 @@ final readonly class LockItem
     /** Whether the server knows what it is. */
     public function matched(): bool
     {
-        return str_starts_with($this->guid, 'plex://');
+        return $this->known;
     }
 
     /** An episode's number, such as "S02E01". */

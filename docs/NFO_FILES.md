@@ -624,7 +624,7 @@ asks nothing itself, so no request holds it.
   Emby 4.9.5, 2026-11-26). Plex has no such window.
 - A server that does not answer is asked again every five minutes. After a day a warning names it and the
   number of titles it was not asked about, and Refresh All Metadata of its libraries reads them.
-- A series that `SeriesWriters` holds for another task, such as Set Episode Order in Plex, is not asked about until
+- A series that `SeriesWriters` holds for another task, such as Set Episode Order in Media Servers, is not asked about until
   that task lets it go, because a refresh in the middle reads a file whose numbers the other task is changing.
   The duty holds the series itself while it asks. After a day of waiting a warning names the series.
 - The run's closing line names the servers asked, or says that none holds the titles.

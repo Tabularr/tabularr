@@ -207,10 +207,10 @@ final class ReviewMatchesQueryTest extends TestCase
      */
     public function testTheCsvFileKeepsTheGroupTheSeriesAndTheSearchOfThePage(): void
     {
-        $orders = new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, providers: self::PROVIDERS, group: 'ended', search: 'Alien & "Co"');
+        $orders = new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, providers: self::PROVIDERS, group: 'unmatched', search: 'Alien & "Co"');
         $wrong = new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, providers: self::PROVIDERS, group: 'another', titleId: 7, search: 'star');
 
-        self::assertSame('/ui/metadata-matches/episode-orders.csv?group=ended&q=Alien%20%26%20%22Co%22', $orders->csvUrl());
+        self::assertSame('/ui/metadata-matches/episode-orders.csv?group=unmatched&q=Alien%20%26%20%22Co%22', $orders->csvUrl());
         self::assertSame('/ui/metadata-matches/wrong-episodes.csv?group=another&title=7&q=star', $wrong->csvUrl());
         self::assertSame('/ui/metadata-matches/episode-orders.csv?group=needs', (new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, providers: self::PROVIDERS))->csvUrl());
         self::assertSame('/ui/metadata-matches/wrong-episodes.csv', (new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, providers: self::PROVIDERS))->csvUrl());

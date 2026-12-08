@@ -34,6 +34,6 @@ final class LockUndoButton
     /** What undo does, under the question. */
     public static function detail(LockedCounts $counts): string
     {
-        return LockText::summary($counts->items, $counts->byField(), 'unlocked', false) . '. Locks that were there before stay. The text stays until Plex\'s next refresh.';
+        return LockText::summary($counts->items, $counts->byField(), 'unlocked', false) . '. Locks that were there before stay. The text stays until each media server\'s next refresh.';
     }
 }

@@ -9,6 +9,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
 use App\Library\Models\ArtworkFlags;
+use App\MediaServer\EpisodeOrders\ShowOrder;
 use App\MediaServer\Repositories\MediaServerEntryRepository;
 use App\MediaServer\Repositories\MediaServerFileRepository;
 use App\MediaServer\Repositories\MediaServerTitleRepository;
@@ -53,23 +54,39 @@ final class JellyfinFamilyItemMapper
 
     /**
      * Each `DisplayOrder` Jellyfin offers a series, by its lowercase value, with the kind of order
-     * it is and the name the server's own settings show. Emby offers a few of the same.
+     * it is, the name the server's own settings show, and the season type of TheTVDB it names when
+     * the TheTVDB plugin reads the series, or ''. Emby offers a few of the same.
      *
-     * @var array<string, array{EpisodeOrder, string}>
+     * @var array<string, array{EpisodeOrder, string, string}>
      */
     private const array DISPLAY_ORDERS = [
-        'aired'           => [EpisodeOrder::Aired, 'Aired'],
-        'originalairdate' => [EpisodeOrder::Aired, 'Original Air Date'],
-        'absolute'        => [EpisodeOrder::Absolute, 'Absolute'],
-        'dvd'             => [EpisodeOrder::Dvd, 'DVD'],
-        'digital'         => [EpisodeOrder::Alternate, 'Digital'],
-        'storyarc'        => [EpisodeOrder::Alternate, 'Story Arc'],
-        'production'      => [EpisodeOrder::Alternate, 'Production'],
-        'tv'              => [EpisodeOrder::Alternate, 'TV'],
-        'alternate'       => [EpisodeOrder::Alternate, 'Alternate'],
-        'regional'        => [EpisodeOrder::Alternate, 'Regional'],
-        'alternatedvd'    => [EpisodeOrder::Alternate, 'Alternate DVD'],
+        'aired'           => [EpisodeOrder::Aired, 'Aired', 'aired'],
+        'originalairdate' => [EpisodeOrder::Aired, 'Original Air Date', ''],
+        'absolute'        => [EpisodeOrder::Absolute, 'Absolute', 'absolute'],
+        'dvd'             => [EpisodeOrder::Dvd, 'DVD', 'dvd'],
+        'digital'         => [EpisodeOrder::Alternate, 'Digital', ''],
+        'storyarc'        => [EpisodeOrder::Alternate, 'Story Arc', ''],
+        'production'      => [EpisodeOrder::Alternate, 'Production', ''],
+        'tv'              => [EpisodeOrder::Alternate, 'TV', ''],
+        'alternate'       => [EpisodeOrder::Alternate, 'Alternate', 'alternate'],
+        'regional'        => [EpisodeOrder::Alternate, 'Regional', 'regional'],
+        'altdvd'          => [EpisodeOrder::Alternate, 'Alternate DVD', 'altdvd'],
     ];
+
+    /**
+     * The values Jellyfin's web client offers under Display order for every series, in its order
+     * and with its casing, which the TMDb provider and the TheTVDB plugin match as written. The
+     * empty value is Aired. The lab read the list on Jellyfin 10.11.11, and no answer of the
+     * server holds it.
+     */
+    private const array JELLYFIN_OFFERED = ['', 'originalAirDate', 'absolute', 'dvd', 'digital', 'storyArc', 'production', 'tv', 'alternate', 'regional', 'altdvd'];
+
+    /**
+     * The values Emby keeps for a series' Display order, which its web client calls File order,
+     * in Emby's own casing. Emby drops any other value. The empty value stands for Aired, which
+     * Emby answers for a series that sets no order, and is posted as `Aired`.
+     */
+    private const array EMBY_OFFERED = ['', 'Absolute', 'Dvd'];
 
     /**
      * External ids parsed from an item's `ProviderIds` map.
@@ -611,15 +628,24 @@ final class JellyfinFamilyItemMapper
      * show's own, as Plex's default is none, and the rest of the chain answers. Aired, DVD, and
      * Absolute keep their kind, and every other order, such as Story Arc or Alternate DVD, is an
      * alternate order named as the server names it, which
-     * {@see \App\MetadataProvider\EpisodeOrderChain} reads.
+     * {@see \App\MetadataProvider\EpisodeOrderChain} reads. A series also lists every order its
+     * server offers, {@see offeredOrders()}, in the shape Plex's shows keep.
      *
      * @param array<array-key, mixed> $item
+     * @param bool $airedIsDefault Whether the server is Emby, which answers Aired for a series that sets no order.
      * @return MediaServerShowOrder
      */
     public static function episodeOrder(array $item, bool $airedIsDefault = false): array
     {
-        $none = ['episode_order' => null, 'episode_order_group' => null, 'remote_episode_order' => null, 'remote_episode_order_name' => null, 'remote_episode_orders_json' => null];
-        $id = Cast::toString($item['Type'] ?? '') === 'Series' ? trim(Cast::toString($item['DisplayOrder'] ?? '')) : '';
+        $series = Cast::toString($item['Type'] ?? '') === 'Series';
+        $none = [
+            'episode_order'              => null,
+            'episode_order_group'        => null,
+            'remote_episode_order'       => null,
+            'remote_episode_order_name'  => null,
+            'remote_episode_orders_json' => $series ? ShowOrder::listJson(self::offeredOrders($airedIsDefault)) : null,
+        ];
+        $id = $series ? trim(Cast::toString($item['DisplayOrder'] ?? '')) : '';
         if ($id === '' || ($airedIsDefault && strtolower($id) === 'aired')) {
             return $none;
         }
@@ -627,6 +653,30 @@ final class JellyfinFamilyItemMapper
         $name = $known[1] ?? ucwords(trim((string) preg_replace('/(?<=[a-z])(?=[A-Z])/', ' ', $id)));
 
         return ['episode_order' => ($known[0] ?? EpisodeOrder::Alternate)->value, 'remote_episode_order' => $id, 'remote_episode_order_name' => $name] + $none;
+    }
+
+    /**
+     * The orders Jellyfin or Emby offers every series under Display order, each by the value the
+     * server keeps and the name its settings show, with what the value names of the providers' orders.
+     * The empty value, Aired, is TMDB's aired order or TheTVDB's, by the provider that reads the
+     * series. Every other value of Jellyfin's names a type of TMDB episode group to the TMDb
+     * provider, which takes TMDB's group of that type (30 Rock's `dvd` took its one DVD group on the
+     * lab, 2026-12-07). Tabularr stores TMDB's DVD and Absolute groups by their kind and the other
+     * types as Alternate, so `dvd` and `absolute` carry that kind in `tmdbGroup`, and `tmdb` stays
+     * empty, because which group of a kind Jellyfin takes among several is not known. A value that
+     * is one of TheTVDB's season types names that order where the TheTVDB plugin reads the series.
+     *
+     * @param bool $emby Whether the server is Emby, which keeps only Aired, Absolute, and Dvd.
+     * @return list<ShowOrder>
+     */
+    public static function offeredOrders(bool $emby): array
+    {
+        return array_map(static function (string $value) use ($emby): ShowOrder {
+            $known = self::DISPLAY_ORDERS[$value === '' ? 'aired' : strtolower($value)] ?? [EpisodeOrder::Alternate, $value, ''];
+            $group = !$emby && in_array($value, [EpisodeOrder::Dvd->value, EpisodeOrder::Absolute->value], true) ? $value : '';
+
+            return new ShowOrder($value, $known[1], $value === '' ? EpisodeOrder::Aired->value : '', false, $known[2], $group);
+        }, $emby ? self::EMBY_OFFERED : self::JELLYFIN_OFFERED);
     }
 
     /**

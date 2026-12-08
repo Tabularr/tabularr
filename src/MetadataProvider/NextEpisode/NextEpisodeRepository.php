@@ -21,6 +21,7 @@ use App\Core\Utils\DbClock;
 use App\Core\Utils\RowCast;
 use App\Library\Identity\ChangedRows;
 use App\MediaManager\MediaManagerWinningRow;
+use App\MetadataProvider\Support\MetadataProviderNumberingRow;
 use App\MetadataProvider\Support\MetadataProviderWinningRow;
 
 /** Reads the dated episodes to come of series, and keeps each series' next one on `media_title_details`. */
@@ -141,6 +142,38 @@ class NextEpisodeRepository
         }
 
         return Result::successWithArray($listed, 'Episodes to come read.', LogLevel::Debug);
+    }
+
+    /**
+     * The provider type whose stored order Tabularr numbers each of these series by, `$tvdb` or
+     * `$tmdb`, as {@see MetadataProviderNumberingRow} decides it, keyed by title id.
+     *
+     * @param non-empty-list<int> $titleIds
+     * @return Result<array<int, string>>
+     */
+    public function numberedBy(array $titleIds, string $tmdb, string $tvdb): Result
+    {
+        $in = SqlBoundList::in('mt.id', $titleIds, new SqlPlaceholderAllocator());
+        /* sql-identifier: the winning rows and the numbering rule are literal SQL over literal aliases */
+        $rows = $this->runner->fetchAll(
+            'SELECT mt.id, CASE WHEN ' . MetadataProviderNumberingRow::byTvdbSql('p', 'v') . ' THEN :tvdb ELSE :tmdb END AS service
+               FROM media_titles mt
+               LEFT JOIN metadataprovider_titles p ON p.id = ' . MetadataProviderWinningRow::episodesFirstRowIdSql('mt.id', ':tmdb') . '
+               LEFT JOIN metadataprovider_titles v ON v.id = ' . MetadataProviderWinningRow::episodesFirstRowIdSql('mt.id', ':tvdb') . '
+              WHERE ' . $in->sql,
+            $in->bindings + [':tmdb' => [$tmdb, SQLITE3_TEXT], ':tvdb' => [$tvdb, SQLITE3_TEXT]],
+            'provider each series is numbered by',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $services = [];
+        foreach ($rows->getValue() as $row) {
+            $services[RowCast::int($row['id'] ?? null)] = RowCast::string($row['service'] ?? null);
+        }
+
+        return Result::successWithArray($services, 'Providers the series are numbered by read.', LogLevel::Debug);
     }
 
     /**

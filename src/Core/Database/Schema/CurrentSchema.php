@@ -1486,7 +1486,7 @@ final class CurrentSchema
             /* sql-identifier: TableChangeCounts::statements() builds its DDL from its own constants */
             $this->db->exec($sql);
         }
-        // Each series' group of Metadata Matches' Episode Matching area. See V282EpisodeOrderGroups.
+        // Each series' group of Metadata Matches' Episode Matching area. See V282EpisodeOrderGroups and V310EpisodeOrderGroupRules.
         foreach (self::episodeOrderGroupStatements() as $sql) {
             /* sql-identifier: episodeOrderGroupStatements() returns only literal DDL */
             $this->db->exec($sql);
@@ -1607,9 +1607,9 @@ final class CurrentSchema
             $trigger('provider_inserted', 'INSERT', 'metadataprovider_titles', '', $mark('NEW.media_title_id')),
             $trigger(
                 'provider_changed',
-                'UPDATE OF media_title_id, connection_id, service, episodes_fetched_at, episode_order, episodes_fit',
+                'UPDATE OF media_title_id, connection_id, service, episodes_fetched_at, episode_order, episode_order_source, episodes_fit',
                 'metadataprovider_titles',
-                $differs('media_title_id', 'connection_id', 'service', 'episode_order', 'episodes_fit') . ' OR ' . $set('episodes_fetched_at'),
+                $differs('media_title_id', 'connection_id', 'service', 'episode_order', 'episode_order_source', 'episodes_fit') . ' OR ' . $set('episodes_fetched_at'),
                 $both('OLD.media_title_id', 'NEW.media_title_id'),
             ),
             $trigger('provider_deleted', 'DELETE', 'metadataprovider_titles', '', $mark('OLD.media_title_id')),
@@ -1646,9 +1646,9 @@ final class CurrentSchema
             $trigger('server_episode_inserted', 'INSERT', 'mediaserver_entries', 'NEW.shown_episode IS NOT NULL OR NEW.tmdb_id IS NOT NULL OR NEW.tvdb_id IS NOT NULL', $mark($ofEntry('NEW.media_entry_id'))),
             $trigger(
                 'server_episode_changed',
-                'UPDATE OF media_entry_id, connection_id, shown_episode, tmdb_id, tvdb_id',
+                'UPDATE OF media_entry_id, connection_id, shown_episode, shown_episode_hidden_at, tmdb_id, tvdb_id',
                 'mediaserver_entries',
-                $differs('media_entry_id', 'connection_id') . ' OR ' . $set('shown_episode') . ' OR ' . $set('tmdb_id') . ' OR ' . $set('tvdb_id'),
+                $differs('media_entry_id', 'connection_id') . ' OR ' . $set('shown_episode') . ' OR ' . $set('shown_episode_hidden_at') . ' OR ' . $set('tmdb_id') . ' OR ' . $set('tvdb_id'),
                 $both($ofEntry('OLD.media_entry_id'), $ofEntry('NEW.media_entry_id')),
             ),
             $trigger('server_episode_deleted', 'DELETE', 'mediaserver_entries', 'OLD.shown_episode IS NOT NULL OR OLD.tmdb_id IS NOT NULL OR OLD.tvdb_id IS NOT NULL', $mark($ofEntry('OLD.media_entry_id'))),
@@ -3203,8 +3203,9 @@ SQL;
      * What the Episode Matching and Media Server Episodes areas of Metadata Matches read, by table.
      * `episode_lists_fetched_at` is when a title's other orders were fetched, and
      * `newest_episode_fits` says whether its newest file stands at its own number.
-     * `remote_episode_orders_json` holds the orders Plex offers for a show. `shown_episode` says
-     * that a media server shows another episode than the file holds, or none.
+     * `remote_episode_orders_json` holds the orders a media server offers for a show, Plex, Jellyfin, or
+     * Emby alike, in the shape `ShowOrder::listJson()` writes. `shown_episode` says that a media server
+     * shows another episode than the file holds, or none.
      *
      * @var array<string, array<string, string>>
      */

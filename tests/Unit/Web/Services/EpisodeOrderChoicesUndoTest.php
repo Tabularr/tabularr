@@ -29,9 +29,9 @@ final class EpisodeOrderChoicesUndoTest extends TestCase
      */
     public function testAnUndoWhoseRefetchCouldNotBeQueuedSaysSoAndPromisesNoFetch(): void
     {
-        $undone = EpisodeOrderChoices::undone(new EpisodeOrderPanel(1, 'themoviedb', 'TMDB', [], 'auto', [], 'Saved, but the refetch could not be queued: This server runs no jobs.', true));
+        $undone = EpisodeOrderChoices::undone(new EpisodeOrderPanel(1, 'themoviedb', 'TMDB', [], 'auto', [], 'Saved, but TMDB could not be asked again. This server runs no jobs. TMDB is now the series\' first source.', true));
 
         self::assertTrue($undone->isSuccess());
-        self::assertSame('Undone, and the order chosen before is saved again, but the refetch could not be queued: This server runs no jobs.', $undone->getValue());
+        self::assertSame('Undone, and the order chosen before is saved again, but TMDB could not be asked again. This server runs no jobs.', $undone->getValue(), 'The first source the Undo saves again is the one the series had, so no new one is named.');
     }
 }

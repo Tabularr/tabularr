@@ -7,6 +7,7 @@ namespace Tests\Unit\Core\Database\Migration\Steps;
 use App\Core\Database\Migration\MigrationStep;
 use App\Core\Database\Migration\Steps\V302ShortenLongPaths;
 use App\Core\Database\Migration\Steps\V303RenameFilesTaskName;
+use App\Core\Database\Migration\Steps\V310EpisodeOrderGroupRules;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\LibraryMutationDatabaseTest;
@@ -27,6 +28,7 @@ final class TaskRenameStepsKeepNamedTriggersTest extends LibraryMutationDatabase
         return [
             'V302' => [new V302ShortenLongPaths(), V302ShortenLongPaths::LABELS],
             'V303' => [new V303RenameFilesTaskName(), V303RenameFilesTaskName::LABELS],
+            'V310 lock tasks and Set Episode Order' => [new V310EpisodeOrderGroupRules(), V310EpisodeOrderGroupRules::TASK_LABELS],
         ];
     }
 

@@ -20,7 +20,8 @@ use App\Tasks\Jobs\TaskJobRepository;
  * Names the running scan or sync that reads a connection, which Clear Data refuses beside.
  *
  * A scan reads a media manager or media server when a folder of it overlaps a library path that
- * names the connection, and it reads every metadata provider. A disabled connection is read by none.
+ * names the connection, and it reads every metadata provider. A sync, and a task that changes media
+ * servers, count as a scan here. A disabled connection is read by none.
  */
 class ConnectionReadCheck
 {
@@ -55,13 +56,17 @@ class ConnectionReadCheck
         return null;
     }
 
-    /** Whether the task asks connections about titles, rather than only writing or sweeping stored rows. */
+    /**
+     * Whether the task asks connections about titles, rather than only writing or sweeping stored rows.
+     * A task that changes media servers asks each server it changes, which may be of several types.
+     */
     private function readsConnections(string $taskKey): bool
     {
         $task = $this->taskRegistry->get($taskKey);
 
         return $task !== null && ($task->getScanPreset() !== null
             || $task->getMediaServerType() !== null
+            || $task->getMediaServerChange() !== null
             || in_array($task->getClassName(), [FinishMediaServerReadsSystemTask::class, RecentChangesSyncSystemTask::class], true));
     }
 

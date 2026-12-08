@@ -842,7 +842,7 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
 
         self::assertSame($before, $this->onDisk());
         self::assertSame('Another task is working on the series', $outcomes['Show - S02E01 - Title 21.mkv']->report?->summary);
-        self::assertStringContainsString('Set Episode Order in Plex is working on it.', (string) json_encode($outcomes['Show - S02E01 - Title 21.mkv']->report->toJson()));
+        self::assertStringContainsString('Set Episode Order in Media Servers is working on it.', (string) json_encode($outcomes['Show - S02E01 - Title 21.mkv']->report->toJson()));
         self::assertSame('Another task is working on the series', $outcomes['Show - S02E02 - Title 22.mkv']->report?->summary);
         $other->release();
         $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);

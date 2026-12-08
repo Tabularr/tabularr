@@ -17,12 +17,15 @@ use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\EpisodeOrderSource;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\Models\ResolvedEpisodeOrder;
+use App\MetadataProvider\Support\MetadataProviderNumberingRow;
 
 /**
- * Finds the episodes of the order a series is renamed to, among what TMDB's passes stored.
+ * Finds the episodes of the order a series is renamed to, among what the passes of the provider
+ * Tabularr numbers the series by stored, TMDB or TVDB, which {@see MetadataProviderNumberingRow}
+ * names.
  *
- * It sends no request. An order that was not fetched, or that TMDB does not offer, is none, and
- * no other order takes its place.
+ * It sends no request. An order that was not fetched, or that the provider does not offer, is
+ * none, and no other order takes its place.
  */
 class EpisodeRenameOrders
 {
@@ -40,24 +43,44 @@ class EpisodeRenameOrders
     /** TMDB's connection type, or '' where none is installed. */
     public function service(): string
     {
-        return array_find($this->titles->types(), fn(string $type): bool => $this->titles->forType($type)?->idScheme() === ExternalIdScheme::Tmdb) ?? '';
+        return $this->serviceOfScheme(ExternalIdScheme::Tmdb);
     }
 
     /**
-     * The order with its name, or why there is none.
+     * The connection type of the provider Tabularr numbers a series by, TMDB's or TVDB's, as
+     * {@see MetadataProviderNumberingRow} decides it, or TMDB's where TVDB is not installed.
      *
-     * @return Result<array{label: string, members: EpisodeOrderMembers|null, reason: string}>
+     * @return Result<string>
+     */
+    public function serviceOf(int $titleId): Result
+    {
+        $tmdb = $this->service();
+        $tvdb = $this->serviceOfScheme(ExternalIdScheme::Tvdb);
+
+        return $tvdb === ''
+            ? Result::successWithString($tmdb, 'Only TMDB numbers series.', LogLevel::Debug)
+            : $this->repository->numberedBy($titleId, $tmdb, $tvdb);
+    }
+
+    /**
+     * The order with its name and the provider it is of, or why there is none.
+     *
+     * @return Result<array{label: string, members: EpisodeOrderMembers|null, reason: string, service: string}>
      */
     public function of(int $titleId, string $choice): Result
     {
-        $service = $this->service();
+        $ofSeries = $this->serviceOf($titleId);
+        if ($ofSeries->isFailure()) {
+            return $ofSeries;
+        }
+        $service = $ofSeries->getValue();
         $provider = ConnectionTypes::find($service)->label ?? 'TMDB';
         $list = $this->repository->providerList($titleId, $service);
         if ($list->isFailure()) {
             return $list;
         }
         if ($service === '' || $list->getValue() === []) {
-            return self::none($provider . ' has no episodes of this series');
+            return self::none($provider . ' has no episodes of this series', $service);
         }
         $wanted = $this->wanted($titleId, $service, $choice);
         if ($wanted->isFailure()) {
@@ -70,11 +93,11 @@ class EpisodeRenameOrders
         }
         $found = array_find($stored->getValue(), static fn(StoredEpisodeOrder $candidate): bool => self::isIt($candidate, $order));
         if ($found !== null) {
-            return self::found($provider . ' ' . $found->label(), $found->members());
+            return self::found($provider . ' ' . $found->label(), $found->members(), $service);
         }
         $own = $list->getValue();
         if (($own['request'] ?? '') !== $order->requestKey() || ($own['fellBack'] ?? false)) {
-            return self::none(sprintf('%s\'s %s order was not fetched for this series', $provider, $order->name !== '' ? $order->name : $order->order->label()));
+            return self::none(sprintf('%s\'s %s order was not fetched for this series', $provider, $order->name !== '' ? $order->name : $order->order->label()), $service);
         }
         $episodes = $this->map->episodes($titleId, $own['connectionId'] ?? 0);
         if ($episodes->isFailure()) {
@@ -85,7 +108,14 @@ class EpisodeRenameOrders
         return self::found(
             $provider . ' ' . ($order->order === EpisodeOrder::Alternate && $name !== '' ? $name : $order->order->label()),
             EpisodeOrderMembers::of($order->order, $episodes->getValue()),
+            $service,
         );
+    }
+
+    /** The connection type of the installed provider whose ids follow `$scheme`, or ''. */
+    private function serviceOfScheme(ExternalIdScheme $scheme): string
+    {
+        return array_find($this->titles->types(), fn(string $type): bool => $this->titles->forType($type)?->idScheme() === $scheme) ?? '';
     }
 
     /** @return Result<ResolvedEpisodeOrder> */
@@ -115,15 +145,15 @@ class EpisodeRenameOrders
         };
     }
 
-    /** @return Result<array{label: string, members: EpisodeOrderMembers|null, reason: string}> */
-    private static function found(string $label, EpisodeOrderMembers $members): Result
+    /** @return Result<array{label: string, members: EpisodeOrderMembers|null, reason: string, service: string}> */
+    private static function found(string $label, EpisodeOrderMembers $members, string $service): Result
     {
-        return Result::successWithArray(['label' => $label, 'members' => $members, 'reason' => ''], 'Order found.', LogLevel::Debug);
+        return Result::successWithArray(['label' => $label, 'members' => $members, 'reason' => '', 'service' => $service], 'Order found.', LogLevel::Debug);
     }
 
-    /** @return Result<array{label: string, members: EpisodeOrderMembers|null, reason: string}> */
-    private static function none(string $reason): Result
+    /** @return Result<array{label: string, members: EpisodeOrderMembers|null, reason: string, service: string}> */
+    private static function none(string $reason, string $service): Result
     {
-        return Result::successWithArray(['label' => '', 'members' => null, 'reason' => $reason], 'No such order.', LogLevel::Debug);
+        return Result::successWithArray(['label' => '', 'members' => null, 'reason' => $reason, 'service' => $service], 'No such order.', LogLevel::Debug);
     }
 }

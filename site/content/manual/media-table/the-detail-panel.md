@@ -123,7 +123,7 @@ When you marked a title as not on TMDB or TVDB, the ID at the top of the panel i
 
 Below the match, TMDB's and TVDB's sources show what Tabularr keeps of the title for the media table, such as its networks, its vote count, and its next episode, and, for a connection that keeps *Detailed*, lists such as its keywords and other names. A list shows its first 20 names, and a button under them shows the rest.
 
-If {task:20c92dd9} locked the titles or summaries of a series or a movie, Plex's source says what it locked and when, with *Unlock*.
+If {task:20c92dd9} locked the titles or summaries of a series or a movie, the source of each server it locked them in, Plex, Jellyfin, or Emby, says what it locked and when, with *Unlock*.
 
 If you chose a first source for the title, the *Sources* tab marks it and says what it left empty, and *Metadata Choices* in the title's details on the *Overview* tab lists what you chose. [Metadata choices](metadata-choices.md) covers both.
 
@@ -169,7 +169,7 @@ The title commands button on the band has the actions for the whole title, cover
 | *Select All Files* | Selects every file of the title |
 | *Run Task* | Runs a task on every file of the title |
 | *Scan* | Has {task:df67aee3} and {task:46b98506} for the title's folder, and {task:eb7dd9e5}, which asks your other apps to look at it |
-| *Edit* | Has the *Tracks*, *Subtitles*, and *Release Info* editors for the title's files, and below a divider the commands for the title itself: *Title Metadata Choices*, *Metadata Matches…* for a movie or a series, *Title Tags*, *Title in* each connection that has the title, and for a series that a Plex connection has, *Set Episode Order in Plex*, which opens [Set Episode Order in Plex](/manual/system-tasks/set-episode-order-in-plex) |
+| *Edit* | Has the *Tracks*, *Subtitles*, and *Release Info* editors for the title's files, and below a divider the commands for the title itself: *Title Metadata Choices*, *Metadata Matches…* for a movie or a series, *Title Tags*, *Title in* each connection that has the title, and for a series that a Plex connection has, *Set Episode Order in Media Servers*, which opens [Set Episode Order in Media Servers](/manual/system-tasks/set-episode-order-in-media-servers) |
 | *History* | Opens the history of the title's files |
 | *Copy* | Copies the folder's name or path, or the title's names and links |
 | *File* | Uploads files into the folder, moves the title, copies the folder, and renames the folder or the files inside it |

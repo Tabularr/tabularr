@@ -13,10 +13,10 @@ use PHPUnit\Framework\TestCase;
 /** The permissions of a connection: what Tabularr may change in its service. */
 final class ConnectionChangeTest extends TestCase
 {
-    public function testEveryMediaServerOffersWatchHistoryAndPlexAloneItsEpisodeOrdersLibraryAgentsAndLocks(): void
+    public function testEveryMediaServerOffersWatchHistoryEpisodeOrdersAndLocksAndPlexAloneItsLibraryAgents(): void
     {
         self::assertSame(
-            ['emby' => [ConnectionChange::WatchHistory], 'jellyfin' => [ConnectionChange::WatchHistory], 'plex' => [ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::LibraryAgents, ConnectionChange::MetadataLocks]],
+            ['emby' => [ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::MetadataLocks], 'jellyfin' => [ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::MetadataLocks], 'plex' => [ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::LibraryAgents, ConnectionChange::MetadataLocks]],
             ConnectionTypeCatalog::changesByType(),
         );
     }
@@ -43,8 +43,8 @@ final class ConnectionChangeTest extends TestCase
 
     public function testATaskThatMakesAChangeIsServedByTheOneTypeThatOffersIt(): void
     {
-        self::assertSame('plex', ConnectionTypeCatalog::onlyTypeOffering(ConnectionChange::MetadataLocks));
-        self::assertNull(ConnectionTypeCatalog::onlyTypeOffering(ConnectionChange::WatchHistory));
+        self::assertSame('plex', ConnectionTypeCatalog::onlyTypeOffering(ConnectionChange::LibraryAgents));
+        self::assertNull(ConnectionTypeCatalog::onlyTypeOffering(ConnectionChange::MetadataLocks));
     }
 
     public function testAFileGivesTheLocksNoPermissionAndTakesNoneAway(): void

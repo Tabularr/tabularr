@@ -66,7 +66,7 @@ class EpisodeRenamePlanner
         if ($found->isFailure()) {
             return $found;
         }
-        ['label' => $label, 'members' => $members, 'reason' => $reason] = $found->getValue();
+        ['label' => $label, 'members' => $members, 'reason' => $reason, 'service' => $service] = $found->getValue();
         $name = $title->getValue()['title'] ?? '';
         $titlePath = $title->getValue()['titlePath'] ?? '';
         $manager = $managers->getValue()[$titleId][0] ?? '';
@@ -77,13 +77,14 @@ class EpisodeRenamePlanner
             default           => null,
         };
         if ($left !== null || $members === null) {
-            return Result::successWithObject(new SeriesRenamePlan($titleId, $name, $titlePath, $label, $left), 'Series left.', LogLevel::Debug);
+            return Result::successWithObject(new SeriesRenamePlan($titleId, $name, $titlePath, $label, $left, service: $service), 'Series left.', LogLevel::Debug);
         }
         $files = $this->repository->files($titleId);
         if ($files->isFailure()) {
             return $files;
         }
-        $matches = $this->map->matches($titleId, $this->orders->service());
+        // The map matches the files with the episodes of the provider the order is of, TMDB or TVDB.
+        $matches = $this->map->matches($titleId, $service);
         if ($matches->isFailure()) {
             return Result::databaseFailure('The episode map could not be read.')->withCause($matches)->withCategory(LogCategory::forClass(self::class));
         }
@@ -110,14 +111,14 @@ class EpisodeRenamePlanner
         $stopping = array_values(array_filter($placed, static fn(EpisodeRenameFile $file): bool => $file->state->stops()));
         if ($stopping !== [] && !$inPart) {
             return Result::successWithObject(
-                new SeriesRenamePlan($titleId, $name, $titlePath, $label, SeriesRenameStop::files(self::firstCause($stopping)), $placed),
+                new SeriesRenamePlan($titleId, $name, $titlePath, $label, SeriesRenameStop::files(self::firstCause($stopping)), $placed, service: $service),
                 'Series left whole.',
                 LogLevel::Debug,
             );
         }
         [$moves, $after] = self::ordered($placed);
 
-        return Result::successWithObject(new SeriesRenamePlan($titleId, $name, $titlePath, $label, null, $placed, $moves, $after), 'Series planned.', LogLevel::Debug);
+        return Result::successWithObject(new SeriesRenamePlan($titleId, $name, $titlePath, $label, null, $placed, $moves, $after, $service), 'Series planned.', LogLevel::Debug);
     }
 
     /**

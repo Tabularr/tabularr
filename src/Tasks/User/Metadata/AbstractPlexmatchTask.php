@@ -90,7 +90,7 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
     #[SkipReason(when: '*Keep Watch History* is on, and the Plex connection does not permit writing watch history, so nothing could be put back.', blocked: true)]
     private const string WATCH_HISTORY_NOT_ALLOWED = "Allow Writing Watch History is off in Tabularr's {server} connection";
 
-    #[SkipReason(when: 'Set Episode Order in Plex, Rename Files to Episode Order, or the other .plexmatch task works on the series, or its watch history is being put back. Which one follows the reason.', blocked: true)]
+    #[SkipReason(when: 'Set Episode Order in Media Servers, Rename Files to Episode Order, or the other .plexmatch task works on the series, or its watch history is being put back. Which one follows the reason.', blocked: true)]
     private const string BUSY = 'Another task is working on the series';
 
     #[SkipReason(when: 'The file Tabularr wrote holds these lines already.')]
@@ -241,7 +241,7 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
             PlexmatchRefusal::AnotherOrderFits       => TaskSkip::of(self::ANOTHER_ORDER_HAS_EVERY_FILE_AT_ITS_NUMBER, order: $result->orderName)->withDetail(FileReportDetail::text('Set that order on the series in Plex instead.')),
             PlexmatchRefusal::NotTmdbOrder           => TaskSkip::of(self::NOT_TMDB_ORDER, order: $result->orderName !== '' ? $result->orderName : 'no order'),
             PlexmatchRefusal::OrdersDiffer           => TaskSkip::of(self::ORDERS_DIFFER),
-            PlexmatchRefusal::OrdersUnread           => TaskSkip::of(self::ORDERS_UNREAD)->withDetail(FileReportDetail::text('Run Get Latest from TMDB, or choose Fetch Other TMDB Orders on the Order tab.')),
+            PlexmatchRefusal::OrdersUnread           => TaskSkip::of(self::ORDERS_UNREAD)->withDetail(FileReportDetail::text('Run Get Latest from TMDB, or choose Fetch Other Orders on the card of the series under Episode Matching.')),
             PlexmatchRefusal::NoLines                => TaskSkip::of(self::NO_LINES),
             PlexmatchRefusal::SomeoneElses           => TaskSkip::of(self::SOMEONE_ELSES),
             PlexmatchRefusal::WatchHistoryNotAllowed => TaskSkip::of(self::WATCH_HISTORY_NOT_ALLOWED, server: $result->orderName)->withDetail(FileReportDetail::text('Turn it on under Plex Permissions in ' . SettingsPath::Connections->value . ', or turn Keep Watch History off.')),

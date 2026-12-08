@@ -136,12 +136,16 @@ class EpisodeOrderReview
         return $files->isFailure() ? $files : $this->review->seriesAmong(array_keys($files->getValue()), $limit, $offset, $search);
     }
 
-    /** Whether the view has a provider whose orders it can show. */
+    /**
+     * Whether Episode Matching is on, which it is while TMDB or TVDB has a usable connection,
+     * because it compares the orders of each provider that is on.
+     */
     public function available(): bool
     {
-        $tmdb = $this->service(ExternalIdScheme::Tmdb);
-
-        return $tmdb !== '' && $this->availability->usableConnections($tmdb) !== [];
+        return array_any(
+            [$this->service(ExternalIdScheme::Tmdb), $this->service(ExternalIdScheme::Tvdb)],
+            fn(string $service): bool => $service !== '' && $this->availability->usableConnections($service) !== [],
+        );
     }
 
     /**
@@ -192,7 +196,7 @@ class EpisodeOrderReview
             return $changed;
         }
         $counts[EpisodeOrderGroup::Changed->value] = $changed->getValue();
-        $chosen = $this->titleChoices->chosenOrdersCount($this->service(ExternalIdScheme::Tmdb));
+        $chosen = $this->titleChoices->chosenOrdersCount($this->providers());
         if ($chosen->isFailure()) {
             return $chosen;
         }
@@ -268,7 +272,7 @@ class EpisodeOrderReview
             return $this->changes->count($search);
         }
         if ($group === EpisodeOrderGroup::Chosen) {
-            return $this->titleChoices->chosenOrdersCount($this->service(ExternalIdScheme::Tmdb), $search);
+            return $this->titleChoices->chosenOrdersCount($this->providers(), $search);
         }
         if ($group === EpisodeOrderGroup::NoEpisodeNumber) {
             $series = $this->seriesWithoutEpisodeNumber(-1, 0, $search);
@@ -291,7 +295,7 @@ class EpisodeOrderReview
         $tmdb = $this->service(ExternalIdScheme::Tmdb);
         if ($group === EpisodeOrderGroup::NoEpisodeNumber) {
             $series = $this->seriesWithoutEpisodeNumber($limit, $offset, $search);
-            $listed = $series->isFailure() ? $series : $this->review->rowsOf($series->getValue(), $tmdb, $this->service(ExternalIdScheme::Tvdb));
+            $listed = $series->isFailure() ? $series : $this->review->rowsOf($series->getValue(), $tmdb, $this->service(ExternalIdScheme::Tvdb), $this->orderListServers());
             if ($listed->isFailure() || $listed->getValue() === []) {
                 return $listed->isFailure() ? $listed : Result::successWithArray([], 'No series has a file without an episode number.', LogLevel::Debug);
             }
@@ -302,7 +306,7 @@ class EpisodeOrderReview
         if ($snapshot->isFailure()) {
             return $snapshot;
         }
-        $listed = $this->review->page($snapshot->getValue(), $tmdb, $this->service(ExternalIdScheme::Tvdb), $group, $limit, $offset, $search);
+        $listed = $this->review->page($snapshot->getValue(), $tmdb, $this->service(ExternalIdScheme::Tvdb), $this->orderListServers(), $group, $limit, $offset, $search);
         if ($listed->isFailure() || $listed->getValue() === []) {
             return $listed->isFailure() ? $listed : Result::successWithArray([], 'Nothing in this group.', LogLevel::Debug);
         }
@@ -320,7 +324,7 @@ class EpisodeOrderReview
     public function rowFor(int $titleId): Result
     {
         $tmdb = $this->service(ExternalIdScheme::Tmdb);
-        $found = $this->review->find($tmdb, $this->service(ExternalIdScheme::Tvdb), $titleId);
+        $found = $this->review->find($tmdb, $this->service(ExternalIdScheme::Tvdb), $this->orderListServers(), $titleId);
         if ($found->isFailure()) {
             return $found;
         }
@@ -350,35 +354,20 @@ class EpisodeOrderReview
         $unnumbered = $unnumbered->isSuccess() ? $unnumbered->getValue() : [];
         foreach (array_chunk($listed, 500) as $chunk) {
             $ids = array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $chunk);
-            $orders = $this->orders->ordersOf($ids, $tmdb);
+            $stored = $this->storedOrders($ids);
             $seasons = $this->review->seasons($ids);
-            if ($orders->isFailure()) {
-                return $orders;
+            if ($stored->isFailure()) {
+                return $stored;
             }
             if ($seasons->isFailure()) {
                 return $seasons;
             }
-            $failed = $this->orders->failedOf($ids, $tmdb);
-            if ($failed->isFailure()) {
-                return $failed;
-            }
-            $byTitle = [];
-            foreach ($orders->getValue() as $order) {
-                $byTitle[$order->mediaTitleId][] = $order;
-            }
-            $failures = [];
-            foreach ($failed->getValue() as $order) {
-                $failures[$order->mediaTitleId][] = EpisodeOrderFailureText::sentence(self::providerLabel($tmdb), $order);
-            }
+            ['orders' => $byTitle, 'failures' => $failures] = $stored->getValue();
             // What the servers show, who names the files, and the next episode only add to a row, so
             // a failed read is logged and the rows are drawn without them.
             $servers = $this->wrong->seriesOnServers($ids)->log($this->resultHandler, __METHOD__);
-            $managers = $this->renames->managersOf($ids)->log($this->resultHandler, __METHOD__);
             $nextEpisodes = $this->nextEpisodes->episodesOf($ids)->log($this->resultHandler, __METHOD__);
-            $apps = $this->review->appOrders($ids, $tmdb, $this->tasks->keyFor(SetEpisodeOrderSystemTask::class))->log($this->resultHandler, __METHOD__);
-            // The order Tabularr is to number each series by now, which a Set in Tabularr changes
-            // the moment it is saved, before the episodes are fetched in it.
-            $wanted = $this->chain->resolve($tmdb, $ids)->log($this->resultHandler, __METHOD__);
+            [$managers, $apps, $wanted] = $this->appsOf($ids, $tmdb);
             foreach ($chunk as $row) {
                 $titleId = RowCast::int($row['id'] ?? null);
                 $of = $seasons->getValue()[$titleId] ?? ['files' => [], 'listed' => []];
@@ -394,7 +383,7 @@ class EpisodeOrderReview
                     $nextEpisodes->isSuccess() ? $nextEpisodes->getValue()[$titleId] ?? null : null,
                     array_map(static fn(array $file): string => $file['path'], $unnumbered[$titleId] ?? []),
                     $apps->isSuccess() ? $apps->getValue()[$titleId] ?? [] : [],
-                    $wanted->isSuccess() ? $wanted->getValue()[$titleId] ?? null : null,
+                    $wanted->isSuccess() ? $wanted->getValue()[$titleId] ?? [] : [],
                 );
             }
         }
@@ -403,7 +392,89 @@ class EpisodeOrderReview
     }
 
     /**
-     * One page of the series whose TMDB episode order a person set in Tabularr, the newest first,
+     * The stored orders of these series, TMDB's and then TVDB's, each provider's best fit first, and
+     * why each order that failed could not be fetched, both by title.
+     *
+     * @param non-empty-list<int> $ids
+     * @return Result<array{orders: array<int, list<StoredEpisodeOrder>>, failures: array<int, list<OrderNamedText>>}>
+     */
+    private function storedOrders(array $ids): Result
+    {
+        $orders = [];
+        $failures = [];
+        foreach ([ExternalIdScheme::Tmdb, ExternalIdScheme::Tvdb] as $scheme) {
+            $service = $this->service($scheme);
+            if ($service === '') {
+                continue;
+            }
+            $read = $this->orders->ordersOf($ids, $service, scheme: $scheme);
+            if ($read->isFailure()) {
+                return $read;
+            }
+            $failed = $this->orders->failedOf($ids, $service);
+            if ($failed->isFailure()) {
+                return $failed;
+            }
+            foreach ($read->getValue() as $order) {
+                $orders[$order->mediaTitleId][] = $order;
+            }
+            foreach ($failed->getValue() as $order) {
+                $failures[$order->mediaTitleId][] = EpisodeOrderFailureText::sentence(self::providerLabel($service), $order);
+            }
+        }
+
+        return Result::successWithArray(['orders' => $orders, 'failures' => $failures], 'Episode orders read.', LogLevel::Debug);
+    }
+
+    /**
+     * Who names the files of these series, the orders the apps number or show them in, and the
+     * order of TMDB and of TheTVDB Tabularr is to fetch each in now, by provider type, which a Set
+     * in Tabularr changes the moment it is saved, before the episodes are fetched in it. Each only adds to a card, so a failed read is
+     * logged and the card is drawn without it.
+     *
+     * @param non-empty-list<int> $ids
+     * @return array{0: Result<array<int, list<string>>>, 1: Result<array<int, array{manager?: array{service: string, order: string, name: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo: bool, readsFrom: string, key?: string, run?: array{status: string, wish: string, error: string}}>, tabularr?: array<string, array{chosenAt: string, changedAt: string}>}>>, 2: Result<array<int, array<string, ResolvedEpisodeOrder>>>}
+     */
+    private function appsOf(array $ids, string $tmdb): array
+    {
+        $tvdb = $this->service(ExternalIdScheme::Tvdb);
+        $wanted = Result::successWithArray([], 'Orders resolved.', LogLevel::Debug);
+        $byTitle = [];
+        foreach (array_filter([$tmdb, $tvdb], static fn(string $service): bool => $service !== '') as $service) {
+            $resolved = $this->chain->resolve($service, $ids)->log($this->resultHandler, __METHOD__);
+            if ($resolved->isFailure()) {
+                $wanted = $resolved;
+                break;
+            }
+            foreach ($resolved->getValue() as $titleId => $order) {
+                $byTitle[$titleId][$service] = $order;
+            }
+        }
+
+        return [
+            $this->renames->managersOf($ids)->log($this->resultHandler, __METHOD__),
+            $this->review->appOrders($ids, $tmdb, $tvdb, $this->tasks->keyFor(SetEpisodeOrderSystemTask::class))->log($this->resultHandler, __METHOD__),
+            $wanted->isFailure() ? $wanted : Result::successWithArray($byTitle, 'Orders resolved.', LogLevel::Debug),
+        ];
+    }
+
+    /**
+     * The lines with Closest marked, which {@see EpisodeOrderReviewRow::closestOf()} chooses
+     * among the orders of both providers by what the apps use.
+     *
+     * @param list<EpisodeOrderLine> $lines
+     * @param list<EpisodeOrderUser> $users
+     * @return list<EpisodeOrderLine>
+     */
+    private static function withClosest(array $lines, array $users): array
+    {
+        $closest = EpisodeOrderReviewRow::closestOf($lines, $users);
+
+        return array_map(static fn(EpisodeOrderLine $line, int $index): EpisodeOrderLine => $line->withBest($index === $closest), $lines, array_keys($lines));
+    }
+
+    /**
+     * One page of the series whose episode order of TMDB or TheTVDB a person set in Tabularr, the newest first,
      * which Set in Tabularr lists. A negative limit reads them all. A search keeps the series it
      * finds by name, year, folder, or ID.
      *
@@ -411,12 +482,12 @@ class EpisodeOrderReview
      */
     public function chosen(int $limit, int $offset, ?TitleSearch $search = null): Result
     {
-        return $this->titleChoices->chosenOrdersPage($this->service(ExternalIdScheme::Tmdb), $limit, $offset, $search);
+        return $this->titleChoices->chosenOrdersPage($this->providers(), $limit, $offset, $search);
     }
 
     /**
      * The sentence that names the views of Episode Matching these series are listed under now,
-     * which the toast of a finished Set Episode Order in Plex adds, '' when none is listed.
+     * which the toast of a finished Set Episode Order in Media Servers adds, '' when none is listed.
      *
      * @param list<int> $titleIds
      * @return Result<string>
@@ -470,7 +541,7 @@ class EpisodeOrderReview
         if ($snapshot->isFailure()) {
             return $snapshot;
         }
-        $listed = $this->review->page($snapshot->getValue(), $this->service(ExternalIdScheme::Tmdb), $this->service(ExternalIdScheme::Tvdb), $group, -1, 0);
+        $listed = $this->review->page($snapshot->getValue(), $this->service(ExternalIdScheme::Tmdb), $this->service(ExternalIdScheme::Tvdb), $this->orderListServers(), $group, -1, 0);
 
         return $listed->isFailure() ? $listed : Result::successWithArray(array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $listed->getValue()), '', LogLevel::Debug);
     }
@@ -487,13 +558,16 @@ class EpisodeOrderReview
     }
 
     /**
-     * Hides a series from the view, or shows it again.
+     * Hides a series from the view, or shows it again. The hide is kept on the row of a person's
+     * choices of TMDB, or of TVDB where TMDB is not installed, and the grouping reads either, so a
+     * series matched on TVDB alone hides too and a hide saved on TMDB's row keeps working.
      *
      * @return Result<string> The notice the page shows.
      */
     public function setHidden(int $titleId, bool $hidden): Result
     {
-        $done = $this->review->setHidden($titleId, $this->service(ExternalIdScheme::Tmdb), $hidden);
+        $service = $this->service(ExternalIdScheme::Tmdb);
+        $done = $this->review->setHidden($titleId, $service !== '' ? $service : $this->service(ExternalIdScheme::Tvdb), $hidden);
 
         return $done->isFailure() ? $done : Result::successWithString(
             $hidden ? 'Hidden. It stays under Hidden until you unhide it.' : 'Unhidden. It is back in its group.',
@@ -513,7 +587,7 @@ class EpisodeOrderReview
     {
         $tmdb = $this->service(ExternalIdScheme::Tmdb);
         $tvdb = $this->service(ExternalIdScheme::Tvdb);
-        $found = $this->review->find($tmdb, $tvdb, $titleId);
+        $found = $this->review->find($tmdb, $tvdb, $this->orderListServers(), $titleId);
         if ($found->isFailure()) {
             return $found;
         }
@@ -521,31 +595,44 @@ class EpisodeOrderReview
         if (!is_array($row)) {
             return Result::successWithArray([], 'No series with files.', LogLevel::Debug);
         }
-        $orders = $this->orders->ordersOf([$titleId], $tmdb, members: true);
         $seasons = $this->review->seasons([$titleId]);
         $files = $this->map->files($titleId);
-        $matches = $this->map->matches($titleId, $tmdb);
-        if ($orders->isFailure()) {
-            return $orders;
-        }
         if ($seasons->isFailure()) {
             return $seasons;
         }
-        if ($files->isFailure() || $matches->isFailure()) {
+        if ($files->isFailure()) {
             return Result::databaseFailure('The episodes could not be read.')->withCategory(LogCategory::forClass(self::class));
         }
-        $counted = array_map(
-            static fn(StoredEpisodeOrder $order): StoredEpisodeOrder => $order->withScore(EpisodeOrderScore::of($files->getValue(), $matches->getValue(), $order->members())),
-            $orders->getValue(),
-        );
-        usort($counted, StoredEpisodeOrder::byFit(...));
+        $counted = [];
+        $storedOf = [];
+        // Each provider's orders are counted through the matches of its own episodes, the best first.
+        foreach ([[ExternalIdScheme::Tmdb, $tmdb], [ExternalIdScheme::Tvdb, $tvdb]] as [$scheme, $service]) {
+            if ($service === '') {
+                continue;
+            }
+            $orders = $this->orders->ordersOf([$titleId], $service, members: true, scheme: $scheme);
+            $matches = $this->map->matches($titleId, $service);
+            if ($orders->isFailure()) {
+                return $orders;
+            }
+            if ($matches->isFailure()) {
+                return Result::databaseFailure('The episodes could not be read.')->withCategory(LogCategory::forClass(self::class));
+            }
+            $ofProvider = array_map(
+                static fn(StoredEpisodeOrder $order): StoredEpisodeOrder => $order->withScore(EpisodeOrderScore::of($files->getValue(), $matches->getValue(), $order->members())),
+                $orders->getValue(),
+            );
+            usort($ofProvider, StoredEpisodeOrder::byFit(...));
+            $counted = [...$counted, ...$ofProvider];
+            $storedOf[$service] = $ofProvider !== [];
+        }
         $lines = [];
         // Compare Episodes says when Plex shows the series in the order compared already.
         $plexNow = $this->plexNow($row);
         foreach ($this->lines($row, $counted, $seasons->getValue()[$titleId]['listed'] ?? []) as $line) {
             $line = $line->withInPlexNow($plexNow($line));
             // An order the app stores as the series' own episodes rather than as a list of places.
-            if ($counted === [] || $line->service !== $tmdb) {
+            if (!($storedOf[$line->service] ?? false)) {
                 $own = $this->ownEpisodes($titleId, $line->service);
                 $ownMatches = $this->map->matches($titleId, $line->service);
                 if ($own->isFailure() || $ownMatches->isFailure()) {
@@ -555,29 +642,36 @@ class EpisodeOrderReview
             }
             $lines[] = $line;
         }
+        // Closest follows the same rule as on the series' card, over the counts of now.
+        [$managers, $apps, $wanted] = $this->appsOf([$titleId], $tmdb);
+        $manager = $managers->isSuccess() ? $managers->getValue()[$titleId][0] ?? '' : '';
+        $managedBy = $manager === '' ? '' : ConnectionTypes::find($manager)->label ?? $manager;
+        $users = $this->users($row, $lines, $apps->isSuccess() ? $apps->getValue()[$titleId] ?? [] : [], self::orderSource($row, $managedBy), $wanted->isSuccess() ? $wanted->getValue()[$titleId] ?? [] : [], $managedBy);
 
-        return Result::successWithArray($lines, 'Episode orders read.', LogLevel::Debug);
+        return Result::successWithArray(self::withClosest($lines, $users), 'Episode orders read.', LogLevel::Debug);
     }
 
     /**
-     * The series with files their picked order does not hold, as far as the stored TMDB orders say.
+     * The series with files their picked order does not hold, as far as the stored orders of TMDB
+     * and TVDB say.
      *
      * @param array<int, EpisodeOrderPick> $picks Keyed by title id.
      * @return Result<list<int>> Title ids.
      */
     public function lacking(array $picks): Result
     {
-        $tmdb = $this->service(ExternalIdScheme::Tmdb);
-        $picked = array_filter($picks, static fn(EpisodeOrderPick $pick): bool => $pick->service === $tmdb);
         $titles = [];
-        foreach (array_chunk(array_keys($picked), 500) as $chunk) {
-            $orders = $this->orders->ordersOf($chunk, $tmdb);
-            if ($orders->isFailure()) {
-                return $orders;
-            }
-            foreach ($orders->getValue() as $order) {
-                if (($order->score->missing ?? 0) > 0 && $order->value() === EpisodeOrderPanel::valueOf($picked[$order->mediaTitleId]->order)) {
-                    $titles[] = $order->mediaTitleId;
+        foreach ([$this->service(ExternalIdScheme::Tmdb), $this->service(ExternalIdScheme::Tvdb)] as $service) {
+            $picked = array_filter($picks, static fn(EpisodeOrderPick $pick): bool => $service !== '' && $pick->service === $service);
+            foreach (array_chunk(array_keys($picked), 500) as $chunk) {
+                $orders = $this->orders->ordersOf($chunk, $service);
+                if ($orders->isFailure()) {
+                    return $orders;
+                }
+                foreach ($orders->getValue() as $order) {
+                    if (($order->score->missing ?? 0) > 0 && $order->value() === EpisodeOrderPanel::valueOf($picked[$order->mediaTitleId]->order)) {
+                        $titles[] = $order->mediaTitleId;
+                    }
                 }
             }
         }
@@ -586,25 +680,34 @@ class EpisodeOrderReview
     }
 
     /**
-     * Whether TMDB holds the series' episodes and its other orders were never fetched, or one of
-     * them failed, which Fetch Other TMDB Orders on its card asks for.
+     * Whether Fetch Other Orders on the series' card has something to ask for: TMDB holds the
+     * series' episodes and its other orders were never fetched, TVDB holds them and none of its
+     * orders is stored, or an order of either failed, while a connection of that provider is on.
      *
      * @param array<string, mixed> $row
      * @param list<OrderNamedText> $failures Why orders of the series could not be fetched.
+     * @param list<StoredEpisodeOrder> $orders The series' stored orders that answered.
      */
-    private function canFetchOrders(array $row, array $failures): bool
+    private function canFetchOrders(array $row, array $failures, array $orders): bool
     {
+        $tvdb = $this->service(ExternalIdScheme::Tvdb);
+        $tmdbOwed = RowCast::nullableString($row['episodes_fetched_at'] ?? null) !== null
+            && RowCast::nullableString($row['episode_lists_fetched_at'] ?? null) === null
+            && $this->fetch->availableFor(ExternalIdScheme::Tmdb);
+        $tvdbOwed = RowCast::nullableInt($row['tvdb_at_number'] ?? null) !== null
+            && !array_any($orders, static fn(StoredEpisodeOrder $order): bool => $order->service === $tvdb)
+            && $this->fetch->availableFor(ExternalIdScheme::Tvdb);
+
         // An order that failed was not fetched either.
-        return $this->available()
-            && (RowCast::nullableString($row['episode_lists_fetched_at'] ?? null) === null || $failures !== [])
-            && RowCast::nullableString($row['episodes_fetched_at'] ?? null) !== null;
+        return $tmdbOwed || $tvdbOwed || ($failures !== [] && $this->fetch->available());
     }
 
     /**
-     * Fetches and scores every TMDB order of a series. A pass does it for a series that does not
-     * fit the Aired order, so a person asks for one that fits.
+     * Fetches and scores every order TMDB and TVDB offer for a series. A provider's pass does it
+     * for a series that does not fit that provider's Aired order, so a person asks for one that
+     * fits.
      *
-     * @return Result<string> The notice the page shows.
+     * @return Result<list<string>> The names of the providers whose orders were fetched.
      */
     public function fetchOrders(int $titleId): Result
     {
@@ -615,7 +718,7 @@ class EpisodeOrderReview
      * The side by side list of a series in one order: every file with its episode there.
      *
      * `setInPlex` says whether a media server offers episode orders for the series, so Compare
-     * Episodes opens Set Episode Order in Plex for it, and `wish` is the order compared as that
+     * Episodes opens Set Episode Order in Media Servers for it, and `wish` is the order compared as that
      * dialog names it, or '' where Plex does not list it, so the dialog opens in the order Plex
      * shows. `plexReadAt` is when Tabularr last read the order Plex shows the series in, null
      * where it has not, which Compare Episodes says and never asks Plex for.
@@ -624,7 +727,7 @@ class EpisodeOrderReview
      */
     public function compare(int $titleId, string $service, string $value): Result
     {
-        $found = $this->review->find($this->service(ExternalIdScheme::Tmdb), $this->service(ExternalIdScheme::Tvdb), $titleId);
+        $found = $this->review->find($this->service(ExternalIdScheme::Tmdb), $this->service(ExternalIdScheme::Tvdb), $this->orderListServers(), $titleId);
         $lines = $this->linesFor($titleId);
         if ($found->isFailure() || $lines->isFailure()) {
             return Result::databaseFailure('The episode orders could not be read.')->withCategory(LogCategory::forClass(self::class));
@@ -772,7 +875,7 @@ class EpisodeOrderReview
 
     /**
      * The order a series that sets none follows on its media server, its library's, named as the
-     * Set Episode Order in Plex dialog names it, such as "the library's default, The Movie Database (Aired)",
+     * Set Episode Order in Media Servers dialog names it, such as "the library's default, The Movie Database (Aired)",
      * or without a name where the library's order is not known yet. Plex names a library's `aired`
      * Alternate, and a show on it follows TheTVDB's aired order, so the line names both.
      *
@@ -790,32 +893,70 @@ class EpisodeOrderReview
     }
 
     /**
-     * Where the TMDB order Tabularr numbers the series by came from, in the words the Used in
-     * Tabularr tag puts in parentheses after it, such as "matches Sonarr", "from Plex", or "your
-     * choice", or '' when Tabularr has not chosen one yet or does not know where it came from. An
-     * order the provider did not offer is replaced by one the rest of the chain resolves, whose
-     * source is not stored, so the episodes fetched in its place get ''.
+     * Where the order Tabularr numbers the series by came from, TMDB's or TVDB's as
+     * {@see numberedByTvdb()} says, in the words the tooltip of Tabularr's icon in the Used By
+     * column puts in parentheses after it, such as "from Sonarr", "from Plex", or "your choice", or
+     * '' when Tabularr has not chosen one yet or does not know where it came from. Sonarr numbers
+     * the files in TVDB's order of its kind, so on TVDB's order the media manager says "from", and
+     * on TMDB's it says "matches". An order the provider did not offer is replaced by one the rest
+     * of the chain resolves, whose source is not stored, so the episodes fetched in its place get ''.
      *
      * @param array<string, mixed> $row
      * @param string $managedBy The media manager that names the series' files, '' for none.
      */
     private static function orderSource(array $row, string $managedBy): string
     {
-        if (EpisodeOrder::tryFrom(RowCast::string($row['episode_order'] ?? null)) === null) {
+        $tvdb = self::numberedByTvdb($row);
+        $column = static fn(string $name): mixed => $row[$tvdb ? 'tvdb_order' . substr($name, strlen('episode_order')) : $name] ?? null;
+        if (EpisodeOrder::tryFrom(RowCast::string($column('episode_order'))) === null) {
             return '';
         }
-        $source = EpisodeOrderSource::tryFrom(RowCast::string($row['episode_order_source'] ?? null));
-        $fellBack = RowCast::int($row['episode_order_fell_back'] ?? null) === 1;
+        $source = EpisodeOrderSource::tryFrom(RowCast::string($column('episode_order_source')));
+        // A TheTVDB row fetched before its source was stored says nothing of Sonarr, while TMDB's row of the same kind of order does, which is how the rule chose TheTVDB.
+        if ($tvdb && $source !== EpisodeOrderSource::MediaManager && $source !== EpisodeOrderSource::User
+            && RowCast::string($row['episode_order_source'] ?? null) === EpisodeOrderSource::MediaManager->value
+            && RowCast::string($row['episode_order'] ?? null) === RowCast::string($row['tvdb_order'] ?? null)) {
+            $source = EpisodeOrderSource::MediaManager;
+        }
+        $fellBack = RowCast::int($column('episode_order_fell_back')) === 1;
         if ($source === null || $fellBack) {
             return '';
         }
         $server = RowCast::nullableString($row['server_service'] ?? null);
 
         return $source->tag(
-            EpisodeOrderSource::requestNamesTheOrder(RowCast::string($row['episode_order_request'] ?? null), $fellBack),
+            ($tvdb && $source === EpisodeOrderSource::MediaManager) || EpisodeOrderSource::requestNamesTheOrder(RowCast::string($column('episode_order_request')), $fellBack),
             $managedBy,
             $server !== null ? ConnectionTypes::find($server)->label ?? '' : '',
         );
+    }
+
+    /**
+     * The media server types that show a series in an order chosen from a list, such as Plex, whose
+     * item gives a card its server line and its In Plex column. Jellyfin and Emby take each episode's
+     * number from its file, so they are left out, and a card shows each of their servers in a column
+     * of its own.
+     *
+     * @return list<string>
+     */
+    private function orderListServers(): array
+    {
+        return array_values(array_filter(
+            $this->showOrders->types(),
+            fn(string $type): bool => $this->showOrders->forType($type)?->numbersEpisodesByFile() === false,
+        ));
+    }
+
+    /**
+     * Whether Tabularr numbers the series by TVDB's stored order rather than TMDB's, which the
+     * row's `numbered_by_tvdb` holds as
+     * {@see \App\MetadataProvider\Support\MetadataProviderNumberingRow::byTvdbSql()} decides it.
+     *
+     * @param array<string, mixed> $row
+     */
+    private static function numberedByTvdb(array $row): bool
+    {
+        return RowCast::int($row['numbered_by_tvdb'] ?? null) === 1;
     }
 
     /**
@@ -828,11 +969,11 @@ class EpisodeOrderReview
      * @param string $managedBy The media manager that names the series' files, '' for none.
      * @param array{episode: NextEpisode, servers: list<string>}|null $nextEpisode The next episode to warn of, or null.
      * @param list<string> $withoutEpisodeNumber The paths of the series' files whose names hold no episode number.
-     * @param array{manager?: array{service: string, order: string, name: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string}>} $apps
+     * @param array{manager?: array{service: string, order: string, name: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string, key?: string}>} $apps
      *        The orders the media manager and the media servers number or show the series in.
-     * @param ResolvedEpisodeOrder|null $wanted The TMDB order Tabularr is to number the series by now, or null where it is not known.
+     * @param array<string, ResolvedEpisodeOrder> $wanted The order of each provider Tabularr is to fetch the series in now, by provider type.
      */
-    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null, array $withoutEpisodeNumber = [], array $apps = [], ?ResolvedEpisodeOrder $wanted = null): EpisodeOrderReviewRow
+    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null, array $withoutEpisodeNumber = [], array $apps = [], array $wanted = []): EpisodeOrderReviewRow
     {
         $group = EpisodeOrderGroup::tryFrom(RowCast::string($row['grp'] ?? null)) ?? EpisodeOrderGroup::Needs;
         $tmdb = $this->service(ExternalIdScheme::Tmdb);
@@ -842,6 +983,8 @@ class EpisodeOrderReview
         $newestFits = RowCast::nullableInt($row['newest_episode_fits'] ?? null);
         $plexNow = $this->plexNow($row);
         $shown = array_map(static fn(EpisodeOrderLine $line): EpisodeOrderLine => $line->withInPlexNow($plexNow($line)), $shown);
+        $users = $this->users($row, $shown, $apps, self::orderSource($row, $managedBy), $wanted, $managedBy);
+        $shown = self::withClosest($shown, $users);
 
         return new EpisodeOrderReviewRow(
             RowCast::int($row['id'] ?? null),
@@ -872,34 +1015,34 @@ class EpisodeOrderReview
             MetadataProviderTitlePage::url($this->service(ExternalIdScheme::Tvdb), MediaKind::Series->titleKind(), RowCast::string($row['tvdb_provider_id'] ?? null)),
             RowCast::string($row['tvdb_provider_id'] ?? null),
             self::orderSource($row, $managedBy),
-            $this->canFetchOrders($row, $failures),
+            $this->canFetchOrders($row, $failures, $orders),
             $nextEpisode['episode'] ?? null,
             $nextEpisode['servers'] ?? [],
             $withoutEpisodeNumber,
-            $this->users($row, $shown, $apps, self::orderSource($row, $managedBy), $wanted, $managedBy),
+            $users,
         );
     }
 
     /**
      * The apps that use an order of the series, in the order of their icons in the Used By column:
-     * Tabularr on the TMDB order it numbers the series by, the media manager on TheTVDB's order it
-     * numbers the files in, and each media server on the order it shows the series in. A server's
-     * name gives its icon's place among the servers, so the icons line up on every card. Each
-     * tooltip names the app and says why it uses the order, and an order the season table has no
-     * row for is named with the words "which this table has no row for".
+     * Tabularr on the order it numbers the series by, TMDB's or TVDB's, the media manager on
+     * TheTVDB's order it numbers the files in, and each media server on the order it shows the
+     * series in. A server's name gives its icon's place among the servers, so the icons line up on
+     * every card. Each tooltip names the app and says why it uses the order, and an order the
+     * season table has no row for is named with the words "which this table has no row for".
      *
      * @param array<string, mixed> $row
      * @param list<EpisodeOrderLine> $lines
-     * @param array{manager?: array{service: string, order: string, name: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string, run?: array{status: string, wish: string, error: string}}>, tabularr?: array{chosenAt: string, changedAt: string}} $apps
+     * @param array{manager?: array{service: string, order: string, name: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string, key?: string, run?: array{status: string, wish: string, error: string}}>, tabularr?: array<string, array{chosenAt: string, changedAt: string}>} $apps
      * @param string $source Where Tabularr's order came from, in {@see EpisodeOrderSource::tag()}'s words, or ''.
-     * @param ResolvedEpisodeOrder|null $wanted The TMDB order Tabularr is to number the series by now.
+     * @param array<string, ResolvedEpisodeOrder> $wanted The order of each provider the chain resolves now, by provider type, which a person's choice waits for.
      * @param string $managedBy The media manager that names the series' files, '' for none.
      * @return list<EpisodeOrderUser>
      */
-    private function users(array $row, array $lines, array $apps, string $source, ?ResolvedEpisodeOrder $wanted = null, string $managedBy = ''): array
+    private function users(array $row, array $lines, array $apps, string $source, array $wanted = [], string $managedBy = ''): array
     {
         $users = [];
-        $tabularr = $this->tabularrUser($row, $lines, $wanted, $apps['tabularr'] ?? null, $source, $managedBy);
+        $tabularr = $this->tabularrUser($row, $lines, $wanted, $apps['tabularr'] ?? [], $source, $managedBy);
         if ($tabularr !== null) {
             $users[] = $tabularr;
         }
@@ -919,72 +1062,156 @@ class EpisodeOrderReview
         foreach ($servers as $server) {
             $type = ConnectionTypes::find($server['service']);
             $name = $server['name'] !== '' ? $server['name'] : $type->label ?? $server['service'];
-            $users[] = $this->showOrders->forType($server['service']) !== null
-                ? $this->asPlex($this->plexUser($server, $name, $type->logo ?? '', $lines), $server, $lines)
-                : self::displayOrderUser($server, $name, $type->logo ?? '', $lines)->asServer(EpisodeOrderUser::DISPLAY_ORDER, $server['connectionId'], $type->label ?? $server['service']);
+            $orders = $this->showOrders->forType($server['service']);
+            if ($orders !== null && !$orders->numbersEpisodesByFile()) {
+                $users[] = $this->asPlex($this->plexUser($server, $name, $type->logo ?? '', $lines), $server, $lines);
+                continue;
+            }
+            [$rows, $wishes, $read] = $this->displayLists($server, $lines);
+            $user = self::displayMove($server, $name, $type->logo ?? '', $lines, $wishes) ?? self::displayOrderUser($server, $name, $type->logo ?? '', $lines, $wishes);
+            $users[] = $user->asServer(EpisodeOrderUser::DISPLAY_ORDER, $server['connectionId'], $type->label ?? $server['service'], $rows, $read, wishes: $wishes, connectionKey: $server['key'] ?? '');
         }
 
         return $users;
     }
 
     /**
-     * Tabularr's icon: on the TMDB order it numbers the series by, or on the order it is to number
-     * the series by while it fetches the episodes in it. A Set in Tabularr and its Undo change the
-     * order the chain resolves the moment they are saved, and the fetch they queue writes the order
-     * it fetched as the stored request, so a person's order the stored request does not name yet
-     * waits for its fetch, and the icon is a spinner on that order's row. A fetch that failed
+     * Tabularr's icon: on the order it numbers the series by, TMDB's or TVDB's as
+     * {@see numberedByTvdb()} says, or while Tabularr fetches the episodes a person's Set in
+     * Tabularr or its Undo asked for, on the order it numbers the series by once the fetch has
+     * finished. A Set in Tabularr and its Undo change the order the chain resolves the moment they
+     * are saved, and each fetch they queue writes the order it fetched as the stored request, so a
+     * provider whose stored request does not name the order the chain resolves yet waits for its
+     * fetch, and the icon is a spinner on the row of the order the person chose, or after an Undo
+     * to the default, of the order Tabularr chooses itself, which {@see tvdbOnceFetched()} says.
+     * A TheTVDB order a person chose also waits while TMDB's rows still hold the TMDB order the
+     * person chose before, because Tabularr numbers the series by TMDB's order until TMDB is
+     * fetched again. A fetch that failed
      * since the person set the order clears the stored request and says why, and the icon is the
      * failure's mark. An order no person set or took back waits for no fetch here, because nothing
      * queued one, so its icon stays on the order the episodes are stored in.
      *
      * @param array<string, mixed> $row
      * @param list<EpisodeOrderLine> $lines
-     * @param array{chosenAt: string, changedAt: string}|null $times When a person last set the order and when the TMDB rows last changed.
+     * @param array<string, ResolvedEpisodeOrder> $wanted The order of each provider the chain resolves now, by provider type.
+     * @param array<string, array{chosenAt: string, changedAt: string}> $times When a person last set each provider's order and when its rows last changed, by provider type.
      * @param string $source Where the stored order came from, in {@see EpisodeOrderSource::tag()}'s words, or ''.
      */
-    private function tabularrUser(array $row, array $lines, ?ResolvedEpisodeOrder $wanted, ?array $times, string $source, string $managedBy): ?EpisodeOrderUser
+    private function tabularrUser(array $row, array $lines, array $wanted, array $times, string $source, string $managedBy): ?EpisodeOrderUser
     {
         $tmdb = $this->service(ExternalIdScheme::Tmdb);
-        $stored = RowCast::nullableString($row['episode_order_request'] ?? null);
-        $personal = $wanted?->source === EpisodeOrderSource::User || RowCast::string($row['episode_order_source'] ?? null) === EpisodeOrderSource::User->value;
-        if ($wanted !== null && $personal && $stored !== $wanted->requestKey()) {
-            $line = self::lineOf($lines, $tmdb, $wanted);
-            $name = $line !== null ? $lines[$line]->name() : self::providerLabel($tmdb) . ' ' . ($wanted->name !== '' ? $wanted->name : $wanted->order->label());
-            $failure = RowCast::string($row['fetch_failure'] ?? null);
-            if ($stored === null && $failure !== '' && ($times['chosenAt'] ?? '') <= ($times['changedAt'] ?? '')) {
-                return new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr could not fetch the episodes of this series in ' . $name . self::rowless($line) . ': ' . rtrim($failure, '.') . '.', $line, EpisodeOrderUser::FAILED);
+        $tvdb = $this->service(ExternalIdScheme::Tvdb);
+        $chosen = array_find_key($wanted, static fn(ResolvedEpisodeOrder $order): bool => $order->source === EpisodeOrderSource::User);
+        $pending = array_values(array_filter([$tmdb, $tvdb], fn(string $service): bool => $this->pending($row, $service, $wanted[$service] ?? null)));
+        // The provider Tabularr numbers the series by once every fetch the person queued has finished.
+        $target = $chosen ?? (self::tvdbOnceFetched($lines, $wanted, $tmdb, $tvdb) ? $tvdb : $tmdb);
+        // A person's order waits for its own fetch, and a TheTVDB one also while TMDB's rows still number the series.
+        $waiting = $chosen !== null ? in_array($chosen, $pending, true) || ($chosen === $tvdb) !== self::numberedByTvdb($row) : $pending !== [];
+        if ($waiting) {
+            $waits = $this->waitsFor($row, $lines, $target, $wanted[$target] ?? null, $times[$target] ?? null, $managedBy);
+            if ($waits !== null) {
+                return $waits;
             }
-            $server = RowCast::nullableString($row['server_service'] ?? null);
-            $wantedSource = $wanted->source->tag(
-                EpisodeOrderSource::requestNamesTheOrder($wanted->requestKey(), false),
-                $managedBy,
-                $server !== null ? ConnectionTypes::find($server)->label ?? '' : '',
-            );
-
-            return new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr fetches the episodes of this series in ' . $name . ' (' . $wantedSource . ')' . self::rowless($line) . ', and numbers the series by that order once the fetch has finished.', $line, EpisodeOrderUser::WAITING);
         }
-        $used = array_find_key($lines, static fn(EpisodeOrderLine $line): bool => $line->inUse && $line->service === $tmdb);
-        $kind = EpisodeOrder::tryFrom(RowCast::string($row['episode_order'] ?? null));
+        $service = self::numberedByTvdb($row) ? $this->service(ExternalIdScheme::Tvdb) : $tmdb;
+        $column = $service === $tmdb ? 'episode_order' : 'tvdb_order';
+        $used = array_find_key($lines, static fn(EpisodeOrderLine $line): bool => $line->inUse && $line->service === $service);
+        $kind = EpisodeOrder::tryFrom(RowCast::string($row[$column] ?? null));
         if ($used === null && $kind === null) {
             return null;
         }
-        $name = $used !== null ? $lines[$used]->name() : self::providerLabel($tmdb) . ' ' . (RowCast::string($row['episode_order_name'] ?? null) ?: $kind?->label());
+        $name = $used !== null ? $lines[$used]->name() : self::providerLabel($service) . ' ' . (RowCast::string($row[$column . '_name'] ?? null) ?: $kind?->label());
 
         return new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr numbers this series by ' . $name . ($source !== '' ? ' (' . $source . ')' : '') . self::rowless($used) . '.', $used);
     }
 
     /**
-     * The row of a TMDB order the chain resolved: the episode group it names by its id, the
+     * Whether the episodes of one provider wait to be fetched in the order a person set or took
+     * back: the order the chain resolves is a person's, or the provider's row was fetched in one,
+     * and the row is not stored in the order the chain resolves now.
+     *
+     * @param array<string, mixed> $row
+     */
+    private function pending(array $row, string $service, ?ResolvedEpisodeOrder $wanted): bool
+    {
+        $column = $service === $this->service(ExternalIdScheme::Tmdb) ? 'episode_order' : 'tvdb_order';
+        $personal = $wanted?->source === EpisodeOrderSource::User || RowCast::string($row[$column . '_source'] ?? null) === EpisodeOrderSource::User->value;
+
+        return $wanted !== null && $personal && RowCast::nullableString($row[$column . '_request'] ?? null) !== $wanted->requestKey();
+    }
+
+    /**
+     * Whether Tabularr numbers the series by TheTVDB's order once each provider's episodes are
+     * stored in the order the chain resolves now, by the rule {@see MetadataProviderNumberingRow}
+     * holds over the stored sources, here over the sources the chain resolves: TheTVDB holds the
+     * series' episodes, and TMDB holds none, or a person chose TheTVDB's order and not TMDB's, or
+     * Sonarr's order decides, on TheTVDB or on TMDB in the same kind, and neither a person nor a
+     * media server chose TMDB's.
+     *
+     * @param list<EpisodeOrderLine> $lines
+     * @param array<string, ResolvedEpisodeOrder> $wanted
+     */
+    private static function tvdbOnceFetched(array $lines, array $wanted, string $tmdb, string $tvdb): bool
+    {
+        $onTvdb = $wanted[$tvdb] ?? null;
+        $onTmdb = $wanted[$tmdb] ?? null;
+        if ($onTvdb === null || !array_any($lines, static fn(EpisodeOrderLine $line): bool => $line->service === $tvdb)) {
+            return false;
+        }
+        if ($onTmdb === null || !array_any($lines, static fn(EpisodeOrderLine $line): bool => $line->service === $tmdb)) {
+            return true;
+        }
+        $manager = EpisodeOrderSource::MediaManager;
+
+        return ($onTvdb->source === EpisodeOrderSource::User && $onTmdb->source !== EpisodeOrderSource::User)
+            || (($onTvdb->source === $manager || ($onTmdb->source === $manager && $onTvdb->order === $onTmdb->order))
+                && !in_array($onTmdb->source, [EpisodeOrderSource::User, EpisodeOrderSource::MediaServer], true));
+    }
+
+    /**
+     * Tabularr's icon while it waits for a fetch a person queued, on the order of the provider it
+     * numbers the series by once that fetch has finished, as {@see tabularrUser()} says, or null
+     * where the chain resolves no order of that provider.
+     *
+     * @param array<string, mixed> $row
+     * @param list<EpisodeOrderLine> $lines
+     * @param array{chosenAt: string, changedAt: string}|null $times When a person last set the provider's order and when its rows last changed.
+     */
+    private function waitsFor(array $row, array $lines, string $service, ?ResolvedEpisodeOrder $wanted, ?array $times, string $managedBy): ?EpisodeOrderUser
+    {
+        if ($wanted === null) {
+            return null;
+        }
+        $column = $service === $this->service(ExternalIdScheme::Tmdb) ? 'episode_order' : 'tvdb_order';
+        $stored = RowCast::nullableString($row[$column . '_request'] ?? null);
+        $line = self::lineOf($lines, $service, $wanted);
+        $name = $line !== null ? $lines[$line]->name() : self::providerLabel($service) . ' ' . ($wanted->name !== '' ? $wanted->name : $wanted->order->label());
+        $failure = RowCast::string($row['fetch_failure'] ?? null);
+        if ($stored === null && $failure !== '' && ($times['chosenAt'] ?? '') <= ($times['changedAt'] ?? '')) {
+            return new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr could not fetch the episodes of this series in ' . $name . self::rowless($line) . ': ' . rtrim($failure, '.') . '.', $line, EpisodeOrderUser::FAILED);
+        }
+        $server = RowCast::nullableString($row['server_service'] ?? null);
+        $wantedSource = $wanted->source->tag(
+            EpisodeOrderSource::requestNamesTheOrder($wanted->requestKey(), false),
+            $managedBy,
+            $server !== null ? ConnectionTypes::find($server)->label ?? '' : '',
+        );
+
+        return new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr fetches the episodes of this series in ' . $name . ' (' . $wantedSource . ')' . self::rowless($line) . ', and numbers the series by that order once the fetch has finished.', $line, EpisodeOrderUser::WAITING);
+    }
+
+    /**
+     * The row of a provider's order the chain resolved: the episode group it names by its id, the
      * alternate order of its name, or the first order of its kind.
      *
      * @param list<EpisodeOrderLine> $lines
      */
-    private static function lineOf(array $lines, string $tmdb, ResolvedEpisodeOrder $order): ?int
+    private static function lineOf(array $lines, string $service, ResolvedEpisodeOrder $order): ?int
     {
-        return array_find_key($lines, static function (EpisodeOrderLine $line) use ($tmdb, $order): bool {
+        return array_find_key($lines, static function (EpisodeOrderLine $line) use ($service, $order): bool {
             [$kind, $groupId] = [...explode(':', $line->value, 2), ''];
 
-            return $line->service === $tmdb && match (true) {
+            return $line->service === $service && match (true) {
                 $order->providerOrderId !== '' => $groupId === $order->providerOrderId,
                 $order->order === EpisodeOrder::Alternate => $kind === $order->order->value && strcasecmp(trim($line->label), trim($order->name)) === 0,
                 default => $kind === $order->order->value && $groupId === '',
@@ -1004,7 +1231,7 @@ class EpisodeOrderReview
      * provider's order. A library whose order Tabularr
      * has not read yet leaves the order unknown, which the line under the table says.
      *
-     * @param array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string} $server
+     * @param array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string, key?: string} $server
      * @param list<EpisodeOrderLine> $lines
      */
     private function plexUser(array $server, string $name, string $logo, array $lines): EpisodeOrderUser
@@ -1034,7 +1261,7 @@ class EpisodeOrderReview
      * of the orders it lists for the series, null for one the table has no row for, whether it has
      * listed them yet, and whether its library reads NFO files.
      *
-     * @param array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string} $server
+     * @param array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string, key?: string} $server
      * @param list<EpisodeOrderLine> $lines
      */
     private function asPlex(EpisodeOrderUser $user, array $server, array $lines): EpisodeOrderUser
@@ -1048,18 +1275,18 @@ class EpisodeOrderReview
             }
         }
 
-        return $user->asServer(EpisodeOrderUser::SHOW_ORDER, $server['connectionId'], ConnectionTypes::find($server['service'])->label ?? $server['service'], $rows, $listed !== [], $server['readsNfo'] ?? false);
+        return $user->asServer(EpisodeOrderUser::SHOW_ORDER, $server['connectionId'], ConnectionTypes::find($server['service'])->label ?? $server['service'], $rows, $listed !== [], $server['readsNfo'] ?? false, connectionKey: $server['key'] ?? '');
     }
 
     /**
-     * The icon of a Plex server that Set Episode Order in Plex is moving to another order: a spinner
+     * The icon of a Plex server that Set Episode Order in Media Servers is moving to another order: a spinner
      * on the order it is being set to while the run waits in the queue or runs, and the failure's
      * mark there when the run failed and Plex does not show that order. A run that asks for the
      * library's order, the best order, TheTVDB's, or the order from before names no order Tabularr
      * knows before it reads Plex, so its spinner stands on the order Plex shows now. Null when no
      * run moves the server.
      *
-     * @param array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string, run?: array{status: string, wish: string, error: string}} $server
+     * @param array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string, key?: string, run?: array{status: string, wish: string, error: string}} $server
      * @param list<EpisodeOrderLine> $lines
      * @param string $shown The id of the order Plex shows now, '' where it is not known.
      * @param int|null $index The row of that order.
@@ -1113,22 +1340,116 @@ class EpisodeOrderReview
     }
 
     /**
+     * The rows of the season table a Jellyfin or Emby server can be set to, each with the order Set
+     * Episode Order opens with for it, and whether the server listed its orders yet, which a sync
+     * stores. A row's order is one the server lists when the server's order names it: TMDB's aired
+     * order and each of TheTVDB's season types by the keys {@see ShowOrder::listJson()} writes. A
+     * server that reads the series' episodes from one provider shows only that provider's orders, so
+     * the other provider's rows are left out. An entry with a `tmdbGroup`, Jellyfin's DVD and
+     * Absolute, shows TMDB's group of that kind, so a TMDB DVD or Absolute group is one while TMDB
+     * has no other group of its kind for the series. Which group Jellyfin takes among several is not
+     * known, and TMDB's other types are stored as Alternate, so no other group is one.
+     *
+     * @param array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string, key?: string} $server
+     * @param list<EpisodeOrderLine> $lines
+     * @return array{list<int>, array<int, string>, bool}
+     */
+    private function displayLists(array $server, array $lines): array
+    {
+        $listed = Json::decodeArrayOrEmpty($server['list']);
+        $from = $server['readsFrom'] ?? '';
+        $tmdb = $this->service(ExternalIdScheme::Tmdb);
+        $rows = [];
+        $wishes = [];
+        foreach ($lines as $index => $line) {
+            if ($from !== '' && $from !== $line->provider) {
+                continue;
+            }
+            [$kind, $group] = [...explode(':', $line->value, 2), ''];
+            $scheme = $line->service === $tmdb ? 'tmdb' : 'tvdb';
+            [$field, $key] = match (true) {
+                $scheme === 'tmdb' && $group === '' => [$scheme, $kind === EpisodeOrder::Aired->value ? EpisodeOrder::Aired->value : ''],
+                $scheme === 'tmdb'                  => ['tmdbGroup', self::onlyGroupOfItsKind($lines, $tmdb, $kind) ? $kind : ''],
+                default                             => [$scheme, $group !== '' ? $group : $kind],
+            };
+            $order = $key === '' ? null : array_find($listed, static fn(mixed $one): bool => is_array($one) && ($one[$field] ?? null) === $key && is_string($one['id'] ?? null));
+            if (is_array($order)) {
+                $rows[] = $index;
+                $wishes[$index] = OrderWish::forOrder(RowCast::string($order['id'] ?? null))->toString();
+            }
+        }
+
+        return [$rows, $wishes, $listed !== []];
+    }
+
+    /**
+     * Whether TMDB has one group of this kind for the series, DVD or Absolute, the kinds an entry's
+     * `tmdbGroup` names.
+     *
+     * @param list<EpisodeOrderLine> $lines
+     */
+    private static function onlyGroupOfItsKind(array $lines, string $tmdb, string $kind): bool
+    {
+        return in_array($kind, [EpisodeOrder::Dvd->value, EpisodeOrder::Absolute->value], true)
+            && count(array_filter($lines, static fn(EpisodeOrderLine $line): bool => $line->service === $tmdb && str_starts_with($line->value, $kind . ':') && $line->value !== $kind . ':')) === 1;
+    }
+
+    /**
+     * The icon of a Jellyfin or Emby server that Set Episode Order is moving to another order: a
+     * spinner on the row of the order it is being set to while the run waits or runs, and the
+     * failure's mark there when the run failed. A run that asks for an order no row of the server
+     * stands for, such as the order from before, has no row, so the icon stays where it is. Null
+     * when no run moves the server.
+     *
+     * @param array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string, key?: string, run?: array{status: string, wish: string, error: string}} $server
+     * @param list<EpisodeOrderLine> $lines
+     * @param array<int, string> $wishes The order each row of the server opens Set Episode Order with.
+     */
+    private static function displayMove(array $server, string $name, string $logo, array $lines, array $wishes): ?EpisodeOrderUser
+    {
+        $run = $server['run'] ?? null;
+        $line = $run === null ? false : array_search($run['wish'], $wishes, true);
+        if ($run === null || !is_int($line)) {
+            return null;
+        }
+        $to = $lines[$line]->name();
+        if (JobLifecycle::isUnfinishedStatus($run['status'])) {
+            return new EpisodeOrderUser($logo, $name, $name . ' is being set to show this series in ' . $to . ', and shows it in its order of now until the change has finished.', $line, EpisodeOrderUser::WAITING);
+        }
+        if ($run['status'] === JobLifecycle::Failed->value && $server['own'] !== (OrderWish::of($run['wish'])->orderId ?? '')) {
+            $error = $run['error'] !== '' ? ': ' . rtrim($run['error'], '.') : '';
+
+            return new EpisodeOrderUser($logo, $name, $name . ' could not be set to show this series in ' . $to . $error . '.', $line, EpisodeOrderUser::FAILED);
+        }
+
+        return null;
+    }
+
+    /**
      * A Jellyfin or Emby server, which shows the series in the display order the series sets, or in
-     * the aired order when it sets none. A display order names only a kind of order, so its icon
+     * the aired order when it sets none. A display order that a row's Set Episode Order would set,
+     * such as Jellyfin's DVD on TMDB's one DVD group, puts its icon on that row, so the icon stands
+     * where the Set was offered. Any other display order names only a kind of order, so its icon
      * stands on the row of that kind from the provider the server reads the series' episodes from,
      * which the IDs on its episodes say, or on the first row of that kind, TMDB's before TheTVDB's,
      * when they say neither. An alternate display order, such as Story Arc, has no row.
      *
-     * @param array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string} $server
+     * @param array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string, key?: string} $server
      * @param list<EpisodeOrderLine> $lines
+     * @param array<int, string> $wishes The order each row of the server opens Set Episode Order with.
      */
-    private static function displayOrderUser(array $server, string $name, string $logo, array $lines): EpisodeOrderUser
+    private static function displayOrderUser(array $server, string $name, string $logo, array $lines, array $wishes): EpisodeOrderUser
     {
         $set = EpisodeOrder::tryFrom($server['kind']);
         $kind = $set ?? EpisodeOrder::Aired;
         $from = $server['readsFrom'] ?? '';
         $kinds = array_filter($lines, static fn(EpisodeOrderLine $line): bool => $line->value === $kind->value . ':');
-        $index = $kind === EpisodeOrder::Alternate ? null : array_find_key($kinds, static fn(EpisodeOrderLine $line): bool => $from === '' || $line->provider === $from);
+        $wished = $set === null || $server['own'] === '' ? false : array_search(OrderWish::forOrder($server['own'])->toString(), $wishes, true);
+        $index = match (true) {
+            is_int($wished)                   => $wished,
+            $kind === EpisodeOrder::Alternate => null,
+            default                           => array_find_key($kinds, static fn(EpisodeOrderLine $line): bool => $from === '' || $line->provider === $from),
+        };
         $order = $set === null ? 'the aired order' : 'its ' . ($server['ownName'] !== '' ? $server['ownName'] : $kind->label()) . ' order';
         $why = $set === null ? ', its default, because the series sets no display order of its own' : ', the display order the series sets';
         $reads = $from === '' ? '' : ', and ' . $name . ' reads its episodes from ' . $from;
@@ -1165,10 +1486,13 @@ class EpisodeOrderReview
     }
 
     /**
-     * The orders of a series: TMDB's, the best first, then TheTVDB's own.
+     * The orders of a series: TMDB's, the best first, then TVDB's, the best first. A provider with
+     * no stored order has one line, the order its title row holds, with the row's own counts. Each
+     * line marks as in use the order the provider's title row holds, and none is Closest yet,
+     * which {@see withClosest()} marks.
      *
      * @param array<string, mixed> $row
-     * @param list<StoredEpisodeOrder> $orders The best fit first.
+     * @param list<StoredEpisodeOrder> $orders TMDB's and TVDB's, each provider's best fit first.
      * @param array<string, array<int, int>> $listed The episodes each provider's stored list holds by season.
      * @return list<EpisodeOrderLine>
      */
@@ -1181,24 +1505,36 @@ class EpisodeOrderReview
         $request = RowCast::string($row['episode_order_request'] ?? null);
         $inUseId = str_starts_with($request, 'id:') && RowCast::int($row['episode_order_fell_back'] ?? null) === 0 ? substr($request, 3) : '';
         $lines = [];
-        foreach ($orders as $index => $order) {
+        foreach ($orders as $order) {
+            if ($order->service !== $tmdb) {
+                continue;
+            }
             $used = $inUseId !== ''
                 ? $order->orderId === $inUseId
                 : $order->order->value === $inUse[0] && ($inUse[1] === '' || strcasecmp($order->label(), $inUse[1]) === 0)
                     && !array_any($lines, static fn(EpisodeOrderLine $line): bool => $line->inUse);
-            $lines[] = new EpisodeOrderLine($tmdb, self::providerLabel($tmdb), $order->label(), $order->value(), $order->seasons, $order->score, $used, $this->offeredText($offered, $order->order, $order->orderId), $index === 0 && $order->score !== null);
+            $lines[] = new EpisodeOrderLine($tmdb, self::providerLabel($tmdb), $order->label(), $order->value(), $order->seasons, $order->score, $used, $this->offeredText($offered, $order->order, $order->orderId));
         }
         if ($lines === [] && RowCast::nullableInt($row['episodes_at_number'] ?? null) !== null) {
             $order = EpisodeOrder::tryFrom($inUse[0]) ?? EpisodeOrder::Aired;
-            $lines[] = new EpisodeOrderLine($tmdb, self::providerLabel($tmdb), $inUse[1] !== '' ? $inUse[1] : $order->label(), $order->value . ':', $listed[$tmdb] ?? [], self::storedScore($row, 'episodes_'), true, $this->offeredText($offered, $order, ''), true);
+            $lines[] = new EpisodeOrderLine($tmdb, self::providerLabel($tmdb), $inUse[1] !== '' ? $inUse[1] : $order->label(), $order->value . ':', $listed[$tmdb] ?? [], self::storedScore($row, 'episodes_'), true, $this->offeredText($offered, $order, ''));
         }
-        if (RowCast::nullableInt($row['tvdb_at_number'] ?? null) !== null) {
-            $order = EpisodeOrder::tryFrom(RowCast::string($row['tvdb_order'] ?? null)) ?? EpisodeOrder::Aired;
-            $name = RowCast::string($row['tvdb_order_name'] ?? null);
-            $lines[] = new EpisodeOrderLine($tvdb, self::providerLabel($tvdb), $name !== '' ? $name : $order->label(), $order->value . ':', $listed[$tvdb] ?? [], self::storedScore($row, 'tvdb_'), true);
+        $tvdbOrder = EpisodeOrder::tryFrom(RowCast::string($row['tvdb_order'] ?? null)) ?? EpisodeOrder::Aired;
+        $tvdbName = RowCast::string($row['tvdb_order_name'] ?? null);
+        $tvdbLines = [];
+        foreach ($orders as $order) {
+            if ($tvdb === '' || $order->service !== $tvdb) {
+                continue;
+            }
+            $used = $order->order === $tvdbOrder && ($tvdbName === '' || strcasecmp($order->label(), $tvdbName) === 0)
+                && !array_any($tvdbLines, static fn(EpisodeOrderLine $line): bool => $line->inUse);
+            $tvdbLines[] = new EpisodeOrderLine($tvdb, self::providerLabel($tvdb), $order->label(), $order->value(), $order->seasons, $order->score, $used);
+        }
+        if ($tvdbLines === [] && RowCast::nullableInt($row['tvdb_at_number'] ?? null) !== null) {
+            $tvdbLines[] = new EpisodeOrderLine($tvdb, self::providerLabel($tvdb), $tvdbName !== '' ? $tvdbName : $tvdbOrder->label(), $tvdbOrder->value . ':', $listed[$tvdb] ?? [], self::storedScore($row, 'tvdb_'), true);
         }
 
-        return $lines;
+        return [...$lines, ...$tvdbLines];
     }
 
     /**
@@ -1459,6 +1795,16 @@ class EpisodeOrderReview
     }
 
     /** The provider type of an id scheme, or ''. */
+    /**
+     * The provider types of TMDB and TheTVDB that are known here.
+     *
+     * @return list<string>
+     */
+    private function providers(): array
+    {
+        return array_values(array_filter([$this->service(ExternalIdScheme::Tmdb), $this->service(ExternalIdScheme::Tvdb)], static fn(string $service): bool => $service !== ''));
+    }
+
     private function service(ExternalIdScheme $scheme): string
     {
         return array_find($this->titles->types(), fn(string $type): bool => $this->titles->forType($type)?->idScheme() === $scheme) ?? '';

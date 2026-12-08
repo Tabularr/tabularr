@@ -49,6 +49,9 @@ final class FakeShowOrders implements MediaServerShowOrders
     /** @var null|\Closure(): void called after an order is set */
     public ?\Closure $onSet = null;
 
+    /** Whether the server numbers each episode by its file, as Jellyfin and Emby do. */
+    public bool $numbersByFile = false;
+
     /** Whether the server answers nothing. */
     public bool $away = false;
 
@@ -76,6 +79,12 @@ final class FakeShowOrders implements MediaServerShowOrders
     public function types(): array
     {
         return ['plex'];
+    }
+
+    #[Override]
+    public function numbersEpisodesByFile(): bool
+    {
+        return $this->numbersByFile;
     }
 
     #[Override]

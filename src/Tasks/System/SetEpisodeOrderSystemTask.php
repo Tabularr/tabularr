@@ -36,7 +36,7 @@ use App\Tasks\Execution\TaskDeadline;
 use Override;
 
 /**
- * Set Episode Order in Plex: sets the order series follow on a media server, with the watch marks saved
+ * Set Episode Order in Media Servers: sets the order series follow on a media server, with the watch marks saved
  * before and put back after.
  *
  * What it logs is titles, orders, counts, and account names. Who watched what is in the save alone.

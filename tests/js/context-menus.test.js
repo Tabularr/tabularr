@@ -2694,7 +2694,7 @@ describe('the title rows of a right-click menu', () => {
             [{id: 8, path: '/library/Severance (2022)/Season 01/E10.mkv'}],
             [{path: '/library/Severance (2022)'}],
         ), [severance, {...severance, id: 51, name: 'Pluribus'}]],
-    ])('puts Set Episode Order in Plex in the Edit submenu of %s', async (_name, open, titles) => {
+    ])('puts Set Episode Order in Media Servers in the Edit submenu of %s', async (_name, open, titles) => {
         answer({rows: [episode], titles: titles.map((title) => ({...title, episode_orders: true})), member: 'Episode'});
 
         open();
@@ -2702,8 +2702,8 @@ describe('the title rows of a right-click menu', () => {
 
         const edit = submenuLabels('Edit');
         const divider = edit.indexOf('--');
-        expect(edit.slice(divider + 1)).toContain('Set Episode Order in Plex…');
-        expect(edit.indexOf('Set Episode Order in Plex…')).toBeGreaterThan(edit.indexOf('Title Metadata Choices…'));
+        expect(edit.slice(divider + 1)).toContain('Set Episode Order in Media Servers…');
+        expect(edit.indexOf('Set Episode Order in Media Servers…')).toBeGreaterThan(edit.indexOf('Title Metadata Choices…'));
         expect(edit.includes('Pin to TVDB…')).toBe(titles.length > 1);
         const topLevel = Array.from(document.querySelectorAll('.ctx-menu > [data-action]')).map((node) => node.getAttribute('data-action'));
         expect(topLevel).not.toContain('set-episode-order');

@@ -24,10 +24,13 @@ final readonly class ServerEpisode
         public array $paths = [],
     ) {}
 
-    /** Whether the server knows which episode it is. */
+    /**
+     * Whether the server knows which episode it is: Plex by a GUID of its own, and Jellyfin and Emby
+     * by a provider's ID, which their GUID here names as `tmdb://` or `tvdb://` followed by the ID.
+     */
     public function matched(): bool
     {
-        return str_starts_with($this->guid, 'plex://');
+        return str_starts_with($this->guid, 'plex://') || str_starts_with($this->guid, 'tmdb://') || str_starts_with($this->guid, 'tvdb://');
     }
 
     /**

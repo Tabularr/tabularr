@@ -8,7 +8,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 
 /**
- * The sentence the toast of a finished Set Episode Order in Plex adds, which names the views of
+ * The sentence the toast of a finished Set Episode Order in Media Servers adds, which names the views of
  * Episode Matching the series it set are listed under now, because a card leaves a view it no
  * longer belongs to and a person looks for it under its new view. A series Tabularr set an order of
  * in Plex is listed under Set in Plex too, beside its own view.

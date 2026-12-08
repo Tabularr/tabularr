@@ -45,7 +45,7 @@ final readonly class EpisodeCompareFooter
     /**
      * @param EpisodeOrderLine $line The order compared.
      * @param bool $plexShows Whether a media server that sets episode orders shows the series.
-     * @param string $wish The order as Set Episode Order in Plex names it, '' where Plex has no id for it.
+     * @param string $wish The order as Set Episode Order in Media Servers names it, '' where Plex has no id for it.
      * @param string $readAt When Tabularr last read the series' order from Plex, as words that
      *                       follow "read", such as "on 2026-12-07 at 08:15", or '' where it is not known.
      */

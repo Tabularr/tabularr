@@ -27,7 +27,7 @@ final class PlexTheTvdbDateIsNotSaidInPassingTest extends TestCase
     /** The files that need the day, each with the reason. */
     private const array NEEDED = [
         'site/content/guides/connections/plex-after-thetvdb.md' => 'The guide about the change.',
-        'site/content/manual/system-tasks/set-episode-order-in-plex.md' => 'What the task does to a series after that day.',
+        'site/content/manual/system-tasks/set-episode-order-in-media-servers.md' => 'What the task does to a series after that day.',
         'src/Web/Presenters/EpisodeOrderLine.php' => 'The Until column of the detail panel, and the callout a person reads in the Set Episode Order dialog before choosing an order in Plex.',
     ];
 

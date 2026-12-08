@@ -23,7 +23,7 @@ use App\MetadataProvider\Models\EpisodeOrder;
 final class EpisodeOrderPlanner
 {
     /** Why Undo leaves a series whose order the app set on another server than the connection reaches now. */
-    public const string ELSEWHERE = 'Tabularr set its order on another Plex server than the one at this address now, by its machine identifier. Undo works once that server answers here again. When it will not come back, Forget Earlier Server in ' . SettingsPath::Connections->value . ' forgets the change.';
+    public const string ELSEWHERE = 'Tabularr set its order on another media server than the one at this address now, as the server\'s own ID says. Undo works once that server answers here again. When it will not come back, Forget Earlier Server in ' . SettingsPath::Connections->value . ' forgets the change.';
 
     public function __construct(
         private readonly HeldEpisodeRepository $held,
@@ -43,43 +43,46 @@ final class EpisodeOrderPlanner
             return $read;
         }
         $shows = $read->getValue();
+        $label = $server->typeLabel();
         if ($shows === []) {
-            return self::refused('Plex no longer holds this series.');
+            return self::refused($label . ' no longer holds this series.');
         }
-        if (array_any($shows, static fn(ServerShow $show): bool => $show->metadataId() === '')) {
-            return self::refused('Plex matched this series to nothing, so it has no order to set.');
+        if (array_any($shows, static fn(ServerShow $show): bool => !$show->matched())) {
+            return self::refused($label . ' matched this series to nothing, so it has no order to set.');
         }
         // A list that is not kept only leaves Metadata Matches as it was, so reading goes on.
         $this->targets->storeOffered($server->connection, $shows)->log($this->resultHandler, __METHOD__);
         if (count(array_unique(array_map(static fn(ServerShow $show): string => $show->guid, $shows))) > 1) {
-            return self::refused('Plex holds this series as two different shows.');
+            return self::refused($label . ' holds this series as two different shows.');
         }
 
         return Result::successWithArray($shows, '', LogLevel::Debug);
     }
 
     /**
-     * The order a wish means for a series, '' for the library's. A failure says why it has none.
+     * The order a wish means for a series, '' for the library's, or on Jellyfin and Emby for the
+     * server's Aired order. A failure says why it has none.
      *
      * @param non-empty-list<ServerShow> $shows
+     * @param string $serverLabel The name of the server's type, such as Plex, which a refusal names.
      * @return Result<string>
      */
-    public function resolve(OrderTarget $target, array $shows, OrderWish $wish, ?OrderChange $change, bool $elsewhere = false): Result
+    public function resolve(OrderTarget $target, array $shows, OrderWish $wish, ?OrderChange $change, bool $elsewhere = false, string $serverLabel = 'Plex'): Result
     {
         $show = $shows[0];
         $orderId = match ($wish->kind) {
             OrderWishKind::Order   => $wish->orderId,
             OrderWishKind::Library => '',
-            OrderWishKind::Best    => $this->bestOf($target),
+            OrderWishKind::Best    => $this->bestOf($target, $show),
             OrderWishKind::Pin     => $show->libraryOrderId,
             OrderWishKind::Undo    => $change->orderBefore ?? '',
         };
         $problem = match (true) {
-            $wish->kind === OrderWishKind::Best && $orderId === ''                           => 'No TMDB order is counted for this series yet.',
+            $wish->kind === OrderWishKind::Best && $target->bestOrder === ''                 => 'No TMDB order is counted for this series yet.',
             $wish->kind === OrderWishKind::Pin                                               => self::whyNotPinned($shows),
             $wish->kind === OrderWishKind::Undo && $change === null && $elsewhere            => self::ELSEWHERE,
             $wish->kind === OrderWishKind::Undo && $change === null                          => 'Tabularr set no order for this series.',
-            $wish->kind === OrderWishKind::Undo && $show->orderId !== $change?->orderAfter   => 'Changed in Plex since.',
+            $wish->kind === OrderWishKind::Undo && $show->orderId !== $change?->orderAfter   => 'Changed in ' . $serverLabel . ' since.',
             default                                                                          => '',
         };
         if ($problem !== '') {
@@ -88,7 +91,7 @@ final class EpisodeOrderPlanner
 
         return array_all($shows, static fn(ServerShow $of): bool => $of->offers($orderId))
             ? Result::successWithString($orderId, '', LogLevel::Debug)
-            : self::refused('Plex does not offer the order.');
+            : self::refused($serverLabel . ' does not offer the order.');
     }
 
     /**
@@ -103,7 +106,11 @@ final class EpisodeOrderPlanner
         foreach ($shows as $show) {
             $effective = $show->effectiveOrderId($orderId);
             if (!isset($lists[$effective])) {
-                $list = $server->orders->inOrder($server->connection, $server->baseUrl, $show, $effective);
+                // A server that numbers each episode by its file lists no order, and the provider's
+                // order Tabularr stores names the episode at each number.
+                $list = $show->numbersByFile
+                    ? $this->targets->listing($server->connection, $target->titleId, $show, $effective)
+                    : $server->orders->inOrder($server->connection, $server->baseUrl, $show, $effective);
                 if ($list->isFailure()) {
                     return $list;
                 }
@@ -118,15 +125,23 @@ final class EpisodeOrderPlanner
             if ($held->isFailure()) {
                 return $held;
             }
-            $planned[$show->remoteId] = self::planned($episodes->getValue(), $lists[$effective], $held->getValue(), $mapper);
+            $planned[$show->remoteId] = self::planned($episodes->getValue(), $lists[$effective], $held->getValue(), $mapper, $show->marksFollowEpisode);
         }
 
         return Result::successWithObject(new EpisodeOrderPlan($target->titleId, $shows, $orderId, $planned), '', LogLevel::Debug);
     }
 
-    /** The server's id of the TMDB order that fits a series best, '' where none is counted. */
-    public function bestOf(OrderTarget $target): string
+    /**
+     * The server's id of the TMDB order that fits a series best, '' where none is counted: the id
+     * of the order the show lists as that TMDB order, or else the id Plex gives it.
+     */
+    public function bestOf(OrderTarget $target, ?ServerShow $show = null): string
     {
+        $listed = $target->bestOrder === '' || $show === null ? null : array_find($show->orders, static fn(ShowOrder $order): bool => $order->tmdb === $target->bestOrder);
+        if ($listed !== null) {
+            return $listed->id;
+        }
+
         return match ($target->bestOrder) {
             ''                         => '',
             EpisodeOrder::Aired->value => 'tmdbAiring',
@@ -165,9 +180,11 @@ final class EpisodeOrderPlanner
      * @param list<ServerEpisode> $episodes
      * @param array<string, ServerEpisode> $list by number
      * @param array<string, list<HeldEpisode>> $held by path
+     * @param bool $marksMove Whether the server keeps a watch mark by the episode rather than by the
+     *                        item, as Plex and Emby do, so a change can move it to another file.
      * @return list<PlannedEpisode>
      */
-    private static function planned(array $episodes, array $list, array $held, PathMapper $mapper): array
+    private static function planned(array $episodes, array $list, array $held, PathMapper $mapper, bool $marksMove = true): array
     {
         usort($episodes, static fn(ServerEpisode $a, ServerEpisode $b): int => [$a->season, $a->number, $a->remoteId] <=> [$b->season, $b->number, $b->remoteId]);
         $then = [];
@@ -181,7 +198,7 @@ final class EpisodeOrderPlanner
                 }
             }
         }
-        $origins = WatchMarkMoves::origins($episodes, $then);
+        $origins = $marksMove ? WatchMarkMoves::origins($episodes, $then) : [];
 
         return array_map(static function (ServerEpisode $episode) use ($list, $held, $mapper, $atPath, $origins): PlannedEpisode {
             $holds = null;

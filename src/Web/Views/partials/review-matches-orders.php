@@ -28,13 +28,13 @@ $group = $query->orderGroup();
 <?php elseif ($group === EpisodeOrderGroup::Chosen): ?>
     <?php $chosen = $review['chosen'] ?? []; require __DIR__ . '/review-matches-order-chosen.php'; ?>
 <?php elseif ($group === EpisodeOrderGroup::Changed && $review['changes'] === []): ?>
-    <?= EmptyState::html('Tabularr set no order in Plex.', 'Set in Plex sets the order of a series, and it is listed here with its undo.', icon: Icon::ReviewMatches) ?>
+    <?= EmptyState::html('Tabularr set no order on a media server.', 'Set in Plex, Set in Jellyfin, and Set in Emby on a series\' card set the order a media server shows it in, and the series is listed here with its Undo.', icon: Icon::ReviewMatches) ?>
 <?php elseif ($group === EpisodeOrderGroup::Changed): ?>
     <?php $changes = $review['changes']; require __DIR__ . '/review-matches-order-changes.php'; ?>
 <?php elseif ($review['orders'] === [] && $group === EpisodeOrderGroup::Hidden): ?>
     <?= EmptyState::html('No series is hidden.', 'Hide a series in its group to put it out of the way.', icon: Icon::ReviewMatches) ?>
 <?php elseif ($review['orders'] === []): ?>
-    <?= EmptyState::html('No series is in this group.', 'A scan counts how many files of each series every TMDB order has at the same episode number, and lists here the series of the group.', icon: Icon::ReviewMatches) ?>
+    <?= EmptyState::html('No series is in this group.', 'A scan counts how many files of each series every order of TMDB and TVDB has at the same episode number, and lists here the series of the group.', icon: Icon::ReviewMatches) ?>
 <?php else: ?>
     <div class="pm-list">
         <?php foreach ($review['orders'] as $row): ?>

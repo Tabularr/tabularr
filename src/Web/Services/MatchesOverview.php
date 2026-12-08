@@ -13,6 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\EpisodeGuard\ShownEpisodeSeries;
+use App\MediaServer\EpisodeOrders\MediaServerShowOrdersRegistry;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupSnapshot;
 use App\Web\Presenters\MatchesArea;
 use App\Web\Presenters\MatchesFigures;
@@ -47,6 +48,7 @@ class MatchesOverview implements SharedCountSource
         private readonly CompareProviders $compare,
         private readonly ResultHandler $resultHandler,
         private readonly ConnectionRegistry $connections,
+        private readonly MediaServerShowOrdersRegistry $showOrders,
     ) {}
 
     /**
@@ -94,6 +96,8 @@ class MatchesOverview implements SharedCountSource
             compare: $compare->getValue(),
             matched: $t['matched'],
             yours: $t['yours'],
+            tmdbOn: $this->titles->tmdbIsUsable(),
+            plexConnected: $this->plexConnected(),
         ), 'Metadata Matches counted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -196,7 +200,20 @@ class MatchesOverview implements SharedCountSource
     }
 
     /**
-     * The media server connections that are turned on, such as Plex, Jellyfin, and Emby, whether or
+     * Whether a Plex connection is turned on, read or not, which the overview's line about moving
+     * Plex libraries needs. Plex is the media server whose shows follow the order set on them rather
+     * than the numbers of their files, so its type is the one {@see MediaServerShowOrdersRegistry}
+     * holds that does not number episodes by file.
+     */
+    private function plexConnected(): bool
+    {
+        $types = array_values(array_filter($this->showOrders->types(), fn(string $type): bool => $this->showOrders->forType($type)?->numbersEpisodesByFile() === false));
+
+        return array_any($this->connections->getEnabledConnections(), static fn(Connection $connection): bool => in_array($connection->type, $types, true));
+    }
+
+    /**
+     * How many media server connections are turned on, such as Plex, Jellyfin, and Emby, whether or
      * not Tabularr has read their series yet. It reads the connections Tabularr keeps in memory, so it
      * asks no server.
      */
@@ -211,7 +228,7 @@ class MatchesOverview implements SharedCountSource
     /**
      * Whether Episodes is on, how many series each of its groups holds, and the counts of
      * Media Server Matching, all from one read of the stored groups. Without what was set, the
-     * groups leave out Set in Tabularr and Set in Plex, which the top bar never counts.
+     * groups leave out Set by You and Set in Media Servers, which the top bar never counts.
      *
      * @return Result<array{on: bool, groups: array<string, int>, servers: array{shown: int, waiting: int, servers: list<array{name: string, shown: int, wrong: int}>}}>
      */

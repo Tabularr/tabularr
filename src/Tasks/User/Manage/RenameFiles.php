@@ -151,7 +151,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
     #[SkipReason(when: 'An undo of a rename to an episode order cannot save watch history first, so it renames nothing. The cause follows the reason.', blocked: true)]
     private const string NOT_SAVED = 'Watch history could not be saved';
 
-    #[SkipReason(when: 'An undo of a rename to an episode order finds Set Episode Order in Plex, a .plexmatch task, or another rename to an order at work on the series. Which one follows the reason.', blocked: true)]
+    #[SkipReason(when: 'An undo of a rename to an episode order finds Set Episode Order in Media Servers, a .plexmatch task, or another rename to an order at work on the series. Which one follows the reason.', blocked: true)]
     private const string BUSY = 'Another task is working on the series';
 
     #[SkipReason(when: 'An undo of a rename to an episode order over several series cannot read the marks of this one again, so it is left as it is. The cause follows the reason.', blocked: true)]

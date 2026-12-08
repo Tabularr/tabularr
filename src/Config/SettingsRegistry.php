@@ -2637,7 +2637,7 @@ final class SettingsRegistry
     public const int METADATA_LOCK_BATCH_SIZE = 100;
     /** Series in a row that may fail before a lock run ends, so that a server that is down is not asked once for each. */
     public const int METADATA_LOCK_FAILED_SERIES_MAX = 3;
-    /** Run cap of Set Episode Order in Plex, which waits for Plex after each series. A run of hundreds takes hours. */
+    /** Run cap of Set Episode Order in Media Servers, which waits for Plex after each series. A run of hundreds takes hours. */
     public const int EPISODE_ORDER_RUN_TIME_LIMIT_SECONDS = 43200;
     /** Between two reads of a series whose order changed, on a server that cannot say whether it updates. Plex was done in 2 to 14 s on the lab's shows. */
     public const int EPISODE_ORDER_SETTLE_POLL_SECONDS = 3;
@@ -2646,7 +2646,7 @@ final class SettingsRegistry
     /** How long a series may take before what it shows is reported as it is. */
     public const int EPISODE_ORDER_SETTLE_MAX_SECONDS = 180;
     /**
-     * The age at which the Set Episode Order in Plex dialog marks a kept read of a series as stale,
+     * The age at which the Set Episode Order in Media Servers dialog marks a kept read of a series as stale,
      * seven days. The fingerprint check at each open catches everything Plex's server changes about
      * a series: a refresh, a new episode, a new order, the order it follows, and the connection's
      * own watched episodes. What it cannot see is what Plex's metadata service lists for an order the
@@ -2659,7 +2659,7 @@ final class SettingsRegistry
     /** The age at which a kept read of a series is removed from runtime.db when another read is kept, thirty days. */
     public const int EPISODE_ORDER_READ_KEEP_SECONDS = 30 * 86400;
     /**
-     * Series on one page of the Set Episode Order in Plex dialog. Twenty rows fill a wide dialog at
+     * Series on one page of the Set Episode Order in Media Servers dialog. Twenty rows fill a wide dialog at
      * 1080 lines with the toolbar and the footer, and a page of series that were never read takes
      * about half a minute on the lab's Plex.
      */
@@ -2793,7 +2793,7 @@ final class SettingsRegistry
     public const int SLOW_MEDIA_REQUEST_THRESHOLD_MS = 2000;
 
     /**
-     * The same for a series of the Set Episode Order in Plex dialog, which waits on Plex and on Plex's
+     * The same for a series of the Set Episode Order in Media Servers dialog, which waits on Plex and on Plex's
      * metadata service. One read takes 2 to 7 seconds, and a group reads one for each series.
      */
     public const int SLOW_EPISODE_ORDER_REQUEST_THRESHOLD_MS = 30000;

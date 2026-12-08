@@ -67,7 +67,7 @@ final class VideoOnlyTaskExtensionsTest extends TestCase
         '2b024fe0' => 'Fix Embedded Subtitles',
         '03f0ea67' => 'Fix IsStreamable',
         '5819ec84' => 'Join Video Parts',
-        '20c92dd9' => 'Lock Titles and Summaries in Plex',
+        '20c92dd9' => 'Lock Titles and Summaries in Media Servers',
         '229f8faa' => 'Rebuild Frame Count Metadata',
         'aaaae92c' => 'Rebuild Track Size Metadata',
         '7338df0c' => 'Remove .plexmatch Files',
@@ -87,7 +87,7 @@ final class VideoOnlyTaskExtensionsTest extends TestCase
         '4517b819' => 'Show Custom Format Score',
         '0dd0c39e' => 'Split Multi-Episode Files',
         'bc92b037' => 'Trim Embedded Subtitles to Video Duration',
-        'f716a4f8' => 'Unlock Titles and Summaries in Plex',
+        'f716a4f8' => 'Unlock Titles and Summaries in Media Servers',
         '1708a5da' => 'Write .plexmatch Files',
     ];
 

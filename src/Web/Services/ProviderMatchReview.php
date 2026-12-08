@@ -117,10 +117,10 @@ class ProviderMatchReview
      * media server shows wrong through {@see WrongEpisodeReview}, split by whether their series
      * waits under Episode Matching.
      *
-     * While no TMDB connection is usable, every group of Episode Matching lists and counts no series,
-     * as {@see MatchesOverview} counts none in it, and `episodes` is false, so the page says that
-     * Episode Matching needs TMDB. Nothing stored in a group is read or removed then, so each group
-     * lists its series again once TMDB is usable.
+     * While neither TMDB nor TVDB has a usable connection, every group of Episode Matching lists and
+     * counts no series, as {@see MatchesOverview} counts none in it, and `episodes` is false, so the
+     * page says that Episode Matching needs TMDB or TVDB. Nothing stored in a group is read or
+     * removed then, so each group lists its series again once either provider is usable.
      *
      * The query's search narrows the rows of the view shown, and its total and pages with them,
      * while each group's count stays the whole group's. The counts of every view are the Matches
@@ -144,7 +144,7 @@ class ProviderMatchReview
             return Result::successWithArray([
                 'rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'chosen' => [], 'wrong' => [], 'yours' => [], 'groups' => [], 'whole' => 0, 'kinds' => [], 'series' => '',
                 'total' => 0, 'page' => 1, 'pages' => 1, 'label' => $this->viewLabel($query), 'episodes' => false, 'absent' => $this->absentView($query->asked),
-            ], 'Episode Matching needs TMDB, so it lists no series.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            ], 'Episode Matching needs TMDB or TVDB, so it lists no series.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         $services = $this->services();
         $groups = [];
@@ -560,6 +560,20 @@ class ProviderMatchReview
         return Result::successWithArray([ReviewMatchesQuery::HIDDEN_TITLES => $titles->getValue(), ReviewMatchesQuery::HIDDEN_FILES => $files->getValue()], 'Hidden counted.', LogLevel::Debug);
     }
 
+    /**
+     * Whether TMDB is usable, which the Title Matching card of the overview says when it is not. It
+     * asks the connections alone, without the database ids {@see services()} reads, because the
+     * overview reads those for its counts already and a page waits on each statement.
+     */
+    public function tmdbIsUsable(): bool
+    {
+        return array_any(
+            ConnectionRole::MetadataProvider->types(),
+            fn(string $type): bool => $this->titlesRegistry->forType($type)?->idScheme() === ExternalIdScheme::Tmdb
+                && $this->availability->usableConnections($type) !== [],
+        );
+    }
+
     /** Whether Match Titles by Name is on, which Potential Match says when it lists nothing because it is off. */
     public function matchingIsOn(): bool
     {
@@ -961,9 +975,9 @@ class ProviderMatchReview
     }
 
     /**
-     * The kinds each usable provider type is needed for: those the required provider setting
-     * names, and series for TMDB while Episodes can use it, because Episodes needs each series'
-     * TMDB match whatever the setting says.
+     * The kinds each usable provider type is needed for, which are those the Movie Matching and
+     * Series Matching settings name. Episode Matching asks for no match of its own, because it
+     * compares the orders of whichever provider a series is matched on.
      *
      * @param array<string, non-empty-list<int>> $services
      * @return array<string, list<MediaKind>>
@@ -971,15 +985,10 @@ class ProviderMatchReview
     private function neededKinds(array $services): array
     {
         $required = RequiredProviders::fromConfig($this->config);
-        $episodes = null;
         $needed = [];
         foreach (array_keys($services) as $service) {
             $scheme = $this->titlesRegistry->forType($service)?->idScheme();
-            $kinds = $scheme === null ? [] : $required->kindsRequiring($scheme);
-            if ($scheme === ExternalIdScheme::Tmdb && !in_array(MediaKind::Series, $kinds, true) && ($episodes ??= $this->orders->available())) {
-                $kinds[] = MediaKind::Series;
-            }
-            $needed[$service] = $kinds;
+            $needed[$service] = $scheme === null ? [] : $required->kindsRequiring($scheme);
         }
 
         return $needed;

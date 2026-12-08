@@ -38,11 +38,20 @@ final readonly class ShowOrder
      * @param string $name The order's own name, without the mark a server adds to an order it no
      *                     longer offers, so one order has one name wherever Tabularr shows it.
      * @param string $tmdb TMDB's order the id names: `aired`, an episode group's id, or '' for
-     *                     another provider's.
+     *                     another provider's, or for one that no answer of the server ties to a
+     *                     group.
      * @param bool $stopped Whether the server marks the order as one it no longer offers, as Plex
      *                      marks TheTVDB's orders since it dropped TheTVDB.
+     * @param string $tvdb TheTVDB's order the id names on a server that reads the series from
+     *                     TheTVDB, by TheTVDB's season type with `aired` for its official one, such
+     *                     as `dvd` or `altdvd`, or '' where it names none. Plex names TheTVDB's
+     *                     orders by ids of its own instead, so its orders leave it empty.
+     * @param string $tmdbGroup The kind of TMDB episode group the id shows, `dvd` or `absolute`, on a
+     *                          server that takes TMDB's group of the type the id names, as Jellyfin
+     *                          does, which is known only while TMDB has one group of the kind for
+     *                          the series, or '' where the id names no type of group.
      */
-    public function __construct(public string $id, public string $name, public string $tmdb = '', public bool $stopped = false) {}
+    public function __construct(public string $id, public string $name, public string $tmdb = '', public bool $stopped = false, public string $tvdb = '', public string $tmdbGroup = '') {}
 
     /**
      * An order as a server names it, with the mark a server puts before the name of an order it no
@@ -51,13 +60,13 @@ final readonly class ShowOrder
      * mark out still holds that name, so every path that makes an order makes it here and one
      * order has one name everywhere.
      */
-    public static function of(string $id, string $name, string $tmdb = '', bool $stopped = false): self
+    public static function of(string $id, string $name, string $tmdb = '', bool $stopped = false, string $tvdb = '', string $tmdbGroup = ''): self
     {
         $id = trim($id);
         $name = trim($name);
         $own = trim((string) preg_replace('/\ADeprecated\s*[-\x{2013}\x{2014}:]\s*/iu', '', $name));
 
-        return new self($id, $own !== '' ? $own : $id, $tmdb, $stopped || $own !== $name);
+        return new self($id, $own !== '' ? $own : $id, $tmdb, $stopped || $own !== $name, $tvdb, $tmdbGroup);
     }
 
     /**
@@ -96,15 +105,16 @@ final readonly class ShowOrder
 
     /**
      * The orders as `mediaserver_titles.remote_episode_orders_json` keeps them, which the Episodes
-     * area of Metadata Matches compares with TMDB's orders, or null for none. A scan and a read of the
-     * show for the Set Episode Order in Plex dialog both write it, in this one shape.
+     * area of Metadata Matches compares with the providers' orders, or null for none. A scan and a
+     * read of the show for the Set Episode Order dialog both write it, in this one shape for every
+     * media server, and `tvdb` and `tmdbGroup` are written only for an order that names one.
      *
      * @param list<self> $orders
      */
     public static function listJson(array $orders): ?string
     {
         return $orders === [] ? null : Json::encodeValue(array_map(
-            static fn(self $order): array => ['id' => $order->id, 'name' => $order->name, 'tmdb' => $order->tmdb] + ($order->stopped ? ['stopped' => true] : []),
+            static fn(self $order): array => ['id' => $order->id, 'name' => $order->name, 'tmdb' => $order->tmdb] + ($order->stopped ? ['stopped' => true] : []) + ($order->tvdb !== '' ? ['tvdb' => $order->tvdb] : []) + ($order->tmdbGroup !== '' ? ['tmdbGroup' => $order->tmdbGroup] : []),
             $orders,
         ));
     }

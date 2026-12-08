@@ -17,18 +17,13 @@ final class TaskLabelNamesAProductTest extends TestCase
     /** @var list<string> */
     private const array PRODUCT_TOKENS = ['arr', 'bazarr', 'emby', 'jellyfin', 'lidarr', 'plex', 'radarr', 'servarr', 'sonarr', 'tdarr'];
 
-    /** Tasks that name the one product they work on, each with its reason. */
-    private const array NAMES_ITS_PRODUCT = [
-        'set-episode-order-in-plex' => 'It sets the order in Plex alone, and was named for it (2026-11-26).',
-    ];
-
     public function testOnlyAnAdaptersOwnTaskNamesAProduct(): void
     {
         $named = [];
         foreach ((new TaskRegistry())->all() as $definition) {
             $products = array_values(array_intersect(explode('-', $definition->handle()), self::PRODUCT_TOKENS));
             $type = $definition->getMediaServerType();
-            if ($products !== [] && $products !== [$type] && !isset(self::NAMES_ITS_PRODUCT[$definition->handle()])) {
+            if ($products !== [] && $products !== [$type]) {
                 $named[] = $definition->handle();
             }
         }

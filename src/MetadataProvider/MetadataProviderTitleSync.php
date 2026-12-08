@@ -626,6 +626,8 @@ class MetadataProviderTitleSync
         $ordersAsk = [];
         /** @var array<int, array{anchor: MetadataProviderAnchor, externalId: ?string}> $reanchors */
         $reanchors = [];
+        /** @var array<int, ResolvedEpisodeOrder> $sourced */
+        $sourced = [];
         /** @var array<string, Due> $due */
         $due = [];
         foreach ($anchored as $titleId => $resolved) {
@@ -633,6 +635,10 @@ class MetadataProviderTitleSync
             $anchor = $resolved['anchor'];
             $row = $storedRows[$titleId] ?? null;
             $order = $orders[$titleId] ?? null;
+            // Episodes held in the order the chain resolves need no request when only the step that resolves it changed, as when a person chooses that order.
+            if ($order !== null && $row !== null && $row->episodesHeldIn($order) && $row->recordsAnotherSource($order)) {
+                $sourced[$titleId] = $order;
+            }
             $current = $row !== null && $row->isFetched() && $row->anchoredAs($anchor, $resolved['externalId'])
                 && $row->matchSource === $anchor->source && $row->idConflict === $anchor->idConflict
                 && $row->askedIn($context->localeFor($titleId))
@@ -655,6 +661,7 @@ class MetadataProviderTitleSync
         }
 
         $this->reanchor($context, $reanchors);
+        $this->recordOrderSources($context, $sourced);
         $wanting = $due === [] ? [] : $this->titlesWanting($force);
         $checked = $due === [] ? [] : $this->fetchDue($context, $titles, $due, $wanting);
 
@@ -886,6 +893,26 @@ class MetadataProviderTitleSync
             && $anchor->matchKind !== MetadataProviderMatchKind::Search
             && $row->askedIn($context->localeFor($titleId))
             && ($order === null || $row->episodesHeldIn($order));
+    }
+
+    /**
+     * Records the step of the chain that now resolves each title's order on the row whose episodes
+     * hold it, and owes the merge of those it changed. The numbering of a series reads that step,
+     * so a person's choice of the order the episodes hold already takes effect without a request.
+     *
+     * @param array<int, ResolvedEpisodeOrder> $orders by title id
+     */
+    private function recordOrderSources(MetadataProviderSyncContext $context, array $orders): void
+    {
+        if ($orders === []) {
+            return;
+        }
+        $recorded = $this->rows->recordOrderSources($context->connectionId, $orders)->log($this->resultHandler, __METHOD__);
+        if ($recorded->isFailure()) {
+            return;
+        }
+        $context->stats->noteWritten($recorded->getValue());
+        $context->stats->noteChanged($recorded->getValue());
     }
 
     /**

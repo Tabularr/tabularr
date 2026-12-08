@@ -457,6 +457,7 @@ class TaskRegistry implements TaskLabels
             targetNotices: $attr->targetNotices,
             toolsFor: $attr->toolsFor,
             mediaServerType: $change === null ? null : ConnectionTypeCatalog::onlyTypeOffering($change),
+            mediaServerChange: $change,
             // A script that gives no answer runs on a schedule, because Tabularr cannot judge a
             // person's own script.
             schedulable: $attr->schedulable ?? ($scriptFile === null ? null : Schedulable::Yes),
@@ -1746,18 +1747,18 @@ class TaskRegistry implements TaskLabels
             changesConnectedApps: true,
         );
 
-        // Set Episode Order in Plex, from a series, Metadata Matches, or a selection, whose dialog previews it.
+        // Set Episode Order in Media Servers, from a series, Metadata Matches, or a selection, whose dialog previews it.
         $definitions[] = new TaskDefinition(
             '79e7bc1a',
             \App\Tasks\System\SetEpisodeOrderSystemTask::class,
-            'Set Episode Order in Plex',
-            'The episode order of series is set in Plex. Watch history is saved first, and what the change moved is put back.',
+            'Set Episode Order in Media Servers',
+            'The episode order a media server shows series in is set, in Plex, Jellyfin, or Emby. Watch history is saved first, and what the change moved is put back.',
             false,
             false,
             1,
             TaskDefinition::SCOPE_SYSTEM,
             [
-                ['key' => \App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_CONNECTION, 'type' => 'tag-input', 'suggest' => ValueCatalog::Connection, RowReference::KEY => RowReference::Connection, 'label' => 'Plex Connection', 'description' => 'The Plex connection the series are set on.'],
+                ['key' => \App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_CONNECTION, 'type' => 'tag-input', 'suggest' => ValueCatalog::Connection, RowReference::KEY => RowReference::Connection, 'label' => 'Media Server Connection', 'description' => 'The connection of the Plex, Jellyfin, or Emby server the series are set on.'],
                 ['key' => \App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_SERIES, 'type' => 'tag-input', RowReference::KEY => RowReference::Record, 'label' => 'Series and Orders', 'description' => 'Each series by its ID, with the order it is to follow. The Set Episode Order dialog fills it in.'],
                 ['key' => \App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_SAVE, 'type' => 'checkbox', 'label' => 'Save Watch History First', 'description' => 'Every account\'s watch history of the series is saved before the first change.'],
                 ['key' => \App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_PUT_BACK, 'type' => 'checkbox', 'label' => 'Restore Watch History After', 'description' => 'The watch marks that the change moved are put back from the save. When this is off, they are only counted.'],
@@ -1790,7 +1791,7 @@ class TaskRegistry implements TaskLabels
             '6f3d725e',
             \App\Tasks\System\WatchPutBackSystemTask::class,
             'Restore Watch History After Renames',
-            'After a rename to an episode order, or a Set Episode Order in Plex run that stopped partway, what people watched is put back on the files it was saved from.',
+            'After a rename to an episode order, or a Set Episode Order in Media Servers run that stopped partway, what people watched is put back on the files it was saved from.',
             false,
             false,
             1,
@@ -1803,19 +1804,19 @@ class TaskRegistry implements TaskLabels
             'system',
             showInTaskPicker: false,
             writesFiles: false,
-            // The save, the restore, and Set Episode Order in Plex, registered just before it: it writes what they read or write.
+            // The save, the restore, and Set Episode Order in Media Servers, registered just before it: it writes what they read or write.
             conflictsWith: array_map(static fn(TaskDefinition $definition): string => $definition->getKey(), array_slice($definitions, -3)),
             schedulable: Schedulable::StartedByTabularr,
             changesConnectedApps: true,
         );
 
-        // Look for New Orders, from the Set Episode Order in Plex dialog, which fetches the series' TMDB orders
-        // again and asks Plex to refresh each, so a dialog of many series holds no web worker.
+        // Look for New Orders, from the Set Episode Order in Media Servers dialog, which fetches the series' orders from TMDB
+        // and TVDB again and asks Plex to refresh each, so a dialog of many series holds no web worker.
         $definitions[] = new TaskDefinition(
             'bc2eaf70',
             \App\Tasks\System\LookForNewOrdersSystemTask::class,
             'Look for New Orders',
-            'The orders of series are fetched from TMDB again, and Plex is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Plex dialog starts this task and reads the series again when it ends.',
+            'The orders of series are fetched from TMDB and TVDB again, and Plex is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Media Servers dialog starts this task and reads the series again when it ends.',
             false,
             false,
             1,
@@ -1834,7 +1835,7 @@ class TaskRegistry implements TaskLabels
             'system',
             showInTaskPicker: false,
             writesFiles: false,
-            // Set Episode Order in Plex, which reads and sets the same series.
+            // Set Episode Order in Media Servers, which reads and sets the same series.
             conflictsWith: [$definitions[array_key_last($definitions) - 1]->getKey()],
             schedulable: Schedulable::NeedsItsDialog,
             changesConnectedApps: true,

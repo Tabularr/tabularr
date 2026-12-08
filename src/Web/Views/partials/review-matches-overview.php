@@ -36,8 +36,8 @@ use App\Web\Presenters\ViewEscape;
  * It counts each of its views for both sides, side by side, or says that it needs both TMDB and
  * TheTVDB turned on.
  *
- * A quiet line below the cards points to the section of the guide Plex after TheTVDB that moves a
- * Plex library from TheTVDB's order to TMDB's, which is what most of the Episode Matching area leads to.
+ * While a Plex connection is turned on, a quiet line below the cards points to the section of the
+ * guide Plex after TheTVDB that moves a Plex library from TheTVDB's order to TMDB's.
  *
  * The cards send no request of their own. The Matches list fetches itself again on the events that
  * change the top bar's Matches count, and its answer brings these cards along, so the figures are
@@ -159,6 +159,8 @@ $suggestionHtml = $suggested !== null && $matches !== null ? $matches['menu']->s
                 </div>
             </div>
         </article>
-        <p class="pm-guide"><?= Icon::HelpGuideLine->html() ?> Moving your Plex libraries from TVDB to TMDB? <a href="/help/guides/connections/plex-after-thetvdb#move-a-library-from-tvdb-to-tmdb">The guide in the help</a> walks you through it step by step.</p>
+        <?php if ($overview->plexGuide): ?>
+            <p class="pm-guide"><?= Icon::HelpGuideLine->html() ?> Moving your Plex libraries from TVDB to TMDB? <a href="/help/guides/connections/plex-after-thetvdb#move-a-library-from-tvdb-to-tmdb">The guide in the help</a> walks you through it step by step.</p>
+        <?php endif; ?>
     <?php endif; ?>
 </div>

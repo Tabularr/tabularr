@@ -319,7 +319,7 @@ final class NfoReadDutyTest extends TestCase
         self::assertSame([], $this->asked);
         $warnings = $this->warnings();
         self::assertCount(1, $warnings);
-        self::assertStringContainsString('because another task held the series for a day: Set Episode Order in Plex is working on it.', $warnings[0]);
+        self::assertStringContainsString('because another task held the series for a day: Set Episode Order in Media Servers is working on it.', $warnings[0]);
         self::assertSame([], $this->files());
     }
 

@@ -1438,7 +1438,7 @@ final class RuntimeSchema
     }
 
     /**
-     * What the Set Episode Order in Plex dialog read from Plex, kept so a later open shows it without
+     * What the Set Episode Order in Media Servers dialog read from Plex, kept so a later open shows it without
      * asking again. Tabularr can lose all of it, because a series without a kept read is read again.
      *
      * `runtime.mediaserver_order_reads` holds one row per series and Plex connection: the server's own

@@ -14,7 +14,8 @@ use App\Web\Presenters\ViewEscape;
  * Where a series stands in its episode orders, on the Order tab: the line that says it, then the
  * season table of its card on Metadata Matches' Episode Matching, drawn by the same partial from the
  * same row, with the On Disk row, every order with how many files it has at their own numbers,
- * the Used By and In Plex columns, and the Closest mark. While Tabularr fetches the episodes in
+ * the Used By column, the In Plex column where a Plex server holds the series, and the Closest
+ * mark. While Tabularr fetches the episodes in
  * the order a person set, or Plex is being set to an order, the app's spinner stands in its icon's
  * place and the tab draws itself again when a task ends. The tab shows and changes
  * nothing, because choosing an order and setting it in Plex happen on Metadata Matches, so its one
@@ -65,9 +66,6 @@ $next = $row?->nextEpisodeWarning($dates) ?? '';
                 require dirname(__DIR__) . '/review-matches-seasons.php';
                 ?>
             </div>
-            <?php if ($row->serverOrder === ''): ?>
-                <?= InlineStatus::html('No Plex server shows this series, so the table does not say which order Plex shows it in.', StatusTone::Neutral, small: true) ?>
-            <?php endif; ?>
         <?php endif; ?>
         <?php if ($row->orderDoubt() !== ''): ?>
             <?= InlineStatus::html($row->orderDoubt(), StatusTone::Neutral, small: true) ?>

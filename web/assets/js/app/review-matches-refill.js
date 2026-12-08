@@ -31,7 +31,7 @@
  * so on that `pageshow` each open card is drawn again closed.
  */
 
-/** The body event that draws the Episode Matching cards of the titles it names again in place, which Set Episode Order in Plex raises when its run ends. */
+/** The body event that draws the Episode Matching cards of the titles it names again in place, which Set Episode Order in Media Servers raises when its run ends. */
 export const CARDS_EVENT = "episode-order-cards-redraw";
 
 /** The body event a Hide, a Hide All, or an Unhide that took rows off the page raises. */

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Services;
 
 /**
- * What one request of the Set Episode Order in Plex dialog asks Plex once for all the series it
+ * What one request of the Set Episode Order in Media Servers dialog asks Plex once for all the series it
  * reads: the server's own id, asked only when a series needs it.
  */
 final class SetEpisodeOrderRound

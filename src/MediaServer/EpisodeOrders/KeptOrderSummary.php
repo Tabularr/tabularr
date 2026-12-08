@@ -7,7 +7,7 @@ namespace App\MediaServer\EpisodeOrders;
 use App\Core\Utils\Cast;
 
 /**
- * What the Set Episode Order in Plex dialog drew for a series in one order, kept beside its read so
+ * What the Set Episode Order in Media Servers dialog drew for a series in one order, kept beside its read so
  * the dialog counts its filters and sends the series from a page that is not shown.
  */
 final readonly class KeptOrderSummary

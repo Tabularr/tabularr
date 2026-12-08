@@ -15,11 +15,13 @@ use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\TitleYear;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderRepository;
+use App\MetadataProvider\EpisodeOrders\StoredEpisodeOrder;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\ExternalIdScheme;
@@ -76,7 +78,7 @@ class OrderTargetRepository
 
     /**
      * Keeps the orders the server offers for each show as it answered them now, so the Episode Matching area
-     * of Metadata Matches says of an order what the Set Episode Order in Plex dialog lists. A scan
+     * of Metadata Matches says of an order what the Set Episode Order in Media Servers dialog lists. A scan
      * writes the list only when it fills a show, and Plex adds TMDB's orders of a show when it
      * refreshes the show later. A show the server lists no order for keeps what it had, because
      * such an answer says nothing, as it does for a scan.
@@ -111,7 +113,8 @@ class OrderTargetRepository
     }
 
     /**
-     * The folders of every title the connection's server holds under a GUID.
+     * The folders of every title the connection's server holds under a GUID. Jellyfin and Emby keep
+     * an order on the item, so their show's GUID is the item's id, which finds its one title.
      *
      * @return Result<list<string>>
      */
@@ -122,7 +125,7 @@ class OrderTargetRepository
                FROM mediaserver_titles s
                JOIN connections c ON c.id = s.connection_id AND c.deleted_at IS NULL
                JOIN media_titles mt ON mt.id = s.media_title_id
-              WHERE c.config_key = :config_key AND s.guid = :guid',
+              WHERE c.config_key = :config_key AND (s.guid = :guid OR s.remote_id = :guid)',
             [':config_key' => [$connection->id, SQLITE3_TEXT], ':guid' => [$guid, SQLITE3_TEXT]],
             'folders of a show',
             LogCategory::forClass(self::class),
@@ -132,6 +135,95 @@ class OrderTargetRepository
             array_map(static fn(array $row): string => RowCast::string($row['title_path'] ?? null), $rows->getValue()),
             static fn(string $path): bool => $path !== '',
         )), '', LogLevel::Debug);
+    }
+
+    /**
+     * The episodes a Jellyfin or Emby order of a series names at each number, from the provider's
+     * order Tabularr stores, because such a server takes each episode's number from its file and
+     * lists no order itself. The server reads the series' episodes from TMDB or from TheTVDB, as the
+     * IDs on the episodes it shows say, and the order names an order of that provider by its `tmdb`
+     * or `tvdb` key. Jellyfin's DVD and Absolute show TMDB's group of that type, so on TMDB they name
+     * the group of that kind while TMDB has one, and none while it has several. Where the episodes
+     * say neither provider, TMDB's order is looked for first. A failure says the order is one
+     * Tabularr cannot tell the episodes of.
+     *
+     * @return Result<list<ServerEpisode>>
+     */
+    public function listing(Connection $connection, int $titleId, ServerShow $show, string $orderId): Result
+    {
+        $label = OrderServer::labelOf($connection);
+        $order = array_find($show->orders, static fn(ShowOrder $one): bool => $one->id === $orderId);
+        if ($order === null) {
+            return Result::invalidArgumentFailure($label . ' does not offer the order.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+        }
+        $from = $this->readsFrom($connection, $titleId);
+        if ($from->isFailure()) {
+            return $from;
+        }
+        $schemes = match ($from->getValue()) {
+            ExternalIdScheme::Tmdb->value => [ExternalIdScheme::Tmdb],
+            ExternalIdScheme::Tvdb->value => [ExternalIdScheme::Tvdb],
+            default                       => [ExternalIdScheme::Tmdb, ExternalIdScheme::Tvdb],
+        };
+        // Jellyfin's DVD and Absolute show TMDB's group of that type, which is known while TMDB has one.
+        $groupKind = $order->tmdb === '' ? $order->tmdbGroup : '';
+        foreach ($schemes as $scheme) {
+            $key = $scheme === ExternalIdScheme::Tmdb ? $order->tmdb : $order->tvdb;
+            $service = array_find($this->titles->types(), fn(string $type): bool => $this->titles->forType($type)?->idScheme() === $scheme) ?? '';
+            $byGroup = $scheme === ExternalIdScheme::Tmdb && $groupKind !== '';
+            if (($key === '' && !$byGroup) || $service === '') {
+                continue;
+            }
+            $stored = $this->orders->ordersOf([$titleId], $service, members: true, scheme: $scheme);
+            if ($stored->isFailure()) {
+                return $stored;
+            }
+            $groups = array_values(array_filter($stored->getValue(), static fn(StoredEpisodeOrder $one): bool => $one->orderId !== '' && $one->order->value === $groupKind));
+            $found = $byGroup
+                ? (count($groups) === 1 ? $groups[0] : null)
+                : array_find($stored->getValue(), static fn(StoredEpisodeOrder $one): bool => ($one->orderId !== '' ? $one->orderId : $one->order->value) === $key);
+            if ($found !== null) {
+                return Result::successWithArray(array_map(
+                    static fn(array $member): ServerEpisode => new ServerEpisode('', $member['season'], $member['number'], $scheme->value . '://' . $member['id'], $member['name'], $member['date'], [$scheme->value => [$member['id']]]),
+                    array_values(array_filter($found->members()->members, static fn(array $member): bool => $member['id'] !== '')),
+                ), '', LogLevel::Debug);
+            }
+        }
+
+        return Result::dependencyFailure(
+            'Tabularr cannot tell which episodes ' . $label . ' shows in ' . LogText::name($order->name) . ' for this series, because it holds no order of TMDB or TVDB that ' . LogText::name($order->name) . ' names.',
+            LogLevel::Notice,
+        )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The provider a server reads a series' episodes from, as the IDs on the episodes it shows say:
+     * `tmdb` when one holds a TMDB ID, `tvdb` when one holds only a TheTVDB ID, and '' otherwise.
+     *
+     * @return Result<string>
+     */
+    private function readsFrom(Connection $connection, int $titleId): Result
+    {
+        $row = $this->runner->fetchOne(
+            'SELECT MAX(e.tmdb_id IS NOT NULL) AS tmdb, MAX(e.tvdb_id IS NOT NULL) AS tvdb
+               FROM media_entries me
+               JOIN mediaserver_entries e ON e.media_entry_id = me.id
+               JOIN connections c ON c.id = e.connection_id AND c.deleted_at IS NULL
+              WHERE me.media_title_id = :title_id AND c.config_key = :config_key',
+            [':title_id' => [$titleId, SQLITE3_INTEGER], ':config_key' => [$connection->id, SQLITE3_TEXT]],
+            'provider a media server reads a series from',
+            LogCategory::forClass(self::class),
+        );
+        if ($row->isFailure()) {
+            return $row;
+        }
+        $found = is_array($row->getValue()) ? $row->getValue() : [];
+
+        return Result::successWithString(match (true) {
+            RowCast::int($found['tmdb'] ?? null) === 1 => ExternalIdScheme::Tmdb->value,
+            RowCast::int($found['tvdb'] ?? null) === 1 => ExternalIdScheme::Tvdb->value,
+            default                                    => '',
+        }, '', LogLevel::Debug);
     }
 
     /**

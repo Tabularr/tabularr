@@ -18,7 +18,7 @@ final readonly class MatchesFigures
 {
     /**
      * @param bool $matchingOn Whether Match Titles by Name is on.
-     * @param bool $episodesOn Whether TMDB is usable, which Episodes needs.
+     * @param bool $episodesOn Whether TMDB or TVDB is usable, one of which Episode Matching needs.
      * @param bool $serversOn Whether a media server that holds series is on and read.
      * @param int $serversConnected The media server connections that are turned on, read or not, so
      *        a server whose series Tabularr has not read yet is told from no server at all.
@@ -39,6 +39,8 @@ final readonly class MatchesFigures
      * @param CompareFigures|null $compare The counts of Compare Providers, or null while TMDB or TheTVDB is off.
      * @param list<array{service: string, label: string, count: int}> $matched Each usable provider with the movies and series its Matched view lists.
      * @param int $yours The title matches a person decided, which Set by You lists.
+     * @param bool $tmdbOn Whether TMDB is usable, which Title Matching says when it is not.
+     * @param bool $plexConnected Whether a Plex connection is turned on, which the overview's line about moving Plex libraries needs.
      */
     public function __construct(
         public bool $matchingOn = true,
@@ -59,6 +61,8 @@ final readonly class MatchesFigures
         public ?CompareFigures $compare = null,
         public array $matched = [],
         public int $yours = 0,
+        public bool $tmdbOn = true,
+        public bool $plexConnected = false,
     ) {}
 
     /** The series a group of Episode Matching holds. */

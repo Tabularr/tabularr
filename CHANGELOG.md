@@ -55,6 +55,25 @@ All notable changes to this project are documented here. The format follows
   then takes every subtitle of that kind on every page, so Move to Trash deletes them all. A
   subtitle Tabularr has not read yet is under Not Read. The address holds your choice, but the page
   does not remember it for your next visit.
+- **Connections — Lock and Unlock Titles and Summaries work in Jellyfin and Emby.** The two tasks
+  lock and unlock a series' or a movie's title and summary in every Plex, Jellyfin, and Emby server
+  that holds it, so a refresh in any of them keeps the text you see in Tabularr. Their names now say
+  Media Servers, as in Lock Titles and Summaries in Media Servers, and your presets, schedules, and
+  triggers for them take the new names. A Jellyfin or Emby connection has the Allow Locking
+  Metadata switch in its permissions, and the question that Unlock asks on a title's Sources tab
+  names the media server it unlocks.
+- **Connections — Set Episode Order works in Jellyfin and Emby.** An order's panel of a Jellyfin or
+  Emby server on a series' card under Episode Matching has Set in Jellyfin… or Set in Emby…, which
+  sets the series' Display order on that server through the same dialog, run, Undo, and task log as
+  Plex's, and the run reads the series back and fails when the server kept another order. On Emby,
+  which keeps watched marks on the episode number, the dialog offers Preserve Watch History, and it
+  warns before Absolute on a series whose files carry more than one season. The task
+  is now named Set Episode Order in Media Servers, the dialog's title names the server's type, such
+  as Set Episode Order in Jellyfin, and the Set in Plex group of Episode Matching is now Episode: Set
+  in Media Servers, whose list names the server of each change. The season table has an In Jellyfin
+  or In Emby column for each such server that says whether it offers each order, and Jellyfin's
+  Alternate DVD order is read by its right name. A Jellyfin or Emby connection has the Allow Setting
+  Episode Orders switch in its permissions.
 - **UI — Episode Matching lists the files whose names hold no episode number.** A series whose files
   carry no episode number in their names, such as `Season 01/The Lonely Pride.mkv`, waits under
   *Episode: No Episode Number*, with each such file on the series' card beside its path and the name
@@ -70,7 +89,8 @@ All notable changes to this project are documented here. The format follows
   dry run was given, including the files it has not reached yet. The dry run then ends as canceled,
   and its monitor has a button that opens the real run. A task that cannot run for real, such as one
   while Library Access is read only, says why and leaves the dry run working. A series that the
-  stopped dry run of Lock Titles and Summaries in Plex never reached is locked as Plex shows it then.
+  stopped dry run of Lock Titles and Summaries in Media Servers never reached is locked as each
+  media server shows it then.
 
 - **UI — Metadata Matches' search finds a title by its ID.** The search field of every view of
   Metadata Matches finds a title by its TMDB, TVDB, or IMDb ID, such as `tmdb-85940`,
@@ -309,6 +329,38 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Library — A series whose episode order comes from Sonarr is numbered by TVDB's order.** Sonarr
+  numbers your files in TVDB's order, so Tabularr now numbers such a series by TVDB's order of the
+  same kind, such as TVDB Aired, where it used TMDB's before. An order you chose yourself, and an
+  order a Plex server sets through a TMDB episode group, stay as they are, and a series without
+  TVDB's episodes stays on TMDB's order. The icon of Tabularr in a card's Used By column, the
+  warning about the next episode, Next Episode at Same Number, and Rename Files to Episode Order all
+  follow the order Tabularr numbers the series by, of either provider.
+- **UI — Episode Matching compares every order of TMDB and TVDB, on every media server.** A series is
+  Episode: Matched when the order Tabularr numbers it by, of TMDB or of TVDB, has every file at its
+  episode number and no media server shows a file as the wrong episode. It is in Episode: Order
+  Found when an order of either provider has every file at its number but is not set yet, and in
+  Episode: No Match only when no order of either provider has. Plex, Jellyfin, Emby, and a series
+  on no media server are judged alike, so Episode: Kept on TVDB is gone, and Pin to TVDB… stays in
+  the right-click menu of several series. A series matched on TVDB alone now has its card, Episode:
+  Missing TMDB is now Episode: Missing a Match and holds a series with neither provider's episodes,
+  and you can hide a series matched on TVDB alone. A card lists every TVDB order a scan or Fetch
+  Other Orders stored, such as DVD, Absolute, and the alternate orders, beside TMDB's, Fetch Other
+  TMDB Orders is now Fetch Other Orders and asks both providers, and Closest is the order of either
+  provider with the most files at the same episode number. The In Plex column and every line about
+  Plex show only where a Plex server holds the series.
+- **UI — Set in Tabularr sets any order of TMDB or TVDB.** The Tabularr panel of an order on a
+  series' card under Episode Matching offers Set in Tabularr for every order the card lists, TVDB
+  Aired, DVD, Absolute, and TVDB's alternate orders included, so you can number a series the way
+  Sonarr numbers its files. It saves the order as the series' Episode Order in Metadata Choices,
+  exactly as choosing it there does: it takes back an order chosen for the other provider, makes
+  the order's provider the series' first source, and fetches the series' episodes from it again,
+  and Undo puts back the order and the first source the series had before. Episode: Set by You
+  lists TVDB's orders you set beside TMDB's.
+- **UI — Title Matching asks about TMDB only when Series Matching does.** Title: Potential Match,
+  Title: Missing TMDB, and the top bar no longer ask about a TMDB match for every series while
+  Series Matching, on the Metadata page of Settings, is TVDB alone, because Episode Matching needs
+  no TMDB match. Episode Matching works while TMDB or TVDB is turned on.
 - **Library — Tabularr names Norwegian Bokmål with its ring.** Every list, filter, and alert
   that said Norwegian Bokmal now says Norwegian Bokmål, and a subtitle or a track named Norwegian
   Bokmal, Bokmal, or Bokmål is still read as Bokmål.
@@ -1559,6 +1611,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — Choosing the episode order a series' episodes are stored in already takes effect.**
+  When you chose an order in Metadata Choices, or with Set in Tabularr under Episode Matching, and
+  the series' episodes were already stored in that order, for example TMDB Aired, Tabularr asked
+  the provider nothing, which is right, but it also kept numbering the series as before, and the
+  spinner in the Used By column never cleared. Tabularr now numbers the series by the order you
+  chose as soon as the fetch it starts has finished, still without asking the provider again.
 - **Connections — Add Release Group Tags tags a file Sonarr or Radarr has only just imported.** A
   run that Sonarr's or Radarr's import trigger started reached the new file before any scan had
   stored Sonarr's or Radarr's record of it, so it said "Sonarr records no release group for this

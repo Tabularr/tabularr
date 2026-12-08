@@ -2235,7 +2235,7 @@
                 },
                 {
                     "reason": "Another task is working on the series",
-                    "when": "Set Episode Order in Plex, Rename Files to Episode Order, or the other .plexmatch task works on the series, or its watch history is being put back. Which one follows the reason."
+                    "when": "Set Episode Order in Media Servers, Rename Files to Episode Order, or the other .plexmatch task works on the series, or its watch history is being put back. Which one follows the reason."
                 },
                 {
                     "reason": "Its .plexmatch holds these lines already",
@@ -2972,8 +2972,8 @@
             ]
         },
         "20c92dd9": {
-            "label": "Lock Titles and Summaries in Plex",
-            "description": "Plex keeps the title and the summary it shows now for each episode and movie, through every refresh and every change of episode order. It suits a series that has ended and whose episodes are right today, and a movie whose title is right today.",
+            "label": "Lock Titles and Summaries in Media Servers",
+            "description": "Plex, Jellyfin, and Emby keep the title and the summary they show now for each episode and movie, through every refresh and every change of episode order. It suits a series that has ended and whose episodes are right today, and a movie whose title is right today.",
             "notice": "Plex still changes images, cast, directors, and IDs. An image stays only when it was uploaded to Plex by hand.",
             "category": "metadata",
             "labels": [
@@ -3007,7 +3007,9 @@
                 ],
                 "required_connections": [
                     [
-                        "Plex"
+                        "Plex",
+                        "Jellyfin",
+                        "Emby"
                     ]
                 ]
             },
@@ -3016,14 +3018,14 @@
                     "key": "lock_titles",
                     "label": "Lock Titles",
                     "type": "checkbox",
-                    "description": "Plex keeps the title it shows now, through every refresh and change of order.",
+                    "description": "Each media server keeps the title it shows now, through every refresh and change of order.",
                     "default": true
                 },
                 {
                     "key": "lock_summaries",
                     "label": "Lock Summaries",
                     "type": "checkbox",
-                    "description": "Plex keeps the summary it shows now, through every refresh and change of order.",
+                    "description": "Each media server keeps the summary it shows now, through every refresh and change of order.",
                     "default": true
                 },
                 {
@@ -3041,7 +3043,7 @@
                     "key": "skip_wrong_episodes",
                     "label": "Skip Wrong Episodes",
                     "type": "checkbox",
-                    "description": "A file Plex shows as another episode or with no match is left unlocked, since a lock would keep the wrong text.",
+                    "description": "A file that a media server shows as another episode or with no match is left unlocked there, since a lock would keep the wrong text.",
                     "default": true
                 }
             ],
@@ -3090,15 +3092,15 @@
                 },
                 {
                     "reason": "Another task is working on the series",
-                    "when": "Set Episode Order in Plex, Rename Files to Episode Order, or a .plexmatch task changes the series while its episodes are to be locked, or its watch history is being put back. Which one follows the reason."
+                    "when": "Set Episode Order in Media Servers, Rename Files to Episode Order, or a .plexmatch task changes the series while its episodes are to be locked, or its watch history is being put back. Which one follows the reason."
                 },
                 {
-                    "reason": "It is not in Plex",
-                    "when": "No enabled Plex connection holds the series or the movie, as of its last sync."
+                    "reason": "It is not in Plex, Jellyfin, or Emby",
+                    "when": "No enabled Plex, Jellyfin, or Emby connection holds the series or the movie, as of its last sync."
                 },
                 {
-                    "reason": "Plex shows it as another series or movie",
-                    "when": "Plex matched the series or the movie to another work, and *Skip Wrong Episodes* is on."
+                    "reason": "A media server shows it as another series or movie",
+                    "when": "A media server matched the series or the movie to another work, and *Skip Wrong Episodes* is on."
                 },
                 {
                     "reason": "Allow Locking Metadata is off in Tabularr's {server} connection",
@@ -3106,23 +3108,23 @@
                 },
                 {
                     "reason": "Nothing in the series or movie can be locked",
-                    "when": "Plex shows every chosen episode or movie wrong, with no match, or empty, or shows other items than its last sync or the dry run. The details say which."
+                    "when": "Every media server that holds it shows every chosen episode or movie wrong, with no match, or empty, or shows other items than its last sync or the dry run. The details say which."
                 },
                 {
                     "reason": "It is locked already",
-                    "when": "Every chosen field is locked in Plex, by Tabularr, a person, or another app."
+                    "when": "Every chosen field is locked in every media server that holds it, by Tabularr, a person, or another app."
                 },
                 {
                     "reason": "The series or movie has nothing to unlock",
                     "when": "No chosen field is locked, or only locks that the task leaves."
                 },
                 {
-                    "reason": "Its locks are on another Plex server",
-                    "when": "The Plex connection reaches another server than the one Tabularr locked the series or movie on, by its machine identifier. Nothing there is unlocked, and the locks stay in the record until that server answers at the connection again, or until Forget Earlier Server in Settings → Connections forgets them."
+                    "reason": "Its locks are on another media server",
+                    "when": "The connection reaches another server than the one Tabularr locked the series or movie on, by the ID the server gives itself, which Plex calls its machine identifier. Nothing there is unlocked, and the locks stay in the record until that server answers at the connection again, or until Forget Earlier Server in Settings → Connections forgets them."
                 },
                 {
                     "reason": "The run ended before it reached the series or movie",
-                    "when": "The connection or its permission was changed while the task ran, or Plex stopped answering, and every series and movie after that is left."
+                    "when": "The connection or its permission was changed while the task ran, or the media server stopped answering, and every series and movie after that is left."
                 }
             ]
         },
@@ -5255,7 +5257,7 @@
         },
         "3b3ffe32": {
             "label": "Rename Files to Episode Order",
-            "description": "A series' files take the season and episode numbers of a TMDB order.",
+            "description": "A series' files take the season and episode numbers of an order of the provider Tabularr numbers the series by, TMDB or TVDB.",
             "notice": "",
             "category": "rename",
             "labels": [
@@ -5424,7 +5426,7 @@
                 },
                 {
                     "reason": "The series has no such order",
-                    "when": "The series has no TMDB match, or the order was not fetched for it. What is missing follows the reason."
+                    "when": "The series has no match on the provider Tabularr numbers it by, or the order was not fetched for it. What is missing follows the reason."
                 },
                 {
                     "reason": "The order does not hold {files}",
@@ -5436,7 +5438,7 @@
                 },
                 {
                     "reason": "Two files would both be {number}",
-                    "when": "Two files of the series would take one number, as when TMDB lists their episodes as one."
+                    "when": "Two files of the series would take one number, as when the provider lists their episodes as one."
                 },
                 {
                     "reason": "A name holds no number that can be changed",
@@ -5492,7 +5494,7 @@
                 },
                 {
                     "reason": "Another task is working on the series",
-                    "when": "Set Episode Order in Plex, a .plexmatch task, or another rename to an order works on the series. Which one follows the reason."
+                    "when": "Set Episode Order in Media Servers, a .plexmatch task, or another rename to an order works on the series. Which one follows the reason."
                 },
                 {
                     "reason": "Its watch history could not be read again",
@@ -10509,7 +10511,7 @@
         },
         "6f3d725e": {
             "label": "Restore Watch History After Renames",
-            "description": "After a rename to an episode order, or a Set Episode Order in Plex run that stopped partway, what people watched is put back on the files it was saved from.",
+            "description": "After a rename to an episode order, or a Set Episode Order in Media Servers run that stopped partway, what people watched is put back on the files it was saved from.",
             "notice": "",
             "category": "system",
             "labels": [],
@@ -10771,7 +10773,7 @@
                 },
                 {
                     "reason": "Another task is working on the series",
-                    "when": "Set Episode Order in Plex, Rename Files to Episode Order, or the other .plexmatch task works on the series, or its watch history is being put back. Which one follows the reason."
+                    "when": "Set Episode Order in Media Servers, Rename Files to Episode Order, or the other .plexmatch task works on the series, or its watch history is being put back. Which one follows the reason."
                 },
                 {
                     "reason": "Its .plexmatch holds these lines already",
@@ -11279,8 +11281,8 @@
             ]
         },
         "79e7bc1a": {
-            "label": "Set Episode Order in Plex",
-            "description": "The episode order of series is set in Plex. Watch history is saved first, and what the change moved is put back.",
+            "label": "Set Episode Order in Media Servers",
+            "description": "The episode order a media server shows series in is set, in Plex, Jellyfin, or Emby. Watch history is saved first, and what the change moved is put back.",
             "notice": "",
             "category": "system",
             "labels": [],
@@ -11308,9 +11310,9 @@
             "options": [
                 {
                     "key": "connection_ids",
-                    "label": "Plex Connection",
+                    "label": "Media Server Connection",
                     "type": "tag-input",
-                    "description": "The Plex connection the series are set on.",
+                    "description": "The connection of the Plex, Jellyfin, or Emby server the series are set on.",
                     "default": []
                 },
                 {
@@ -14726,7 +14728,7 @@
         },
         "bc2eaf70": {
             "label": "Look for New Orders",
-            "description": "The orders of series are fetched from TMDB again, and Plex is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Plex dialog starts this task and reads the series again when it ends.",
+            "description": "The orders of series are fetched from TMDB and TVDB again, and Plex is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Media Servers dialog starts this task and reads the series again when it ends.",
             "notice": "",
             "category": "system",
             "labels": [],
@@ -19601,7 +19603,7 @@
                 },
                 {
                     "reason": "Another task is working on the series",
-                    "when": "An undo of a rename to an episode order finds Set Episode Order in Plex, a .plexmatch task, or another rename to an order at work on the series. Which one follows the reason."
+                    "when": "An undo of a rename to an episode order finds Set Episode Order in Media Servers, a .plexmatch task, or another rename to an order at work on the series. Which one follows the reason."
                 },
                 {
                     "reason": "Its watch history could not be read again",
@@ -20246,8 +20248,8 @@
             ]
         },
         "f716a4f8": {
-            "label": "Unlock Titles and Summaries in Plex",
-            "description": "Titles and summaries are unlocked in Plex, whose next refresh fetches them again. Only the locks that Tabularr set are taken away, unless Keep Other Locks is off.",
+            "label": "Unlock Titles and Summaries in Media Servers",
+            "description": "Titles and summaries are unlocked in Plex, Jellyfin, and Emby, whose next refresh fetches them again. Only the locks that Tabularr set are taken away, unless Keep Other Locks is off.",
             "notice": "",
             "category": "metadata",
             "labels": [
@@ -20281,7 +20283,9 @@
                 ],
                 "required_connections": [
                     [
-                        "Plex"
+                        "Plex",
+                        "Jellyfin",
+                        "Emby"
                     ]
                 ]
             },
@@ -20290,14 +20294,14 @@
                     "key": "unlock_titles",
                     "label": "Unlock Titles",
                     "type": "checkbox",
-                    "description": "Plex's next refresh fetches the title again.",
+                    "description": "The media server's next refresh fetches the title again.",
                     "default": true
                 },
                 {
                     "key": "unlock_summaries",
                     "label": "Unlock Summaries",
                     "type": "checkbox",
-                    "description": "Plex's next refresh fetches the summary again.",
+                    "description": "The media server's next refresh fetches the summary again.",
                     "default": true
                 },
                 {
@@ -20315,7 +20319,7 @@
                     "key": "keep_other_locks",
                     "label": "Keep Other Locks",
                     "type": "checkbox",
-                    "description": "Locks set in Plex or by another app stay.",
+                    "description": "Locks set in the media server by a person or by another app stay.",
                     "default": true
                 },
                 {
@@ -20373,15 +20377,15 @@
                 },
                 {
                     "reason": "Another task is working on the series",
-                    "when": "Set Episode Order in Plex, Rename Files to Episode Order, or a .plexmatch task changes the series while its episodes are to be locked, or its watch history is being put back. Which one follows the reason."
+                    "when": "Set Episode Order in Media Servers, Rename Files to Episode Order, or a .plexmatch task changes the series while its episodes are to be locked, or its watch history is being put back. Which one follows the reason."
                 },
                 {
-                    "reason": "It is not in Plex",
-                    "when": "No enabled Plex connection holds the series or the movie, as of its last sync."
+                    "reason": "It is not in Plex, Jellyfin, or Emby",
+                    "when": "No enabled Plex, Jellyfin, or Emby connection holds the series or the movie, as of its last sync."
                 },
                 {
-                    "reason": "Plex shows it as another series or movie",
-                    "when": "Plex matched the series or the movie to another work, and *Skip Wrong Episodes* is on."
+                    "reason": "A media server shows it as another series or movie",
+                    "when": "A media server matched the series or the movie to another work, and *Skip Wrong Episodes* is on."
                 },
                 {
                     "reason": "Allow Locking Metadata is off in Tabularr's {server} connection",
@@ -20389,23 +20393,23 @@
                 },
                 {
                     "reason": "Nothing in the series or movie can be locked",
-                    "when": "Plex shows every chosen episode or movie wrong, with no match, or empty, or shows other items than its last sync or the dry run. The details say which."
+                    "when": "Every media server that holds it shows every chosen episode or movie wrong, with no match, or empty, or shows other items than its last sync or the dry run. The details say which."
                 },
                 {
                     "reason": "It is locked already",
-                    "when": "Every chosen field is locked in Plex, by Tabularr, a person, or another app."
+                    "when": "Every chosen field is locked in every media server that holds it, by Tabularr, a person, or another app."
                 },
                 {
                     "reason": "The series or movie has nothing to unlock",
                     "when": "No chosen field is locked, or only locks that the task leaves."
                 },
                 {
-                    "reason": "Its locks are on another Plex server",
-                    "when": "The Plex connection reaches another server than the one Tabularr locked the series or movie on, by its machine identifier. Nothing there is unlocked, and the locks stay in the record until that server answers at the connection again, or until Forget Earlier Server in Settings → Connections forgets them."
+                    "reason": "Its locks are on another media server",
+                    "when": "The connection reaches another server than the one Tabularr locked the series or movie on, by the ID the server gives itself, which Plex calls its machine identifier. Nothing there is unlocked, and the locks stay in the record until that server answers at the connection again, or until Forget Earlier Server in Settings → Connections forgets them."
                 },
                 {
                     "reason": "The run ended before it reached the series or movie",
-                    "when": "The connection or its permission was changed while the task ran, or Plex stopped answering, and every series and movie after that is left."
+                    "when": "The connection or its permission was changed while the task ran, or the media server stopped answering, and every series and movie after that is left."
                 }
             ]
         },

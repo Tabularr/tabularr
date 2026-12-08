@@ -35,12 +35,14 @@ final class RetiredMatchesNamesTest extends TestCase
         'Missing Titles'               => 'Compare: Only on TVDB or Compare: Only on TMDB',
         'Ready to Switch'              => 'Episode: Order Found',
         'Needs You'                    => 'Episode: No Match',
-        'Ended, Shows Right'           => 'Episode: Kept on TVDB',
+        'Ended, Shows Right'           => 'Episode: Matched',
+        'Kept on TVDB'                 => 'Episode: Matched',
         'Media Server Episodes'        => 'Media Server Matching',
         'Fits Best'                    => 'Closest',
         'TMDB Order That Fits Best'    => 'Closest TMDB Order',
         'Best Fit of Each Series'      => 'Closest Order of Each Series',
         'Next Episode Fit'             => 'Next Episode at Same Number',
+        'Episode: Set in Plex'         => 'Episode: Set in Media Servers',
     ];
 
     /** The folders and files whose text is read, below the repository. */

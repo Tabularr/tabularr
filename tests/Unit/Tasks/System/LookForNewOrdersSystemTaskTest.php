@@ -20,13 +20,13 @@ use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
- * Look for New Orders runs as a job: it fetches each series' TMDB orders, asks Plex to refresh the
+ * Look for New Orders runs as a job: it fetches each series' orders from TMDB and TVDB, asks Plex to refresh the
  * series only while the connection allows it, forgets what the dialog read of each series either
  * way, and reports one progress line for each series.
  */
 final class LookForNewOrdersSystemTaskTest extends EpisodeOrderDatabaseTest
 {
-    /** @var list<int> the series whose orders were fetched from TMDB again */
+    /** @var list<int> the series whose orders were fetched again */
     private array $fetched = [];
 
     /** @var list<string> the progress lines the job reported */
@@ -38,7 +38,7 @@ final class LookForNewOrdersSystemTaskTest extends EpisodeOrderDatabaseTest
         $ran = $this->runWith([1]);
 
         self::assertTrue($ran->isSuccess());
-        self::assertSame('Tabularr fetched the orders of 1 series from TMDB again. Tabularr did not ask Plex to refresh the series, because Allow Setting Episode Orders is off in its connection.', $ran->getMessage());
+        self::assertSame('Tabularr fetched the orders of 1 series from TMDB and TVDB again. Tabularr did not ask Plex to refresh the series, because Allow Setting Episode Orders is off in its connection.', $ran->getMessage());
         self::assertSame([1], $this->fetched);
         self::assertSame([], $this->orders->asked, 'Without the permission Plex is not asked to refresh.');
         self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_order_reads'), 'The series is read again either way.');
@@ -48,7 +48,7 @@ final class LookForNewOrdersSystemTaskTest extends EpisodeOrderDatabaseTest
         $this->keepARead();
         $ran = $this->runWith([1]);
         self::assertTrue($ran->isSuccess());
-        self::assertStringStartsWith('Tabularr fetched the orders of 1 series from TMDB again. Tabularr asked Plex to refresh 1 series.', $ran->getMessage());
+        self::assertStringStartsWith('Tabularr fetched the orders of 1 series from TMDB and TVDB again. Tabularr asked Plex to refresh 1 series.', $ran->getMessage());
         self::assertSame(['refresh 900'], $this->orders->asked);
         self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_order_reads'));
         $outcome = $ran->getValue();
@@ -71,6 +71,7 @@ final class LookForNewOrdersSystemTaskTest extends EpisodeOrderDatabaseTest
         self::assertStringContainsString('Tabularr asked Plex to refresh 2 series.', LookForNewOrdersSystemTask::sentence(0, 2, true, []));
         self::assertSame('Plex did not take the request to refresh the series. Plex did not answer.', LookForNewOrdersSystemTask::sentence(0, 0, true, ['Plex did not answer.']));
         self::assertSame('Tabularr did not ask Plex to refresh the series, because Allow Setting Episode Orders is off in its connection.', LookForNewOrdersSystemTask::sentence(0, 0, false, []));
+        self::assertStringStartsWith('Tabularr fetched the orders of 2 series from TMDB again.', LookForNewOrdersSystemTask::sentence(2, 0, true, [], ['TMDB']), 'A series that only TMDB holds names TMDB alone.');
     }
 
     public function testNoSeriesIsRefused(): void
@@ -98,7 +99,7 @@ final class LookForNewOrdersSystemTaskTest extends EpisodeOrderDatabaseTest
         $fetch->method('fetch')->willReturnCallback(function (int $titleId): Result {
             $this->fetched[] = $titleId;
 
-            return Result::successWithString('', 'Fetched.');
+            return Result::successWithArray(['TMDB', 'TVDB'], 'Fetched.');
         });
         $reporter = self::createStub(TaskProgressReporter::class);
         $reporter->method('emit')->willReturnCallback(function (string $status, int $percent, string $message): void {
