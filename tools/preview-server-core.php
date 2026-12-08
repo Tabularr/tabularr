@@ -30,6 +30,12 @@ final class PreviewServer
      */
     public const array TRUNKS = ['develop', 'master'];
 
+    /**
+     * What `TABULARR_SHARED_COPY_STEPS` holds for a preview that may update no database, which
+     * no fingerprint of steps equals.
+     */
+    public const string NO_STEPS = 'none';
+
     /** The placeholder in a command argument that stands for the main checkout. */
     public const string MAIN_PLACEHOLDER = '{main}';
 
@@ -311,8 +317,27 @@ final class PreviewServer
         return $lacking;
     }
 
-    /** Whether two paths name one folder, ignoring the separators and, where asked, the case. */
-    private static function samePath(string $first, string $second, bool $caseInsensitive): bool
+    /**
+     * The refusal for a worktree's preview on the main checkout's data root whose
+     * `TABULARR_DB_PATH` names another database at another schema. Updating that database there
+     * writes its backup into the main checkout's data root and runs backup retention there from
+     * the rows the database holds, which a copy of the shared database shares with it.
+     */
+    public static function otherDatabaseRefusal(string $databasePath, string $dataRoot): string
+    {
+        return sprintf(
+            "TABULARR_DB_PATH names %s, which is not the database copy of the main checkout's data root, %s, and its schema "
+            . "is not this worktree's. Updating it there would write its backup into that data root and remove backups there "
+            . 'by the rows it holds, so the preview does not start. Start it on a private data root instead, with '
+            . '--data-root=<folder> before the -- of its launch configuration, as docs/RUNNING_LOCALLY.md "A worktree preview '
+            . 'on the shared copy" describes.',
+            $databasePath,
+            $dataRoot,
+        );
+    }
+
+    /** Whether two paths name one folder or file, ignoring the separators and, where asked, the case. */
+    public static function samePath(string $first, string $second, bool $caseInsensitive): bool
     {
         $normalize = static function (string $path) use ($caseInsensitive): string {
             $path = rtrim(str_replace('\\', '/', trim($path)), '/');

@@ -122,6 +122,11 @@ if (PreviewServer::borrowsMainRoot($dataRoot, $codeRoot, $mainCheckout, HostPlat
     if (SharedCopyGuard::isNewer($versions)) {
         previewServerFail(SharedCopyGuard::newerCopyRefusal($mainPath, $versions));
     }
+    $rootDatabase = PreviewServer::databasePath($dataRoot, (string) @file_get_contents($dataRoot . '/config.json'), '');
+    $ownCopy = PreviewServer::samePath($mainPath, $rootDatabase, $caseInsensitive);
+    if (!$ownCopy && !SharedCopyGuard::matches($versions)) {
+        previewServerFail(PreviewServer::otherDatabaseRefusal($mainPath, $dataRoot));
+    }
 
     $trunk = null;
     foreach (PreviewServer::TRUNKS as $candidate) {
@@ -152,8 +157,11 @@ if (PreviewServer::borrowsMainRoot($dataRoot, $codeRoot, $mainCheckout, HostPlat
         previewServerFail(SharedCopyGuard::unlandedStepsRefusal($mainPath, $versions, $lacking, $trunk));
     }
 
-    $copyGuard = [SharedCopyGuard::ENV_VAR => SharedCopyGuard::fingerprint()];
-    fwrite(STDERR, "preview-server: every schema step of this worktree is {$trunk}'s, so it may bring the shared database copy up to its schema.\n");
+    // Another database at this code's schema is served, and the app holds it if that changes.
+    $copyGuard = [SharedCopyGuard::ENV_VAR => $ownCopy ? SharedCopyGuard::fingerprint() : PreviewServer::NO_STEPS];
+    if ($ownCopy) {
+        fwrite(STDERR, "preview-server: every schema step of this worktree is {$trunk}'s, so it may bring the shared database copy up to its schema.\n");
+    }
 }
 
 $privateConfig = $asked['dataRoot'] === '' || is_file($dataRoot . '/config.json') ? null : PreviewServer::privateConfig($command);

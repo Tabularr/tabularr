@@ -121,6 +121,21 @@ final class PreviewServerTest extends TestCase
         self::assertSame('C:/home/me/databases/tabularr.db', PreviewServer::databasePath('C:/work/tabularr/data', "\u{FEFF}" . $config, ''));
     }
 
+    /**
+     * A database `TABULARR_DB_PATH` names on the main checkout's data root is told apart from the
+     * root's own copy by path, and the refusal names both and the private root to use instead.
+     */
+    public function testAnotherDatabaseOnTheMainRootIsToldApartAndRefusedByName(): void
+    {
+        self::assertTrue(PreviewServer::samePath('C:/home/me/databases/tabularr.db', 'c:\\Home\\me\\databases\\tabularr.db', true));
+        self::assertFalse(PreviewServer::samePath('C:/work/var/local/tabularr.db', 'C:/home/me/databases/tabularr.db', true));
+
+        $refusal = PreviewServer::otherDatabaseRefusal('C:/work/var/local/tabularr.db', 'C:/work/tabularr/data');
+
+        self::assertStringContainsString('TABULARR_DB_PATH names C:/work/var/local/tabularr.db, which is not the database copy of the main checkout\'s data root, C:/work/tabularr/data,', $refusal);
+        self::assertStringContainsString('--data-root=<folder>', $refusal);
+    }
+
     public function testTheTrunksBlobsAreReadFromItsTreeListing(): void
     {
         $listing = "100644 blob 1111111111111111111111111111111111111111\tsrc/Core/Database/Migration/Steps/V311EpisodeTitleMatches.php\r\n"
