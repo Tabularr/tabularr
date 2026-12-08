@@ -171,9 +171,9 @@ final class PlexShowOrdersTest extends TestCase
     }
 
     /**
-     * The owner's server lists an update of another series' metadata, or of a whole library, for
-     * minutes, and a wait that took any update for this series' own read nothing for 180 s after
-     * each series it set. Only an update Plex names this series in, "Samurai Jack S01", holds the
+     * A Plex server can list an update of another series' metadata, or of a whole library, for
+     * minutes, and a wait that took any update for this series' own would read nothing for 180 s
+     * after each series it set. Only an update Plex names this series in, "Samurai Jack S01", holds the
      * wait. While Plex updates something else, this series' update may wait behind it, so its
      * episodes are read three seconds apart until two reads agree with the episode moved.
      */

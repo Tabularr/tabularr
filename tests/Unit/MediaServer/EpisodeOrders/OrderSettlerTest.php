@@ -32,8 +32,8 @@ final class OrderSettlerTest extends TestCase
     private array $slept = [];
 
     /**
-     * The owner's server listed an update of other items for minutes, and six of seven runs waited
-     * the whole 180 s after setting a series. The series' own update may wait behind the others, so
+     * A server can list updates of other items for minutes, and a wait that took any of them for the
+     * series' own would last the whole 180 s after setting a series. The series' own update may wait behind the others, so
      * the episodes are read three seconds apart until the planned episode moved and two reads agree.
      */
     public function testAnUpdateOfAnotherItemNeverHoldsTheWaitAndTheEpisodesAreReadUntilTheyMove(): void
