@@ -342,6 +342,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Settings — The starter rule Wrong Media Server Match looks at every media server.** It takes
+  the place of Wrong Plex Match, which looked at Plex alone, and tags a series where Plex, Jellyfin,
+  or Emby shows a file as another episode than the one its name says. A Wrong Plex Match rule you
+  added and never changed looks at every media server after the update and keeps its name and its
+  tag, and one you changed stays as you left it.
+- **Tasks — A canceled run says on the Task Dashboard what it did before it stopped.** The line
+  under the task's name reads "Canceled before any file was renamed." or "Canceled after 3 files
+  were renamed.", in the task's own words, a dry run says how many files it found that would
+  change, and a finder says how many files it checked, where the row said only Canceled before.
+- **UI — Compare Episodes names a file Sonarr has no record of by the title its file name holds.**
+  Such a file was listed by its whole file name, so a row read "Pokemon (1997) - S21E01 -
+  [HDTV-1080p][8bit][x265][AAC 2.0] - A Dream Encounter.mkv" beside episodes named by their
+  titles. It reads "A Dream Encounter" now, and a file name that holds no title still names the
+  file.
+
 - **UI — Settings lists draw again only the rows an action changed.** The Notifications, Script
   Tasks, Task Presets, Triggers, Trash, Backups, Library Lists, and Watch History lists, the
   Events history, the Updates section, and the status of the tools now change only the rows that
@@ -1742,6 +1757,33 @@ All notable changes to this project are documented here. The format follows
   and the history of changes made before the first release is gone.
 
 ### Fixed
+
+- **Tasks — Find Tracks Longer Than Video skips a file with no track of the kind it compares.** With
+  Tracks to Compare at Audio or Subtitles, a file with no such track read "Every subtitle track
+  ends within 10.0 s of the video", which is true of no track. It is skipped now as "The file has
+  no subtitle track" or "The file has no audio track".
+- **Library — A file whose title two episodes share takes the one beside its neighbors.** Jersey
+  Shore: Family Vacation's S09E05 "Back to School" names TheTVDB's and TMDB's S08E01 and S08E23,
+  and stayed without a match while the file before it took S08E22. It now takes S08E23, and a
+  title whose neighbors point to none of its episodes still waits for you in Compare Episodes.
+- **UI — A long file name in the Task Monitor ends before the Files button.** A name a rename
+  changed near its start, such as one whose special character was replaced, lost its beginning
+  and ran under the Files button at 1024 pixels. It now starts at its beginning and ends in an
+  ellipsis before the button, as every other long name does.
+- **Tasks — A run that waits in the queue shows every stage it has not finished as waiting.** A
+  run that went back to the queue to wait for a file in use kept the Stages list of its last look,
+  such as "Process files: running 1/30", while its header and footer said Queued. Each stage it
+  had not finished reads waiting now, and a finished stage stays done, for every task.
+- **Connections — A Sonarr or Radarr report of a file missing while it is on disk joins the rescan
+  that already waits for its title.** The rescan it queued started a run of its own, which ended at
+  once saying "Task run 12 already waits for the title". The report now adds the title to the
+  run that waits, as a library scan's request does.
+- **UI — Retry Deferred Files on a Task Dashboard row is drawn with the retry icon.** It was drawn
+  with the pause icon, and it now has the icon the Task Monitor's Retry Deferred button has.
+- **UI — A folder picker says when the share that holds every library path does not answer.** The
+  top of a folder picker said "No library paths are configured." or "No accessible root paths.",
+  which sent a person to Settings for a path that was already there. It now says that the drive
+  or share that holds the path did not answer, and names the path, as a folder inside it does.
 
 - **Docs — The manual and the guides say what Tabularr does in eleven places where they did not.**
   Scan and Update says a media server is read again 1, 5, and 15 minutes after a scan, and then

@@ -8,13 +8,15 @@ use App\Core\Utils\VisibleText;
 
 /**
  * A file name as the task monitor shows it: one string, with what a rename removed and
- * added marked in place, split into a head that may be cut and a tail that is always shown.
+ * added marked in place, split into a head and a tail that the row shows side by side.
  *
  * A Sonarr name runs to 140 characters, and cutting it at the end hides the episode title,
  * which is the part that tells two files apart. The head is the title, the episode number
- * and the quality tags, and it ellipsizes. The tail is the last ` - ` segment, or, on a
- * renamed file, everything from the bracketed group or segment that holds the first change,
- * so a change is never the part that is cut.
+ * and the quality tags. The tail is the last ` - ` segment, or, on a renamed file, everything
+ * from the bracketed group or segment that holds the first change, so the change starts the
+ * tail and is never the part that is cut. Each part keeps its own width up to half the row,
+ * and a part wider than its share ends in an ellipsis, so a tail wider than the row is cut
+ * at its end rather than pushing the head out of it.
  */
 final readonly class FileNameDiff
 {
@@ -23,8 +25,8 @@ final readonly class FileNameDiff
     public const string ADDED = 'added';
 
     /**
-     * A tail longer than this is not kept whole, because it would push the head out of the
-     * row entirely. The name is then cut at its end like any other text.
+     * A tail longer than this is not split off, because it would hold most of the name, and
+     * the name is then cut at its end like any other text.
      */
     public const int MAX_TAIL_CHARACTERS = 90;
 

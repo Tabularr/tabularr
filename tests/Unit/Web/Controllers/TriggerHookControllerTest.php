@@ -88,6 +88,8 @@ final class TriggerHookControllerTest extends TestCase
     private \App\MediaManager\OwedReadReopener&\PHPUnit\Framework\MockObject\MockObject $reopener;
     /** The `tasks.default_check_file_use` setting the rescan launcher reads. */
     private bool $checkFileUse = false;
+    /** The rescan holds the rescan launcher reads, built on first use. */
+    private ?\Tests\Support\Tasks\RescanHoldsFactory $rescanHolds = null;
     private AddressCheckCode $checkCode;
     /** @var list<string> the subtitle paths the hook reported to New Subtitles */
     private array $reported = [];
@@ -155,7 +157,7 @@ final class TriggerHookControllerTest extends TestCase
             new \App\Library\FileUse\FileUseInspector([]),
             $config,
             $this->logger,
-            (new \Tests\Support\Tasks\RescanHoldsFactory())->repository,
+            ($this->rescanHolds ??= new \Tests\Support\Tasks\RescanHoldsFactory())->repository,
             new ResultHandler($this->logger),
         );
     }
@@ -1414,6 +1416,43 @@ final class TriggerHookControllerTest extends TestCase
         self::assertStringContainsString('"jobIds":[91]', $response->getBody());
         self::assertSame([], $this->recordedEvents);
         self::assertSame([['trigger' => 7, 'outcome' => 'queued', 'event' => $report['body']['eventType'], 'paths' => 1, 'reason' => null, 'job' => 91]], $this->receipts);
+    }
+
+    /**
+     * A Sonarr that reports several files of a title missing while a run already waits for that
+     * title, because a file of it is in use, adds each report to that run rather than queue a
+     * run of its own, which would end at once saying the other run waits. A report for a title
+     * no run waits for still queues its rescan.
+     */
+    public function testAFileReportedMissingForATitleARunWaitsForJoinsThatRun(): void
+    {
+        $this->allowAuth();
+        $held = $this->missingFileReport('sonarr');
+        $holds = $this->rescanHolds ?? self::fail('The rescan launcher has its holds.');
+        $holds->job(40, 'queued');
+        $holds->hold($held['title'], time(), 40);
+        $reports = [$held['body']];
+        foreach (['S01E02', 'S01E03'] as $episode) {
+            $file = $held['title'] . '/Season 01/Show (2024) - ' . $episode . '.mkv';
+            file_put_contents($file, '');
+            $reports[] = ['episodeFile' => ['path' => $file]] + $held['body'];
+        }
+        $other = $this->missingFileReport('sonarr');
+        $this->lifecycle->expects(self::never())->method('launch');
+        $this->lifecycle->expects(self::once())
+            ->method('launchDelayed')
+            ->with(self::callback(static fn(array $input): bool => $input['target_paths'] === [$other['title']]), SettingsRegistry::MEDIA_MANAGER_RELINK_SETTLE_SECONDS)
+            ->willReturn(Result::successWithArray(['job_id' => 93, 'status' => 'queued']));
+
+        $bodies = [];
+        foreach ([...$reports, $other['body']] as $body) {
+            $response = $this->controller->fire($this->request($body, ['task_key' => TaskKeys::of(AddReleaseGroupTags::class)]));
+            self::assertSame(202, $response->getStatusCode());
+            $bodies[] = $response->getBody();
+        }
+
+        self::assertSame([40, 40, 40, 93], array_map(static fn(string $body): int => preg_match('/"jobIds":\[(\d+)\]/', $body, $m) === 1 ? (int) $m[1] : 0, $bodies));
+        self::assertSame([40, 40, 40, 93], array_column($this->receipts, 'job'));
     }
 
     /** @return iterable<string, array{bool, array<string, bool>}> */
