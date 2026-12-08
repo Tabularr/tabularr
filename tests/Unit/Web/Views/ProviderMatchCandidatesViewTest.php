@@ -58,8 +58,8 @@ final class ProviderMatchCandidatesViewTest extends TestCase
     {
         $html = $this->candidates([self::candidate('949', 'Heat')]);
 
-        self::assertStringContainsString('<th scope="col"><img class="pm-details-logo" src="/assets/img/tmdb-attribution.svg" alt="TMDB"></th>', $html);
-        self::assertStringNotContainsString('alt="">TMDB', $html);
+        self::assertStringContainsString('<th scope="col"><span class="logo pm-details-mark" data-logo="tmdb" role="img" aria-label="TMDB"></span></th>', $html);
+        self::assertStringNotContainsString('</span>TMDB', $html);
     }
 
     /**

@@ -2881,8 +2881,8 @@ connection type declares as `attributionName` or else its label, and the mark it
 `attributionLogo`. `ProviderCredit::link()` writes a source's name linked to its page, which the
 detail band's Metadata line uses for each source it names.
 
-- The mark is 10px tall and keeps its own colors and proportions, below the app's own marks, as
-  TMDB's terms require. A provider with no mark is named in text.
+- The mark is the provider's square logo from `web/assets/img/logos`, 16px square, drawn by
+  `Logo::html()` in the file for the theme. A provider with no mark is named in text.
 - A link under the pointer or the keyboard takes the text color and an underline, never the
   accent, which disappears into a band over artwork. A ground whose text is not `--text` names its
   own in `--provider-credit-link-hover`, as the detail band does with `--header-text`.
@@ -2894,8 +2894,7 @@ detail band's Metadata line uses for each source it names.
 The detail band's Metadata line, "Metadata from Radarr, TMDB, and Plex", sits at the band's
 bottom right beside the tabs, at the caption size, and `App\Web\Presenters\MetadataSourcesLine`
 draws it. It is secondary text that a person reads last, so it takes `--header-text-muted` and
-casts `--header-text-shade` close around its letters, which holds it at the band's right end,
-where the shade over the picture is lightest. Each name is a part that never wraps inside, the
+casts no shadow, because the band's shade holds it well enough to read. Each name is a part that never wraps inside, the
 first holding "Metadata from", so the line breaks only between names and every line ends at the
 right edge. Beside the tabs it takes two lines at most, centered in the tab row, so it never
 pushes the tabs, the IDs, or the path. Where it would take more, `app/media-panel-sheet` hides it
@@ -4327,13 +4326,9 @@ settings marks, the kind picker, menus, the library cards, and the media panel's
   keys are a connection type's, from its descriptor, the sites and tools in
   `Logo::SITE_AND_TOOL_KEYS`, and the notification services in
   `Logo::NOTIFICATION_SERVICE_KEYS`, which a target type's descriptor names as its logo.
-- A logo whose publisher forbids a changed mark has only the publisher's file, and its key is in
-  `Logo::PUBLISHER_FILE_ONLY_KEYS`. Its rule in `logo.css` draws that file on both grounds, and a
-  `.logo--mono` rule of its own draws it in place of the silhouette. Its viewBox is the
-  publisher's, square or not, and the 1em square fits it. TMDB is one, because its terms forbid
-  changing its logo and it publishes no one-color or dark-ground version. `tmdb.svg` is TMDB's
-  own file, unchanged: its "blue square 2" logo from
-  https://www.themoviedb.org/about/logos-attribution.
+- TMDB's three files are its square logo from https://www.themoviedb.org/about/logos-attribution,
+  so wherever TMDB and TheTVDB stand side by side, both show a square mark of one size, and TMDB
+  never shows a wide logo.
 - A logo is the mark of another product, shown only to name that product: beside its name, its data
   or a link to it, never as decoration. The "Service and site logos" entry of
   `deploy/notices/components.json` names each file's product and home page, and

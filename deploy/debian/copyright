@@ -68,14 +68,15 @@ License: OFL-1.1
  https://github.com/IBM/plex. The full text of the SIL Open Font License 1.1 is
  in LICENSE.txt beside them.
 
-Files: opt/tabularr/web/assets/img/tmdb-attribution.svg
+Files: opt/tabularr/web/assets/img/logos/tmdb*.svg
 Copyright: TMDB, The Movie Database
 License: TMDB-API-Terms
  The TMDB logo is a trademark of TMDB and is not covered by this package's AGPL
- license. It is TMDB's "Alt short (blue)" logo, unmodified, from
- https://www.themoviedb.org/about/logos-attribution. Settings → Status shows it
- with TMDB's notice to attribute TMDB as paragraph 3 of the TMDB API Terms of
- Use requires, https://www.themoviedb.org/api-terms-of-use.
+ license. It is TMDB's square logo from
+ https://www.themoviedb.org/about/logos-attribution, in a file for a light
+ ground, one for a dark ground and one in a single color. Settings → About
+ shows it with TMDB's notice to attribute TMDB as paragraph 3 of the TMDB API
+ Terms of Use requires, https://www.themoviedb.org/api-terms-of-use.
 
 Files: opt/tabularr/src/Web/Security/CommonPasswords/*
 Copyright: berzerk0, the author of Probable-Wordlists

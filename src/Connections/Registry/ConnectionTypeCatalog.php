@@ -285,7 +285,7 @@ final class ConnectionTypeCatalog
         return ConnectionTypes::find($type)?->label;
     }
 
-    /** The file under `web/assets/img` of the mark a type's terms require beside its images, or null. */
+    /** The key of the logo a type's terms require in its credit, or null for its name in text. */
     public static function attributionLogo(string $type): ?string
     {
         return ConnectionTypes::find($type)->attributionLogo ?? null;

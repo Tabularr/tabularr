@@ -7,9 +7,7 @@
  * silhouette. The theme's `--logo-light-display` and `--logo-dark-display` show one of the
  * first two, each in a pseudo-element of its own, and a hidden one is never fetched.
  * `logo--mono` paints the silhouette in the current text color instead, for a ground the
- * color files do not suit, such as the teal header. A logo whose publisher forbids a changed
- * mark, listed in `Logo::PUBLISHER_FILE_ONLY_KEYS`, has the publisher's one file, drawn on every
- * ground and in place of the silhouette. The base size has no weight, so the class
+ * color files do not suit, such as the teal header. The base size has no weight, so the class
  * of the place a logo sits in, such as `kind-picker-logo`, sizes it whatever the order.
  */
 :where(.logo) {
@@ -187,15 +185,10 @@
     --logo-mono: url("../../img/logos/tdarr-mono.svg");
 }
 
-/* TMDB's terms forbid changing its logo, so its one file serves every ground. */
 .logo[data-logo="tmdb"] {
     --logo-on-light: url("../../img/logos/tmdb.svg");
-    --logo-on-dark: url("../../img/logos/tmdb.svg");
-}
-
-.logo--mono[data-logo="tmdb"]::before {
-    background: var(--logo-on-light) center / contain no-repeat;
-    mask: none;
+    --logo-on-dark: url("../../img/logos/tmdb-on-dark.svg");
+    --logo-mono: url("../../img/logos/tmdb-mono.svg");
 }
 
 .logo[data-logo="trakt"] {

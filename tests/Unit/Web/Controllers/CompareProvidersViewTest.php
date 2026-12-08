@@ -169,7 +169,7 @@ final class CompareProvidersViewTest extends TestCase
         self::assertStringContainsString('Names None <span class="segmented-control__count">205</span>', $body);
         self::assertStringContainsString('<th scope="colgroup" colspan="3" class="pm-links-pair">Links to TVDB</th>', $body);
         self::assertStringContainsString('<th scope="colgroup" colspan="3" class="pm-links-pair">Links to TMDB</th>', $body);
-        self::assertMatchesRegularExpression('~<th scope="col" class="pm-links-site"><img class="pm-details-logo" src="/assets/img/[^"]+" alt="TMDB"></th>~', $body);
+        self::assertStringContainsString('<th scope="col" class="pm-links-site"><span class="logo pm-details-mark" data-logo="tmdb" role="img" aria-label="TMDB"></span></th>', $body);
         self::assertStringNotContainsString('pm-id', $body, 'No ID has a dot or the accent.');
         self::assertMatchesRegularExpression('~<td class="pm-nowrap pm-links-id">44547 <a [^>]*href="https://www\.themoviedb\.org/tv/44547"[^>]*>.*?</a></td>\s*<td class="pm-links-arrow" data-tooltip="Only this record names the other"><i[^>]*fa-arrow-right[^>]*></i></td>\s*<td class="pm-nowrap pm-links-id">178281</td>~', $body, 'The TMDB record names another TVDB record, one way.');
         self::assertStringContainsString('<td class="pm-nowrap pm-links-none">Names none</td>', $body);

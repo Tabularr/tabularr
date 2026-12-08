@@ -3076,9 +3076,9 @@ $Id$
 --------------------------------------------------------------------------------
 The TMDB logo
 --------------------------------------------------------------------------------
-In Tabularr: Credits TMDB on Settings → Status, as the TMDB API Terms of Use
+In Tabularr: Credits TMDB on Settings → About, as the TMDB API Terms of Use
 require.
-Files: web/assets/img/tmdb-attribution.svg
+Files: web/assets/img/logos/tmdb.svg
 License: A trademark of TMDB, used under the TMDB API Terms of Use and not under
 an open source license
 Home page: https://www.themoviedb.org/about/logos-attribution
@@ -3097,11 +3097,10 @@ under an open source license
 
 Each file is the mark a service, a tool or a site uses for itself, set on a
 square and saved three ways: for a light ground, for a dark ground and in one
-color. TMDB's terms forbid changing its logo, so tmdb.svg is TMDB's own file,
-unchanged, on every ground. Tabularr shows a mark only beside that product's
-name, its data or a link to it: a connection, a notification target, a menu
-entry, a rating or a site in the media panel. Their use names a product and
-implies no endorsement of Tabularr.
+color. Tabularr shows a mark only beside that product's name, its data or a link
+to it: a connection, a notification target, a menu entry, a rating or a site in
+the media panel. Their use names a product and implies no endorsement of
+Tabularr.
 
 Every name and mark below belongs to its owner.
 
@@ -3152,8 +3151,8 @@ sonarr.svg: Sonarr, https://sonarr.tv
 
 tdarr.svg: Tdarr, https://tdarr.io
 
-tmdb.svg: TMDB, https://www.themoviedb.org, its "blue square 2" logo, unchanged,
-from https://www.themoviedb.org/about/logos-attribution
+tmdb.svg: TMDB, https://www.themoviedb.org, its square logo from
+https://www.themoviedb.org/about/logos-attribution
 
 trakt.svg: Trakt, https://trakt.tv
 
