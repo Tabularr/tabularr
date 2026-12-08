@@ -183,7 +183,7 @@ final class PlexShowOrders implements MediaServerShowOrders
             return self::translate($updates);
         }
         $activities = array_map(
-            static fn(array $update): ServerActivity => new ServerActivity($update['id'], $update['title'], $update['subtitle'], self::names($update['subtitle'], $show->title)),
+            static fn(array $update): ServerActivity => new ServerActivity($update['id'], $update['title'], $update['subtitle'], self::names($update['subtitle'], $show)),
             $updates->getValue(),
         );
 
@@ -191,14 +191,26 @@ final class PlexShowOrders implements MediaServerShowOrders
     }
 
     /**
-     * Whether an activity's subtitle names the show: its title alone, or followed by its year or the
-     * season Plex works on, as in "11eyes (2009)" and "11eyes S01", which Plex 1.43.6 lists while it
-     * refreshes that show. Two shows of one title both match, which only makes a wait for one hold
-     * while Plex updates the other.
+     * Whether an activity's subtitle names the show: its title alone, followed by its year, or
+     * followed by the season Plex works on, as in "11eyes (2009)" and "11eyes S01", which Plex
+     * 1.43.6 lists while it refreshes that show. The rest of the subtitle must be exactly that, so
+     * a show whose title only starts with this one's, such as "Dragon Ball Z S01" beside Dragon
+     * Ball, and a show of the same title from another year are other shows, whose updates would
+     * otherwise hold the wait for up to 180 s. Two shows of one title and year, or two shows of one
+     * title in their seasons, both match, which only makes a wait for one hold while Plex updates
+     * the other. A show with no year takes any year.
      */
-    private static function names(string $subtitle, string $title): bool
+    private static function names(string $subtitle, ServerShow $show): bool
     {
-        return $title !== '' && ($subtitle === $title || str_starts_with($subtitle, $title . ' '));
+        if ($show->title === '' || !str_starts_with($subtitle, $show->title)) {
+            return false;
+        }
+        $rest = substr($subtitle, strlen($show->title));
+        if ($rest === '' || preg_match('/^ S\d+$/D', $rest) === 1) {
+            return true;
+        }
+
+        return preg_match('/^ \((\d{4})\)$/D', $rest, $year) === 1 && ($show->year === null || (int) $year[1] === $show->year);
     }
 
     #[Override]

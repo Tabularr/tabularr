@@ -7,7 +7,7 @@ import {installActionDelegation} from 'app/actions';
 import {postJson} from 'app/csrf';
 import {clearResults, NOTHING_TO_APPLY, paintStep, resetDiff, shownStepBoxes, STEP_DIFF_SCOPE} from 'app/subtitle-diff';
 import {diffState} from 'app/diff-view';
-import {beginStep, endStep, focusKey, STEP_RENDER_EVENT, stepRequest} from 'app/subtitle-step-table';
+import {beginStep, endStep, focusKey, setFocus, STEP_RENDER_EVENT, stepRequest} from 'app/subtitle-step-table';
 
 vi.mock('app/subtitle-step-player', () => ({showVideo: vi.fn()}));
 vi.mock('app/csrf', () => ({postJson: vi.fn()}));
@@ -305,6 +305,62 @@ describe('the diff of a step 2 preview', () => {
         /** @type {HTMLElement} */ (root.querySelector('[data-step-source="b"]')).removeAttribute('data-step-changed');
         paintStep(root);
         await vi.waitFor(() => expect(vi.mocked(postJson)).toHaveBeenCalledTimes(2));
+    });
+
+    /**
+     * The cards of the list as `partials/subtitle-step.php` draws them: a checkbox, the button
+     * of the name, and the line of result chips beside it.
+     *
+     * @param {{excludedB?: boolean}} [options]
+     */
+    function drawCards({excludedB = false} = {}) {
+        const card = (/** @type {string} */ key, /** @type {boolean} */ included) => `<div class="sm-si is-pickable${included ? '' : ' is-excluded'}"
+                data-action="subtitles.step-pick-row" data-step-source="${key}">
+            <label class="checkbox-hit-area"><input type="checkbox" data-step-include value="${key}"${included ? ' checked' : ''}><span class="checkbox-hit-area__ring"></span></label>
+            <button type="button" class="sm-si-pick" data-action="subtitles.step-focus" data-key="${key}"${included ? '' : ' disabled'}><span class="sm-si-label"><span class="sm-si-name">${key}.en.srt</span></span></button>
+            <span class="sm-si-result" data-step-result><span class="badge badge--sm">1 removed</span><span class="badge badge--sm">134 corrected</span></span>
+        </div>`;
+        document.body.innerHTML = `<div id="subtitle-manager"><div class="sm-sg">${card('a', true)}${card('b', !excludedB)}</div></div>`;
+        setFocus('a');
+        return /** @type {HTMLElement} */ (document.getElementById('subtitle-manager'));
+    }
+
+    it('opens a subtitle from a click anywhere on its card but its checkbox', () => {
+        const listener = vi.fn();
+        document.addEventListener(STEP_RENDER_EVENT, listener);
+        const root = drawCards();
+        const b = /** @type {HTMLElement} */ (root.querySelector('[data-step-source="b"]'));
+
+        /** @type {HTMLElement} */ (b.querySelector('.badge')).click();
+        expect(focusKey()).toBe('b', 'A result chip opens its subtitle, as its name does.');
+        expect(listener).toHaveBeenCalledTimes(1);
+
+        setFocus('a');
+        b.click();
+        expect(focusKey()).toBe('b', 'So does the card around them.');
+
+        setFocus('a');
+        const box = /** @type {HTMLInputElement} */ (b.querySelector('input[data-step-include]'));
+        box.click();
+        expect(box.checked).toBe(false, 'The checkbox still works on its own.');
+        expect(focusKey()).toBe('a', 'A click on the checkbox opens nothing.');
+        /** @type {HTMLElement} */ (b.querySelector('.checkbox-hit-area__ring')).click();
+        expect(focusKey()).toBe('a');
+
+        /** @type {HTMLElement} */ (b.querySelector('.sm-si-name')).click();
+        expect(focusKey()).toBe('b', 'The name opens it as before.');
+        document.removeEventListener(STEP_RENDER_EVENT, listener);
+    });
+
+    it('opens nothing from a card whose subtitle is left out', () => {
+        const root = drawCards({excludedB: true});
+        const b = /** @type {HTMLElement} */ (root.querySelector('[data-step-source="b"]'));
+
+        /** @type {HTMLElement} */ (b.querySelector('.badge')).click();
+        b.click();
+        /** @type {HTMLElement} */ (b.querySelector('.sm-si-name')).click();
+
+        expect(focusKey()).toBe('a');
     });
 
     it('records a Keep on the focused subtitle and asks for step 2 again', () => {

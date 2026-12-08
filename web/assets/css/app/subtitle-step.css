@@ -241,15 +241,31 @@
     color: var(--warning-icon);
 }
 
-/* A row of a previewed action: its checkbox includes it, and the rest of it focuses the preview */
+/* A row of a previewed action: its checkbox includes it, and a click anywhere else on the card
+   focuses the preview, so the whole card takes the pointer and the hover. A row left out of the
+   step opens nothing, so it keeps the plain arrow and no hover. The keyboard reaches the name's
+   button. */
 
 .sm-si.is-pickable {
+    cursor: pointer;
+}
+
+.sm-si.is-pickable.is-excluded {
     cursor: default;
+}
+
+.sm-si.is-pickable.is-excluded:hover {
+    box-shadow: none;
 }
 
 .sm-si.is-focused {
     box-shadow: inset 0 0 0 1px var(--accent);
     background: linear-gradient(var(--bg-selected), var(--bg-selected)), var(--bg-elevated);
+}
+
+/* A row left out while it is open keeps its accent ring under the pointer. */
+.sm-si.is-focused.is-excluded:hover {
+    box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .sm-si[hidden] {

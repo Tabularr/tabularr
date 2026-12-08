@@ -489,6 +489,25 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
         $this->assertHtml($controller->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting'])), 200, ['data-total="2"', 'data-selectable="2"']);
     }
 
+    /**
+     * A search or a filter that matches no subtitle says so and how to see the others, because
+     * subtitles wait under other filters, and only a list that holds no subtitle at all says that
+     * none has arrived yet and how to list the subtitles the libraries already hold.
+     */
+    public function testAListThatTheFiltersEmptySaysSoAndNotThatNothingArrived(): void
+    {
+        $controller = $this->controller();
+
+        foreach ([['q' => 'no title holds this'], ['show' => 'movies'], ['languages' => ['de']], ['alert' => 'video_changed']] as $filters) {
+            $response = $controller->content(new Request('GET', '/partials/new-subtitles', $filters));
+
+            $this->assertHtml($response, 200, ['No subtitle matches the filters.'], ['No new subtitle has arrived yet.']);
+        }
+
+        $this->db->exec('DELETE FROM media_new_subtitles');
+        $this->assertHtml($controller->content(new Request('GET', '/partials/new-subtitles', [])), 200, ['No new subtitle has arrived yet.'], ['No subtitle matches the filters.']);
+    }
+
     /** The status menu's counts follow the filters, so a page asks for them again after a change. */
     public function testTheCountsOfTheStatusMenuFollowTheFilters(): void
     {
