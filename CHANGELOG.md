@@ -33,6 +33,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Find Tracks Longer Than Video can compare audio or subtitles alone.** Its new
+  Tracks to Compare option offers Audio and Subtitles, Audio, and Subtitles. With Audio, a long
+  subtitle track never lists a file, and with Subtitles, a long audio track never does, and the
+  library search, the per-file check, and the No duration to check tags all follow the choice.
+  Audio and Subtitles is the default, so a schedule, a trigger, or a preset that does not set
+  the option lists the same files as before.
+
 - **Connections — Sync Title Tags reaches Jellyfin and Emby.** Title tags link to the tags of
   Jellyfin and Emby as they link to Plex labels, so a tag you add in Tabularr reaches the movie or
   series on the server, and a tag added on the server comes into Tabularr when it syncs. Each server
@@ -334,6 +341,10 @@ All notable changes to this project are documented here. The format follows
   least 85%, a lead of at least 10 points, and a name that scores at least 90%.
 
 ### Changed
+
+- **Tasks — Find Tracks Longer Than Video names the kind of track it compared.** A file listed
+  as Within video now reads, for instance, "Every audio track ends within 10.0 s of the video",
+  or "Every audio and subtitle track" when the run compares both, rather than "Every track".
 
 - **UI — Live updates patch more of the page in place.** The notice that the first library scan
   runs, the Libraries page's notices about MediaInfo still to read and refreshes still owed, the
