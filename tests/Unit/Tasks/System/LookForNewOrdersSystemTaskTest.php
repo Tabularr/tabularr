@@ -100,6 +100,7 @@ final class LookForNewOrdersSystemTaskTest extends EpisodeOrderDatabaseTest
 
         $ran = $this->runWith([1]);
 
+        self::assertTrue($ran->isSuccess());
         self::assertStringEndsWith(' Some Show: Plex did not answer.', $ran->getMessage());
     }
 
