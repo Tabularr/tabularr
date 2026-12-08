@@ -14,6 +14,7 @@ use App\Core\Utils\SettingsPath;
 use App\MediaServer\EpisodeOrders\OrderOutcome;
 use App\MediaServer\EpisodeOrders\OrderRequest;
 use App\MediaServer\EpisodeOrders\OrderRunReport;
+use App\MediaServer\EpisodeOrders\OrderShown;
 use App\MediaServer\WatchHistory\WatchHistoryStore;
 use App\Realtime\Mercure\Events\ProviderMatchesChangedEvent;
 use App\Realtime\Mercure\MercureEvent;
@@ -31,6 +32,30 @@ use Tests\Support\Tasks\TaskKeys;
 /** Set Episode Order in Plex: its permissions, its options, and what it says. */
 final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
 {
+    /**
+     * The closing line says what the server showed of a series under the series' own name, and keeps
+     * "Watch history:" for what became of its watch marks, because the files Plex's list gives another
+     * episode or the files that wait for Plex say nothing about watch marks (lab guest 1085, 2026-12-08).
+     */
+    public function testTheClosingLineSaysWhatTheServerShowedApartFromTheWatchHistory(): void
+    {
+        $shown = new OrderShown('Plex', ['S06E06 And the Rom-Commie', 'S06E07 And the Sophie Doll']);
+        $report = new OrderRunReport();
+        $report->set = ['2 Broke Girls (2011)'];
+        $report->outcomes['2 Broke Girls (2011)'] = OrderOutcome::of(null, false)->withShown($shown);
+        $request = new OrderRequest([213 => 'order:tvdbDvd'], false, false);
+
+        self::assertSame(
+            "The order of 1 series is set. 2 Broke Girls (2011): Plex's list of the order gives 2 files another episode or none: S06E06 And the Rom-Commie and S06E07 And the Sophie Doll.",
+            SetEpisodeOrderSystemTask::sentence($report, $request),
+        );
+        $report->outcomes['2 Broke Girls (2011)'] = new OrderOutcome('All as saved', OrderOutcome::GOOD)->withShown($shown);
+        self::assertSame(
+            "The order of 1 series is set. 2 Broke Girls (2011): Plex's list of the order gives 2 files another episode or none: S06E06 And the Rom-Commie and S06E07 And the Sophie Doll. Watch history: all as saved.",
+            SetEpisodeOrderSystemTask::sentence($report, $request),
+        );
+    }
+
     public function testNothingIsSetUntilTheConnectionPermitsIt(): void
     {
         $refused = $this->runWith(['series' => ['1=order:tvdbDvd']]);

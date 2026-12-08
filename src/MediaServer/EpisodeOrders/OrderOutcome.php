@@ -23,6 +23,7 @@ final readonly class OrderOutcome
      *                                      which Finish Media Server Reads reads again.
      * @param string $marks What became of the watch marks alone, which a later read keeps beside what it finds.
      * @param string $marksKind The kind of what became of the watch marks.
+     * @param string $shown What the server showed right after the change, without the watch marks, '' for nothing to say.
      */
     public function __construct(
         public string $text,
@@ -31,6 +32,7 @@ final readonly class OrderOutcome
         public array $waiting = [],
         public string $marks = '',
         public string $marksKind = '',
+        public string $shown = '',
     ) {}
 
     /**
@@ -76,8 +78,9 @@ final readonly class OrderOutcome
      */
     public function withShown(OrderShown $shown): self
     {
-        $parts = array_values(array_filter([$this->text, $shown->listedWrongText(), $shown->waitingText()], static fn(string $part): bool => $part !== ''));
+        $seen = implode('. ', array_filter([$shown->listedWrongText(), $shown->waitingText()], static fn(string $part): bool => $part !== ''));
+        $parts = array_values(array_filter([$this->text, $seen], static fn(string $part): bool => $part !== ''));
 
-        return new self(implode('. ', $parts), $this->kind, $this->settled, $shown->waiting, $this->text, $this->kind);
+        return new self(implode('. ', $parts), $this->kind, $this->settled, $shown->waiting, $this->text, $this->kind, $seen);
     }
 }
