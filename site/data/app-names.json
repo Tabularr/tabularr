@@ -3739,7 +3739,7 @@
         "Reload": "fa-arrow-rotate-right",
         "Remove filter": "fa-xmark",
         "Remove mapping": "fa-xmark",
-        "Retry deferred files": "fa-circle-pause",
+        "Retry deferred files": "fa-rotate-right",
         "Retry failed files": "fa-rotate-right",
         "Revert the title": "fa-rotate-left",
         "Search all settings": "fa-magnifying-glass",
