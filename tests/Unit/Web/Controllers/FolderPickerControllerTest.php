@@ -498,6 +498,33 @@ final class FolderPickerControllerTest extends TestCase
     }
 
     /**
+     * A share that answers a folder's stat from its cache and gives no answer to its listing, as
+     * the NFS share on guest 1094 did on 2026-12-08, is marked by that listing. The picker says
+     * the storage did not answer, where it said the folder had no subfolders.
+     */
+    public function testAFolderWhoseShareStopsAnsweringWhileItIsListedSaysItDidNotAnswer(): void
+    {
+        $share = '//nas-listing/media';
+        $this->roots([$share]);
+        $disk = new \Tests\Support\Files\InProcessDiskQuestions();
+        $disk->holdReads($share, [\App\Core\Files\DiskOps::IS_DIR => true, \App\Core\Files\DiskOps::REALPATH => true, \App\Core\Files\DiskOps::FINAL_PATH => true], [\App\Core\Files\DiskOps::LIST]);
+        $rootGuard = new \App\Core\Files\UnreachableRootGuard(
+            new \Tests\Support\Logging\SpyLogger(),
+            new \Tests\Support\Clock\SettableMonotonicClock(),
+            $disk,
+            new \App\Core\Files\MountTable(sys_get_temp_dir() . '/tabularr-no-such-mounts-file'),
+        );
+
+        $this->controller(null, $rootGuard)->childrenPartial(new Request('GET', '/partials/folder-picker/children', [
+            'path' => $share . '/Movies',
+        ]));
+
+        self::assertSame(FolderPickerController::STORAGE_SILENT, $this->renderedData()['errorMessage'] ?? null);
+        self::assertSame([], $this->renderedData()['children']);
+        self::assertNotSame([], $this->renderedData()['crumbs']);
+    }
+
+    /**
      * A folder the picker cannot list keeps the crumbs of the way there above the error, built
      * from the configured library path without asking the share, so the person goes back up
      * without closing the picker.

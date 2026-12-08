@@ -214,10 +214,16 @@ final class FolderPickerController
             return $this->errorLevel('That folder is outside the allowed paths.', $path, $roots, $scope, $libraryLevel, $level);
         }
 
-        return Response::html($this->viewRenderer->render(
-            'partials/folder-picker-rows.php',
-            $this->buildLevel($realPath, $roots, $scope, $multi, $libraryLevel, '', $libraryId),
-        ));
+        $listed = $this->buildLevel($realPath, $roots, $scope, $multi, $libraryLevel, '', $libraryId);
+        // A share can answer the folder's own check from its cache and give no answer to the
+        // listing, which marks it, so a level that lists nothing on a share marked now says the
+        // storage did not answer rather than that the folder has no subfolders.
+        if ($listed['children'] === [] && $this->rootGuard->isMarked($realPath)) {
+            $this->logger->notice('childrenPartial: storage stopped answering while listing: ' . LogText::path($realPath), LogCategory::forClass(self::class));
+            return $this->errorLevel(self::STORAGE_SILENT, $path, $this->guard->configuredLibraryRoots(), $scope, $libraryLevel, $level);
+        }
+
+        return Response::html($this->viewRenderer->render('partials/folder-picker-rows.php', $listed));
     }
 
     /**
