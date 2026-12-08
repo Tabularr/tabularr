@@ -1670,7 +1670,8 @@ All notable changes to this project are documented here. The format follows
   disk or a share that answers is now never taken for unreachable, and only a share that gives no
   answer in time is, which is still refused at once. A folder picker that opens a library folder
   on such a share says that the drive or share did not answer, where it said the folder was
-  outside the allowed paths.
+  outside the allowed paths, and the warning on the Events page says that the share gave no
+  answer in the time it waited, where it said the share answered in that time.
 
 - **Connections — Get Recent Changes reads a title whose metadata Plex refreshed.** Plex leaves a
   library's own times as they were when it refreshes an item's metadata, so Get Recent Changes

@@ -267,6 +267,22 @@ final class UnreachableRootGuardTest extends TestCase
         self::assertFalse($guard->shouldProbe('//nas/media/deep/c.mkv'));
     }
 
+    /**
+     * A root is marked only when a question about it got no answer in time, so its warning says
+     * so, where on guest 1088 on 2026-12-08 it said a stalled share answered in 3003 ms.
+     */
+    public function testTheWarningOfAMarkSaysTheRootGaveNoAnswer(): void
+    {
+        $logger = new SpyLogger();
+        $this->guard($logger)->recordChildProbe('//nas/media/a.mkv', 3_003.0);
+
+        self::assertSame(
+            ['Storage root //nas/media gave no answer in 3003 ms, so its files are reported without checking the disk for the next '
+                . SettingsRegistry::UNREACHABLE_ROOT_RETRY_SECONDS . ' seconds.'],
+            $logger->messagesAt(LogLevel::Warning),
+        );
+    }
+
     public function testAnExplicitRetryBypassesTheCooldownOnce(): void
     {
         $guard = $this->guard();

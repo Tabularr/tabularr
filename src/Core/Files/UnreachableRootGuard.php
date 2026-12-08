@@ -1076,7 +1076,7 @@ class UnreachableRootGuard
         $this->everMarked[$root] = true;
 
         $this->logger->log($level, sprintf(
-            'Storage root %s answered in %.0f ms, so its files are reported without checking '
+            'Storage root %s gave no answer in %.0f ms, so its files are reported without checking '
             . 'the disk for the next %d seconds.',
             $root,
             $elapsedMs,
