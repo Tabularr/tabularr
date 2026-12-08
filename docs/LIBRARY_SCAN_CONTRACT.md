@@ -1704,12 +1704,13 @@ Three read paths bound this work on a plain pass:
   paths. One library listing serves each batch, and each title costs one search per
   overlapping library of its kind. The items a batch finds are fetched before the next batch
   is searched for, and the pass's caller is asked between two batches whether it may go on.
-  More than one batch is priced first, through
-  `MediaServerScopeCost::searchesCostMoreThanWalking()`: each title counts as two fetched
-  items, one for its search and one for the read of what the search finds, against a walk of
-  the libraries that hold the titles' folders. When the searches cost as much as the walk or
-  more, or number more than half of `MEDIASERVER_MAX_TARGETED_ITEMS`, nothing is searched for
-  and the libraries are walked. Before 2026-11-29 more than 25 titles were never searched
+  The searches are priced first, each title as two fetched items, one for its search and one
+  for the read of what the search finds. When they pass `MEDIASERVER_MAX_TARGETED_ITEMS`,
+  which `MediaServerScopeCost::searchesPassTheCeiling()` answers, nothing is searched for and
+  every library that holds a title's folder is walked. Otherwise each server library is priced
+  on its own by `MediaServerScopeCost::walkCostsLess()`: a library whose walk, its files and the
+  one fetched item that opens it, costs no more than searching for the titles whose folders it
+  holds is walked, and only the titles in the other libraries are searched for. Before 2026-11-29 more than 25 titles were never searched
   for, so 60 replaced movies and 5 new series sent a Movies library and each TV library to a
   walk, which costs Jellyfin 5.9 ms a file.
   A title is searched for under the name Tabularr stores and shows for it, and only a title
@@ -4162,7 +4163,7 @@ Three things make it look like a re-walk, and all three are cosmetic:
 - Each phase runs a second, near-instant pass. That is the ledger-growth pass rather than a
   second music walk. It reached the music section and was turned away by the watermark the
   pass before it had just advanced, logging `section "Music" (2): watermark unchanged`, so it
-  now excludes music outright. See `ScanEnrichmentRunner::runWaveTwoMediaServers()`.
+  now excludes music outright. See `ScanEnrichmentRunner::runWaveTwoMediaServer()`.
 
 It is a one-time cost rather than a per-scan one. `hasDeferredMusic()` widened to every album
 on that run only because `MusicTagIdentityRefiner`'s one-time catch-up was still pending. The
@@ -4356,7 +4357,7 @@ unplaceable on the previous run, and on the run before that.
 | `RecentChangesSyncTest::testAFloodOfChangesInOneLibraryIsWalkedOnceAndTheCursorMovesPastIt` | nine parts of 1,000 changed titles in one library walk it once, the later parts read only a title in another library, and the cursor moves past the flood |
 | `RecentChangesSyncTest::testAChangeAfterTheWalkBeganIsLeftToTheNextRunWithTheCursorAtTheWalk` | a title changed after the walk began is not read, the cursor stops at the walk's moment, and the next run reads it |
 | `RecentChangesSyncTest::testTheWalksMomentOutlivesARunThatStopsBeforeTheReadFinishes` | a run that stops after the walk keeps its moment, so the run that finishes the read stops the cursor there |
-| `MediaServerSyncPipelineTest::testAPassNotesTheFoldersOfOnlyTheLibrariesItWalkedWhole` | a pass notes a library as walked only after a whole walk with no failed page |
+| `MediaServerSyncPipelineTest::testAPassNotesTheFoldersOfOnlyTheLibrariesWhoseWalkAnsweredEveryChange` | a pass notes a library as walked only after a walk that answered every change up to its start with no failed page |
 | `ScanEnrichmentRunnerTest::testAPlainScanReadsTheFeedAndItsTitlesJoinTheServersPass` | the titles the feed names join their own connection's pass, even when the scan changed nothing |
 | `ScanEnrichmentRunnerTest::testAServerPassThatFailedAPageKeepsTheFeedsCursor` | a pass that failed a page keeps the feed's cursor |
 | `ScanEnrichmentRunnerTest::testDeepScanAndUpdateAndADryRunReadNoFeed` | Deep Scan & Update and a dry run read no feed |
@@ -4388,19 +4389,19 @@ unplaceable on the previous run, and on the run before that.
 | `ScanOutcomeSentenceTest::testARecheckSaysWhenAProviderStoppedBeforeItCheckedEveryTitle` | the closing line names a provider that stopped before it checked every title |
 | `LibraryScanSystemTaskTest::testAnUnscopedScanThatChangedNothingLeavesTheFieldPopulationCache` | a whole-library scan that changed nothing writes no `cache_versions` row |
 | `MediaManagerTitleAbsenceRepositoryTest::testRecordsDistinctPositiveIdsAndKeepsAnUnchangedProbe` | a media manager pass writes no absence row of a title it still does not hold |
-| `PlexSyncServiceTest::testAPlainScopedPassReadsTheChangedAlbumsArtistAndNeverPagesTheSection` | one changed album reads its artist, writes only that album, and never pages the section |
+| `PlexSyncServiceTest::testAPlainScopedPassReadsTheChangedAlbumsArtistFolderAndNeverPagesTheSection` | one changed album reads its artist, writes only that album, and never pages the section |
 | `PlexSyncServiceTest::testAPlainPassLocatesAMovieWhoseStoredItemIsGone` | a gone movie is located without paging its section |
 | `JellyfinFamilySyncServiceTest::testAPlainPassLocatesAMovieWhoseStoredItemIsGone` | a gone family movie joins the locate batch |
 | `JellyfinFamilySyncServiceTest::testANewTitleIsLocatedWhileItsSyncedNeighborIsTargeted` | both titles are decorated through their targeted fetches |
 | `MediaServerSyncPipelineTest::testAPlainPassLocatesANeverSyncedSeriesAndFetchesItWithoutAWalk` | an accepted locate reaches the targeted fetch in this pass |
 | `MediaServerSyncPipelineTest::testASeriesAbsentFromItsFolderIsNeitherFetchedNorWalkedAndRecordsNoMiss` | an absent folder leaves owed reads and the match verdict alone |
 | `MediaServerSyncPipelineTest::testAForcePassStillWalksANeverSyncedSeries` | a force pass retains its walk |
-| `MediaServerSyncPipelineTest::testMoreThanTheLocateCapStillWalks` | a large unresolved scope retains its walk |
+| `MediaServerSyncPipelineTest::testSearchesPricedAboveTheWalkKeepTheWalk` | searches that cost more than a walk of the library holding their folders keep the walk |
 | `MediaServerSyncPipelineTest::testAPlainPassLocatesAGoneTargetedItemInsteadOfWalking` | a gone targeted item is located and fetched again |
-| `MediaServerSyncPipelineTest::testAnIncompleteTitleKeepsTheWalk` | a missing name, kind, or path retains the fallback |
+| `MediaServerSyncPipelineTest::testAnIncompleteTitleKeepsTheWalkForItselfAndTheOthersAreSearchedFor` | a missing name, kind, or path keeps the walk for that title, and the others are searched for |
 | `MediaServerSyncPipelineTest::testAFailedLocateDoesNotWalkOrRecordAMissOrClaimTheFolderIsAbsent` | a failed search gives no absence verdict |
 | `MediaServerSyncPipelineTest::testGoneAndUnresolvedTitlesShareOneLocateBatch` | both sources share one batch |
-| `MediaServerSyncPipelineTest::testTheLocateCapIncludesGoneTitles` | the cap covers both sources together |
+| `MediaServerSyncPipelineTest::testGoneTitlesAreSearchedForInTheSameBatches` | a gone title is searched for with the unresolved ones, in as many batches as they need |
 | `MediaServerSyncPipelineTest::testTheLocateCapItselfStillLocates` | a batch at the cap still locates |
 | `MediaServerSyncPipelineTest::testLocatingAVideoLeavesTheMusicWalkInScope` | locating video preserves the music walk |
 | `MediaServerTargetRepositoryTest::testResolveInScopeTitlesIncludesTheCanonicalNameAndKindWithoutASatellite` | the canonical name and kind survive the satellite join |
@@ -4471,7 +4472,7 @@ unplaceable on the previous run, and on the run before that.
 | `ScanEnrichmentRunnerTest::testAnEmptyLedgerReconcilesNoMappingAtAll` | an empty ledger issues no mapping statement at all |
 | `ScanEnrichmentRunnerTest::testAPlainScanStartsNoTagSync` | a plain scan queues no tag sync |
 | `ScanEnrichmentRunnerTest::testAForceServarrPassInLanesStartsTheServarrTagSync` | a force pass queues it at the lanes arrangement too |
-| `PlexSyncServiceTest::testAFailedEnrichmentBatchKeepsTheStoredLabels` | the walk never empties `labels_json` |
+| `PlexSyncServiceTest::testAFailedEnrichmentBatchKeepsTheStoredLabelsAndCollections` | the walk never empties `labels_json` |
 | `PlexSyncServiceTest::testAPlainWalkFillsItsScopeAndLeavesEveryOtherTitleToARefresh` | a plain walk updates and enriches only its scope, and a refresh updates the rest |
 | `MediaServerSatelliteWriterTest::testAPlainPassUpdatesItsScopeAndHoldsEveryOtherStoredRow` | a held title's rows write nothing, and a new row is still inserted |
 | `MediaServerSatelliteWriterTest::testANewSeasonOrEpisodeRowOfAHeldTitleSendsTheTitleToTheMerge` | a held title's new season or episode row sends the title to the merge |
@@ -4479,7 +4480,7 @@ unplaceable on the previous run, and on the run before that.
 | `MediaServerTitleRepositoryTest::testAListingWriteKeepsTheProviderRatingsAndGenresAndFullMetadataReplacesThem` | a listing never writes its two genres over a fuller list |
 | `UpsertChangeGuardTest::testAFalseConditionHoldsAStoredRowAndStillInsertsANewOne` | the `:updates` condition holds a stored row only |
 | `LibraryScannerRootWaitTest::testALibraryWideScanAsksEveryLibraryPathBeforeOpeningOne` | a silent root becomes the job's message and the scan goes on when it answers |
-| `LibraryRootWaitTest::testTheWaitGoesOnUntilTheRootAnswersAndThenCarriesOn` | a wait is never turned into a failure |
+| `LibraryRootWaitTest::testARootSilentForTheLimitIsGivenUpAndTheRestAreStillAsked` | a root still silent when the shared limit is spent is left out, and the roots after it are still asked |
 | `DirectoryValidatorTest::testASilentLibraryPathIsSkippedWithOneWarningAndNotCheckedHere` | a boot never opens a silent root itself |
 | `LibraryScannerRootWaitTest::testAScopeWithNothingToOpenFailsAsOneNotice` | nothing to open is one Events row, not three |
 | `WatchDutyTest::testASilentTargetIsLeftOutWithOneNoticeAndOneQuestion` | the runner never asks a silent root itself, and asks it once |
