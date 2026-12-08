@@ -14,7 +14,7 @@ import {registerActions} from "app/actions";
 import {openMediaPanelAwaitingFiles, parseBootstrap, toggleDetailShell} from "app/bootstrap";
 import {flashAddedColumn, redrawToggledHighlights} from "app/header-columns";
 import {wireContextMenuEvents, wireCtxDialogHtmxEvents, wireDeclarativeModalBackdropDismiss} from "app/context-menus";
-import {extractErrorMessage, headerPanelDebugLog, initDiagnosticsBridge, liveUpdateLog, mediaTableUrl} from "app/core";
+import {extractErrorMessage, headerPanelDebugLog, initDiagnosticsBridge, isolate, liveUpdateLog, mediaTableUrl} from "app/core";
 import {maybeLoadScopedTitleDetail, openDetailForFile, showDetailPanelError} from "app/detail-panel";
 import {getTaskDefByKey, openTaskPicker, renderPinnedTasksStrip} from "app/task-picker";
 import {
@@ -28,7 +28,7 @@ import {
 import {initScanLibrariesMenu, triggerSidebarScanRefresh} from "app/media-table-scan";
 import {refreshSelectionBand, updatePanelLayout} from "app/panel-layout";
 import {updateTaskActivityProgress} from "app/task-activity-refresh";
-import {initTopSearchDismissal, openTopSearchTitle, runTopSearch, showTopSearchSuggestionsIfReady} from "app/top-search";
+import {hideTopSearchSuggestions, initTopSearchDismissal, openTopSearchTitle, runTopSearch, showTopSearchSuggestionsIfReady} from "app/top-search";
 import {initMercureHook} from "app/mercure";
 import {initLibraryView} from "app/library-view";
 import {initPathNavBar, pathNavOnNavigated, pathNavRenderCrumbs} from "app/path-nav";
@@ -154,9 +154,16 @@ function wireGlobalEvents() {
                 return;
             }
             pathScanLog.debug("Scan-this-path dispatched.", {path, jobId: json.data?.job_id});
-            // Navigate to the tree view of that path, so the landing row is a folder row that
-            // lights up as the scan publishes its events.
-            window.location.assign("/media?path=" + encodeURIComponent(path));
+            // The page stays where it is, because the button names a scan and not a place. The
+            // toast beside the search box says the scan started, and its button opens the folder
+            // in the Media Table, whose folder row lights up as the scan publishes its events.
+            /** @type {HTMLButtonElement} */ (btn).disabled = false;
+            btn.classList.remove("is-loading");
+            hideTopSearchSuggestions();
+            toast.success("Tabularr is scanning " + isolate(lastPathName(path)) + ".", {
+                anchor: document.getElementById("top-search"),
+                action: {label: "Open in Media Table", onClick: () => window.location.assign(mediaTablePathUrl(path))},
+            });
         }).catch((error) => {
             pathScanLog.debug("Scan-this-path network error.", {error: String(error)});
             /** @type {HTMLButtonElement} */ (btn).disabled = false;
@@ -977,6 +984,29 @@ registerActions({
     "dom.mark-busy": (element) => element.setAttribute("aria-busy", "true"),
 });
 
+/**
+ * The Media Table's address that opens a folder in the tree view.
+ *
+ * @param {string} path the folder in the server's own form
+ * @returns {string}
+ */
+function mediaTablePathUrl(path) {
+    return "/media?path=" + encodeURIComponent(path);
+}
+
+/**
+ * The last name of a path, the folder or file a toast names, because a whole path in a toast
+ * leaves no room beside its button.
+ *
+ * @param {string} path
+ * @returns {string}
+ */
+function lastPathName(path) {
+    const names = path.split(/[\\/]/).filter((name) => name !== "");
+    return names.length > 0 ? names[names.length - 1] : path;
+}
+
 export {
     applyPendingFileHighlight, initApp, initHtmxHooks,
 };
+

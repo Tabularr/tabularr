@@ -24,6 +24,7 @@ use App\Core\Net\ServerNetworks;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
+use App\Web\Http\JsonResponseHeader;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Presenters\InlineStatus;
@@ -747,8 +748,9 @@ class SecurityController
     }
 
     /**
-     * POST /settings/security/host-names/allow adds a refused name to Allowed Host Names, and
-     * the page reloads to show the list with it.
+     * POST /settings/security/host-names/allow adds a refused name to Allowed Host Names. The
+     * page stays: its `host-name-settled` event names the list as it is now, which
+     * `app/settings-security` writes into the field, and the name leaves the notice in place.
      */
     public function allowHostName(Request $request): Response
     {
@@ -757,15 +759,29 @@ class SecurityController
             return Response::html($this->saveStatusHtml(ReaderMessage::of($result), true), 422);
         }
 
-        return Response::html('')->withHeader('HX-Refresh', 'true');
+        return $this->hostNameSettled($result->getValue());
     }
 
-    /** POST /settings/security/host-names/dismiss takes a refused name off the notice without allowing it. */
+    /**
+     * POST /settings/security/host-names/dismiss takes a refused name off the notice without
+     * allowing it, and the name leaves the notice in place.
+     */
     public function dismissHostName(Request $request): Response
     {
         $this->hostNameGuard->dismiss($request->getStringInput('name'));
 
-        return Response::html('')->withHeader('HX-Refresh', 'true');
+        return $this->hostNameSettled(null);
+    }
+
+    /**
+     * The answer to Add and Dismiss on a refused name, which raises `host-name-settled` on the
+     * button that was pressed.
+     *
+     * @param string|null $allowed the Allowed Host Names list after an Add, or null after a Dismiss
+     */
+    private function hostNameSettled(?string $allowed): Response
+    {
+        return JsonResponseHeader::apply(Response::html(''), ['host-name-settled' => ['allowed' => $allowed]], $this->logger);
     }
 
     /** The same save status line the other settings pages render. */

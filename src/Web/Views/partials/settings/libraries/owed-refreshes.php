@@ -28,7 +28,7 @@ if ($groups === []) {
     return;
 }
 ?>
-<?= Callout::open(icon: Icon::StatusInfo, attributes: ['id' => 'owed-refreshes', 'aria-labelledby' => 'owed-refreshes-title', 'hx-get' => '/settings/libraries/owed-refreshes', 'hx-trigger' => 'scan-state-changed from:body, owed-refreshes-changed from:body, live-updates-opened from:body', 'hx-swap' => 'outerHTML'], extra: 'library-owed-refreshes', tag: 'section') ?>
+<?= Callout::open(icon: Icon::StatusInfo, attributes: ['id' => 'owed-refreshes', 'aria-labelledby' => 'owed-refreshes-title', 'hx-get' => '/settings/libraries/owed-refreshes', 'hx-trigger' => 'scan-state-changed from:body, owed-refreshes-changed from:body, live-updates-opened from:body', 'hx-swap' => 'outerHTML', 'data-live-morph' => true], extra: 'library-owed-refreshes', tag: 'section') ?>
     <div class="library-owed-refreshes-body">
         <h2 id="owed-refreshes-title" class="library-owed-refreshes-title">Refreshes are suggested after an upgrade</h2>
         <p>An upgrade of Tabularr or of a connected service added data that these runs fill in. Dismiss a refresh whose data you do not need.</p>

@@ -467,6 +467,21 @@ final class TitleTagPageControllerTest extends TestCase
         self::assertStringContainsString('<div id="ttag-pane-results" class="ttag-pane-results">', $pane);
     }
 
+    /**
+     * A refresh of a group's pane after the group was deleted shows Ungrouped, where its tags
+     * went, and the page address follows, so the pane is never an empty view of nothing.
+     */
+    public function testThePaneOfADeletedGroupShowsUngroupedWhereItsTagsWent(): void
+    {
+        $this->write('UPDATE tags SET group_id = NULL WHERE group_id = 1');
+        $this->write('DELETE FROM tag_groups WHERE id = 1');
+
+        $response = $this->controller->view(new Request('GET', '/partials/tags/view', ['view' => 'group:1', 'sort' => 'tag', 'q' => 'k', 'page' => '2'], ['HX-Request' => 'true']));
+
+        self::assertSame('/settings/tags?view=ungrouped&sort=tag&q=k', $response->getHeaders()['HX-Replace-Url'] ?? null);
+        self::assertStringContainsString('data-view="ungrouped"', $response->getBody());
+    }
+
     public function testAnHtmxPaneReplacesThePageUrlWithItsState(): void
     {
         $htmx = $this->controller->view(new Request('GET', '/partials/tags/view', [
