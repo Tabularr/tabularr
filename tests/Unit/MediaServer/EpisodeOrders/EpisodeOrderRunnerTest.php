@@ -194,6 +194,25 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         self::assertSame([], $this->server->writes);
     }
 
+    /**
+     * While the run saves the watch history first, the Task Monitor says that Tabularr reads what
+     * each account watched and counts the accounts, the one being read first, rather than naming
+     * each account in turn as if that person had watched the series.
+     */
+    public function testSavingTheWatchHistoryFirstCountsTheAccountsItReads(): void
+    {
+        $said = [];
+        $ran = $this->runner()->run($this->connection(), new OrderRequest([1 => self::wish('order:tvdbDvd')], true, true), static function (string $line) use (&$said): void {
+            $said[] = $line;
+        }, static fn(): bool => false);
+
+        self::assertTrue($ran->isSuccess(), $ran->getMessage());
+        $reading = array_values(array_filter($said, static fn(string $line): bool => str_starts_with($line, 'Reading what each account has watched')));
+        self::assertNotSame([], $reading);
+        self::assertMatchesRegularExpression('/\AReading what each account has watched of this series: 1 of [1-9]\d*\z/', $reading[0], 'The first account read is 1, not 0.');
+        self::assertSame([], array_values(array_filter($said, static fn(string $line): bool => str_contains($line, 'Saving the watch history of'))));
+    }
+
     /** The dialog names only the series whose change can move watch marks, and the run saves those alone. */
     public function testOnlyTheSeriesToPreserveAreSavedAndEveryOneIsSet(): void
     {

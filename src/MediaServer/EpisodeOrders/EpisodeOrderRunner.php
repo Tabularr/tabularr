@@ -229,7 +229,8 @@ final class EpisodeOrderRunner
             'Set Episode Order in Plex, before the change',
             [],
             $series,
-            static fn(string $account, int $done, int $of) => $say($reading . number_format($done) . ' of ' . number_format($of), 20 + (int) floor(5 * $done / max(1, $of))),
+            // The saver reports each account as it begins, with how many are done, so the account being read is the next one.
+            static fn(string $account, int $done, int $of) => $say($reading . number_format(min($done + 1, $of)) . ' of ' . number_format($of), 20 + (int) floor(5 * $done / max(1, $of))),
             $stop,
             whole: true,
             listed: $accounts,
