@@ -93,7 +93,9 @@ $mediaLocationSuggestion = MediaLocationMove::sharedFolder(array_values(array_fi
                 'Deep Scan & Update' => 'checks everything Tabularr holds against every source again, except MediaInfo, and corrects only what is out of date. Run it when anything still looks out of date after Scan & Update.',
             ],
         ) ?>
-        <div id="library-list" class="library-list settings-master-frame">
+        <?php // data-live-morph patches every answer that draws the list again, so a save or a delete
+        // changes only what it changed, and the open library, the focus, and a selection stay.?>
+        <div id="library-list" class="library-list settings-master-frame" data-live-morph>
             <?php include __DIR__ . '/../../partials/settings/libraries/master-detail.php'; ?>
         </div>
 

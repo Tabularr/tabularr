@@ -45,7 +45,7 @@ import {isOwnHtmxRequest} from "app/htmx-origin";
 import {gateFormCommit} from "app/dialog-commit";
 import {queuedJobAnswer, whenFollowedJobEnds} from "app/restore-job";
 import {initMediaLocationDialog, openMediaLocationDialog} from "app/settings-media-location";
-import {processInside} from "app/live-morph";
+import {patchLiveRegion, processInside} from "app/live-morph";
 
 // --- Title folder location helpers ---
 
@@ -444,12 +444,16 @@ function clearPathSelection() {
     refreshPathSelection();
 }
 
+/** Whether Select Multiple is on, which a patch of the list keeps. */
+let selectingPaths = false;
+
 /**
  * Turns Select Multiple on or off. Turning it off clears the selection.
  *
  * @param {boolean} on
  */
 function setSelectingPaths(on) {
+    selectingPaths = on;
     pathsCard()?.classList.toggle("library-paths--selecting", on);
     // The checkbox cells are hidden by attribute, which the data table reads to keep its gutter.
     document.querySelectorAll("#library-list .library-col-select").forEach((cell) => {
@@ -2081,13 +2085,14 @@ function announceLibrariesChanged() {
 }
 
 /**
- * Replaces `#library-list` with a server-rendered list partial and arms it again.
+ * Patches `#library-list` to match a server-rendered list partial and arms it again.
  *
- * Every endpoint that mutates a library answers with the re-rendered partial, and HTMX
- * performs that swap for the modal forms. A menu-driven delete issues its own request,
- * because it needs the confirm dialog's task lifecycle, so it runs by hand the two steps the
- * htmx:afterSwap hook would have run: `htmx.process` for the hx-* attributes inside the new
- * markup, and initActionMenus for the fresh action menus.
+ * Every endpoint that mutates a library answers with the re-rendered partial. The list carries
+ * `data-live-morph`, so HTMX's swap for the modal forms is a patch in place, and a menu-driven
+ * delete, which issues its own request because it needs the confirm dialog's task lifecycle,
+ * patches it the same way through app/live-morph. Only the nodes whose markup changed are
+ * drawn again, so the focus, the filter text, and a checked path stay, and
+ * {@link restoreListState} puts back what the script draws over the server's markup.
  *
  * @param {string} html
  */
@@ -2096,12 +2101,28 @@ function applyLibraryListHtml(html) {
     if (!listEl) {
         return;
     }
-    listEl.innerHTML = html;
-    processInside(listEl);
+    if (!patchLiveRegion(listEl, html)) {
+        listEl.innerHTML = html;
+        processInside(listEl);
+    }
     initActionMenus(/** @type {HTMLElement} */ (listEl));
     initScanLibrariesMenu();
-    selectLibrary(activeLibraryKey);
+    restoreListState();
     announceLibrariesChanged();
+}
+
+/**
+ * Puts back on the list what the script draws over the server's markup, which renders All
+ * Libraries open, every library shown, and the checkbox column hidden: the open library, the
+ * filter's hiding, Select Multiple with its checked paths, and the warning dots.
+ */
+function restoreListState() {
+    filterLibraries();
+    if (selectingPaths) {
+        setSelectingPaths(true);
+    }
+    refreshPathSelection();
+    markUnreachableLibraries();
 }
 
 /**
@@ -3288,11 +3309,11 @@ export function initLibrariesPage() {
         processInside(listEl);
         initActionMenus(listEl);
         initScanLibrariesMenu();
-        // The swap rendered All Libraries open; the library the reader had open comes
-        // back, and the reachability callout, which is one of the swaps that land here,
-        // is read again for the warning dots.
-        selectLibrary(activeLibraryKey);
-        markUnreachableLibraries();
+        // The patch drew the server's markup, which renders All Libraries open; the library
+        // the reader had open, the filter, and Select Multiple come back, and the
+        // reachability callout, which is one of the swaps that land here, is read again for
+        // the warning dots.
+        restoreListState();
         // Only a swap of the whole list is a saved library or path. One swap arrives as three
         // lifecycle events, and the notice waits a moment, so it asks once.
         if (target === listEl && event.type === "htmx:afterSwap") {

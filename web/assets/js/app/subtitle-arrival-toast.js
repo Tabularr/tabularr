@@ -1,12 +1,12 @@
 /**
  * The toast that tells a person with a Tabularr page open that Bazarr downloaded a subtitle, with
- * a Review button.
+ * an Open New Subtitles button, whose name says that it leaves the page.
  *
  * Nothing opens by itself, because Bazarr's scheduled search can download dozens of subtitles in
  * a minute, and a dialog that opened over a half-filled form would lose what the person typed.
  * Arrivals that come close together are held for {@link BURST_MS} and raise one toast: one
- * subtitle names its title and its Review opens that subtitle, and a burst counts the
- * subtitles and its Review opens the New Subtitles page. Each arrival carries an id, so an event
+ * subtitle names its title and its button opens that subtitle on the New Subtitles page, and a
+ * burst counts the subtitles and its button opens the New Subtitles page. Each arrival carries an id, so an event
  * a reconnecting Mercure subscriber hears again raises no second toast.
  *
  * app/mercure turns the server's event into the `subtitle-arrived` DOM event this module hears.
@@ -99,7 +99,7 @@ function flush() {
         return;
     }
     const {message, url} = burstToast(arrivals);
-    toast.info(message, {placement: "stack", action: {label: "Review", onClick: () => navigate(url)}});
+    toast.info(message, {placement: "stack", action: {label: "Open New Subtitles", onClick: () => navigate(url)}});
 }
 
 /**

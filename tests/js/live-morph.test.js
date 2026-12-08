@@ -207,7 +207,7 @@ describe('onLiveMorphBeforeSwap()', () => {
         expect(region.innerHTML).toBe('');
     });
 
-    it('leaves a response with out-of-band parts to HTMX', () => {
+    it('leaves a response whose out-of-band part has no element to patch to HTMX', () => {
         const region = document.createElement('div');
         region.setAttribute(LIVE_MORPH_ATTRIBUTE, '');
 
@@ -215,5 +215,175 @@ describe('onLiveMorphBeforeSwap()', () => {
 
         expect(detail.swapOverride).toBeUndefined();
         expect(region.innerHTML).toBe('');
+    });
+});
+
+describe('patchLiveRegion() with hx-swap-oob parts', () => {
+    /** The Title Tags page's app cards and the header line their answer carries out of band. */
+    function page() {
+        document.body.innerHTML = '<p id="ttag-header-sub" class="settings-header-sub">2 apps</p>'
+            + '<div id="ctx-dialog-anchor"><div class="modal">Open dialog</div></div>'
+            + '<div id="ttag-apps" data-live-morph hx-swap="outerHTML">'
+            + '<article id="app-1"><button id="run-1">Run</button><p>Idle</p></article>'
+            + '<article id="app-2"><button id="run-2">Run</button><p>Idle</p></article></div>';
+        return /** @type {HTMLElement} */ (document.getElementById('ttag-apps'));
+    }
+
+    it('patches the region in place and each out-of-band part into its own target', () => {
+        const region = page();
+        const header = document.getElementById('ttag-header-sub');
+        const anchor = document.getElementById('ctx-dialog-anchor');
+        const run = document.getElementById('run-2');
+        run.focus();
+
+        const patched = patchLiveRegion(region, '<div id="ttag-apps" hx-swap="outerHTML">'
+            + '<article id="app-1"><button id="run-1">Run</button><p>Idle</p></article>'
+            + '<article id="app-2"><button id="run-2">Run</button><p>Syncing</p></article></div>'
+            + '<p id="ttag-header-sub" class="settings-header-sub" hx-swap-oob="true">2 apps, 1 syncing</p>'
+            + '<div id="ctx-dialog-anchor" hx-swap-oob="innerHTML"></div>');
+
+        expect(patched).toBe(true);
+        expect(document.getElementById('ttag-apps')).toBe(region);
+        expect(document.getElementById('run-2')).toBe(run);
+        expect(document.activeElement).toBe(run);
+        expect(region.querySelector('#app-2 p').textContent).toBe('Syncing');
+        expect(document.getElementById('ttag-header-sub')).toBe(header);
+        expect(header.textContent).toBe('2 apps, 1 syncing');
+        expect(header.hasAttribute('hx-swap-oob')).toBe(false);
+        expect(document.getElementById('ctx-dialog-anchor')).toBe(anchor);
+        expect(anchor.innerHTML).toBe('');
+        expect(document.querySelectorAll('#ttag-header-sub')).toHaveLength(1);
+    });
+
+    it('replaces an out-of-band target whose tag the answer changed, as HTMX would', () => {
+        document.body.innerHTML = '<span id="topbar-health" hidden></span>'
+            + '<section id="health" data-live-morph hx-swap="outerHTML"><p>All clear</p></section>';
+        const region = /** @type {HTMLElement} */ (document.getElementById('health'));
+        const paragraph = region.firstChild;
+
+        const patched = patchLiveRegion(region, '<section id="health" hx-swap="outerHTML"><p>1 problem</p></section>'
+            + '<a id="topbar-health" href="/settings/status#health" hx-swap-oob="true">1</a>');
+
+        expect(patched).toBe(true);
+        expect(region.firstChild).toBe(paragraph);
+        const badge = document.getElementById('topbar-health');
+        expect(badge?.tagName).toBe('A');
+        expect(badge?.hasAttribute('hx-swap-oob')).toBe(false);
+        expect(document.querySelectorAll('#topbar-health')).toHaveLength(1);
+    });
+
+    it('reads a region drawn with its own out-of-band mark as the region itself', () => {
+        const region = page();
+        const first = document.getElementById('app-1');
+
+        expect(patchLiveRegion(region, '<div id="ttag-apps" hx-swap-oob="true" hx-swap="outerHTML">'
+            + '<article id="app-1"><button id="run-1">Run</button><p>Idle</p></article></div>')).toBe(true);
+        expect(document.getElementById('ttag-apps')).toBe(region);
+        expect(region.hasAttribute('hx-swap-oob')).toBe(false);
+        expect(document.getElementById('app-1')).toBe(first);
+        expect(document.getElementById('app-2')).toBeNull();
+    });
+
+    it('leaves an out-of-band part with a swap style it does not patch to HTMX', () => {
+        const region = page();
+
+        expect(patchLiveRegion(region, '<p>new</p><ul id="ttag-header-sub" hx-swap-oob="beforeend"><li>x</li></ul>')).toBe(false);
+        expect(region.querySelector('#app-1')).not.toBeNull();
+    });
+});
+
+describe('onLiveMorphBeforeSwap() on an answer for another target', () => {
+    /** The Title Tags page with its dialog anchor, its app cards, and a header line no region owns. */
+    function page() {
+        document.body.innerHTML = '<p id="ttag-header-sub">0 tags</p>'
+            + '<div id="ctx-dialog-anchor"></div>'
+            + '<div id="ttag-apps" data-live-morph hx-swap="outerHTML">'
+            + '<article id="ttag-app-1"><button id="mode-1">Review</button><p>Sync off</p></article>'
+            + '<article id="ttag-app-2"><button id="mode-2">Review</button><p>Sync off</p></article></div>';
+    }
+
+    /** @param {string} id @param {string} serverResponse */
+    function beforeSwap(id, serverResponse) {
+        const detail = {target: document.getElementById(id), serverResponse, shouldSwap: true, isError: false};
+        onLiveMorphBeforeSwap(new CustomEvent('htmx:beforeSwap', {detail}));
+        return detail;
+    }
+
+    it('patches an out-of-band part aimed at a live region and leaves the rest to HTMX', () => {
+        page();
+        const cards = document.getElementById('ttag-apps');
+        const mode = document.getElementById('mode-1');
+
+        const detail = beforeSwap('ctx-dialog-anchor', '<div class="modal">Radarr sync settings</div>'
+            + '<div id="ttag-apps" hx-swap-oob="true" data-live-morph hx-swap="outerHTML">'
+            + '<article id="ttag-app-1"><button id="mode-1">Review</button><p>Choosing</p></article>'
+            + '<article id="ttag-app-2"><button id="mode-2">Review</button><p>Sync off</p></article></div>'
+            + '<p id="ttag-header-sub" hx-swap-oob="true">0 tags, 1 app looks</p>');
+
+        expect(document.getElementById('ttag-apps')).toBe(cards);
+        expect(document.getElementById('mode-1')).toBe(mode);
+        expect(mode.nextElementSibling?.textContent).toBe('Choosing');
+        expect(cards.hasAttribute('hx-swap-oob')).toBe(false);
+        expect(cards.hasAttribute(LIVE_MORPH_ATTRIBUTE)).toBe(true);
+        expect(detail.serverResponse).toContain('Radarr sync settings');
+        expect(detail.serverResponse).not.toContain('ttag-apps');
+        expect(detail.serverResponse).toContain('id="ttag-header-sub"');
+        expect(detail.swapOverride).toBeUndefined();
+    });
+
+    it('leaves an answer with no part aimed at a live region untouched', () => {
+        page();
+        const response = '<div class="modal">Sonarr</div><p id="ttag-header-sub" hx-swap-oob="true">1 tag</p>';
+
+        expect(beforeSwap('ctx-dialog-anchor', response).serverResponse).toBe(response);
+    });
+});
+
+describe('patchLiveRegion() and the focus', () => {
+    /** @param {string[]} keys */
+    const list = (keys) => '<ul id="groups">' + keys.map((key) => `<li id="group-${key}"><span>${key}</span><button class="kebab" id="kebab-${key}" aria-label="Actions for ${key}">Actions</button></li>`).join('') + '</ul>';
+
+    it('moves the focus to the next row when a patch takes the row that held it', () => {
+        document.body.innerHTML = `<nav id="nav" data-live-morph>${list(['a', 'b', 'c'])}</nav>`;
+        const region = /** @type {HTMLElement} */ (document.getElementById('nav'));
+        document.getElementById('kebab-b')?.focus();
+
+        patchLiveRegion(region, list(['a', 'c']));
+
+        expect(document.activeElement?.id).toBe('kebab-c');
+    });
+
+    it('moves the focus to the previous row when the row that held it was the last', () => {
+        document.body.innerHTML = `<nav id="nav" data-live-morph>${list(['a', 'b'])}</nav>`;
+        const region = /** @type {HTMLElement} */ (document.getElementById('nav'));
+        document.getElementById('kebab-b')?.focus();
+
+        patchLiveRegion(region, list(['a']));
+
+        expect(document.activeElement?.id).toBe('kebab-a');
+    });
+
+    it('leaves the focus alone when the control that holds it stays', () => {
+        document.body.innerHTML = `<nav id="nav" data-live-morph>${list(['a', 'b'])}</nav>`;
+        const region = /** @type {HTMLElement} */ (document.getElementById('nav'));
+        const kept = document.getElementById('kebab-b');
+        kept?.focus();
+
+        patchLiveRegion(region, list(['b']));
+
+        expect(document.activeElement).toBe(kept);
+    });
+
+    it('moves the focus to the region\'s first control when the control that held it sat in no list', () => {
+        // The Title Tags pane after Delete Group: Edit Group leaves, and the view it draws holds a search box.
+        document.body.innerHTML = '<main><section id="ttag-pane" data-live-morph hx-swap="outerHTML"><header><h2>Studios</h2>'
+            + '<button id="edit-group">Edit Group</button></header><input id="find-group" type="search"></section></main>';
+        const region = /** @type {HTMLElement} */ (document.getElementById('ttag-pane'));
+        document.getElementById('edit-group')?.focus();
+
+        patchLiveRegion(region, '<section id="ttag-pane" hx-swap="outerHTML"><header><h2>Ungrouped</h2></header>'
+            + '<input id="find-ungrouped" type="search"></section>');
+
+        expect(document.activeElement?.id).toBe('find-ungrouped');
     });
 });

@@ -24,9 +24,9 @@ use App\Web\Presenters\Callout;
     <?= $sectionHead('updates') ?>
     <div class="card settings-stack">
         <?= Callout::open(attributes: ['id' => 'update-status', 'role' => 'status', 'aria-live' => 'polite']) ?><?= Callout::close() ?>
-        <div id="update-card"
+        <div id="update-card" data-live-morph
              hx-get="/partials/settings/update"
-             hx-trigger="refresh"
+             hx-target="this" hx-disinherit="hx-target" hx-trigger="refresh"
              hx-swap="innerHTML">
             <?= Cast::toString($updateCardHtml ?? '') ?>
         </div>

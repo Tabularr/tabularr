@@ -223,7 +223,7 @@ the reason as its tooltip, in the shape a deleted file already used.
 - A control the general setting turned off says so where the user meets it and links to the
   switch. `LibraryAccessLink` draws the notice in a view and `app/library-access` in a
   script, and both build the same address. A toast that reports the refusal gets the
-  *Change Access* button without its caller asking, and a menu ends with the same
+  *Open Library Access* button without its caller asking, and a menu ends with the same
   link. A library's own read only links nowhere, because it is set on Settings, Libraries.
 - `<body data-library-read-only>` publishes the install's answer once per request, and a row
   under a read-only library carries `data-read-only="1"`. A row under a library the app

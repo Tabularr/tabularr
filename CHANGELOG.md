@@ -335,6 +335,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Settings lists draw again only the rows an action changed.** The Notifications, Script
+  Tasks, Task Presets, Triggers, Trash, Backups, Library Lists, and Watch History lists, the
+  Events history, the Updates section, and the status of the tools now change only the rows that
+  changed after an action, so a fold you opened, the control that has the focus, a selection, and
+  the text you typed stay as they were.
+- **UI — The Status page's Health section and the Title Tags page's app cards change in place.** A
+  refresh changes only what changed in them, in the top bar's health badge, and in the page's
+  header line, so the place you were on stays where it was.
+- **UI — The button on the library access notice is named Open Library Access.** It opens the
+  Library Access page, and its link and its menu item carry the same name. The button on the
+  notice that new subtitles arrived is named Open New Subtitles, because it opens the New
+  Subtitles view.
 - **UI — Live updates patch more of the page in place.** The notice that the first library scan
   runs, the Libraries page's notices about MediaInfo still to read and refreshes still owed, the
   library statistics panel, the Title Tags page's list of groups and its list of tags, and Setup's
@@ -1661,6 +1673,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Saving or deleting a library keeps the Libraries page as it was.** The list of
+  libraries changes only the library that changed, so a library you opened stays open and the
+  focus stays where it was, which a finished Change Media Location keeps as well.
+- **UI — The focus stays near the place of a control a dialog took away.** When a dialog's action
+  removes the control that opened it, as Delete Group, Delete Library, and moving a path to
+  another library do, the focus moves to the next item of its list, else the previous one, else
+  the list itself, rather than to the top of the page.
+- **UI — The top search box shows Scan This Path for a library path.** Typing a path inside a
+  library now shows the suggestions, so Scan This Path appears and scans that folder.
+- **UI — The Events history no longer refreshes into the save status of the Events settings.**
+  The history draws again in its own place after an action, as do the other lists that sit inside
+  a settings form.
 - **UI — Creating or revoking an API token no longer reloads the Security page.** The list of
   tokens is drawn again in place, the new token's card scrolls into view, and after a revoke the
   focus moves to the next token's Revoke button.

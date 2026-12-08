@@ -49,7 +49,7 @@ require __DIR__ . '/../../partials/settings/system-schedules/_sections.php';
         <div id="schedules-list"
              class="settings-schedules-list" data-schedule-list="system" data-live-morph
              hx-get="/settings/system-schedules/list"
-             hx-trigger="schedule-list-refresh"
+             hx-target="this" hx-disinherit="hx-target" hx-trigger="schedule-list-refresh"
              hx-swap="innerHTML"
              hx-sync="this:queue all">
             <?= $listHtml ?>

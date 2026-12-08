@@ -66,7 +66,7 @@ $fileLabel = static function (string $name): string {
         </thead>
         <tbody>
         <?php foreach ($exports as $export): ?>
-            <tr>
+            <tr id="library-list-<?= hash('xxh3', $export->folderName) ?>">
                 <td class="data-table__fit"><?= $dateFormatter !== null ? $dateFormatter->eventHtml($export->writtenAt) : '' ?></td>
                 <td class="data-table__fill">
                     <span class="data-table__line"><?= ViewEscape::escape($export->forDate) ?>,

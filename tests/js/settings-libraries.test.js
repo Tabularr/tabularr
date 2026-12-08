@@ -3415,3 +3415,65 @@ describe('The path menu opens a section of the dialog', () => {
         expect(title()).toBe('Edit Library Path');
     });
 });
+
+describe('the list patched in place after a delete', () => {
+    /**
+     * The master and detail as master-detail.php renders it, with All Libraries open and the
+     * checkbox column hidden, for two libraries of one path each, or without the first's path.
+     *
+     * @param {boolean} withMoviesPath
+     */
+    function listHtml(withMoviesPath) {
+        const tab = (key, name) => `<button type="button" id="library-tab-${key}" class="settings-master-item" role="tab" aria-selected="false" data-library-key="${key}" data-library-name="${name}">${name}</button>`;
+        const row = (key, id, path) => `<tr id="library-path-${id}" class="library-path-row" data-path-library-key="${key}" data-path-path="${path}" data-path-index="0" data-path-library-index="0">`
+            + `<td class="library-col-select" hidden><input type="checkbox" data-path-select aria-label="Select ${path}"></td>`
+            + `<td>${path}</td><td><div id="path-dropdown-${id}" class="path-actions-combo" data-script-filled data-path-id="${id}" data-path-lib-id="${id}" data-path-combo='{"options":[{"value":"delete","label":"Delete Path"}]}'></div></td></tr>`;
+        const group = (key, name, rows) => `<tbody id="library-paths-${key}" data-library-key="${key}" data-library-name="${name}">${rows}</tbody>`;
+        return `<div class="settings-master-detail"><div class="settings-master" role="tablist">`
+            + `<input type="search" data-library-filter aria-label="Filter libraries">`
+            + `<button type="button" id="library-tab-all" class="settings-master-item is-active" role="tab" aria-selected="true" data-library-key="" data-library-name="">All Libraries</button>`
+            + tab('movies', 'Movies') + tab('shows', 'Shows') + `</div>`
+            + `<div class="library-detail-stack library-detail-stack--all">`
+            + `<article id="library-detail-movies" class="library-detail library-detail-single" data-library-key="movies" data-library-name="Movies"><span class="library-detail-name" data-lib-id="movies" data-lib-name="Movies">Movies</span></article>`
+            + `<article id="library-detail-shows" class="library-detail library-detail-single" data-library-key="shows" data-library-name="Shows"><span class="library-detail-name" data-lib-id="shows" data-lib-name="Shows">Shows</span></article>`
+            + `<div class="card library-paths"><button type="button" data-paths-select-toggle aria-pressed="false">Select Multiple</button><table class="data-table">`
+            + group('movies', 'Movies', withMoviesPath ? row('movies', 10, '/media/Movies') : '')
+            + group('shows', 'Shows', row('shows', 20, '/media/Shows'))
+            + `</table></div></div></div>`;
+    }
+
+    it('keeps the open library, the filter, Select Multiple, the checked path, and the focus', async () => {
+        const list = /** @type {HTMLElement} */ (document.getElementById('library-list'));
+        list.setAttribute('data-live-morph', '');
+        list.innerHTML = listHtml(true);
+        globalThis.fetch = vi.fn(() => Promise.resolve({ok: true, status: 200, text: () => Promise.resolve(listHtml(false))}));
+        mod.initLibrariesPage();
+
+        const shows = /** @type {HTMLElement} */ (document.getElementById('library-tab-shows'));
+        shows.click();
+        const filter = /** @type {HTMLInputElement} */ (list.querySelector('[data-library-filter]'));
+        filter.value = 'o';
+        /** @type {HTMLElement} */ (list.querySelector('[data-paths-select-toggle]')).click();
+        const box = /** @type {HTMLInputElement} */ (document.querySelector('#library-path-20 [data-path-select]'));
+        box.checked = true;
+        box.dispatchEvent(new Event('change', {bubbles: true}));
+        shows.focus();
+
+        const moviesCombo = createCombo().mock.calls.find((call) => call[0].container.id === 'path-dropdown-10');
+        await moviesCombo[0].onChange('delete');
+        await flush();
+
+        expect(document.getElementById('library-path-10')).toBeNull();
+        expect(document.getElementById('library-tab-shows')).toBe(shows);
+        expect(shows.classList.contains('is-active')).toBe(true);
+        expect(shows.getAttribute('aria-selected')).toBe('true');
+        expect(document.getElementById('library-detail-shows')?.hidden).toBe(false);
+        expect(document.getElementById('library-detail-movies')?.hidden).toBe(true);
+        expect(document.activeElement).toBe(shows);
+        expect(list.querySelector('[data-library-filter]')).toBe(filter);
+        expect(filter.value).toBe('o');
+        expect(document.querySelector('#library-path-20 [data-path-select]')).toBe(box);
+        expect(box.checked).toBe(true);
+        expect(/** @type {HTMLElement} */ (box.closest('td')).hidden).toBe(false);
+    });
+});

@@ -128,7 +128,7 @@ $titleDepthCombo = [
                                 <i class="<?= Icon::BrowseFolder->classes() ?>" aria-hidden="true"></i>
                             </button>
                         </div>
-                        <div id="path-input-status" class="dir-status"></div>
+                        <div id="path-input-status" class="dir-status" data-live-morph></div>
                     </div>
                 </div>
                 <div class="field modal-form-row" data-path-one-only>
@@ -197,7 +197,7 @@ $titleDepthCombo = [
                     <div class="modal-form-control path-title-exceptions-control">
                         <input type="hidden" name="metadata_source" value=""><input type="hidden" name="episode_order" value=""><input type="hidden" name="provider_language" value=""><input type="hidden" name="certification_country" value=""><input type="hidden" name="use_original_title" value=""><input type="hidden" name="read_nfo" value="">
                         <p class="path-title-exceptions-summary">
-                            <span id="path-metadata-summary" aria-live="polite"
+                            <span id="path-metadata-summary" aria-live="polite" data-live-morph
                                   hx-post="/settings/libraries/path/metadata/summary" hx-trigger="path-metadata-summary"
                                   hx-include="#path-form" hx-target="this" hx-swap="innerHTML" hx-sync="this:replace">Follows the defaults</span>
                         </p>
@@ -252,11 +252,11 @@ $titleDepthCombo = [
                         <?= SearchField::close() ?>
                     </div>
                 </div>
-                <div id="path-title-exceptions-list" class="path-title-exceptions-list" aria-live="polite"></div>
+                <div id="path-title-exceptions-list" class="path-title-exceptions-list" aria-live="polite" data-live-morph></div>
             </section>
             <section id="path-metadata-panel" class="path-title-exceptions-panel" aria-labelledby="path-metadata-panel-label" hidden>
                 <p class="library-path-head" id="path-metadata-panel-label"><i class="<?= Icon::FolderOpen->classes() ?>" aria-hidden="true"></i><span class="library-path-head-text"><span class="sr-only" id="path-metadata-path-label">Path: </span><span id="path-metadata-path"></span><span id="path-metadata-paths" hidden></span></span></p>
-                <div id="path-metadata-fields"
+                <div id="path-metadata-fields" data-live-morph
                      hx-post="/settings/libraries/path/metadata" hx-trigger="path-metadata-load"
                      hx-include="#path-form" hx-target="this" hx-swap="innerHTML" hx-sync="this:replace"></div>
             </section>

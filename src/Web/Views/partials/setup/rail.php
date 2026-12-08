@@ -21,7 +21,7 @@ use App\Web\Setup\SetupStep;
  * @var string $markHtml Each entry's mark, built below from an Icon or the escaped step number.
  */
 ?>
-<nav class="setup-rail" aria-label="Setup steps" hx-get="<?= ViewEscape::escape($step->liveUrl(SetupStep::LIVE_RAIL, $firstRun, $returnTo)) ?>" hx-trigger="<?= ViewEscape::escape(SetupStep::SCAN_TRIGGER) ?>" hx-swap="outerHTML">
+<nav id="setup-rail" class="setup-rail" aria-label="Setup steps" data-live-morph hx-get="<?= ViewEscape::escape($step->liveUrl(SetupStep::LIVE_RAIL, $firstRun, $returnTo)) ?>" hx-target="this" hx-disinherit="hx-target" hx-trigger="<?= ViewEscape::escape(SetupStep::SCAN_TRIGGER) ?>" hx-swap="outerHTML">
     <p class="setup-rail__title"><?= Icon::Setup->html() ?> <span><?= ViewEscape::escape(AppDestination::Setup->label()) ?></span></p>
     <?php foreach (SetupStep::cases() as $place): ?>
         <?php

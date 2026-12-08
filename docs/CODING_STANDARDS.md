@@ -1048,12 +1048,19 @@ The rule has six parts, and every change a person can see in the web UI keeps al
    patches it in place.
 2. A dialog closes back to the same page with the same scroll position, open folds, filter, page
    number, and selection, and the focus returns to what opened it, or to its nearest neighbor
-   when that left. `openModal()` and the escape layers return the focus to the opener, so a
-   caller moves it only when the action took the opener away.
+   when that left. `app/modal-focus` returns the focus to the opener, and when the dialog's
+   action took the opener away, such as a Delete in a row's menu, to the opener's nearest
+   neighbor still on the page: the next row of its list, else the previous one, else the list's
+   container, which `app/focus-place` finds. A dialog that closes under another one, such as a
+   group's dialog under its Delete confirm, hands its opener to the one over it, so the focus
+   goes where the first dialog would have sent it. `app/live-morph` does the same when the refresh
+   that takes the opener lands after the dialog closed, and gives the focus to the region's first
+   control when the opener sat in no list, so a caller never moves the focus itself.
 3. A live update patches the page in place and never swaps a whole list, so open folds, menus,
    a playing video, typed text, a text selection, and the scroll position survive it. A region
-   that a live event refreshes carries `data-live-morph`, which `app/live-morph` answers with
-   `app/dom-morph`, and MERCURE_HTMX.md "Architecture" has the mechanics.
+   that a live event or an action refreshes carries `data-live-morph`, which `app/live-morph`
+   answers with `app/dom-morph`, together with the out-of-band parts of its answer, and
+   MERCURE_HTMX.md "Architecture" has the mechanics.
 4. An item that leaves its view, because it was hidden, deleted, or moved to another group,
    leaves where it was. The rest does not jump to the top, and the page refills from below. When
    the view was the item itself, such as the pane of a group that was deleted, the view shows its
@@ -1071,9 +1078,18 @@ Enforced: `PageStaysInPlaceTest`. It fails on every `location.reload()`, `locati
 and `HX-Refresh`, `HX-Redirect`, or `HX-Location` header in `web/assets/js` and `src` that its
 allowlist does not name. Each entry gives its reason and one of three kinds, which are the whole
 app changed, a control whose name says it goes somewhere, and a download, whose address the
-browser saves while the page stays. The test also fails on a region whose `hx-trigger` names
-`live-updates-opened` and that carries no `data-live-morph`, unless its allowlist names the file
-with the reason the region holds nothing a person could lose. A live update that a script draws
+browser saves while the page stays. The test also fails on a region that an action or a live
+update refreshes and whose swapped element carries no `data-live-morph`, unless its allowlist
+names the file with the reason the region holds nothing a person could lose. Such a region is an
+element whose `hx-trigger` names an event other than the person's own input on it and the page's
+`load`, such as `refresh`, a `*-refresh` event an action fires, an event `from:body`, or a
+trigger the view builds in code, and its swapped element is the one its `hx-target` names when
+the view holds it. A list in such a region gives each row an id, so a patch pairs the rows that
+stayed and draws again only the ones that changed, and the test fails on a row of a listed
+patched list that carries no id. A refreshed region names its own target with
+`hx-target="this"` and `hx-disinherit="hx-target"`, because a region without one takes the
+target an ancestor names, and inside a settings form that sends each refresh into the form's
+save status, so the test fails on a refreshed region that names none. A live update that a script draws
 without HTMX, as the task monitor's pull does, is outside the test, so it is held to part 3 by
 review and by its own tests.
 

@@ -23,7 +23,7 @@ $next = SetupStep::Summary;
 $query = (string) parse_url($next->url($firstRun, $returnTo), PHP_URL_QUERY);
 $refreshUrl = '/setup/first-scan/actions' . ($query === '' ? '' : '?' . $query);
 ?>
-<span class="setup-page__actions" hx-get="<?= ViewEscape::escape($refreshUrl) ?>" hx-trigger="<?= ViewEscape::escape(SetupStep::SCAN_TRIGGER) ?>" hx-swap="outerHTML">
+<span id="setup-first-scan-actions" class="setup-page__actions" data-live-morph hx-get="<?= ViewEscape::escape($refreshUrl) ?>" hx-target="this" hx-disinherit="hx-target" hx-trigger="<?= ViewEscape::escape(SetupStep::SCAN_TRIGGER) ?>" hx-swap="outerHTML">
     <?php if ($scanFinished): ?>
         <?php // Every library has had its first scan, so there is nothing left to start.?>
         <a class="btn btn--primary" href="<?= ViewEscape::escape($next->url($firstRun, $returnTo)) ?>" data-setup-leave>Next</a>

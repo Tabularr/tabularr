@@ -134,14 +134,18 @@ describe('showTopSearchSuggestionsIfReady()', () => {
         document.body.innerHTML = '';
     });
 
-    it('suppresses suggestions for path-like input (paths belong to path-nav)', () => {
-        const { input, suggestions } = buildTopSearchDom(2);
-        input.value = '/media/movies';
-        suggestions.classList.remove('is-hidden');
+    it('shows the suggestions for a typed path, so the Scan This Path the server offered can be chosen', () => {
+        const { input, suggestions } = buildTopSearchDom(0);
+        suggestions.innerHTML = '<button class="search-suggestion-item search-suggestion-scan-path" type="button" role="option"'
+            + ' data-action="scan-this-path" data-path="/media/movies/New Film (2026)">Scan: /media/movies/New Film (2026)</button>';
+        suggestions.classList.add('is-hidden');
+        input.value = '/media/movies/New Film (2026)';
+        input.focus();
 
         showTopSearchSuggestionsIfReady();
 
-        expect(suggestions.classList.contains('is-hidden')).toBe(true);
+        expect(suggestions.classList.contains('is-hidden')).toBe(false);
+        expect(input.getAttribute('aria-expanded')).toBe('true');
     });
 
     it('reveals the dropdown when the input is focused and content exists', () => {
