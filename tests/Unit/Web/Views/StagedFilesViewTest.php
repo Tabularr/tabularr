@@ -200,12 +200,12 @@ final class StagedFilesViewTest extends TestCase
             files: [],
             bytes: 1990,
             stagedAt: '2026-09-24 10:00:00',
-            reviewReason: 'No black screen near 22:31, so the cut is at the exact half. Play from the cut to check where episode 2 starts.',
+            reviewReason: 'No black screen near 22:31, so the cut is at the chapter mark at 22:40. Play from the cut to check where episode 2 starts.',
         )]);
 
         self::assertMatchesRegularExpression('~data-task="@needs-look"[^>]*>\s*<i[^>]*></i> Needs a look <b class="chip__count">1</b>~', $html);
         self::assertStringContainsString('data-needs-look', $html);
-        self::assertMatchesRegularExpression('~<p class="sf-warnline"><i[^>]*></i> No black screen near 22:31, so the cut is at the exact half\.~', $html);
+        self::assertMatchesRegularExpression('~<p class="sf-warnline"><i[^>]*></i> No black screen near 22:31, so the cut is at the chapter mark at 22:40.~', $html);
     }
 
     public function testNoRowNeedsALookSoThereIsNoPill(): void

@@ -46,9 +46,10 @@ use Tests\Support\ToolPaths;
  * the original stays in the library until Accept. On, the same parts are installed at once
  * and the original archived, through the installer Accept uses.
  *
- * Force is on in most cases, so the cut falls on the exact half when the scripted
- * blackdetect finds nothing. Without Force, a cut with no black screen near it, or one far
- * from where it was expected, waits for a look even with auto-accept on.
+ * Allow Unconfirmed Cuts is on in most cases, so the cut falls on the exact half when the
+ * scripted blackdetect finds nothing, and the parts follow Auto-accept Output. With it off, a
+ * file whose cut nothing confirms is not split. A cut at a chapter mark, or at a black screen
+ * far from where it was expected, waits for a look even with auto-accept on.
  */
 final class SplitMultiEpisodeFileStagingTest extends TestCase
 {
@@ -358,19 +359,53 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         return dirname($path) . '/' . pathinfo($path, PATHINFO_FILENAME);
     }
 
-    public function testACutWithNoBlackScreenWaitsForALookEvenWithAutoAcceptOn(): void
+    /**
+     * With Allow Unconfirmed Cuts off, a cut that no black screen or chapter mark confirms
+     * leaves the file as it is: nothing is cut, nothing is staged, and the reason says what
+     * would cut it.
+     */
+    public function testACutNothingConfirmsLeavesTheFileUnsplitWithTheOptionOff(): void
     {
         $installer = $this->createMock(StagedOutputInstaller::class);
         $installer->expects($this->never())->method('install');
 
         $outcome = $this->split(autoAccept: true, installer: $installer, allowUnconfirmedCuts: false);
 
+        self::assertSame(0, $this->segmentRuns, 'the file is never cut');
+        self::assertTrue($outcome->isSkipped());
+        self::assertFalse($outcome->isStaged());
+        self::assertSame('No black screen or chapter mark near 22:30, so the file is not split', $outcome->report?->summary);
+        self::assertSame('Turn on Allow Unconfirmed Cuts to cut it at the exact half.', $outcome->report->details[0]->text);
+        self::assertSame('original', file_get_contents($this->source));
+    }
+
+    /**
+     * With Allow Unconfirmed Cuts on, the cut falls on the exact half and the parts follow
+     * Auto-accept Output: on, they are installed with no look, and the report says where the
+     * cut is and why.
+     */
+    public function testAnUnconfirmedCutIsInstalledWithAutoAcceptOnWhenTheOptionIsOn(): void
+    {
+        $installer = $this->createMock(StagedOutputInstaller::class);
+        $installer->expects($this->once())->method('install')->willReturn(Result::successWithObject(ProcessOutcome::changed()));
+
+        $outcome = $this->split(autoAccept: true, installer: $installer, allowUnconfirmedCuts: true);
+
+        self::assertFalse($outcome->isStaged());
+        self::assertNull($outcome->reviewReason);
+        self::assertSame('Split into 2 parts', $outcome->report?->summary);
+        self::assertSame('No black screen or chapter mark near 22:30, so the cut is at the exact half.', $outcome->report->details[1]->text);
+    }
+
+    /** With Auto-accept Output off, an unconfirmed cut waits in Staged Files like any split, with no look asked for. */
+    public function testAnUnconfirmedCutWaitsWithAutoAcceptOffAndAsksForNoLook(): void
+    {
+        $outcome = $this->split(autoAccept: false, installer: self::createStub(StagedOutputInstaller::class), allowUnconfirmedCuts: true);
+
         self::assertTrue($outcome->isStaged());
-        self::assertSame(
-            'No black screen near 22:30, so the cut is at the exact half. Play from the cut to check where episode 2 starts.',
-            $outcome->reviewReason,
-        );
+        self::assertNull($outcome->reviewReason);
         self::assertSame(1350.0, $outcome->stagedFiles[1]->startSeconds, 'the cut falls on the exact half');
+        self::assertSame('No black screen or chapter mark near 22:30, so the cut is at the exact half.', $outcome->report?->details[1]->text);
     }
 
     /**
@@ -426,16 +461,13 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         );
     }
 
-    /** A chapter mark outside the window leaves the cut at the exact half. */
+    /** A chapter mark outside the window confirms no cut, so with the option off the file is not split. */
     public function testAChapterMarkOutsideTheWindowIsNotACut(): void
     {
         $outcome = $this->split(autoAccept: false, installer: self::createStub(StagedOutputInstaller::class), allowUnconfirmedCuts: false, chapters: [900.0]);
 
-        self::assertSame(
-            'No black screen near 22:30, so the cut is at the exact half. Play from the cut to check where episode 2 starts.',
-            $outcome->reviewReason,
-        );
-        self::assertSame(1350.0, $outcome->stagedFiles[1]->startSeconds);
+        self::assertSame(0, $this->segmentRuns);
+        self::assertSame('No black screen or chapter mark near 22:30, so the file is not split', $outcome->report?->summary);
     }
 
     /** A black screen near the expected cut wins over a chapter mark nearer still. */
@@ -575,7 +607,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
 
     /** Installed parts and held parts keep the split report and its tag tones. */
     #[\PHPUnit\Framework\Attributes\DataProvider('reportCases')]
-    public function testEachResultCarriesItsReport(bool $autoAccept, bool $allowUnconfirmedCuts): void
+    public function testEachResultCarriesItsReport(bool $autoAccept, bool $allowUnconfirmedCuts, string $black): void
     {
         $logger = FileTransferFactory::silentLogger();
         $installer = new StagedOutputInstaller(
@@ -587,8 +619,8 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
             FixedLongNameConfig::policy(),
             self::createStub(JoinedInstallUndo::class),
         );
-        $outcome = $this->split($autoAccept, $installer, $allowUnconfirmedCuts);
-        $staged = !$autoAccept || !$allowUnconfirmedCuts;
+        $outcome = $this->split($autoAccept, $installer, $allowUnconfirmedCuts, $black);
+        $staged = !$autoAccept;
         self::assertSame(\App\Tasks\Batch\Results\ItemResolution::Evaluated, $outcome->resolution);
         self::assertSame(!$staged, $outcome->changed);
         self::assertFalse($outcome->wouldChange);
@@ -599,12 +631,12 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         self::assertCount(2, $outcome->report->details[0]->items);
     }
 
-    /** @return iterable<string, array{bool, bool}> */
+    /** @return iterable<string, array{bool, bool, string}> */
     public static function reportCases(): iterable
     {
-        yield 'auto-accept' => [true, true];
-        yield 'auto-accept off' => [false, true];
-        yield 'review required' => [true, false];
+        yield 'auto-accept' => [true, true, ''];
+        yield 'auto-accept off' => [false, true, ''];
+        yield 'a black screen near the cut' => [true, false, 'black_start:268 black_end:270 black_duration:2'];
     }
 
     /** An archive refusal removes temporary parts and reports the archive cause. */

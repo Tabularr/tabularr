@@ -24,6 +24,12 @@ All notable changes to this project are documented here. The format follows
 - **Deploy — On a Mac that runs Tabularr's server with Homebrew, update it with Homebrew too.** The
   Mac app opens only a server that carries Tabularr's signature, and a Homebrew server from
   0.1.0-beta carries none, so run `brew upgrade tabularr` in Terminal when you update the Mac app.
+- **Processing — Split Multi-Episode Files no longer splits a file whose cut nothing confirms unless
+  you allow it.** A saved run, preset, schedule, or trigger of the task with Allow Unconfirmed Cuts
+  off now skips a file with no black screen or chapter mark near a cut, where it used to cut the
+  file at the exact half and hold the parts in Staged Files. To keep splitting such files, turn on
+  Allow Unconfirmed Cuts, under Advanced in the task's options, and keep Auto-accept Output off when
+  you want to check the parts before they replace the original.
 
 ### Added
 
@@ -329,6 +335,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Processing — Split Multi-Episode Files follows Allow Unconfirmed Cuts as its name reads.**
+  With the option off, which is the default, a file whose cut no black screen or chapter mark
+  confirms is no longer cut at the exact half and held in Staged Files. It is left as it is, and
+  the task monitor lists it as skipped with the time and what would cut it, such as "No black
+  screen or chapter mark near 11:47, so the file is not split" and "Turn on Allow Unconfirmed Cuts
+  to cut it at the exact half." With the option on, the cut is made at the exact share of the
+  runtime and the parts follow Auto-accept Output like any other split, and the task monitor says
+  that the cut is at the exact half because no black screen or chapter mark was found. A cut at a
+  chapter mark or at a black screen far from where it was expected, and a subtitle file whose
+  times cannot be moved, still hold the split in Staged Files for a look, and the row says why.
+- **Docs — The website's home page shows a Split Multi-Episode Files run in the task monitor.** The
+  picture beside "Check what a task made" is a run over four files of two episodes of SpongeBob
+  SquarePants, each split into two parts that wait in Staged Files, with each part's name and where
+  it starts, in place of the dry run of Convert Embedded ASS to SRT.
 - **Library — A series whose episode order comes from Sonarr is numbered by TVDB's order.** Sonarr
   numbers your files in TVDB's order, so Tabularr now numbers such a series by TVDB's order of the
   same kind, such as TVDB Aired, where it used TMDB's before. An order you chose yourself, and an

@@ -1,10 +1,10 @@
 /**
  * The shots of "Your first hour" and the ones it showed before it followed Setup:
  * setup-add-library, Setup's own Add Library dialog in "Choose your libraries", add-path, in "Add a library", detail-sources and filter-builder on the home page and in the
- * manual, monitor-dry in "Dry runs", and monitor-convert on the home page. Each shot has one scenario.
+ * manual, monitor-dry in "Dry runs", and monitor-split on the home page. Each shot has one scenario.
  */
 
-import {dialog, open, openDetail, openMediaTable, presetNamed, settle, shot} from "./shot.mjs";
+import {dialog, open, openDetail, openMediaTable, openRun, presetNamed, settle, shot} from "./shot.mjs";
 
 // The Add Library Path dialog, opened from a library on Settings, Libraries, before a path is
 // typed, in a window tall enough for the whole dialog.
@@ -101,8 +101,14 @@ async function openDryRun(page, name) {
 // the Bold, whose lines name the subtitle tracks the run would remove.
 shot("monitor-dry", {}, async (page) => openDryRun(page, "Remove Subtitles in Other Languages"));
 
-// The dry run of Convert Embedded ASS to SRT that the showcase holds over the first six episodes
-// of A Certain Scientific Railgun, with the styled tracks converted too. Each line is what the
-// task answered on the lab's copy of that episode, which read_task_answers.py in the private
-// showcase folder reads.
-shot("monitor-convert", {}, async (page) => openDryRun(page, "Convert Embedded ASS to SRT"));
+// The task monitor of the Split Multi-Episode Files run the showcase holds over four files of two
+// episodes of SpongeBob SquarePants, with Details and Full paths on, so each line shows the file's
+// path, the two parts it was split into with where each starts, and that they wait in Staged Files.
+shot("monitor-split", {}, async (page) => {
+    const monitor = await openRun(page, "Split Multi-Episode Files");
+    await monitor.getByText("Full paths", {exact: true}).click();
+    await monitor.locator('[data-view-toggle="full-paths"]:checked').waitFor({state: "attached"});
+    await settle(page);
+
+    return monitor;
+});

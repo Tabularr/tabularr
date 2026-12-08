@@ -174,7 +174,7 @@ final class StagedFilesPresenterTest extends TestCase
 
     public function testARowItsTaskWasUnsureOfCarriesTheReasonAChipAndThePillCount(): void
     {
-        $reason = 'No black screen near 22:31, so the cut is at the exact half. Play from the cut to check where episode 2 starts.';
+        $reason = 'No black screen near 22:31, so the cut is at the chapter mark at 22:40. Play from the cut to check where episode 2 starts.';
         $unsure = new StagedOutput(
             id: 1,
             jobId: 12,

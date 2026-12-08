@@ -1464,7 +1464,7 @@
         "0dd0c39e": {
             "label": "Split Multi-Episode Files",
             "description": "Multi-episode video files are split into one file per episode. Each part has the tracks, cover, and attachments of the original and the chapters of its stretch, each subtitle file of the original, beside it or in its Subs folder, is cut at the same points so each part gets its own, and the original goes to the trash with its subtitle files and the other files named after it, such as its NFO file and its thumbnail.",
-            "notice": "A split with an uncertain cut, or with a subtitle file whose times cannot be moved, such as a MicroDVD file, which then goes to the trash whole, waits in Staged Files for review, even with Auto-accept Output on. Allow Unconfirmed Cuts alone accepts a cut at the exact share of the runtime without review.",
+            "notice": "A file with no black screen or chapter mark near a cut is not split unless Allow Unconfirmed Cuts is on. A split whose cut is at a chapter mark or at a black screen far from where it was expected, or with a subtitle file whose times cannot be moved, such as a MicroDVD file, which then goes to the trash whole, waits in Staged Files for a look, even with Auto-accept Output on, and its row says why.",
             "category": "manage",
             "labels": [
                 {
@@ -1553,8 +1553,11 @@
                     "key": "cut_search_window_ratio",
                     "label": "Cut Search Window",
                     "type": "number",
-                    "description": "Black screens are sought this far on either side of the expected cut, as a fraction of the whole runtime, where 0.1 is ±10%. A wider window finds a cut in more files, but an excessive width can pick a fade-out in the middle of a scene.",
+                    "description": "Black screens and chapter marks are sought this far on either side of the expected cut, as a fraction of the whole runtime, where 0.1 is ±10%. A file with neither in the window is not split unless Allow Unconfirmed Cuts is on. A wider window finds a cut in more files, but an excessive width can pick a fade-out in the middle of a scene.",
                     "default": 0.1,
+                    "names": [
+                        "Allow Unconfirmed Cuts"
+                    ],
                     "min": 0.01,
                     "max": 0.5,
                     "step": 0.01,
@@ -1574,7 +1577,7 @@
                     "key": "allow_unconfirmed_cuts",
                     "label": "Allow Unconfirmed Cuts",
                     "type": "checkbox",
-                    "description": "A cut is at the exact share of the runtime, with no review, where no black screen or chapter mark is found.",
+                    "description": "A cut that no black screen or chapter mark confirms is made at the exact share of the runtime, and the parts follow Auto-accept Output. Off, a file with such a cut is not split.",
                     "default": false,
                     "folded": true
                 },
@@ -1682,6 +1685,10 @@
                 {
                     "reason": "The name has no multi-episode format, such as S01E01-E02",
                     "when": "*Split Only Multi-Episode Filenames* is on, and the file name names one episode, such as `S01E01`, while Sonarr links the file to two or more."
+                },
+                {
+                    "reason": "No black screen or chapter mark near {times}, so the file is not split",
+                    "when": "No black screen or chapter mark confirms a cut, and *Allow Unconfirmed Cuts* is off. The reason gives where the cut would fall, at the exact share of the runtime, and turning the option on cuts the file there."
                 },
                 {
                     "reason": "Two cuts fall less than a minute apart, at {first} and {second}, so the file is not split",
