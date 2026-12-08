@@ -260,8 +260,8 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         $repository = $this->repository();
 
         self::assertSame([1 => [
-            ['connectionId' => 5, 'name' => 'Jellyfin', 'service' => 'jellyfin', 'files' => 2, 'another' => 1, 'unmatched' => 0],
-            ['connectionId' => 2, 'name' => 'Plex', 'service' => 'plex', 'files' => 3, 'another' => 1, 'unmatched' => 1],
+            ['connectionId' => 5, 'key' => 'jellyfin-5', 'name' => 'Jellyfin', 'service' => 'jellyfin', 'files' => 2, 'another' => 1, 'unmatched' => 0],
+            ['connectionId' => 2, 'key' => 'plex-2', 'name' => 'Plex', 'service' => 'plex', 'files' => 3, 'another' => 1, 'unmatched' => 1],
         ]], $repository->seriesOnServers([1, 2], ShownEpisodeKind::cases())->getValue(), 'Emby is off, and series 2 no server holds.');
         self::assertSame(0, $repository->seriesOnServers([1], [ShownEpisodeKind::Another])->getValue()[1][1]['unmatched'], 'A kind that is off counts no file.');
 
