@@ -762,29 +762,6 @@ class PlexApiClient
     }
 
     /**
-     * GET /activities: the updates of item metadata Plex makes now, each of which it lists as a
-     * `library.update.item.metadata` activity with its progress until it is done. Plex names the
-     * item only in the activity's subtitle, such as "7th Heaven S02", and gives no key of it.
-     *
-     * @return Result<list<array{id: string, title: string, subtitle: string}>>
-     */
-    public function metadataUpdates(string $baseUrl, #[\SensitiveParameter] string $token): Result
-    {
-        $activities = $this->getContainer($baseUrl, $token, '/activities');
-        if ($activities->isFailure()) {
-            return $activities;
-        }
-        $updates = [];
-        foreach (Cast::toList($activities->getValue()['Activity'] ?? null) as $activity) {
-            if (is_array($activity) && ($activity['type'] ?? null) === 'library.update.item.metadata') {
-                $updates[] = ['id' => Cast::toString($activity['uuid'] ?? ''), 'title' => Cast::toString($activity['title'] ?? ''), 'subtitle' => Cast::toString($activity['subtitle'] ?? '')];
-            }
-        }
-
-        return Result::successWithArray($updates, 'Plex lists ' . count($updates) . ' updates of metadata.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
      * PUT /library/metadata/{ratingKey}/refresh, which has Plex fetch an item's metadata again.
      *
      * @return Result<null>

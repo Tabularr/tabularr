@@ -10,7 +10,6 @@ use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderReach;
-use App\Web\Presenters\EpisodeOrderReaches;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeOrderWayAction;
 use App\Web\Presenters\InlineStatus;
@@ -129,8 +128,6 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
     $seasonPicks = true;
     $seasonCardLine = $card;
     $seasonCardOrders = $cardOrders;
-    $seasonOrderTip = $row->lines !== [];
-    $seasonOrderHint = EpisodeOrderReaches::hint($row);
     require __DIR__ . '/review-matches-seasons.php';
     ?>
     <?php if ($row->orderDoubt() !== ''): ?>
@@ -189,7 +186,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                             <?php elseif ($panel->state === EpisodeOrderReach::WORKING): ?>
                                 <?= Badge::open(BadgeTone::Neutral, attributes: ['data-order-waiting' => true]) . Spinner::html() . 'Working' . Badge::close() ?>
                             <?php elseif ($panel->state !== EpisodeOrderReach::ACTION): ?>
-                                <?= Badge::html($panel->stateWords(), $panel->state === EpisodeOrderReach::NOT_NEEDED ? BadgeTone::Neutral : BadgeTone::Info) ?>
+                                <?= Badge::html($panel->stateWords(), match ($panel->state) { EpisodeOrderReach::NOT_NEEDED => BadgeTone::Neutral, EpisodeOrderReach::CHECK => BadgeTone::Warning, default => BadgeTone::Info }) ?>
                             <?php endif; ?>
                             <?php $tabularrPanel = $panel->place === EpisodeOrderReach::TABULARR; ?>
                             <?php if ($tabularrPanel && $inTabularr && $undoVals !== ''): ?>
@@ -224,7 +221,13 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                     <?php elseif ($panel->fact !== ''): ?>
                         <p class="pm-reach__fact"><?= ViewEscape::escape($panel->fact) ?></p>
                     <?php endif; ?>
-                    <?php if ($panel->why !== ''): ?><p class="pm-reach__why"><?= ViewEscape::escape($panel->why) ?></p><?php endif; ?>
+                    <?php if ($panel->predicts): ?>
+                        <?php // The count from the server's own list of the order replaces the one from TMDB's or TVDB's episodes once it arrives.?>
+                        <p class="pm-reach__why" hx-get="<?= ViewEscape::escape('/partials/title/' . $row->titleId . '/set-episode-order/would-show?' . http_build_query(['connection' => $panel->connection, 'wish' => $panel->wish, 'server' => $panel->name], '', '&', PHP_QUERY_RFC3986)) ?>" hx-trigger="load" hx-swap="outerHTML"><?= ViewEscape::escape($panel->why) ?></p>
+                    <?php elseif ($panel->why !== ''): ?>
+                        <p class="pm-reach__why"><?= ViewEscape::escape($panel->why) ?></p>
+                    <?php endif; ?>
+                    <?php if ($panel->after !== ''): ?><p class="pm-reach__why"><?= ViewEscape::escape($panel->after) ?></p><?php endif; ?>
                 </li>
             <?php endforeach; ?>
         </ul>

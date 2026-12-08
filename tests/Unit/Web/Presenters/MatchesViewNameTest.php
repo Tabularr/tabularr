@@ -75,4 +75,16 @@ final class MatchesViewNameTest extends TestCase
             }
         }
     }
+
+    /**
+     * Wrong Episodes leaves out the files of a series that waits under Episode Matching, which Order
+     * Pending lists, so its legend says so, because an Episode Matching card counts every file a server
+     * shows wrong while Wrong Episodes can count none of them.
+     */
+    public function testWrongEpisodesSaysItLeavesOutTheSeriesOrderPendingLists(): void
+    {
+        $meanings = array_column(MatchesViewName::legend(MatchesArea::Servers), 'meaning', 'term');
+
+        self::assertSame('A media server shows the file as another episode, or matches it to no episode, and its series waits for nothing under Episode Matching. Order Pending lists the files of a series that waits there.', $meanings['Wrong Episodes']);
+    }
 }

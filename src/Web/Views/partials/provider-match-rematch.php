@@ -29,7 +29,7 @@ $from = Cast::toString($from ?? 'detail');
 $names = is_array($names ?? null) ? array_values(array_unique(array_filter(array_map(static fn(mixed $name): string => trim(Cast::toString($name)), $names), static fn(string $name): bool => $name !== ''))) : [];
 $fieldId = 'pm-rematch-' . $from . '-' . $titleId . '-' . $service;
 ?>
-<?php // While the provider is asked, the button shows the busy spinner in place of its icon, looks pressed in, and
+<?php // While the provider is asked, the button shows the busy spinner in place of its icon, keeps its own look, and
 // cannot be pressed again, until the candidates or the reason no answer came arrive.?>
 <form class="pm-rematch" hx-get="/partials/title/<?= $titleId ?>/rematch" hx-target="next .pm-rematch-results" hx-swap="innerHTML"
       hx-disabled-elt="find button" hx-indicator="find button">
