@@ -16,16 +16,23 @@ use App\MediaServer\EpisodeOrders\OrderResult;
 use App\MediaServer\EpisodeOrders\OrderRunReport;
 use App\MediaServer\EpisodeOrders\OrderServer;
 use App\MediaServer\EpisodeOrders\OrderWish;
+use App\MediaServer\Plexmatch\PlexmatchRecord;
+use App\MediaServer\Plexmatch\PlexmatchState;
+use App\MediaServer\Plexmatch\PlexmatchText;
 use App\MediaServer\SeriesWriters\SeriesWriters;
 use App\MediaServer\WatchHistory\UnreadWatchAccount;
 use App\MediaServer\WatchHistory\WatchHistoryStore;
 use App\MediaServer\WatchHistory\WatchState;
 use Tests\Support\EpisodeOrderDatabaseTest;
+use Tests\Support\FakePlexmatchReader;
 use Tests\Support\FakeShowOrders;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /** Setting, pinning, and undoing an order against the real schema and a media server in memory. */
 final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
 {
+    use CreatesTemporaryDirectories;
+
     public function testOnlyAnOrderTheShowOffersIsSent(): void
     {
         $report = $this->setOrder('order:nonsense');
@@ -111,6 +118,67 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         self::assertSame(['', 'The library\'s, The Movie Database (Aired)', 'tvdbDvd', 'TheTVDB (DVD)'], [$change?->orderBefore, $change?->orderBeforeName, $change?->orderAfter, $change?->orderAfterName]);
         self::assertSame('Some Show (2019)', $change?->title);
         self::assertSame([['/tv/Some Show']], $this->readAgain);
+    }
+
+    /**
+     * Plex keeps the episode number a `.plexmatch` hint gave a file after the series' order changes,
+     * so a Set to another order empties the hints Tabularr wrote and has Plex scan the folder, which
+     * undoes them. Plex 1.43 on the lab showed 20 files of a series as the wrong episode in TheTVDB's
+     * aired order while hints of TMDB's aired order stood, and every file right after the file was
+     * emptied and the folder scanned.
+     */
+    public function testASetToAnotherOrderEmptiesTheHintsTabularrWroteAndHasPlexScanTheFolder(): void
+    {
+        $folder = $this->seriesWithHints("ep: S01E02: S01E02.mkv\n", 'tmdbAiring');
+
+        $this->setOrder('order:tvdbDvd');
+
+        self::assertSame(['set 900 tvdbDvd'], $this->orders->asked);
+        self::assertSame(PlexmatchText::EMPTY, file_get_contents($folder . '/.plexmatch'), 'The hints are emptied, so Plex no longer numbers the files by them.');
+        self::assertSame(PlexmatchState::Emptied, $this->plexmatchRecords()->find($folder)->getValue()?->state, 'The record says the file is emptied, so Remove .plexmatch Files deletes it later.');
+        self::assertSame(['1 ' . $folder], $this->scanned(), 'Plex is asked to scan the folder, which undoes the hints.');
+    }
+
+    public function testASetLeavesHintsOfTheSameOrderAndAFileSomeoneElseChanged(): void
+    {
+        $folder = $this->seriesWithHints("ep: S01E02: S01E02.mkv\n", 'tvdbDvd');
+
+        $this->setOrder('order:tvdbDvd');
+
+        self::assertSame("ep: S01E02: S01E02.mkv\n", file_get_contents($folder . '/.plexmatch'), 'Hints of the order that is set stay.');
+        self::assertSame([], $this->scanned());
+
+        $this->orders->order = '';
+        $this->orders->asked = [];
+        $folder = $this->seriesWithHints("ep: S01E02: S01E02.mkv\n", 'tmdbAiring');
+        file_put_contents($folder . '/.plexmatch', "ep: S01E02: S01E02.mkv\n# Mine now.\n");
+
+        $this->setOrder('order:tvdbDvd');
+
+        self::assertSame(['set 900 tvdbDvd'], $this->orders->asked);
+        self::assertSame("ep: S01E02: S01E02.mkv\n# Mine now.\n", file_get_contents($folder . '/.plexmatch'), 'A file someone else changed is never touched.');
+        self::assertSame([], $this->scanned());
+    }
+
+    /** @return list<string> the folders Plex was asked to scan */
+    private function scanned(): array
+    {
+        self::assertNotNull($this->plexmatch);
+
+        return $this->plexmatch->scanned;
+    }
+
+    /** Moves the series to a folder that holds a `.plexmatch` Tabularr wrote with these hints of this order. */
+    private function seriesWithHints(string $text, string $order): string
+    {
+        $folder = str_replace('\\', '/', $this->createTemporaryDirectory('order-hints'));
+        file_put_contents($folder . '/.plexmatch', $text);
+        $this->exec("UPDATE media_titles SET title_path = '" . $folder . "' WHERE id = 1");
+        $this->plexmatch = new FakePlexmatchReader($folder, $folder);
+        $saved = $this->plexmatchRecords()->save(new PlexmatchRecord($folder, 1, PlexmatchState::Written, PlexmatchText::hash($text), [], $order));
+        self::assertTrue($saved->isSuccess(), $saved->getMessage());
+
+        return $folder;
     }
 
     public function testASeriesThatFollowsTheOrderIsLeftAlone(): void

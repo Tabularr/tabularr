@@ -14,6 +14,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\MediaServerService;
+use App\MediaServer\Plexmatch\PlexmatchOrderChange;
 use App\MediaServer\SeriesWriters\SeriesWriters;
 use App\MediaServer\Sync\MediaServerSync;
 use App\MediaServer\Sync\MediaServerSyncRequest;
@@ -55,6 +56,7 @@ final class EpisodeOrderRunner
         private readonly SeriesWriters $writers,
         private readonly KeptOrderRepository $kept,
         private readonly ResultHandler $resultHandler,
+        private readonly PlexmatchOrderChange $hints,
     ) {}
 
     /**
@@ -351,8 +353,17 @@ final class EpisodeOrderRunner
         if ($set->isFailure()) {
             return $set;
         }
+        // Plex keeps the number a hint of the app's .plexmatch gave a file after the order changes,
+        // so hints of another order are emptied, and a scan of the folder undoes them.
+        $emptied = $this->hints->emptyFor($server->connection, $titlePaths, $orderId);
+        if ($emptied->isSuccess() && $emptied->getValue() !== []) {
+            $this->hints->scan($server->connection, $server->baseUrl, array_values(array_unique(array_map(static fn(ServerShow $show): string => $show->libraryId, $shows))), $emptied->getValue());
+        }
         // A series set without a save has nothing to put back, whatever the run asks of the others.
         $outcome = $this->outcome($server, $plan->getValue(), $request->putBack && $save !== null, $save, $stop, $accounts);
+        if ($emptied->isFailure()) {
+            $outcome = $outcome->withWarning('Tabularr could not empty the .plexmatch file it wrote for the series, so ' . $server->typeLabel() . ' may still show files at the episodes its hints name');
+        }
         $this->syncAgain($server, $shows[0]);
         // The order is set by now, so a row that is not written is logged and calls it no other.
         $undo = $request->wishes[$target->titleId]->kind === OrderWishKind::Undo;

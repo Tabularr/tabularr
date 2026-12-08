@@ -11,8 +11,8 @@ use App\MediaServer\EpisodeOrders\KeptOrderSummary;
 use App\MediaServer\EpisodeOrders\OrderResult;
 use App\MediaServer\EpisodeOrders\PlannedEpisode;
 use App\MediaServer\EpisodeOrders\ServerShow;
-use App\MediaServer\EpisodeOrders\ShowOrder;
 use App\MediaServer\EpisodeOrders\ShownAs;
+use App\MediaServer\EpisodeOrders\ShowOrder;
 
 /**
  * One series in the Set Episode Order dialog, as its media server and the metadata service answered,

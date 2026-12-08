@@ -48,6 +48,8 @@ final readonly class EpisodeOrderReviewRow
      * @param list<string> $nextEpisodeServers The names of the media server types that show the series, which the warning names.
      * @param list<string> $withoutEpisodeNumber The paths of the series' files whose names hold no episode number, which the card lists.
      * @param list<EpisodeOrderUser> $usedBy The apps that use an order of the series, in the order of their icons.
+     * @param string $hintsOrder The Plex order, such as `tmdbAiring`, whose episode numbers a `.plexmatch` Tabularr
+     *                           wrote for the series gives its files, '' when Tabularr's file holds no hints.
      */
     public function __construct(
         public int $titleId,
@@ -81,6 +83,7 @@ final readonly class EpisodeOrderReviewRow
         public array $nextEpisodeServers = [],
         public array $withoutEpisodeNumber = [],
         public array $usedBy = [],
+        public string $hintsOrder = '',
     ) {}
 
     /**

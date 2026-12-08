@@ -95,4 +95,10 @@ final readonly class OrderOutcome
 
         return new self(implode('. ', $parts), $this->kind, $this->settled, $shown->waiting, $this->text, $this->kind, $seen, $shown->listedWrongText());
     }
+
+    /** The same outcome with one more sentence, which makes it a warning. */
+    public function withWarning(string $sentence): self
+    {
+        return clone($this, ['text' => implode('. ', array_filter([$this->text, $sentence], static fn(string $part): bool => $part !== '')), 'kind' => self::WARNING]);
+    }
 }

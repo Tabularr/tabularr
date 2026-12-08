@@ -225,7 +225,7 @@ final class EpisodeOrderReaches
             new EpisodeOrderReach(EpisodeOrderReach::SERVER, $server->name, $state, $why, $action, $server->logo, $wish, connection: $server->connectionKey, typeLabel: $server->typeLabel !== '' ? $server->typeLabel : 'Plex', predicts: $predicts, after: $after),
             $shows,
         );
-        $set = static function (string $failed, string $wish) use ($panel, $server, $line, $shows, $row, $dates, $today): EpisodeOrderReach {
+        $set = static function (string $failed, string $wish) use ($panel, $server, $line, $shows, $row, $dates, $today, $tvdb): EpisodeOrderReach {
             $no = self::noCount($line, 'what ' . $server->name . ' would show in it');
             if ($no !== null) {
                 return $panel($no[0], $no[1]);
@@ -240,7 +240,12 @@ final class EpisodeOrderReaches
                 ? $panel(EpisodeOrderReach::ACTION, $failed, EpisodeOrderWayAction::SetInPlex, $wish)
                 : $panel(EpisodeOrderReach::ACTION, $would, EpisodeOrderWayAction::SetInPlex, $wish, $server->connectionKey !== '', $now);
 
-            return $fewer ? $reach->withWarn($server->name . ' would show fewer files as the right episode in this order than it shows now.') : $reach;
+            $warn = implode(' ', array_filter([
+                $fewer ? $server->name . ' would show fewer files as the right episode in this order than it shows now.' : '',
+                self::hintsOfAnother($row, $line->plexOrderId($tvdb ? ExternalIdScheme::Tvdb : ExternalIdScheme::Tmdb)),
+            ], static fn(string $part): bool => $part !== ''));
+
+            return $warn !== '' ? $reach->withWarn($warn) : $reach;
         };
         if ($server->line === $card && $server->state === '') {
             if ($shows === null || $shows->wrong() === 0) {
@@ -279,6 +284,22 @@ final class EpisodeOrderReaches
         }
 
         return $set($failed, $wish);
+    }
+
+    /**
+     * The sentence that says Set in Plex empties the hints of the `.plexmatch` Tabularr wrote, where
+     * they give the files the episodes of another order than the one the Set sets, because Plex
+     * keeps those episodes after the order changes. '' where Tabularr's file holds no other order.
+     */
+    private static function hintsOfAnother(EpisodeOrderReviewRow $row, string $orderId): string
+    {
+        if ($row->hintsOrder === '' || $row->hintsOrder === $orderId) {
+            return '';
+        }
+        $named = array_find($row->lines, static fn(EpisodeOrderLine $one): bool => !$row->isTvdb($one) && $one->plexOrderId(ExternalIdScheme::Tmdb) === $row->hintsOrder);
+
+        return 'Tabularr wrote a .plexmatch file that gives the files of this series their episodes in ' . ($named?->name() ?? 'another order')
+            . ', and Plex keeps those episodes in another order, so Set in Plex empties that file and has Plex scan the series\' folder again.';
     }
 
     /**

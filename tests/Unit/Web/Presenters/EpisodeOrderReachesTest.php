@@ -201,6 +201,33 @@ final class EpisodeOrderReachesTest extends TestCase
         self::assertSame(['Plex Main would show all 10 files as the right episode.', ''], [$better->why, $better->warn]);
     }
 
+    /**
+     * Plex keeps the numbers of a .plexmatch Tabularr wrote after another order is set, so Set in
+     * Plex says before its button that it empties those hints, and says nothing of them on the
+     * order the hints hold.
+     */
+    public function testSetInPlexSaysBeforeTheSetThatItEmptiesTheHintsOfAnotherOrder(): void
+    {
+        $lines = [self::dvd(), self::aired(), self::tvdb()];
+        $right = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex')];
+        $hinted = self::row($lines, [self::tabularr(1), self::plex(1, [0, 1])], $right, hintsOrder: 'tmdbAiring');
+
+        $dvd = self::named($hinted->reaches(0, new DateFormatter()), 'Plex Main');
+        self::assertSame(EpisodeOrderReach::ACTION, $dvd->state);
+        self::assertSame(
+            'Tabularr wrote a .plexmatch file that gives the files of this series their episodes in TMDB Aired, and Plex keeps those episodes in another order, so Set in Plex empties that file and has Plex scan the series\' folder again.',
+            $dvd->warn,
+        );
+
+        $tvdb = self::named(self::row($lines, [self::tabularr(1), self::plex(1, [0, 1])], $right, hintsOrder: 'tvdbDvd')->reaches(0, new DateFormatter()), 'Plex Main');
+        self::assertStringContainsString('in another order, and Plex keeps', $tvdb->warn, 'An order no line of the card holds is named as another order.');
+
+        $same = self::named(self::row($lines, [self::tabularr(1), self::plex(0, [0, 1])], $right, hintsOrder: 'tmdbAiring')->reaches(1, new DateFormatter()), 'Plex Main');
+        self::assertStringNotContainsString('.plexmatch', $same->warn, 'The order the hints hold keeps them.');
+        $none = self::named(self::row($lines, [self::tabularr(1), self::plex(1, [0, 1])], $right)->reaches(0, new DateFormatter()), 'Plex Main');
+        self::assertSame('', $none->warn);
+    }
+
     /** OWNER-ORDER-CARD-ONE-ORDER 5: Set in Tabularr says what it does for the card's order. */
     public function testSetInTabularrSaysWhatTheOrderWouldDo(): void
     {
@@ -660,7 +687,7 @@ final class EpisodeOrderReachesTest extends TestCase
      * @param list<EpisodeServerShows> $servers
      * @param array<int, int> $onDisk
      */
-    private static function row(array $lines, array $usedBy = [], array $servers = [], string $managedBy = '', array $onDisk = [1 => 10], bool $randomized = false): EpisodeOrderReviewRow
+    private static function row(array $lines, array $usedBy = [], array $servers = [], string $managedBy = '', array $onDisk = [1 => 10], bool $randomized = false, string $hintsOrder = ''): EpisodeOrderReviewRow
     {
         return new EpisodeOrderReviewRow(
             1,
@@ -684,6 +711,7 @@ final class EpisodeOrderReachesTest extends TestCase
             tvdbUrl: 'https://thetvdb.com/series/dark',
             tvdbId: '121361',
             usedBy: $usedBy,
+            hintsOrder: $hintsOrder,
         );
     }
 }
