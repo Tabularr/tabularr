@@ -1477,6 +1477,18 @@ All notable changes to this project are documented here. The format follows
   A branch that adds or changes a table now runs, in `php tools/gate.php check`, every test that
   checks a rule against the whole schema, such as the names of tables and the list of what a new
   database starts over, so a problem a landing would find shows in the check first.
+- **Internal — A worktree's preview updates the shared database copy only with develop's schema
+  steps.** On the main checkout's data root, `tools/preview-server.php` compares each schema step's
+  file with develop's and refuses to start a worktree with a step develop does not have, a copy newer
+  than the worktree's code, or another database at another schema in `TABULARR_DB_PATH`, naming both
+  schemas and the private data root to use instead. A worktree level with develop still brings an
+  older copy up, as the main checkout would. While the preview runs, the app holds to the steps the
+  tool compared and shows a page that says why, instead of starting a migration, when a merge
+  changes them.
+- **Docs — The guides say how a worktree's preview treats the shared database copy.**
+  docs/RUNNING_LOCALLY.md "A worktree preview on the shared copy", the developer guide, and
+  CLAUDE.md say which worktree may update the copy, what the tool refuses, and how to try a worktree
+  with its own steps on a private data root that holds a copy of the database.
 - **Performance — A Folder View opened while a library scan runs opens in about 300 ms.** Each
   batch of files a scan saves used to make Tabularr count the whole view again, so on a library
   of a million files a filtered Folder View, such as one that shows only series, took 1 to 2.5
