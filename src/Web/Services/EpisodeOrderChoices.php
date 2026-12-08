@@ -96,10 +96,12 @@ class EpisodeOrderChoices
         if (!$chosen->noticeIsError) {
             return Result::successWithString('Undone. Tabularr numbers this series as it did before, and ' . $chosen->providerLabel . ' fetches its episodes again in the background.', 'Use undone.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
-        $at = strpos($chosen->notice, self::SAVED_BUT);
+        // The first source the Undo saves again is the one the series had, so the sentence that names a new one is left out.
+        $notice = str_replace(' ' . $chosen->providerLabel . self::FIRST_NOW, '', $chosen->notice);
+        $at = strpos($notice, self::SAVED_BUT);
 
         return Result::successWithString(
-            'Undone, and the order chosen before is saved again' . ($at === false ? '. ' . $chosen->notice : ', but ' . substr($chosen->notice, $at + strlen(self::SAVED_BUT))),
+            'Undone, and the order chosen before is saved again' . ($at === false ? '. ' . $notice : ', but ' . substr($notice, $at + strlen(self::SAVED_BUT))),
             'Use undone without a refetch.',
             LogLevel::Notice,
         )->withCategory(LogCategory::forClass(self::class));
@@ -171,7 +173,8 @@ class EpisodeOrderChoices
             return self::invalid('The title is not a series.');
         }
         $done = $saved->getValue();
-        $says = $moved === null ? '' : ' ' . $built->providerLabel . self::FIRST_NOW;
+        // Only a save that put the chosen order's provider first says so, and an Undo leaves the sentence out.
+        $says = $moved !== null && $after->getValue()[MetadataChoicePart::FirstSource->value] === $service ? ' ' . $built->providerLabel . self::FIRST_NOW : '';
         $notice = match (true) {
             $done->titleIds === [] => $built->withNotice('Nothing changed, because the series has this episode order already.'),
             $done->warns           => $built->withNotice(self::SAVED_BUT . (string) preg_replace('/^The /', 'the ', implode(' ', $done->problems)) . $says, true, $moved),
