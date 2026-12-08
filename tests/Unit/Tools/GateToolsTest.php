@@ -76,6 +76,47 @@ final class GateToolsTest extends TestCase
         self::assertStringContainsString('maximumNumberOfProcesses: 1', (string) file_get_contents($this->tree . '/work/phpstan.neon'));
     }
 
+    /**
+     * A branch that moves a dependency, or changes what PHPStan is told, can break a file it does
+     * not touch, so the check runs PHPStan on the whole tree, as a landing does. Moving
+     * nikic/php-parser to 5.9 passed a check that read only the changed files, and the landing
+     * found two rules whose argument lists the new parser widened.
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function wholeTreeChanges(): iterable
+    {
+        yield 'the lock file' => ['composer.lock'];
+        yield 'the package list' => ['composer.json'];
+        yield 'the configuration' => ['phpstan.neon'];
+        yield 'the baseline' => ['phpstan-baseline.neon'];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('wholeTreeChanges')]
+    public function testACheckOfABranchThatMovesADependencyRunsPhpstanOnTheWholeTree(string $changed): void
+    {
+        file_put_contents($this->tree . '/phpstan.neon', "parameters:\n    paths:\n        - src\n");
+        @mkdir($this->tree . '/src');
+        file_put_contents($this->tree . '/src/A.php', "<?php\n");
+        if (!is_file($this->tree . '/' . $changed)) {
+            file_put_contents($this->tree . '/' . $changed, "{}\n");
+        }
+        mkdir($this->tree . '/work');
+        $tools = new \GateTools($this->tree, $this->tree . '/work', $this->tree . '/state');
+
+        $phpstan = array_values(array_filter($tools->onChanged([$changed => 'M', 'src/A.php' => 'M']), static fn(\GateUnit $unit): bool => $unit->name === \GateTools::PHPSTAN));
+
+        self::assertCount(1, $phpstan);
+        self::assertNotContains('-c', $phpstan[0]->command, 'The whole tree runs with the repository\'s own configuration.');
+        self::assertNotContains('src/A.php', $phpstan[0]->command, 'and no list of files.');
+        self::assertTrue(\GateTools::analyzesTheWholeTree([$changed => 'M']));
+    }
+
+    public function testACheckOfOtherFilesRunsPhpstanOnTheChangedFilesOnly(): void
+    {
+        self::assertFalse(\GateTools::analyzesTheWholeTree(['src/A.php' => 'M', 'docs/composer.lock' => 'M', 'tools/lint/package-lock.json' => 'M']));
+    }
+
     public function testACheckOfABranchThatAddsAConnectionTypeAnalyzesTheFilesThatNameIt(): void
     {
         $module = static fn(string $name, string $type): string => "<?php\nnamespace App\\Connections\\{$name};\nfinal class {$name}Module\n{\n    public static function descriptors(): array\n    {\n        return [(object) ['type' => '{$type}']];\n    }\n}\n";

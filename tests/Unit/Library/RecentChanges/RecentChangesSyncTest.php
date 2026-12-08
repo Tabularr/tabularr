@@ -1157,6 +1157,36 @@ final class RecentChangesSyncTest extends TestCase
     }
 
     /**
+     * A change stamped in the same second as the walk's moment may have been saved after the walk
+     * began and after it passed that movie's page, because a stamp counts whole seconds, so the walk
+     * does not answer it and the next run reads it.
+     */
+    public function testAChangeInTheSameSecondAsTheWalksMomentIsLeftToTheNextRun(): void
+    {
+        $this->connections = [self::connection('plex_main', 'plex')];
+        $this->libraryPaths = ['/lib'];
+        $began = self::NOW - 4_000;
+        $this->storeCursor($began, [], 'plex_main');
+        $this->holdMovies(3_000);
+        $walkFrom = self::NOW - 100;
+        $same = new ConnectionChange('same:' . $walkFrom, $walkFrom, ['/lib/Movie 2500/Movie 2500.mkv']);
+        $this->answers = self::floodParts(3, $began, $walkFrom, [2 => [$same]]);
+        $passes = $this->walkingServer();
+
+        $outcome = $this->sync()->run(self::NOW, static fn(): bool => true);
+
+        self::assertSame(1, self::walksOf($passes, '/lib'), 'The library is walked once.');
+        $row = $this->cursorRows()[0];
+        self::assertStringNotContainsString('same:', $row[2], 'The change in the walk\'s own second is not counted as seen.');
+        self::assertStringContainsString('the next run reads the 1 that Plex changed after the walk began', $outcome->sentence());
+
+        $this->answers = [Result::successWithObject(new ConnectionChangePage([$same], null, ['section:8' => '2:2']))];
+        $this->sync()->run(self::NOW + 900, static fn(): bool => true);
+
+        self::assertSame(['/lib/Movie 2500'], $passes[1], 'The next run reads the movie.');
+    }
+
+    /**
      * A run that its limit stops after the walk keeps the walk's moment in the cursor's state, so
      * the run that finishes the read does not move the cursor past a change the walk left.
      */

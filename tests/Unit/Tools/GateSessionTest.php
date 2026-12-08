@@ -134,6 +134,39 @@ final class GateSessionTest extends TestCase
     }
 
     /**
+     * A script under bin/ or web/ that requires a file of src/ by hand runs it with no autoloader,
+     * so a change to that file, or to a file it requires by hand in turn, can break the script
+     * though no test names the changed file. bin/disk-answer.php requires ShareRootCheck.php under
+     * `php -n`, and a branch that made ShareRootCheck call another class passed its check while
+     * DiskQuestionsTest, which names only the script, failed the landing.
+     */
+    public function testATestOfAScriptRunsWhenAFileTheScriptLoadsByHandChanges(): void
+    {
+        $this->commit([
+            'bin/answer.php' => "<?php\nrequire_once __DIR__ . '/../src/Files/Check.php';\n",
+            'web/other.php' => "<?php\nrequire __DIR__ . '/../vendor/autoload.php';\n",
+            'src/Files/Check.php' => "<?php\nrequire_once __DIR__ . '/Helper.php';\n",
+            'src/Files/Helper.php' => "<?php\n",
+            'src/Files/Unrelated.php' => "<?php\n",
+            'tests/Unit/AnswerTest.php' => "<?php 'bin/answer.php';\n",
+            'tests/Unit/OtherTest.php' => "<?php 'web/other.php';\n",
+        ], 'tests');
+        $this->git('checkout', '-q', '-b', 'mine');
+        $this->commit(['src/Files/Helper.php' => "<?php // changed\n"], 'a hand-loaded file');
+
+        self::assertSame(['bin/answer.php'], \GateSession::handLoaders($this->root . '/repo', ['src/Files/Helper.php']), 'A file required by a file the script requires counts.');
+        self::assertSame([], \GateSession::handLoaders($this->root . '/repo', ['src/Files/Unrelated.php']));
+        self::assertSame(['bin/answer.php'], \GateSession::handLoaders($this->root . '/repo', ['bin/answer.php']), 'The script itself counts.');
+
+        $result = $this->gate('check');
+
+        self::assertSame(0, $result['exit'], $result['out']);
+        $ran = array_map(static fn(string $path): string => substr(basename($path, 'Test.php'), 5), glob($this->root . '/runs-*') ?: []);
+        self::assertContains('Answer', $ran, $result['out']);
+        self::assertNotContains('Other', $ran, $result['out']);
+    }
+
+    /**
      * A test that reads a constant of some names from every class of a folder declares it with the
      * ReadsConstants attribute, so a check runs it when a changed PHP file there declares one of
      * those names, though the class does not name the test. WindowsDataDeletionTest reads every

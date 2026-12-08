@@ -199,6 +199,38 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
+     * An order's name, a server's name, and a series' name holding every character HTML gives a
+     * meaning to, a backtick, right-to-left text, and 300 characters are each escaped exactly once
+     * wherever the open card shows them: in the table, the finding, the panel heading, the panels,
+     * and the buttons' tooltips and confirms.
+     */
+    public function testAnOpenCardEscapesEveryNameExactlyOnce(): void
+    {
+        $odd = '<b>&"\'`' . "\u{202E}" . 'שם' . str_repeat('x', 288);
+        $escaped = htmlspecialchars($odd, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $line = new EpisodeOrderLine('themoviedb', 'TMDB', $odd, 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $tvdb = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], null, true);
+        $plex = new EpisodeServerShows(4, $odd, 'plex', 2, 0, 0, true, 'Plex');
+        $row = new EpisodeOrderReviewRow(5, $odd, 2024, '/tv/' . $odd, 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line, $tvdb], '', '', '', false, true, null, servers: [$plex], tmdbService: 'themoviedb', tmdbId: '7');
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', [
+            'row' => $row,
+            'done' => null,
+            'cardOrder' => 'themoviedb|alternate:g1',
+        ]);
+
+        self::assertStringContainsString('data-card-panels', $html, 'probe: the card is open');
+        self::assertStringNotContainsString('<b>', $html, 'No name is left unescaped.');
+        self::assertStringNotContainsString('&amp;amp;', $html, 'No name is escaped twice.');
+        self::assertStringNotContainsString('&amp;lt;', $html, 'No name is escaped twice.');
+        self::assertStringNotContainsString('&amp;quot;', $html, 'No name is escaped twice.');
+        self::assertStringNotContainsString('&amp;#039;', $html, 'No name is escaped twice.');
+        self::assertStringContainsString($escaped, $html, 'The whole name is kept.');
+        $texts = (string) preg_replace('/<[^>]*>/', '', $html);
+        self::assertStringNotContainsString('<', html_entity_decode((string) preg_replace('/' . preg_quote($escaped, '/') . '/', '', $texts), ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'No other text holds a bracket once the names are taken out.');
+    }
+
+    /**
      * A series no Plex server shows has no In Plex column, and its heading of the fit column wraps
      * rather than run into Specials, which stands next to it without In Plex.
      */

@@ -1623,7 +1623,9 @@ All notable changes to this project are documented here. The format follows
   whole 10 minutes, and left the next run to start from the same place. The first read of the
   library now answers every change the server made there before it began, the later parts read
   only the titles they name in other libraries, and the next run asks only for what the server
-  changed after that read began.
+  changed after that read began. A change the server made in the same second as the read began is
+  read again by the next run, because a server's times count whole seconds, so the read may have
+  passed that title before the server saved it.
 - **Docs — The website calls each view of Metadata Matches by the name the app gives it.** The
   manual still said Not Found where the app says Title: No Match, the home page named the Media
   Server Episodes step, which is Media Server Matching, Compare Providers named an Open Missing

@@ -504,8 +504,8 @@ class RecentChangesSync
      * cursor, the service, or the library lookup did not answer, and what the next run does.
      *
      * A title in a library that `$walked` holds is answered by that walk when every change that
-     * names it was stamped no later than the newest change the read had taken before the walk
-     * began, and is not read again. A title changed after that is left to the next read: its later
+     * names it was stamped before the second of the newest change the read had taken before the
+     * walk began, and is not read again. A title changed after that is left to the next read: its later
      * changes are not taken in, and the cursor's `since` moves no further than that moment, kept
      * under {@see ConnectionChangeCursor::WALKED_THROUGH} until the read finishes, so the next read
      * lists them again.
@@ -762,9 +762,10 @@ class RecentChangesSync
     /**
      * Splits the titles a part names to read again into those a walk earlier in the run answered
      * and those it did not. A title in a walked library is answered when each change that names it
-     * has no stamp or was stamped no later than the walk's moment, because the walk began after the
-     * read had taken a change of that moment, and an item saved before the walk began was read by
-     * it as it is now. A change with no stamp comes from a feed whose cursor moves no further than
+     * has no stamp or was stamped before the walk's moment, because the walk began after the read
+     * had taken a change of that moment, and an item saved before the walk began was read by it as
+     * it is now. A change stamped in the moment's own second is not answered, because a stamp
+     * counts whole seconds, so the item may have been saved in that second after the walk passed it. A change with no stamp comes from a feed whose cursor moves no further than
      * the moment its read began, which was before the walk, so a change after that moment is listed
      * again by the next read. A title with a change stamped later is left whole to the next read, and
      * the moment is the furthest the cursor moves. A title of a library walked with no stamp to
@@ -802,7 +803,7 @@ class RecentChangesSync
                 $read[] = $title;
                 continue;
             }
-            $later = array_filter($titleChanges[$title] ?? [], static fn(?int $stamp): bool => $stamp !== null && ($moment === null || $stamp > $moment));
+            $later = array_filter($titleChanges[$title] ?? [], static fn(?int $stamp): bool => $stamp !== null && ($moment === null || $stamp >= $moment));
             if ($later === []) {
                 $answered++;
                 continue;
