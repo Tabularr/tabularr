@@ -281,12 +281,12 @@ final class MetadataLockTasksTest extends TestCase
             yield $refusal->name => [$refusal, in_array($refusal, [LockRefusal::LockedAlready, LockRefusal::NothingToUnlock], true), match ($refusal) {
                 LockRefusal::NotThere        => 'It is not in Plex',
                 LockRefusal::Busy            => 'Another task is working on the series',
-                LockRefusal::AnotherWork     => 'Plex shows it as another series',
+                LockRefusal::AnotherWork     => 'A media server shows it as another series',
                 LockRefusal::NotAllowed      => "Allow Locking Metadata is off in Tabularr's Attic connection",
                 LockRefusal::NothingToLock   => 'Nothing in the series or movie can be locked',
                 LockRefusal::LockedAlready   => 'It is locked already',
                 LockRefusal::NothingToUnlock => 'The series or movie has nothing to unlock',
-                LockRefusal::AnotherServer   => 'Its locks are on another Plex server',
+                LockRefusal::AnotherServer   => 'Its locks are on another media server',
             }];
         }
     }

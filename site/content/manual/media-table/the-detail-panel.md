@@ -123,7 +123,7 @@ When you marked a title as not on TMDB or TVDB, the ID at the top of the panel i
 
 Below the match, TMDB's and TVDB's sources show what Tabularr keeps of the title for the media table, such as its networks, its vote count, and its next episode, and, for a connection that keeps *Detailed*, lists such as its keywords and other names. A list shows its first 20 names, and a button under them shows the rest.
 
-If {task:20c92dd9} locked the titles or summaries of a series or a movie, Plex's source says what it locked and when, with *Unlock*.
+If {task:20c92dd9} locked the titles or summaries of a series or a movie, the source of each server it locked them in, Plex, Jellyfin, or Emby, says what it locked and when, with *Unlock*.
 
 If you chose a first source for the title, the *Sources* tab marks it and says what it left empty, and *Metadata Choices* in the title's details on the *Overview* tab lists what you chose. [Metadata choices](metadata-choices.md) covers both.
 

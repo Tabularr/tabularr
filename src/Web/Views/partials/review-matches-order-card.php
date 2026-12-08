@@ -129,6 +129,8 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
     $seasonPicks = true;
     $seasonCardLine = $card;
     $seasonCardOrders = $cardOrders;
+    $seasonOrderTip = $row->lines !== [];
+    $seasonOrderHint = EpisodeOrderReaches::hint($row);
     require __DIR__ . '/review-matches-seasons.php';
     ?>
     <?php if ($row->orderDoubt() !== ''): ?>
@@ -160,10 +162,9 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
         </ul>
     <?php endif; ?>
     <?php if ($cardLine === null): ?>
-        <?php if ((string) $finding !== '' || $row->lines !== []): ?>
+        <?php if ((string) $finding !== ''): ?>
             <div class="pm-finding" data-card-finding>
-                <?php if ((string) $finding !== ''): ?><p class="pm-finding__line"><?= $finding->namedHtml() ?></p><?php endif; ?>
-                <?php if ($row->lines !== []): ?><p class="pm-finding__hint"><?= ViewEscape::escape(EpisodeOrderReaches::hint($row)) ?></p><?php endif; ?>
+                <p class="pm-finding__line"><?= $finding->namedHtml() ?></p>
             </div>
         <?php endif; ?>
     <?php else: ?>

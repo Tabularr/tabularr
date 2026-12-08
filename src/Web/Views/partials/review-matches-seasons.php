@@ -5,9 +5,14 @@ declare(strict_types=1);
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\Json;
+use App\Web\Config\Icon;
+use App\Web\Help\HelpTip;
+use App\Web\Presenters\Callout;
+use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeOrderUser;
+use App\Web\Presenters\HelpTipCallout;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -21,7 +26,9 @@ use App\Web\Presenters\ViewEscape;
  *
  * In an Episode Matching card, `$seasonPicks` is true: each order's name is a button that opens
  * the card on that order, which washes its row in the accent highlight, and clicked again closes
- * it, so the order the card's panels are about is the washed row and no row is ever bold. Each
+ * it, so the order the card's panels are about is the washed row and no row is ever bold. A small
+ * Guide callout before the table says so where the card lists orders, until a person closes it for
+ * good through its help tip. Each
  * order's name is isolated, because a TMDB episode group's name is written by anyone on TMDB and
  * may run right to left. Three columns after the names say which apps use each order, how many
  * files each order holds at their own numbers, TheTVDB's row included, and whether Plex offers it,
@@ -46,12 +53,16 @@ use App\Web\Presenters\ViewEscape;
  * @var int|null $seasonCardLine The line of the order the card is open on, whose row is washed, or null for a closed card.
  * @var list<string> $seasonCardOrders What a click on each line's name sends, by line.
  * @var bool $seasonInfo Whether the order columns show with no button, on the Order tab.
+ * @var bool $seasonOrderTip Whether the card lists orders, so the callout that says what a click on a name does may stand before the table.
+ * @var string|null $seasonOrderHint What a click on an order's name shows, naming the places the card's order reaches, or null for the general sentence.
  */
 $seasonTitleId ??= 0;
 $seasonPicks ??= false;
 $seasonCardLine ??= null;
 $seasonCardOrders ??= [];
 $seasonInfo ??= false;
+$seasonOrderTip ??= false;
+$seasonOrderHint ??= 'Click an order\'s name to see what it would do in Tabularr, on each media server, in your files, and on its provider.';
 $picks = $seasonPicks && $seasonTitleId > 0 && !$seasonInfo;
 // The columns of the card, which the Order tab shows too.
 $columns = $picks || $seasonInfo;
@@ -65,6 +76,9 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
 <div class="pm-season-block<?= $seasonInfo ? ' pm-season-block--info' : '' ?>"<?= $seasonInfo ? '' : ' data-season-block data-on-mount="review-matches.seasons-mount"' ?>>
     <?php if (!$columns): ?>
         <p class="pm-season-marks" data-season-marks></p>
+    <?php endif; ?>
+    <?php if ($picks && $seasonOrderTip && HelpTipCallout::of($helpTipCallout ?? null)->shows(HelpTip::EpisodeOrderNames)): ?>
+        <?= Callout::html($seasonOrderHint, CalloutTone::Guide, Icon::Guide, small: true, extra: 'pm-order-tip', tip: HelpTip::EpisodeOrderNames) ?>
     <?php endif; ?>
     <div class="pm-seasons-box">
         <table class="pm-seasons<?= $columns ? ' pm-seasons--orders' : '' ?>"<?= $usersColumn ? ' style="--pm-users-icons: ' . $usersIcons . '"' : '' ?>>

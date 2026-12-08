@@ -75,9 +75,9 @@ final class TimedShowOrders implements MediaServerShowOrders
     }
 
     #[Override]
-    public function updating(Connection $connection, string $baseUrl): Result
+    public function updating(Connection $connection, string $baseUrl, ServerShow $show): Result
     {
-        return $this->timed(__FUNCTION__, fn(): Result => $this->orders->updating($connection, $baseUrl));
+        return $this->timed(__FUNCTION__, fn(): Result => $this->orders->updating($connection, $baseUrl, $show));
     }
 
     #[Override]

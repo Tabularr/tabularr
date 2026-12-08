@@ -651,7 +651,7 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringNotContainsString('is-card-order', $closed);
         self::assertStringNotContainsString('data-card-panels', $closed);
         self::assertStringContainsString('<p class="pm-finding__line"><span class="order-name">TMDB Seasons &lt;i&gt;</span> has all 2 files at the same episode number.</p>', $closed);
-        self::assertStringContainsString('<p class="pm-finding__hint">Click an order&#039;s name to see what it would do in Tabularr, your files, TMDB, and TVDB.</p>', $closed);
+        self::assertStringNotContainsString('pm-finding__hint', $closed, 'No line under the table says what a click on a name does, because the callout before it does.');
         self::assertMatchesRegularExpression('~<button type="button" class="pm-seasons__label pm-seasons__pick pm-seasons__pick--card" aria-pressed="false" hx-get="/partials/title/1/episode-order-card" hx-vals="\{&quot;card_order&quot;:&quot;themoviedb\|aired:&quot;\}"~', $closed, 'TMDB Aired\'s name opens the card on it.');
 
         $open = $view('themoviedb|aired:');

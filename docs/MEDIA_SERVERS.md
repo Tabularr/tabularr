@@ -1190,7 +1190,7 @@ sets it, and takes it back. The manual's
 | `EpisodeOrderPlanner` | Reads the show in every library, answers an `OrderWish` with one of its orders, and plans the change. |
 | `WatchMarkMoves` | Says where the watch marks go in a change. |
 | `EpisodeOrderRunner` | Saves, sets, waits, compares, and puts back, one series after another. A pin in one library saves nothing, because it moves no episode. |
-| `OrderSettler` | Waits until a series shows the new order. It asks the port's `updating()` every half second, which Plex answers from the `library.update.item.metadata` activity under `/activities`, reads the episodes only once the server is done, and ends at two equal reads half a second apart in which every episode that was to change did. A server that cannot say keeps two equal reads three seconds apart. |
+| `OrderSettler` | Waits until a series shows the new order. It asks the port's `updating()` every half second, which Plex answers from the `library.update.item.metadata` activities under `/activities`, each marked by whether its subtitle names the series, such as "7th Heaven S02". Only an update of the series holds the wait, which logs each one once and reads the episodes only once it is done, and two equal reads half a second apart in which every episode that was to change did end it. While Plex lists only updates of other items, the series' update may wait behind them, so two equal reads three seconds apart end the wait, as on a server that cannot say. |
 | `OrderChangeRepository` | Keeps the last change of each show in `mediaserver_order_changes`, which Undo writes back. |
 | `KeptOrderRepository` | Keeps what the dialog read of each series, and each metadata service listing, in `runtime.db`. |
 | `KeptShowOrders` | Answers the port from a series' kept read, and asks the server only for what the read lacks. |
@@ -1279,7 +1279,8 @@ series or movie a row, and their labels still name Plex alone, because a rename 
 [TASK_ENGINE.md "Task identity"](TASK_ENGINE.md#task-identity) says. `MediaServerMetadataLocks` is the
 port, which `PlexMetadataLocks` serves for Plex and `JellyfinFamilyMetadataLocks` for Jellyfin and Emby.
 Each says whether the server knows what an item is, as `LockItem::$known`: Plex by a GUID of its own,
-`plex://`, and Jellyfin and Emby by an ID of a provider in `ProviderIds`.
+`plex://`, and Jellyfin and Emby by an ID of a provider in `ProviderIds`. A season of theirs counts as known,
+because Emby on the lab gave no season such an ID, and the lock reaches a season only through a known episode.
 
 | Class | Does |
 |---|---|
@@ -1355,6 +1356,28 @@ Plex 1.43.3, measured 2026-11-25.
   none of its locks.
 - A refresh and a change of order keep a locked title and summary. The GUID, the IDs, Plex's own
   images, the cast, and the directors change.
+
+### What Jellyfin and Emby do with a lock
+
+Jellyfin 10.11.11 and Emby 4.9.5.0, measured 2026-12-07 on lab guests whose servers reach no provider.
+
+- An item keeps its locked fields in `LockedFields`, a list of names such as `Name` and `Overview`, written
+  with that casing on both servers, and a lock of the whole item in `LockData`. A listing,
+  `/Items?Ids=…&UserId=…`, answers both only when its `Fields` name `Settings`, and neither when they name
+  `LockedFields`. Jellyfin's listing never answers `PresentationUniqueKey`, so the sync stores no GUID for its
+  items and the lock compares two empty ones, while Emby's answers it.
+- `POST /Items/{id}` replaces every field of the item with what the request holds, so a lock reads the whole
+  item, adds or takes out `Name` and `Overview`, and posts it all back, which `JellyfinFamilyItemEditor` does.
+  Emby answers the whole item only to `/Users/{user}/Items/{id}` and 404 to `/Items/{id}`, and Jellyfin
+  answers it to both. Both answer 204. Nothing else of the item changed, `DisplayOrder` went back as it was
+  read, and a watched mark and its play count stayed.
+- A refresh keeps a locked title and summary, with `ReplaceAllMetadata` false and true alike.
+- With an NFO file beside the video that names no locked fields, a refresh of Emby with `ReplaceAllMetadata`
+  true keeps the locked text but empties `LockedFields`, so the refresh after it replaces the text. The same
+  refresh after an unlock takes the NFO file's title and plot. Jellyfin read no NFO file the test wrote, so the
+  lab showed its lock holding but not a refresh that replaces an unlocked text.
+- A request locks one item, so a dry run still costs one listing per 100 items, and a lock one read and one
+  post per item.
 
 ## The .plexmatch files
 

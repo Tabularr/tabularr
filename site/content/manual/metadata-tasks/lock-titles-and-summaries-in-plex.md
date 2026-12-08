@@ -29,7 +29,7 @@ A media server fetches the title and summary of an episode or a movie again when
 
 <!-- fold What is a locked field? -->
 
-When you edit a field in Plex, a small padlock beside it turns on. It tells Plex to keep what the field says. Opening the same dialog and turning the padlock off gives the field back to Plex. Jellyfin and Emby keep the same choice as a list of locked fields, which the Edit Metadata dialog of an item shows as checkboxes under Lock Metadata, and Name and Overview are two of them. The task turns on the same padlock or checkbox, without changing the text.
+When you edit a field in Plex, a small padlock beside it turns on. It tells Plex to keep what the field says. Opening the same dialog and turning the padlock off gives the field back to Plex. Jellyfin and Emby keep the same choice as a list of locked fields of each item, which its Edit Metadata dialog shows as checkboxes, and Name and Overview, the title and the summary, are two of them. The task turns on the same padlock or checkbox, without changing the text.
 
 <!-- /fold -->
 
@@ -124,6 +124,10 @@ Plex keeps what you watched, and the order of a series, for the whole server. A 
 ### A whole item locked in Jellyfin or Emby
 
 The Edit Metadata dialog of Jellyfin and Emby can also lock an item as a whole, which keeps every field. The task counts such an item's title and summary as locked already, and it never turns that lock off.
+
+### An NFO file beside an Emby video
+
+Emby reads the NFO file beside a video, if there is one, when it refreshes the item. With *Replace all metadata* chosen for the refresh, an NFO file that names no locked fields takes the lock away, though the text stays for that refresh. The next refresh then replaces it. Run the task again after such a refresh.
 
 ### Another task on the same series
 

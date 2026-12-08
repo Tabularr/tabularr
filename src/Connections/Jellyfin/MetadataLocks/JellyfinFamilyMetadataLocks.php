@@ -176,8 +176,8 @@ final class JellyfinFamilyMetadataLocks implements MediaServerMetadataLocks
     /**
      * The item a listing answers. A server knows what an episode, a series, or a movie is when it
      * holds an ID of a provider for it, which one with no match has none of. A season counts as
-     * known, because Emby gives a season no ID of its own, and the lock reaches a season only
-     * through an episode of it that is known.
+     * known, because Emby on the lab gave no season such an ID, and the lock reaches a season
+     * only through an episode of it that is known.
      *
      * @param array<array-key, mixed> $raw
      */
