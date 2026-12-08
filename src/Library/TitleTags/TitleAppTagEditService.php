@@ -95,6 +95,14 @@ final class TitleAppTagEditService
      */
     public function save(int $mediaTitleId, array $manualTagIds, array $changes, ?int $userId = null): Result
     {
+        // A title purged while its dialog was open takes no tag, because the insert takes only
+        // titles that still exist, so the save says the title is gone rather than that it saved.
+        if ($mediaTitleId > 0) {
+            $present = $this->titleIsInTheLibrary($mediaTitleId);
+            if ($present->isFailure()) {
+                return $present;
+            }
+        }
         $changes = array_values(array_filter($changes, static fn(AppTagChange $change): bool => !$change->isEmpty()));
         if ($changes === []) {
             $saved = $this->titleTagService->saveManualForTitle($mediaTitleId, $manualTagIds, $userId);
@@ -662,6 +670,29 @@ final class TitleAppTagEditService
         }
 
         return Result::successWithArray($out);
+    }
+
+    /**
+     * A success while the title is in the library, and a failure that says it is gone, or that
+     * the database did not answer, otherwise.
+     *
+     * @return Result<null>
+     */
+    private function titleIsInTheLibrary(int $mediaTitleId): Result
+    {
+        $fetched = $this->runner->fetchOne(
+            'SELECT 1 AS present FROM media_titles WHERE id = :id',
+            [':id' => [$mediaTitleId, SQLITE3_INTEGER]],
+            'edited title presence',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetched->isFailure()) {
+            return $fetched;
+        }
+
+        return $fetched->getValue() === null
+            ? Result::fileNotFoundFailure('This title is no longer in the library.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class))
+            : Result::success();
     }
 
     private function titleName(int $mediaTitleId): string
