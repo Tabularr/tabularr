@@ -60,8 +60,8 @@ function waiting() {
     return `<tr><td><input type="checkbox" data-set-order-check></td><td><span data-set-order-waiting="Reading…">Not read from Plex yet.</span></td></tr>`;
 }
 
-function several(ids, {mode = "set", wish = "best", writes = true, pageSize = 0, batch = 5, summaries = {}, pick = ""} = {}) {
-    document.body.innerHTML = `<div id="task-log-modal-anchor"><div id="set-episode-order-modal"><div data-set-order="${mode}"${pick === "" ? "" : ` data-set-order-pick="${pick}"`} data-set-order-connection="plex-1" data-set-order-group="" data-set-order-titles="${ids.join(",")}" data-set-order-page-size="${pageSize || ids.length}" data-set-order-read-batch="${batch}" data-set-order-allowed>
+function several(ids, {mode = "set", wish = "best", writes = true, pageSize = 0, batch = 5, summaries = {}, pick = "", server = "Plex"} = {}) {
+    document.body.innerHTML = `<div id="task-log-modal-anchor"><div id="set-episode-order-modal"><div data-set-order="${mode}"${pick === "" ? "" : ` data-set-order-pick="${pick}"`} data-set-order-server="${server}" data-set-order-connection="plex-1" data-set-order-group="" data-set-order-titles="${ids.join(",")}" data-set-order-page-size="${pageSize || ids.length}" data-set-order-read-batch="${batch}" data-set-order-allowed>
         <div class="modal-body">
         <select data-set-order-all><option value="best">Best</option><option value="library">Library</option></select>
         <input type="checkbox" role="switch" data-set-order-pick-several>
@@ -86,8 +86,8 @@ function several(ids, {mode = "set", wish = "best", writes = true, pageSize = 0,
     return document.querySelector("[data-set-order]");
 }
 
-function one(id, {wish = "best"} = {}) {
-    document.body.innerHTML = `<div id="task-log-modal-anchor"><div id="set-episode-order-modal"><div data-set-order="set" data-set-order-connection="plex-1" data-set-order-group="" data-set-order-titles="${id}" data-set-order-page-size="20" data-set-order-read-batch="5" data-set-order-allowed>
+function one(id, {wish = "best", server = "Plex"} = {}) {
+    document.body.innerHTML = `<div id="task-log-modal-anchor"><div id="set-episode-order-modal"><div data-set-order="set" data-set-order-server="${server}" data-set-order-connection="plex-1" data-set-order-group="" data-set-order-titles="${id}" data-set-order-page-size="20" data-set-order-read-batch="5" data-set-order-allowed>
         <div data-set-order-series="${id}" data-set-order-wish="${wish}"><p data-set-order-waiting="Reading the series from Plex…">Reading the series from Plex…</p></div>
         <div data-set-order-status></div>
         <div class="modal-footer"><button data-action="modal.remove">Cancel</button><button data-set-order-commit data-set-order-label="Set Order">Set Order</button></div>
@@ -391,7 +391,8 @@ describe("set-episode-order", () => {
     it("adds a second line to the waiting line of one series once its read takes a few seconds", async () => {
         vi.useFakeTimers();
         try {
-            const {STILL_READING, STILL_READING_AFTER_MS} = await import("../../web/assets/js/app/set-episode-order.js");
+            const {serverWords, STILL_READING_AFTER_MS} = await import("../../web/assets/js/app/set-episode-order.js");
+            const STILL_READING = serverWords("Plex").stillReading;
             const root = one(9);
             /** @type {(value?: unknown) => void} */
             let answer = () => {};
@@ -1083,6 +1084,79 @@ describe("set-episode-order", () => {
                 expect(/** @type {HTMLInputElement} */ (document.querySelector("[data-set-order-pick-several]")).checked).toBe(true);
                 expect(review().textContent).toBe("Review 1 Series");
             });
+        });
+    });
+
+    /**
+     * EPISODE-MATCHING-DIALOG-ROWS 3: every sentence of the script that names a media server names
+     * the one the dialog is for, which the view puts on the dialog's root, and never another.
+     */
+    describe.each(["Plex", "Jellyfin", "Emby"])("names %s where the dialog is for it", (server) => {
+        const others = ["Plex", "Jellyfin", "Emby"].filter((name) => name !== server);
+        const namesOnly = (text) => {
+            expect(text).toContain(server);
+            for (const other of others) {
+                expect(text).not.toContain(other);
+            }
+        };
+
+        it("in each sentence the script writes", async () => {
+            const {serverWords} = await import("../../web/assets/js/app/set-episode-order.js");
+            const words = serverWords(server);
+            const sentences = Object.values(words).map((one) => typeof one === "function" ? one(one === words.unanswered ? 2 : "these 2 series") : one);
+            expect(sentences).toHaveLength(10);
+            sentences.forEach(namesOnly);
+            expect(words.unanswered(1)).toBe("Tabularr could not read the current order of 1 series from " + server + ". It is still set to the order you choose.");
+            expect(words.sets("this series")).toBe(server + " sets this series to the new order.");
+        });
+
+        it("in the waiting line of a long read", async () => {
+            vi.useFakeTimers();
+            try {
+                const {STILL_READING_AFTER_MS} = await import("../../web/assets/js/app/set-episode-order.js");
+                const root = one(9, {server});
+                window.htmx.ajax = vi.fn(() => new Promise(() => {}));
+                actions["set-episode-order.opened"](root);
+                await vi.advanceTimersByTimeAsync(STILL_READING_AFTER_MS);
+                expect(document.querySelector(".so-still-reading").textContent)
+                    .toBe("Tabularr is still reading the series from " + server + ". A series with many episodes takes longer to read.");
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
+        it("in what it could not read", async () => {
+            const root = several([1, 2], {server});
+            answers = {2: row("order:b")};
+            actions["set-episode-order.opened"](root);
+            await settle();
+            namesOnly(document.querySelector("[data-set-order-status]").textContent.trim());
+        });
+
+        it("in step two", async () => {
+            const root = several([1, 2], {pageSize: 1, server});
+            answers = {1: row("order:a", {name: "One"})};
+            actions["set-episode-order.opened"](root);
+            await settle();
+            checkAll();
+            actions["set-episode-order.review"](document.querySelector("[data-set-order-review]"));
+            await settle();
+            const notRead = [...document.querySelectorAll("[data-set-order-confirm-rows] > tr")][1].children[1].textContent.trim();
+            expect(notRead).toBe("Not read from " + server + " yet. The task reads it before it sets the order.");
+            expect(document.querySelector("[data-set-order-confirm-text]").textContent).toBe(server + " sets these 2 series to the new order. No file on your disks changes.");
+        });
+
+        it("while Read Again reads one series", async () => {
+            const root = one(9, {server});
+            answers = {9: `<div data-set-order-read data-set-order-order="order:a" data-set-order-preserve><span class="so-read"><span class="data-table__muted">Read just now</span><button data-set-order-again><i class="fa-solid fa-rotate"></i></button></span></div>`};
+            actions["set-episode-order.opened"](root);
+            await settle();
+            window.htmx.ajax = vi.fn(() => new Promise(() => {}));
+            actions["set-episode-order.read-one"](document.querySelector("[data-set-order-again]"));
+            await settle();
+            const part = document.querySelector("[data-set-order-series]");
+            expect(part.querySelector(".data-table__muted").textContent).toBe("Reading from " + server + "…");
+            expect(part.querySelector(".so-loading").textContent).toBe("Reading the series from " + server + " again…");
         });
     });
 });

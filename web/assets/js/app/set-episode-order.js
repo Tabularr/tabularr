@@ -3,14 +3,16 @@
  * `openEpisodeOrder`.
  *
  * A dialog is a list of series, a page at a time where there are many. Tabularr keeps what it
- * read of each series from Plex, so the shown page is drawn first from what was kept, which asks
- * Plex nothing. The dialog then asks Plex in one request whether those series changed, and reads
- * again only the series that changed or were never read, a few in each request, one request after
- * another. A series on a page that is not shown carries what was kept of it, so the filters count it
- * and Set Order sends it, and a series that was not read yet is sent with the order asked for all of
- * them, which the task answers when it reads the series. A request that gets no answer from
- * Tabularr leaves its series unread, and the reading goes on and says at its end how many series it
- * could not read. The dialog only starts a task, and the task reads every series from Plex again.
+ * read of each series from the media server, so the shown page is drawn first from what was kept,
+ * which asks the server nothing. The dialog then asks the server in one request whether those
+ * series changed, and reads again only the series that changed or were never read, a few in each
+ * request, one request after another. A series on a page that is not shown carries what was kept
+ * of it, so the filters count it and Set Order sends it, and a series that was not read yet is sent
+ * with the order asked for all of them, which the task answers when it reads the series. A request
+ * that gets no answer from Tabularr leaves its series unread, and the reading goes on and says at
+ * its end how many series it could not read. The dialog only starts a task, and the task reads
+ * every series from the media server again. Each sentence that names the server takes its name
+ * from the dialog's `data-set-order-server`, through {@link serverWords}.
  *
  * The dialog for several goes in two steps. In step one, "choose", a person checks the series and
  * chooses each one's order, and a series' arrow opens its episodes in place of the list, the step
@@ -57,14 +59,47 @@ let reading = 0;
  */
 let opening = {filter: "", note: "", back: "", into: ""};
 
-/** The parts Plex is being asked about. @type {WeakMap<HTMLElement, Promise<void>>} */
+/** The parts the server is being asked about. @type {WeakMap<HTMLElement, Promise<void>>} */
 const asked = new WeakMap();
 
-/** How long a read of Plex runs before its waiting line says why it takes long, in milliseconds. */
+/** How long a read of the server runs before its waiting line says why it takes long, in milliseconds. */
 export const STILL_READING_AFTER_MS = 4000;
 
-/** The second line of a waiting line, once a read has run {@link STILL_READING_AFTER_MS}. */
-export const STILL_READING = "Tabularr is still reading the series from Plex. A series with many episodes takes longer to read.";
+/**
+ * The sentences of the dialog that name the media server it is for, such as Plex, Jellyfin, or
+ * Emby, which the view puts on the dialog's root as `data-set-order-server`.
+ *
+ * @param {string} server the name of the server's type
+ */
+export function serverWords(server) {
+    return {
+        /** The second line of a waiting line, once a read has run {@link STILL_READING_AFTER_MS}. */
+        stillReading: "Tabularr is still reading the series from " + server + ". A series with many episodes takes longer to read.",
+        readingNewOrder: "Reading the new order from " + server + "…",
+        readingSeries: "Reading the series from " + server + "…",
+        readingSeriesAgain: "Reading the series from " + server + " again…",
+        readingFrom: "Reading from " + server + "…",
+        checking: "Checking " + server + " for changes",
+        notReadYet: "Not read from " + server + " yet. The task reads it before it sets the order.",
+        /** @param {number} count */
+        unanswered: (count) => "Tabularr could not read the current order of " + formatCount(count) + " series from " + server + ". "
+            + (count === 1 ? "It is" : "They are") + " still set to the order you choose.",
+        /** @param {string} these */
+        setsBack: (these) => server + " sets " + these + " back to the order each had before Tabularr changed it.",
+        /** @param {string} these */
+        sets: (these) => server + " sets " + these + " to the new order.",
+    };
+}
+
+/**
+ * The sentences for the dialog an element is in, by the server its root names.
+ *
+ * @param {Element|null|undefined} element
+ */
+function wordsOf(element) {
+    const root = element?.closest("[data-set-order]");
+    return serverWords(root instanceof HTMLElement && root.dataset.setOrderServer ? root.dataset.setOrderServer : "the media server");
+}
 
 /** @returns {HTMLElement|null} the open dialog */
 function dialog() {
@@ -188,7 +223,7 @@ function sayStillReadingLater(line) {
         }
         const later = document.createElement("span");
         later.className = "so-still-reading";
-        later.textContent = STILL_READING;
+        later.textContent = wordsOf(line).stillReading;
         line.append(later);
     }, STILL_READING_AFTER_MS);
 }
@@ -199,13 +234,14 @@ function sayStillReadingLater(line) {
  * without a cover, because a table part holds only rows.
  *
  * @param {HTMLElement|null} target
- * @param {string} [note] the words beside the spinner
+ * @param {string} [note] the words beside the spinner, which say that the new order is read unless given
  * @returns {() => void} what takes the cover away again
  */
-function coverWhileReading(target, note = "Reading the new order from Plex…") {
+function coverWhileReading(target, note) {
     if (!target) {
         return () => {};
     }
+    note ??= wordsOf(target).readingNewOrder;
     target.setAttribute("aria-busy", "true");
     target.classList.add("so-busy");
     const cover = document.createElement("div");
@@ -453,8 +489,8 @@ function pickSeveral(root, on) {
 }
 
 /**
- * Draws several series of a list at once from one request, each from its kept read or from Plex.
- * With `keptOnly` the answer holds only the series with a kept read, and Plex is asked nothing.
+ * Draws several series of a list at once from one request, each from its kept read or from the server.
+ * With `keptOnly` the answer holds only the series with a kept read, and the server is asked nothing.
  * A series the answer leaves out stays as it was, and is marked unanswered when it was to be read.
  *
  * @param {HTMLElement} root @param {HTMLElement[]} chunk @param {boolean} keptOnly
@@ -493,11 +529,11 @@ async function readRows(root, chunk, keptOnly) {
 }
 
 /**
- * Asks Plex whether the series drawn from kept reads changed, and takes each that did out of the
+ * Asks the server whether the series drawn from kept reads changed, and takes each that did out of the
  * list of drawn series, so it is read again.
  *
  * @param {HTMLElement} root @param {HTMLElement[]} shown
- * @returns {Promise<boolean>} whether Plex answered
+ * @returns {Promise<boolean>} whether the server answered
  */
 async function checkKept(root, shown) {
     const kept = shown.filter((part) => answer(part)?.hasAttribute("data-set-order-kept"));
@@ -524,7 +560,7 @@ async function checkKept(root, shown) {
     return true;
 }
 
-/** Takes a series out of the drawn ones, so the next read asks Plex for it. @param {HTMLElement} part */
+/** Takes a series out of the drawn ones, so the next read asks the server for it. @param {HTMLElement} part */
 function forget(part) {
     answer(part)?.removeAttribute("data-set-order-read");
 }
@@ -588,8 +624,7 @@ function sayUnanswered(root, count) {
         return;
     }
     root.dataset.setOrderUnansweredSaid = "";
-    say(root, "Tabularr could not read the current order of " + formatCount(count) + " series from Plex. "
-        + (count === 1 ? "It is" : "They are") + " still set to the order you choose.", {tone: "warning"});
+    say(root, wordsOf(root).unanswered(count), {tone: "warning"});
 }
 
 /**
@@ -671,7 +706,7 @@ function sync(root) {
     const progress = root.querySelector("[data-set-order-progress]");
     if (progress) {
         progress.textContent = "setOrderChecking" in root.dataset
-            ? "Checking Plex for changes"
+            ? wordsOf(root).checking
             : waiting && several ? "Read " + formatCount(read.length) + " of " + formatCount(shown.length) + " on this page" : "";
     }
     for (const button of several ? root.querySelectorAll("[data-action='set-episode-order.filter']") : []) {
@@ -975,7 +1010,10 @@ function openPage(root, part) {
     }
     const one = document.createElement("div");
     one.dataset.setOrderSeries = String(part.dataset.setOrderSeries);
-    one.innerHTML = "<p class=\"so-detail__waiting\" data-set-order-waiting=\"Reading the series from Plex…\"></p>";
+    const waitingLine = document.createElement("p");
+    waitingLine.className = "so-detail__waiting";
+    waitingLine.dataset.setOrderWaiting = wordsOf(root).readingSeries;
+    one.replaceChildren(waitingLine);
     body.replaceChildren(one);
     const crumb = root.querySelector("[data-set-order-crumb]");
     if (crumb) {
@@ -1014,7 +1052,7 @@ function back() {
 
 /**
  * Review: step two, which lists only the checked series. A checked series on another page that
- * was kept from an earlier read is drawn whole first from what was kept, which asks Plex nothing.
+ * was kept from an earlier read is drawn whole first from what was kept, which asks the server nothing.
  *
  * @param {HTMLElement} button
  */
@@ -1063,7 +1101,7 @@ function fillConfirm(root) {
         const note = document.createElement("td");
         note.colSpan = 3;
         note.className = "data-table__muted";
-        note.textContent = "Not read from Plex yet. The task reads it before it sets the order.";
+        note.textContent = wordsOf(root).notReadYet;
         line.append(name, note);
         return line;
     }));
@@ -1072,14 +1110,14 @@ function fillConfirm(root) {
         const these = sent.length === 1 ? "this series" : "these " + formatCount(sent.length) + " series";
         text.textContent = {
             pin: "Tabularr pins " + these + " to the TVDB order each follows today.",
-            undo: "Plex sets " + these + " back to the order each had before Tabularr changed it.",
-        }[String(root.dataset.setOrder)] ?? "Plex sets " + these + " to the new order.";
+            undo: wordsOf(root).setsBack(these),
+        }[String(root.dataset.setOrder)] ?? wordsOf(root).sets(these);
         text.textContent += " No file on your disks changes.";
     }
 }
 
 /**
- * Forgets what Tabularr kept of these series, so they are read from Plex again.
+ * Forgets what Tabularr kept of these series, so they are read from the server again.
  *
  * @param {HTMLElement} root @param {HTMLElement[]} chosenParts
  * @returns {Promise<boolean>} whether Tabularr forgot them
@@ -1097,7 +1135,7 @@ async function forgetKept(root, chosenParts) {
     return true;
 }
 
-/** Read Again from Plex for the shown page. */
+/** Read Again from the server for the shown page. */
 async function readAgain() {
     const root = dialog();
     if (root && await forgetKept(root, shownParts(root))) {
@@ -1107,7 +1145,7 @@ async function readAgain() {
 }
 
 /**
- * Read Again from Plex for one series. The button turns its arrows and stops taking presses, the
+ * Read Again from the server for one series. The button turns its arrows and stops taking presses, the
  * words beside it say that the series is being read, and what is shown stays in sight under a
  * cover until the answer takes its place, so a press that takes a few seconds shows that it was
  * taken.
@@ -1126,9 +1164,9 @@ async function readOneAgain(button) {
     pressed.disabled = true;
     button.querySelector("i")?.classList.add("fa-spin");
     if (when) {
-        when.textContent = "Reading from Plex…";
+        when.textContent = wordsOf(root).readingFrom;
     }
-    const uncover = coverWhileReading(part, "Reading the series from Plex again…");
+    const uncover = coverWhileReading(part, wordsOf(root).readingSeriesAgain);
     void readOne(root, part, String(part.dataset.setOrderWish)).finally(() => {
         uncover();
         pressed.disabled = false;
@@ -1141,10 +1179,10 @@ async function readOneAgain(button) {
 
 /**
  * Look for New Orders: for each checked series of the shown page, or the one series of the dialog,
- * Tabularr fetches its orders from TMDB and TVDB again and asks Plex to refresh it. A job does it,
- * because each series asks TMDB, TVDB, and Plex, and its progress line shows in the dialog's status
+ * Tabularr fetches its orders from TMDB and TVDB again and asks the media server to refresh it. A job does it,
+ * because each series asks TMDB, TVDB, and the media server, and its progress line shows in the dialog's status
  * as it goes.
- * When the job ends the dialog says what it did and reads those series from Plex again.
+ * When the job ends the dialog says what it did and reads those series from the server again.
  *
  * @param {HTMLElement} button
  */

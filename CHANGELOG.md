@@ -1718,6 +1718,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Set Episode Order names Jellyfin or Emby in its waiting lines and its step two.**
+  The dialog for a Jellyfin or Emby server said "Reading the series from Plex…", "Checking Plex
+  for changes", "Not read from Plex yet", and "Plex sets these series to the new order". Each of
+  these sentences now names the media server the dialog is for.
+
 - **Connections — Write .plexmatch Files writes the hints of a series whose only fitting order is TheTVDB's.**
   Plex stopped offering TheTVDB's orders on December 3, 2026, but the task still counted a TVDB
   order Plex listed as one that fits, so it skipped such a series and said to set that order in
