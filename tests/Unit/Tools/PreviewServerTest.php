@@ -96,18 +96,18 @@ final class PreviewServerTest extends TestCase
     }
 
     /**
-     * Only a worktree's code on the main checkout's own data root borrows the shared copy. The
-     * main checkout's own preview, and a worktree on a private root, are left as they are.
+     * Only the main checkout's own data root carries the marker that names the main checkout. A
+     * private root does not, and on a Mac that root is the one under the home folder.
      */
-    public function testOnlyAWorktreeOnTheMainCheckoutsRootBorrowsIt(): void
+    public function testOnlyTheMainCheckoutsOwnRootIsTheMainRoot(): void
     {
         $platform = HostPlatform::Windows;
 
-        self::assertTrue(PreviewServer::borrowsMainRoot('C:/work/tabularr/data', 'S:/trees/feature', 'C:/work/tabularr', $platform, '', true));
-        self::assertTrue(PreviewServer::borrowsMainRoot('c:\\Work\\Tabularr\\data\\', 'S:/trees/feature', 'C:/work/tabularr', $platform, '', true));
-        self::assertFalse(PreviewServer::borrowsMainRoot('C:/work/tabularr/data', 'C:/work/tabularr', 'C:/work/tabularr', $platform, '', true));
-        self::assertFalse(PreviewServer::borrowsMainRoot('S:/temp/tabularr-preview-data/feature', 'S:/trees/feature', 'C:/work/tabularr', $platform, '', true));
-        self::assertTrue(PreviewServer::borrowsMainRoot('/home/me/Library/Application Support/Tabularr', '/trees/feature', '/work/tabularr', HostPlatform::MacOs, '/home/me', false));
+        self::assertTrue(PreviewServer::isMainRoot('C:/work/tabularr/data', 'C:/work/tabularr', $platform, '', true));
+        self::assertTrue(PreviewServer::isMainRoot('c:\\Work\\Tabularr\\data\\','C:/work/tabularr', $platform, '', true));
+        self::assertFalse(PreviewServer::isMainRoot('S:/temp/tabularr-preview-data/feature', 'C:/work/tabularr', $platform, '', true));
+        self::assertFalse(PreviewServer::isMainRoot('S:/trees/feature/data', 'C:/work/tabularr', $platform, '', true));
+        self::assertTrue(PreviewServer::isMainRoot('/home/me/Library/Application Support/Tabularr', '/work/tabularr', HostPlatform::MacOs, '/home/me', false));
     }
 
     public function testTheDatabasePathResolvesAsTheAppResolvesIt(): void
@@ -121,65 +121,11 @@ final class PreviewServerTest extends TestCase
         self::assertSame('C:/home/me/databases/tabularr.db', PreviewServer::databasePath('C:/work/tabularr/data', "\u{FEFF}" . $config, ''));
     }
 
-    /**
-     * A database `TABULARR_DB_PATH` names on the main checkout's data root is told apart from the
-     * root's own copy by path, and the refusal names both and the private root to use instead.
-     */
-    public function testAnotherDatabaseOnTheMainRootIsToldApartAndRefusedByName(): void
+    /** A database `TABULARR_DB_PATH` names is told apart from the root's own copy by its path. */
+    public function testPathsCompareAcrossSeparatorsAndCase(): void
     {
         self::assertTrue(PreviewServer::samePath('C:/home/me/databases/tabularr.db', 'c:\\Home\\me\\databases\\tabularr.db', true));
         self::assertFalse(PreviewServer::samePath('C:/work/var/local/tabularr.db', 'C:/home/me/databases/tabularr.db', true));
-
-        $refusal = PreviewServer::otherDatabaseRefusal('C:/work/var/local/tabularr.db', 'C:/work/tabularr/data');
-
-        self::assertStringContainsString('TABULARR_DB_PATH names C:/work/var/local/tabularr.db, which is not the database copy of the main checkout\'s data root, C:/work/tabularr/data,', $refusal);
-        self::assertStringContainsString('--data-root=<folder>', $refusal);
-    }
-
-    public function testTheTrunksBlobsAreReadFromItsTreeListing(): void
-    {
-        $listing = "100644 blob 1111111111111111111111111111111111111111\tsrc/Core/Database/Migration/Steps/V311EpisodeTitleMatches.php\r\n"
-            . "100644 blob 2222222222222222222222222222222222222222\tsrc/Core/Database/Migration/Steps/V310Other.php\n"
-            . "040000 tree 3333333333333333333333333333333333333333\tsrc/Core/Database/Migration/Steps/Nested\n";
-
-        self::assertSame([
-            'src/Core/Database/Migration/Steps/V311EpisodeTitleMatches.php' => '1111111111111111111111111111111111111111',
-            'src/Core/Database/Migration/Steps/V310Other.php' => '2222222222222222222222222222222222222222',
-        ], PreviewServer::treeBlobs($listing));
-    }
-
-    public function testAStepFileIsNamedRelativeToTheCheckout(): void
-    {
-        self::assertSame('src/Core/Database/Migration/Steps/V1.php', PreviewServer::relativeTo('S:\\Trees\\feature', 's:/trees/feature/src/Core/Database/Migration/Steps/V1.php', true));
-        self::assertNull(PreviewServer::relativeTo('/trees/feature', '/trees/Feature/src/V1.php', false));
-        self::assertNull(PreviewServer::relativeTo('/trees/feature', '/trees/feature-two/src/V1.php', false));
-    }
-
-    /**
-     * A step develop has, with the same contents, may run. A step develop lacks, and a step with
-     * develop's version number but other contents, as two branches each hold a different step
-     * 311, may not, and neither may a step outside the checkout.
-     */
-    public function testOnlyStepsTheTrunkHoldsWithTheSameContentsMayRun(): void
-    {
-        $trunk = ['Steps/V310Landed.php' => 'aaa', 'Steps/V311EpisodeTitleMatches.php' => 'bbb'];
-        $steps = [
-            'V310Landed' => 'Steps/V310Landed.php',
-            'V311StagedSplitReviewRows' => 'Steps/V311StagedSplitReviewRows.php',
-            'V311EpisodeTitleMatches' => 'Steps/V311EpisodeTitleMatches.php',
-            'Elsewhere' => null,
-        ];
-        $tree = [
-            'Steps/V310Landed.php' => 'aaa',
-            'Steps/V311StagedSplitReviewRows.php' => 'ccc',
-            'Steps/V311EpisodeTitleMatches.php' => 'edited',
-        ];
-
-        self::assertSame(
-            ['V311StagedSplitReviewRows', 'V311EpisodeTitleMatches', 'Elsewhere'],
-            PreviewServer::stepsTrunkLacks($steps, $trunk, $tree),
-        );
-        self::assertSame([], PreviewServer::stepsTrunkLacks(['V310Landed' => 'Steps/V310Landed.php'], $trunk, $tree));
     }
 
     public function testTheMainCheckoutMatchesAcrossSeparatorsAndCaseWhereTheHostIgnoresCase(): void

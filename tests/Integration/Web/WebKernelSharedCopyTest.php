@@ -6,6 +6,7 @@ namespace Tests\Integration\Web;
 
 use App\Config\AppDataRoot;
 use App\Config\Loading\ConfigDocumentLoader;
+use App\Core\Background\BackgroundSupervisor;
 use App\Core\Database\Migration\RuntimeSchemaMigrator;
 use App\Core\Database\Migration\SchemaMigrator;
 use App\Core\Database\Migration\SharedCopyGuard;
@@ -22,14 +23,15 @@ use Tests\Support\MigrationV81Fixture;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * A worktree's preview on the main checkout's data root, through the real kernel, with a copy it
- * may not change: one older than its code while its steps changed after the preview compared them
- * with develop, as a merge while the preview runs leaves them, and one newer than its code.
+ * A worktree's code on a data root whose marker names another checkout, the main checkout's root,
+ * through the real kernel, with a database it may not change: a copy newer than its code, and
+ * another database at another schema that `TABULARR_DB_PATH` names.
  *
  * The start runs every boot path a worker runs and then requests a page, the health check, and
  * the API. It starts no migration runner and writes no migration state, no backup, and no
- * migration claim into the root, and the copy and its runtime.db stay byte for byte as they were.
- * Separate processes keep the variable, the session, and the data root out of the rest of the run.
+ * migration claim into the root, and the database and its runtime.db stay byte for byte as they
+ * were. A started worker is held too once the main checkout brings the copy past its code.
+ * Separate processes keep the variables, the session, and the data root out of the rest of the run.
  */
 #[RunTestsInSeparateProcesses]
 #[PreserveGlobalState(false)]
@@ -47,6 +49,7 @@ final class WebKernelSharedCopyTest extends TestCase
         }
         putenv('TABULARR_DB_PATH');
         putenv(AppDataRoot::ENV_VAR . '=' . $this->root);
+        putenv(BackgroundSupervisor::DISABLED_ENV . '=1');
         AppDataRoot::resetForTests();
         BootError::setStderrSink(static function (string $line): void {});
         $this->writeConfig();
@@ -59,32 +62,37 @@ final class WebKernelSharedCopyTest extends TestCase
             session_destroy();
         }
         BootError::setStderrSink(null);
-        putenv(SharedCopyGuard::ENV_VAR);
+        putenv('TABULARR_DB_PATH');
+        putenv(BackgroundSupervisor::DISABLED_ENV);
         putenv(AppDataRoot::ENV_VAR);
         AppDataRoot::resetForTests();
     }
 
-    /** @return iterable<string, array{int, string}> */
+    /** @return iterable<string, array{int, string, string}> */
     public static function heldCopies(): iterable
     {
-        yield 'an older copy after the steps changed' => [SchemaMigrator::SCHEMA_VERSION - 1, 'changed after its preview started'];
-        yield 'a copy newer than the code' => [SchemaMigrator::SCHEMA_VERSION + 1, 'which is newer than this worktree'];
+        yield 'a copy newer than the code' => [SchemaMigrator::SCHEMA_VERSION + 1, 'db', 'which is newer than this worktree'];
+        yield 'another database at another schema' => [SchemaMigrator::SCHEMA_VERSION - 1, 'other', 'TABULARR_DB_PATH names'];
     }
 
     #[DataProvider('heldCopies')]
-    public function testThePreviewSaysWhyAndChangesNothingInTheRoot(int $version, string $reason): void
+    public function testThePreviewSaysWhyAndChangesNothingInTheRoot(int $version, string $folder, string $reason): void
     {
-        putenv(SharedCopyGuard::ENV_VAR . '=steps-compared-before-a-merge');
-        $databasePath = $this->root . '/db/tabularr.db';
+        SharedCopyGuard::writeMarker($this->root, $this->createTemporaryDirectory('main-checkout'));
+        if ($folder !== 'db') {
+            mkdir($this->root . '/' . $folder);
+            putenv('TABULARR_DB_PATH=' . $this->root . '/' . $folder . '/tabularr.db');
+        }
+        $databasePath = $this->root . '/' . $folder . '/tabularr.db';
         $seeded = new SqliteConnection($databasePath);
         MigrationV81Fixture::load($seeded);
         self::assertTrue($seeded->exec('PRAGMA user_version = ' . $version));
         $seeded->close();
-        $runtime = new SqliteConnection($this->root . '/db/runtime.db');
+        $runtime = new SqliteConnection($this->root . '/' . $folder . '/runtime.db');
         $runtime->exec('CREATE TABLE job_logs (id INTEGER PRIMARY KEY)');
         $runtime->exec('PRAGMA user_version = ' . RuntimeSchemaMigrator::SCHEMA_VERSION);
         $runtime->close();
-        $before = $this->fingerprints($this->root . '/db');
+        $before = $this->fingerprints($this->root . '/' . $folder);
 
         $kernel = new WebKernel(new Bootstrap());
         $kernel->warmRuntimeBootstrap();
@@ -109,11 +117,50 @@ final class WebKernelSharedCopyTest extends TestCase
         self::assertIsArray($apiBody);
         self::assertSame([503, 'shared_database_copy_held'], [$api->getStatusCode(), $apiBody['code'] ?? null]);
 
-        self::assertSame($before, $this->fingerprints($this->root . '/db'), 'The copy and its runtime.db are untouched, and nothing was added beside them.');
+        self::assertSame($before, $this->fingerprints($this->root . '/' . $folder), 'The database and its runtime.db are untouched, and nothing was added beside them.');
         foreach (['runtime/migration-state.json', 'runtime/migration-runner.started', 'runtime/migrate.log'] as $written) {
             self::assertFileDoesNotExist($this->root . '/' . $written, 'No migration was announced or started.');
         }
         self::assertSame([], $this->fingerprints($this->root . '/backups'), 'No backup was made, and retention removed none.');
+    }
+
+    /**
+     * A worker that started on the copy at its own schema is held at the next request once the
+     * main checkout brings the copy past its code, as a `php -S` preview is at its next start.
+     */
+    public function testAStartedWorkerIsHeldOnceTheCopyMovesPastItsCode(): void
+    {
+        $built = new WebKernel(new Bootstrap());
+        $built->warmRuntimeBootstrap();
+        self::assertSame(SchemaMigrator::SCHEMA_VERSION, $this->schemaVersion(), 'A fresh copy was built at the code\'s schema.');
+        SharedCopyGuard::writeMarker($this->root, $this->createTemporaryDirectory('main-checkout'));
+
+        $kernel = new WebKernel(new Bootstrap());
+        $kernel->warmRuntimeBootstrap();
+        $served = $kernel->handle(new Request('GET', '/settings', [], ['Host' => 'localhost:7676']));
+        self::assertNotSame(503, $served->getStatusCode(), 'The copy at the code\'s schema is served.');
+
+        $main = new SqliteConnection($this->root . '/db/tabularr.db');
+        self::assertTrue($main->exec('PRAGMA user_version = ' . (SchemaMigrator::SCHEMA_VERSION + 1)));
+        $main->close();
+        $held = $kernel->handle(new Request('GET', '/settings', [], ['Host' => 'localhost:7676']));
+        $health = $kernel->handle(new Request('GET', '/api/health', [], ['Host' => 'localhost:7676']));
+
+        self::assertSame(503, $held->getStatusCode());
+        self::assertStringContainsString('This preview leaves the shared database copy alone', $held->getBody());
+        self::assertStringContainsString('which is newer than this worktree', $held->getBody());
+        $healthBody = json_decode($health->getBody(), true);
+        self::assertIsArray($healthBody);
+        self::assertSame([503, 'shared_copy_held'], [$health->getStatusCode(), $healthBody['status'] ?? null]);
+    }
+
+    private function schemaVersion(): int
+    {
+        $database = new SqliteConnection($this->root . '/db/tabularr.db', SQLITE3_OPEN_READONLY);
+        $version = (int) $database->querySingle('PRAGMA user_version');
+        $database->close();
+
+        return $version;
     }
 
     /**
