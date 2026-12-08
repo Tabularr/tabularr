@@ -32,7 +32,7 @@ $dateFormatter = $dateFormatter ?? null;
             <td class="data-table__fit" data-so-label="Order Now"><?= ViewEscape::name($change->orderAfterName) ?></td>
             <td class="data-table__fit data-table__muted" data-so-label="Changed"><?= $dateFormatter !== null ? $dateFormatter->eventHtml($change->changedAt) : ViewEscape::escape($change->changedAt) ?></td>
             <?php $result = OrderChangeResult::of($change); ?>
-            <td class="data-table__fit so-result"<?= $result === null ? '' : ' data-so-label="Result"' ?>><?php if ($result !== null): ?><?= Badge::html($result->word, $result->tone, small: true) ?> <span class="so-result__text"><?= ViewEscape::escape($result->sentence) ?></span><?php endif; ?></td>
+            <td class="data-table__fit so-result"<?= $result === null ? '' : ' data-so-label="Result"' ?>><?php if ($result !== null): ?><?= Badge::html($result->word, $result->tone, small: true) ?><span class="so-result__text"><?= ViewEscape::escape($result->sentence) ?></span><?php endif; ?></td>
             <td class="data-table__actions">
                 <?php if ($change->titleId === null): ?>
                     <?= Badge::html('No longer in the library', BadgeTone::Muted, small: true) ?>

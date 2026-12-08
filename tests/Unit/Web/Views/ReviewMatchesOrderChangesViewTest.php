@@ -32,8 +32,8 @@ final class ReviewMatchesOrderChangesViewTest extends TestCase
 
     /**
      * A badge holds a short word, so the Result cell shows the outcome's tone as one word in a badge
-     * and the sentence as ordinary text beside it, which wraps at whole words. The owner found the
-     * whole sentence in a wrapped pill a misshapen bubble (shot 36 of REVIEW-EVERY-ORDER-AND-JELLYFIN-EMBY).
+     * and the sentence as ordinary text beside it, which wraps at whole words, because a whole sentence in a
+     * wrapped pill reads as a misshapen bubble.
      *
      * @return iterable<string, array{string, string, string, string}>
      */

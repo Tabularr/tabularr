@@ -79,7 +79,7 @@ readonly class ShowRefresh
      */
     private static function named(OrderTarget $target, Result $failure): Result
     {
-        return Result::dependencyFailure($target->name . ': ' . ReaderMessage::of($failure), LogLevel::Notice)
+        return Result::dependencyFailure(LogText::name($target->name) . ': ' . ReaderMessage::of($failure), LogLevel::Notice)
             ->withCategory(LogCategory::forClass(self::class))
             ->withCause($failure);
     }
