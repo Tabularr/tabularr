@@ -560,10 +560,18 @@ class ProviderMatchReview
         return Result::successWithArray([ReviewMatchesQuery::HIDDEN_TITLES => $titles->getValue(), ReviewMatchesQuery::HIDDEN_FILES => $files->getValue()], 'Hidden counted.', LogLevel::Debug);
     }
 
-    /** Whether TMDB is usable, which the Title Matching card of the overview says when it is not. */
+    /**
+     * Whether TMDB is usable, which the Title Matching card of the overview says when it is not. It
+     * asks the connections alone, without the database ids {@see services()} reads, because the
+     * overview reads those for its counts already and a page waits on each statement.
+     */
     public function tmdbIsUsable(): bool
     {
-        return array_any(array_keys($this->services()), fn(string $type): bool => $this->titlesRegistry->forType($type)?->idScheme() === ExternalIdScheme::Tmdb);
+        return array_any(
+            ConnectionRole::MetadataProvider->types(),
+            fn(string $type): bool => $this->titlesRegistry->forType($type)?->idScheme() === ExternalIdScheme::Tmdb
+                && $this->availability->usableConnections($type) !== [],
+        );
     }
 
     /** Whether Match Titles by Name is on, which Potential Match says when it lists nothing because it is off. */
