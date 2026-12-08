@@ -784,10 +784,12 @@ libraries costs two fetches.
   metadata, which moves only the item's own `updatedAt`. Only a section whose two stamps moved is
   also asked for its items added since the cursor, because a file Plex adds moves
   `contentChangedAt`, and that second question names the items Plex has not matched, which carry
-  no `updatedAt`. A label or summary edit and a media analysis move no `updatedAt`, the item's
-  included, so the feed cannot name them, and the next Scan & Update reads them. A lab Plex with
-  its metadata agents online showed all of this on guest 1084 on 2026-12-08, and showed that the
-  first read of an item by `/library/metadata/<id>` sets its `updatedAt` to that second, once.
+  no `updatedAt`. A label or summary edit moves no `updatedAt`, the item's included, so the feed
+  cannot name it, and the next Scan & Update reads it. A refresh or a media analysis moves the
+  `updatedAt` of each item whose stored data it changed, and of no other, so a second refresh of
+  935 movies whose metadata had not changed saved one. A lab Plex with its metadata agents online
+  showed all of this on guest 1084 on 2026-12-08, and showed that the first read of an item by
+  `/library/metadata/<id>` sets its `updatedAt` to that second, once.
 - A caller with a time limit gives the pass a `MediaServerSyncRequest::$mayGoOn` check. The fetch
   asks it between batches of about `MEDIASERVER_TARGETED_STOP_BATCH_SECONDS`, 15 seconds, of items
   at the descriptor's cost, and a walk asks it between libraries. A pass told to stop fetches or

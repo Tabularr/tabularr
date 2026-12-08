@@ -31,8 +31,9 @@ use App\Library\RecentChanges\ConnectionChangeQuery;
  * not move has none of, because a file Plex adds moves `contentChangedAt`. The second question
  * is there because Plex gives an item it has not matched no `updatedAt`, so a new file Plex lists
  * but cannot match would never be named, and a scan would then count Plex's library scans toward
- * giving that file up although Plex lists it. A label or summary edit and a media analysis move
- * no `updatedAt` at all, the item's included, so the feed cannot name them.
+ * giving that file up although Plex lists it. A label or summary edit moves no `updatedAt` at all,
+ * the item's included, so the feed cannot name it, and neither can it name a media analysis that
+ * left what Plex stores as it was.
  * Each item is a change keyed by its rating key and its `updatedAt`, or its `addedAt` when it
  * has no `updatedAt`, naming its files, so an item Plex matches later is named once more.
  *

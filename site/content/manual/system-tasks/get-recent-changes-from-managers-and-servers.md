@@ -100,7 +100,7 @@ A media server that refreshes its metadata on a schedule saves every item it ref
 
 ### Some edits in Plex wait for Scan & Update
 
-Plex records no new update time for an item when you edit its labels or its summary, or when it analyzes the item's media, so this task cannot see those changes. {task:df67aee3} reads them. A metadata refresh in Plex does record one, so the next run reads that title.
+Plex records no new update time for an item when you edit its labels or its summary, so this task cannot see those changes. {task:df67aee3} reads them. A metadata refresh or a media analysis in Plex records one for each item whose details it changed, so the next run reads those titles.
 
 ## Examples
 
