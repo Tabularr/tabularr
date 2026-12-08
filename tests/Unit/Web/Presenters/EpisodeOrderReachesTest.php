@@ -85,6 +85,9 @@ final class EpisodeOrderReachesTest extends TestCase
         self::assertSame([EpisodeOrderReach::WORKING, null], self::state(self::row($lines, [self::tabularr(0, EpisodeOrderUser::WAITING)]), 0, 0));
         self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::UseOrder], self::state(self::row($lines, [self::tabularr(0, EpisodeOrderUser::FAILED)]), 0, 0), 'A fetch that failed offers Set in Tabularr again.');
         self::assertSame([EpisodeOrderReach::NOT_POSSIBLE, null], self::state(self::row($lines, [self::tabularr(0)]), 2, 0), 'Episode Matching sets no TVDB order in Tabularr.');
+        self::assertSame([EpisodeOrderReach::DONE, null], self::state(self::row($lines, [self::tabularr(2)]), 2, 0), 'A TVDB order Tabularr already numbers the series by is done, not impossible.');
+        self::assertSame([EpisodeOrderReach::WORKING, null], self::state(self::row($lines, [self::tabularr(2, EpisodeOrderUser::WAITING)]), 2, 0));
+        self::assertSame([EpisodeOrderReach::NOT_POSSIBLE, null], self::state(self::row($lines, [self::tabularr(2, EpisodeOrderUser::FAILED)]), 2, 0), 'Set in Tabularr offers no TVDB order, so a failed fetch of one offers none either.');
     }
 
     public function testEachPlexIsDoneSetOrNotPossibleWithWhy(): void

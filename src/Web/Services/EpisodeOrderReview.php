@@ -295,7 +295,7 @@ class EpisodeOrderReview
         $tmdb = $this->service(ExternalIdScheme::Tmdb);
         if ($group === EpisodeOrderGroup::NoEpisodeNumber) {
             $series = $this->seriesWithoutEpisodeNumber($limit, $offset, $search);
-            $listed = $series->isFailure() ? $series : $this->review->rowsOf($series->getValue(), $tmdb, $this->service(ExternalIdScheme::Tvdb));
+            $listed = $series->isFailure() ? $series : $this->review->rowsOf($series->getValue(), $tmdb, $this->service(ExternalIdScheme::Tvdb), $this->orderListServers());
             if ($listed->isFailure() || $listed->getValue() === []) {
                 return $listed->isFailure() ? $listed : Result::successWithArray([], 'No series has a file without an episode number.', LogLevel::Debug);
             }
@@ -306,7 +306,7 @@ class EpisodeOrderReview
         if ($snapshot->isFailure()) {
             return $snapshot;
         }
-        $listed = $this->review->page($snapshot->getValue(), $tmdb, $this->service(ExternalIdScheme::Tvdb), $group, $limit, $offset, $search);
+        $listed = $this->review->page($snapshot->getValue(), $tmdb, $this->service(ExternalIdScheme::Tvdb), $this->orderListServers(), $group, $limit, $offset, $search);
         if ($listed->isFailure() || $listed->getValue() === []) {
             return $listed->isFailure() ? $listed : Result::successWithArray([], 'Nothing in this group.', LogLevel::Debug);
         }
@@ -324,7 +324,7 @@ class EpisodeOrderReview
     public function rowFor(int $titleId): Result
     {
         $tmdb = $this->service(ExternalIdScheme::Tmdb);
-        $found = $this->review->find($tmdb, $this->service(ExternalIdScheme::Tvdb), $titleId);
+        $found = $this->review->find($tmdb, $this->service(ExternalIdScheme::Tvdb), $this->orderListServers(), $titleId);
         if ($found->isFailure()) {
             return $found;
         }
@@ -527,7 +527,7 @@ class EpisodeOrderReview
         if ($snapshot->isFailure()) {
             return $snapshot;
         }
-        $listed = $this->review->page($snapshot->getValue(), $this->service(ExternalIdScheme::Tmdb), $this->service(ExternalIdScheme::Tvdb), $group, -1, 0);
+        $listed = $this->review->page($snapshot->getValue(), $this->service(ExternalIdScheme::Tmdb), $this->service(ExternalIdScheme::Tvdb), $this->orderListServers(), $group, -1, 0);
 
         return $listed->isFailure() ? $listed : Result::successWithArray(array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $listed->getValue()), '', LogLevel::Debug);
     }
@@ -573,7 +573,7 @@ class EpisodeOrderReview
     {
         $tmdb = $this->service(ExternalIdScheme::Tmdb);
         $tvdb = $this->service(ExternalIdScheme::Tvdb);
-        $found = $this->review->find($tmdb, $tvdb, $titleId);
+        $found = $this->review->find($tmdb, $tvdb, $this->orderListServers(), $titleId);
         if ($found->isFailure()) {
             return $found;
         }
@@ -713,7 +713,7 @@ class EpisodeOrderReview
      */
     public function compare(int $titleId, string $service, string $value): Result
     {
-        $found = $this->review->find($this->service(ExternalIdScheme::Tmdb), $this->service(ExternalIdScheme::Tvdb), $titleId);
+        $found = $this->review->find($this->service(ExternalIdScheme::Tmdb), $this->service(ExternalIdScheme::Tvdb), $this->orderListServers(), $titleId);
         $lines = $this->linesFor($titleId);
         if ($found->isFailure() || $lines->isFailure()) {
             return Result::databaseFailure('The episode orders could not be read.')->withCategory(LogCategory::forClass(self::class));
@@ -915,6 +915,22 @@ class EpisodeOrderReview
             $managedBy,
             $server !== null ? ConnectionTypes::find($server)->label ?? '' : '',
         );
+    }
+
+    /**
+     * The media server types that show a series in an order chosen from a list, such as Plex, whose
+     * item gives a card its server line and its In Plex column. Jellyfin and Emby take each episode's
+     * number from its file, so they are left out, and a card shows each of their servers in a column
+     * of its own.
+     *
+     * @return list<string>
+     */
+    private function orderListServers(): array
+    {
+        return array_values(array_filter(
+            $this->showOrders->types(),
+            fn(string $type): bool => $this->showOrders->forType($type)?->numbersEpisodesByFile() === false,
+        ));
     }
 
     /**

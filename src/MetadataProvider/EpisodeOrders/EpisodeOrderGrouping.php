@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MetadataProvider\EpisodeOrders;
 
 use App\Config\Model\MediaKind;
+use App\Core\Utils\Json;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\MediaServer\Support\MediaServerWinningRow;
 use App\MetadataProvider\Support\MetadataProviderNumberingRow;
@@ -49,11 +50,12 @@ final class EpisodeOrderGrouping
      * media server shows. No Match holds the rest.
      *
      * Every media server is judged alike, Plex, Jellyfin, and Emby, through the files it shows
-     * wrong, whatever order it shows the series in. `ms` is the first item that stores the list of
-     * orders its server offers for the show, which Tabularr reads from Plex, while Jellyfin and
-     * Emby store only the display order a series sets, and `library_episode_order` is the order of
-     * that item's library, which its series follow when they set none. The row of a card reads
-     * both, and no rule does.
+     * wrong, whatever order it shows the series in. `ms` is the first item of a server that shows a
+     * series in an order chosen from a list, such as Plex, whose types `:order_list_servers` binds
+     * as a JSON list. Jellyfin and Emby store the orders they offer too, but they take each episode's
+     * number from its file, so a card shows them in columns of their own. `library_episode_order` is
+     * the order of that item's library, which its series follow when they set none. The row of a
+     * card reads both, and no rule does.
      *
      * `$where` is literal SQL over bound values, never a value.
      */
@@ -93,7 +95,7 @@ final class EpisodeOrderGrouping
                   LEFT JOIN media_title_details d ON d.media_title_id = mt.id
                   LEFT JOIN metadataprovider_titles p ON p.id = " . MetadataProviderWinningRow::episodesFirstRowIdSql('mt.id', ':tmdb') . '
                   LEFT JOIN metadataprovider_titles v ON v.id = ' . MetadataProviderWinningRow::episodesFirstRowIdSql('mt.id', ':tvdb') . '
-                  LEFT JOIN mediaserver_titles ms ON ms.id = (SELECT x.id FROM mediaserver_titles x WHERE x.media_title_id = mt.id AND x.remote_episode_orders_json IS NOT NULL AND x.matched_another_work = 0' . MediaServerWinningRow::inUsePredicate('x') . ' ORDER BY x.connection_id, x.id LIMIT 1)' . MediaServerWinningRow::inUsePredicate('ms') . '
+                  LEFT JOIN mediaserver_titles ms ON ms.id = (SELECT x.id FROM mediaserver_titles x WHERE x.media_title_id = mt.id AND x.service IN (SELECT value FROM json_each(:order_list_servers)) AND x.remote_episode_orders_json IS NOT NULL AND x.matched_another_work = 0' . MediaServerWinningRow::inUsePredicate('x') . ' ORDER BY x.connection_id, x.id LIMIT 1)' . MediaServerWinningRow::inUsePredicate('ms') . '
                   LEFT JOIN metadataprovider_title_choices c ON c.media_title_id = mt.id AND c.service = :tmdb
                   LEFT JOIN metadataprovider_title_choices cv ON cv.media_title_id = mt.id AND cv.service = :tvdb
                  WHERE mt.kind = :kind' . $where . '
@@ -101,12 +103,20 @@ final class EpisodeOrderGrouping
     }
 
     /**
-     * The values {@see sql()} binds: the provider types of TMDB and TheTVDB and the title kind of a series.
+     * The values {@see sql()} binds: the provider types of TMDB and TheTVDB, the title kind of a
+     * series, and the types of the media servers whose item `ms` may be, which a caller that reads
+     * no server column leaves empty.
      *
+     * @param list<string> $orderListServers The media server types that show a series in an order chosen from a list.
      * @return array<string, array{0: string, 1: int}>
      */
-    public static function bindings(string $tmdb, string $tvdb): array
+    public static function bindings(string $tmdb, string $tvdb, array $orderListServers = []): array
     {
-        return [':tmdb' => [$tmdb, SQLITE3_TEXT], ':tvdb' => [$tvdb, SQLITE3_TEXT], ':kind' => [MediaKind::Series->titleKind(), SQLITE3_TEXT]];
+        return [
+            ':tmdb' => [$tmdb, SQLITE3_TEXT],
+            ':tvdb' => [$tvdb, SQLITE3_TEXT],
+            ':kind' => [MediaKind::Series->titleKind(), SQLITE3_TEXT],
+            ':order_list_servers' => [Json::encodeValue(array_values($orderListServers)) ?? '[]', SQLITE3_TEXT],
+        ];
     }
 }

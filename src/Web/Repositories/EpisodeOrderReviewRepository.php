@@ -124,15 +124,16 @@ class EpisodeOrderReviewRepository
      * snapshot did not work out every owed series, the page lists the series the stored groups put
      * in the group, as the counts count them, until the background runner has stored the new groups.
      *
+     * @param list<string> $orderListServers The media server types that show a series in an order chosen from a list, as {@see EpisodeOrderGrouping::bindings()} takes them.
      * @return Result<list<array<string, mixed>>>
      */
-    public function page(EpisodeOrderGroupSnapshot $snapshot, string $tmdb, string $tvdb, EpisodeOrderGroup $group, int $limit, int $offset, ?TitleSearch $search = null): Result
+    public function page(EpisodeOrderGroupSnapshot $snapshot, string $tmdb, string $tvdb, array $orderListServers, EpisodeOrderGroup $group, int $limit, int $offset, ?TitleSearch $search = null): Result
     {
         $ids = $this->store->ids($snapshot, $group->value, $limit < 0 ? -1 : $limit, $offset, $search);
         if ($ids->isFailure()) {
             return $ids;
         }
-        $read = $this->rowsOf($ids->getValue(), $tmdb, $tvdb);
+        $read = $this->rowsOf($ids->getValue(), $tmdb, $tvdb, $orderListServers);
         if ($read->isFailure()) {
             return $read;
         }
@@ -151,9 +152,10 @@ class EpisodeOrderReviewRepository
      * statement. A title that is no series with files is left out.
      *
      * @param list<int> $titleIds
+     * @param list<string> $orderListServers The media server types that show a series in an order chosen from a list.
      * @return Result<list<array<string, mixed>>>
      */
-    public function rowsOf(array $titleIds, string $tmdb, string $tvdb): Result
+    public function rowsOf(array $titleIds, string $tmdb, string $tvdb, array $orderListServers): Result
     {
         $page = [];
         foreach (array_chunk($titleIds, 500) as $shown) {
@@ -161,7 +163,7 @@ class EpisodeOrderReviewRepository
             /* sql-identifier: EpisodeOrderGrouping::sql() is literal SQL, and the id list is bound */
             $read = $this->runner->fetchAll(
                 EpisodeOrderGrouping::sql(' AND ' . $in->sql),
-                EpisodeOrderGrouping::bindings($tmdb, $tvdb) + $in->bindings,
+                EpisodeOrderGrouping::bindings($tmdb, $tvdb, $orderListServers) + $in->bindings,
                 'episode order group page',
                 LogCategory::forClass(self::class),
             );
@@ -251,14 +253,15 @@ class EpisodeOrderReviewRepository
     /**
      * One series' row, or null for a title that is no series with files.
      *
+     * @param list<string> $orderListServers The media server types that show a series in an order chosen from a list.
      * @return Result<array<string, mixed>|null>
      */
-    public function find(string $tmdb, string $tvdb, int $titleId): Result
+    public function find(string $tmdb, string $tvdb, array $orderListServers, int $titleId): Result
     {
         /* sql-identifier: EpisodeOrderGrouping::sql() is literal SQL */
         return $this->runner->fetchOne(
             EpisodeOrderGrouping::sql(' AND mt.id = :title_id'),
-            EpisodeOrderGrouping::bindings($tmdb, $tvdb) + [':title_id' => [$titleId, SQLITE3_INTEGER]],
+            EpisodeOrderGrouping::bindings($tmdb, $tvdb, $orderListServers) + [':title_id' => [$titleId, SQLITE3_INTEGER]],
             'episode order title',
             LogCategory::forClass(self::class),
         );

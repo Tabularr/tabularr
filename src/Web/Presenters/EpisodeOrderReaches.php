@@ -122,11 +122,13 @@ final class EpisodeOrderReaches
     private static function tabularr(EpisodeOrderReviewRow $row, int $card, bool $tvdb): EpisodeOrderReach
     {
         $name = 'Tabularr';
-        if ($tvdb) {
+        $user = self::tabularrUser($row);
+        $onIt = $user !== null && $user->line === $card;
+        // Episode Matching sets no TVDB order in Tabularr, so a TVDB order's panel is done only while Tabularr already numbers the series by it, and a failed fetch of one leaves nothing to set.
+        if ($tvdb && (!$onIt || $user->state === EpisodeOrderUser::FAILED)) {
             return new EpisodeOrderReach(EpisodeOrderReach::TABULARR, $name, EpisodeOrderReach::NOT_POSSIBLE, 'Episode Matching sets only TMDB\'s orders in Tabularr, and the series\' Metadata Choices set any other.');
         }
-        $user = self::tabularrUser($row);
-        if ($user !== null && $user->line === $card) {
+        if ($onIt) {
             return match ($user->state) {
                 EpisodeOrderUser::WAITING => new EpisodeOrderReach(EpisodeOrderReach::TABULARR, $name, EpisodeOrderReach::WORKING, 'Tabularr fetches the episodes of this series in this order.'),
                 EpisodeOrderUser::FAILED  => new EpisodeOrderReach(EpisodeOrderReach::TABULARR, $name, EpisodeOrderReach::ACTION, $user->why, EpisodeOrderWayAction::UseOrder),

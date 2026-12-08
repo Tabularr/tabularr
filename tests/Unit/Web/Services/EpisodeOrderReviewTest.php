@@ -914,6 +914,27 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * D6: a series that only a Jellyfin server holds has no In Plex column and no Plex line, even
+     * though Jellyfin stores the list of orders it offers as Plex does, because the server line and
+     * the In Plex column read only a server that offers a list of orders to choose from.
+     */
+    public function testASeriesOnlyJellyfinHoldsHasNoPlexColumnOrPlexLine(): void
+    {
+        $now = self::NOW;
+        $this->series(1, fits: 0);
+        $this->order(1, '', same: 1, other: 1);
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'jellyfin-5', 'Den', 'jellyfin')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, remote_episode_orders_json, created_at, updated_at)
+            VALUES (1, 5, 'jellyfin', 'j', 'j1', '" . V310EpisodeOrderGroupRules::JELLYFIN_ORDERS . "', '{$now}', '{$now}')");
+        $card = $this->card(1);
+        $table = $card->seasonTable();
+
+        self::assertSame('', $card->serverOrder, 'No Plex line names the order a Plex server shows.');
+        self::assertSame([''], array_values(array_unique(array_column($table['rows'], 'inPlex'))), 'No row fills the In Plex column.');
+        self::assertSame(['Den'], array_column($table['displayServers'], 'name'), 'Jellyfin has its own column.');
+    }
+
+    /**
      * OWNER-ORDER-MARKS-LAG-SET: a Set in Tabularr moves Tabularr's icon to the chosen order the
      * moment it is saved, with a spinner in its place until the episodes are fetched, a failed fetch
      * puts the failure's mark there, and Undo waits the same way on the order it goes back to.
