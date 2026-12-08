@@ -30,7 +30,7 @@ final class MatchingSettings
      */
     private const array TABULARR_ANSWERS = [
         TitleQuestion::Source->value        => 'The First Source setting of a library path or a title. Where none is chosen, the order in the Metadata Priority section of ' . SettingsPath::Metadata->value . ' decides.',
-        TitleQuestion::EpisodeOrder->value  => 'The Episode Order setting of a library path or a title. An order the series has of its own comes before a library path\'s: the order Sonarr keeps for it, then an order set for the show itself in Plex, then the episode order its NFO file names, where the path reads NFO files.',
+        TitleQuestion::EpisodeOrder->value  => 'The Episode Order setting of a library path or a title. An order the series has of its own comes before a library path\'s: the order Sonarr keeps for it, then an order set for the show itself in Plex, Jellyfin, or Emby, then the episode order its NFO file names, where the path reads NFO files.',
         TitleQuestion::Language->value      => 'The Language setting of a library path or a title. Where none is chosen, the Provider Language setting in the Metadata Providers section of ' . SettingsPath::Metadata->value . ' decides.',
         TitleQuestion::RatingCountry->value => 'The Certification Country setting of a library path or a title. Where none is chosen, the setting of the same name in the Metadata Providers section of ' . SettingsPath::Metadata->value . ' decides.',
         TitleQuestion::OriginalTitle->value => 'The Use Original Title setting of a library path or a title. Where none is chosen, the setting of the same name in the Metadata Providers section of ' . SettingsPath::Metadata->value . ' decides.',
