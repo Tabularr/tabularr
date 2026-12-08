@@ -279,6 +279,69 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         );
     }
 
+    /**
+     * Two series folders the server matched to one show share a presentation key, and Jellyfin
+     * then lists and fetches only one of them to a request that names a user, as it did on lab
+     * guest 1095 for 007: Road to a Million and 100 Cooks, both matched to Catfish: The TV Show.
+     * Each folder's episodes still name their own series, so each series is read by its ID with no
+     * user and each title gets its row.
+     */
+    public function testSeriesThatShareAPresentationKeyEachGetTheirTitleRow(): void
+    {
+        $db = $this->db();
+        $episodes = [];
+        $series = [];
+        foreach ([3 => 'Road', 4 => 'Cooks'] as $id => $name) {
+            $db->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES ({$id}, '{$name}', '/media/Movies/{$name}', 'series', '{$this->old}', '{$this->old}')");
+            $db->exec("INSERT INTO media_items (id, media_title_id, created_at, updated_at) VALUES ({$id}, {$id}, '{$this->old}', '{$this->old}')");
+            $db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+                       VALUES ({$id}, {$id}, '/media/Movies/{$name}/S01E01.mkv', 'S01E01.mkv', 'mkv', 1024, 1700000000, '{$this->old}')");
+            $episodes[] = [
+                'Id'           => "ep-{$id}",
+                'Type'         => 'Episode',
+                'Name'         => 'Pilot',
+                'Path'         => "/media/Movies/{$name}/S01E01.mkv",
+                'MediaSources' => [['Id' => "ep-{$id}", 'Path' => "/media/Movies/{$name}/S01E01.mkv"]],
+                'SeriesId'     => "series-{$id}",
+                'SeasonId'     => "season-{$id}",
+            ];
+            $series["series-{$id}"] = ['Id' => "series-{$id}", 'Type' => 'Series', 'Name' => 'Another Show', 'PresentationUniqueKey' => 'shared-key'];
+        }
+
+        $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getLibraries')->willReturn(Result::successWithArray([[
+            'ItemId' => self::LIBRARY_ID, 'Name' => 'Shows', 'CollectionType' => 'tvshows',
+            'Locations' => ['/media/Movies'],
+        ]]));
+        $api->method('getAdministratorUserId')->willReturn(Result::successWithString('admin-id'));
+        $api->method('getItems')->willReturnCallback(
+            static function (string $b, string $t, string $p, array $types, int $start, int $limit, bool $music, ?string $bound, ?string $userId) use ($episodes, $series): Result {
+                $listed = match ($types[0] ?? '') {
+                    'Episode' => $episodes,
+                    'Series'  => $userId === null ? array_values($series) : [$series['series-3']],
+                    default   => [],
+                };
+
+                return Result::successWithArray(['items' => $start === 0 ? $listed : [], 'total' => count($listed)]);
+            },
+        );
+        $api->method('getItemsByIds')->willReturnCallback(
+            static function (string $b, string $t, array $ids, bool $music = false, ?string $userId = null) use ($series): Result {
+                $asked = array_values(array_intersect_key($series, array_flip(array_map('strval', $ids))));
+
+                return Result::successWithArray($userId === null ? $asked : array_slice($asked, 0, 1));
+            },
+        );
+
+        $this->syncAll($api);
+
+        self::assertSame(
+            '3,4',
+            $this->scalar("SELECT GROUP_CONCAT(media_title_id) FROM (SELECT media_title_id FROM mediaserver_titles WHERE service = 'jellyfin' AND library_type = 'series' ORDER BY media_title_id)"),
+            'each series folder gets its title row, though the server lists one of the two to a user',
+        );
+    }
+
     /** A library whose Locations do not overlap any app library_path is never walked. */
     public function testALibraryWithNoAppOverlapIsSkippedWithoutFetching(): void
     {

@@ -1718,6 +1718,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — Every series Jellyfin or Emby matched to the same show keeps its server data.**
+  When the server matched two or more series folders to one show, it listed only one of them to
+  Tabularr, so the others had episodes from the server but no series, and their Episode Matching
+  card did not name the server under Used By. Tabularr now reads each of those series by itself,
+  so each folder shows the server's data and the card names the server.
+
 - **Connections — Set Episode Order offers to fetch a series' other orders where it cannot list them.**
   On Jellyfin and Emby, for a series whose other orders Tabularr had not fetched, the dialog could
   not tell which files the server shows wrong, so its Shown as Wrong filter stayed empty. The

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Config\Automatic\AutomaticSettings;
 use App\Config\Cli\RunOptions;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
-use App\Config\Automatic\AutomaticSettings;
 use App\Core\Models\Result;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ResultHandler;

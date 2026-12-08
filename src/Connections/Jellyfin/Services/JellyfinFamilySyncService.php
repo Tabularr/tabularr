@@ -2393,7 +2393,13 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
 
         // Pass 3, the series, matched by the id discovered from this series' own episodes in
         // pass 1 and otherwise by provider id.
-        $upsertSeries = function (array $item, ?int $knownTitleId) use ($run, $ctx, $titleIdBySeriesId): void {
+        /** @var array<array-key, true> $seriesRead */
+        $seriesRead = [];
+        $upsertSeries = function (array $item, ?int $knownTitleId) use ($run, $ctx, $titleIdBySeriesId, &$seriesRead): void {
+            $seriesId = JellyfinFamilyItemMapper::remoteId($item['Id'] ?? null);
+            if ($seriesId !== null) {
+                $seriesRead[$seriesId] = true;
+            }
             $this->processSeriesItem($run, $ctx, $item, $titleIdBySeriesId, $knownTitleId);
         };
         if ($filtered) {
@@ -2407,6 +2413,16 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
             $this->eachItem($run, $ctx, ['Series'], static function (array $item) use ($upsertSeries): void {
                 $upsertSeries($item, null);
             }, batchPageWrites: true);
+        }
+        // A series its episodes name that neither read returned shares a presentation key with
+        // another, as when the server matched two folders to one show, and the server lists and
+        // fetches only one of them to a request that names a user. A fetch by ID that names no
+        // user returns each, without the child counts only a user gets.
+        $folded = array_values(array_diff(array_map('strval', array_keys($titleIdBySeriesId)), array_map('strval', array_keys($seriesRead))));
+        if ($folded !== [] && !$run->stats->stoppedEarly()) {
+            $this->fetchItemsByIds($run, $ctx, 'series', $folded, true, static function (array $item) use ($upsertSeries): void {
+                $upsertSeries($item, null);
+            }, noneIsFailure: false, namesUser: false);
         }
 
         $this->writeVolumes($run, $ctx, $volumeIdBySeasonId, $seasonsById, $seasonNumbers, !$filtered);
@@ -2427,8 +2443,10 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
      * @param bool $noneIsFailure false for a read of items the pass knows only by an ID another
      *        item names, which the server may not answer, so a batch that answers none of them
      *        is noted and is no failed page
+     * @param bool $namesUser false for a read of items that share a presentation key with an
+     *        item read already, which a request that names a user does not return
      */
-    private function fetchItemsByIds(MediaServerSyncRun $run, JellyfinFamilyLibraryContext $ctx, string $unit, array $ids, bool $write, callable $onItem, bool $noneIsFailure = true): void
+    private function fetchItemsByIds(MediaServerSyncRun $run, JellyfinFamilyLibraryContext $ctx, string $unit, array $ids, bool $write, callable $onItem, bool $noneIsFailure = true, bool $namesUser = true): void
     {
         $isMusic = $ctx->libraryType === 'music';
         $total = count($ids);
@@ -2439,7 +2457,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
                 $run->token,
                 array_values($batch),
                 $isMusic,
-                $ctx->userId,
+                $namesUser ? $ctx->userId : null,
                 series: $unit === 'series',
             );
             $fetched += count($batch);
@@ -2725,7 +2743,9 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
      * fetch by id that names the user returns one of two such items, and the caller would take
      * the other for gone. Movies, episodes, and tracks carry no child counts, which are what the
      * user is asked for, so they lose nothing. Jellyfin 10.11.11 listed and counted the same
-     * items with or without a user, so its requests keep the user.
+     * movies and episodes with or without a user, so its requests keep the user. Both servers fold
+     * series that share a key the same way, so {@see walkShows()} reads by ID with no user each
+     * series its episodes name that the listing left out.
      *
      * @param list<string> $itemTypes
      */

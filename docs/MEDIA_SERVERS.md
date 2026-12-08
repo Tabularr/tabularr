@@ -441,8 +441,12 @@ request and no walk.
   guest 616 on 2026-11-29 it was given one of two copies of a movie saved again, and a read with
   no user was given both. Only series, seasons, and albums name the administrator for their
   `ChildCount` and `RecursiveItemCount`, which a movie, an episode, or a track does not carry.
-  Jellyfin 10.11.11 listed and counted the same items with or without a user, so its requests
-  name the user. A deletion still shows, because when Emby deleted the one episode of the eight it
+  Jellyfin 10.11.11 listed and counted the same movies and episodes with or without a user, so its
+  requests name the user, but it folds series the same way. On lab guest 1095 on 2026-12-08 it had
+  matched three series folders to one show, so they shared a key, and it listed and fetched only one
+  of the three to the administrator while each folder's episodes named their own series. So the walk
+  of a TV library, on both servers, reads by ID with no user each series its episodes name that the
+  listing left out, and that series' title row lacks only the season and episode counts. A deletion still shows, because when Emby deleted the one episode of the eight it
   showed the user, the count with no user fell by one while the user's count did not move.
 - A TV library whose count check fails is checked show by show in place of a full walk, through
   `JellyfinFamilySyncService::checkEachShow()`. One listing names every show with its
