@@ -1607,6 +1607,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Metadata — Choosing the episode order a series' episodes are stored in already takes effect.**
+  When you chose an order in Metadata Choices, or with Set in Tabularr under Episode Matching, and
+  the series' episodes were already stored in that order, for example TMDB Aired, Tabularr asked
+  the provider nothing, which is right, but it also kept numbering the series as before, and the
+  spinner in the Used By column never cleared. Tabularr now numbers the series by the order you
+  chose as soon as the fetch it starts has finished, still without asking the provider again.
 - **Processing — Repair Text Errors turns lost music notes back into notes.** A subtitle saved in
   an encoding with no music note gets a question mark wherever a `♪` was, so its sung cues read
   `?if it told that i love`, and Fix Subtitle Files used to leave the question mark there. In an

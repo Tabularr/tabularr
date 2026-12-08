@@ -903,8 +903,11 @@ groups of 40 shows on 2026-11-23.
 `metadataprovider_volumes` and `metadataprovider_entries` hold every season and episode the
 provider lists in that order, not only the ones on disk, keyed by their numbers and position. A series is
 fetched again when the request its episodes were stored under differs from what the chain now
-resolves, and the new order replaces the rows whole. A failed fetch keeps rows of the same order
-younger than 180 days and deletes any other.
+resolves, and the new order replaces the rows whole. A series whose episodes are stored in the
+order the chain resolves is not fetched again when only the step that resolves it changed, as when
+a person chooses the order the episodes hold already, so the pass writes the new step to the row's
+`episode_order_source` without a request, because the numbering below reads it. A failed fetch
+keeps rows of the same order younger than 180 days and deletes any other.
 
 TheTVDB's official order fit 42 of the 43 Filipino series TMDB's did not, and 52 of 55 others in a
 sample of 1,000, measured 2026-11-14, so TheTVDB ranks ahead of TMDB in the shipped source order
@@ -930,8 +933,8 @@ one of these holds, and TMDB's row numbers it otherwise.
 
 Both rows are the ones `MetadataProviderWinningRow::episodesFirstRowIdSql()` picks, and the rule reads
 the stored `episode_order_source`. TMDB's row counts for Sonarr's source too, because a TheTVDB row
-fetched before its source was recorded says `default` until TheTVDB is fetched again, which can be
-months away, and the kinds must match, so TheTVDB's row holds the order Sonarr numbers the files in.
+fetched before its source was recorded says `default` until a pass of TheTVDB covers the series
+again, which can be months away, and the kinds must match, so TheTVDB's row holds the order Sonarr numbers the files in.
 
 On a copy of one library of 11,000 series, measured 2026-12-07, the rule moves 10,696 series whose
 order came from Sonarr to TheTVDB's aired order and 18 whose TMDB match holds no episodes, and it
@@ -1438,7 +1441,7 @@ fits them. A provider holds a series' episodes when its row was fetched and list
   the fetch the choice queued has not written it yet, so the icon is the spinner,
   `EpisodeOrderUser::WAITING`. A TheTVDB order also waits while TMDB's row still holds the TMDB order
   a person chose before, because `MetadataProviderNumberingRow` numbers the series by TMDB's row
-  until TMDB is fetched again. A fetch that
+  until TMDB's owed pass has written the change to it. A fetch that
   failed after the order was set clears the stored request and says why, and the icon is the
   failure's mark, `EpisodeOrderUser::FAILED`, as long as the choice is older than the provider row's
   last change. A Plex server that the newest real run of Set Episode Order in Media Servers is setting has

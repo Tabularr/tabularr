@@ -11,6 +11,8 @@ use App\Core\Utils\RowCast;
  * title needs a fetch. The descriptive columns are the merge's to read. `$links` holds the ids
  * the fetched record links the title to, by scheme, and `$title`, `$originalTitle` and `$year`
  * are the record's own, which the anchor check compares with the media manager's.
+ * `$episodeOrderSource` is the step of the episode order chain the row records, '' when it records
+ * none, and null when the read that built the row did not select it.
  */
 final readonly class MetadataProviderTitleRow
 {
@@ -40,6 +42,7 @@ final readonly class MetadataProviderTitleRow
         public ?string $askedCountry = null,
         public ?string $episodesAskedLanguage = null,
         public array $images = [],
+        public ?string $episodeOrderSource = null,
     ) {}
 
     /** @param array<string, mixed> $row */
@@ -69,6 +72,7 @@ final readonly class MetadataProviderTitleRow
             self::asked($row['asked_country'] ?? null),
             self::asked($row['episodes_asked_language'] ?? null),
             array_map(static fn(string $column): string => RowCast::string($row[$column] ?? null), ['poster_path', 'backdrop_path', 'banner_path']),
+            array_key_exists('episode_order_source', $row) ? RowCast::string($row['episode_order_source']) : null,
         );
     }
 
@@ -104,6 +108,16 @@ final readonly class MetadataProviderTitleRow
     public function episodesHeldIn(ResolvedEpisodeOrder $resolved): bool
     {
         return $this->episodesFetchedAt !== null && $this->episodeOrderRequest === $resolved->requestKey();
+    }
+
+    /**
+     * Whether the row records another step of the chain than the resolution names, while its
+     * episodes are held in the order the resolution asks for. The numbering reads the recorded
+     * step, so a person who chooses the order the episodes hold already changes only that.
+     */
+    public function recordsAnotherSource(ResolvedEpisodeOrder $resolved): bool
+    {
+        return $this->episodeOrderSource !== null && $this->episodeOrderSource !== $resolved->source->value;
     }
 
     /** A setting as a request was sent under it, or null when the row is from before it was recorded. A blank setting is a value. */
