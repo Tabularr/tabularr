@@ -385,7 +385,7 @@ class EpisodeOrderReviewRepository
               WHERE ' . $at->sql . ' AND p.service IN (:tmdb, :tvdb)
               GROUP BY p.media_title_id, p.service',
             $at->bindings + [':tmdb' => [$tmdb, SQLITE3_TEXT], ':tvdb' => [$tvdb, SQLITE3_TEXT]],
-            'when the TMDB and TheTVDB orders of the series were set and fetched',
+            'when the TMDB and TVDB orders of the series were set and fetched',
             LogCategory::forClass(self::class),
         );
         if ($tabularr->isFailure()) {
