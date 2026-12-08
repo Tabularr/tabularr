@@ -2829,6 +2829,20 @@ final class SettingsRegistry
      */
     public const int SERVARR_RESPONSE_MAX_BYTES = 128 * 1024 * 1024;
 
+    /**
+     * How long Sonarr, Radarr or Lidarr may take over a read of one title or one setting, such
+     * as a series, its episodes and files, or its tags, so a manager that accepts the
+     * connection and never answers costs a task this long for each title and not the
+     * {@see HTTP_TIMEOUT_SECONDS} of any request. The slowest such read measured on the lab's
+     * Sonarr 4 was 3.4 seconds: the files of a series of 243 episodes, eight reads at once while
+     * a rescan ran, with Sonarr held to a quarter of one processor core. The same read took
+     * 0.6 seconds alone and 0.06 seconds on a whole core, so a series of several thousand
+     * episodes on a small machine still answers in time. A lookup the manager forwards to its
+     * metadata service, a rename preview, a command, and a whole catalog keep the limit of any
+     * request, because each does long work before it answers.
+     */
+    public const int SERVARR_READ_TIMEOUT_SECONDS = 30;
+
     /** The largest answer a webhook or notification service may give. Only its status is read. */
     public const int NOTIFICATION_RESPONSE_MAX_BYTES = 1024 * 1024;
 

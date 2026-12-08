@@ -1239,10 +1239,12 @@ Rules:
 - Pressed: a toggle sets `aria-pressed="true"` and takes the `.btn--active` look, the `--bg-selected` wash of a selected row, menu item, and pressed wash chip, because a toggle that is on is a selected state, so every on state reads alike and none reads as the primary button. `--ctl-pressed-bg` stays the fill of the secondary button, which is an action at rest rather than a state. `tools/css-tone-contrast.mjs` holds the toggle's `--ctl-pressed-text` at 4.5 to 1 on both washes over every background level. A page has one solid accent button.
 - Modified: `.btn.is-modified` marks a button that holds an unsaved edit, such as an [Edit Tracks](../site/content/manual/edit-tasks/edit-tracks.md) row's title format, with the 1px `--modified` border `.control.is-modified` draws, without its tint.
 - The settings search highlights the button it lands on with `is-search-target`.
-- Focus: `.btn:focus-visible` applies the standard accent ring. A toned button,
-  `btn--primary-warning`, `btn--primary-danger`, or `btn--danger`, takes a 2px outline in its
-  tone 2px clear of it, because a border in the tone is lost on the fill and is the hover of
-  the danger outline.
+- Focus: `.btn:focus-visible` applies the standard accent ring. The primary button and a toned
+  button, `btn--primary-warning`, `btn--primary-danger`, or `btn--danger`, take a 2px outline
+  2px clear of them, in `--ctl-focus-border` on the primary button and in the tone on a toned
+  one, because a ring in the fill's own color is lost on the fill and a border in the tone is
+  the hover of the danger outline. The outline stands on the page, where
+  `tests/js/primary-focus-ring.test.js` holds it at 3 to 1 in every theme.
 - Destructive buttons use danger role tokens for border/text/hover, never green/accent.
 - Specialized controls that keep their own structural class (e.g. `.preset-dropdown__trigger`, `.view-toggle-btn`) must still source colors from `--ctl-*`, not raw tokens.
 

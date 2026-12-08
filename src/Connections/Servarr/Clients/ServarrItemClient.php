@@ -98,7 +98,7 @@ class ServarrItemClient extends AbstractServarrClient
         $headers = ['X-Api-Key: ' . $context->getApiKey()];
         $label = $context->getEntityLabel() . ' ' . $itemId;
         $this->logger->debug('findItem: GET ' . UrlRedactor::redact($url), LogCategory::forClass(self::class));
-        $response = $this->httpClient->get($url, $headers, ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]);
+        $response = $this->httpClient->get($url, $headers, self::readOptions());
         if ($response['status'] === 404 && $this->answersAsItself($context)) {
             return Result::noOp(LogText::name($context->getConnectionName()) . ' no longer holds ' . LogText::name($label) . '.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
@@ -146,7 +146,7 @@ class ServarrItemClient extends AbstractServarrClient
         if ($urls === []) {
             return [];
         }
-        $responses = $this->httpClient->getConcurrent($urls, ['X-Api-Key: ' . $context->getApiKey()], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]);
+        $responses = $this->httpClient->getConcurrent($urls, ['X-Api-Key: ' . $context->getApiKey()], self::readOptions());
 
         $items = [];
         foreach ($urls as $itemId => $url) {

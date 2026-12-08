@@ -24,6 +24,9 @@ final class LibraryRootWaitTest extends TestCase
     private const string SILENT = '/srv/library/media/Traps/Music';
     private const string SERIES = '/srv/library/media/Series/TV-MAIN-SD';
 
+    /** A folder on a share of its own, which a guard marks apart from the local library. */
+    private const string MARKED = '//nas-marked/media/Music';
+
     public function testRootsThatAnswerAtOnceSayNothing(): void
     {
         $probe = new HeldPathAnswerProbe();
@@ -60,6 +63,32 @@ final class LibraryRootWaitTest extends TestCase
         foreach ($logger->entries as $entry) {
             self::assertNotContains($entry['level'], [LogLevel::Warning, LogLevel::Error], 'a wait is not an Events row');
         }
+    }
+
+    /**
+     * A root on a share the guard has already marked as not answering is refused at once, as the
+     * folder pickers refuse it, and is never asked, so the scan does not wait its 2 minutes
+     * again, as scan 47 on guest 1088 did on 2026-12-08. The job says so, and the folder is
+     * recorded for the scan the share is owed once it answers.
+     */
+    public function testARootOnAMarkedShareIsRefusedAtOnceAndOwedAScan(): void
+    {
+        $probe = new HeldPathAnswerProbe([self::MARKED => 600]);
+        $listener = new RecordingScanProgressListener();
+        $guard = \Tests\Support\Files\ProbeGuardFactory::skipping(self::MARKED);
+        $refused = new \App\Library\Scanner\RefusedShareScans(sys_get_temp_dir() . '/tabularr-root-wait-' . bin2hex(random_bytes(4)));
+
+        $wait = (new LibraryRootWait(new PathAnswerWait($probe, new SpyLogger()), rootGuard: $guard, refused: $refused))
+            ->awaitRoots([self::MARKED, self::SERIES], $listener);
+
+        self::assertSame([self::MARKED], $wait['givenUp']);
+        self::assertSame([self::MARKED], $wait['marked']);
+        self::assertSame([['paths' => [self::SERIES], 'patience' => SettingsRegistry::PATH_ANSWER_PATIENCE_SECONDS]], $probe->asked);
+        self::assertSame(
+            [[ScanPhase::reconcile(), 1, self::MARKED . ' did not answer when Tabularr last asked, so the scan goes on without it and scans it once it answers.']],
+            $listener->events,
+        );
+        self::assertSame([$guard->rootOf(self::MARKED) => [self::MARKED]], $refused->all());
     }
 
     /** A root that answers within the limit holds the scan until it does, and nothing is given up. */
@@ -153,7 +182,7 @@ final class LibraryRootWaitTest extends TestCase
 
         $result = $wait->awaitRoots([self::SILENT, self::SERIES], new RecordingScanProgressListener());
 
-        self::assertSame(['givenUp' => [], 'waits' => []], $result);
+        self::assertSame(['givenUp' => [], 'waits' => [], 'marked' => []], $result);
         self::assertSame([self::SILENT, self::SERIES], $server->answered);
     }
 

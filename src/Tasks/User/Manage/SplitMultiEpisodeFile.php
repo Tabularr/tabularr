@@ -221,8 +221,8 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
     #[SkipReason(when: 'No black screen or chapter mark confirms a cut, and *Allow Unconfirmed Cuts* is off. The reason gives where the cut would fall, at the exact share of the runtime, and turning the option on cuts the file there.', blocked: true)]
     private const string UNCONFIRMED_CUT = 'No black screen or chapter mark near {times}, so the file is not split';
 
-    #[SkipReason(when: 'Two of the chosen cuts fall on the same moment or less than a minute apart, as when two expected cuts find the same chapter mark or black screen, so a part would hold two episodes under one name. The reason gives both times.', blocked: true)]
-    private const string CUTS_TOO_CLOSE = 'Two cuts fall less than a minute apart, at {first} and {second}, so the file is not split';
+    #[SkipReason(when: 'Two of the chosen cuts fall on the same moment or less than a minute apart, as when two expected cuts find the same chapter mark or black screen, so a part would hold two episodes under one name. The reason gives the gap in seconds and both times to the tenth of a second.', blocked: true)]
+    private const string CUTS_TOO_CLOSE = 'Two cuts fall {gap} seconds apart, at {first} and {second}, so a part would be shorter than a minute and the file is not split';
 
     /**
      * Why a subtitle of a format whose times Tabularr cannot move, such as MicroDVD, which counts
@@ -402,8 +402,9 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         if ($crowded !== null) {
             return ItemResult::skippedFile(TaskSkip::of(
                 self::CUTS_TOO_CLOSE,
-                first: PlaybackClock::format($crowded[0]),
-                second: PlaybackClock::format($crowded[1]),
+                gap: self::gapSeconds($crowded[1] - $crowded[0]),
+                first: PlaybackClock::formatTenths($crowded[0]),
+                second: PlaybackClock::formatTenths($crowded[1]),
             ), $filePath);
         }
 
@@ -752,6 +753,18 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         }
 
         return $cuts === 1 ? 'an even share of the runtime' : 'even shares of the runtime';
+    }
+
+    /**
+     * The gap between two crowded cuts in seconds to the hundredth, "59.96", with no trailing
+     * zeros. It stays below 60, because a gap that rounds up to a whole minute would read as
+     * if the cuts were far enough apart.
+     */
+    private static function gapSeconds(float $gap): string
+    {
+        $hundredths = min(5999, (int) round(max(0.0, $gap) * 100));
+
+        return rtrim(rtrim(sprintf('%d.%02d', intdiv($hundredths, 100), $hundredths % 100), '0'), '.');
     }
 
     /**

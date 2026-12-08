@@ -164,7 +164,7 @@ A stream copy can only start a part on a keyframe, so each part starts at the fi
 
 ### Cuts less than a minute apart leave the file whole
 
-Each cut has to fall at least a minute after the one before it. Two black screens or chapter marks on the same spot, or within a minute of each other, would give a part too short to be an episode and shift every later name by one episode. So the file is skipped instead, with "Two cuts fall less than a minute apart, at 11:40 and 11:40, so the file is not split". Split it by hand, or check its chapters.
+Each cut has to fall at least a minute after the one before it. Two black screens or chapter marks on the same spot, or within a minute of each other, would give a part too short to be an episode and shift every later name by one episode. So the file is skipped instead, with a reason such as "Two cuts fall 59.96 seconds apart, at 11:40.0 and 12:39.9, so a part would be shorter than a minute and the file is not split". The reason gives the gap in seconds and both times to the tenth of a second, so two cuts just under a minute apart never read as a whole minute apart. Split it by hand, or check its chapters.
 
 ### Episodes with no black screen between them
 
