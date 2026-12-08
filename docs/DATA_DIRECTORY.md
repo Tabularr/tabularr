@@ -149,10 +149,12 @@ filename ends in `.trashed`, which keeps it outside media scanners' extension li
 1. The `TABULARR_DATA_DIR` environment variable, when it is set, which keeps user data on
    a different volume than the program files, or lets a packaged or containerized
    install mount it elsewhere.
-2. `<app>/data`, the default.
+2. `~/Library/Application Support/Tabularr` on a Mac whose environment names a home
+   folder, which is where a Mac keeps an app's data.
+3. `<app>/data`, the default on every other host.
 
-That is the whole rule. There is no platform probing, no config key that can
-move the root, and no legacy layout. The config file's location is derived from
+That is the whole rule, which `AppDataRoot::defaultRootFor()` holds. There is no config
+key that can move the root, and no legacy layout. The config file's location is derived from
 the root, never the other way around.
 
 The root is resolved once per process, at boot, so changing `TABULARR_DATA_DIR` needs a
@@ -347,7 +349,7 @@ network filesystem. Swallowing the exit code leaves a unit reporting
 
 Anything that resolves `AppDataRoot` under test creates `<checkout>/data` unless
 it is pointed somewhere disposable first: a real `Bootstrap`, whose
-`DirectoryValidator` mkdir's the root and all six subdirectories, a `WebKernel`
+`DirectoryValidator` mkdir's the root and all eight subdirectories, a `WebKernel`
 that starts a session, or `BootError` writing its last-resort log. That
 directory is worse than clutter. A preview server later started from the same
 checkout without `TABULARR_DATA_DIR` opens the empty `tabularr.db` inside it, so

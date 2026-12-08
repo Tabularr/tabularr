@@ -164,7 +164,7 @@ ones.
 |---|---|---|
 | `runtime.job_listed_files` | One row per file in the run: its `seq`, `media_file_id`, `state`, `reason_id`, and `job_file_id` | Until a retention period clears it |
 | `runtime.job_file_reasons` | Each distinct reason the run gave for leaving a file alone, once per run | With the list |
-| `runtime.job_files` | A detail row for a file with more to say | Until the result period, except a trash ledger and a track edit whose version is live |
+| `runtime.job_files` | A detail row for a file with more to say | Until the result period, because the trash ledger and a live track edit's version live in `task_trash_copies` and `task_track_reverts` |
 | `media_file_events` | One row per durable change, with the report summary in `details_json` | Never pruned |
 | `task_processed_files` | The skip-processed memory and the rejection skips | Never pruned by age |
 
@@ -239,7 +239,7 @@ mode, and fails a writing task whose option says that without it the task only r
 | Setting | Default | Clears |
 |---|---|---|
 | `tasks.prune.noop_age_days` | 30 days | The skipped and unchanged list rows, and their reasons, of runs finished before the cutoff |
-| `tasks.prune.age_days` | 30 days | Every list row, reason, and detail row of runs finished before the cutoff, except a trash ledger |
+| `tasks.prune.age_days` | 30 days | Every list row, reason, and detail row of runs finished before the cutoff |
 | `jobs.prune.age_days` | 90 days | The job row |
 
 `tasks.prune.enabled` governs both result prunes, and `TaskHistoryPruner` runs them from

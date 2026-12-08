@@ -57,7 +57,7 @@ Tabularr comes with some field orders of its own. TMDB comes first for a title's
 |---|---|
 | {setting:metadata.provider_language} | The language TVDB and TMDB use, picked from a list such as English (United States) or French (Canada). Type in the list to search it. After a change, the next {task:dd26fdf5} fetches every title again. |
 | {setting:metadata.certification_country} | The country whose age rating TVDB and TMDB report, such as United States for TV-14 or United Kingdom for 12A. A change fetches every title again, as a language change does. |
-| {setting:metadata.use_original_title} | Gives every movie and series the name it was released under, from the first source in your order that has an original title, and leaves the others as they are. Off until you turn it on. A library path's [Metadata](libraries.md#metadata-of-a-path) and a title's [Metadata Choices](../media-table/metadata-choices.md) can say otherwise. Saving a change queues {task:ea85805a}, which applies it to every title. {task:ee3206ea}, {task:79c42c09}, and templates use the new titles from their next run. |
+| {setting:metadata.use_original_title} | Gives every movie and series the name it was released under, from the first source in your order that has an original title, and leaves the others as they are. Off until you turn it on. A library path's [Metadata](libraries.md#metadata-of-a-path) and a title's [Metadata Choices](../media-table/metadata-choices.md) can say otherwise. Saving a change queues {task:ea85805a}, which applies it to every title. {task:ee3206ea}, {task:edf12298}, and other templates use the new titles from their next run. {task:79c42c09} names the folders as Sonarr or Radarr does, so this setting does not change them. |
 
 ## Title Matching
 

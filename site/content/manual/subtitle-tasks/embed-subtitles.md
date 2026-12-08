@@ -112,7 +112,7 @@ Embedding means writing the whole video: the task needs room for a second copy w
 
 ## Examples
 
-### A video with two subtitle files
+### A video with three subtitle files
 
 `Show - S01E01.mkv` has these files beside it:
 

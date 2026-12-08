@@ -771,7 +771,7 @@ it has no remaining references:
 
 The purge order runs from child to parent: junction links, then items, then entries, then
 volumes, then titles. At each layer the rows hanging off a genuinely orphaned candidate,
-meaning credits, tag assignments, the `nfo_*` rows, and the `servarr_*` and `mediaserver_*` satellites, are
+meaning credits, tag assignments, the `nfo_*` rows, and the `mediamanager_*` and `mediaserver_*` satellites, are
 deleted immediately before their parent. Foreign keys are enforced with no cascades, so a
 dependent left behind would abort the purge's transaction rather than leak. The result
 counts are reported as `entries_deleted` and `volumes_deleted`.
@@ -945,8 +945,8 @@ All the constants live in `App\Library\Files\DeleteReason`, and a new call site
 references one rather than a string literal.
 
 Existing reasons: `missing`, `moved`, `renamed`, `changed`, `rolled_back`, `duplicate_live_path`,
-`restored_from_missing`, `trashed`, `folder_trashed`, `processed`, `consumed`,
-`media_manager_upgraded`, `upload_replaced`.
+`restored_from_missing`, `trashed`, `folder_trashed`, `processed`, `consumed`, `joined`,
+`media_manager_upgraded`, `upload_replaced`, `excluded`.
 
 ## What each cleanup path touches
 
