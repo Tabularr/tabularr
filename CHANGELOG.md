@@ -1737,7 +1737,8 @@ All notable changes to this project are documented here. The format follows
   each series it finds and of each series a media server shows in an order Tabularr does not hold,
   asking only for what Tabularr does not hold, and fetches a series' orders again only on a day
   TMDB or TVDB lists the series as changed. The Aired order of a series whose files fit it is not
-  stored a second time, because its episodes are stored already.
+  stored a second time, because its episodes are stored already. A card offers Fetch Other Orders
+  until its series' orders are fetched, and its note says why an order failed in every view.
 
 - **Connections — Every series Jellyfin or Emby matched to the same show keeps its server data.**
   When the server matched two or more series folders to one show, it listed only one of them to

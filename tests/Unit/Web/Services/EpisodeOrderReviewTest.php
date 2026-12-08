@@ -1370,6 +1370,27 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * Fetch Other Orders leaves the card of a series whose providers offer only the Aired order its
+     * files fit, because that order is not stored a second time and nothing is left to ask for.
+     */
+    public function testFetchOtherOrdersLeavesTheCardOfASeriesWhoseProvidersOfferOnlyTheAiredOrderItFits(): void
+    {
+        $this->tvdbOn = true;
+        $this->exec('UPDATE connections SET config_key = type WHERE id IN (3, 4)');
+        $this->series(1, fits: 1);
+        $this->tvdb(1, fits: 1);
+        $this->tmdb->titles['series:10'] = new MetadataProviderTitle('10', MediaKind::Series, 'Series 1', 'Series 1', 2024, 'en', episodeOrders: [new MetadataProviderEpisodeOrder(EpisodeOrder::Aired, 'Aired')], seasonNumbers: [1]);
+        $this->tvdbTitles->titles['series:11'] = new MetadataProviderTitle('11', MediaKind::Series, 'Series 1', 'Series 1', 2024, 'en', episodeOrders: [new MetadataProviderEpisodeOrder(EpisodeOrder::Aired, 'Aired')], seasonNumbers: [1]);
+        self::assertTrue($this->card(1)->canFetchOrders, 'Before the fetch, Tabularr does not hold the orders.');
+
+        $fetched = $this->review()->fetchOrders(1);
+
+        self::assertTrue($fetched->isSuccess(), $fetched->getMessage());
+        self::assertSame([], $this->rows('SELECT service, episode_order FROM metadataprovider_episode_orders'), 'An Aired order the files fit is not stored twice.');
+        self::assertFalse($this->card(1)->canFetchOrders);
+    }
+
+    /**
      * The card lists every stored order of TVDB after TMDB's, each named with its provider, and
      * reads TVDB's single line from its title row while no order of TVDB is stored. Closest is the
      * order of either provider with the most files at their own number, and the comparison picker

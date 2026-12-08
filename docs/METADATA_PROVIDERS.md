@@ -1322,8 +1322,8 @@ own. Only the Aired row keeps names and dates.
   A wait farther ahead than the longest a failure sets is over, as [SCHEDULING.md "A clock that was set back"](SCHEDULING.md#a-clock-that-was-set-back) says.
 - A person who chooses Fetch Other Orders on a card, or Look for New Orders in Set Episode Order in
   Plex, asks TMDB and TVDB for every order at once through `EpisodeOrderFetch`, each provider that
-  has a connection on and an ID of the series, and reads on the Episodes tab and in Episode: No Match
-  why an order failed. The card's season table lists only the orders Tabularr holds, so for the
+  has a connection on and an ID of the series, and reads on the Episodes tab and on the series' card
+  in every Episode Matching view why an order failed. The card's season table lists only the orders Tabularr holds, so for the
   short time before a series' orders are fetched, and after a fetch failed, the card offers Fetch
   Other Orders among its actions and says the failure's reason in its note.
 - `EpisodeOrderUpkeep` runs after each rebuild of the map. It counts the files again in the orders

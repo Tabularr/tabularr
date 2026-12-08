@@ -707,22 +707,23 @@ class EpisodeOrderReview
     }
 
     /**
-     * Whether Fetch Other Orders on the series' card has something to ask for: TMDB holds the
-     * series' episodes and its other orders were never fetched, TVDB holds them and none of its
-     * orders is stored, or an order of either failed, while a connection of that provider is on.
+     * Whether Fetch Other Orders on the series' card has something to ask for: a provider holds
+     * the series' episodes and its orders were never fetched, or an order of either failed, while
+     * a connection of that provider is on. Whether a provider's orders were fetched is read from
+     * its title row's stamp rather than from the stored orders, because the Aired order of a
+     * series whose files fit it is not stored, so a series a provider offers only that order for
+     * stores none.
      *
      * @param array<string, mixed> $row
      * @param list<OrderNamedText> $failures Why orders of the series could not be fetched.
-     * @param list<StoredEpisodeOrder> $orders The series' stored orders that answered.
      */
-    private function canFetchOrders(array $row, array $failures, array $orders): bool
+    private function canFetchOrders(array $row, array $failures): bool
     {
-        $tvdb = $this->service(ExternalIdScheme::Tvdb);
         $tmdbOwed = RowCast::nullableString($row['episodes_fetched_at'] ?? null) !== null
             && RowCast::nullableString($row['episode_lists_fetched_at'] ?? null) === null
             && $this->fetch->availableFor(ExternalIdScheme::Tmdb);
         $tvdbOwed = RowCast::nullableInt($row['tvdb_at_number'] ?? null) !== null
-            && !array_any($orders, static fn(StoredEpisodeOrder $order): bool => $order->service === $tvdb)
+            && RowCast::nullableString($row['tvdb_lists_fetched_at'] ?? null) === null
             && $this->fetch->availableFor(ExternalIdScheme::Tvdb);
 
         // An order that failed was not fetched either.
@@ -1043,7 +1044,7 @@ class EpisodeOrderReview
             MetadataProviderTitlePage::url($this->service(ExternalIdScheme::Tvdb), MediaKind::Series->titleKind(), RowCast::string($row['tvdb_provider_id'] ?? null)),
             RowCast::string($row['tvdb_provider_id'] ?? null),
             self::orderSource($row, $managedBy),
-            $this->canFetchOrders($row, $failures, $orders),
+            $this->canFetchOrders($row, $failures),
             $nextEpisode['episode'] ?? null,
             $nextEpisode['servers'] ?? [],
             $withoutEpisodeNumber,

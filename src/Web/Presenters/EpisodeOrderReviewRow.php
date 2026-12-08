@@ -361,7 +361,8 @@ final readonly class EpisodeOrderReviewRow
     }
 
     /**
-     * The line that says why the fetch failed, or why some of TMDB's orders could not be fetched,
+     * The line that says why the fetch failed, or why some of the series' orders could not be
+     * fetched, on a card in every view, because every series holds every order its providers offer,
      * and that a continuing series' newest episode does not fit the order in use, or ''. What Plex
      * cannot do with an order is said by the panels of a card open on it.
      */
@@ -376,7 +377,7 @@ final readonly class EpisodeOrderReviewRow
         if ($this->group === EpisodeOrderGroup::NotFetched) {
             return OrderNamedText::of($this->fetchFailure);
         }
-        $sentences = $this->orderFailures !== [] && $this->group === EpisodeOrderGroup::Needs ? $this->orderFailures : [];
+        $sentences = $this->orderFailures;
         if ($this->newestDoesNotFit) {
             $sentences[] = 'The newest episode of this series has another episode number in the episode order Tabularr uses.';
         }

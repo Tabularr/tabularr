@@ -158,9 +158,9 @@ A series with a file whose name has no episode number shows the file under *File
 
 A right click on a series' heading opens these buttons in a menu at the mouse, with *Copy Folder Path* for the series' folder, as [Metadata Matches](metadata-matches.md#the-title-matching-views) describes.
 
-A scan counts the files and fetches every order of TMDB and TVDB of a series that some order numbers differently. *Compare Episodes* counts one series' files as they are right now. To see the other orders of a series that already shows right, choose *Fetch Other Orders* on its card under *Episode Matching*, which asks TMDB and TVDB and offers it until their other orders are fetched, and again when a provider failed to answer for one of them.
+A scan fetches every order TMDB and TVDB offer for each series it finds and counts your files in each. It fetches a series' orders again only on a day TMDB or TVDB lists the series as changed, so a series that is still airing follows its new episodes. *Compare Episodes* counts one series' files as they are right now. Until a series' orders are fetched, and when a provider failed to answer for one of them, its card under *Episode Matching* offers *Fetch Other Orders*, which asks TMDB and TVDB straight away. The *Fetch Other Orders* task under *Run Task* does the same for every series of the library whose orders Tabularr does not hold yet.
 
-When TMDB or TVDB fails to answer for one order, the others are kept, and the *Order* tab and *Episode: No Match* say which order failed and why. A later scan asks for that order again after 1 hour, then 4, then 16. After four failures, only *Scan & Update* and *Fetch Other Orders* ask again, and that button asks straight away.
+When TMDB or TVDB fails to answer for one order, the others are kept, and the *Order* tab and the series' card under *Episode Matching* say which order failed and why. A later scan asks for that order again after 1 hour, then 4, then 16. After four failures, only *Scan & Update* and *Fetch Other Orders* ask again, and that button asks straight away.
 
 ## On the Order tab
 

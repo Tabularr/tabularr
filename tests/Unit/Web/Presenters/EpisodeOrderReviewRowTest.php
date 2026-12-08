@@ -426,6 +426,19 @@ final class EpisodeOrderReviewRowTest extends TestCase
     }
 
     /**
+     * Every series holds every order its providers offer, so an order that could not be fetched
+     * says why in the note of a card in every view, not only on a card none of whose orders fits.
+     */
+    public function testTheNoteSaysWhyAnOrderCouldNotBeFetchedInEveryView(): void
+    {
+        foreach ([EpisodeOrderGroup::Needs, EpisodeOrderGroup::Switch, EpisodeOrderGroup::Fits] as $group) {
+            $failed = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', $group, [1 => 3], [], '', '', '', false, true, newestFits: true, orderFailures: ['TVDB DVD could not be fetched.']);
+
+            self::assertSame('TVDB DVD could not be fetched.', $failed->note(), $group->name);
+        }
+    }
+
+    /**
      * @param array<int, int> $onDisk
      * @param list<EpisodeOrderLine> $lines
      * @param list<EpisodeServerShows> $servers
