@@ -65,8 +65,9 @@ final class TrunkSchemaStepsTest extends TestCase
     public function testTheFirstTrunkThatExistsIsComparedWith(): void
     {
         $asked = [];
+        /** @param list<string> $arguments */
         $git = static function (string $checkout, array $arguments, string $input) use (&$asked): ?string {
-            $asked[] = implode(' ', $arguments);
+            $asked[] = implode(' ', array_filter($arguments, 'is_string'));
 
             return match (true) {
                 $arguments === ['rev-parse', '--verify', '--quiet', 'refs/heads/develop'] => null,

@@ -29,6 +29,8 @@ final class SharedCopyWatchTest extends TestCase
 
     private int $gitRuns = 0;
 
+    private SharedCopyGuard $guard;
+
     protected function setUp(): void
     {
         $this->dataRoot = $this->createTemporaryDirectory('shared-copy-watch');
@@ -43,12 +45,12 @@ final class SharedCopyWatchTest extends TestCase
         $this->stamp(SchemaMigrator::SCHEMA_VERSION, RuntimeSchemaMigrator::SCHEMA_VERSION);
         $watch = $this->watch();
 
-        self::assertNull($watch->refusal());
-        self::assertNull($watch->refusal());
+        self::assertNull($watch->refusal($this->guard));
+        self::assertNull($watch->refusal($this->guard));
 
         $this->stamp(SchemaMigrator::SCHEMA_VERSION + 1, RuntimeSchemaMigrator::SCHEMA_VERSION);
 
-        self::assertStringContainsString('which is newer than this worktree\'s code', (string) $watch->refusal());
+        self::assertStringContainsString('which is newer than this worktree\'s code', (string) $watch->refusal($this->guard));
         self::assertSame(0, $this->gitRuns, 'The schemas settle both answers.');
     }
 
@@ -58,9 +60,9 @@ final class SharedCopyWatchTest extends TestCase
         $this->stamp(SchemaMigrator::SCHEMA_VERSION - 1, RuntimeSchemaMigrator::SCHEMA_VERSION);
         $watch = $this->watch();
 
-        $first = $watch->refusal();
+        $first = $watch->refusal($this->guard);
         $runs = $this->gitRuns;
-        $second = $watch->refusal();
+        $second = $watch->refusal($this->guard);
 
         self::assertNotNull($first);
         self::assertGreaterThan(0, $runs);
@@ -75,8 +77,8 @@ final class SharedCopyWatchTest extends TestCase
 
             return null;
         };
-        $guard = new SharedCopyGuard(new DatabaseFileInspector(new SpyLogger()), new TrunkSchemaSteps($git));
-        $watch = $guard->watch($this->dataRoot, dirname(__DIR__, 5), $this->mainPath, $this->mainPath);
+        $this->guard = new SharedCopyGuard(new DatabaseFileInspector(new SpyLogger()), new TrunkSchemaSteps($git));
+        $watch = $this->guard->watch($this->dataRoot, dirname(__DIR__, 5), $this->mainPath, $this->mainPath);
         self::assertNotNull($watch, 'The suite runs from a git checkout the marker does not name.');
 
         return $watch;

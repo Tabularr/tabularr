@@ -103,6 +103,7 @@ final class SharedCopyGuardTest extends TestCase
         $this->markAnotherCheckout();
         $this->stamp(SchemaMigrator::SCHEMA_VERSION - 1, RuntimeSchemaMigrator::SCHEMA_VERSION);
         $lastStep = array_key_last(SharedCopyGuard::stepFiles());
+        self::assertNotNull($lastStep);
 
         $refusal = $this->guard(lacking: [$lastStep])->refusal($this->dataRoot, $this->worktree, $this->mainPath, $this->mainPath);
 
@@ -193,8 +194,9 @@ final class SharedCopyGuardTest extends TestCase
      */
     private function guard(?array $lacking = null): SharedCopyGuard
     {
-        $git = function (string $checkout, array $arguments, string $input) use ($lacking): ?string {
-            $this->gitCalls[] = $arguments;
+        /** @param list<string> $arguments */
+        $git = function (string $checkout, array $arguments, string $input) use ($lacking): string {
+            $this->gitCalls[] = array_values(array_filter($arguments, 'is_string'));
             if ($lacking === null) {
                 self::fail('Git was asked although the schemas settle the answer.');
             }

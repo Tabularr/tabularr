@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Database\Migration;
 
 use App\Core\Platform\HostPlatform;
+use App\Core\Utils\PathNormalizer;
 
 /**
  * Names the schema steps of a checkout that the trunk does not have, or has in another form,
@@ -97,8 +98,8 @@ final readonly class TrunkSchemaSteps
      */
     public static function relativeTo(string $root, string $file, bool $caseInsensitive): ?string
     {
-        $root = rtrim(str_replace('\\', '/', $root), '/') . '/';
-        $file = str_replace('\\', '/', $file);
+        $root = PathNormalizer::normalize($root) . '/';
+        $file = PathNormalizer::normalize($file);
         $inside = $caseInsensitive ? stripos($file, $root) === 0 : str_starts_with($file, $root);
 
         return $inside ? substr($file, strlen($root)) : null;

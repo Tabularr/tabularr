@@ -162,8 +162,8 @@ class Bootstrap
         if ($this->isInitialized && !$this->clearedWrongTooNewState()) {
             // A started worker asks again at each request, because the main checkout may have
             // brought the shared database copy past this code since the start.
-            if ($this->sharedCopyWatch !== null) {
-                $this->sharedCopyRefusal = $this->sharedCopyWatch->refusal();
+            if ($this->sharedCopyWatch !== null && $this->container !== null) {
+                $this->sharedCopyRefusal = $this->sharedCopyWatch->refusal($this->resolve($this->container, SharedCopyGuard::class));
             }
 
             return $this->config ?? throw new \LogicException('Config not available after initialization.');
@@ -199,13 +199,14 @@ class Bootstrap
         // than its code, before the file check below, which may apply a parked restore or set a
         // damaged runtime.db aside in the shared root. Nothing is written, so the next request
         // asks again, and only the page, or a command's log and exit code, says why.
-        $this->sharedCopyWatch ??= $this->resolve($container, SharedCopyGuard::class)->watch(
+        $sharedCopyGuard = $this->resolve($container, SharedCopyGuard::class);
+        $this->sharedCopyWatch ??= $sharedCopyGuard->watch(
             AppDataRoot::resolve(),
             AppDataRoot::programRoot(),
             self::databasePaths($config)[0],
             MainDatabase::configuredPathFor($config),
         );
-        $this->sharedCopyRefusal = $this->sharedCopyWatch?->refusal();
+        $this->sharedCopyRefusal = $this->sharedCopyWatch?->refusal($sharedCopyGuard);
         if ($this->sharedCopyRefusal !== null) {
             if (self::isRealCli()) {
                 $this->resolve($container, LoggerInterface::class)->error($this->sharedCopyRefusal, LogCategory::forClass(self::class));

@@ -53,7 +53,7 @@ final readonly class SharedCopyGuard
     /** Writes the marker that names `$checkout` into `$dataRoot`, and says whether it is there. */
     public static function writeMarker(string $dataRoot, string $checkout): bool
     {
-        $json = json_encode([self::MARKER_KEY => str_replace('\\', '/', $checkout)], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        $json = Json::encodeValue([self::MARKER_KEY => PathNormalizer::normalize($checkout)], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 
         return is_string($json) && file_put_contents(self::markerPath($dataRoot), $json . "\n") !== false;
     }
@@ -89,7 +89,7 @@ final readonly class SharedCopyGuard
      */
     public function watch(string $dataRoot, string $codeRoot, string $mainPath, string $ownPath): ?SharedCopyWatch
     {
-        return self::holds($dataRoot, $codeRoot) ? new SharedCopyWatch($this, $dataRoot, $codeRoot, $mainPath, $ownPath) : null;
+        return self::holds($dataRoot, $codeRoot) ? new SharedCopyWatch($dataRoot, $codeRoot, $mainPath, $ownPath) : null;
     }
 
     /**

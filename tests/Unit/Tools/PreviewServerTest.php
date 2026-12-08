@@ -104,7 +104,7 @@ final class PreviewServerTest extends TestCase
         $platform = HostPlatform::Windows;
 
         self::assertTrue(PreviewServer::isMainRoot('C:/work/tabularr/data', 'C:/work/tabularr', $platform, '', true));
-        self::assertTrue(PreviewServer::isMainRoot('c:\\Work\\Tabularr\\data\\','C:/work/tabularr', $platform, '', true));
+        self::assertTrue(PreviewServer::isMainRoot('c:\\Work\\Tabularr\\data\\', 'C:/work/tabularr', $platform, '', true));
         self::assertFalse(PreviewServer::isMainRoot('S:/temp/tabularr-preview-data/feature', 'C:/work/tabularr', $platform, '', true));
         self::assertFalse(PreviewServer::isMainRoot('S:/trees/feature/data', 'C:/work/tabularr', $platform, '', true));
         self::assertTrue(PreviewServer::isMainRoot('/home/me/Library/Application Support/Tabularr', '/work/tabularr', HostPlatform::MacOs, '/home/me', false));
