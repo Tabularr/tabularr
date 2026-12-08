@@ -1391,6 +1391,25 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * The Aired order of a series whose files fit it is not stored a second time, so a card whose
+     * provider holds other orders still lists that Aired order first, read from the provider's title
+     * row, and the card still says the series fits it.
+     */
+    public function testTheCardListsTheAiredOrderItsFilesFitBesideTheOtherOrdersOfEachProvider(): void
+    {
+        $this->series(1, fits: 1);
+        $this->order(1, 'g1', same: 1, other: 1);
+        $this->tvdb(1, fits: 1);
+        $this->tvdbOrder(1, 'dvd', same: 1, other: 1);
+
+        $row = $this->card(1);
+
+        self::assertSame(['TMDB Aired', 'TMDB g1', 'TVDB Aired', 'TVDB dvd'], array_map(static fn(EpisodeOrderLine $line): string => $line->name(), $row->lines));
+        self::assertSame([true, false, true, false], array_map(static fn(EpisodeOrderLine $line): bool => $line->inUse, $row->lines));
+        self::assertSame('TMDB Aired', $row->best()?->name());
+    }
+
+    /**
      * The card lists every stored order of TVDB after TMDB's, each named with its provider, and
      * reads TVDB's single line from its title row while no order of TVDB is stored. Closest is the
      * order of either provider with the most files at their own number, and the comparison picker

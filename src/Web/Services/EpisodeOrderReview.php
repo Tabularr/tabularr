@@ -1516,10 +1516,12 @@ class EpisodeOrderReview
     }
 
     /**
-     * The orders of a series: TMDB's, the best first, then TVDB's, the best first. A provider with
-     * no stored order has one line, the order its title row holds, with the row's own counts. Each
-     * line marks as in use the order the provider's title row holds, and none is Closest yet,
-     * which {@see withClosest()} marks.
+     * The orders of a series: TMDB's, the best first, then TVDB's, the best first. The order a
+     * provider's title row holds is a line with the row's own counts, first among that provider's
+     * lines, where no stored order is it, as for a provider with no stored order, and for the Aired
+     * order of a series whose files fit it, which is not stored a second time because its episodes
+     * are stored already. Each line marks as in use the order the provider's title row holds, and
+     * none is Closest yet, which {@see withClosest()} marks.
      *
      * @param array<string, mixed> $row
      * @param list<StoredEpisodeOrder> $orders TMDB's and TVDB's, each provider's best fit first.
@@ -1545,9 +1547,9 @@ class EpisodeOrderReview
                     && !array_any($lines, static fn(EpisodeOrderLine $line): bool => $line->inUse);
             $lines[] = new EpisodeOrderLine($tmdb, self::providerLabel($tmdb), $order->label(), $order->value(), $order->seasons, $order->score, $used, $this->offeredText($offered, $order->order, $order->orderId));
         }
-        if ($lines === [] && RowCast::nullableInt($row['episodes_at_number'] ?? null) !== null) {
-            $order = EpisodeOrder::tryFrom($inUse[0]) ?? EpisodeOrder::Aired;
-            $lines[] = new EpisodeOrderLine($tmdb, self::providerLabel($tmdb), $inUse[1] !== '' ? $inUse[1] : $order->label(), $order->value . ':', $listed[$tmdb] ?? [], self::storedScore($row, 'episodes_'), true, $this->offeredText($offered, $order, ''));
+        $order = EpisodeOrder::tryFrom($inUse[0]) ?? EpisodeOrder::Aired;
+        if (!self::holdsRowOrder($lines, $order) && RowCast::nullableInt($row['episodes_at_number'] ?? null) !== null) {
+            array_unshift($lines, new EpisodeOrderLine($tmdb, self::providerLabel($tmdb), $inUse[1] !== '' ? $inUse[1] : $order->label(), $order->value . ':', $listed[$tmdb] ?? [], self::storedScore($row, 'episodes_'), true, $this->offeredText($offered, $order, '')));
         }
         $tvdbOrder = EpisodeOrder::tryFrom(RowCast::string($row['tvdb_order'] ?? null)) ?? EpisodeOrder::Aired;
         $tvdbName = RowCast::string($row['tvdb_order_name'] ?? null);
@@ -1560,11 +1562,22 @@ class EpisodeOrderReview
                 && !array_any($tvdbLines, static fn(EpisodeOrderLine $line): bool => $line->inUse);
             $tvdbLines[] = new EpisodeOrderLine($tvdb, self::providerLabel($tvdb), $order->label(), $order->value(), $order->seasons, $order->score, $used);
         }
-        if ($tvdbLines === [] && RowCast::nullableInt($row['tvdb_at_number'] ?? null) !== null) {
-            $tvdbLines[] = new EpisodeOrderLine($tvdb, self::providerLabel($tvdb), $tvdbName !== '' ? $tvdbName : $tvdbOrder->label(), $tvdbOrder->value . ':', $listed[$tvdb] ?? [], self::storedScore($row, 'tvdb_'), true);
+        if (!self::holdsRowOrder($tvdbLines, $tvdbOrder) && RowCast::nullableInt($row['tvdb_at_number'] ?? null) !== null) {
+            array_unshift($tvdbLines, new EpisodeOrderLine($tvdb, self::providerLabel($tvdb), $tvdbName !== '' ? $tvdbName : $tvdbOrder->label(), $tvdbOrder->value . ':', $listed[$tvdb] ?? [], self::storedScore($row, 'tvdb_'), true));
         }
 
         return [...$lines, ...$tvdbLines];
+    }
+
+    /**
+     * Whether a provider's stored lines hold the order its title row holds: one marked in use, or
+     * one of that order with no group.
+     *
+     * @param list<EpisodeOrderLine> $lines
+     */
+    private static function holdsRowOrder(array $lines, EpisodeOrder $order): bool
+    {
+        return array_any($lines, static fn(EpisodeOrderLine $line): bool => $line->inUse || $line->value === $order->value . ':');
     }
 
     /**
