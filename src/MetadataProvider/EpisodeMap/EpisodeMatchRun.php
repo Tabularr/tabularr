@@ -726,12 +726,20 @@ final class EpisodeMatchRun
         $numbered = [];
         /** @var array<int, true> $agreed The targets a file's own name and Sonarr both name. */
         $agreed = [];
+        /** @var array<int, array{0: int|null, 1: int|null}> $own Entry index to the targets its file's name holds and its title names. */
+        $own = [];
+        /** @var array<int, list<int>> $claimed Target to the entries whose file's name holds it or whose title names it. */
+        $claimed = [];
         foreach ($files as $e => $file) {
-            if ($file->name === '' || $file->fileName === '') {
-                continue;
+            if ($file->name !== '' && $file->fileName !== '') {
+                $own[$e] = [$this->phraseIn($file->fileName), $this->titleTarget($e, $file)];
+                foreach (array_unique(array_filter($own[$e], is_int(...))) as $t) {
+                    $claimed[$t][] = $e;
+                }
             }
-            $named = $this->phraseIn($file->fileName);
-            $titled = $this->titleTarget($e, $file);
+        }
+        foreach ($own as $e => [$named, $titled]) {
+            $file = $files[$e];
             if ($named === null && $titled === null) {
                 continue;
             }
@@ -748,7 +756,17 @@ final class EpisodeMatchRun
                 $this->comparisons += count($manager);
             }
             $served = array_values(array_unique(array_filter(array_map(static fn(string $id): ?int => $byId[$id] ?? null, $file->serverIds), is_int(...))));
-            if ($manager !== [] && ($manager === [$named] || $manager === [$titled])) {
+            // A file titled as Sonarr names its episode, where Sonarr's episode is the provider's at
+            // the file's own number and no other file's name names it, holds that episode, and a title
+            // only alike to an episode elsewhere is the provider naming another episode in like words,
+            // as TMDB's special "Totsuki Elite Ten" is beside Food Wars' "The New Totsuki Elite Ten",
+            // which TMDB names '"The Totsuki Ten" Reborn'. Where Sonarr dates the file as the provider
+            // dates another episode, its date is the one that is off, as it is a day off on Mojo
+            // Swoptops, and where another file's name names the episode at this file's number, the
+            // provider holds the two in the other order, as TMDB holds two of Scare Tactics.
+            $asSonarr = $manager !== [] && $manager === [$this->atNumberOf($file)] && ($claimed[$manager[0]] ?? [$e]) === [$e]
+                && !$managerNames[$e]->generic && self::ownName($file->fileName)->similarity($managerNames[$e]) >= self::TITLE_ALIKE;
+            if ($manager !== [] && ($asSonarr || $manager === [$named] || $manager === [$titled])) {
                 $agreed[$manager[0]] = true;
                 continue;
             }

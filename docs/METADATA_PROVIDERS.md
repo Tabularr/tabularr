@@ -1112,7 +1112,14 @@ does beside an episode named "Pilot", and two checks keep Sonarr's episode for s
 episode stays where another file holds the named episode by its own name and by Sonarr alike, because
 a show in another order has Sonarr's name of a third episode on that file too. It also stays where the
 words of the file's name are as much like the name of Sonarr's episode as the run asks of two similar
-names, because the file then names Sonarr's episode in other words.
+names, because the file then names Sonarr's episode in other words. A file titled as Sonarr names its
+episode keeps that episode too where Sonarr dates it as the provider dates the episode at the file's
+own number and no other file's name names that episode, because a title only alike to an episode
+elsewhere is then the provider naming another episode in like words: Food Wars' "The New Totsuki
+Elite Ten" is TMDB's '"The Totsuki Ten" Reborn' at its number, not TMDB's special "Totsuki Elite
+Ten". Where Sonarr dates the file a day off, on another episode, as on Mojo Swoptops, or another
+file's name names the episode at its number, as TMDB holds two of Scare Tactics in the other order,
+the title decides.
 
 | Proof | Rests on |
 |---|---|

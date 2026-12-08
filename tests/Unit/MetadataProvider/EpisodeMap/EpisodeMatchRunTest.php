@@ -695,6 +695,85 @@ final class EpisodeMatchRunTest extends TestCase
         }
     }
 
+    /**
+     * Food Wars! as TMDB names it: Sonarr names S04E12 "The New Totsuki Elite Ten", as the file is
+     * titled, and TMDB names the same episode '"The Totsuki Ten" Reborn' and has a special named
+     * "Totsuki Elite Ten". The file's title is Sonarr's name, so it names Sonarr's episode, and the
+     * file stays on it with Sonarr's name and date.
+     */
+    public function testAFileTitledAsSonarrNamesItsEpisodeStaysOnItWhereTheProviderNamesItOtherwise(): void
+    {
+        $names = [1 => 'Amber Gate', 'Copper Road', '"The Totsuki Ten" Reborn', 'Silver Bell', 'Crimson Tide'];
+        $targets = [self::episode(0, 1, 'Totsuki Elite Ten', '2021-01-01')];
+        $files = [];
+        foreach ($names as $n => $name) {
+            $date = gmdate('Y-m-d', 1577836800 + 604800 * $n);
+            $targets[] = self::episode(1, $n, $name, $date);
+            $sonarr = $n === 3 ? 'The New Totsuki Elite Ten' : $name;
+            $files[] = self::file(1, $n, $sonarr, $date, fileName: sprintf('Food Wars! (2015) - S01E%02d - [WEBDL-1080p] - %s -GROUP.mkv', $n, $sonarr), serverIds: ['1x' . $n]);
+        }
+
+        $matches = self::match($files, $targets);
+
+        self::assertSame(['1x3'], $matches[103]->providerIds);
+        self::assertSame(EpisodeMatchState::Sure, $matches[103]->state);
+        self::assertFalse(EpisodeProof::SonarrDiffers->in($matches[103]->proofs), 'Sonarr names the episode as the file does.');
+    }
+
+    /**
+     * Mojo Swoptops as TMDB dates it, one episode short: Sonarr names S01E03 "Cheesy Cheesy Bang
+     * Bang", as the file is titled, and dates it a day late, on the day of TMDB's S01E04 "UFO". The
+     * title is alike to TMDB's S01E03 "Cheesy Bang Bang", so the file holds that episode and Sonarr's
+     * date is set aside.
+     */
+    public function testAFileTitledAsSonarrNamesItsEpisodeTakesTheEpisodeItsTitleNamesWhereSonarrDatesAnother(): void
+    {
+        $tmdb = [1 => ['Mojo Rocks', '2024-10-08'], ['Got Your Goat', '2024-10-09'], ['Cheesy Bang Bang', '2024-10-10'], ['UFO', '2024-10-11'], ['Ice Scream', '2024-10-14']];
+        $sonarr = [1 => ['Mojo Rocks', '2024-10-08'], ['Got Your Goat', '2024-10-09'], ['Cheesy Cheesy Bang Bang', '2024-10-11'], ['UFO', '2024-10-11'], ['Ice Scream', '2024-10-14']];
+        $targets = [];
+        $files = [];
+        foreach ($tmdb as $n => [$name, $date]) {
+            $targets[] = self::episode(1, $n, $name, $date);
+            $files[] = self::file(1, $n, $sonarr[$n][0], $sonarr[$n][1], fileName: sprintf('Mojo Swoptops (2024) - S01E%02d - [WEBDL-1080p] - %s -GROUP.mkv', $n, $sonarr[$n][0]));
+        }
+
+        $matches = self::match($files, $targets);
+
+        self::assertSame(['1x3'], $matches[103]->providerIds);
+        self::assertSame(['1x4'], $matches[104]->providerIds);
+        self::assertSame(EpisodeMatchState::Sure, $matches[103]->state);
+        self::assertTrue(EpisodeProof::SonarrDiffers->in($matches[103]->proofs), "Sonarr's date is of another episode.");
+    }
+
+    /**
+     * Scare Tactics as TMDB names it: each episode holds several pranks, Sonarr names an episode by
+     * all of them, as the files are titled, and TMDB by one. TMDB holds S01E02 and S01E03 in the other
+     * order on Sonarr's dates, so each file's title holds the name TMDB gives the other number, and
+     * each file goes to the episode its title holds although it is titled as Sonarr names it.
+     */
+    public function testTwoFilesTitledAsSonarrNamesThemTakeTheEpisodesTheirTitlesHoldWhereTheProviderSwapsThem(): void
+    {
+        $tmdb = [1 => 'Car Wash', "Freddy's Revenge", 'Alien House Call', 'The Blob'];
+        $sonarr = [
+            1 => 'Car Wash, Eye of the Beholder, Tastes Like Chicken, Meet My Psycho Girlfriend',
+            "Alien House Call, Hackman Attacks, Final Entry, Hannah's Abduction",
+            "Freddy's Revenge, Super Meth, Men in Black Coats, Junkyard Monster",
+            'The Blob, Road Rage, Strip Club, Man of the Haunted House',
+        ];
+        $targets = [];
+        $files = [];
+        foreach ($tmdb as $n => $name) {
+            $date = gmdate('Y-m-d', 1577836800 + 604800 * $n);
+            $targets[] = self::episode(1, $n, $name, $date);
+            $files[] = self::file(1, $n, $sonarr[$n], $date, fileName: sprintf('Scare Tactics (2003) - S01E%02d - [WEBDL-1080p] - %s -GROUP.mkv', $n, str_replace([',', "'"], '', $sonarr[$n])));
+        }
+
+        $matches = self::match($files, $targets);
+
+        self::assertSame(['1x3'], $matches[102]->providerIds);
+        self::assertSame(['1x2'], $matches[103]->providerIds);
+    }
+
     public function testAProviderWithNoEpisodesMatchesNothing(): void
     {
         self::assertSame(EpisodeMatchState::None, self::match([self::file(1, 1, 'The Amber Gate')], [])[101]->state);
