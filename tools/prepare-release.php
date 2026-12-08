@@ -262,6 +262,7 @@ try {
             $facts,
             $git(['show', $facts->commit . ':CHANGELOG.md']) ?? '',
             $git(['show', $facts->commit . ':site/content/changelog/' . $facts->release . '.md']) ?? '',
+            isset($inputs->found['docker-amd64'], $inputs->found['docker-arm64']),
         ),
     );
 } catch (UnexpectedValueException $problem) {

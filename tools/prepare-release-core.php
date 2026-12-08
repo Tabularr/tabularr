@@ -2278,17 +2278,30 @@ final readonly class ReleasePost
 
     private function __construct() {}
 
+    /** What the container image's row in Downloads says. */
+    private const string IMAGE_SYSTEM = 'Docker and Podman';
+
+    /** The guide the image's row links, under `AppVersion::WEBSITE`. */
+    private const string IMAGE_GUIDE = '/guides/getting-started/install-with-docker';
+
     /**
      * @param string $changelog  `CHANGELOG.md` of the tagged commit.
      * @param string $highlights The release's highlights file under `site/content/changelog/`.
+     * @param bool   $image      Whether the release pushes the container image, which it does when
+     *                           both the amd64 and the arm64 image are among its inputs. The image
+     *                           is no file of the release, so its row names the image with the
+     *                           release's tag and links the guide that installs it.
      */
-    public static function text(ReleaseFacts $facts, string $changelog, string $highlights): string
+    public static function text(ReleaseFacts $facts, string $changelog, string $highlights, bool $image): string
     {
         $sections = self::sections($facts->release, str_replace("\r\n", "\n", $changelog));
         $downloads = '';
         foreach (ReleaseFile::cases() as $file) {
             $name = $file->fileName($facts->version);
             $downloads .= self::download(self::SYSTEMS[$file->value], $name, $facts);
+            if ($file === ReleaseFile::Arch && $image) {
+                $downloads .= '| ' . self::IMAGE_SYSTEM . ' | [' . AppVersion::IMAGE . ':' . $facts->release . '](' . AppVersion::WEBSITE . self::IMAGE_GUIDE . ") |\n";
+            }
         }
         foreach ($facts->builders as $kind => ['name' => $name]) {
             $downloads .= self::download(BuilderFiles::system($kind), $name, $facts);
@@ -2308,7 +2321,8 @@ final readonly class ReleasePost
             '[Every change in this version](' . AppVersion::CHANGELOG_URL . '/' . $facts->release . ')',
             "## Downloads\n\n| System | File |\n|---|---|\n" . rtrim($downloads),
             'The [install guides](' . AppVersion::WEBSITE . '/guides) have the steps for each.',
-            "## Checksums\n\nEach file's SHA-256 is in `" . ReleaseFile::CHECKSUMS . '`.',
+            "## Checksums\n\nEach file's SHA-256 is in `" . ReleaseFile::CHECKSUMS . '`.'
+                . ($image ? ' The container image is not a file, so `' . ReleaseFile::CHECKSUMS . '` does not list it.' : ''),
             '## License and no warranty',
             ...LicenseText::PARAGRAPHS,
         ], static fn(string $part): bool => $part !== '')) . "\n";

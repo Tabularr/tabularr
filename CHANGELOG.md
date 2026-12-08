@@ -2285,6 +2285,12 @@ changed anything.
 - **UI — A movie's possible matches no longer list a Seasons signal.** Each possible match of a movie
   on Metadata Matches and on the movie's own page listed *Seasons unknown* among its signals, though
   a movie has no seasons. The signal is now left out for a movie.
+- **Internal — The GitHub release's Downloads table has a row for the container image.** The table
+  listed each file of the release and left out the image, so a person who installs with Docker or
+  Podman found nothing there. `tools/prepare-release.php` now adds a Docker and Podman row after
+  Arch Linux whenever the release pushes both images, which names the image with the release's tag
+  and links the Install with Docker guide, and the checksums say that `SHA256SUMS` does not list
+  the image.
 
 ### Security
 
