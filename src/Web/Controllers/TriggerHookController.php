@@ -696,11 +696,13 @@ final class TriggerHookController
         }
 
         $jobIds = [];
+        $starts = [];
         $asks = RescanAsks::fromOptions($this->rescanLauncher->runOptions());
         foreach ($titles as $title) {
             $waiting = $this->rescanLauncher->runWaitingFor($title, $asks);
             if ($waiting !== null) {
                 $jobIds[] = $waiting;
+                $starts[] = $this->rescanLauncher->startsIn($waiting);
                 $this->logger->verbose(ConnectionTypeCatalog::label($arr) . ' reported a file of ' . LogText::name($title) . ' missing while it is on disk, so its rescan joins task run #' . $waiting . ', which already waits for the title.', LogCategory::forClass(self::class));
                 continue;
             }
@@ -720,16 +722,18 @@ final class TriggerHookController
             $jobId = Cast::toInt(Cast::toStringKeyedArray($result->getValue())['job_id'] ?? 0);
             $this->rescanLauncher->queued([$title], $jobId);
             $jobIds[] = $jobId;
+            $starts[] = SettingsRegistry::MEDIA_MANAGER_RELINK_SETTLE_SECONDS;
             // Verbose, because a title's reports arrive one per file and all extend one job,
             // which the task list shows.
             $this->logger->verbose(ConnectionTypeCatalog::label($arr) . ' reported a file of ' . LogText::name($title) . ' missing while it is on disk, so a rescan is queued.', LogCategory::forClass(self::class));
         }
         $this->recordReceipt($trigger, TriggerOutcome::Queued, $event, count($missing), null, $jobIds[0]);
 
-        return V1Responder::data($request, [
-            'jobIds' => $jobIds,
-            'startsInSeconds' => SettingsRegistry::MEDIA_MANAGER_RELINK_SETTLE_SECONDS,
-        ], 202);
+        // The soonest set start of the runs the answer names. A joined run starts when it looks
+        // again, not in the settle time a new rescan waits, and one running now holds no set time.
+        $starts = array_values(array_filter($starts, is_int(...)));
+
+        return V1Responder::data($request, ['jobIds' => $jobIds] + ($starts === [] ? [] : ['startsInSeconds' => min($starts)]), 202);
     }
 
     /**

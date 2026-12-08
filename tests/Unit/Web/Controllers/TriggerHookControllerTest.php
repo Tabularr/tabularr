@@ -1455,6 +1455,35 @@ final class TriggerHookControllerTest extends TestCase
         self::assertSame([40, 40, 40, 93], array_column($this->receipts, 'job'));
     }
 
+    /**
+     * A report that joins a waiting run answers when that run looks again, from its own queued
+     * start, because the run does not start in the settle time a new rescan waits. A run that
+     * holds no set time, such as one running now, leaves the field out.
+     */
+    public function testAJoinedReportAnswersTheJoinedRunsOwnStart(): void
+    {
+        $this->allowAuth();
+        $held = $this->missingFileReport('sonarr');
+        $holds = $this->rescanHolds ?? self::fail('The rescan launcher has its holds.');
+        $holds->job(40, 'queued', notBefore: \App\Core\Utils\DbClock::fromTimestamp(time() + 1500));
+        $holds->hold($held['title'], time(), 40);
+        $this->lifecycle->expects(self::never())->method('launchDelayed');
+
+        $queued = $this->controller->fire($this->request($held['body'], ['task_key' => TaskKeys::of(AddReleaseGroupTags::class)]));
+        $holds->job(40, 'running');
+        $running = $this->controller->fire($this->request($held['body'], ['task_key' => TaskKeys::of(AddReleaseGroupTags::class)]));
+
+        $answer = Cast::toStringKeyedArray(json_decode($queued->getBody(), true))['data'] ?? null;
+        self::assertIsArray($answer);
+        self::assertSame([40], $answer['jobIds'] ?? null);
+        $startsIn = Cast::toInt($answer['startsInSeconds'] ?? -1);
+        self::assertGreaterThanOrEqual(1495, $startsIn, $queued->getBody());
+        self::assertLessThanOrEqual(1500, $startsIn, $queued->getBody());
+        self::assertSame(202, $running->getStatusCode());
+        self::assertStringContainsString('"jobIds":[40]', $running->getBody());
+        self::assertStringNotContainsString('startsInSeconds', $running->getBody());
+    }
+
     /** @return iterable<string, array{bool, array<string, bool>}> */
     public static function fileUseSettings(): iterable
     {
