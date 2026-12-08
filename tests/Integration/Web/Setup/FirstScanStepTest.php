@@ -303,7 +303,7 @@ final class FirstScanStepTest extends SettingsControllerFixture
 
         self::assertStringNotContainsString('data-action="setup.start-scan"', $html);
         self::assertMatchesRegularExpression('~<button type="button" class="btn btn--primary" disabled aria-busy="true"><i class="[^"]*fa-spin spinner"[^>]*></i> Scan Running</button>~', $html);
-        self::assertStringContainsString('hx-get="/setup/first-scan/actions?from=%2Fsettings%2Flibraries" hx-trigger="scan-state-changed from:body, setup-stream-open from:body" hx-swap="outerHTML"', $html);
+        self::assertStringContainsString('hx-get="/setup/first-scan/actions?from=%2Fsettings%2Flibraries" hx-target="this" hx-disinherit="hx-target" hx-trigger="scan-state-changed from:body, setup-stream-open from:body" hx-swap="outerHTML"', $html);
 
         $this->db->exec("UPDATE jobs SET status = 'canceled', finished_at = datetime('now') WHERE id = " . $job);
         $actions = $this->service(SetupFirstScanController::class)->actions(new Request('GET', '/setup/first-scan/actions', ['from' => '/settings/libraries']));
@@ -347,21 +347,21 @@ final class FirstScanStepTest extends SettingsControllerFixture
 
         $html = $this->page(new Request('GET', '/setup', $query));
 
-        self::assertStringContainsString('<nav class="setup-rail" aria-label="Setup steps" hx-get="/setup/live?step=summary&amp;part=rail&amp;run=first&amp;from=%2Fsettings%2Flibraries" hx-trigger="scan-state-changed from:body, setup-stream-open from:body" hx-swap="outerHTML">', $html);
-        self::assertStringContainsString('<div class="setup-stack" hx-get="/setup/live?step=summary&amp;part=summary&amp;run=first&amp;from=%2Fsettings%2Flibraries" hx-trigger="scan-state-changed from:body, setup-stream-open from:body" hx-swap="outerHTML">', $html);
+        self::assertStringContainsString('<nav id="setup-rail" class="setup-rail" aria-label="Setup steps" data-live-morph hx-get="/setup/live?step=summary&amp;part=rail&amp;run=first&amp;from=%2Fsettings%2Flibraries" hx-target="this" hx-disinherit="hx-target" hx-trigger="scan-state-changed from:body, setup-stream-open from:body" hx-swap="outerHTML">', $html);
+        self::assertStringContainsString('<div id="setup-summary" class="setup-stack" data-live-morph hx-get="/setup/live?step=summary&amp;part=summary&amp;run=first&amp;from=%2Fsettings%2Flibraries" hx-target="this" hx-disinherit="hx-target" hx-trigger="scan-state-changed from:body, setup-stream-open from:body" hx-swap="outerHTML">', $html);
 
         $this->db->exec("UPDATE jobs SET status = 'canceled', finished_at = datetime('now') WHERE id = " . $job);
         $live = static fn(string $part): Request => new Request('GET', '/setup/live', ['step' => 'summary', 'part' => $part] + $query);
 
         self::assertSame(200, $this->service(SetupController::class)->live($live('rail'))->getStatusCode());
         $rail = $this->realRenderer->render('partials/setup/rail.php', Cast::toStringKeyedArray($this->rendered['partials/setup/rail.php']));
-        self::assertStringStartsWith('<nav class="setup-rail"', ltrim($rail));
+        self::assertStringStartsWith('<nav id="setup-rail" class="setup-rail"', ltrim($rail));
         self::assertStringNotContainsString('Scanning, 12%', $rail);
         self::assertStringContainsString('href="/setup/libraries?run=first&amp;from=%2Fsettings%2Flibraries"', $rail);
 
         self::assertSame(200, $this->service(SetupController::class)->live($live('summary'))->getStatusCode());
         $summary = $this->realRenderer->render('partials/setup/summary.php', Cast::toStringKeyedArray($this->rendered['partials/setup/summary.php']));
-        self::assertStringStartsWith('<div class="setup-stack"', ltrim($summary));
+        self::assertStringStartsWith('<div id="setup-summary" class="setup-stack"', ltrim($summary));
         self::assertStringContainsString('Setup Is Done for Now', $summary);
         self::assertStringNotContainsString('The first scan is running.', $summary);
 

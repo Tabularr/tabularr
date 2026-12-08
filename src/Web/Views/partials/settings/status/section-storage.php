@@ -52,10 +52,10 @@ $storageActionsHtml = '<button data-setting-key="status.measure" data-setting-se
     . ' hx-target="#status-measure-status" hx-swap="innerHTML" hx-disabled-elt="this">'
     . '<i class="fa-solid fa-ruler" aria-hidden="true"></i> Measure Now</button>';
 ?>
-<section class="settings-section" id="storage"
-         hx-get="/settings/status" hx-trigger="storage-measured from:body"
+<section class="settings-section" id="storage" data-live-morph
+         hx-get="/settings/status" hx-target="this" hx-trigger="storage-measured from:body"
          hx-select="#storage" hx-select-oob="#health,#topbar-health" hx-swap="outerHTML"
-         hx-disinherit="hx-select hx-select-oob">
+         hx-disinherit="hx-select hx-select-oob hx-target">
     <?= $sectionHead('storage', $storageActionsHtml) ?>
     <div class="card card--flush">
         <div id="status-measure-status" class="status-measure-status" role="status" aria-live="polite"></div>

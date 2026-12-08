@@ -23,7 +23,7 @@ final class LibraryAccessLink
     public const string SETTING = 'library_read_only';
 
     /** The name of a button or a link that opens the switch. */
-    public const string ACTION_LABEL = 'Change Access';
+    public const string ACTION_LABEL = 'Open Library Access';
 
     /** The switch's address. */
     public static function url(): string

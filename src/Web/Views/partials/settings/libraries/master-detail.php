@@ -441,17 +441,18 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
     // The detail that matters is `hx-trigger="load"`, not the endpoint. Probing an
     // unreachable share costs a network timeout, about 30 s for a UNC whose host is not
     // answering, and asking inline would make a sleeping NAS look like a settings page
-    // that hangs. It re-fires whenever this partial is swapped back in, so the answer
-    // refreshes after every save, and `app/settings-libraries` marks the libraries it
-    // names with the warning dot in the master list.
+    // that hangs. The list is patched in place after a save, which keeps this callout as it
+    // was, and it asks again on `libraries-changed`, which every save of the list raises,
+    // so the answer refreshes after every save. `app/settings-libraries` marks the
+    // libraries it names with the warning dot in the master list.
     //
     // hx-target is pinned to `this`, because htmx inherits it from ancestors and the
     // surrounding page targets #library-list, so an unpinned request would replace the
     // entire list with this fragment.
     ?>
-    <div class="library-reachability"
+    <div id="library-reachability" class="library-reachability" data-script-filled data-live-morph
          hx-post="/settings/libraries/reachability"
-         hx-trigger="load"
+         hx-trigger="load, libraries-changed from:body"
          hx-target="this"
          hx-swap="innerHTML"></div>
     <div class="settings-master-detail<?= $strip ? ' settings-master-detail--strip' : '' ?>">
@@ -468,7 +469,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                     <i class="<?= Icon::AddItem->classes() ?>" aria-hidden="true"></i> Add Library
                 </button>
             </div>
-            <button type="button"
+            <button type="button" id="library-tab-all"
                     class="section-nav-item section-nav-item--strip-compact<?= $strip ? ' section-nav-item--strip' : '' ?> settings-master-item is-active"
                     role="tab" aria-selected="true" data-library-key="" data-library-name="">
                 <?= $allTile('icon-tile--xs') ?>
@@ -493,7 +494,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                     $caption[] = $fmtBytes((int) ($stats['total_size_bytes'] ?? 0));
                 }
                 ?>
-                <button type="button"
+                <button type="button" id="library-tab-<?= ViewEscape::escape($configKey) ?>"
                         class="section-nav-item section-nav-item--strip-compact<?= $strip ? ' section-nav-item--strip' : '' ?> settings-master-item"
                         role="tab"
                         aria-selected="false"
@@ -531,7 +532,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                               hx-target="this" hx-swap="innerHTML">
                             <?php $scanActive = false; $scanCount = 0; $scanQueuedCount = 0; $scanPresetState = []; $scanSmall = true; include __DIR__ . '/../../scan-button.php'; ?>
                         </span>
-                        <div class="toolbar-scan-menu" id="scan-libraries-menu" data-change-location data-tooltip="More actions for all libraries"></div>
+                        <div class="toolbar-scan-menu" id="scan-libraries-menu" data-script-filled data-change-location data-tooltip="More actions for all libraries"></div>
                     </div>
                 </div>
             </header>
@@ -585,7 +586,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                     static fn(string $path): bool => $path !== '',
             )));
             ?>
-            <article class="library-detail library-detail-single"
+            <article id="library-detail-<?= ViewEscape::escape($configKey) ?>" class="library-detail library-detail-single"
                      data-library-key="<?= ViewEscape::escape($configKey) ?>"
                      data-library-location="<?= ViewEscape::escape($libraryLocation) ?>"
                      data-library-name="<?= ViewEscape::escape($libraryName) ?>">
@@ -622,7 +623,8 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                                         <i class="<?= Icon::Rescan->classes() ?>" aria-hidden="true"></i> Scan
                                     </button>
                                 </span>
-                                <div id="lib-dropdown-<?= $dbId ?>" class="lib-scan-combo toolbar-scan-menu"
+                                <div id="lib-dropdown-<?= $dbId ?>" class="lib-scan-combo toolbar-scan-menu" data-script-filled
+                                     data-menu-name="<?= ViewEscape::escape($libraryName) ?>"
                                      data-lib-id="<?= $dbId ?>"
                                      data-tooltip="More actions for this library"
                                      data-lib-combo="<?= ViewEscape::jsonAttribute([
@@ -650,7 +652,9 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
 
             </article>
         <?php endforeach; ?>
-        <div class="card card--flush library-paths">
+        <?php // The id makes the card the paths' container, so when a move or a delete takes a
+        // library's last path, the focus stays in this card rather than going to the top of the list.?>
+        <div id="library-paths-card" class="card card--flush library-paths">
             <?php
             // Select Multiple shows a checkbox before each path, so several paths open in one dialog.
             $selectToggle = '<button type="button" class="btn btn--sm btn--ghost" data-paths-select-toggle aria-pressed="false"'
@@ -663,6 +667,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
             </div>
             <?php foreach ($libraries as $library): ?>
                 <div class="card__head library-detail-single library-paths-head"
+                     id="library-paths-head-<?= ViewEscape::escape(Cast::toString($library['config_key'] ?? (string) ($library['id'] ?? ''))) ?>"
                      data-library-key="<?= ViewEscape::escape(Cast::toString($library['config_key'] ?? (string) ($library['id'] ?? ''))) ?>">
                     <?= $selectToggle ?>
                     <button class="btn btn--sm btn--ghost add-path-btn" type="button">
@@ -700,7 +705,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                     $configKey = Cast::toString($library['config_key'] ?? (string) ($library['id'] ?? ''));
                     $paths = is_array($library['paths'] ?? null) ? $library['paths'] : [];
                     ?>
-                    <tbody data-library-key="<?= ViewEscape::escape($configKey) ?>" data-library-name="<?= ViewEscape::name($libraryName) ?>">
+                    <tbody id="library-paths-<?= ViewEscape::escape($configKey) ?>" data-library-key="<?= ViewEscape::escape($configKey) ?>" data-library-name="<?= ViewEscape::name($libraryName) ?>">
                     <tr class="data-table__group library-group library-detail-all-only">
                         <th scope="rowgroup" colspan="<?= $columnCount ?>">
                             <div class="library-group-head">
@@ -770,6 +775,9 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                             }
                         }
                         $pathComboId = 'path-dropdown-' . (int) $libraryIndex . '-' . (int) $pathIndex;
+                        // The row's id follows the stored path, so a patch of the list after a save
+                        // keeps each row's node and the focus and the checkbox in it.
+                        $pathRowId = 'library-path-' . (Cast::toString($path['id'] ?? '') !== '' ? Cast::toString($path['id'] ?? '') : $libraryIndex . '-' . $pathIndex);
                         // The watcher's last count of this path, which the dialog shows
                         // under Monitor for Changes. It is empty when nothing counted it.
                         $watchMeasure = $watchScope[PathNormalizer::normalize($pathRaw)] ?? null;
@@ -777,7 +785,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                             . CountFormatter::withNoun((int) $watchMeasure['directories'], 'folder', 'folders'));
                         $watchLimited = $inotify && ($watchMeasure['state'] ?? '') === 'limit';
                         ?>
-                        <tr class="library-path-row" data-media-type="<?= ViewEscape::escape($mediaKey) ?>"
+                        <tr id="<?= ViewEscape::escape($pathRowId) ?>" class="library-path-row" data-media-type="<?= ViewEscape::escape($mediaKey) ?>"
                             data-path-library-index="<?= (int) $libraryIndex ?>"
                             data-path-library-key="<?= ViewEscape::escape($configKey) ?>"
                             data-path-index="<?= (int) $pathIndex ?>"
@@ -855,7 +863,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                                 <?php endif; ?>
                             </td>
                             <td class="data-table__actions library-col-actions">
-                                <div id="<?= ViewEscape::escape($pathComboId) ?>" class="path-actions-combo"
+                                <div id="<?= ViewEscape::escape($pathComboId) ?>" class="path-actions-combo" data-script-filled data-menu-name="<?= $pathValue ?>"
                                      data-path-id="<?= ViewEscape::escape($path['id'] ?? '') ?>"
                                      data-path-lib-id="<?= $dbId ?>"
                                      data-tooltip="Actions for this path"
@@ -892,7 +900,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
             $libraryActions = $menuOptions($deleteOptions['library'], []);
             ?>
             <?php if ($dbId > 0): ?>
-                <div class="card card--flush card--danger library-detail-single library-detail-danger" data-library-key="<?= ViewEscape::escape($configKey) ?>">
+                <div id="library-danger-<?= ViewEscape::escape($configKey) ?>" class="card card--flush card--danger library-detail-single library-detail-danger" data-library-key="<?= ViewEscape::escape($configKey) ?>">
                     <div class="card__head"><strong>Danger zone</strong></div>
                     <div class="card__body">
                         <div class="library-detail-buttons">

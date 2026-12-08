@@ -113,7 +113,7 @@ foreach ($items as $item) {
             // A backup that was stopped or that failed is listed for a day with why, and it has no
             // file, so it shows no size and offers neither Download nor Restore.
             $endReason = BackupEnd::reason($item); ?>
-            <tr<?= $running ? ' data-backup-creating' : '' ?>>
+            <tr id="backup-<?= (int) $item->id ?>"<?= $running ? ' data-backup-creating' : '' ?>>
                 <?php // The name is the part of its line that shortens, so the gz pill stays in view
                       // beside a long name. The pill says that the size beside it is the compressed
                       // size, without which a backup that reads as a quarter of the database looks

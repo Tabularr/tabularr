@@ -27,7 +27,7 @@ $supportFiles = $supportFiles ?? [];
 /** @var ByteFormatter|null $byteFormatter */
 $byteFormatter = $byteFormatter ?? null;
 ?>
-<div id="support-<?= $supportKind ?>-files" class="settings-item-row"<?= $supportFiles === [] ? ' hidden' : '' ?>
+<div id="support-<?= $supportKind ?>-files" class="settings-item-row" data-live-morph<?= $supportFiles === [] ? ' hidden' : '' ?>
      hx-get="/partials/settings/support-exports/<?= $supportKind ?>" hx-trigger="refresh" hx-target="this" hx-swap="outerHTML">
     <?php foreach ($supportFiles as $file): ?>
         <?php $size = $byteFormatter !== null ? $byteFormatter->format($file['size_bytes']) : ''; ?>

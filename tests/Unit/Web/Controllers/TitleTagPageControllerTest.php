@@ -445,7 +445,7 @@ final class TitleTagPageControllerTest extends TestCase
             'view' => 'all', 'sort' => 'tag', 'dir' => 'asc', 'q' => 'ki', 'page' => '1',
         ]))->getBody();
 
-        self::assertStringContainsString('hx-get="/partials/tags/view" hx-include="#ttag-pane-state, #ttag-pane-search" hx-disinherit="hx-include"', $pane);
+        self::assertStringContainsString('hx-get="/partials/tags/view" hx-include="#ttag-pane-state, #ttag-pane-search" hx-disinherit="hx-include hx-target"', $pane);
         self::assertMatchesRegularExpression(
             '/<div id="ttag-pane-state" hidden>\s*<input type="hidden" name="view" value="all">\s*<input type="hidden" name="sort" value="tag">\s*<input type="hidden" name="dir" value="asc">\s*<\/div>/',
             $pane,

@@ -32,7 +32,7 @@ $show = count($cards) > 0;
 <div class="sidebar-scan-activity"
      id="sidebar-scan-activity"
      hx-get="/partials/scan-activity"
-     hx-trigger="refresh"
+     hx-target="this" hx-disinherit="hx-target" hx-trigger="refresh"
      hx-swap="outerHTML"
      data-live-morph
         <?= $show ? '' : 'style="display:none"' ?>>

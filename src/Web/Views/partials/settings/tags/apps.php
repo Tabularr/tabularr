@@ -57,8 +57,8 @@ require __DIR__ . '/_header-sub.php';
 ?>
 <div id="ttag-apps" class="ttag-apps"<?= $outOfBand ? ' hx-swap-oob="true"' : '' ?>
      hx-get="/partials/tags/apps"
-     hx-trigger="titleTagsChanged from:body delay:500ms, title-tags-refresh from:body, live-updates-opened from:body"
-     hx-swap="outerHTML">
+     hx-target="this" hx-disinherit="hx-target" hx-trigger="titleTagsChanged from:body delay:500ms, title-tags-refresh from:body, live-updates-opened from:body"
+     hx-swap="outerHTML" data-live-morph>
     <?php if ($summary->connections === []): ?>
         <?php // It states what is true until a connection is added, so it is no tip a person dismisses.?>
         <div class="ttag-apps__none">
@@ -86,7 +86,7 @@ require __DIR__ . '/_header-sub.php';
             : CountFormatter::format($card->linkedInCatalog()) . ' of ' . $plural($card->catalogCount, $noun[0], $noun[1]);
         $lastRun = $card->lastRunAt;
         ?>
-        <article class="card card--sm ttag-sync-app ttag-sync-app--<?= ViewEscape::escape($state) ?>" data-connection-id="<?= (int) $id ?>">
+        <article id="ttag-app-<?= (int) $id ?>" class="card card--sm ttag-sync-app ttag-sync-app--<?= ViewEscape::escape($state) ?>" data-connection-id="<?= (int) $id ?>">
             <div class="ttag-sync-app-head">
                 <?= ServiceMark::html($card->type, 'sm') ?>
                 <span class="ttag-sync-app-name"<?= ValueTitle::attribute($card->name) ?>><?= ViewEscape::name($card->name) ?></span>

@@ -67,7 +67,7 @@ Safety is at the top of the page, in a card with a teal edge. Its two settings d
 
 *Read Only* also stops the write check. Tabularr writes no test file into a library folder, and {page:Settings.Status} doesn't warn that a library can't be written to. A missing library folder is still reported. Saving *Read and Write* writes a test file into each library path Tabularr may write to and deletes it again, so *Status* is up to date from that moment. A program that watches those folders, such as Plex Autoscan, may scan them when it sees the file.
 
-Wherever *Read Only* turns something off, Tabularr says so right there and links back to this switch. *Run Task*, the right-click menus, the task dashboard, the task monitor, the schedules, the trash, file history, *Edit Title*, *Edit Subtitles*, *Bulk Rename*, and uploads all show the note, and a refused launch offers *Change Access* in its message.
+Wherever *Read Only* turns something off, Tabularr says so right there and links back to this switch. *Run Task*, the right-click menus, the task dashboard, the task monitor, the schedules, the trash, file history, *Edit Title*, *Edit Subtitles*, *Bulk Rename*, and uploads all show the note, and a refused launch offers *Open Library Access* in its message.
 
 ## Appearance
 

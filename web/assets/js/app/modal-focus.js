@@ -5,8 +5,12 @@
  * While one is open, Tab and Shift+Tab stay inside it, and the page behind it is `inert`.
  * Dialogs open over each other in a stack, and the topmost one wins, so the one under it is
  * inert as well. A dialog takes the focus when it opens, and when it closes the focus goes back
- * to where it was before. When that control has gone, a control in its place takes the focus.
+ * to where it was before. When that control has gone, a control in its place takes the focus,
+ * and when the dialog's action took it, such as a Delete in a row's menu, its nearest neighbor
+ * in its list does.
  * A dialog that a swap replaces in one change keeps the place and the opener of the one before.
+ * A dialog that closes under another one hands its opener to the one over it, so a confirm whose
+ * own opener went with the dialog under it gives the focus back where that dialog would have.
  *
  * The help panel is not modal. It stays live beside a dialog, and while it holds the focus its
  * Tab is its own. The help panel sets `aria-modal` to false on a dialog then, and marks it with
@@ -18,6 +22,8 @@
  * right after it closes a dialog calls `syncModalFocus()` first, because an inert control takes
  * no focus. `DialogsSayAriaModalTest` fails a dialog that leaves the attribute out.
  */
+
+import {markPlace, neighborOf} from "app/focus-place";
 
 /** What makes an element a dialog that covers the page. */
 const DIALOGS = '[aria-modal="true"], [data-modal-demoted]';
@@ -49,6 +55,9 @@ const RECENT_LIMIT = 8;
  * @property {string} id its id, or ""
  * @property {string} signature its tag, action, name, and label, for a control drawn again
  * @property {string[]} places the ids of its ancestors, the nearest first
+ * @property {import("app/focus-place").FocusPlace|null} place its place in its list, for its neighbor
+ * @property {OpenerMark|null} [handed] the opener of the dialog the control sat in, when that
+ *     dialog closed while this one stood over it
  */
 
 /**
@@ -89,6 +98,7 @@ export function syncModalFocus() {
             stack.splice(index, 1);
         }
     }
+    closed.forEach(({entry}) => handOpener(entry));
 
     /** @type {OpenModal|null} */
     let opened = null;
@@ -110,6 +120,22 @@ export function syncModalFocus() {
     const top = topModal();
     applyInert(top);
     placeFocus(top, opened, swapped, closed.filter((gone) => !gone.replaced).map((gone) => gone.entry));
+}
+
+/**
+ * Hands a closed dialog's opener to each dialog still open whose opener sat inside it, as a
+ * confirm over a group dialog keeps Edit Group once the group dialog has gone. The focus then
+ * goes back to the first dialog's place when the last one closes.
+ *
+ * @param {OpenModal} gone
+ */
+function handOpener(gone) {
+    stack.forEach((entry) => {
+        const mark = entry.opener;
+        if (mark !== null && !mark.handed && gone.root.contains(mark.element)) {
+            mark.handed = gone.opener;
+        }
+    });
 }
 
 /**
@@ -423,7 +449,7 @@ function markOpener(dialog) {
             places.push(node.id);
         }
     }
-    return {element, id: element.id, signature: signatureOf(element), places};
+    return {element, id: element.id, signature: signatureOf(element), places, place: markPlace(element)};
 }
 
 /**
@@ -444,7 +470,9 @@ function signatureOf(element) {
 
 /**
  * The control to give the focus back to: the opener, else the control with its id, else one
- * like it in the nearest place it sat in, else that place's first Tab stop.
+ * like it in the nearest place it sat in, else its nearest neighbor in its list when the
+ * dialog's action took it, as `app/focus-place` finds one, else the first Tab stop of the
+ * nearest place it sat in.
  *
  * @param {OpenerMark|null} mark
  * @returns {HTMLElement|null}
@@ -460,16 +488,25 @@ function resolveOpener(mark) {
     if (same instanceof HTMLElement && canTakeFocus(same)) {
         return same;
     }
-    for (const place of mark.places) {
-        const container = document.getElementById(place);
-        if (!(container instanceof HTMLElement) || container.closest("[inert], [hidden]") !== null) {
-            continue;
-        }
+    const places = mark.places.map((place) => document.getElementById(place))
+        .filter((container) => container instanceof HTMLElement && container.closest("[inert], [hidden]") === null)
+        .map((container) => /** @type {HTMLElement} */ (container));
+    for (const container of places) {
         const like = Array.from(container.querySelectorAll(mark.element.tagName))
             .find((element) => element instanceof HTMLElement && signatureOf(element) === mark.signature && canTakeFocus(element));
         if (like instanceof HTMLElement) {
             return like;
         }
+    }
+    const neighbor = neighborOf(mark.place);
+    if (neighbor !== null && canTakeFocus(neighbor)) {
+        return neighbor;
+    }
+    const handed = mark.handed ? resolveOpener(mark.handed) : null;
+    if (handed !== null) {
+        return handed;
+    }
+    for (const container of places) {
         const first = tabStops(container)[0];
         if (first instanceof HTMLElement) {
             return first;

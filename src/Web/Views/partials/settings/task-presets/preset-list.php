@@ -103,13 +103,13 @@ $comboJson = static fn(bool $builtIn): string => ViewEscape::jsonAttribute([
                 </thead>
                 <tbody>
                 <?php foreach ($groups as $group): ?>
-                    <tr class="data-table__group">
+                    <tr id="task-presets-group-<?= ViewEscape::escape($group['taskKey']) ?>" class="data-table__group">
                         <th scope="colgroup" colspan="4"><?php if ($group['icon'] !== ''): ?><i class="fa-solid <?= ViewEscape::escape($group['icon']) ?>" aria-hidden="true"></i> <?php endif; ?><?= ViewEscape::escape($group['label']) ?> <?= LearnMore::html(HelpTopic::task($group['taskKey']), $helpTopics ?? null) ?></th>
                     </tr>
                     <?php foreach ($group['rows'] as $row): ?>
                         <?php $preset = $row['preset']; ?>
                         <?php $description = trim($preset->description ?? ''); ?>
-                        <tr class="task-presets-row"
+                        <tr id="task-preset-<?= ViewEscape::escape($preset->id) ?>" class="task-presets-row"
                             data-preset-id="<?= ViewEscape::escape($preset->id) ?>"
                             data-preset-name="<?= ViewEscape::escape($preset->presetName) ?>"
                             data-task-key="<?= ViewEscape::escape($preset->taskKey) ?>"
@@ -122,7 +122,7 @@ $comboJson = static fn(bool $builtIn): string => ViewEscape::jsonAttribute([
                             </td>
                             <td class="data-table__muted settings-col-wide"><?= $usedBy($row['usage'], $group['unused']) ?></td>
                             <td class="data-table__fit data-table__muted settings-col-standard"><?= $dateFormatter !== null ? $dateFormatter->eventHtml($preset->updatedAt) : ViewEscape::escape($preset->updatedAt) ?></td>
-                            <td class="data-table__actions"><div id="task-preset-actions-<?= ViewEscape::escape($preset->id) ?>" class="task-presets-actions-combo" data-preset-combo="<?= $comboJson($preset->isBuiltIn()) ?>"></div></td>
+                            <td class="data-table__actions"><div id="task-preset-actions-<?= ViewEscape::escape($preset->id) ?>" class="task-presets-actions-combo" data-script-filled data-menu-name="<?= ViewEscape::escape($preset->presetName) ?>" data-preset-combo="<?= $comboJson($preset->isBuiltIn()) ?>"></div></td>
                         </tr>
                     <?php endforeach; ?>
                 <?php endforeach; ?>

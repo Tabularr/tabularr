@@ -85,6 +85,7 @@
       "reason": "Tested for first. Without it, a hidden control counts as visible.",
       "files": [
         "web/assets/js/app/builder-keys.js",
+        "web/assets/js/app/focus-place.js",
         "web/assets/js/app/modal-focus.js"
       ]
     },
