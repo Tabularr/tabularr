@@ -691,12 +691,6 @@
     color: var(--text-emphasis);
 }
 
-.pm-finding__hint {
-    margin: 0;
-    color: var(--text-muted);
-    font-size: var(--text-sm);
-}
-
 /* The panels of the order a card is open on, one for each place the order has to reach, side by
    side and wrapping to the card's width. Every panel has one layout: its first line names the
    place with its icon on the left and holds its state or its button on the right, and its
