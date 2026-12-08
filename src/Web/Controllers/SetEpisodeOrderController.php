@@ -16,6 +16,7 @@ use App\Core\Utils\CsvWriter;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
+use App\MediaServer\EpisodeOrders\OrderServer;
 use App\MediaServer\EpisodeOrders\OrderTarget;
 use App\MediaServer\EpisodeOrders\OrderWish;
 use App\MediaServer\EpisodeOrders\OrderWishKind;
@@ -39,8 +40,8 @@ use App\Web\Services\TitleModalArt;
 use App\Web\Templating\ViewRenderer;
 
 /**
- * The Set Episode Order in Plex, Pin to TVDB, and Undo Episode Order dialogs. A dialog reads Plex and
- * starts a task, and the task alone changes anything. None of these routes is public.
+ * The Set Episode Order, Pin to TVDB, and Undo Episode Order dialogs, each on one media server, such
+ * as Set Episode Order in Jellyfin. A dialog reads the server and starts a task, and the task alone changes anything. None of these routes is public.
  */
 final class SetEpisodeOrderController
 {
@@ -198,7 +199,7 @@ final class SetEpisodeOrderController
     {
         $connection = $this->preview->connection($request->getStringInput('connection'));
         if ($connection === null) {
-            $this->logger->notice('The series of Set Episode Order in Plex were not checked: the connection is gone.', LogCategory::forClass(self::class));
+            $this->logger->notice('The series of Set Episode Order were not checked: the connection is gone.', LogCategory::forClass(self::class));
 
             return ApiResponder::error('That media server is no longer connected.', 422, 'invalid_argument');
         }
@@ -232,7 +233,7 @@ final class SetEpisodeOrderController
         $connection = $this->preview->connection($request->getStringInput('connection'));
         $titleIds = self::titles($request);
         if ($titleIds === [] || $connection === null) {
-            $this->logger->notice('Set Episode Order in Plex did not look for new orders: the series or the connection is gone.', LogCategory::forClass(self::class));
+            $this->logger->notice('Set Episode Order did not look for new orders: the series or the connection is gone.', LogCategory::forClass(self::class));
 
             return ApiResponder::error('That series is no longer on the media server.', 422, 'invalid_argument');
         }
@@ -263,7 +264,7 @@ final class SetEpisodeOrderController
         return Cast::toUniquePositiveIntList(is_array($titles) ? $titles : explode(',', Cast::toString($titles)));
     }
 
-    /** POST /ui/title/{id}/set-episode-order/refresh asks Plex to fetch the series' metadata again. */
+    /** POST /ui/title/{id}/set-episode-order/refresh asks the media server to fetch the series' metadata again. */
     public function refresh(Request $request): Response
     {
         $titleId = $request->getRouteId();
@@ -274,7 +275,7 @@ final class SetEpisodeOrderController
             default => '',
         };
         if ($refused !== '' || $titleId === null || $connection === null) {
-            $this->logger->notice('A series was not refreshed in Plex: ' . $refused, LogCategory::forClass(self::class));
+            $this->logger->notice('A series was not refreshed on its media server: ' . $refused, LogCategory::forClass(self::class));
 
             return Response::html(self::errorLine($refused));
         }
@@ -282,7 +283,7 @@ final class SetEpisodeOrderController
 
         return Response::html($asked->isFailure()
             ? self::errorLine(ReaderMessage::of($asked))
-            : EmptyState::line('Plex refreshes the series. Open this dialog again in a minute for its orders.', Icon::StatusInfo, attributes: ['role' => 'status']));
+            : EmptyState::line(OrderServer::labelOf($connection) . ' refreshes the series. Open this dialog again in a minute for its orders.', Icon::StatusInfo, attributes: ['role' => 'status']));
     }
 
     /** GET /ui/title/{id}/set-episode-order.csv, the episodes of one series before and after. */
@@ -296,7 +297,7 @@ final class SetEpisodeOrderController
         }
         $preview = $read->getValue();
         $csv = new CsvWriter($stream);
-        $csv->writeRow(['Series', 'Library', 'File', 'File Holds', 'Plex Shows Now', 'Plex Will Show', 'Result']);
+        $csv->writeRow(['Series', 'Library', 'File', 'File Holds', $preview->server . ' Shows Now', $preview->server . ' Will Show', 'Result']);
         foreach ($plan->shows as $show) {
             foreach ($plan->of($show) as $episode) {
                 $csv->writeRow([
@@ -335,7 +336,7 @@ final class SetEpisodeOrderController
      * series in the order asked for now, never from a kept read, and Tabularr keeps the order Plex
      * shows it in, so a change made in Plex itself counts. When Plex shows nothing Compare
      * Episodes cannot, Set Order starts at once and the answer names its job. Otherwise the
-     * answer says why, and `review` asks the dialog to open Set Episode Order in Plex on that
+     * answer says why, and `review` asks the dialog to open Set Episode Order in Media Servers on that
      * order.
      */
     public function direct(Request $request): Response
@@ -347,7 +348,8 @@ final class SetEpisodeOrderController
 
             return ApiResponder::error('Choose an order Plex offers first.', 400, 'invalid_argument');
         }
-        $connection = $this->preview->connections([$titleId])[0] ?? null;
+        // Compare Episodes counts the orders Plex offers, so its Set in Plex sets Plex alone.
+        $connection = $this->preview->plexConnections([$titleId])[0] ?? null;
         if ($connection === null) {
             $this->logger->notice('Set in Plex from Compare Episodes found no Plex connection for title ' . $titleId . '.', LogCategory::forClass(self::class));
 
@@ -379,7 +381,7 @@ final class SetEpisodeOrderController
         return ApiResponder::ok(['job_id' => is_array($payload) ? Cast::toInt($payload['job_id'] ?? 0) : 0, 'connection' => $connection->id]);
     }
 
-    /** POST /ui/set-episode-order starts Set Episode Order in Plex, or its dry run. */
+    /** POST /ui/set-episode-order starts Set Episode Order in Media Servers, or its dry run. */
     public function start(Request $request): Response
     {
         $connection = $this->preview->connection($request->getStringInput('connection'));
@@ -392,7 +394,7 @@ final class SetEpisodeOrderController
             $request->getBoolInput('dry_run'),
         );
         if ($launched->isFailure()) {
-            $this->logger->notice('Set Episode Order in Plex was not started: ' . $launched->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->notice('Set Episode Order in Media Servers was not started: ' . $launched->getMessage(), LogCategory::forClass(self::class));
 
             return ApiResponder::error(ReaderMessage::of($launched), 422, 'invalid_argument');
         }
@@ -402,7 +404,7 @@ final class SetEpisodeOrderController
     }
 
     /**
-     * Queues Set Episode Order in Plex for the series named as `id=wish`.
+     * Queues Set Episode Order in Media Servers for the series named as `id=wish`.
      *
      * @param list<string> $series
      * @param list<int> $preserve

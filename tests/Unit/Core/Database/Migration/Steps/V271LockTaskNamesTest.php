@@ -6,6 +6,7 @@ namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Core\Database\Migration\RuntimeSteps\R78LockTaskHandles;
 use App\Core\Database\Migration\Steps\V271LockTaskNames;
+use App\Core\Database\Migration\Steps\V310EpisodeOrderGroupRules;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\TaskRegistry;
@@ -83,12 +84,15 @@ final class V271LockTaskNamesTest extends LibraryMutationDatabaseTest
         );
     }
 
-    /** Each new label is the task's label now, and the runtime step gives its events the handle of that label. */
+    /**
+     * Each new label is the one schema step 310 renames to the task's label now, and
+     * the runtime step gives its events the handle of the step's label.
+     */
     public function testTheNewLabelsAreTheTasksLabels(): void
     {
         $registry = new TaskRegistry();
         foreach (V271LockTaskNames::LABELS as $key => [$old, $new]) {
-            self::assertSame($new, $registry->get($key)?->getLabel(), $key);
+            self::assertSame([$new, $registry->get($key)?->getLabel()], V310EpisodeOrderGroupRules::LOCK_TASK_LABELS[$key], $key);
             self::assertSame(TaskDefinition::handleOf($new), R78LockTaskHandles::HANDLES[TaskDefinition::handleOf($old)] ?? null, $old);
         }
         self::assertCount(count(V271LockTaskNames::LABELS), R78LockTaskHandles::HANDLES);

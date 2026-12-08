@@ -73,7 +73,7 @@ final class MetadataLockTasksTest extends TestCase
     /** Plex, Jellyfin, and Emby all offer the locks, so neither task is one server's. */
     public function testBothChangeEveryMediaServerAndAreOfTheMetadataCategory(): void
     {
-        foreach ([[LockMetadataInPlex::class, 'Lock Titles and Summaries in Plex', 'locked'], [UnlockMetadataInPlex::class, 'Unlock Titles and Summaries in Plex', 'unlocked']] as [$class, $label, $verb]) {
+        foreach ([[LockMetadataInPlex::class, 'Lock Titles and Summaries in Media Servers', 'locked'], [UnlockMetadataInPlex::class, 'Unlock Titles and Summaries in Media Servers', 'unlocked']] as [$class, $label, $verb]) {
             $definition = (new TaskRegistry())->forClass($class);
             self::assertNotNull($definition);
             self::assertSame(

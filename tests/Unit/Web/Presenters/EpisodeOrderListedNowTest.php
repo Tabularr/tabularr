@@ -17,21 +17,21 @@ final class EpisodeOrderListedNowTest extends TestCase
 {
     public function testOneSeriesNamesEachViewItIsListedUnder(): void
     {
-        self::assertSame('It is listed under Matched and Set in Plex now.', EpisodeOrderListedNow::sentence([7 => EpisodeOrderGroup::Fits], [7]));
+        self::assertSame('It is listed under Matched and Set in Media Servers now.', EpisodeOrderListedNow::sentence([7 => EpisodeOrderGroup::Fits], [7]));
         self::assertSame('It is listed under Order Found now.', EpisodeOrderListedNow::sentence([7 => EpisodeOrderGroup::Switch], []));
-        self::assertSame('It is listed under Set in Plex now.', EpisodeOrderListedNow::sentence([7 => null], [7]));
+        self::assertSame('It is listed under Set in Media Servers now.', EpisodeOrderListedNow::sentence([7 => null], [7]));
         self::assertSame('', EpisodeOrderListedNow::sentence([7 => null], []), 'A series in no view is not named.');
     }
 
     public function testSeveralSeriesInTheSameViewsAreNamedTogether(): void
     {
-        self::assertSame('They are listed under Matched and Set in Plex now.', EpisodeOrderListedNow::sentence([7 => EpisodeOrderGroup::Fits, 8 => EpisodeOrderGroup::Fits], [7, 8]));
+        self::assertSame('They are listed under Matched and Set in Media Servers now.', EpisodeOrderListedNow::sentence([7 => EpisodeOrderGroup::Fits, 8 => EpisodeOrderGroup::Fits], [7, 8]));
     }
 
     public function testSeriesInOtherViewsAreCountedByView(): void
     {
         self::assertSame(
-            '2 series are listed under Matched and Set in Plex now, and 1 under No Match and Set in Plex.',
+            '2 series are listed under Matched and Set in Media Servers now, and 1 under No Match and Set in Media Servers.',
             EpisodeOrderListedNow::sentence([7 => EpisodeOrderGroup::Fits, 8 => EpisodeOrderGroup::Needs, 9 => EpisodeOrderGroup::Fits], [7, 8, 9]),
         );
     }

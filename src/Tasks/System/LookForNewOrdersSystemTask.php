@@ -28,7 +28,7 @@ use App\Tasks\Execution\TaskDeadline;
 use Override;
 
 /**
- * Look for New Orders, from the Set Episode Order in Plex dialog: for each series, Tabularr fetches
+ * Look for New Orders, from the Set Episode Order in Media Servers dialog: for each series, Tabularr fetches
  * its orders from TMDB and TVDB again and asks Plex to refresh it, which is when Plex adds an order
  * TMDB offers, and forgets what the dialog read of it, so the dialog reads it from Plex again.
  *

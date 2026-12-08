@@ -169,7 +169,7 @@ The title commands button on the band has the actions for the whole title, cover
 | *Select All Files* | Selects every file of the title |
 | *Run Task* | Runs a task on every file of the title |
 | *Scan* | Has {task:df67aee3} and {task:46b98506} for the title's folder, and {task:eb7dd9e5}, which asks your other apps to look at it |
-| *Edit* | Has the *Tracks*, *Subtitles*, and *Release Info* editors for the title's files, and below a divider the commands for the title itself: *Title Metadata Choices*, *Metadata Matches…* for a movie or a series, *Title Tags*, *Title in* each connection that has the title, and for a series that a Plex connection has, *Set Episode Order in Plex*, which opens [Set Episode Order in Plex](/manual/system-tasks/set-episode-order-in-plex) |
+| *Edit* | Has the *Tracks*, *Subtitles*, and *Release Info* editors for the title's files, and below a divider the commands for the title itself: *Title Metadata Choices*, *Metadata Matches…* for a movie or a series, *Title Tags*, *Title in* each connection that has the title, and for a series that a Plex connection has, *Set Episode Order in Media Servers*, which opens [Set Episode Order in Media Servers](/manual/system-tasks/set-episode-order-in-media-servers) |
 | *History* | Opens the history of the title's files |
 | *Copy* | Copies the folder's name or path, or the title's names and links |
 | *File* | Uploads files into the folder, moves the title, copies the folder, and renames the folder or the files inside it |

@@ -90,7 +90,7 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
     #[SkipReason(when: '*Keep Watch History* is on, and the Plex connection does not permit writing watch history, so nothing could be put back.', blocked: true)]
     private const string WATCH_HISTORY_NOT_ALLOWED = "Allow Writing Watch History is off in Tabularr's {server} connection";
 
-    #[SkipReason(when: 'Set Episode Order in Plex, Rename Files to Episode Order, or the other .plexmatch task works on the series, or its watch history is being put back. Which one follows the reason.', blocked: true)]
+    #[SkipReason(when: 'Set Episode Order in Media Servers, Rename Files to Episode Order, or the other .plexmatch task works on the series, or its watch history is being put back. Which one follows the reason.', blocked: true)]
     private const string BUSY = 'Another task is working on the series';
 
     #[SkipReason(when: 'The file Tabularr wrote holds these lines already.')]

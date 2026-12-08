@@ -566,7 +566,7 @@ final class TriggerControllerTest extends TestCase
         foreach (['Remux', 'Extract Audio', 'Extract Video', 'Re-read MediaInfo', 'Re-read Absolute Numbers'] as $kept) {
             self::assertContains($kept, $labels);
         }
-        foreach (['Join Video Parts', 'Split Multi-Episode Files', 'Cover Burned-in Subtitles', 'Retime Embedded Subtitles', 'Retime Subtitle Files', 'Add Titles Back to Media Manager', 'Remove .plexmatch Files', 'Unlock Titles and Summaries in Plex', 'Export Table View as CSV', 'Re-read Release Facts', 'Rebuild Music Credits', 'Rebuild Title Metadata', 'Sync Title Tags', 'Save Watch History', 'Find Unrecorded Trash Files', 'Get Recent Changes from Metadata Providers'] as $hidden) {
+        foreach (['Join Video Parts', 'Split Multi-Episode Files', 'Cover Burned-in Subtitles', 'Retime Embedded Subtitles', 'Retime Subtitle Files', 'Add Titles Back to Media Manager', 'Remove .plexmatch Files', 'Unlock Titles and Summaries in Media Servers', 'Export Table View as CSV', 'Re-read Release Facts', 'Rebuild Music Credits', 'Rebuild Title Metadata', 'Sync Title Tags', 'Save Watch History', 'Find Unrecorded Trash Files', 'Get Recent Changes from Metadata Providers'] as $hidden) {
             self::assertNotContains($hidden, $labels);
         }
         self::assertContains('Find Mixed Streaming Platforms', $labels);

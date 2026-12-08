@@ -37,7 +37,7 @@ use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\OrderPreview;
 
 /**
- * What the Set Episode Order in Plex dialog shows of each series. It asks Plex and changes nothing
+ * What the Set Episode Order in Media Servers dialog shows of each series. It asks Plex and changes nothing
  * on it.
  *
  * What Plex answered about a series is kept in runtime.db (see {@see KeptOrderRepository}), so a
@@ -77,6 +77,19 @@ class SetEpisodeOrderPreview
         $held = $keys !== null && $keys->isSuccess() ? $keys->getValue() : [];
 
         return array_values(array_filter($this->servers->connections(), static fn(Connection $connection): bool => in_array($connection->id, $held, true)));
+    }
+
+    /**
+     * The connections among {@see connections()} whose server shows another order's episodes from
+     * its metadata service, which is Plex, and which Compare Episodes' Set in Plex sets. Jellyfin and
+     * Emby number the episodes from the files, so the orders Compare Episodes counts are not theirs.
+     *
+     * @param list<int> $titleIds
+     * @return list<Connection>
+     */
+    public function plexConnections(array $titleIds): array
+    {
+        return array_values(array_filter($this->connections($titleIds), fn(Connection $connection): bool => $this->servers->create($connection)?->orders->numbersEpisodesByFile() === false));
     }
 
     /**
@@ -332,7 +345,7 @@ class SetEpisodeOrderPreview
         $server = $this->servers->through($plain, $timed);
         $shows = $this->planner->shows($server, $target)->log($this->resultHandler, __METHOD__);
         if ($shows->isFailure()) {
-            return $orders->lacked() ? null : Result::successWithObject(new OrderPreview($target->titleId, $target->name, [], null, ReaderMessage::of($shows), null), '', LogLevel::Debug);
+            return $orders->lacked() ? null : Result::successWithObject(new OrderPreview($target->titleId, $target->name, [], null, ReaderMessage::of($shows), null, server: $plain->typeLabel()), '', LogLevel::Debug);
         }
         $orderId = null;
         $problem = '';
@@ -354,7 +367,7 @@ class SetEpisodeOrderPreview
             return null;
         }
         $this->logger->debug(sprintf(
-            'Set Episode Order in Plex read %s in %d ms%s: the series %d ms, its episodes %d ms, the order %d ms for %d seasons, the rest of the plan %d ms.',
+            'Set Episode Order in Media Servers read %s in %d ms%s: the series %d ms, its episodes %d ms, the order %d ms for %d seasons, the rest of the plan %d ms.',
             LogText::name($target->name),
             ($this->clock->now() - $started) * 1000,
             $orders->isKept() ? ', from its kept read' : '',
@@ -433,7 +446,9 @@ class SetEpisodeOrderPreview
             $problem = $planned->isFailure() ? ReaderMessage::of($planned) : $problem;
         }
         $lines = $this->review->linesFor($target->titleId)->log($this->resultHandler, __METHOD__);
-        $bestId = $this->planner->bestOf($target);
+        // Jellyfin and Emby list kinds of order rather than TMDB's groups, so the closest order is the one of their list that names it.
+        $byFile = $shows[0]->numbersByFile;
+        $bestId = $this->planner->bestOf($target, $byFile ? $shows[0] : null);
         // Plex sets only TMDB's orders, so the line is the TMDB order the planner calls closest, which comes before TVDB's lines of the same kind.
         $wish = $bestId === '' ? '' : OrderWish::forOrder($bestId)->toString();
         $best = $wish === '' ? null : array_find($lines->isSuccess() ? $lines->getValue() : [], static fn(EpisodeOrderLine $line): bool => $line->plexWish(ExternalIdScheme::Tmdb) === $wish);
@@ -447,9 +462,10 @@ class SetEpisodeOrderPreview
             $problem,
             $plan,
             $fits && $bestId !== '' && !$shows[0]->offers($bestId) ? $best->label : '',
-            str_starts_with($bestId, ServerShow::GROUP_PREFIX) && !$shows[0]->offersGroups(),
+            !$byFile && str_starts_with($bestId, ServerShow::GROUP_PREFIX) && !$shows[0]->offersGroups(),
             $readAt,
             $kept,
+            $server->typeLabel(),
         );
     }
 }

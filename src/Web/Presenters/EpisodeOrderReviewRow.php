@@ -179,10 +179,14 @@ final readonly class EpisodeOrderReviewRow
         return $closest;
     }
 
-    /** Whether a media server can show the series in the order on line `$index`. */
+    /**
+     * Whether a media server can show the series in the order on line `$index`: one its list of
+     * orders names, or, on a Jellyfin or Emby server whose list no sync stored yet, an aired, DVD, or
+     * absolute order of the provider it reads the series from.
+     */
     private static function canShow(EpisodeOrderUser $server, int $index, EpisodeOrderLine $line): bool
     {
-        if ($server->kind === EpisodeOrderUser::SHOW_ORDER) {
+        if ($server->kind === EpisodeOrderUser::SHOW_ORDER || $server->listsRead) {
             return in_array($index, $server->lists, true);
         }
 
@@ -365,6 +369,12 @@ final readonly class EpisodeOrderReviewRow
      * that is every file as `fits`, and whether Plex offers it as `inPlex`: Offered, Not
      * offered, After a refresh, or '' where no Plex offers orders for the series and for
      * TheTVDB's orders, whose words the view gives from the day Plex stopped offering them.
+     * `displayServers` names each Jellyfin and Emby server that holds the series, each a column of
+     * its own headed by its type, such as In Jellyfin, and each row says in `inDisplay`, in the
+     * same order, whether that server offers the row's order: Offered for one Tabularr can set it
+     * to, Not offered, or '' while no sync stored the orders it offers. A row whose order no Plex
+     * offers but a Jellyfin or Emby server does carries that server's order in `wish` and the
+     * server's connection in `wishConnection`, so a click on its name opens that server's Set.
      * `usedBy` lists the apps that use the row's order, in the order of {@see $usedBy}, Tabularr,
      * then the media manager, then the media servers, with no place kept for an app that uses
      * another order, and `elsewhere` lists the apps whose order has no row.
@@ -373,7 +383,7 @@ final readonly class EpisodeOrderReviewRow
      * `own` are its two parts, "TMDB" and "Aired", which a card's table shows apart so a long name
      * in a right-to-left script is cut at its own end.
      *
-     * @return array{seasons: list<int>, rows: list<array{label: string, provider: string, own: string, keys: list<string>, best: bool, cells: list<int>, wish: string, fit: string, fits: bool, inPlex: string, plexNow: string, usedBy: list<EpisodeOrderUser>, tvdb: bool, inUse: bool, service: string, value: string}>, elsewhere: list<EpisodeOrderUser>}
+     * @return array{seasons: list<int>, rows: list<array{label: string, provider: string, own: string, keys: list<string>, best: bool, cells: list<int>, wish: string, wishConnection: string, wishServer: string, fit: string, fits: bool, inPlex: string, plexNow: string, inDisplay: list<string>, usedBy: list<EpisodeOrderUser>, tvdb: bool, inUse: bool, service: string, value: string}>, elsewhere: list<EpisodeOrderUser>, displayServers: list<array{label: string, name: string}>}
      */
     public function seasonTable(): array
     {
@@ -384,7 +394,8 @@ final readonly class EpisodeOrderReviewRow
         $seasons = array_values(array_unique($seasons));
         sort($seasons);
         $usedBy = fn(?int $index): array => $index === null ? [] : array_values(array_filter($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->line === $index));
-        $rows = [['label' => 'On Disk', 'provider' => '', 'own' => 'On Disk', 'keys' => ['disk'], 'best' => false, 'cells' => self::cells($this->onDisk, $seasons), 'wish' => '', 'fit' => '', 'fits' => false, 'inPlex' => '', 'plexNow' => '', 'usedBy' => $usedBy(null), 'tvdb' => false, 'inUse' => false, 'service' => '', 'value' => '']];
+        $display = array_values(array_filter($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind === EpisodeOrderUser::DISPLAY_ORDER));
+        $rows = [['label' => 'On Disk', 'provider' => '', 'own' => 'On Disk', 'keys' => ['disk'], 'best' => false, 'cells' => self::cells($this->onDisk, $seasons), 'wish' => '', 'wishConnection' => '', 'wishServer' => '', 'fit' => '', 'fits' => false, 'inPlex' => '', 'plexNow' => '', 'inDisplay' => array_fill(0, count($display), ''), 'usedBy' => $usedBy(null), 'tvdb' => false, 'inUse' => false, 'service' => '', 'value' => '']];
         $tvdbPick = array_find($this->tvdbLines(), static fn(EpisodeOrderLine $line): bool => $line->value === self::TMDB_AIRED) ?? $this->tvdbLine();
         $tmdbBest = $this->best() === null ? null
             : array_find($this->tmdbLines(), static fn(EpisodeOrderLine $line): bool => $line->best)
@@ -402,6 +413,8 @@ final readonly class EpisodeOrderReviewRow
                 $keys[] = 'best';
             }
             $fitting = $line->score?->fitting() ?? 0;
+            $plexWish = $this->plexWish($line);
+            $setter = $plexWish !== '' ? null : array_find($display, static fn(EpisodeOrderUser $server): bool => isset($server->wishes[$index]));
             $rows[] = [
                 'label'   => $line->name(),
                 'provider' => $line->provider,
@@ -409,11 +422,18 @@ final readonly class EpisodeOrderReviewRow
                 'keys'    => $keys,
                 'best'    => $line->best,
                 'cells'   => self::cells($line->seasons, $seasons),
-                'wish'    => $this->plexWish($line),
+                'wish'    => $setter === null ? $plexWish : $setter->wishes[$index],
+                'wishConnection' => $setter->connectionKey ?? '',
+                'wishServer' => $setter === null ? '' : ($setter->typeLabel !== '' ? $setter->typeLabel : $setter->name),
                 'fit'     => $line->score === null ? '' : CountFormatter::format($fitting) . ' of ' . CountFormatter::format($line->total()),
                 'fits'    => $line->total() > 0 && $fitting === $line->total(),
                 'inPlex'  => $tvdb || $this->serverOrder === '' ? '' : self::offeredWords($line->offered),
                 'plexNow' => $this->serverOrder === '' ? '' : $line->inPlexNow,
+                'inDisplay' => array_map(static fn(EpisodeOrderUser $server): string => match (true) {
+                    !$server->listsRead                      => '',
+                    in_array($index, $server->lists, true)   => 'Offered',
+                    default                                  => 'Not offered',
+                }, $display),
                 'usedBy'  => $usedBy($index),
                 'tvdb'    => $tvdb,
                 'inUse'   => $line->inUse,
@@ -429,7 +449,16 @@ final readonly class EpisodeOrderReviewRow
             ?? array_find($this->lines, static fn(EpisodeOrderLine $line): bool => $line->score !== null);
         $rows[0]['fit'] = $counted === null ? '' : CountFormatter::withNoun($counted->total(), 'file', 'files');
 
-        return ['seasons' => $seasons, 'rows' => $rows, 'elsewhere' => array_values(array_filter($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->line === null))];
+        return [
+            'seasons'        => $seasons,
+            'rows'           => $rows,
+            'elsewhere'      => array_values(array_filter($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->line === null)),
+            'displayServers' => array_map(static fn(EpisodeOrderUser $server): array => ['label' => match ($server->typeLabel) {
+                'Jellyfin' => 'In Jellyfin',
+                'Emby'     => 'In Emby',
+                default    => 'In ' . $server->name,
+            }, 'name' => $server->name], $display),
+        ];
     }
 
     /**
@@ -447,7 +476,7 @@ final readonly class EpisodeOrderReviewRow
     }
 
     /**
-     * The order Set Episode Order in Plex opens with to set a line's order, '' where the series is
+     * The order Set Episode Order in Media Servers opens with to set a line's order, '' where the series is
      * in no Plex that offers orders or Plex does not list the order for it.
      */
     private function plexWish(EpisodeOrderLine $line): string

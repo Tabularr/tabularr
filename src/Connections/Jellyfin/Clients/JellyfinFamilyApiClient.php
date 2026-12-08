@@ -1422,6 +1422,68 @@ class JellyfinFamilyApiClient
     }
 
     /**
+     * Every episode of a series as a user sees it, each with the IDs of its providers, its files,
+     * and the day it first aired. Both servers answer `/Shows/{id}/Episodes` whole, in one page.
+     *
+     * @return Result<list<array<array-key, mixed>>>
+     */
+    public function getSeriesEpisodes(string $baseUrl, #[\SensitiveParameter] string $token, string $userId, string $seriesId): Result
+    {
+        $result = $this->getJson($baseUrl, $token, '/Shows/' . rawurlencode($seriesId) . '/Episodes?' . http_build_query([
+            'UserId'         => $userId,
+            'Fields'         => 'ProviderIds,Path,MediaSources,PremiereDate',
+            'EnableImages'   => 'false',
+            'EnableUserData' => 'false',
+        ]), classifyNotFound: true);
+        if ($result->isFailure()) {
+            return $result;
+        }
+        $episodes = [];
+        foreach (Cast::toList($result->getValue()['Items'] ?? null) as $episode) {
+            if (is_array($episode)) {
+                $episodes[] = $episode;
+            }
+        }
+
+        return Result::successWithArray($episodes, '', LogLevel::Debug);
+    }
+
+    /**
+     * Asks the server to fetch an item's metadata again, its seasons and episodes included, and to
+     * fill in what is missing without replacing what it holds, because a replace of everything
+     * empties a field whose provider fails. Both servers answer 204 and refresh in the background.
+     *
+     * @return Result<null>
+     */
+    public function refreshItem(string $baseUrl, #[\SensitiveParameter] string $token, string $itemId): Result
+    {
+        if (trim($token) === '') {
+            return Result::invalidArgumentFailure('Missing API key.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+        $url = rtrim($baseUrl, '/') . '/Items/' . rawurlencode($itemId) . '/Refresh?' . http_build_query([
+            'Recursive'           => 'true',
+            'MetadataRefreshMode' => 'FullRefresh',
+            'ImageRefreshMode'    => 'Default',
+            'ReplaceAllMetadata'  => 'false',
+            'ReplaceAllImages'    => 'false',
+        ]);
+        try {
+            $response = $this->httpClient->request('POST', $url, ['Accept: application/json', ...JellyfinFamilyAuth::headers($token)], null, [
+                'connect_timeout' => SettingsRegistry::JELLYFIN_FAMILY_API_CONNECT_TIMEOUT_SECONDS,
+                'timeout'         => SettingsRegistry::JELLYFIN_FAMILY_API_FETCH_TIMEOUT_SECONDS,
+                'follow_location' => true,
+            ]);
+        } catch (Throwable $e) {
+            return Result::runtimeFailure('Refresh request failed: ' . UrlRedactor::redactHttpMessage($e->getMessage(), $url, JellyfinFamilyAuth::headers($token)), LogLevel::Warning)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return $response['status'] >= 200 && $response['status'] < 300
+            ? Result::success('Refresh asked for.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
+            : Result::runtimeFailure('HTTP ' . $response['status'] . ' from ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Writes what a user has watched of one item. Jellyfin moved the route in 10.9, and Emby keeps
      * the one both had. A date or a rating of null leaves what is there.
      *

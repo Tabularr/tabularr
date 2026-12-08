@@ -345,6 +345,10 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
 
         $this->exec("UPDATE mediaserver_titles SET remote_episode_orders_json = '[{\"id\":\"tvdbAiring\",\"name\":\"TheTVDB (Aired)\",\"tmdb\":\"\"}]'");
         self::assertSame([false, true], $offered(), 'The g1 alternate has no Plex id, and TVDB Aired is tvdbAiring.');
+
+        // K5: Jellyfin and Emby list a TVDB order by its season type in the entry's `tvdb`.
+        $this->exec("UPDATE mediaserver_titles SET service = 'jellyfin', remote_episode_orders_json = '[{\"id\":\"\",\"name\":\"Aired\",\"tmdb\":\"aired\",\"tvdb\":\"aired\"}]'");
+        self::assertSame([false, true], $offered(), 'Jellyfin\'s Aired is TVDB\'s Aired for a series it reads from TVDB.');
     }
 
     public function testOldOrdersAreDeleted(): void

@@ -1,19 +1,21 @@
 ---
-title: Unlock Titles and Summaries in Plex
-description: Unlock Titles and Summaries in Plex takes away the locks Lock Titles and Summaries in Plex set on episodes and movies in Plex, Jellyfin, and Emby, or every lock on their titles and summaries, so the server's next refresh fetches them again.
+title: Unlock Titles and Summaries in Media Servers
+description: Unlock Titles and Summaries in Media Servers takes away the locks Lock Titles and Summaries in Media Servers set on episodes and movies in Plex, Jellyfin, and Emby, or every lock on their titles and summaries, so the server's next refresh fetches them again.
 order: 4
 covers:
   - task:f716a4f8
   - src/Tasks/User/Metadata/UnlockMetadataInPlex.php
   - src/MediaServer/MetadataLocks/UnlockPlanner.php
   - src/Connections/Jellyfin/MetadataLocks
+moved_from:
+  - /manual/metadata-tasks/unlock-titles-and-summaries-in-plex
 help:
   - task:f716a4f8
 ---
 
 ## When to use it
 
-Reach for it when your media server should look after the titles and summaries of a series or a movie again, as after [Lock Titles and Summaries in Plex](/manual/metadata-tasks/lock-titles-and-summaries-in-plex) locked one that has new episodes. Despite its name, it works in Plex, Jellyfin, and Emby, and unlocks the series or movie on every one of them that holds it.
+Reach for it when your media server should look after the titles and summaries of a series or a movie again, as after [Lock Titles and Summaries in Media Servers](/manual/metadata-tasks/lock-titles-and-summaries-in-media-servers) locked one that has new episodes. It unlocks the series or movie in every Plex, Jellyfin, and Emby server that holds it.
 
 ## What it does
 
@@ -37,7 +39,7 @@ With *Unlock Seasons and Series* on, the locks Tabularr set on the seasons and t
 
 ### Undo
 
-Run [Lock Titles and Summaries in Plex](/manual/metadata-tasks/lock-titles-and-summaries-in-plex) again, before the server refreshes the series. It locks the text the server shows then, so a text the server has already replaced does not come back. If the unlock took away a lock you set by hand or another app set, the new lock counts as Tabularr's.
+Run [Lock Titles and Summaries in Media Servers](/manual/metadata-tasks/lock-titles-and-summaries-in-media-servers) again, before the server refreshes the series. It locks the text the server shows then, so a text the server has already replaced does not come back. If the unlock took away a lock you set by hand or another app set, the new lock counts as Tabularr's.
 
 ## What it needs
 

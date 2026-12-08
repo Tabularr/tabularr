@@ -2775,11 +2775,12 @@ final class SettingsBundleServiceTest extends TestCase
         $this->import(['version' => SettingsBundleService::BUNDLE_VERSION, 'triggers' => [
             ['name' => 'Sonarr: Lock Metadata in Plex', 'source' => 'sonarr', 'task_key' => $lock, 'presets' => []],
             ['name' => 'Sonarr: Lock Episode Titles and Summaries in Plex 2', 'source' => 'sonarr', 'task_key' => $lock, 'presets' => []],
+            ['name' => 'Sonarr: Lock Titles and Summaries in Plex 3', 'source' => 'sonarr', 'task_key' => $lock, 'presets' => []],
         ]]);
 
         $names = array_keys($this->triggerConnections());
         sort($names);
-        self::assertSame(['Sonarr: Lock Titles and Summaries in Plex', 'Sonarr: Lock Titles and Summaries in Plex 2'], $names);
+        self::assertSame(['Sonarr: Lock Titles and Summaries in Media Servers', 'Sonarr: Lock Titles and Summaries in Media Servers 2', 'Sonarr: Lock Titles and Summaries in Media Servers 3'], $names);
     }
 
     /**

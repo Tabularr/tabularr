@@ -29,7 +29,7 @@ final class OrderServerFactory
     }
 
     /**
-     * The server as the Set Episode Order in Plex dialog reads one series of it: from the series'
+     * The server as the Set Episode Order in Media Servers dialog reads one series of it: from the series'
      * kept read where it holds what is asked, and from the server otherwise.
      *
      * @param int $connectionId The connection's row id, which the kept reads are kept under.

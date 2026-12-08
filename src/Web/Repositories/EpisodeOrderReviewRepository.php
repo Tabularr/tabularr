@@ -333,8 +333,8 @@ class EpisodeOrderReviewRepository
      *
      * @param non-empty-list<int> $titleIds
      * @param string $tmdb The provider type of TMDB.
-     * @param string $setOrderTask The task key of Set Episode Order in Plex.
-     * @return Result<array<int, array{manager?: array{service: string, order: string, name: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo: bool, readsFrom: string, run?: array{status: string, wish: string, error: string}}>, tabularr?: array{chosenAt: string, changedAt: string}}>>
+     * @param string $setOrderTask The task key of Set Episode Order in Media Servers.
+     * @return Result<array<int, array{manager?: array{service: string, order: string, name: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo: bool, readsFrom: string, key: string, run?: array{status: string, wish: string, error: string}}>, tabularr?: array{chosenAt: string, changedAt: string}}>>
      */
     public function appOrders(array $titleIds, string $tmdb, string $setOrderTask): Result
     {
@@ -355,7 +355,7 @@ class EpisodeOrderReviewRepository
         $of = SqlBoundList::in('s.media_title_id', $titleIds, new SqlPlaceholderAllocator());
         /* sql-identifier: the in-use predicate is literal SQL over a literal alias */
         $servers = $this->runner->fetchAll(
-            'SELECT s.media_title_id, s.connection_id, c.name, s.service, s.episode_order, s.remote_episode_order, s.remote_episode_order_name, s.remote_episode_orders_json,
+            'SELECT s.media_title_id, s.connection_id, c.name, c.config_key, s.service, s.episode_order, s.remote_episode_order, s.remote_episode_order_name, s.remote_episode_orders_json,
                     (SELECT l.episode_order FROM mediaserver_libraries l WHERE l.connection_id = s.connection_id AND l.remote_library_id = s.remote_library_id) AS library_order,
                     (SELECT l.reads_nfo FROM mediaserver_libraries l WHERE l.connection_id = s.connection_id AND l.remote_library_id = s.remote_library_id) AS reads_nfo,
                     CASE WHEN EXISTS (SELECT 1 FROM media_entries me JOIN mediaserver_entries e ON e.media_entry_id = me.id AND e.connection_id = s.connection_id AND ' . ConnectionInUseSql::predicate('e.connection_id') . ' WHERE me.media_title_id = s.media_title_id AND e.tmdb_id IS NOT NULL) THEN \'TMDB\'
@@ -423,17 +423,18 @@ class EpisodeOrderReviewRepository
                 'list'         => RowCast::string($row['remote_episode_orders_json'] ?? null),
                 'readsNfo'     => RowCast::int($row['reads_nfo'] ?? null) === 1,
                 'readsFrom'    => RowCast::string($row['reads_from'] ?? null),
+                'key'          => RowCast::string($row['config_key'] ?? null),
             ] + (isset($runs->getValue()[$titleId][$connectionId]) ? ['run' => $runs->getValue()[$titleId][$connectionId]] : []);
         }
 
         return Result::successWithArray($out, 'Orders of the apps read.', LogLevel::Debug);
     }
 
-    /** The newest runs of Set Episode Order in Plex read, which only a Set this many runs back can be missed by. */
+    /** The newest runs of Set Episode Order in Media Servers read, which only a Set this many runs back can be missed by. */
     private const int ORDER_RUNS_READ = 200;
 
     /**
-     * The newest run of Set Episode Order in Plex that sets each series on each connection, by
+     * The newest run of Set Episode Order in Media Servers that sets each series on each connection, by
      * title and connection: its status, the order it asks for, and why it failed. A preview changes
      * nothing, so a dry run is left out. The newest runs are read, because a run older than they
      * are no longer stands for what is being set.
@@ -445,7 +446,7 @@ class EpisodeOrderReviewRepository
         $runs = $this->runner->fetchAll(
             'SELECT status, options_json, error_message FROM jobs WHERE task_key = :task_key ORDER BY id DESC LIMIT :limit',
             [':task_key' => [$taskKey, SQLITE3_TEXT], ':limit' => [self::ORDER_RUNS_READ, SQLITE3_INTEGER]],
-            'the newest runs of Set Episode Order in Plex',
+            'the newest runs of Set Episode Order in Media Servers',
             LogCategory::forClass(self::class),
         );
         if ($runs->isFailure()) {
@@ -469,7 +470,7 @@ class EpisodeOrderReviewRepository
             }
         }
 
-        return Result::successWithArray($out, 'Runs of Set Episode Order in Plex read.', LogLevel::Debug);
+        return Result::successWithArray($out, 'Runs of Set Episode Order in Media Servers read.', LogLevel::Debug);
     }
 
     /**

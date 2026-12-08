@@ -65,7 +65,7 @@ final class MetadataLockController
 
         return $launched->isFailure()
             ? $this->blockResponse($titleId, $source, ReaderMessage::of($launched), true)
-            : $this->blockResponse($titleId, $source, 'Unlock Titles and Summaries in Plex is queued for this series or movie.');
+            : $this->blockResponse($titleId, $source, 'Unlock Titles and Summaries in Media Servers is queued for this series or movie.');
     }
 
     /** POST /ui/tasks/{id}/undo-lock */

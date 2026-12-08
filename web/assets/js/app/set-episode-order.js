@@ -1,5 +1,5 @@
 /**
- * The Set Episode Order in Plex, Pin to TVDB, and Undo Episode Order dialogs. It exports
+ * The Set Episode Order in Media Servers, Pin to TVDB, and Undo Episode Order dialogs. It exports
  * `openEpisodeOrder`.
  *
  * A dialog is a list of series, a page at a time where there are many. Tabularr keeps what it
@@ -43,7 +43,7 @@ const MOUNT = "#task-log-modal-anchor";
 const MODAL = "set-episode-order-modal";
 
 /** What the queued and the failed run say, by the dialog. */
-const TASK_NAMES = new Map([["set", "Set Episode Order in Plex"], ["pin", "Pin to TVDB"], ["undo", "Undo Episode Order"]]);
+const TASK_NAMES = new Map([["set", "Set Episode Order in Media Servers"], ["pin", "Pin to TVDB"], ["undo", "Undo Episode Order"]]);
 
 /** The reading of the open dialog, which a later one, another page, or a close ends. */
 let reading = 0;
@@ -867,7 +867,7 @@ export function followRun(jobId, title, wish, then) {
     runs.set(jobId, {titles, wish});
     markRunning();
     followJob(jobId, ({status, message}) => {
-        void ended(jobId, titles, status, message, "Set Episode Order in Plex");
+        void ended(jobId, titles, status, message, "Set Episode Order in Media Servers");
         then(status, message);
     });
 }
@@ -1212,7 +1212,7 @@ async function start(dryRun, button) {
     }
     const preserve = preserved(root);
     const writes = root.querySelector("#set-episode-order-preserve")?.getAttribute("data-set-order-writes") === "1";
-    const name = TASK_NAMES.get(String(root.dataset.setOrder)) ?? "Set Episode Order in Plex";
+    const name = TASK_NAMES.get(String(root.dataset.setOrder)) ?? "Set Episode Order in Media Servers";
     /** @type {HTMLButtonElement} */ (button).disabled = true;
     const response = await requestJson("/ui/set-episode-order", {json: {
         connection: root.dataset.setOrderConnection,
@@ -1330,6 +1330,7 @@ registerActions({
         titles: String(button.dataset.setOrderTitles ?? "").split(",").filter((id) => id !== ""),
         group: button.dataset.setOrderGroup,
         wish: button.dataset.setOrderWish,
+        connection: button.dataset.setOrderConnection ?? "",
     }),
     "set-episode-order.opened": (root) => {
         takeOpening(root);

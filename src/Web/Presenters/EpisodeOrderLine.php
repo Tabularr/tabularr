@@ -84,7 +84,7 @@ final readonly class EpisodeOrderLine
             : 'Plex stopped offering TVDB\'s orders ' . $dates->onPassedDay(self::OFFERED_UNTIL_DAY) . '.';
     }
 
-    /** The warning of Set Episode Order in Plex about what happens to TVDB data, before and from {@see OFFERED_UNTIL_DAY}. */
+    /** The warning of Set Episode Order in Media Servers about what happens to TVDB data, before and from {@see OFFERED_UNTIL_DAY}. */
     public static function tvdbDataWarning(DateFormatter $dates, ?string $today = null): string
     {
         return ($today ?? $dates->today()) >= self::OFFERED_UNTIL_DAY
@@ -118,7 +118,7 @@ final readonly class EpisodeOrderLine
     }
 
     /**
-     * The order Set Episode Order in Plex is opened with to set this one, as `order:<id>`, or ''
+     * The order Set Episode Order in Media Servers is opened with to set this one, as `order:<id>`, or ''
      * when Plex has no id for it. `$scheme` is the provider the line is of, because the line
      * carries only its connection's type.
      */

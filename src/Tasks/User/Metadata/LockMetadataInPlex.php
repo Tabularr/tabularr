@@ -38,7 +38,7 @@ use App\Tasks\Execution\Models\TaskResultProfile;
     resultProfile: TaskResultProfile::Metadata,
     changeVerb   : 'locked',
     key          : '20c92dd9',
-    label        : 'Lock Titles and Summaries in Plex',
+    label        : 'Lock Titles and Summaries in Media Servers',
     writesFiles  : false,
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,

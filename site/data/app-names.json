@@ -1573,7 +1573,7 @@
             "icon": "fa-language"
         },
         "20c92dd9": {
-            "label": "Lock Titles and Summaries in Plex",
+            "label": "Lock Titles and Summaries in Media Servers",
             "description": "Plex, Jellyfin, and Emby keep the title and the summary they show now for each episode and movie, through every refresh and every change of episode order. It suits a series that has ended and whose episodes are right today, and a movie whose title is right today.",
             "icon": "fa-lock"
         },
@@ -1779,7 +1779,7 @@
         },
         "6f3d725e": {
             "label": "Restore Watch History After Renames",
-            "description": "After a rename to an episode order, or a Set Episode Order in Plex run that stopped partway, what people watched is put back on the files it was saved from.",
+            "description": "After a rename to an episode order, or a Set Episode Order in Media Servers run that stopped partway, what people watched is put back on the files it was saved from.",
             "icon": "fa-clock-rotate-left"
         },
         "70f261a3": {
@@ -1813,8 +1813,8 @@
             "icon": "fa-folder"
         },
         "79e7bc1a": {
-            "label": "Set Episode Order in Plex",
-            "description": "The episode order of series is set in Plex. Watch history is saved first, and what the change moved is put back.",
+            "label": "Set Episode Order in Media Servers",
+            "description": "The episode order a media server shows series in is set, in Plex, Jellyfin, or Emby. Watch history is saved first, and what the change moved is put back.",
             "icon": "fa-list-ol"
         },
         "7a631241": {
@@ -1989,7 +1989,7 @@
         },
         "bc2eaf70": {
             "label": "Look for New Orders",
-            "description": "The orders of series are fetched from TMDB and TVDB again, and Plex is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Plex dialog starts this task and reads the series again when it ends.",
+            "description": "The orders of series are fetched from TMDB and TVDB again, and Plex is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Media Servers dialog starts this task and reads the series again when it ends.",
             "icon": "fa-list-ol"
         },
         "bc92b037": {
@@ -2168,7 +2168,7 @@
             "icon": "fa-eraser"
         },
         "f716a4f8": {
-            "label": "Unlock Titles and Summaries in Plex",
+            "label": "Unlock Titles and Summaries in Media Servers",
             "description": "Titles and summaries are unlocked in Plex, Jellyfin, and Emby, whose next refresh fetches them again. Only the locks that Tabularr set are taken away, unless Keep Other Locks is off.",
             "icon": "fa-lock-open"
         },
@@ -2587,7 +2587,7 @@
             "label": "Add Schedule"
         },
         "set-episode-order": {
-            "label": "Set Episode Order in Plex"
+            "label": "Set Episode Order in Media Servers"
         },
         "setup-library": {
             "label": "Add Library"
@@ -3474,6 +3474,7 @@
         "Raise the box",
         "Re-point Files",
         "Read Again from Plex",
+        "Read Again from {}",
         "Read Detailed MediaInfo and Run Again",
         "Read Every File",
         "Read Library",
@@ -3570,6 +3571,7 @@
         "Select similar tracks",
         "Send Test",
         "Set Appearance",
+        "Set Episode Order",
         "Set Flags",
         "Set Group",
         "Set Titles",
@@ -3819,7 +3821,7 @@
         "Rescan All",
         "Scan & Update",
         "Select {}",
-        "Set Episode Order in Plex",
+        "Set Episode Order in Media Servers",
         "Title Folder Exceptions",
         "Title Metadata Choices",
         "Title in {}",
@@ -3963,8 +3965,8 @@
         "Open Episode: Hidden",
         "Episode: Set by You",
         "Open Episode: Set by You",
-        "Episode: Set in Plex",
-        "Open Episode: Set in Plex",
+        "Episode: Set in Media Servers",
+        "Open Episode: Set in Media Servers",
         "Media Server: Wrong Episodes",
         "Open Media Server: Wrong Episodes",
         "Media Server: Order Pending",

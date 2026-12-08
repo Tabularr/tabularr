@@ -176,7 +176,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
         <?php if ($orderGroup === EpisodeOrderGroup::Changed && $review['changes'] !== []): ?>
             <button type="button" class="btn btn--sm" data-action="set-episode-order.open-dialog" data-set-order-mode="undo" data-set-order-group="changed">Undo All…</button>
         <?php elseif ($review['orders'] !== [] && $orderGroup === EpisodeOrderGroup::Switch): ?>
-            <button type="button" class="btn btn--sm btn--primary" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-group="<?= ViewEscape::escape($orderGroup->value) ?>"><?= Icon::EpisodeOrder->html() ?> Set in Plex…</button>
+            <button type="button" class="btn btn--sm btn--primary" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-group="<?= ViewEscape::escape($orderGroup->value) ?>"><?= Icon::EpisodeOrder->html() ?> Set Episode Order…</button>
         <?php endif; ?>
     </div>
 <?php else: ?>

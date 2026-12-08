@@ -183,7 +183,7 @@ the rule that no session outlives the dialog.
   the library's order after the first scan and a later scan asks nothing new. The order is written to
   the library's row with the rest of the listing, by the walk that creates the row or by the update
   of a row that exists. `KeptOrderRepository::keep()` stores it too, from each show's `libraryOrderId` in a read
-  of the Set Episode Order in Plex dialog, which asked the library's settings for it, and turns a
+  of the Set Episode Order in Media Servers dialog, which asked the library's settings for it, and turns a
   show's `tvdbAiring` back into the library's `aired` through `ShowOrder::LIBRARY_ORDERS`. A library
   the scan does not reach, a library it reaches whose order is stored, and a library that cannot say
   keep the stored one. A show on its library's
@@ -982,7 +982,7 @@ and `MediaServerPause` says why it waits wherever something would read or write.
 | Get Recent Changes from Managers and Servers | Reads no change, keeps the cursor, and names the connection in its closing line |
 | Tag pushes and tag reads | A push waits for its next try without spending an attempt, and the snapshot is not read |
 | Lock Metadata and Unlock | `LockServers::withdrawn()` ends the run before its next request |
-| Set Episode Order in Plex and Restore Watch History | Refused, or ended before the next write. A dry run reads |
+| Set Episode Order in Media Servers and Restore Watch History | Refused, or ended before the next write. A dry run reads |
 | A rename's watch history | Nothing is renamed, and an owed put back waits |
 | `.plexmatch` runs | `PlexmatchPlaces` answers the reason, so no file is written |
 | NFO read requests | Asked again later, as from a server that did not answer |
@@ -1112,7 +1112,7 @@ rename, and Restore Watch History After Renames makes each file's marks those of
   plex.tv is away, nothing is saved or changed. An account no run can read is named. A series an account
   cannot see has nothing of it. Plex and Jellyfin answer 404 for one, and Emby 500 with an empty listing
   of it.
-- Set Episode Order in Plex saves only the series of `OrderRequest::$preserve`, which the dialog fills with
+- Set Episode Order in Media Servers saves only the series of `OrderRequest::$preserve`, which the dialog fills with
   those whose change can move watch marks, as `OrderPreview::preservesWatchHistory()` decides: an episode
   changes season, a file's marks would mix, or the series is in a second library. It sets the rest without
   a save. It puts its own save back after each series and keeps a ledger meanwhile, with a line
@@ -1138,7 +1138,7 @@ rename, and Restore Watch History After Renames makes each file's marks those of
 
 ### One writer for a series
 
-Set Episode Order in Plex, the two .plexmatch tasks, Rename Files to Episode Order, and its undo all save marks, change
+Set Episode Order in Media Servers, the two .plexmatch tasks, Rename Files to Episode Order, and its undo all save marks, change
 the numbers a server shows, and put the marks back by file. `App\MediaServer\SeriesWriters` keeps two of them
 from one series at a time. The second one leaves the series and says which task has it.
 
@@ -1147,10 +1147,10 @@ from one series at a time. The second one leaves the series and says which task 
   run takes the file away.
 - A series is every folder a server holds as the same show, by its GUID, because Plex keeps one set of marks
   for a show in two libraries.
-- Set Episode Order in Plex and the .plexmatch tasks hold a series for its turn. A rename holds each from its turn to
+- Set Episode Order in Media Servers and the .plexmatch tasks hold a series for its turn. A rename holds each from its turn to
   the end of the run, because the servers are told then.
 - An open put-back ledger of a series counts as its writer. A dry run claims nothing.
-- Lock Titles and Summaries in Plex claims a series too, and Unlock does not. On 2026-11-25 a lock half a second after a
+- Lock Titles and Summaries in Media Servers claims a series too, and Unlock does not. On 2026-11-25 a lock half a second after a
   change of order kept the old titles of 9 of 22 episodes, which Plex had not changed yet. Alone before the
   change it keeps all 22, and after it none, because the episodes are others than the last sync read.
 
@@ -1181,8 +1181,9 @@ Emby one. Clearing less than it might is the safe side.
 
 `App\MediaServer\EpisodeOrders` reads which order a show follows on a media server, previews another,
 sets it, and takes it back. The manual's
-[Set Episode Order in Plex](../site/content/manual/system-tasks/set-episode-order-in-plex.md) says what a user sees.
-`MediaServerShowOrders` is the port, and Plex implements it.
+[Set Episode Order in Media Servers](../site/content/manual/system-tasks/set-episode-order-in-media-servers.md) says what a user sees.
+`MediaServerShowOrders` is the port, which `PlexShowOrders` serves for Plex and `JellyfinFamilyShowOrders`
+for Jellyfin and Emby, whose differences [Jellyfin and Emby display orders](#jellyfin-and-emby-display-orders) gives.
 
 | Class | Does |
 |---|---|
@@ -1194,6 +1195,11 @@ sets it, and takes it back. The manual's
 | `OrderChangeRepository` | Keeps the last change of each show in `mediaserver_order_changes`, which Undo writes back. |
 | `KeptOrderRepository` | Keeps what the dialog read of each series, and each metadata service listing, in `runtime.db`. |
 | `KeptShowOrders` | Answers the port from a series' kept read, and asks the server only for what the read lacks. |
+| `JellyfinFamilyShowOrders` | Reads a Jellyfin or Emby series' `DisplayOrder` and episodes, sets `DisplayOrder` through `JellyfinFamilyItemEditor`, and reads the series back. |
+
+The tasks, the dialogs, Undo, the marks of the Episode Matching card, and the task log are the same for
+every server: `SetEpisodeOrderSystemTask` runs `EpisodeOrderRunner` on the connection the dialog names, and
+each text names the server's type through `OrderServer::typeLabel()`, such as Set Episode Order in Jellyfin.
 
 The dialog for several series goes in two steps, which `app/set-episode-order` switches with
 `data-set-order-on` on each part of the dialog. Step one, `choose`, lists the series a page at a time,
@@ -1269,14 +1275,43 @@ while another step shows, so Back keeps its scroll and every check and choice.
   nothing and says so (`EpisodeOrderPlanner::ELSEWHERE`). A row from before schema 239 that named no
   server takes the one the connection noted its data came from, else the first server a run reaches.
 
+### Jellyfin and Emby display orders
+
+- A series' `DisplayOrder` names a kind of order, not a list of the provider's: Jellyfin takes `''` for
+  Aired, `originalAirDate`, `absolute`, `dvd`, `digital`, `storyArc`, `production`, `tv`, `alternate`,
+  `regional`, and `altdvd`, and Emby `Aired`, `Absolute`, and `Dvd`. `JellyfinFamilyItemMapper` writes the
+  list each server offers into `mediaserver_titles.remote_episode_orders_json` at every sync, in the shape
+  of Plex's rows (`ShowOrder::listJson()`), so every reader of the column treats the three servers alike.
+  An entry names a TMDB order in `tmdb` only for Aired, and the season type it matches in `tvdb`, such as
+  `dvd`. Jellyfin's `dvd` and `absolute` show TMDB's group of that type (30 Rock took its one DVD group
+  on the lab), so `EpisodeOrderReview` and `OrderTargetRepository::listing()` take a TMDB DVD or Absolute
+  group for them only while it is the series' one group of the kind, because which of several Jellyfin
+  takes is not known, and TMDB's other types are stored as Alternate. Emby's TMDB groups are not known.
+- The server numbers the episodes from the files and reads each number's episode from the provider the
+  library fetches it from, so `ServerShow::$numbersByFile` is true, the show's GUID is the item ID, and the
+  planner takes what each file becomes in another order from the episodes Tabularr stores of that order
+  (`OrderTargetRepository::listing()`), by the provider the server reads the series from. Jellyfin keeps a
+  watched mark on the file, so `ServerShow::$marksFollowEpisode` is false and `WatchMarkMoves` has nothing to
+  carry. Emby keeps it on the episode number, which moved marks to other files on the lab, so it is true
+  there and the run saves and puts back watch history as for Plex. Emby's Absolute on files of several
+  seasons hid 48 of 74 files as duplicates, so `OrderPreview::absoluteMovesMarks()` and the card's panel
+  warn before it.
+- A partial `POST /Items/{id}` empties the fields it leaves out, so `JellyfinFamilyItemEditor::edit()`
+  reads the whole item, Jellyfin through `/Items/{id}` and Emby through `/Users/{user}/Items/{id}`, changes
+  `DisplayOrder`, and posts it all back. Jellyfin keeps any text and Emby drops a value it does not know
+  without an error, so `setOrder()` reads the series again and fails with the order the server kept.
+- Jellyfin refreshes the series by itself about 100 seconds after the change, so `setOrder()` asks for the
+  refresh at once. Neither server lists the update of one item, so `updating()` answers that it cannot say,
+  and `OrderSettler` reads the episodes every three seconds until every episode that was to change left
+  the one it showed and two reads agree, for at most `EPISODE_ORDER_SETTLE_MAX_SECONDS`.
+
 ## Metadata locks
 
 `App\MediaServer\MetadataLocks` locks the titles and summaries a server shows now, and unlocks them, on
 every Plex, Jellyfin, and Emby server that holds the series or movie.
-[Lock Titles and Summaries in Plex](../site/content/manual/metadata-tasks/lock-titles-and-summaries-in-plex.md) and
-[Unlock Titles and Summaries in Plex](../site/content/manual/metadata-tasks/unlock-titles-and-summaries-in-plex.md) run it, one
-series or movie a row, and their labels still name Plex alone, because a rename needs a schema step, as
-[TASK_ENGINE.md "Task identity"](TASK_ENGINE.md#task-identity) says. `MediaServerMetadataLocks` is the
+[Lock Titles and Summaries in Media Servers](../site/content/manual/metadata-tasks/lock-titles-and-summaries-in-media-servers.md) and
+[Unlock Titles and Summaries in Media Servers](../site/content/manual/metadata-tasks/unlock-titles-and-summaries-in-media-servers.md) run it, one
+series or movie a row. `MediaServerMetadataLocks` is the
 port, which `PlexMetadataLocks` serves for Plex and `JellyfinFamilyMetadataLocks` for Jellyfin and Emby.
 Each says whether the server knows what an item is, as `LockItem::$known`: Plex by a GUID of its own,
 `plex://`, and Jellyfin and Emby by an ID of a provider in `ProviderIds`. A season of theirs counts as known,

@@ -217,7 +217,7 @@ help:
   topic, and nothing while no page claims it. `learnMoreHtml()` in `app/help-topics` is its
   twin for markup a script builds. A link that answers a question a dialog raises takes the
   question as its text, and the subject it opens is claimed with the anchor of a heading that
-  starts with the same words, as Set Episode Order in Plex's "Why do I need to save watch
+  starts with the same words, as Set Episode Order in Media Servers's "Why do I need to save watch
   history?" opens `subject:episode-order-watch-history#why-do-i-need-to-save-watch-history`. A task option
   asks its question through its `help` entry, which `app/task-picker-fields` draws with
   `learnMoreHtml()`, and because a topic is claimed by one page, each task's option has a

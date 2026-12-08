@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Controllers;
 
 use App\Config\Automatic\AutomaticSettings;
 use App\Config\Config;
+use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -13,6 +14,8 @@ use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
+use App\MediaServer\EpisodeOrders\MediaServerShowOrdersRegistry;
+use App\MediaServer\EpisodeOrders\OrderServerFactory;
 use App\MediaServer\EpisodeOrders\OrderTarget;
 use App\MediaServer\WatchHistory\WatchState;
 use App\Tasks\Execution\TaskHandler;
@@ -24,6 +27,8 @@ use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Services\EpisodeOrderReview;
 use App\Web\Services\TitleModalArt;
 use Tests\Support\EpisodeOrderDatabaseTest;
+use Tests\Support\FakeShowOrders;
+use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Web\CheckedViewRenderer;
 
@@ -38,6 +43,9 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
 
     /** The date format of Settings the dialog's days follow. */
     private string $dateFormat = DateFormatter::FORMAT_ISO;
+
+    /** A Jellyfin server that holds the series too, or null for Plex alone. */
+    private ?FakeShowOrders $jellyfin = null;
 
     public function testOneSeriesOpensWithOneBoxAndReadsItselfFromPlex(): void
     {
@@ -230,14 +238,14 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $this->exec("UPDATE mediaserver_order_changes SET server_id = 'server-a'");
         $same = $this->series(['wish' => 'undo', 'mode' => 'undo', 'row' => '1']);
 
-        self::assertStringContainsString('another Plex server than the one at this address now', $other);
+        self::assertStringContainsString('another media server than the one at this address now', $other);
         self::assertStringContainsString('data-set-order-blocked', $other);
         self::assertStringNotContainsString('data-set-order-blocked', $same);
     }
 
-    public function testASeriesNoPlexHoldsSaysSo(): void
+    public function testASeriesNoMediaServerHoldsSaysSo(): void
     {
-        self::assertStringContainsString('No Plex connection holds this series.', $this->dialog(['titles' => '77']));
+        self::assertStringContainsString('None of the media servers whose episode orders Tabularr sets holds this series.', $this->dialog(['titles' => '77']));
     }
 
     /** The files whose marks would mix if an account had watched them come from the plan, and no account is read. */
@@ -391,6 +399,36 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $row = $this->db->querySingle("SELECT remote_episode_order || '|' || remote_episode_order_name || '|' || (episode_order_read_at IS NOT NULL) FROM mediaserver_titles WHERE remote_id = '900'");
         self::assertSame('tmdbAiring|The Movie Database (Aired)|1', $row);
         self::assertSame([], $this->launched);
+    }
+
+    /**
+     * K2: Compare Episodes counts the orders Plex offers, so its Set in Plex sets the order on the
+     * Plex connection even when a Jellyfin connection that holds the series comes first.
+     */
+    public function testSetInPlexFromCompareSetsPlexWhenJellyfinHoldsTheSeriesToo(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders, ConnectionChange::WatchHistory];
+        $this->jellyfin = new FakeShowOrders();
+        $this->jellyfin->numbersByFile = true;
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (3, 'jellyfin-1', 'Den', 'jellyfin')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, guid, created_at, updated_at) VALUES (1, 3, 'jellyfin', 'j900', 'j900', '" . self::NOW . "', '" . self::NOW . "')");
+
+        $data = self::decoded($this->controller()->direct(self::routed('POST', [], ['wish' => 'order:tvdbDvd', 'name' => 'TVDB DVD']))->getBody())['data'] ?? null;
+
+        self::assertIsArray($data);
+        self::assertSame('plex-1', $data['connection'] ?? null);
+        self::assertSame([], $this->jellyfin->reads, 'Jellyfin is asked nothing.');
+    }
+
+    #[\Override]
+    protected function orderServers(): OrderServerFactory
+    {
+        if ($this->jellyfin === null) {
+            return parent::orderServers();
+        }
+        $jellyfin = new Connection('jellyfin-1', 'Den', 'jellyfin', true, '127.0.0.1', 8096, false, '', 'key', '', allowedChanges: $this->allowed);
+
+        return new OrderServerFactory(new MediaServerShowOrdersRegistry(['jellyfin' => $this->jellyfin, 'plex' => $this->orders]), StubConnectionRegistry::of([$jellyfin, $this->connection()]));
     }
 
     /** Without an order Plex offers, nothing is read or set, because the dialog would open on Choose. */

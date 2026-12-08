@@ -1,6 +1,6 @@
 ---
-title: Lock Titles and Summaries in Plex
-description: Lock Titles and Summaries in Plex keeps the titles and summaries that Plex, Jellyfin, and Emby show now for episodes and movies, so a refresh or a change of episode order does not replace them. It locks them on every server that holds the series or movie, writes no text of its own, and one click undoes a run.
+title: Lock Titles and Summaries in Media Servers
+description: Lock Titles and Summaries in Media Servers keeps the titles and summaries that Plex, Jellyfin, and Emby show now for episodes and movies, so a refresh or a change of episode order does not replace them. It locks them on every server that holds the series or movie, writes no text of its own, and one click undoes a run.
 order: 3
 covers:
   - task:20c92dd9
@@ -15,13 +15,15 @@ covers:
   - src/Web/Views/partials/task-monitor-undo-lock.php
   - src/Web/Presenters/LockUndoButton.php
   - src/Web/Presenters/TitleLockText.php
+moved_from:
+  - /manual/metadata-tasks/lock-titles-and-summaries-in-plex
 help:
   - task:20c92dd9
 ---
 
 ## When to use it
 
-Reach for it when an ended series or a movie is right in your media server today and you want it to stay so, above all a series that follows TVDB's order, whose names and summaries the server may replace later. Despite its name, it works in Plex, Jellyfin, and Emby, and locks the series or movie on every one of them that holds it.
+Reach for it when an ended series or a movie is right in your media server today and you want it to stay so, above all a series that follows TVDB's order, whose names and summaries the server may replace later. It locks the series or movie in every Plex, Jellyfin, and Emby server that holds it.
 
 ## What it does
 
@@ -77,7 +79,7 @@ A new file that the server gets later is a new item, and it is not locked until 
 
 *Undo Lock* stands on the run, in the task monitor and on its row of {page:Tasks}, for as long as the task history keeps the run. It unlocks what that run locked and nothing else. A lock that was there before stays, and so does one on a text that someone changed since, because a locked text does not change by itself. A run that was canceled has the same button for what it got to.
 
-After that, [Unlock Titles and Summaries in Plex](/manual/metadata-tasks/unlock-titles-and-summaries-in-plex) takes the locks away, whichever run set them. The text stays until the server's next refresh.
+After that, [Unlock Titles and Summaries in Media Servers](/manual/metadata-tasks/unlock-titles-and-summaries-in-media-servers) takes the locks away, whichever run set them. The text stays until the server's next refresh.
 
 Each lock belongs to the server it was set on, by the ID the server gives itself, which Plex calls its machine identifier. Where the connection reaches another server by then, *Undo Lock* changes nothing there and says so, and works once the first server answers again. When that server will not come back, *Forget Earlier Server* in the connection's menu on [Connections](../settings/connections.md#forget-earlier-server) forgets its locks.
 
@@ -127,7 +129,7 @@ The Edit Metadata dialog of Jellyfin and Emby can also lock an item as a whole, 
 
 ### An NFO file beside an Emby video
 
-Emby reads the NFO file beside a video, if there is one, when it refreshes the item. With *Replace all metadata* chosen for the refresh, an NFO file that names no locked fields takes the lock away, though the text stays for that refresh. The next refresh then replaces it. Run the task again after such a refresh.
+Emby reads the NFO file beside a video, if there is one, when it refreshes the item. With Replace All Metadata chosen for the refresh in Emby, an NFO file that names no locked fields takes the lock away, though the text stays for that refresh. The next refresh then replaces it. Run the task again after such a refresh.
 
 ### Another task on the same series
 

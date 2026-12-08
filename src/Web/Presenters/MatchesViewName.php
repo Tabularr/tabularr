@@ -90,7 +90,7 @@ final class MatchesViewName
                 EpisodeOrderGroup::Fits->label()       => 'The order Tabularr numbers the series by, of TMDB or of TVDB, matches every file at its episode number, and no media server shows a file as the wrong episode.',
                 EpisodeOrderGroup::Hidden->label()     => 'You hid the series from its group.',
                 EpisodeOrderGroup::Chosen->label()     => 'You set the episode order Tabularr numbers the series by.',
-                EpisodeOrderGroup::Changed->label()    => 'Tabularr set the series\' episode order in Plex.',
+                EpisodeOrderGroup::Changed->label()    => 'Tabularr set the order a media server shows the series in.',
             ],
             MatchesArea::Servers => [
                 'Wrong Episodes' => 'A media server shows the file as another episode, or matches it to no episode.',

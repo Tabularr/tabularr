@@ -1,6 +1,6 @@
 ---
 title: Restore Watch History After Renames
-description: Restore Watch History After Renames runs after a rename to an episode order or its undo, and after a Set Episode Order in Plex that was cut off, and gives each file the watched marks it had before.
+description: Restore Watch History After Renames runs after a rename to an episode order or its undo, and after a Set Episode Order in Media Servers that was cut off, and gives each file the watched marks it had before.
 order: 35
 covers:
   - task:6f3d725e

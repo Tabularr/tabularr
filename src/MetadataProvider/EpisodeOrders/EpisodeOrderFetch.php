@@ -23,7 +23,7 @@ use App\MetadataProvider\Models\MetadataProviderTitle;
 
 /**
  * Fetches and scores every order TMDB and TVDB offer for one series, as Fetch Other Orders on
- * Metadata Matches and Look for New Orders in Set Episode Order in Plex ask a person to. A pass
+ * Metadata Matches and Look for New Orders in Set Episode Order in Media Servers ask a person to. A pass
  * fetches a provider's orders only for a series that does not fit that provider's Aired order, so
  * this is how a person asks for the orders of any other. Each provider is asked through its first
  * connection that is on, and a provider that holds no ID of the series is left out.

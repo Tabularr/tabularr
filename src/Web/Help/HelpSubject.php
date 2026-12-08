@@ -27,16 +27,16 @@ enum HelpSubject: string
     /** What the Tabularr Metadata Provider needs before it can fill anything in. */
     case PlexProviderNeeds = 'plex-provider-needs';
 
-    /** Why a change of a series' episode order in Plex can move watch marks, which the Set Episode Order in Plex dialog asks about. */
+    /** Why a change of a series' episode order in Plex can move watch marks, which the Set Episode Order in Media Servers dialog asks about. */
     case EpisodeOrderWatchHistory = 'episode-order-watch-history';
 
-    /** Why Plex lists only some of TMDB's orders of a series, which the Set Episode Order in Plex dialog asks about. */
+    /** Why Plex lists only some of TMDB's orders of a series, which the Set Episode Order in Media Servers dialog asks about. */
     case EpisodeOrderNotOffered = 'episode-order-not-offered';
 
-    /** Why the watch history of some accounts can be neither saved nor put back, which the Set Episode Order in Plex dialog asks about. */
+    /** Why the watch history of some accounts can be neither saved nor put back, which the Set Episode Order in Media Servers dialog asks about. */
     case EpisodeOrderUnreadAccounts = 'episode-order-unread-accounts';
 
-    /** What an order change does to a series that Plex holds in two libraries, which the Set Episode Order in Plex dialog asks about. */
+    /** What an order change does to a series that Plex holds in two libraries, which the Set Episode Order in Media Servers dialog asks about. */
     case EpisodeOrderTwoLibraries = 'episode-order-two-libraries';
 
     /** Why Rename Files to Episode Order keeps watch history, which its Keep Watch History option asks about. */

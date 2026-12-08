@@ -3203,8 +3203,9 @@ SQL;
      * What the Episode Matching and Media Server Episodes areas of Metadata Matches read, by table.
      * `episode_lists_fetched_at` is when a title's other orders were fetched, and
      * `newest_episode_fits` says whether its newest file stands at its own number.
-     * `remote_episode_orders_json` holds the orders Plex offers for a show. `shown_episode` says
-     * that a media server shows another episode than the file holds, or none.
+     * `remote_episode_orders_json` holds the orders a media server offers for a show, Plex, Jellyfin, or
+     * Emby alike, in the shape `ShowOrder::listJson()` writes. `shown_episode` says that a media server
+     * shows another episode than the file holds, or none.
      *
      * @var array<string, array<string, string>>
      */

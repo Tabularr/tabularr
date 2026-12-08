@@ -877,6 +877,43 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * K5: Jellyfin's DVD and Absolute show TMDB's group of that kind, which is known only while TMDB
+     * has a single group of the kind for the series, so only then does the card offer Set in
+     * Jellyfin on that group. Emby's are not offered on a group, because what it shows is not known.
+     */
+    public function testJellyfinIsSetToATmdbGroupOnlyWhileItIsTheOneGroupOfItsKind(): void
+    {
+        $now = self::NOW;
+        $this->series(1, fits: 0);
+        $this->order(1, '', same: 1, other: 1);
+        $dvd = static fn(string $group): string => "INSERT INTO metadataprovider_episode_orders (media_title_id, connection_id, service, episode_order, order_id, name, seasons_json, at_number, at_another, needs_review, without_match, fetched_at, created_at, updated_at, members_json)
+            VALUES (1, 3, 'themoviedb', 'dvd', '{$group}', 'Disc {$group}', '{\"1\":1,\"2\":1}', 2, 0, 0, 0, '{$now}', '{$now}', '{$now}', '[]')";
+        $this->exec($dvd('d1'));
+        $this->plex(1);
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'jellyfin-5', 'Den', 'jellyfin')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, remote_episode_orders_json, created_at, updated_at)
+            VALUES (1, 5, 'jellyfin', 'j', 'j1', '" . V310EpisodeOrderGroupRules::JELLYFIN_ORDERS . "', '{$now}', '{$now}')");
+        $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, tmdb_id, created_at, updated_at) VALUES (1101, 5, 'jellyfin', 'j', 'je1', 9, '{$now}', '{$now}')");
+        $wishes = function (): array {
+            $card = $this->card(1);
+            $den = array_find($card->usedBy, static fn(EpisodeOrderUser $user): bool => $user->name === 'Den');
+            self::assertNotNull($den);
+            $out = [];
+            foreach ($den->wishes as $index => $wish) {
+                $out[$card->lines[$index]->value] = $wish;
+            }
+            ksort($out);
+
+            return $out;
+        };
+
+        self::assertSame(['aired:' => 'library', 'dvd:d1' => 'order:dvd'], $wishes());
+
+        $this->exec($dvd('d2'));
+        self::assertSame(['aired:' => 'library'], $wishes(), 'Two DVD groups: which one Jellyfin shows is not known.');
+    }
+
+    /**
      * OWNER-ORDER-MARKS-LAG-SET: a Set in Tabularr moves Tabularr's icon to the chosen order the
      * moment it is saved, with a spinner in its place until the episodes are fetched, a failed fetch
      * puts the failure's mark there, and Undo waits the same way on the order it goes back to.

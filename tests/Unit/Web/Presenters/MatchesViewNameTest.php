@@ -37,7 +37,7 @@ final class MatchesViewNameTest extends TestCase
         yield 'matched series' => [ReviewMatchesQuery::ORDERS, 'fits', '', null, 'Matched', 'Episode: Matched'];
         yield 'hidden series' => [ReviewMatchesQuery::ORDERS, 'hidden', '', null, 'Hidden', 'Episode: Hidden'];
         yield 'series set by you' => [ReviewMatchesQuery::ORDERS, 'chosen', '', null, 'Set by You', 'Episode: Set by You'];
-        yield 'set in plex' => [ReviewMatchesQuery::ORDERS, 'changed', '', null, 'Set in Plex', 'Episode: Set in Plex'];
+        yield 'set in media servers' => [ReviewMatchesQuery::ORDERS, 'changed', '', null, 'Set in Media Servers', 'Episode: Set in Media Servers'];
         yield 'wrong episodes' => [ReviewMatchesQuery::WRONG, '', '', null, 'Wrong Episodes', 'Media Server: Wrong Episodes'];
         yield 'order pending' => [ReviewMatchesQuery::WRONG_WAITING, '', '', null, 'Order Pending', 'Media Server: Order Pending'];
         yield 'only on tvdb' => [ReviewMatchesQuery::COMPARE_TITLES, '', '', CompareSide::Tvdb, 'Only on TVDB', 'Compare: Only on TVDB'];

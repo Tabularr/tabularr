@@ -11,9 +11,10 @@ use App\MediaServer\EpisodeOrders\KeptOrderSummary;
 use App\MediaServer\EpisodeOrders\OrderResult;
 use App\MediaServer\EpisodeOrders\PlannedEpisode;
 use App\MediaServer\EpisodeOrders\ServerShow;
+use App\MediaServer\EpisodeOrders\ShowOrder;
 
 /**
- * One series in the Set Episode Order in Plex dialog, as Plex and its metadata service answered,
+ * One series in the Set Episode Order dialog, as its media server and the metadata service answered,
  * now or at an earlier open whose read still holds.
  *
  * The dialog reads no account's watch history, because a server with dozens of accounts takes a
@@ -35,6 +36,7 @@ final readonly class OrderPreview
      * @param bool $groupsMissing Whether TMDB has orders of the series and Plex lists none.
      * @param int|null $readAt When Plex was asked about the series, as a Unix time, null when it did not answer.
      * @param bool $kept Whether the answer is a kept read of an earlier open rather than Plex's answer now.
+     * @param string $server The type of the media server the series is read from, such as Plex or Jellyfin, which the dialog names.
      */
     public function __construct(
         public int $titleId,
@@ -47,6 +49,7 @@ final readonly class OrderPreview
         public bool $groupsMissing = false,
         public ?int $readAt = null,
         public bool $kept = false,
+        public string $server = 'Plex',
     ) {}
 
     /** Whether the read is older than {@see SettingsRegistry::EPISODE_ORDER_READ_STALE_SECONDS}, so the dialog marks it. */
@@ -166,6 +169,24 @@ final readonly class OrderPreview
     public function marksCanMove(): int
     {
         return $this->plan === null ? 0 : count(array_filter($this->plan->all(), $this->marksCanMoveOn(...)));
+    }
+
+    /**
+     * Whether Emby is asked to show the series in its Absolute order while the files carry more
+     * than one season. Emby keeps a watched mark on the episode number, so the files of a later
+     * season take season one's numbers and their marks, and Emby hides them as duplicates. Setting
+     * Aired again brings them back (lab, 2026-12-07).
+     */
+    public function absoluteMovesMarks(): bool
+    {
+        $show = $this->shows[0] ?? null;
+        if ($this->server !== 'Emby' || $this->plan === null || $show === null) {
+            return false;
+        }
+        $order = array_find($show->orders, fn(ShowOrder $one): bool => $one->id === $this->orderId);
+        $seasons = array_unique(array_map(static fn(PlannedEpisode $episode): int => $episode->now->season, array_filter($this->plan->all(), static fn(PlannedEpisode $episode): bool => $episode->now->season > 0)));
+
+        return $order?->tvdb === 'absolute' && count($seasons) > 1;
     }
 
     /** Whether the file's watch marks would mix or move if an account had watched it. */

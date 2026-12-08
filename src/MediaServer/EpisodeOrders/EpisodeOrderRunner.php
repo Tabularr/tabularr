@@ -30,7 +30,8 @@ use App\MediaServer\WatchHistory\WatchRestoreRequest;
  * Sets the order of series on a media server, one after another.
  *
  * Each series is read again right before its change, and only an order the server offers then is
- * sent, because Plex takes any other text and unmatches the show. The order from before is kept
+ * sent, because Plex takes any other text and unmatches the show, Jellyfin keeps any text, and Emby
+ * drops one it does not know. The order from before is kept
  * before anything else is done, so every change can be taken back. What was watched is read again
  * right before a series' turn and put back after it, and a ledger has Restore Watch History After Renames do it
  * where the run ends before.
@@ -100,7 +101,7 @@ final class EpisodeOrderRunner
             [$shows, $orderId] = $read->getValue();
             $twin = self::twin($todo, $shows[0]);
             if ($twin !== null && $twin->orderId !== $orderId) {
-                self::leave($report, $target, 'Plex holds it as the same show as ' . $twin->target->name . ' in another library, which is set to another order.', $say, $percent);
+                self::leave($report, $target, $server->typeLabel() . ' holds it as the same show as ' . $twin->target->name . ' in another library, which is set to another order.', $say, $percent);
             } elseif ($twin !== null || $orderId === $shows[0]->orderId) {
                 $report->same[] = $target->name;
             } else {
@@ -200,7 +201,7 @@ final class EpisodeOrderRunner
             return $elsewhere;
         }
         // The run's log says it with the series' name, so a refusal is no line of its own.
-        $orderId = $this->planner->resolve($target, $shows->getValue(), $wish, $change->getValue(), $elsewhere->getValue() > 0)->withLogLevel(LogLevel::Debug);
+        $orderId = $this->planner->resolve($target, $shows->getValue(), $wish, $change->getValue(), $elsewhere->getValue() > 0, $server->typeLabel())->withLogLevel(LogLevel::Debug);
 
         return $orderId->isFailure() ? $orderId : Result::successWithArray([$shows->getValue(), $orderId->getValue()], '', LogLevel::Debug);
     }
@@ -226,7 +227,7 @@ final class EpisodeOrderRunner
 
         return $this->saver->save(
             $connection,
-            'Set Episode Order in Plex, before the change',
+            'Set Episode Order in Media Servers, before the change',
             [],
             $series,
             // The saver reports each account as it begins, with how many are done, so the account being read is the next one.
@@ -322,7 +323,7 @@ final class EpisodeOrderRunner
         }
         [$shows, $orderNow] = $read->getValue();
         if ($orderNow !== $orderId) {
-            return Result::dependencyFailure('The series changed in Plex while the run was going on.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+            return Result::dependencyFailure('The series changed in ' . $server->typeLabel() . ' while the run was going on.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
         $plan = $this->planner->plan($server, $target, $shows, $orderId);
         if ($plan->isFailure()) {
@@ -432,9 +433,11 @@ final class EpisodeOrderRunner
     {
         $differing = $this->settle($server, $plan)->log($this->resultHandler, __METHOD__);
         if ($differing->isFailure()) {
+            $label = $server->typeLabel();
+
             return $save === null
-                ? new OrderOutcome('Plex did not answer after the change, so Tabularr did not see whether Plex shows each episode as it listed', OrderOutcome::WARNING)
-                : new OrderOutcome('Plex did not answer after the change, so the watch history was not compared', OrderOutcome::WARNING, !$putBack);
+                ? new OrderOutcome($label . ' did not answer after the change, so Tabularr did not see whether ' . $label . ' shows each episode as it listed', OrderOutcome::WARNING)
+                : new OrderOutcome($label . ' did not answer after the change, so the watch history was not compared', OrderOutcome::WARNING, !$putBack);
         }
         if ($save === null) {
             return OrderOutcome::of($differing->getValue(), null, false);

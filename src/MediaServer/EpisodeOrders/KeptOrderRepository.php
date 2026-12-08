@@ -18,7 +18,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
 
 /**
- * Keeps what the Set Episode Order in Plex dialog read from Plex in `runtime.mediaserver_order_reads`
+ * Keeps what the Set Episode Order in Media Servers dialog read from Plex in `runtime.mediaserver_order_reads`
  * and `runtime.mediaserver_order_listings`. Everything here can be lost, because a series without a
  * kept read is read from Plex again, and a row that does not read back whole counts as none.
  */

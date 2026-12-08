@@ -206,12 +206,13 @@ class MatchesOverview implements SharedCountSource
      */
     /**
      * Whether a Plex connection is turned on, read or not, which the overview's line about moving
-     * Plex libraries needs. Plex is the media server whose show orders Tabularr reads and sets, so
-     * its type is the one {@see MediaServerShowOrdersRegistry} holds.
+     * Plex libraries needs. Plex is the media server whose shows follow the order set on them rather
+     * than the numbers of their files, so its type is the one {@see MediaServerShowOrdersRegistry}
+     * holds that does not number episodes by file.
      */
     private function plexConnected(): bool
     {
-        $types = $this->showOrders->types();
+        $types = array_values(array_filter($this->showOrders->types(), fn(string $type): bool => $this->showOrders->forType($type)?->numbersEpisodesByFile() === false));
 
         return array_any($this->connections->getEnabledConnections(), static fn(Connection $connection): bool => in_array($connection->type, $types, true));
     }

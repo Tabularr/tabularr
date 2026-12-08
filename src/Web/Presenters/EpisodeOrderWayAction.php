@@ -10,7 +10,7 @@ enum EpisodeOrderWayAction: string
     /** Set the card's order in Tabularr. */
     case UseOrder = 'use-order';
 
-    /** Open Set Episode Order in Plex for the series with the card's order chosen. */
+    /** Open Set Episode Order for the series on the panel's media server with the card's order chosen. */
     case SetInPlex = 'set-in-plex';
 
     /** Queue Write .plexmatch Files for the series. */

@@ -42,6 +42,7 @@ final class RetiredMatchesNamesTest extends TestCase
         'TMDB Order That Fits Best'    => 'Closest TMDB Order',
         'Best Fit of Each Series'      => 'Closest Order of Each Series',
         'Next Episode Fit'             => 'Next Episode at Same Number',
+        'Episode: Set in Plex'         => 'Episode: Set in Media Servers',
     ];
 
     /** The folders and files whose text is read, below the repository. */

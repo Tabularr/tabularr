@@ -1643,7 +1643,7 @@ All modals share this anatomy. Reuse `.modal-backdrop`, `.modal-content`, `.moda
 ### Modal art
 
 Stylesheet `modal-art.css`. A dialog about one title draws its header on the title's artwork
-when the title has any. That is Edit Title, Edit Title Tags, Metadata Choices, Set Episode Order in Plex,
+when the title has any. That is Edit Title, Edit Title Tags, Metadata Choices, Set Episode Order in Media Servers,
 Compare Episodes, and Delete, Move, Copy, and Rename of exactly one title. `App\Web\Presenters\ModalArt`
 holds the art, `App\Web\Services\TitleModalArt` reads it for a title or its folder, and
 `partials/modal-art-header.php` draws the header. The header stays a `.modal-header` with `.modal-art`, so its drag and help hooks work
@@ -2040,7 +2040,7 @@ new row is placed by them.
 | One submenu builder | `ctxSubmenu()` builds every submenu, and no row carries both `data-action` and `.ctx-submenu` |
 | A submenu's rows drop its verb | Copy's rows name what they copy, as Folder Path and Title, never Copy Folder Path. The server's paths sit with the name rows and name no system |
 | File holds what changes the file | Download, Upload or Import, Move to Folder…, Copy to Folder…, and Rename sit under File, and Open Task Log under View |
-| Edit ends with the title's commands | The rows that act on the whole title sit under a divider after the file editors of Edit: Title Metadata Choices…, Title Tags…, and Title in each connection, then Set Episode Order in Plex… and Pin to TheTVDB… for the series a media server holds. A row that acts on the title alone, from a file or a season folder as much as from the title folder, carries Title in its name |
+| Edit ends with the title's commands | The rows that act on the whole title sit under a divider after the file editors of Edit: Title Metadata Choices…, Title Tags…, and Title in each connection, then Set Episode Order in Media Servers… and Pin to TheTVDB… for the series a media server holds. A row that acts on the title alone, from a file or a season folder as much as from the title folder, carries Title in its name |
 | A header menu is its column's | A right-click on a column header, built in `app/header-columns`, opens the column's own rows first, then Column Builder… and Table Options… |
 | A row is its folder | A right-click anywhere on a folder row, its crumbs included, opens the menu of the folder the row shows. A click on a crumb still opens that crumb's folder |
 | The keys move through it | Up and Down step through a level, Right or Enter opens a submenu at its first row, Left returns, and Escape closes the menu and gives the focus back |
@@ -3175,7 +3175,7 @@ and a chip tooltip's tables are a grid in a hover panel.
 
 | Table | Height | Why |
 |---|---|---|
-| A list, log, or preview in a dialog: a trigger's Activity, a target's deliveries, a path's title folder exceptions, a tag's titles, the tag sync preview, the accounts and the preview of the Watch History dialogs, and the series and the episodes of the Set Episode Order in Plex dialogs | 44px or `--sm` | The dialog shows few rows at a time |
+| A list, log, or preview in a dialog: a trigger's Activity, a target's deliveries, a path's title folder exceptions, a tag's titles, the tag sync preview, the accounts and the preview of the Watch History dialogs, and the series and the episodes of the Set Episode Order in Media Servers dialogs | 44px or `--sm` | The dialog shows few rows at a time |
 | The import and restore reports, and the preset import's facts | 44px or `--sm` | A dialog that is read once |
 | A reference folded under a setting | `--sm` | It explains one setting |
 | A help page's table, `--prose` | The height of its words | It is text to read |

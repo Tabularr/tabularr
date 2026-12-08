@@ -2164,7 +2164,7 @@ function editTitleRowsHtml(data, afterRows) {
 
 /**
  * The episode order rows of an Edit submenu, offered when a media server holds one of the series
- * behind its rows. One series has TheTVDB's order in Set Episode Order in Plex, so Pin to TVDB
+ * behind its rows. One series has TheTVDB's order in Set Episode Order in Media Servers, so Pin to TVDB
  * is for several.
  *
  * @param {Pick<RowTitles, "titles">} data
@@ -2175,7 +2175,7 @@ function orderRowsHtml(data) {
     if (series.length === 0) {
         return "";
     }
-    return ctxItem("set-episode-order", `${iconHtml("episode-order")} Set Episode Order in Plex\u2026`)
+    return ctxItem("set-episode-order", `${iconHtml("episode-order")} Set Episode Order in Media Servers\u2026`)
         + (series.length > 1 ? ctxItem("pin-episode-order", `${iconHtml("pin")} Pin to TVDB\u2026`) : "");
 }
 

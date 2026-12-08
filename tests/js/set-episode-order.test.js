@@ -224,7 +224,7 @@ describe("set-episode-order", () => {
         actions["set-episode-order.start"](commit());
         await flush();
         expect(posted.at(-1)).toEqual({url: "/ui/set-episode-order", json: {connection: "plex-1", series: ["1=order:tvdbDvd", "2=order:kept", "3=best"], save_first: true, put_back: true, preserve: ["1", "2", "3"], dry_run: false}});
-        expect(toast.info).toHaveBeenCalledWith("Set Episode Order in Plex is queued.");
+        expect(toast.info).toHaveBeenCalledWith("Set Episode Order in Media Servers is queued.");
     });
 
     it("keeps the card's Set in Plex pressed and busy while its run goes on, through a redraw of the card, says where the series is listed once it ends, and draws its card again in place", async () => {
@@ -745,6 +745,14 @@ describe("set-episode-order", () => {
         const {openEpisodeOrder} = await import("../../web/assets/js/app/set-episode-order.js");
         openEpisodeOrder({titles: [4, 5], mode: "pin"});
         expect(window.htmx.ajax).toHaveBeenCalledWith("POST", "/partials/set-episode-order", expect.objectContaining({values: {mode: "pin", titles: "4,5", group: "", wish: "", connection: ""}}));
+    });
+
+    // K2: Set in Jellyfin on a card names its connection, so the dialog opens on that server.
+    it("opens the dialog on the connection a card's Set button names", () => {
+        const button = opener("3", "library");
+        button.dataset.setOrderConnection = "jellyfin_den";
+        actions["set-episode-order.open-dialog"](button);
+        expect(window.htmx.ajax).toHaveBeenCalledWith("POST", "/partials/set-episode-order", expect.objectContaining({values: {mode: "set", titles: "3", group: "", wish: "library", connection: "jellyfin_den"}}));
     });
 
     /**

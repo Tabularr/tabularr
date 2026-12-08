@@ -81,6 +81,33 @@ final class EpisodeOrderControllerTest extends TestCase
      * The toast of a finished Set Episode Order in Plex asks where the series it set are listed
      * now, naming each series once, and a request that names none is refused.
      */
+    /**
+     * L3: a Jellyfin server whose orders a sync stored gets its own In Jellyfin column after In
+     * Plex, and the name of an order only it can set opens Set Episode Order on that connection.
+     */
+    public function testTheSeasonTableHasAColumnForEachJellyfinServerAndItsNamesOpenItsSet(): void
+    {
+        $jellyfin = (new EpisodeOrderUser('jellyfin', 'Den <b>', 'Den shows this series.', 1))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 6, 'Jellyfin', [1], true, wishes: [1 => 'library'], connectionKey: 'jellyfin_den');
+        $emby = (new EpisodeOrderUser('emby', 'Attic', 'Attic shows this series.', 1))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 7, 'Emby');
+        $lines = [
+            new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true),
+            new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 1, 2 => 1], new EpisodeOrderScore(1, 1, 0, 0, null), true, '', false),
+        ];
+        $plex = 'Plex: the library\'s default order';
+        $row = static fn(string $serverOrder): EpisodeOrderReviewRow => new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], $lines, $serverOrder, '', '', false, true, usedBy: [$jellyfin, $emby]);
+
+        $tab = $this->render('partials/review-matches-seasons.php', ['seasonTable' => $row($plex)->seasonTable(), 'seasonTitleId' => 1, 'seasonInfo' => true]);
+        self::assertMatchesRegularExpression('~<th scope="col" class="pm-seasons__plex">In Plex</th>\s*<th scope="col" class="pm-seasons__plex" data-tooltip="Whether Den &lt;b&gt; offers each order under Display order">In Jellyfin</th>\s*<th scope="col">~', $tab, 'Emby has stored no orders, so it has no column yet.');
+        self::assertMatchesRegularExpression('~data-season-name="TMDB Aired">.*?<td class="pm-seasons__plex">Offered</td>~s', $tab);
+        self::assertMatchesRegularExpression('~data-season-name="TMDB Seasons">.*?<td class="pm-seasons__plex">Offered</td>\s*<td class="pm-seasons__plex">Not offered</td>~s', $tab);
+        self::assertStringNotContainsString('In Emby', $tab);
+
+        $compare = $this->render('partials/review-matches-seasons.php', ['seasonTable' => $row('')->seasonTable(), 'seasonTitleId' => 1]);
+        $withPlex = $this->render('partials/review-matches-seasons.php', ['seasonTable' => $row($plex)->seasonTable(), 'seasonTitleId' => 1]);
+        self::assertStringContainsString('data-set-order-wish="order:tmdbAiring" data-tooltip="Opens Set Episode Order in Plex with TMDB Aired chosen"', $withPlex, 'An order Plex can set opens Plex\'s Set first.');
+        self::assertStringContainsString('data-set-order-wish="library" data-set-order-connection="jellyfin_den" data-tooltip="Opens Set Episode Order in Jellyfin with TMDB Aired chosen"', $compare);
+    }
+
     public function testListedSaysWhereTheSeriesAreListedNow(): void
     {
         $orders = $this->createMock(EpisodeOrderReview::class);

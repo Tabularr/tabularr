@@ -961,7 +961,7 @@ Order reads and writes with the same tokens.
   request while it logs debug lines. On Jellyfin and Emby that holds the IDs of the account and the items, and no name.
 - A restore writes only while the connection is on and permits it, which neither a settings bundle nor a backup can grant.
 - The account a Plex connection signs in as takes only marks that were saved of the same person.
-- The Set Episode Order in Plex dialog shows a signed-in user which accounts have a mark on an episode, read from
+- The Set Episode Order in Media Servers dialog shows a signed-in user which accounts have a mark on an episode, read from
   Plex when it opens and kept nowhere.
 - Its preview sends the connection's token to `metadata.provider.plex.tv`, Plex's own service, with the
   server's ID and the IDs of the show and its seasons.

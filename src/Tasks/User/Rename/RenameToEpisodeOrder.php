@@ -195,7 +195,7 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
     #[SkipReason(when: 'A subtitle, a `.trickplay` folder, or another sidecar of no file of this name is at the new name, as one that could not move with its own video. It would become this file\'s.', blocked: true)]
     private const string SIDECAR_WAITS = 'Another file\'s {name} is at the new name';
 
-    #[SkipReason(when: 'Set Episode Order in Plex, a .plexmatch task, or another rename to an order works on the series. Which one follows the reason.', blocked: true)]
+    #[SkipReason(when: 'Set Episode Order in Media Servers, a .plexmatch task, or another rename to an order works on the series. Which one follows the reason.', blocked: true)]
     private const string BUSY = 'Another task is working on the series';
 
     #[SkipReason(when: 'The run is over several series, and the marks of this one could not be read again right before its turn, so it is left as it is. The cause follows the reason.', blocked: true)]

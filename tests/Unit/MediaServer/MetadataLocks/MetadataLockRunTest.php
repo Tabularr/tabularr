@@ -960,7 +960,7 @@ final class MetadataLockRunTest extends WatchHistoryDatabaseTest
         $result = $this->lock(['S01E01']);
 
         self::assertSame([LockResultKind::Refused, LockRefusal::Busy], [$result->kind, $result->refusal]);
-        self::assertSame(['Set Episode Order in Plex is working on it. Run this again when that has ended.'], $result->details);
+        self::assertSame(['Set Episode Order in Media Servers is working on it. Run this again when that has ended.'], $result->details);
         self::assertSame(LockResultKind::Would, $this->lock(['S01E01'], dryRun: true)->kind, 'A dry run locks nothing and waits for nobody.');
         $other->getValue()->release();
         self::assertSame(LockResultKind::Done, $this->lock(['S01E01'])->kind);

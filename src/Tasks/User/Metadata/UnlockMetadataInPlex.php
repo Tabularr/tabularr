@@ -32,7 +32,7 @@ use App\Tasks\Execution\TaskPresetOptionsValidator;
     resultProfile: TaskResultProfile::Metadata,
     changeVerb   : 'unlocked',
     key          : 'f716a4f8',
-    label        : 'Unlock Titles and Summaries in Plex',
+    label        : 'Unlock Titles and Summaries in Media Servers',
     writesFiles  : false,
     schedulable  : Schedulable::UndoesAChoice,
     triggerable  : Triggerable::UndoesAChoice,

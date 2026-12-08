@@ -12,6 +12,14 @@ use App\Core\Models\Result;
 interface MediaServerShowOrders extends ConnectionPort
 {
     /**
+     * Whether the server takes each episode's season and number from its file, as Jellyfin and
+     * Emby do, rather than from the order, as Plex does. Such a server lists no order itself, an
+     * order changes which provider's episode a file's number names, and the episodes keep their
+     * watch marks. See {@see ServerShow::$numbersByFile}.
+     */
+    public function numbersEpisodesByFile(): bool;
+
+    /**
      * The server's own id, which another server at the same address does not share.
      *
      * @return Result<string>

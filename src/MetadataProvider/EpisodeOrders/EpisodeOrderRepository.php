@@ -36,9 +36,9 @@ class EpisodeOrderRepository
                     o.at_number, o.at_another, o.needs_review, o.without_match, o.newest_fits, o.failure, o.failures, o.next_try_at';
 
     /**
-     * The start of the condition that a media server in use lists the order for the series, as Plex
-     * lists the orders it offers for a show. {@see serverOffers()} ends it with how the server's
-     * entry names an order of the provider.
+     * The start of the condition that a media server in use lists the order for the series, as
+     * Plex, Jellyfin, and Emby list the orders they offer for a show. {@see serverOffers()} ends it
+     * with how the server's entry names an order of the provider.
      */
     private const string SERVER_LISTS = "EXISTS (SELECT 1 FROM mediaserver_titles x, json_each(x.remote_episode_orders_json) j
                     WHERE x.media_title_id = o.media_title_id AND x.remote_episode_orders_json IS NOT NULL AND x.matched_another_work = 0
@@ -48,10 +48,12 @@ class EpisodeOrderRepository
     private const string TMDB_LISTED = "json_extract(j.value, '$.tmdb') = CASE o.order_id WHEN '' THEN o.episode_order ELSE o.order_id END)";
 
     /**
-     * A TVDB order is listed by the id Plex gives it, which `ServerShow::orderIdOf()` names, and
-     * TVDB's named alternates have none.
+     * A TVDB order is listed by the id Plex gives it, which `ServerShow::orderIdOf()` names, or by
+     * its season type in the entry's `tvdb`, as Jellyfin and Emby list it, and TVDB's named
+     * alternates have neither.
      */
-    private const string TVDB_LISTED = "o.order_id = '' AND json_extract(j.value, '$.id') = CASE o.episode_order WHEN 'aired' THEN 'tvdbAiring' WHEN 'dvd' THEN 'tvdbDvd' WHEN 'absolute' THEN 'tvdbAbsolute' END)";
+    private const string TVDB_LISTED = "o.order_id = '' AND (json_extract(j.value, '$.id') = CASE o.episode_order WHEN 'aired' THEN 'tvdbAiring' WHEN 'dvd' THEN 'tvdbDvd' WHEN 'absolute' THEN 'tvdbAbsolute' END
+                      OR json_extract(j.value, '$.tvdb') = o.episode_order))";
 
     /** An order that answered holds a season, and one that only ever failed holds none. */
     private const string ANSWERED = "o.seasons_json <> '{}'";

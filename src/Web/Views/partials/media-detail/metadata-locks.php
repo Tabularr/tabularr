@@ -32,8 +32,8 @@ $several = count($locks) > 1;
             <?php if ($index === 0): ?>
                 <button type="button" class="btn btn--link btn--xs" hx-post="/ui/title/<?= (int) $titleId ?>/metadata-locks/unlock?source=<?= ViewEscape::escape(rawurlencode($source)) ?>"
                         hx-target="closest .media-detail__locks" hx-swap="outerHTML"
-                        hx-confirm="Only the locks Tabularr set are taken away. The text stays until Plex's next refresh."
-                        data-confirm-title="Unlock Titles and Summaries in Plex" data-confirm-ok="Unlock" data-confirm-cancel="Cancel">Unlock</button>
+                        hx-confirm="<?= ViewEscape::escape(TitleLockText::unlockConfirm($source)) ?>"
+                        data-confirm-title="Unlock Titles and Summaries in Media Servers" data-confirm-ok="Unlock" data-confirm-cancel="Cancel">Unlock</button>
             <?php endif; ?>
         </div>
     <?php endforeach; ?>

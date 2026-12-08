@@ -97,6 +97,27 @@ final class SetEpisodeOrderSeriesViewTest extends TestCase
         );
     }
 
+    /** K2: Emby's Absolute on files of several seasons is warned of before it is set, and Jellyfin's is not. */
+    public function testEmbysAbsoluteOnFilesOfSeveralSeasonsIsWarnedOfInTheDialog(): void
+    {
+        $html = static function (string $server): string {
+            $show = new ServerShow('s1', 's1', 'Firefly', 2002, 'lib', 'Series', '', [new ShowOrder('', 'Aired', 'aired', tvdb: 'aired'), new ShowOrder('Absolute', 'Absolute', tvdb: 'absolute')], '', null, 2, numbersByFile: true);
+            $second = self::episode('12', 'Bushwhacked', 'Out of Gas');
+            $second = new PlannedEpisode(new ServerEpisode('12', 2, 1, $second->now->guid, $second->now->title, null, []), $second->held, $second->then, ['12']);
+            $plan = new EpisodeOrderPlan(7, [$show], 'Absolute', ['s1' => [self::episode('1', 'Serenity', 'The Train Job'), $second]]);
+
+            return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/set-episode-order/series.php', [
+                'preview'    => new OrderPreview(7, 'Firefly', $plan->shows, 'Absolute', '', $plan, server: $server),
+                'mode'       => SetEpisodeOrderController::SET,
+                'connection' => 'emby_attic',
+                'allowed'    => true,
+            ]);
+        };
+
+        self::assertStringContainsString('Emby keeps a watched mark on the episode number, and in Absolute the files of later seasons take the numbers of season one', $html('Emby'));
+        self::assertStringNotContainsString('keeps a watched mark on the episode number', $html('Jellyfin'));
+    }
+
     /**
      * The count each filter button shows and the counts it carries, by the filter.
      *

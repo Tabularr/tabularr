@@ -2235,7 +2235,7 @@
                 },
                 {
                     "reason": "Another task is working on the series",
-                    "when": "Set Episode Order in Plex, Rename Files to Episode Order, or the other .plexmatch task works on the series, or its watch history is being put back. Which one follows the reason."
+                    "when": "Set Episode Order in Media Servers, Rename Files to Episode Order, or the other .plexmatch task works on the series, or its watch history is being put back. Which one follows the reason."
                 },
                 {
                     "reason": "Its .plexmatch holds these lines already",
@@ -2972,7 +2972,7 @@
             ]
         },
         "20c92dd9": {
-            "label": "Lock Titles and Summaries in Plex",
+            "label": "Lock Titles and Summaries in Media Servers",
             "description": "Plex, Jellyfin, and Emby keep the title and the summary they show now for each episode and movie, through every refresh and every change of episode order. It suits a series that has ended and whose episodes are right today, and a movie whose title is right today.",
             "notice": "Plex still changes images, cast, directors, and IDs. An image stays only when it was uploaded to Plex by hand.",
             "category": "metadata",
@@ -3092,7 +3092,7 @@
                 },
                 {
                     "reason": "Another task is working on the series",
-                    "when": "Set Episode Order in Plex, Rename Files to Episode Order, or a .plexmatch task changes the series while its episodes are to be locked, or its watch history is being put back. Which one follows the reason."
+                    "when": "Set Episode Order in Media Servers, Rename Files to Episode Order, or a .plexmatch task changes the series while its episodes are to be locked, or its watch history is being put back. Which one follows the reason."
                 },
                 {
                     "reason": "It is not in Plex, Jellyfin, or Emby",
@@ -5494,7 +5494,7 @@
                 },
                 {
                     "reason": "Another task is working on the series",
-                    "when": "Set Episode Order in Plex, a .plexmatch task, or another rename to an order works on the series. Which one follows the reason."
+                    "when": "Set Episode Order in Media Servers, a .plexmatch task, or another rename to an order works on the series. Which one follows the reason."
                 },
                 {
                     "reason": "Its watch history could not be read again",
@@ -10511,7 +10511,7 @@
         },
         "6f3d725e": {
             "label": "Restore Watch History After Renames",
-            "description": "After a rename to an episode order, or a Set Episode Order in Plex run that stopped partway, what people watched is put back on the files it was saved from.",
+            "description": "After a rename to an episode order, or a Set Episode Order in Media Servers run that stopped partway, what people watched is put back on the files it was saved from.",
             "notice": "",
             "category": "system",
             "labels": [],
@@ -10773,7 +10773,7 @@
                 },
                 {
                     "reason": "Another task is working on the series",
-                    "when": "Set Episode Order in Plex, Rename Files to Episode Order, or the other .plexmatch task works on the series, or its watch history is being put back. Which one follows the reason."
+                    "when": "Set Episode Order in Media Servers, Rename Files to Episode Order, or the other .plexmatch task works on the series, or its watch history is being put back. Which one follows the reason."
                 },
                 {
                     "reason": "Its .plexmatch holds these lines already",
@@ -11281,8 +11281,8 @@
             ]
         },
         "79e7bc1a": {
-            "label": "Set Episode Order in Plex",
-            "description": "The episode order of series is set in Plex. Watch history is saved first, and what the change moved is put back.",
+            "label": "Set Episode Order in Media Servers",
+            "description": "The episode order a media server shows series in is set, in Plex, Jellyfin, or Emby. Watch history is saved first, and what the change moved is put back.",
             "notice": "",
             "category": "system",
             "labels": [],
@@ -11310,9 +11310,9 @@
             "options": [
                 {
                     "key": "connection_ids",
-                    "label": "Plex Connection",
+                    "label": "Media Server Connection",
                     "type": "tag-input",
-                    "description": "The Plex connection the series are set on.",
+                    "description": "The connection of the Plex, Jellyfin, or Emby server the series are set on.",
                     "default": []
                 },
                 {
@@ -14728,7 +14728,7 @@
         },
         "bc2eaf70": {
             "label": "Look for New Orders",
-            "description": "The orders of series are fetched from TMDB and TVDB again, and Plex is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Plex dialog starts this task and reads the series again when it ends.",
+            "description": "The orders of series are fetched from TMDB and TVDB again, and Plex is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Media Servers dialog starts this task and reads the series again when it ends.",
             "notice": "",
             "category": "system",
             "labels": [],
@@ -19603,7 +19603,7 @@
                 },
                 {
                     "reason": "Another task is working on the series",
-                    "when": "An undo of a rename to an episode order finds Set Episode Order in Plex, a .plexmatch task, or another rename to an order at work on the series. Which one follows the reason."
+                    "when": "An undo of a rename to an episode order finds Set Episode Order in Media Servers, a .plexmatch task, or another rename to an order at work on the series. Which one follows the reason."
                 },
                 {
                     "reason": "Its watch history could not be read again",
@@ -20248,7 +20248,7 @@
             ]
         },
         "f716a4f8": {
-            "label": "Unlock Titles and Summaries in Plex",
+            "label": "Unlock Titles and Summaries in Media Servers",
             "description": "Titles and summaries are unlocked in Plex, Jellyfin, and Emby, whose next refresh fetches them again. Only the locks that Tabularr set are taken away, unless Keep Other Locks is off.",
             "notice": "",
             "category": "metadata",
@@ -20377,7 +20377,7 @@
                 },
                 {
                     "reason": "Another task is working on the series",
-                    "when": "Set Episode Order in Plex, Rename Files to Episode Order, or a .plexmatch task changes the series while its episodes are to be locked, or its watch history is being put back. Which one follows the reason."
+                    "when": "Set Episode Order in Media Servers, Rename Files to Episode Order, or a .plexmatch task changes the series while its episodes are to be locked, or its watch history is being put back. Which one follows the reason."
                 },
                 {
                     "reason": "It is not in Plex, Jellyfin, or Emby",

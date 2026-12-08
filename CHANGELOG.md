@@ -41,6 +41,25 @@ All notable changes to this project are documented here. The format follows
   then takes every subtitle of that kind on every page, so Move to Trash deletes them all. A
   subtitle Tabularr has not read yet is under Not Read. The address holds your choice, but the page
   does not remember it for your next visit.
+- **Connections — Lock and Unlock Titles and Summaries work in Jellyfin and Emby.** The two tasks
+  lock and unlock a series' or a movie's title and summary in every Plex, Jellyfin, and Emby server
+  that holds it, so a refresh in any of them keeps the text you see in Tabularr. Their names now say
+  Media Servers, as in Lock Titles and Summaries in Media Servers, and your presets, schedules, and
+  triggers for them take the new names. A Jellyfin or Emby connection has the Allow Locking
+  Metadata switch in its permissions, and the question that Unlock asks on a title's Sources tab
+  names the media server it unlocks.
+- **Connections — Set Episode Order works in Jellyfin and Emby.** An order's panel of a Jellyfin or
+  Emby server on a series' card under Episode Matching has Set in Jellyfin… or Set in Emby…, which
+  sets the series' Display order on that server through the same dialog, run, Undo, and task log as
+  Plex's, and the run reads the series back and fails when the server kept another order. On Emby,
+  which keeps watched marks on the episode number, the dialog offers Preserve Watch History, and it
+  warns before Absolute on a series whose files carry more than one season. The task
+  is now named Set Episode Order in Media Servers, the dialog's title names the server's type, such
+  as Set Episode Order in Jellyfin, and the Set in Plex group of Episode Matching is now Episode: Set
+  in Media Servers, whose list names the server of each change. The season table has an In Jellyfin
+  or In Emby column for each such server that says whether it offers each order, and Jellyfin's
+  Alternate DVD order is read by its right name. A Jellyfin or Emby connection has the Allow Setting
+  Episode Orders switch in its permissions.
 - **UI — Episode Matching lists the files whose names hold no episode number.** A series whose files
   carry no episode number in their names, such as `Season 01/The Lonely Pride.mkv`, waits under
   *Episode: No Episode Number*, with each such file on the series' card beside its path and the name
@@ -56,7 +75,8 @@ All notable changes to this project are documented here. The format follows
   dry run was given, including the files it has not reached yet. The dry run then ends as canceled,
   and its monitor has a button that opens the real run. A task that cannot run for real, such as one
   while Library Access is read only, says why and leaves the dry run working. A series that the
-  stopped dry run of Lock Titles and Summaries in Plex never reached is locked as Plex shows it then.
+  stopped dry run of Lock Titles and Summaries in Media Servers never reached is locked as each
+  media server shows it then.
 
 - **UI — Metadata Matches' search finds a title by its ID.** The search field of every view of
   Metadata Matches finds a title by its TMDB, TVDB, or IMDb ID, such as `tmdb-85940`,

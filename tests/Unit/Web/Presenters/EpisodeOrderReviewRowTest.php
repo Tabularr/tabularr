@@ -31,7 +31,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
     public function testTheGroupsHaveTheirNamesInTheirOrder(): void
     {
         self::assertSame(
-            ['Order Found', 'No Match', 'No Episode Number', 'Missing a Match', 'Not Fetched', 'No Episodes', 'Matched', 'Hidden', 'Set by You', 'Set in Plex'],
+            ['Order Found', 'No Match', 'No Episode Number', 'Missing a Match', 'Not Fetched', 'No Episodes', 'Matched', 'Hidden', 'Set by You', 'Set in Media Servers'],
             array_map(static fn(EpisodeOrderGroup $group): string => $group->label(), EpisodeOrderGroup::cases()),
         );
         self::assertSame([EpisodeOrderGroup::Switch, EpisodeOrderGroup::Needs], array_values(array_filter(EpisodeOrderGroup::cases(), static fn(EpisodeOrderGroup $group): bool => $group->offersWays())));
@@ -129,6 +129,29 @@ final class EpisodeOrderReviewRowTest extends TestCase
         self::assertSame(['', 'alternate:5eb730', 'aired:', 'absolute:', 'aired:'], array_column($rows, 'value'));
         self::assertSame(['', 'themoviedb', 'themoviedb', 'themoviedb', 'thetvdb'], array_column($rows, 'service'));
         self::assertSame(['', '', '', '', ''], array_column(self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines, serverOrder: '')->seasonTable()['rows'], 'inPlex'), 'No Plex offers orders for the series.');
+    }
+
+    /**
+     * L3: each Jellyfin or Emby server that holds the series gets a column of its own, headed In
+     * Jellyfin or In Emby by its type, saying whether that server offers each order, and the name
+     * of an order only such a server can set opens that server's Set.
+     */
+    public function testEachJellyfinOrEmbyServerHasAColumnSayingWhetherItOffersEachOrder(): void
+    {
+        $lines = [
+            self::line('Aired', 'aired:', [1 => 3], new EpisodeOrderScore(3, 0, 0, 0, null), best: true),
+            self::line('Absolute', 'absolute:', [1 => 3], new EpisodeOrderScore(0, 3, 0, 0, null)),
+            self::tvdb([1 => 3]),
+        ];
+        $jellyfin = (new EpisodeOrderUser('jellyfin', 'Den', 'Den shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 6, 'Jellyfin', [0, 2], true, wishes: [0 => 'library', 2 => 'order:absolute'], connectionKey: 'jellyfin_den');
+        $emby = (new EpisodeOrderUser('emby', 'Attic', 'Attic shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 7, 'Emby');
+        $table = self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines, serverOrder: '', usedBy: [$jellyfin, $emby])->seasonTable();
+
+        self::assertSame([['label' => 'In Jellyfin', 'name' => 'Den'], ['label' => 'In Emby', 'name' => 'Attic']], $table['displayServers']);
+        self::assertSame([['', ''], ['Offered', ''], ['Not offered', ''], ['Offered', '']], array_column($table['rows'], 'inDisplay'), 'Emby has stored no orders yet, so its cells stay empty.');
+        self::assertSame(['', 'library', '', 'order:absolute'], array_column($table['rows'], 'wish'));
+        self::assertSame(['', 'jellyfin_den', '', 'jellyfin_den'], array_column($table['rows'], 'wishConnection'));
+        self::assertSame(['', 'Jellyfin', '', 'Jellyfin'], array_column($table['rows'], 'wishServer'));
     }
 
     /**

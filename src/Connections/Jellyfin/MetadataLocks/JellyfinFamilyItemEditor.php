@@ -78,7 +78,7 @@ class JellyfinFamilyItemEditor
     public function edit(string $baseUrl, #[\SensitiveParameter] string $token, bool $emby, string $userId, string $itemId, Closure $change): Result
     {
         if (trim($itemId) === '' || trim($userId) === '') {
-            return Result::invalidArgumentFailure('An item is changed only with its id and a user to read it as.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure('An item is changed only with its ID and a user to read it as.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
         $path = $emby
             ? '/Users/' . rawurlencode($userId) . '/Items/' . rawurlencode($itemId)

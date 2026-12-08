@@ -182,7 +182,7 @@ describe("media detail title tags", () => {
 
         showFolderContextMenu(20, 20, "/media/Series/Show (2020)", "Show (2020)");
         const table = /** @type {HTMLElement} */ (document.querySelector(".ctx-menu"));
-        await vi.waitFor(() => expect(table.textContent).toContain("Set Episode Order in Plex…"));
+        await vi.waitFor(() => expect(table.textContent).toContain("Set Episode Order in Media Servers…"));
         const expected = menuShape(table).map((row) => row
             .replace("Move to Folder…", "Move Title…")
             .replace("Move to Trash", "Delete Title…"));
@@ -193,19 +193,19 @@ describe("media detail title tags", () => {
         expect(band).toEqual(expected);
     });
 
-    it("puts Set Episode Order in Plex last in the Edit submenu of a series, under the divider", () => {
+    it("puts Set Episode Order in Media Servers last in the Edit submenu of a series, under the divider", () => {
         document.body.innerHTML = titleButton({"data-title-episode-orders": "1", "data-title-edit-connections": "[]"});
 
         const menu = openMenu();
 
-        expect(rowLabels(menu)).not.toContain("Set Episode Order in Plex…");
+        expect(rowLabels(menu)).not.toContain("Set Episode Order in Media Servers…");
         expect(submenuLabels(menu, "Edit")).toEqual([
-            "Tracks", "Subtitles", "Release Info", "Title Metadata Choices…", "Title Tags…", "Set Episode Order in Plex…",
+            "Tracks", "Subtitles", "Release Info", "Title Metadata Choices…", "Title Tags…", "Set Episode Order in Media Servers…",
         ]);
         const shape = menuShape(menu);
         expect(shape.slice(shape.indexOf("Edit") + 1, shape.indexOf("History"))).toEqual([
             "    Tracks", "    Subtitles", "    Release Info", "    ---",
-            "    Title Metadata Choices…", "    Title Tags…", "    Set Episode Order in Plex…",
+            "    Title Metadata Choices…", "    Title Tags…", "    Set Episode Order in Media Servers…",
         ]);
     });
 

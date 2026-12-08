@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Execution\Models;
 
 use App\Config\Model\MediaKind;
+use App\Connections\Registry\ConnectionChange;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
@@ -69,6 +70,8 @@ class TaskDefinition
      * @param bool $readsTrash Whether the task walks the trash with no target naming it.
      * @param string|null $scanPreset The `ScanGates` preset a scan-family task runs, null for any other task.
      * @param string|null $mediaServerType The media server type a per-server task serves, null for any other task.
+     * @param ConnectionChange|null $mediaServerChange The change in media servers a built-in task exists to make, from
+     *        its `#[ChangesMediaServer]`, null for a task that makes none.
      * @param string|null $providerType The metadata provider type a per-provider task serves, null for any other task.
      * @param TaskEffect|null $systemEffect What a system task does, as its label in Run Task names it, which
      *        a system task declares because its declarations do not say it. Null for a user task and for a
@@ -174,6 +177,7 @@ class TaskDefinition
         private readonly ?Triggerable $triggerable = null,
         private readonly ?string $providerType = null,
         private readonly ?TaskEffect $systemEffect = null,
+        private readonly ?ConnectionChange $mediaServerChange = null,
     ) {
         $this->requiredTools = array_values(array_filter(
             $requiredTools,
@@ -241,6 +245,15 @@ class TaskDefinition
     public function getMediaServerType(): ?string
     {
         return $this->mediaServerType;
+    }
+
+    /**
+     * The change in media servers the task exists to make, null for a task that makes none. Such a
+     * task asks every server it changes, whether or not one type alone offers the change.
+     */
+    public function getMediaServerChange(): ?ConnectionChange
+    {
+        return $this->mediaServerChange;
     }
 
     /** Whether the program ships the task or a script file declares it. */

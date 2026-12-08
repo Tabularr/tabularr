@@ -31,11 +31,14 @@ final class KeptOrderJson
             'libraryId'      => $show->libraryId,
             'libraryName'    => $show->libraryName,
             'orderId'        => $show->orderId,
-            'orders'         => array_map(static fn(ShowOrder $order): array => [$order->id, $order->name, $order->tmdb, $order->stopped], $show->orders),
+            'orders'         => array_map(static fn(ShowOrder $order): array => [$order->id, $order->name, $order->tmdb, $order->stopped, $order->tvdb, $order->tmdbGroup], $show->orders),
             'libraryOrderId' => $show->libraryOrderId,
             'refreshedAt'    => $show->refreshedAt,
             'episodes'       => $show->episodes,
             'fingerprint'    => $show->fingerprint,
+            'numbersByFile'  => $show->numbersByFile,
+            'matched'        => $show->matchedByServer,
+            'marksFollow'    => $show->marksFollowEpisode,
         ], $shows));
     }
 
@@ -167,7 +170,7 @@ final class KeptOrderJson
         $orders = [];
         foreach ($row['orders'] as $order) {
             $order = Cast::toList($order);
-            $orders[] = ShowOrder::of(Cast::toString($order[0] ?? ''), Cast::toString($order[1] ?? ''), Cast::toString($order[2] ?? ''), Cast::toBool($order[3] ?? false));
+            $orders[] = ShowOrder::of(Cast::toString($order[0] ?? ''), Cast::toString($order[1] ?? ''), Cast::toString($order[2] ?? ''), Cast::toBool($order[3] ?? false), Cast::toString($order[4] ?? ''), Cast::toString($order[5] ?? ''));
         }
 
         return new ServerShow(
@@ -183,6 +186,9 @@ final class KeptOrderJson
             Cast::toPositiveIntOrNull($row['refreshedAt'] ?? null),
             Cast::toInt($row['episodes']),
             Cast::toString($row['fingerprint']),
+            Cast::toBool($row['numbersByFile'] ?? false),
+            Cast::toBool($row['matched'] ?? true),
+            Cast::toBool($row['marksFollow'] ?? true),
         );
     }
 

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\EpisodeOrders;
 
-/** What a run of Set Episode Order in Plex did, series by series. */
+/** What a run of Set Episode Order in Media Servers did, series by series. */
 final class OrderRunReport
 {
     /** @var list<string> the series that were set, or would be */

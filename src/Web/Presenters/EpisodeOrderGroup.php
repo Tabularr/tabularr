@@ -85,7 +85,7 @@ enum EpisodeOrderGroup: string
             self::Fits       => 'Matched',
             self::Hidden     => 'Hidden',
             self::Chosen     => 'Set by You',
-            self::Changed    => 'Set in Plex',
+            self::Changed    => 'Set in Media Servers',
         };
     }
 
@@ -101,7 +101,7 @@ enum EpisodeOrderGroup: string
             self::Fits       => 'Each series listed here has every file at the same episode number in the order Tabularr numbers it by, of TMDB or of TVDB, and no media server shows a file as the wrong episode. Nothing needs to be done.',
             self::Hidden     => 'Each series listed here is one you hid from its group. Unhide a series to list it in its group again.',
             self::Chosen     => 'Each series listed here has an episode order that you set in Tabularr, the newest first. Undo hands the series back to the order Tabularr chooses itself.',
-            self::Changed    => 'Each series listed here has an order that Tabularr set in Plex. Undo… sets the order it had before.',
+            self::Changed    => 'Each series listed here has an order that Tabularr set on a media server, which its row names. Undo… sets the order it had before on that server.',
         };
     }
 }

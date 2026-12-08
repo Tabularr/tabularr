@@ -49,7 +49,7 @@ final readonly class EpisodeOrderReach
      * @param string $why The sentence under the state, '' for none.
      * @param EpisodeOrderWayAction|null $action The button of an {@see ACTION} panel.
      * @param string $logo The logo key of a media server's panel.
-     * @param string $wish The order Set Episode Order in Plex opens with, for {@see EpisodeOrderWayAction::SetInPlex}.
+     * @param string $wish The order Set Episode Order opens with, for {@see EpisodeOrderWayAction::SetInPlex}.
      * @param string $url The page a link opens, for {@see EpisodeOrderWayAction::CorrectOnSite}.
      * @param string $linkLabel The link's tooltip, which says what the link opens, because its words
      *                          name only the site.
@@ -59,6 +59,10 @@ final readonly class EpisodeOrderReach
      *                        the files it shows wrong.
      * @param string $warn A sentence that stands before the panel's button, which says what pressing
      *                     it would make worse, '' for none.
+     * @param string $connection The key of the media server's connection Set Episode Order opens on,
+     *                           '' for the first that holds the series.
+     * @param string $typeLabel The name of the media server's type, such as Jellyfin, which the
+     *                          button's words name.
      */
     public function __construct(
         public string $place,
@@ -73,7 +77,22 @@ final readonly class EpisodeOrderReach
         public string $fact = '',
         public bool $factWrong = false,
         public string $warn = '',
+        public string $connection = '',
+        public string $typeLabel = '',
     ) {}
+
+    /**
+     * The words of a Set button, which name the type of the server it sets, such as "Set in
+     * Jellyfin…". Each is written whole, so the manual's check finds the label it names.
+     */
+    public function setLabel(): string
+    {
+        return match ($this->typeLabel) {
+            'Jellyfin' => 'Set in Jellyfin…',
+            'Emby'     => 'Set in Emby…',
+            default    => 'Set in Plex…',
+        };
+    }
 
     /** The same panel with what its media server shows of the series now. */
     public function withFact(string $fact, bool $wrong): self

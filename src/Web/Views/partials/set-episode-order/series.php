@@ -17,7 +17,7 @@ use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
- * One series of the Set Episode Order in Plex dialog: its order, the orders Plex offers, and each episode
+ * One series of the Set Episode Order in Media Servers dialog: its order, the orders Plex offers, and each episode
  * before and after. Choosing an order draws it again.
  *
  * @var OrderPreview $preview
@@ -39,7 +39,7 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
     <?php if ($preview->problem !== ''): ?>
         <?= Callout::html(ViewEscape::escape($preview->problem), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
     <?php endif; ?>
-    <?php if ($show !== null && count($preview->shows) > 1): ?>
+    <?php if ($show !== null && count($preview->shows) > 1 && !$show->numbersByFile): ?>
         <?= Callout::open(CalloutTone::Warning, small: true) ?>
             <span>Plex keeps one order for a series on the whole server, so it changes in <?= count($preview->shows) === 2 ? 'both' : 'all' ?> of its libraries, <span class="option-name"><?= ViewEscape::name(ListWords::joined($preview->libraries())) ?></span>. They share watch marks, and the marks in one move until Plex has refreshed the series there. Tabularr asks Plex for that refresh. <?= LearnMore::html(HelpSubject::EpisodeOrderTwoLibraries->topic(), $helpTopics ?? null, count($preview->shows) === 2 ? 'What does a series in two libraries mean?' : 'What does a series in several libraries mean?') ?></span>
         <?= Callout::close() ?>
@@ -54,14 +54,17 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
             <?= Callout::close() ?>
         </div>
     <?php endif; ?>
+    <?php if ($preview->absoluteMovesMarks() && $mode === SetEpisodeOrderController::SET): ?>
+        <?= Callout::html(ViewEscape::escape('Emby keeps a watched mark on the episode number, and in Absolute the files of later seasons take the numbers of season one, so their watched marks move to other files and Emby hides some of the files as duplicates. Setting Aired again brings them back.'), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
+    <?php endif; ?>
     <?php if ($preview->best !== '' && $mode === SetEpisodeOrderController::SET): ?>
-        <?= Callout::html($optionName($preview->best) . ' has every file at the same episode number, but Plex does not offer it, so it cannot be set. ' . $optionName('Set in Tabularr') . ' in the Episode Matching area of Metadata Matches still has Tabularr follow it. ' . LearnMore::html(HelpSubject::EpisodeOrderNotOffered->topic(), $helpTopics ?? null, 'Why does Plex not offer this order?'), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
+        <?= Callout::html($optionName($preview->best) . ' has every file at the same episode number, but ' . ViewEscape::escape($preview->server) . ' does not offer it, so it cannot be set. ' . $optionName('Set in Tabularr') . ' in the Episode Matching area of Metadata Matches still has Tabularr follow it.' . ($preview->server === 'Plex' ? ' ' . LearnMore::html(HelpSubject::EpisodeOrderNotOffered->topic(), $helpTopics ?? null, 'Why does Plex not offer this order?') : ''), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
     <?php endif; ?>
     <?php if ($show !== null): ?>
-        <?php // The strip shares the list's columns, so each setting stands over the column it changes: Order Now over Plex Shows Now, and New Order over Plex Will Show.?>
+        <?php // The strip shares the list's columns, so each setting stands over the column it changes: Order Now over the column of what the server shows now, and New Order over what it will show.?>
         <div class="so-plan">
             <div class="so-plan__cell so-plan__series">
-                <span class="so-plan__label">In Plex</span>
+                <span class="so-plan__label">In <?= ViewEscape::escape($preview->server) ?></span>
                 <span class="so-plan__value"<?= ValueTitle::attribute(implode(', ', $preview->libraries())) ?>><?= ViewEscape::escape(implode(', ', $preview->libraries())) ?></span>
                 <span class="so-plan__help"><?= ViewEscape::escape(CountFormatter::withNoun($show->episodes, 'episode', 'episodes')) ?></span>
             </div>
@@ -118,7 +121,7 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
             <div class="list-toolbar__end so-toolbar__end">
                 <?php if ($preview->readAt !== null): ?><?php $compact = false; require __DIR__ . '/read.php'; ?><?php endif; ?>
                 <?php if ($show !== null && $mode === SetEpisodeOrderController::SET): ?>
-                    <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" data-tooltip="Fetches the series' orders from TMDB and TVDB again and asks Plex to refresh the series."><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
+                    <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" data-tooltip="Fetches the series' orders from TMDB and TVDB again and asks <?= ViewEscape::escape($preview->server) ?> to refresh the series."><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
                 <?php endif; ?>
                 <a class="btn btn--sm" href="/ui/title/<?= (int) $preview->titleId ?>/set-episode-order.csv?<?= ViewEscape::escape($query) ?>" download><?= Icon::Export->html() ?> Export Table as CSV</a>
             </div>
@@ -130,7 +133,7 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
         <div class="so-read-line">
             <?php $compact = false; require __DIR__ . '/read.php'; ?>
             <?php if ($show !== null && $mode === SetEpisodeOrderController::SET): ?>
-                <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" data-tooltip="Fetches the series' orders from TMDB and TVDB again and asks Plex to refresh the series."><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
+                <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" data-tooltip="Fetches the series' orders from TMDB and TVDB again and asks <?= ViewEscape::escape($preview->server) ?> to refresh the series."><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
             <?php endif; ?>
         </div>
     <?php endif; ?>

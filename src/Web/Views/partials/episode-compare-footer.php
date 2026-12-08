@@ -17,7 +17,7 @@ use App\Web\Presenters\ViewEscape;
  * Set in Tabularr draws the footer again with what it did and its Undo in the button's place, and
  * while Tabularr uses the order the button is disabled and says so. Set in Plex asks Plex what the
  * change does through `app/episode-compare`, sets the order at once when Plex shows nothing Compare
- * Episodes cannot, and otherwise opens Set Episode Order in Plex on that order. Where Plex cannot be
+ * Episodes cannot, and otherwise opens Set Episode Order in Media Servers on that order. Where Plex cannot be
  * set to the order the button is disabled, and the sentence beside it says why and names another way.
  * The sentence also says when Tabularr last read the series' order from Plex, and an order Plex
  * showed the series in then leaves the button pressable, because Set in Plex reads Plex again.

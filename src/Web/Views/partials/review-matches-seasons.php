@@ -21,8 +21,8 @@ use App\Web\Presenters\ViewEscape;
  * width, packed to the left, inside a box that scrolls sideways. Each row
  * carries the keys the comparison picker names it by and each cell its count, so
  * `app/review-matches-seasons` marks the cells that differ and writes the counts without asking the
- * server. The name of an order Plex can set for the series opens Set Episode Order in Plex with
- * that order chosen.
+ * server. The name of an order a media server can set for the series opens Set Episode Order on
+ * that server with that order chosen, Plex's first.
  *
  * In an Episode Matching card, `$seasonPicks` is true: each order's name is a button that opens
  * the card on that order, which washes its row in the accent highlight, and clicked again closes
@@ -30,8 +30,10 @@ use App\Web\Presenters\ViewEscape;
  * Guide callout before the table says so where the card lists orders, until a person closes it for
  * good through its help tip. Each
  * order's name is isolated, because a TMDB episode group's name is written by anyone on TMDB and
- * may run right to left. Three columns after the names say which apps use each order, how many
- * files each order holds at their own numbers, TheTVDB's row included, and whether Plex offers it,
+ * may run right to left. The columns after the names say which apps use each order, how many
+ * files each order holds at their own numbers, TheTVDB's row included, and whether each media
+ * server that holds the series offers it, In Plex and then In Jellyfin or In Emby for each of those
+ * servers,
  * so a person sees why the best one wins. Closest on a card or the Order tab is the order of either
  * provider that {@see EpisodeOrderReviewRow::closestOf()} chose, and on Compare Providers, whose rows
  * name no provider, the closest TMDB order. Used By puts the icon of each app on the row of the
@@ -47,7 +49,7 @@ use App\Web\Presenters\ViewEscape;
  * Matches is where a person chooses an order. No comparison is marked in it, because the tab has
  * no comparison picker.
  *
- * @var array{seasons: list<int>, rows: list<array{label: string, provider?: string, own?: string, keys: list<string>, best: bool, cells: list<int>, wish?: string, fit?: string, fits?: bool, inPlex?: string, plexNow?: string, usedBy?: list<EpisodeOrderUser>, tvdb?: bool, inUse?: bool, service?: string, value?: string}>, elsewhere?: list<EpisodeOrderUser>} $seasonTable
+ * @var array{seasons: list<int>, rows: list<array{label: string, provider?: string, own?: string, keys: list<string>, best: bool, cells: list<int>, wish?: string, wishConnection?: string, wishServer?: string, fit?: string, fits?: bool, inPlex?: string, plexNow?: string, inDisplay?: list<string>, usedBy?: list<EpisodeOrderUser>, tvdb?: bool, inUse?: bool, service?: string, value?: string}>, elsewhere?: list<EpisodeOrderUser>, displayServers?: list<array{label: string, name: string}>} $seasonTable
  * @var int $seasonTitleId The series the orders belong to, which a row that names an order opens the dialog for.
  * @var bool $seasonPicks Whether each order's name opens the card on it and the order columns show.
  * @var int|null $seasonCardLine The line of the order the card is open on, whose row is washed, or null for a closed card.
@@ -67,6 +69,13 @@ $picks = $seasonPicks && $seasonTitleId > 0 && !$seasonInfo;
 // The columns of the card, which the Order tab shows too.
 $columns = $picks || $seasonInfo;
 $plexColumn = $columns && array_any($seasonTable['rows'], static fn(array $line): bool => ($line['inPlex'] ?? '') !== '');
+// Each Jellyfin or Emby server that holds the series has a column of its own after In Plex, once a
+// sync has stored the orders it offers, and the keys stay the places of the rows' `inDisplay` cells.
+$displayColumns = $columns ? array_filter(
+    $seasonTable['displayServers'] ?? [],
+    static fn(int $column): bool => array_any($seasonTable['rows'], static fn(array $line): bool => ($line['inDisplay'][$column] ?? '') !== ''),
+    ARRAY_FILTER_USE_KEY,
+) : [];
 // Used By is as wide as its widest row, the row with the most apps, so no row's icons reach the next column.
 $usersIcons = max([0, ...array_map(static fn(array $line): int => count($line['usedBy'] ?? []), $seasonTable['rows'])]);
 $usersColumn = $columns && $usersIcons > 0;
@@ -89,6 +98,7 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                     <?php if ($usersColumn): ?><th scope="col" class="pm-seasons__users">Used By</th><?php endif; ?>
                     <th scope="col" class="pm-seasons__fit" data-tooltip="How many files on disk have the same season and episode number in this order">Matches on Disk</th>
                     <?php if ($plexColumn): ?><th scope="col" class="pm-seasons__plex">In Plex</th><?php endif; ?>
+                    <?php foreach ($displayColumns as $displayColumn): ?><th scope="col" class="pm-seasons__plex" data-tooltip="<?= ViewEscape::escape('Whether ' . $displayColumn['name'] . ' offers each order under Display order') ?>"><?= ViewEscape::escape($displayColumn['label']) ?></th><?php endforeach; ?>
                 <?php endif; ?>
                 <?php foreach ($seasonTable['seasons'] as $season): ?>
                     <th scope="col"><?= ViewEscape::escape(EpisodeOrderReviewRow::seasonName($season)) ?></th>
@@ -112,7 +122,7 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                                     hx-target="closest [data-match-target]" hx-swap="outerHTML" hx-sync="closest [data-match-target]:replace" data-action="review-matches.card-order"
                                     data-tooltip="<?= ViewEscape::escape($isCard ? 'Closes what this order would do' : 'Shows what this order would do') ?>"><span class="pm-seasons__pick-name"><?php if (($line['provider'] ?? '') !== ''): ?><?= ViewEscape::escape($line['provider'] ?? '') ?> <?php endif; ?><?= ViewEscape::name($line['own'] ?? $line['label']) ?></span></button>
                         <?php elseif ($wish !== '' && $seasonTitleId > 0 && !$seasonInfo): ?>
-                            <button type="button" class="pm-seasons__label pm-seasons__pick" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="<?= (int) $seasonTitleId ?>" data-set-order-wish="<?= ViewEscape::escape($wish) ?>" data-tooltip="<?= ViewEscape::escape('Opens Set Episode Order in Plex with ' . $line['label'] . ' chosen') ?>"><?= ViewEscape::name($line['label']) ?></button>
+                            <button type="button" class="pm-seasons__label pm-seasons__pick" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="<?= (int) $seasonTitleId ?>" data-set-order-wish="<?= ViewEscape::escape($wish) ?>"<?= ($line['wishConnection'] ?? '') !== '' ? ' data-set-order-connection="' . ViewEscape::escape($line['wishConnection'] ?? '') . '"' : '' ?> data-tooltip="<?= ViewEscape::escape('Opens Set Episode Order in ' . (($line['wishServer'] ?? '') !== '' ? $line['wishServer'] ?? '' : 'Plex') . ' with ' . $line['label'] . ' chosen') ?>"><?= ViewEscape::name($line['label']) ?></button>
                         <?php else: ?>
                             <span class="pm-seasons__label"><?= ViewEscape::name($line['label']) ?></span>
                         <?php endif; ?>
@@ -127,6 +137,9 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                             <?php $plexTip = $tvdbRow ? EpisodeOrderLine::tvdbInPlexTooltip($seasonDates) : ''; ?>
                             <td class="pm-seasons__plex"<?= $plexTip === '' ? '' : ' data-tooltip="' . ViewEscape::escape($plexTip) . '"' ?>><?= ViewEscape::escape($tvdbRow ? EpisodeOrderLine::tvdbInPlexText($seasonDates) : ($line['inPlex'] ?? '')) ?></td>
                         <?php endif; ?>
+                        <?php foreach ($displayColumns as $column => $displayColumn): ?>
+                            <td class="pm-seasons__plex"><?= ViewEscape::escape($line['inDisplay'][$column] ?? '') ?></td>
+                        <?php endforeach; ?>
                     <?php endif; ?>
                     <?php foreach ($line['cells'] as $index => $count): ?>
                         <td data-season="<?= (int) $seasonTable['seasons'][$index] ?>" data-count="<?= (int) $count ?>"<?= $count === 0 ? ' class="is-none"' : '' ?>><?= $count === 0 ? 'None' : ViewEscape::escape(CountFormatter::format($count)) ?></td>

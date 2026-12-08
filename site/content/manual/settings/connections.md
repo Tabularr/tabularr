@@ -99,7 +99,7 @@ A server that will not come back, such as a Plex you installed anew, leaves its 
 - a record of the watch history Tabularr wrote there
 - where *Get Recent Changes from Managers and Servers* last read it
 
-Undo of them is refused for good. *Forget Earlier Server* in the row's menu lists each earlier server with what Tabularr keeps about it, and forgets one after you confirm. Nothing on any server changes. *Undo Lock*, *Unlock Titles and Summaries in Plex*, and the undo of an episode order name it when they refuse for another server.
+Undo of them is refused for good. *Forget Earlier Server* in the row's menu lists each earlier server with what Tabularr keeps about it, and forgets one after you confirm. Nothing on any server changes. *Undo Lock*, *Unlock Titles and Summaries in Media Servers*, and the undo of an episode order name it when they refuse for another server.
 
 The server the connection reaches now is never offered, and neither is any server while the connection has never answered with its ID.
 
@@ -127,7 +127,7 @@ The permissions of a media server, under a heading such as Plex Permissions in i
 | Permission | Connection | What it allows |
 |---|---|---|
 | *Allow Writing Watch History* | Plex, Jellyfin, or Emby | {task:56b77da5} puts a saved watch history back, and {task:79e7bc1a} puts back the marks an order change moved. |
-| *Allow Setting Episode Orders* | Plex | {task:79e7bc1a} sets which order a series follows. |
+| *Allow Setting Episode Orders* | Plex, Jellyfin, or Emby | {task:79e7bc1a} sets which order a series follows, which Jellyfin and Emby call its Display order. |
 | *Allow Locking Metadata* | Plex, Jellyfin, or Emby | {task:20c92dd9} and {task:f716a4f8} lock and unlock titles and summaries. |
 | *Allow Changing Library Agents* | Plex | *Add to Plex* on {page:Settings.Metadata} switches the libraries you check to another agent. |
 

@@ -43,7 +43,7 @@ final class SeriesWritersTest extends LibraryMutationDatabaseTest
         $second = $this->writers()->claim(SeriesWriters::RENAME, ['/tv/Another', self::SHOW]);
 
         self::assertTrue($second->isRuntimeFailure());
-        self::assertSame('Set Episode Order in Plex is working on it. Run this again when that has ended.', $second->getMessage());
+        self::assertSame('Set Episode Order in Media Servers is working on it. Run this again when that has ended.', $second->getMessage());
         $this->claim(SeriesWriters::RENAME, ['/tv/Another'])->release();
 
         $first->release();

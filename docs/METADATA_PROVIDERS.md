@@ -1236,11 +1236,11 @@ own. Only the Aired row keeps names and dates.
   "143 of 144 at the same episode number, 1 to review". The filters of Compare Episodes show them as
   Needs Review. On an aired order TheTVDB marks randomized the stored counts
   leave them out, which [The episode map](#the-episode-map) describes.
-- Set Episode Order in Plex counts another thing: how Plex shows each file in the order, judged by
+- Set Episode Order in Media Servers counts another thing: how Plex shows each file in the order, judged by
   the IDs and names of the episode the media manager says the file holds against the episode Plex
   shows there. Compare Episodes judges by the episode Tabularr matched to the file, so a file
   Tabularr matched to a special while its media manager names a regular episode is a different
-  number in Compare Episodes and stays right in Set Episode Order in Plex. Its words say so: a file
+  number in Compare Episodes and stays right in Set Episode Order in Media Servers. Its words say so: a file
   "stays right" or "is not known" there, and is "at the same episode number" here.
 - `EpisodeOrderLists` fetches the orders of TMDB and TVDB, each in its provider's own pass, for the
   series the pass fetched whose files do not fit that provider's Aired order, `NOT_FITTING` of
@@ -1435,13 +1435,13 @@ fits them. A provider holds a series' episodes when its row was fetched and list
   icon is the spinner, `EpisodeOrderUser::WAITING`. A fetch that
   failed after the order was set clears the stored request and says why, and the icon is the
   failure's mark, `EpisodeOrderUser::FAILED`, as long as the choice is older than the provider row's
-  last change. A Plex server that the newest real run of Set Episode Order in Plex is setting has
+  last change. A Plex server that the newest real run of Set Episode Order in Media Servers is setting has
   the spinner on the order the run asks for while the run waits or runs, and the failure's mark
   there when it failed and Plex does not show that order. A spinner carries `data-order-waiting`,
   and on the body event `task-run-ended`, which `app/mercure` raises when a run ends, so nothing
   polls, `app/review-matches-refill` draws each Episode Matching card that holds one again in its
   own place, open on its order, and a view with no such card again in place, and the Order tab
-  draws itself again through its own `hx-trigger`. A run of Set Episode Order in Plex names the
+  draws itself again through its own `hx-trigger`. A run of Set Episode Order in Media Servers names the
   series it set with `redraw`, and the dialog raises `episode-order-cards-redraw` when its run
   ends, and both draw those cards again the same way, so no action and no live update takes a card
   off the page or loads the list again. Episode: Set by You says the

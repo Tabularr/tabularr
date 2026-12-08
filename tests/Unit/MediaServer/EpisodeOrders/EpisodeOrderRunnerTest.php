@@ -275,7 +275,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
 
         $saves = (new WatchHistoryStore($this->logger))->saves();
         self::assertCount(1, $saves);
-        self::assertSame([['900'], ['Some Show'], 'Set Episode Order in Plex, before the change'], [$saves[0]->seriesIds, $saves[0]->titles, $saves[0]->reason]);
+        self::assertSame([['900'], ['Some Show'], 'Set Episode Order in Media Servers, before the change'], [$saves[0]->seriesIds, $saves[0]->titles, $saves[0]->reason]);
         self::assertSame(['Alex'], $report->unsaved);
     }
 

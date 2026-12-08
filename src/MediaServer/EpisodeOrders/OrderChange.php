@@ -14,6 +14,7 @@ final readonly class OrderChange
      * @param string|null $currentOrder The order the last sync read, '' for the library's, null when none read one.
      * @param string $outcome What became of the watch marks, '' where nothing was compared.
      * @param string $outcomeKind How the outcome is shown: `good`, `warning`, or ''.
+     * @param string $serverName The name of the connection whose server the order was set on.
      */
     public function __construct(
         public int $id,
@@ -29,6 +30,7 @@ final readonly class OrderChange
         public string $outcomeKind,
         public ?int $titleId = null,
         public ?string $currentOrder = null,
+        public string $serverName = '',
     ) {}
 
     /** @param array<string, mixed> $row */
@@ -48,6 +50,7 @@ final readonly class OrderChange
             RowCast::string($row['outcome_kind'] ?? null),
             RowCast::nullableInt($row['media_title_id'] ?? null),
             RowCast::nullableInt($row['media_title_id'] ?? null) === null ? null : RowCast::string($row['remote_episode_order'] ?? null),
+            RowCast::string($row['server_name'] ?? null),
         );
     }
 

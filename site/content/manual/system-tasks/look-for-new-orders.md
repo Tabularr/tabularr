@@ -13,7 +13,7 @@ help:
 
 ## When to use it
 
-It is the task behind the *Look for New Orders* button of the [Set Episode Order in Plex](set-episode-order-in-plex.md) dialog. Use the button when the order you want for a series isn't in the dialog's list yet, such as an episode group someone made on TMDB after Plex last read the series. The dialog starts the task, so you can keep using Tabularr while it works.
+It is the task behind the *Look for New Orders* button of the [Set Episode Order in Media Servers](set-episode-order-in-media-servers.md) dialog. Use the button when the order you want for a series isn't in the dialog's list yet, such as an episode group someone made on TMDB after Plex last read the series. The dialog starts the task, so you can keep using Tabularr while it works.
 
 ## What it does
 
@@ -40,7 +40,7 @@ There is nothing to undo, because the task changes no order and no file. A refre
 
 <!-- task:needs bc2eaf70 -->
 
-Start it with *Look for New Orders* in the *Set Episode Order in Plex* dialog, on a series' page or with *Choose Several* on and series checked. *Run Task* does not offer it. Asking Plex for the refresh needs *Allow Setting Episode Orders* turned on under Plex Permissions on the Plex connection, in {page:Settings.Connections}.
+Start it with *Look for New Orders* in the *Set Episode Order in Media Servers* dialog, on a series' page or with *Choose Several* on and series checked. *Run Task* does not offer it. Asking Plex for the refresh needs *Allow Setting Episode Orders* turned on under Plex Permissions on the Plex connection, in {page:Settings.Connections}.
 
 ## Options
 
@@ -68,7 +68,7 @@ Nothing overrides it.
 
 ## Pitfalls and quirks
 
-### It waits for Set Episode Order in Plex
+### It waits for Set Episode Order in Media Servers
 
 It never runs while {task:79e7bc1a} runs, because both read and change what Plex holds of the same series, so a press while a run sets orders starts once that run ends.
 

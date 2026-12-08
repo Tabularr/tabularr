@@ -48,7 +48,7 @@ $orderLabel = $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New O
 $whyNot = match (true) {
     $can                               => '',
     $preview->problem !== ''           => $preview->problem,
-    $preview->plan?->isSame() === true => 'Plex shows this series in this order already.',
+    $preview->plan?->isSame() === true => $preview->server . ' shows this series in this order already.',
     default                            => 'Choose a new order for this series first.',
 };
 ?>
@@ -62,7 +62,7 @@ $whyNot = match (true) {
     </template></td>
     <td class="so-name"><div class="so-name__line">
         <span class="so-name__text"<?= ValueTitle::attribute($preview->name) ?>><?= ViewEscape::name($preview->name) ?></span>
-        <?php if ($stale): ?><?= Badge::html('Out of Date', BadgeTone::Warning, small: true, attributes: ['data-tooltip' => 'Tabularr read this series from Plex more than a week ago.']) ?><?php endif; ?>
+        <?php if ($stale): ?><?= Badge::html('Out of Date', BadgeTone::Warning, small: true, attributes: ['data-tooltip' => 'Tabularr read this series from ' . $preview->server . ' more than a week ago.']) ?><?php endif; ?>
     </div></td>
     <td class="so-now"<?= ValueTitle::attribute($orderNow) ?> data-so-label="Order Now"><span class="so-now__text"><?= ViewEscape::escape($orderNow) ?></span><?php if ($show?->stoppedOffering() === true): ?> <span class="so-now__note"><?= ViewEscape::escape(OrderPreview::STOPPED) ?></span><?php endif; ?></td>
     <td<?= $show === null || ($mode !== SetEpisodeOrderController::SET && $preview->orderId === null) ? '' : ' data-so-label="' . $orderLabel . '"' ?>>

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Connections\Jellyfin;
 
+use App\Connections\Jellyfin\EpisodeOrders\JellyfinFamilyShowOrders;
 use App\Connections\Jellyfin\JellyfinModule;
 use App\Connections\Jellyfin\Notify\JellyfinFamilyNotifyClient;
 use App\Connections\Jellyfin\Probes\JellyfinFamilyConnectionTester;
@@ -35,8 +36,8 @@ final class JellyfinModuleTest extends TestCase
         $answers = array_map(static fn(ConnectionTypeDescriptor $d): array => $d->titleQuestionAnswers, JellyfinModule::descriptors());
         self::assertEquals(
             [
-                new ConnectionTypeDescriptor('jellyfin', ConnectionRole::MediaServer, 'Jellyfin', 8096, 'jellyfin', ScanRequests::Off, scanUnit: 'libraries', scanWeights: new ConnectionScanWeights(plainScan: 4, update: 5, deepUpdate: 54, rereadMediaInfo: 2, baseline: 2, heldAlbumMicroseconds: 81_000), tableAlias: 'j', headerTag: 'JF', incrementalWalk: true, scopeCosts: new ConnectionScopeCosts(380_000, 3_800, 5_340), updateTaskKey: $keys[0][0], syncTaskKey: $keys[0][1], apiKeyLocation: new ApiKeyLocation(SettingsPath::of('Dashboard', 'API Keys'), '/web/#/dashboard/keys'), changes: [ConnectionChange::WatchHistory, ConnectionChange::MetadataLocks], fieldsNotGiven: ['collection'], readsAlbumNfo: true, changedFileCategories: ['video', 'audio', 'subtitle', 'text', 'image'], titleQuestionAnswers: $answers[0], folderIdTags: ['series' => ['[tvdbid-', '[tvdbid=', '[tmdbid-', '[tmdbid=', '[imdbid-', '[imdbid=', '{imdb-'], 'movie' => ['[tmdbid-', '[tmdbid=', '[imdbid-', '[imdbid=', '{imdb-']]),
-                new ConnectionTypeDescriptor('emby', ConnectionRole::MediaServer, 'Emby', 8096, 'emby', ScanRequests::Off, scanUnit: 'libraries', scanWeights: new ConnectionScanWeights(plainScan: 4, update: 7, deepUpdate: 10, rereadMediaInfo: 2, baseline: 2, heldAlbumMicroseconds: 97_000), tableAlias: 'eb', headerTag: null, incrementalWalk: true, scopeCosts: new ConnectionScopeCosts(220_000, 1_350, 2_710), updateTaskKey: $keys[1][0], syncTaskKey: $keys[1][1], apiKeyLocation: new ApiKeyLocation(SettingsPath::of('Settings', 'API Keys'), '/web/index.html#!/apikeys'), changes: [ConnectionChange::WatchHistory, ConnectionChange::MetadataLocks], fieldsNotGiven: ['collection'], changedFileCategories: ['video', 'audio', 'subtitle', 'text', 'image'], titleQuestionAnswers: $answers[1], folderIdTags: ['series' => ['{tvdb-', '[tvdbid-', '[tvdbid='], 'movie' => ['{tmdb-', '[tmdbid-', '[tmdbid=', '{imdb-', '[imdbid-', '[imdbid=']]),
+                new ConnectionTypeDescriptor('jellyfin', ConnectionRole::MediaServer, 'Jellyfin', 8096, 'jellyfin', ScanRequests::Off, scanUnit: 'libraries', scanWeights: new ConnectionScanWeights(plainScan: 4, update: 5, deepUpdate: 54, rereadMediaInfo: 2, baseline: 2, heldAlbumMicroseconds: 81_000), tableAlias: 'j', headerTag: 'JF', incrementalWalk: true, scopeCosts: new ConnectionScopeCosts(380_000, 3_800, 5_340), updateTaskKey: $keys[0][0], syncTaskKey: $keys[0][1], apiKeyLocation: new ApiKeyLocation(SettingsPath::of('Dashboard', 'API Keys'), '/web/#/dashboard/keys'), changes: [ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::MetadataLocks], fieldsNotGiven: ['collection'], readsAlbumNfo: true, changedFileCategories: ['video', 'audio', 'subtitle', 'text', 'image'], titleQuestionAnswers: $answers[0], folderIdTags: ['series' => ['[tvdbid-', '[tvdbid=', '[tmdbid-', '[tmdbid=', '[imdbid-', '[imdbid=', '{imdb-'], 'movie' => ['[tmdbid-', '[tmdbid=', '[imdbid-', '[imdbid=', '{imdb-']]),
+                new ConnectionTypeDescriptor('emby', ConnectionRole::MediaServer, 'Emby', 8096, 'emby', ScanRequests::Off, scanUnit: 'libraries', scanWeights: new ConnectionScanWeights(plainScan: 4, update: 7, deepUpdate: 10, rereadMediaInfo: 2, baseline: 2, heldAlbumMicroseconds: 97_000), tableAlias: 'eb', headerTag: null, incrementalWalk: true, scopeCosts: new ConnectionScopeCosts(220_000, 1_350, 2_710), updateTaskKey: $keys[1][0], syncTaskKey: $keys[1][1], apiKeyLocation: new ApiKeyLocation(SettingsPath::of('Settings', 'API Keys'), '/web/index.html#!/apikeys'), changes: [ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::MetadataLocks], fieldsNotGiven: ['collection'], changedFileCategories: ['video', 'audio', 'subtitle', 'text', 'image'], titleQuestionAnswers: $answers[1], folderIdTags: ['series' => ['{tvdb-', '[tvdbid-', '[tvdbid='], 'movie' => ['{tmdb-', '[tmdbid-', '[tmdbid=', '{imdb-', '[imdbid-', '[imdbid=']]),
             ],
             JellyfinModule::descriptors(),
         );
@@ -69,6 +70,7 @@ final class JellyfinModuleTest extends TestCase
             JellyfinFamilySyncService::class,
             JellyfinFamilyNotifyClient::class,
             JellyfinFamilyIdentityRefresher::class,
+            JellyfinFamilyShowOrders::class,
         ] as $service) {
             self::assertContains($service, $services);
         }

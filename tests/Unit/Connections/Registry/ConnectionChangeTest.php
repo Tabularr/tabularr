@@ -13,10 +13,10 @@ use PHPUnit\Framework\TestCase;
 /** The permissions of a connection: what Tabularr may change in its service. */
 final class ConnectionChangeTest extends TestCase
 {
-    public function testEveryMediaServerOffersWatchHistoryAndLocksAndPlexAloneItsEpisodeOrdersAndLibraryAgents(): void
+    public function testEveryMediaServerOffersWatchHistoryEpisodeOrdersAndLocksAndPlexAloneItsLibraryAgents(): void
     {
         self::assertSame(
-            ['emby' => [ConnectionChange::WatchHistory, ConnectionChange::MetadataLocks], 'jellyfin' => [ConnectionChange::WatchHistory, ConnectionChange::MetadataLocks], 'plex' => [ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::LibraryAgents, ConnectionChange::MetadataLocks]],
+            ['emby' => [ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::MetadataLocks], 'jellyfin' => [ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::MetadataLocks], 'plex' => [ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::LibraryAgents, ConnectionChange::MetadataLocks]],
             ConnectionTypeCatalog::changesByType(),
         );
     }

@@ -36,11 +36,11 @@ $several = $plan !== null && count($plan->shows) > 1;
     ?>
     <div data-set-order-of="<?= ViewEscape::escape($show->remoteId) ?>"<?= $index === 0 ? '' : ' hidden' ?>>
         <?php if ($rows === []): ?>
-            <p class="data-table-caption">Plex lists no episode of this series in this library.</p>
+            <p class="data-table-caption"><?= ViewEscape::escape($preview->server) ?> lists no episode of this series in this library.</p>
         <?php else: ?>
             <table class="data-table data-table--sm data-table--hover data-table--sticky so-list so-episodes">
                 <colgroup><col class="so-episodes__file"><col><col><col><col class="so-episodes__result"></colgroup>
-                <thead><tr><th>File</th><th>File Holds</th><th>Plex Shows Now</th><th>Plex Will Show</th><th>Result</th></tr></thead>
+                <thead><tr><th>File</th><th>File Holds</th><th><?= ViewEscape::escape($preview->server) ?> Shows Now</th><th><?= ViewEscape::escape($preview->server) ?> Will Show</th><th>Result</th></tr></thead>
                 <tbody>
                 <?php foreach ($rows as $episode): ?>
                     <tr data-set-order-change="<?= $episode->changes() ? '1' : '0' ?>" data-set-order-wrong="<?= $episode->result->notRight() ? '1' : '0' ?>" data-set-order-mix="<?= $preview->marksCanMoveOn($episode) ? '1' : '0' ?>">
@@ -51,8 +51,8 @@ $several = $plan !== null && count($plan->shows) > 1;
                         $thenTitle = $episode->then?->matched() === true ? $episode->then->title : 'Not matched';
                         ?>
                         <td<?= $holds === '' ? '' : ' data-so-label="File Holds"' . ValueTitle::attribute($holds) ?>><?= ViewEscape::escape($holds) ?></td>
-                        <td data-so-label="Plex Shows Now"<?= ValueTitle::attribute($nowTitle) ?>><?= ViewEscape::name($nowTitle) ?></td>
-                        <td data-so-label="Plex Will Show"<?= ValueTitle::attribute($thenTitle) ?>><?= ViewEscape::name($thenTitle) ?></td>
+                        <td data-so-label="<?= ViewEscape::escape($preview->server) ?> Shows Now"<?= ValueTitle::attribute($nowTitle) ?>><?= ViewEscape::name($nowTitle) ?></td>
+                        <td data-so-label="<?= ViewEscape::escape($preview->server) ?> Will Show"<?= ValueTitle::attribute($thenTitle) ?>><?= ViewEscape::name($thenTitle) ?></td>
                         <td data-so-label="Result"><?= Badge::html(OrderPreview::resultText($episode->result), OrderPreview::resultTone($episode->result), small: true) ?></td>
                     </tr>
                 <?php endforeach; ?>

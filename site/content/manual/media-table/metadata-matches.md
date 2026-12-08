@@ -136,7 +136,7 @@ Each view is named by a short term for the state of what it lists, and the term 
 | *Matched* | The order Tabularr numbers the series by, of TMDB or of TVDB, matches every file at its episode number, and no media server shows a file as the wrong episode. |
 | *Hidden* | You hid the series from its group. |
 | *Set by You* | You set the episode order Tabularr numbers the series by. |
-| *Set in Plex* | Tabularr set the series' episode order in Plex. |
+| *Set in Media Servers* | Tabularr set the order a media server shows the series in. |
 
 ### Media Server Matching, or Media Server
 

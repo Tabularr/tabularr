@@ -13,7 +13,7 @@ use App\Core\Models\Result;
 
 /**
  * Asks a media server to fetch a series' metadata again, which is when Plex adds the orders TMDB
- * offers for it, and forgets the series' kept read, so Set Episode Order in Plex reads it from
+ * offers for it, and forgets the series' kept read, so Set Episode Order in Media Servers reads it from
  * the server again.
  */
 readonly class ShowRefresh

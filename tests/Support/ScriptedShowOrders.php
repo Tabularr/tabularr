@@ -32,6 +32,12 @@ final class ScriptedShowOrders implements MediaServerShowOrders
     }
 
     #[Override]
+    public function numbersEpisodesByFile(): bool
+    {
+        return false;
+    }
+
+    #[Override]
     public function updating(Connection $connection, string $baseUrl, ServerShow $show): Result
     {
         $answer = array_shift($this->updating);

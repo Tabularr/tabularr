@@ -41,8 +41,8 @@ final class TaskCategoriesTest extends TestCase
         yield 'Set Audio Languages in Media Manager' => [UpdateMediaManagerFileLanguages::class, 'connections'];
         yield 'Join Video Parts' => [JoinVideoParts::class, 'manage'];
         yield 'Split Multi-Episode Files' => [SplitMultiEpisodeFile::class, 'manage'];
-        yield 'Lock Titles and Summaries in Plex' => [LockMetadataInPlex::class, 'metadata'];
-        yield 'Unlock Titles and Summaries in Plex' => [UnlockMetadataInPlex::class, 'metadata'];
+        yield 'Lock Titles and Summaries in Media Servers' => [LockMetadataInPlex::class, 'metadata'];
+        yield 'Unlock Titles and Summaries in Media Servers' => [UnlockMetadataInPlex::class, 'metadata'];
     }
 
     /** @param class-string $class */

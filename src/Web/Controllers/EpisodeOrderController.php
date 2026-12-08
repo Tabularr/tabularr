@@ -71,7 +71,7 @@ final class EpisodeOrderController
 
     /**
      * GET /ui/episode-orders/listed?titles=1,2, the sentence that says under which views of Episode
-     * Matching the series a finished Set Episode Order in Plex set are listed now.
+     * Matching the series a finished Set Episode Order in Media Servers set are listed now.
      */
     public function listed(Request $request): Response
     {

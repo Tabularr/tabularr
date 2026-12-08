@@ -216,7 +216,7 @@ No server is asked to read an album's file. Plex and Emby read no `album.nfo`, a
 
 A server is asked only when {page:Settings.Connections} lets it take Tabularr's changes under *Scan Requests*. Each server is asked once per title, a second apart, and the run does not wait for any of it.
 
-A server that does not answer is asked again every five minutes. A server paused because it answers as another server, as [Connections](../settings/connections.md#a-media-server-that-answers-as-another-server) says, is asked again the same way. After a day, {page:Settings.Events} names it, and *Refresh All Metadata* of its library reads the files instead. A series that another task is working on, such as [Set Episode Order in Plex](/manual/system-tasks/set-episode-order-in-plex), is asked about once that task is done.
+A server that does not answer is asked again every five minutes. A server paused because it answers as another server, as [Connections](../settings/connections.md#a-media-server-that-answers-as-another-server) says, is asked again the same way. After a day, {page:Settings.Events} names it, and *Refresh All Metadata* of its library reads the files instead. A series that another task is working on, such as [Set Episode Order in Media Servers](/manual/system-tasks/set-episode-order-in-media-servers), is asked about once that task is done.
 
 ### Write Poster Addresses
 

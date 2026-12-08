@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * The pager under the series of the Set Episode Order in Plex dialog for several, the shared one,
+ * The pager under the series of the Set Episode Order in Media Servers dialog for several, the shared one,
  * which `app/set-episode-order` asks for again from GET /partials/set-episode-order/pager when a
  * person moves to another page or picks a filter. Nothing shows while every series fits one page.
  *
