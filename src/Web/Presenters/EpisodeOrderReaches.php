@@ -426,7 +426,7 @@ final class EpisodeOrderReaches
         }
         $facts = self::plexmatchFacts($row);
         if ($line->fitsEvery()) {
-            return self::plexmatchShownWrong($row, $card, $facts, $shownWrong, $panel);
+            return self::plexmatchShownWrong($row, $card, $facts, $shownWrong, $panel, $dates, $today);
         }
         if ($facts->ordersDiffer) {
             return $panel(EpisodeOrderReach::NOT_POSSIBLE, 'The Plex libraries that hold this series show it in different orders, and one file cannot hold the numbers of both.');
@@ -470,14 +470,7 @@ final class EpisodeOrderReaches
      */
     private static function plexmatchAnotherFits(EpisodeOrderReviewRow $row, int $card, PlexmatchFacts $facts, DateFormatter $dates, ?string $today): EpisodeOrderReach
     {
-        $server = array_values(array_filter(self::servers($row), static fn(EpisodeOrderUser $user): bool => $user->kind === EpisodeOrderUser::SHOW_ORDER))[0] ?? null;
-        $other = $server === null ? null : self::otherFitting($row, $card, static function (int $index, EpisodeOrderLine $one) use ($row, $server, $dates, $today): string {
-            if ($row->isTvdb($one)) {
-                return ($today ?? $dates->today()) >= EpisodeOrderLine::OFFERED_UNTIL_DAY ? '' : $one->plexWish(ExternalIdScheme::Tvdb);
-            }
-
-            return in_array($index, $server->lists, true) ? $one->plexWish(ExternalIdScheme::Tmdb) : '';
-        });
+        [$server, $other] = self::plexFitting($row, $card, $dates, $today);
         if ($server === null || $other === null) {
             return new EpisodeOrderReach(EpisodeOrderReach::PLEXMATCH, '.plexmatch Files', EpisodeOrderReach::NOT_POSSIBLE, 'Plex lists ' . $facts->fittingListed . ', which has every file at its own episode number, so Tabularr writes no .plexmatch file, and Tabularr cannot set that order in Plex.');
         }
@@ -496,23 +489,49 @@ final class EpisodeOrderReaches
     }
 
     /**
+     * The first Plex server that holds the series, with the first order other than the card's that has
+     * every file at its own number and that Tabularr can set in that server, and that order's wish,
+     * or nulls.
+     *
+     * @return array{EpisodeOrderUser|null, array{EpisodeOrderLine, string}|null}
+     */
+    private static function plexFitting(EpisodeOrderReviewRow $row, int $card, DateFormatter $dates, ?string $today): array
+    {
+        $server = array_values(array_filter(self::servers($row), static fn(EpisodeOrderUser $user): bool => $user->kind === EpisodeOrderUser::SHOW_ORDER))[0] ?? null;
+        $other = $server === null ? null : self::otherFitting($row, $card, static function (int $index, EpisodeOrderLine $one) use ($row, $server, $dates, $today): string {
+            if ($row->isTvdb($one)) {
+                return ($today ?? $dates->today()) >= EpisodeOrderLine::OFFERED_UNTIL_DAY ? '' : $one->plexWish(ExternalIdScheme::Tvdb);
+            }
+
+            return in_array($index, $server->lists, true) ? $one->plexWish(ExternalIdScheme::Tmdb) : '';
+        });
+
+        return [$server, $other];
+    }
+
+    /**
      * The .plexmatch panel of an order that has every file at its own number while Plex shows files of
      * it as the wrong episode: Write Files where every Plex library shows the series in this order
      * and none reads NFO files, with the hints for exactly those files.
      *
      * @param \Closure(string, string, ?EpisodeOrderWayAction=): EpisodeOrderReach $panel
      */
-    private static function plexmatchShownWrong(EpisodeOrderReviewRow $row, int $card, PlexmatchFacts $facts, int $shownWrong, \Closure $panel): EpisodeOrderReach
+    private static function plexmatchShownWrong(EpisodeOrderReviewRow $row, int $card, PlexmatchFacts $facts, int $shownWrong, \Closure $panel, DateFormatter $dates, ?string $today): EpisodeOrderReach
     {
         $plex = array_filter(self::servers($row), static fn(EpisodeOrderUser $user): bool => $user->kind === EpisodeOrderUser::SHOW_ORDER);
         $files = $shownWrong === 1 ? 'the file' : 'the ' . CountFormatter::format($shownWrong) . ' files';
+        // Another order Plex lists may place the files right where this one does not, and Plex's panel offers its Set, so the hints come after it.
+        $other = self::plexFitting($row, $card, $dates, $today)[1];
+        $hints = $other === null
+            ? 'Every file has its own episode number in this order, but Plex lists the episodes of ' . $files . ' it shows as the wrong episode at other numbers, so no order Plex lists places ' . ($shownWrong === 1 ? 'it' : 'them') . ' right. The hints tell Plex the episode of ' . ($shownWrong === 1 ? 'that file' : 'each of those files') . ' alone.'
+            : 'Every file has its own episode number in this order, but Plex shows ' . CountFormatter::withNoun($shownWrong, 'file', 'files') . ' as the wrong episode. Plex lists ' . $other[0]->name() . ', which has every file at its number too, so set ' . $other[0]->name() . ' in Plex first. Where Plex still shows the ' . ($shownWrong === 1 ? 'file' : 'files') . ' wrong there, the hints tell Plex the episode of ' . ($shownWrong === 1 ? 'that file' : 'each of those files') . ' alone.';
 
         return match (true) {
             $facts->ordersDiffer => $panel(EpisodeOrderReach::NOT_POSSIBLE, 'The Plex libraries that hold this series show it in different orders, and one file cannot hold the numbers of both.'),
             array_any($plex, static fn(EpisodeOrderUser $user): bool => $user->orderUnread) => $panel(EpisodeOrderReach::NOT_POSSIBLE, 'Tabularr has not read the order Plex shows this series in yet, so it cannot tell whether hints would help. Get Latest from Plex reads it.'),
             array_any($plex, static fn(EpisodeOrderUser $user): bool => $user->line !== $card) => $panel(EpisodeOrderReach::NOT_POSSIBLE, 'The hints use the order Plex shows the series in, and that is not this order.'),
             $facts->readsNfo => $panel(EpisodeOrderReach::NOT_POSSIBLE, 'A Plex library that holds this series reads NFO files, which a .plexmatch file turns off.'),
-            default => $panel(EpisodeOrderReach::ACTION, 'Every file has its own episode number in this order, but Plex lists the episodes of ' . $files . ' it shows as the wrong episode at other numbers, so no order Plex lists places ' . ($shownWrong === 1 ? 'it' : 'them') . ' right. The hints tell Plex the episode of ' . ($shownWrong === 1 ? 'that file' : 'each of those files') . ' alone.', EpisodeOrderWayAction::WritePlexmatch),
+            default => $panel(EpisodeOrderReach::ACTION, $hints, EpisodeOrderWayAction::WritePlexmatch),
         };
     }
 

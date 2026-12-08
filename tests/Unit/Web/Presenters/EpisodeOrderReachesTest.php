@@ -570,6 +570,22 @@ final class EpisodeOrderReachesTest extends TestCase
         self::assertSame('Plex lists TMDB DVD, which has all 10 files at the same episode number, so set TMDB DVD in Plex rather than write hints.', $panel->why);
     }
 
+    /**
+     * EPISODE-MATCHING-WRONG-FILE-DIALOG: where the order Plex shows has every file at its number,
+     * Plex shows files of it wrong, and Plex lists another order that has every file at its number
+     * too, the .plexmatch panel names that order first, as the Plex panel does, and offers the hints
+     * for where Plex still shows the files wrong there, rather than say no order places them right.
+     */
+    public function testThePlexmatchPanelNamesAnotherFittingOrderBeforeItsHints(): void
+    {
+        $lines = [self::dvd(), self::aired(), self::tvdb()];
+        $wrong = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 2, 0, true, 'Plex')];
+        $panel = self::named(self::row($lines, [self::tabularr(2), self::plex(2, [0, 1, 2])], $wrong)->reaches(2, new DateFormatter(), self::AFTER_TVDB_STOP), '.plexmatch Files');
+
+        self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::WritePlexmatch], [$panel->state, $panel->action]);
+        self::assertSame('Every file has its own episode number in this order, but Plex shows 2 files as the wrong episode. Plex lists TMDB DVD, which has every file at its number too, so set TMDB DVD in Plex first. Where Plex still shows the files wrong there, the hints tell Plex the episode of each of those files alone.', $panel->why);
+    }
+
     private static function facts(EpisodeOrderReviewRow $row): PlexmatchFacts
     {
         return EpisodeOrderReaches::plexmatchFacts($row);
