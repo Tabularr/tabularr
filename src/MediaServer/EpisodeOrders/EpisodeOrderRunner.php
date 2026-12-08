@@ -362,7 +362,7 @@ final class EpisodeOrderRunner
         $noted->log($this->resultHandler, __METHOD__);
         $this->followUps->forget($connectionId, $target->titleId)->log($this->resultHandler, __METHOD__);
         if ($outcome->waiting !== [] && !$undo) {
-            $this->followUps->owe(new OrderFollowUp($connectionId, $target->titleId, $server->id, $shows[0]->guid, 0, $outcome->waiting, $outcome->marks, $outcome->marksKind))
+            $this->followUps->owe(new OrderFollowUp($connectionId, $target->titleId, $server->id, $shows[0]->guid, 0, $outcome->waiting, $outcome->kept(), $outcome->marksKind))
                 ->log($this->resultHandler, __METHOD__);
         }
 

@@ -24,6 +24,7 @@ final readonly class OrderOutcome
      * @param string $marks What became of the watch marks alone, which a later read keeps beside what it finds.
      * @param string $marksKind The kind of what became of the watch marks.
      * @param string $shown What the server showed right after the change, without the watch marks, '' for nothing to say.
+     * @param string $listed The sentence that names the files the server's list of the order gives another episode or none, '' for none.
      */
     public function __construct(
         public string $text,
@@ -33,7 +34,18 @@ final readonly class OrderOutcome
         public string $marks = '',
         public string $marksKind = '',
         public string $shown = '',
+        public string $listed = '',
     ) {}
+
+    /**
+     * What a later read of the server keeps beside what it finds: what became of the watch marks
+     * and the files the server's list of the order gives another episode, but not the files that
+     * waited, which the read itself says again.
+     */
+    public function kept(): string
+    {
+        return implode('. ', array_filter([$this->marks, $this->listed], static fn(string $part): bool => $part !== ''));
+    }
 
     /**
      * What became of the watch marks.
@@ -81,6 +93,6 @@ final readonly class OrderOutcome
         $seen = implode('. ', array_filter([$shown->listedWrongText(), $shown->waitingText()], static fn(string $part): bool => $part !== ''));
         $parts = array_values(array_filter([$this->text, $seen], static fn(string $part): bool => $part !== ''));
 
-        return new self(implode('. ', $parts), $this->kind, $this->settled, $shown->waiting, $this->text, $this->kind, $seen);
+        return new self(implode('. ', $parts), $this->kind, $this->settled, $shown->waiting, $this->text, $this->kind, $seen, $shown->listedWrongText());
     }
 }

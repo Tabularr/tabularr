@@ -906,6 +906,26 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         );
     }
 
+    /**
+     * A follow-up keeps what the run said of the files Plex's own list gives another episode, so the
+     * outcome a later read records still names them once no file waits (lab guest 1085, 2026-12-08,
+     * where the first read after a minute left the card with no outcome at all).
+     */
+    public function testAFollowUpKeepsTheFilesPlexsListGivesAnotherEpisode(): void
+    {
+        $this->orders->order = 'tvdbDvd';
+        $this->orders->lists['tvdbAiring'] = ['S01E01' => 'plex://new-a'];
+        $this->orders->lags = true;
+
+        $report = $this->setOrder('order:tvdbAiring');
+
+        self::assertStringStartsWith("Plex's list of the order gives 3 files another episode or none", $report->outcomes['Some Show']->text);
+        self::assertSame(
+            [['files' => 1, 'rest' => "Plex's list of the order gives 3 files another episode or none: S01E02 Two, S02E01 Three, and S02E02 Four"]],
+            array_map(static fn(array $row): array => ['files' => count(Json::decodeArrayOrEmpty(RowCast::string($row['waiting_json'] ?? null))), 'rest' => RowCast::string($row['outcome_rest'] ?? null)], $this->rows('SELECT waiting_json, outcome_rest FROM runtime.mediaserver_order_follow_ups')),
+        );
+    }
+
     private function zebra(): void
     {
         $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (2, 'Zebra', '/tv/Zebra', 'series', '" . self::NOW . "', '" . self::NOW . "')");
