@@ -114,8 +114,19 @@ final class EpisodeMatchByTitleTest extends TestCase
      */
     public function testAFileThatGivesItsEpisodeUpTakesTheOneItsTitleNames(): void
     {
+        /** @param list<string> $servers */
         $file = static fn(int $number, string $sonarr, string $date, string $title, array $servers): FileEpisode => new FileEpisode(
-            100 + $number, 1, $number, null, $sonarr, $date, 2700.0, [$number], 'Modern Marvels (1993) - S01E0' . $number . ' - [SDTV][x265] - ' . $title . '.mkv', $servers, '',
+            100 + $number,
+            1,
+            $number,
+            null,
+            $sonarr,
+            $date,
+            2700.0,
+            [$number],
+            'Modern Marvels (1993) - S01E0' . $number . ' - [SDTV][x265] - ' . $title . '.mkv',
+            $servers,
+            '',
         );
         $files = [
             $file(1, 'Fireworks', '1992-11-11', 'Grand Coulee Dam', ['296638']),
