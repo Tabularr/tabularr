@@ -11,6 +11,8 @@ use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Staging\StagedFile;
 use App\Tasks\Staging\StagedFileRole;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Staging\StagedOutput;
 use App\Tasks\User\Convert\ConvertToMkv;
 use App\Tasks\User\Convert\ConvertToMp4;
@@ -206,6 +208,32 @@ final class StagedFilesViewTest extends TestCase
         self::assertMatchesRegularExpression('~data-task="@needs-look"[^>]*>\s*<i[^>]*></i> Needs a look <b class="chip__count">1</b>~', $html);
         self::assertStringContainsString('data-needs-look', $html);
         self::assertMatchesRegularExpression('~<p class="sf-warnline"><i[^>]*></i> No black screen near 22:31, so the cut is at the chapter mark at 22:40.~', $html);
+    }
+
+    /**
+     * The sentence the task monitor shows below a split, such as why its cut is where it is, shows
+     * on the Staged Files row too, beside the file name rather than in a closed panel, so a person
+     * can tell which split to check before opening anything.
+     */
+    public function testARowShowsTheReportsSentenceBesideItsName(): void
+    {
+        $note = 'No black screen or chapter mark near 22:30, so the cut is at the exact half.';
+        $html = $this->render([new StagedOutput(
+            id: 8,
+            jobId: 12,
+            taskKey: TaskKeys::of(SplitMultiEpisodeFile::class),
+            mediaFileId: 40,
+            sourcePath: '/tv/Show S01E01-E02.mkv',
+            sourceSize: 2000,
+            sourceMtime: 1,
+            files: [],
+            bytes: 1990,
+            stagedAt: '2026-09-24 10:00:00',
+            report: FileReport::summary('Split into 2 parts, waiting in Staged Files')->withDetail(FileReportDetail::text($note)),
+        )]);
+
+        self::assertMatchesRegularExpression('~<span role="cell" class="sf-file">(?:(?!</span>\s*<div role="cell").)*<span class="sf-noteline"><i[^>]*></i> ' . preg_quote($note, '~') . '</span>~s', $html);
+        self::assertStringNotContainsString('data-needs-look', $html);
     }
 
     public function testNoRowNeedsALookSoThereIsNoPill(): void
