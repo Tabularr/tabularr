@@ -1077,13 +1077,16 @@ class EpisodeOrderReview
 
     /**
      * Tabularr's icon: on the order it numbers the series by, TMDB's or TVDB's as
-     * {@see numberedByTvdb()} says, or on the order a person chose, TMDB's or TheTVDB's, while
-     * Tabularr fetches the episodes in it. A Set in Tabularr and its Undo change the order the
-     * chain resolves the moment they are saved, and the fetch they queue writes the order it
-     * fetched as the stored request, so a person's order the stored request does not name yet
-     * waits for its fetch, and the icon is a spinner on that order's row. A TheTVDB order a person
-     * chose also waits while TMDB's rows still hold the TMDB order the person chose before, because
-     * Tabularr numbers the series by TMDB's order until TMDB is fetched again. A fetch that failed
+     * {@see numberedByTvdb()} says, or while Tabularr fetches the episodes a person's Set in
+     * Tabularr or its Undo asked for, on the order it numbers the series by once the fetch has
+     * finished. A Set in Tabularr and its Undo change the order the chain resolves the moment they
+     * are saved, and each fetch they queue writes the order it fetched as the stored request, so a
+     * provider whose stored request does not name the order the chain resolves yet waits for its
+     * fetch, and the icon is a spinner on the row of the order the person chose, or after an Undo
+     * to the default, of the order Tabularr chooses itself, which {@see tvdbOnceFetched()} says.
+     * A TheTVDB order a person chose also waits while TMDB's rows still hold the TMDB order the
+     * person chose before, because Tabularr numbers the series by TMDB's order until TMDB is
+     * fetched again. A fetch that failed
      * since the person set the order clears the stored request and says why, and the icon is the
      * failure's mark. An order no person set or took back waits for no fetch here, because nothing
      * queued one, so its icon stays on the order the episodes are stored in.
@@ -1099,9 +1102,13 @@ class EpisodeOrderReview
         $tmdb = $this->service(ExternalIdScheme::Tmdb);
         $tvdb = $this->service(ExternalIdScheme::Tvdb);
         $chosen = array_find_key($wanted, static fn(ResolvedEpisodeOrder $order): bool => $order->source === EpisodeOrderSource::User);
-        foreach ($chosen !== null ? [$chosen] : [$tmdb, $tvdb] as $service) {
-            $behind = $service === $chosen && ($service === $tvdb) !== self::numberedByTvdb($row);
-            $waits = $this->waitsFor($row, $lines, $service, $wanted[$service] ?? null, $times[$service] ?? null, $behind, $managedBy);
+        $pending = array_values(array_filter([$tmdb, $tvdb], fn(string $service): bool => $this->pending($row, $service, $wanted[$service] ?? null)));
+        // The provider Tabularr numbers the series by once every fetch the person queued has finished.
+        $target = $chosen ?? (self::tvdbOnceFetched($lines, $wanted, $tmdb, $tvdb) ? $tvdb : $tmdb);
+        // A person's order waits for its own fetch, and a TheTVDB one also while TMDB's rows still number the series.
+        $waiting = $chosen !== null ? in_array($chosen, $pending, true) || ($chosen === $tvdb) !== self::numberedByTvdb($row) : $pending !== [];
+        if ($waiting) {
+            $waits = $this->waitsFor($row, $lines, $target, $wanted[$target] ?? null, $times[$target] ?? null, $managedBy);
             if ($waits !== null) {
                 return $waits;
             }
@@ -1119,23 +1126,64 @@ class EpisodeOrderReview
     }
 
     /**
-     * Tabularr's icon while the episodes of the series wait to be fetched in the order of one
-     * provider a person set or took back, as {@see tabularrUser()} says, or null where they wait for
-     * nothing.
+     * Whether the episodes of one provider wait to be fetched in the order a person set or took
+     * back: the order the chain resolves is a person's, or the provider's row was fetched in one,
+     * and the row is not stored in the order the chain resolves now.
+     *
+     * @param array<string, mixed> $row
+     */
+    private function pending(array $row, string $service, ?ResolvedEpisodeOrder $wanted): bool
+    {
+        $column = $service === $this->service(ExternalIdScheme::Tmdb) ? 'episode_order' : 'tvdb_order';
+        $personal = $wanted?->source === EpisodeOrderSource::User || RowCast::string($row[$column . '_source'] ?? null) === EpisodeOrderSource::User->value;
+
+        return $wanted !== null && $personal && RowCast::nullableString($row[$column . '_request'] ?? null) !== $wanted->requestKey();
+    }
+
+    /**
+     * Whether Tabularr numbers the series by TheTVDB's order once each provider's episodes are
+     * stored in the order the chain resolves now, by the rule {@see MetadataProviderNumberingRow}
+     * holds over the stored sources, here over the sources the chain resolves: TheTVDB holds the
+     * series' episodes, and TMDB holds none, or a person chose TheTVDB's order and not TMDB's, or
+     * Sonarr's order decides, on TheTVDB or on TMDB in the same kind, and neither a person nor a
+     * media server chose TMDB's.
+     *
+     * @param list<EpisodeOrderLine> $lines
+     * @param array<string, ResolvedEpisodeOrder> $wanted
+     */
+    private static function tvdbOnceFetched(array $lines, array $wanted, string $tmdb, string $tvdb): bool
+    {
+        $onTvdb = $wanted[$tvdb] ?? null;
+        $onTmdb = $wanted[$tmdb] ?? null;
+        if ($onTvdb === null || !array_any($lines, static fn(EpisodeOrderLine $line): bool => $line->service === $tvdb)) {
+            return false;
+        }
+        if ($onTmdb === null || !array_any($lines, static fn(EpisodeOrderLine $line): bool => $line->service === $tmdb)) {
+            return true;
+        }
+        $manager = EpisodeOrderSource::MediaManager;
+
+        return ($onTvdb->source === EpisodeOrderSource::User && $onTmdb->source !== EpisodeOrderSource::User)
+            || (($onTvdb->source === $manager || ($onTmdb->source === $manager && $onTvdb->order === $onTmdb->order))
+                && !in_array($onTmdb->source, [EpisodeOrderSource::User, EpisodeOrderSource::MediaServer], true));
+    }
+
+    /**
+     * Tabularr's icon while it waits for a fetch a person queued, on the order of the provider it
+     * numbers the series by once that fetch has finished, as {@see tabularrUser()} says, or null
+     * where the chain resolves no order of that provider.
      *
      * @param array<string, mixed> $row
      * @param list<EpisodeOrderLine> $lines
      * @param array{chosenAt: string, changedAt: string}|null $times When a person last set the provider's order and when its rows last changed.
-     * @param bool $behind Whether the order is fetched but Tabularr still numbers the series by the other provider's order.
      */
-    private function waitsFor(array $row, array $lines, string $service, ?ResolvedEpisodeOrder $wanted, ?array $times, bool $behind, string $managedBy): ?EpisodeOrderUser
+    private function waitsFor(array $row, array $lines, string $service, ?ResolvedEpisodeOrder $wanted, ?array $times, string $managedBy): ?EpisodeOrderUser
     {
-        $column = $service === $this->service(ExternalIdScheme::Tmdb) ? 'episode_order' : 'tvdb_order';
-        $stored = RowCast::nullableString($row[$column . '_request'] ?? null);
-        $personal = $wanted?->source === EpisodeOrderSource::User || RowCast::string($row[$column . '_source'] ?? null) === EpisodeOrderSource::User->value;
-        if ($wanted === null || !$personal || ($stored === $wanted->requestKey() && !$behind)) {
+        if ($wanted === null) {
             return null;
         }
+        $column = $service === $this->service(ExternalIdScheme::Tmdb) ? 'episode_order' : 'tvdb_order';
+        $stored = RowCast::nullableString($row[$column . '_request'] ?? null);
         $line = self::lineOf($lines, $service, $wanted);
         $name = $line !== null ? $lines[$line]->name() : self::providerLabel($service) . ' ' . ($wanted->name !== '' ? $wanted->name : $wanted->order->label());
         $failure = RowCast::string($row['fetch_failure'] ?? null);

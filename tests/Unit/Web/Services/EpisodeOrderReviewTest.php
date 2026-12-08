@@ -1978,6 +1978,12 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
         $numbered = $this->tabularrOn(['episode_order_source' => 'media_manager', 'tvdb_order' => 'dvd', 'tvdb_order_request' => 'dvd', 'tvdb_order_source' => 'user', 'numbered_by_tvdb' => 1] + $row, [$tmdb, new EpisodeOrderLine('thetvdb', 'TVDB', 'DVD', 'dvd:', [1 => 2], null, true)], $wanted);
         self::assertSame([1, '', 'Tabularr numbers this series by TVDB DVD (your choice).'], [$numbered?->line, $numbered?->state, $numbered?->why]);
+
+        // An Undo to the default leaves TMDB's rows in the order the person set until TMDB is fetched again, and Sonarr's order then decides.
+        $aired = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], null, false);
+        $default = [self::TMDB => new ResolvedEpisodeOrder(EpisodeOrder::Aired, EpisodeOrderSource::MediaManager), 'thetvdb' => new ResolvedEpisodeOrder(EpisodeOrder::Aired, EpisodeOrderSource::MediaManager)];
+        $undone = $this->tabularrOn(['episode_order' => 'dvd', 'episode_order_request' => 'dvd'] + $row, [$tmdb, $aired], $default);
+        self::assertSame([1, EpisodeOrderUser::WAITING], [$undone?->line, $undone?->state], 'The spinner stands on TVDB Aired, which Tabularr numbers the series by once TMDB is fetched again.');
     }
 
     /**
