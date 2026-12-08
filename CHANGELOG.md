@@ -1315,9 +1315,9 @@ changed anything.
   stepper and over its list, as its row in the More menu and its button are, because it moves files
   to the trash.
 - **Docs — The website's home page and footer separate their parts without a middle dot.** The label
-  above the home page's title shows the version and Media Library Manager apart by a space, and the
-  footer joins its credit and its years with a comma. The title in the browser's tab stays as it
-  was.
+  above the home page's title shows the version and the words under the logo apart by a space, and
+  the footer joins its credit and its years with a comma. The title in the browser's tab stays as
+  it was.
 - **Internal — The GitHub release's text ends with a link to every change since the release
   before.** `tools/prepare-release.php` ends `POST.md` with GitHub's Full Changelog line, which
   compares the release's tag with the tag of the newest release below it in `CHANGELOG.md`, so the
