@@ -783,11 +783,18 @@ final class TitleTagEditorControllerTest extends TestCase
         }
     }
 
-    public function testDeletingAGroupUngroupsItsTagsAndReloadsThePage(): void
+    /**
+     * The page stays: the dialog closes, and the refresh it triggers draws the nav and the pane
+     * again in place, where a pane that showed the group shows Ungrouped.
+     */
+    public function testDeletingAGroupUngroupsItsTagsAndClosesTheDialogInPlace(): void
     {
         $response = $this->controller->deleteGroup(new Request('POST', '/ui/tags/groups/delete', [], [], ['id' => '1']));
 
-        self::assertSame('/settings/tags', $response->getHeaders()['HX-Redirect'] ?? null);
+        self::assertArrayNotHasKey('HX-Redirect', $response->getHeaders());
+        self::assertArrayNotHasKey('HX-Refresh', $response->getHeaders());
+        self::assertSame('', $response->getBody());
+        self::assertStringContainsString('title-tags-refresh', $response->getHeaders()['HX-Trigger'] ?? '');
         self::assertSame([], $this->rows('SELECT id FROM tag_groups'));
         self::assertSame(['title.tags.changed'], array_column($this->published, 'event_type'));
         self::assertSame([['']], $this->rows("SELECT COALESCE(group_id, '') FROM tags WHERE id = 1"));

@@ -209,9 +209,12 @@ class ServarrTagProcessor
     }
 
     /**
-     * @return array<array{id: int, label: string, tag: array<string, mixed>}>
+     * The item's tags, or null when the app did not answer the read of the item, so a caller can
+     * tell a title with no tags from one whose tags it could not read.
+     *
+     * @return array<array{id: int, label: string, tag: array<string, mixed>}>|null
      */
-    public function getTags(ServarrContext $context, int $itemId): array
+    public function getTags(ServarrContext $context, int $itemId): ?array
     {
         $entityType = $context->getEntityLabel();
         $this->logger->debug(sprintf('getTags: %s ID %d', $entityType, $itemId), LogCategory::forClass(self::class));
@@ -219,7 +222,7 @@ class ServarrTagProcessor
         $item = $this->servarrItemClient->getItem($context, $itemId);
         if ($item === null) {
             $this->logger->debug(sprintf('getItem returned null for %s ID %d.', $entityType, $itemId), LogCategory::forClass(self::class));
-            return [];
+            return null;
         }
         /** @var array{tags?: array<int>} $item */
 

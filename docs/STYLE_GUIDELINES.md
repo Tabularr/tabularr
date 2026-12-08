@@ -2512,7 +2512,9 @@ Stylesheet `toast.css`, and one module, `app/toast`, which exports `toast.succes
 dismisses itself.
 
 A toast finds its own place from the element the reader last pressed or focused, so a caller
-names nothing. It takes the first of these that applies.
+names nothing, because the answer to a click shows beside what was clicked, which is part 5 of
+CODING_STANDARDS "The page stays where the person left it". A caller whose button left the page
+names an anchor instead. It takes the first of these that applies.
 
 | Place | When | Draws |
 |---|---|---|

@@ -260,11 +260,12 @@ final class ServarrTagProcessorTest extends TestCase
     }
 
     /**
-     * Empty or unavailable item tags require no catalog request.
+     * An item with no tags has none, and an item whose read went unanswered has null, and neither
+     * loads the tag catalog.
      * @param array<string, mixed>|null $item
      */
     #[DataProvider('emptyItems')]
-    public function testGetTagsReturnsEmptyWithoutLoadingTheCatalog(?array $item): void
+    public function testGetTagsOfAnItemWithNoTagsOrNoAnswerLoadsNoCatalog(?array $item): void
     {
         $logger = self::createStub(LoggerInterface::class);
         $items = self::createStub(ServarrItemClient::class);
@@ -273,10 +274,15 @@ final class ServarrTagProcessorTest extends TestCase
         $tags->expects(self::never())->method('getAllTagsMap');
         $processor = new ServarrTagProcessor($logger, self::createStub(HttpClient::class), new StringUtils($logger), $items, $tags);
 
-        self::assertSame([], $processor->getTags($this->context('sonarr'), 101));
+        self::assertSame($item === null ? null : [], $processor->getTags($this->context('sonarr'), 101));
     }
 
-    /** @return iterable<string, array{array<string, mixed>|null}> */
+    /**
+     * An item the app did not answer the read of has unknown tags, which null says, so a caller
+     * does not take them for none.
+     *
+     * @return iterable<string, array{array<string, mixed>|null}>
+     */
     public static function emptyItems(): iterable
     {
         yield 'missing item' => [null];

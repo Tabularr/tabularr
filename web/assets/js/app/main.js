@@ -42,6 +42,7 @@ import "app/modal-art";
 import "app/selection-band";
 import "app/combobox";
 import "app/live-morph";
+import "app/region-refresh";
 import "app/service-icons";
 import "app/service-icon-catalog";
 import {getCombobox, initComboboxAuto} from "app/combobox";

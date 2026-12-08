@@ -16,7 +16,7 @@ use App\Web\Setup\SetupTriggers;
 $base = $app['address'] !== '' ? $app['address'] : 'http://…';
 $waits = $app['triggerUid'] === '';
 ?>
-<dl class="setup-adds__list"<?= $waits ? ' hx-get="/setup/automation/adds?app=' . ViewEscape::escape(rawurlencode($app['id'])) . '" hx-trigger="setup-webhooks-updated from:body, live-updates-opened from:body" hx-swap="outerHTML"' : '' ?>>
+<dl id="setup-adds-<?= ViewEscape::escape($app['id']) ?>" class="setup-adds__list"<?= $waits ? ' hx-get="/setup/automation/adds?app=' . ViewEscape::escape(rawurlencode($app['id'])) . '" hx-trigger="setup-webhooks-updated from:body, live-updates-opened from:body" hx-swap="outerHTML" data-live-morph' : '' ?>>
     <?php if ($app['subtitles']): ?>
     <dt>Setting</dt>
     <dd>The webhook in the settings of <?= ViewEscape::name($app['name']) ?>, turned on</dd>

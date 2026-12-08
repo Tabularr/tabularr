@@ -32,7 +32,7 @@ use App\Web\Config\Icon;
  * {@see StagedChangesPresenter}.
  *
  * @phpstan-type StagedOutputView array{index: int, name: string, path: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool}
- * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{original: string, output: string, percent: string, diff: string, state: string, fill: float}, outputs: list<StagedOutputView>, cuts: list<array{at: string, share: float, width: float, label: string}>, hasChanges: bool, reviewReason: string|null, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null}
+ * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{original: string, output: string, percent: string, diff: string, state: string, fill: float}, outputs: list<StagedOutputView>, cuts: list<array{at: string, share: float, width: float, label: string}>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null}
  */
 final class StagedFilesPresenter
 {
@@ -242,11 +242,31 @@ final class StagedFilesPresenter
             // The reason of a row recorded before its install says the run stopped, which is not
             // true while the run is still installing.
             'reviewReason' => $installing ? null : $row->reviewReason,
+            'notes'        => self::notes($row),
             'accepting'    => $accepting || $installing,
             'installing'   => $installing,
             'trashed'      => $trashed,
             'originalInTrash' => $this->originalInTrash($row),
         ];
+    }
+
+    /**
+     * The report's sentences, which the task monitor shows below the file, such as why a split's
+     * cut is where it is. The reason a look is asked for is left out, because the row's warn line
+     * gives it.
+     *
+     * @return list<string>
+     */
+    private static function notes(StagedOutput $row): array
+    {
+        $notes = [];
+        foreach ($row->report === null ? [] : $row->report->details as $detail) {
+            if ($detail->kind === FileReportDetail::TEXT && $detail->text !== '' && $detail->text !== $row->reviewReason) {
+                $notes[] = $detail->text;
+            }
+        }
+
+        return $notes;
     }
 
     /**

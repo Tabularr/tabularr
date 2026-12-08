@@ -150,6 +150,22 @@
     align-self: center;
 }
 
+/* A button whose label leaves the message too little room beside it goes under the message,
+   at the message's start, and the close button stays at the top right. toast.js adds the
+   class after it measures the message. */
+.toast--action-below {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: start;
+    row-gap: var(--space-6);
+}
+
+.toast--action-below .toast__action {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+}
+
 .toast__close {
     flex-shrink: 0;
     border: none;

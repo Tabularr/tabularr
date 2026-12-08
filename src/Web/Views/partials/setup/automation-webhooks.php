@@ -36,7 +36,7 @@ $waits = array_map(static fn(SetupWebhookJob $job): string => $job->name, $runni
 $seconds = $webhookRun === null ? 0 : SetupWebhookJobs::secondsUntilSettled($webhookRun, $now);
 $failedLines = implode(' ', array_map(static fn(SetupWebhookJob $job): string => $job->line, $failed));
 ?>
-<div class="setup-checks" data-setup-webhook-results data-setup-webhook-state="<?= ViewEscape::escape($state) ?>"<?php if ($running !== []): ?> data-setup-webhook-waits="<?= ViewEscape::jsonAttribute($waits) ?>" data-setup-webhook-seconds="<?= (int) $seconds ?>"<?php endif; ?><?php if ($failed !== []): ?> data-setup-webhook-failed="<?= ViewEscape::escape($failedLines) ?>"<?php endif; ?> hx-get="/setup/automation/webhooks" hx-trigger="setup-webhooks-updated from:body, live-updates-opened from:body" hx-swap="outerHTML" aria-live="polite"><?php if ($webhookRun !== null): ?>
+<div id="setup-webhook-results" class="setup-checks" data-setup-webhook-results data-setup-webhook-state="<?= ViewEscape::escape($state) ?>"<?php if ($running !== []): ?> data-setup-webhook-waits="<?= ViewEscape::jsonAttribute($waits) ?>" data-setup-webhook-seconds="<?= (int) $seconds ?>"<?php endif; ?><?php if ($failed !== []): ?> data-setup-webhook-failed="<?= ViewEscape::escape($failedLines) ?>"<?php endif; ?> hx-get="/setup/automation/webhooks" hx-trigger="setup-webhooks-updated from:body, live-updates-opened from:body" hx-swap="outerHTML" data-live-morph aria-live="polite"><?php if ($webhookRun !== null): ?>
     <?php foreach ($webhookRun->jobs as $job): ?>
         <?php $name = ViewEscape::escape($job->name); ?>
         <?php if ($job->isRunning()): ?>

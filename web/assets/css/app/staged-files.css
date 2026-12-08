@@ -290,6 +290,16 @@
     overflow: hidden;
 }
 
+/* A sentence of the task's report under the name, such as why a split's cut is where it is,
+   which the task monitor shows below the same file. It wraps, because it is read whole. */
+.sf-noteline {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-4);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
 /* Size: the original, an arrow and the output over the meter, with the ratio and the
    difference beside them. The meter's track is the original and its fill is the output,
    at the height of the dashboard's result bar. */

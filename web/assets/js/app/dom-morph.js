@@ -50,10 +50,22 @@ export function morphChildren(current, next, options = {}) {
             byId.set(child.id, child);
         }
     }
+    const incomingIds = new Set(Array.from(next.children).map((child) => child.id).filter((id) => id !== ""));
     /** @type {ChildNode | null} */
     let cursor = current.firstChild;
     for (const incoming of Array.from(next.childNodes)) {
         const match = matchFor(incoming, cursor, byId);
+        // When only text and keyed elements the new markup no longer holds lie between the cursor
+        // and the match, they leave rather than the match moving back to the cursor, because a
+        // move takes the element out of the page for a moment, which takes the focus off it in
+        // a browser.
+        if (match !== null && match !== cursor && onlyLeavingBefore(cursor, match, incomingIds)) {
+            while (cursor !== null && cursor !== match) {
+                const stale = cursor;
+                cursor = cursor.nextSibling;
+                stale.remove();
+            }
+        }
         if (match === null) {
             current.insertBefore(incoming, cursor);
             continue;
@@ -97,6 +109,26 @@ function matchFor(incoming, cursor, byId) {
         return cursor.id === "" && incoming instanceof Element && cursor.tagName === incoming.tagName ? cursor : null;
     }
     return cursor;
+}
+
+/**
+ * Whether `match` follows `cursor` with nothing between them but text and keyed elements the new
+ * markup no longer holds.
+ *
+ * @param {ChildNode | null} cursor
+ * @param {ChildNode} match
+ * @param {Set<string>} incomingIds
+ */
+function onlyLeavingBefore(cursor, match, incomingIds) {
+    for (let node = cursor; node !== null; node = node.nextSibling) {
+        if (node === match) {
+            return true;
+        }
+        if (node instanceof Element && (node.id === "" || incomingIds.has(node.id))) {
+            return false;
+        }
+    }
+    return false;
 }
 
 /** @param {Element} current @param {Element} next */

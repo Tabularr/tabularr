@@ -384,6 +384,16 @@ enforces.
   swaps them, and Mercure pushes live updates, so nothing polls. JS is native ES modules under
   `web/assets/js/app/` with no bundler and no build step, one concern per module, and only
   `main.js` touches `window`.
+- The page stays where the person left it, because Tabularr behaves as a desktop app rather than
+  a website. An action never reloads the page or goes elsewhere and draws again only the row, the
+  card, or the count it changed. A dialog closes back to the same scroll, folds, filter, page,
+  and selection, with the focus on what opened it or its nearest neighbor. A live update patches
+  in place through `data-live-morph`, an item that leaves its view leaves where it was, and the
+  answer to a click shows beside it. Only a control whose name says it goes somewhere navigates,
+  and a reload or a redirect happens only where the whole app changed under the page, such as a
+  sign-in, a restore, a migration, or the server back after a restart. `PageStaysInPlaceTest`
+  holds the reasoned allowlist of those places and the live regions.
+  ([CODING_STANDARDS.md](CODING_STANDARDS.md#the-page-stays-where-the-person-left-it))
 - A CSS class belongs to one stylesheet listed in `tools/css-ownership.json`. A feature class is
   used only by its feature, a shared class lives in a component file under a name without a
   feature word, and a UI pattern that has a component is used through that component and its size

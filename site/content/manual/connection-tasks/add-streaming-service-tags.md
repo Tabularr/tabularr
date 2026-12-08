@@ -25,12 +25,12 @@ The same episode from two streaming services differs in its picture, its audio t
 
 <!-- task:summary ae01d58d -->
 
-1. It finds the Sonarr or Radarr connection whose root folder holds the file, and reads the title's tags.
+1. It finds the Sonarr or Radarr connection whose root folder holds the file, and reads the title's tags. When Sonarr or Radarr does not answer, the file fails with "The media manager did not answer when Tabularr asked for the tags of this title", and so do the title's other files in the run, without asking again, so the next run tags them.
 2. A title with the *Opt-Out Tag* is skipped.
 3. With *Remove Duplicate Service Tags* on, a title with two or more tags from *Streaming Services to Tag* keeps the one listed first and loses the rest.
 4. It reads the streaming service from the file's name.
 5. A service in *Streaming Services to Tag* becomes its code in lower case. A title that already has another tag from the list keeps that one and gets no second.
-6. It sends each change to Sonarr or Radarr, which creates the tag when it does not exist yet. A dry run sends nothing.
+6. It sends each change to Sonarr or Radarr, which creates the tag when it does not exist yet. A dry run sends nothing, and counts a tag it would add to a title once, so the title's other files read as already tagged, as they do in a real run.
 
 The task monitor lists the tags added, removed, and kept on each title, and a dry run says how many duplicate tags it would remove.
 

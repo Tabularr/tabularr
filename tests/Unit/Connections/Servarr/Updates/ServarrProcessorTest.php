@@ -932,7 +932,7 @@ final class ServarrProcessorTest extends TestCase
     {
         $this->contextProcessor->method('create')->willReturn($guard === 'context' ? null : $this->context);
         $this->contextProcessor->method('extractExternalId')->willReturn($guard === 'external' ? null : '123');
-        $this->titleResolver->method('resolve')->willReturn(Result::dependencyFailure('Unresolved'));
+        $this->titleResolver->method('resolve')->willReturn($guard === 'external' ? Result::invalidArgumentFailure('Main has not matched this title yet.') : Result::dependencyFailure('Unresolved'));
         $delegate = match ($operation) {
             'getTags' => $this->tagProcessor,
             'getFilesByTitlePath' => $this->filesClient,
@@ -960,12 +960,18 @@ final class ServarrProcessorTest extends TestCase
         self::assertSame($expected, $actual);
     }
 
-    /** @return iterable<string, array{string, string, mixed}> */
+    /**
+     * The tags of a title no connection covers or Tabularr has no id for are none, and of a title
+     * whose lookup went unanswered null, so Add Release Group Tags does not read a silent manager
+     * as a title with no tags.
+     *
+     * @return iterable<string, array{string, string, mixed}>
+     */
     public static function unavailableOperations(): iterable
     {
         foreach (['context', 'external', 'lookup'] as $guard) {
             foreach ([
-                'getTags' => [],
+                'getTags' => $guard === 'lookup' ? null : [],
                 'getFilesByTitlePath' => null,
                 'editFiles' => null,
                 'renameTitleDirectory' => false,
