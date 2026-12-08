@@ -101,7 +101,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
             <h2 class="pm-row-title"><?= ViewEscape::escape(TitleYear::name($row->title, $row->year)) ?></h2>
             <p class="pm-row-folder"><span data-tooltip="The title's folder"><?= ViewEscape::name($row->folder) ?></span></p>
             <p class="pm-row-facts">
-                <?php foreach ($row->factTexts() as $fact): ?>
+                <?php foreach ($row->factTexts(withFit: false) as $fact): ?>
                     <span><?= $fact->namedHtml() ?></span>
                 <?php endforeach; ?>
                 <?php if ($row->tmdbId !== ''): ?><span><?= SiteIdLink::withCopy('TMDB', $row->tmdbId, $row->tmdbUrl) ?></span><?php endif; ?>

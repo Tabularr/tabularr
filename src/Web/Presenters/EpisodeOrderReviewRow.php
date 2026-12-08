@@ -233,6 +233,18 @@ final readonly class EpisodeOrderReviewRow
         });
     }
 
+    /** Whether {@see detailText()} names the order that matches every file, which {@see reason()} says too. */
+    private function detailNamesFit(): bool
+    {
+        $best = $this->counted();
+
+        return $best?->score !== null && $best->total() > 0 && match ($this->group) {
+            EpisodeOrderGroup::Switch => $this->fitting($best) !== null,
+            EpisodeOrderGroup::Needs => $this->ordersFetched && $best->fitsEvery(),
+            default => false,
+        };
+    }
+
     /**
      * The line over the Order tab's season table, which names the group the series is listed in
      * on Episode Matching with the area, such as "Episode: Order Found", because the tab is outside
@@ -325,17 +337,19 @@ final readonly class EpisodeOrderReviewRow
     }
 
     /**
-     * {@see facts()}, each with the name of an order it names kept apart for the view.
+     * {@see facts()}, each with the name of an order it names kept apart for the view. Without
+     * `$withFit` they leave out the order that matches every file, which an Episode Matching card
+     * says in its callout through {@see reason()}, so the card says it once.
      *
      * @return list<OrderNamedText>
      */
-    public function factTexts(): array
+    public function factTexts(bool $withFit = true): array
     {
         $seasons = count(array_filter(array_keys($this->onDisk), static fn(int $season): bool => $season >= 1));
         $episodes = array_sum($this->onDisk);
 
         return array_values(array_filter([
-            $this->detailText(),
+            $withFit || !$this->detailNamesFit() ? $this->detailText() : OrderNamedText::of(''),
             OrderNamedText::of(ucfirst($this->status)),
             OrderNamedText::of(CountFormatter::withNoun($seasons, 'season', 'seasons') . ', ' . CountFormatter::withNoun($episodes, 'episode', 'episodes')),
         ], static fn(OrderNamedText $fact): bool => (string) $fact !== ''));

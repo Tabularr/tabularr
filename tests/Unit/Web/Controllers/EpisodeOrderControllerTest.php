@@ -225,7 +225,7 @@ final class EpisodeOrderControllerTest extends TestCase
         $name = '<span class="order-name">TMDB Absolute from &lt;Aired&gt;</span>';
         $card = $this->render('partials/review-matches-order-card.php', ['row' => $row]);
 
-        self::assertStringContainsString('<span>' . $name . ' matches every file</span>', $card);
+        self::assertStringNotContainsString('<span>' . $name . ' matches every file</span>', $card, 'The card names the order that matches every file once, in its callout.');
         self::assertStringContainsString($name . ' has all 2&nbsp;files at the same episode number', $card);
         self::assertStringNotContainsString('<span class="order-name"><span', $card, 'A name is escaped once.');
 
