@@ -333,6 +333,34 @@ final class PlexChangeFeedTest extends TestCase
     }
 
     /**
+     * A read in parts goes on in the section it stopped in, and a section listed before that one
+     * was read whole by an earlier part of the same read, from the same moment, so it is not asked
+     * again. Asked again, a section that holds a part's worth of changes by itself, as after Plex
+     * saved a large library again, would fill every later part and the read would never reach the
+     * section it stopped before, so the cursor would never move and that section's changes would
+     * never be read.
+     */
+    public function testAReadInPartsReachesTheSectionItStoppedBeforeAndAsksNoEarlierSectionAgain(): void
+    {
+        $listed = [];
+        $feed = new PlexChangeFeed($this->manyItems($listed), self::createStub(ConnectionRegistry::class));
+        $state = ['server' => 'machine-1', 'section:1' => '2:2', 'section:2' => '2:2'];
+        $keys = [];
+        $complete = false;
+        for ($part = 1; $part <= 5 && !$complete; $part++) {
+            $page = $feed->changesSince($this->connection(), new ConnectionChangeQuery(1795244400, $state, 2000))->getValue();
+            array_push($keys, ...self::ratingKeys($page->changes));
+            $state = $page->state;
+            $complete = $page->complete;
+        }
+
+        self::assertTrue($complete, 'The read finishes in a few parts.');
+        self::assertSame(4000, count(array_unique($keys)), 'Every item of both sections is named.');
+        self::assertSame(4000, count($keys), 'No item is named twice, because no section is asked again.');
+        self::assertSame(['2:2', '2:2'], [$state['section:1'], $state['section:2']]);
+    }
+
+    /**
      * One show section that lists `$listing` as it stands at each request, after `$before` ran.
      *
      * @param list<string> $listing
