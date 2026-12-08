@@ -348,7 +348,10 @@ final class AskConnectionsToRescanTest extends TestCase
         self::assertSame([PathNormalizer::normalize($title) => 3], $this->holds->jobs(), 'The run itself keeps the hold.');
     }
 
-    /** A title another run already waits for is left to that run, which the file's row names. */
+    /**
+     * A title another run already waits for is left to that run, which the file's row names, and
+     * that run looks at the title's busy files again, so nobody has to retry them by hand.
+     */
     public function testATitleAnotherRunWaitsForIsLeftToThatRun(): void
     {
         $title = $this->busyTitle('busy');
@@ -356,6 +359,8 @@ final class AskConnectionsToRescanTest extends TestCase
         $this->holds->hold($title, time() - 300, 7, RescanAsks::Both);
         $this->commands->expects(self::never())->method('rescanAndWait');
         $this->heldHandler->expects(self::never())->method('launchDelayed');
+        $this->processState->incrementTotalSkipped();
+        $this->processState->incrementTotalDeferred(FileUseCause::ProcessingQueue, path: $title . '/E02.mkv');
 
         $task = $this->task(titles: self::parentTitles(), checkUse: true);
         $file = new TaskRunFile($title . '/E01.mkv');
@@ -365,6 +370,7 @@ final class AskConnectionsToRescanTest extends TestCase
         self::assertSame('Task run #7 already waits for the title', self::summary($outcome));
         self::assertFalse($outcome->deferred);
         self::assertNull($this->runWait->until());
+        self::assertTrue($this->processState->deferredRetried(), 'The run that waits looks at the busy file again.');
     }
 
     /** With Skip Files in Use off, as a person runs the task, nothing on disk is checked. */
@@ -624,6 +630,7 @@ final class AskConnectionsToRescanTest extends TestCase
         self::assertSame('The title waits for a file in use', self::summary($held));
         self::assertNull($this->runWait->until(), 'A dry run waits for nothing.');
         self::assertStringContainsString(basename($busy) . ' waits for its folder', (string) $task->closingSentence());
+        self::assertTrue($this->processState->deferredRetried(), 'A real run would look at the busy files again by itself.');
         self::assertCount(2, $this->holds->jobs());
     }
 

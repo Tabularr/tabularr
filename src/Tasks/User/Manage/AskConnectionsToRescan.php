@@ -489,7 +489,12 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
         }
         $this->recordDeferredTitles();
         foreach ($this->deferredTitles() as $key => $title) {
-            if (isset($this->waits[$key]) || isset($this->pastLimit[$key]) || $this->runWaitingFor($title['path']) !== null) {
+            if (isset($this->waits[$key]) || isset($this->pastLimit[$key])) {
+                continue;
+            }
+            // The run that waits for the title looks at these files again, so nobody has to.
+            if ($this->runWaitingFor($title['path']) !== null) {
+                $this->processState->markDeferredRetried();
                 continue;
             }
             $hold = $this->holds[$key] ?? new MediaManagerRescanHold();
@@ -544,7 +549,10 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
         }
     }
 
-    /** A dry run waits for nothing, and says what a real run would wait for. */
+    /**
+     * A dry run waits for nothing, and says what a real run would wait for, which also looks at
+     * the files in use again by itself.
+     */
     private function closeDryRun(): void
     {
         $sentences = [];
@@ -554,6 +562,7 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
         $this->waits = [];
         $this->waitSentences = $sentences;
         if ($sentences !== []) {
+            $this->processState->markDeferredRetried();
             $this->processState->setClosingNote(implode(' ', $sentences));
         }
     }

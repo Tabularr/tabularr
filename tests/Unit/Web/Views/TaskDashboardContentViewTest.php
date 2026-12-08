@@ -577,6 +577,17 @@ final class TaskDashboardContentViewTest extends TestCase
         self::assertStringNotContainsString('Retry deferred files', $this->renderHistory($job, selfRetryingTasks: ['remux']));
     }
 
+    /** A task that looks at its busy files again by itself has not stopped short, so its run is never Nothing done. */
+    public function testATaskThatRetriesItsDeferredFilesItselfIsNeverNothingDone(): void
+    {
+        $job = self::assertSucceeded(TaskJob::fromRow(['id' => 23093, 'task_key' => 'remux', 'status' => 'completed', 'result_total' => 3, 'result_skipped' => 3, 'result_deferred' => 3, 'updated_at' => '2026-10-16 10:00:00']));
+
+        $html = $this->renderHistory($job, selfRetryingTasks: ['remux']);
+        self::assertStringNotContainsString('td-is-nothing-done', $html);
+        self::assertStringContainsString('<span class="td-row-status-text">Completed</span>', $html);
+        self::assertStringContainsString('td-is-nothing-done', $this->renderHistory($job));
+    }
+
     /**
      * A finished run whose deferred files wait for their Detailed MediaInfo offers Read Detailed
      * MediaInfo and Run Again in its row, which its menu lists, and a run whose deferred files

@@ -605,7 +605,10 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                     $job = $row->head();
                     $rowJobIds = implode(',', $row->jobIds());
                     [$jobStatus, $jobLabel] = $rowPresenter->normalizeStatus($job->status, $job->cancelRequestedAt);
-                    if ($job->accomplishedNothingBecauseFilesWereBusy()) {
+                    // A task that looks at its busy files again by itself has not stopped short, so
+                    // its run is never Nothing done, which asks a person to act.
+                    $nothingDone = $job->accomplishedNothingBecauseFilesWereBusy() && !in_array($job->taskKey, $selfRetryingTasks, true);
+                    if ($nothingDone) {
                         $jobLabel = 'Nothing done';
                     }
                     $bars = $rowPresenter->breakdown(
@@ -653,7 +656,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                     $rowProgress = max(0, min(100, $job->percent));
                     ?>
                     <div id="td-history-job-<?= (int) $job->id ?>"
-                         class="td-row<?= $job->accomplishedNothingBecauseFilesWereBusy() ? ' td-is-nothing-done' : '' ?> td-is-<?= ViewEscape::escape($jobStatus) ?><?= $row->allReviewed() ? ' is-reviewed' : '' ?>"
+                         class="td-row<?= $nothingDone ? ' td-is-nothing-done' : '' ?> td-is-<?= ViewEscape::escape($jobStatus) ?><?= $row->allReviewed() ? ' is-reviewed' : '' ?>"
                          data-task-status="<?= ViewEscape::escape($jobStatus) ?>"
                          <?= RowMenu::row('task-run', ($taskLabels[$job->taskKey] ?? $job->taskKey) . ' #' . (int) $job->id) ?>
                          <?= $job->targetPaths !== [] ? RowMenu::pathsUrl('/ui/tasks/' . (int) $job->id . '/paths') : '' ?>>

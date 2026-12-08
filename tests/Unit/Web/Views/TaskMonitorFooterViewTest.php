@@ -189,12 +189,16 @@ final class TaskMonitorFooterViewTest extends TestCase
         self::assertSame('Open Task #57', trim($open->textContent));
     }
 
-    /** A task that runs its deferred files again itself offers no Retry Deferred, which would only find the same wait. */
+    /** A task that runs its deferred files again itself offers no Retry Deferred, which would only find the same wait, and its run is never Nothing done. */
     public function testATaskThatRetriesItsDeferredFilesItselfOffersNoRetryDeferred(): void
     {
         $retryDeferred = '//button[contains(normalize-space(.), "Retry Deferred")]';
         self::assertSame(1, $this->countNodes($this->render('completed', deferred: 2), $retryDeferred));
         self::assertSame(0, $this->countNodes($this->render('completed', deferred: 2, retriesDeferredItself: true), $retryDeferred));
+
+        $nothingDone = '//*[@id="task-monitor-footer"][@data-nothing-done="1"]';
+        self::assertSame(1, $this->countNodes($this->render('completed', deferred: 2), $nothingDone));
+        self::assertSame(0, $this->countNodes($this->render('completed', deferred: 2, retriesDeferredItself: true), $nothingDone), 'Its run is never Nothing done.');
     }
 
     /**

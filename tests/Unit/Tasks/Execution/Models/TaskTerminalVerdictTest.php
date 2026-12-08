@@ -54,6 +54,16 @@ final class TaskTerminalVerdictTest extends TestCase
         self::assertNotNull($verdict->storedMessage());
     }
 
+    /** A run whose busy files Tabularr tries again by itself leaves a person nothing to do. */
+    public function testARunWhoseBusyFilesAreTriedAgainByItselfNeedsNoAttention(): void
+    {
+        $verdict = TaskTerminalVerdict::fromOutcome(new TaskRunSummary(total: 2, evaluated: 0, failed: 0, skipped: 0, changed: 0, deferred: 2, deferredRetried: true));
+
+        self::assertSame('completed', $verdict->status);
+        self::assertFalse($verdict->needsAttention);
+        self::assertSame('info', $verdict->progressLevel());
+    }
+
     public function testARunThatCoveredLessThanItsScopeNeedsAttention(): void
     {
         $verdict = TaskTerminalVerdict::fromOutcome(new TaskRunSummary(

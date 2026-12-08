@@ -62,7 +62,12 @@ $footerStatusClass = match ($footerStatus) {
     'failed' => ' tm-status--failed',
     default => '',
 };
-if ($job?->accomplishedNothingBecauseFilesWereBusy()) {
+// A task that runs its deferred files again itself, in the run that waits for them, offers no
+// Retry Deferred, because the button would only start another run that finds the same wait, and
+// its run is never Nothing done, which asks a person to act.
+$footerRetriesDeferredItself = (bool) ($retriesDeferredItself ?? false);
+$footerNothingDone = ($job?->accomplishedNothingBecauseFilesWereBusy() ?? false) && !$footerRetriesDeferredItself;
+if ($footerNothingDone) {
     $footerStatusLabel = 'Nothing done';
     $footerStatusClass = ' tm-status--completed-with-errors';
 }
@@ -79,9 +84,6 @@ $footerRealRunIn = $dryRun && in_array($footerStatus, ['canceled', 'completed', 
 $footerRealWhileWorking = $dryRun && $footerActive && $footerStatus !== 'cancel_requested';
 // The files the run left out because they wait for their Detailed MediaInfo.
 $footerDetailedWaits = Cast::toInt($detailedWaits ?? 0);
-// A task that runs its deferred files again itself, in the run that waits for them, offers no
-// Retry Deferred, because the button would only start another run that finds the same wait.
-$footerRetriesDeferredItself = (bool) ($retriesDeferredItself ?? false);
 $footerStaged = Cast::toInt($tabCounts[TaskMonitorTab::Staged->value] ?? 0);
 $footerPagination = $footerMode === TaskMonitorMode::Files && is_array($pagination ?? null) ? $pagination : null;
 // The file an Export Table View as CSV run saved, which the controller names only once the run finished.
@@ -101,7 +103,7 @@ $footerNext = match (true) {
 ?>
 <div class="modal-footer modal-footer--split" id="task-monitor-footer"
      data-job-status="<?= ViewEscape::escape($footerStatus) ?>"
-     data-nothing-done="<?= $job?->accomplishedNothingBecauseFilesWereBusy() ? '1' : '0' ?>"
+     data-nothing-done="<?= $footerNothingDone ? '1' : '0' ?>"
      data-on-mount="task-monitor.mount-footer"
      hx-get="/partials/task-monitor/<?= $jobId ?>"
      hx-trigger="task-monitor-footer-refresh"
