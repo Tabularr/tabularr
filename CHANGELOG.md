@@ -346,7 +346,8 @@ All notable changes to this project are documented here. The format follows
   Tasks, Task Presets, Triggers, Trash, Backups, Library Lists, and Watch History lists, the
   Events history, the Updates section, and the status of the tools now change only the rows that
   changed after an action, so a fold you opened, the control that has the focus, a selection, and
-  the text you typed stay as they were.
+  the text you typed stay as they were. The Task Monitor's footer changes in place the same way,
+  so its buttons keep the focus while the run's counts change.
 - **UI — The Status page's Health section and the Title Tags page's app cards change in place.** A
   refresh changes only what changed in them, in the top bar's health badge, and in the page's
   header line, so the place you were on stays where it was.

@@ -161,17 +161,6 @@ final class PageStaysInPlaceTest extends TestCase
         'src/Web/Views/partials/track-preset-builder/_custom-rule-ctl.php' => [1, "The drag handle's move is the person's own edit, which redraws the rule's section as the builder's buttons do, and its answer names the handle that takes the focus."],
         'src/Web/Views/partials/track-preset-builder/_setting-names.php' => [1, "The drag handle's move is the person's own edit, which redraws the setting's section as the builder's buttons do, and its answer names the handle that takes the focus."],
         'src/Web/Views/partials/track-preset-builder/_setting-order.php' => [1, "The drag handle's move is the person's own edit, which redraws the setting's section as the builder's buttons do, and its answer names the handle that takes the focus."],
-        'src/Web/Views/partials/task-monitor-footer.php' => [1, 'A refresh redraws the Task Monitor footer whole until the footer carries data-live-morph, which waits for another change to this file to land first.'],
-    ];
-
-    /**
-     * Refreshed regions that name no `hx-target` of their own, by file: how many there are and
-     * why no ancestor's target can take their answer.
-     *
-     * @var array<string, array{int, string}>
-     */
-    private const array REFRESHED_REGIONS_WITHOUT_A_TARGET = [
-        'src/Web/Controllers/TaskPartialsController.php' => [1, "The scan activity's error answer stands in the sidebar's foot, where no ancestor names a target, and gains its own target once another change to this file lands first."],
     ];
 
     /**
@@ -340,29 +329,11 @@ final class PageStaysInPlaceTest extends TestCase
     public function testEveryRefreshedRegionNamesItsOwnTarget(): void
     {
         $found = [];
-        $miscounted = [];
-        $seen = [];
         foreach (self::files('src/Web', '.php') as $file) {
-            $lines = self::refreshedRegionsWithoutATarget((string) file_get_contents(self::root() . '/' . $file));
-            if ($lines === []) {
-                continue;
-            }
-            $seen[$file] = true;
-            $listed = self::REFRESHED_REGIONS_WITHOUT_A_TARGET[$file] ?? null;
-            if ($listed !== null) {
-                if ($listed[0] !== count($lines)) {
-                    $miscounted[] = sprintf('%s: %d listed and %d found', $file, $listed[0], count($lines));
-                }
-                continue;
-            }
-            foreach ($lines as $line) {
+            foreach (self::refreshedRegionsWithoutATarget((string) file_get_contents(self::root() . '/' . $file)) as $line) {
                 $found[] = $file . ':' . $line;
             }
         }
-        foreach (array_diff_key(self::REFRESHED_REGIONS_WITHOUT_A_TARGET, $seen) as $file => $listed) {
-            $miscounted[] = $file . ' is listed but holds no refreshed region without a target.';
-        }
-        self::assertSame([], $miscounted, "The list of refreshed regions without a target no longer matches the views:\n  " . implode("\n  ", $miscounted));
 
         self::assertSame([], $found, "These refreshed regions name no hx-target, so they take the one an ancestor names, and a\n"
             . "settings form around them sends each refresh into its save status instead of the region.\n"
