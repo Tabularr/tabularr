@@ -1718,6 +1718,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Set Episode Order's Media Server menu is as wide as the longest server name.**
+  The menu ran across the whole dialog, though it holds only the name of a server. A field that
+  fits its value now keeps its own width wherever it stands.
+
 - **UI — An Episode Matching card says when a media server shows only specials as the wrong episode.**
   Tabularr counts no special in an episode order, so no order fixes one, and a server whose only
   wrong files were specials got no line on the card. The card now says how many specials the
