@@ -93,15 +93,17 @@ folder below it, or a file on disk in use. Sonarr gives each copied file its sou
 modification time and the scan has not indexed the file still arriving, so the indexed files
 alone read settled mid-move, while each file the copy starts keeps its folder hot.
 
-A held title is one skip of the title, "The title waits for a file in use", and never a deferral
-of each of its files, so a free file is never counted as in use and the cause of the hold is never
-Other. `MediaManagerRescanLauncher::titleWait()` collects every path of the title in use with the
-verdict of each, and `TitleWait::sentence()` turns them into the sentence the skip carries, which
-names the title, each holding file by its episode number or name, each holding folder, the cause of
-each, and the program when a probe named it, such as "The Voice (2011) waits for S26E07, which is
-still being copied into its folder, and for 23 files Tdarr has staged to replace. Tabularr asks
-Sonarr to rescan it once they are done." A probe gives the words for its program's part through
-`FileUseVerdict::$action`, so the sentence names no connection type itself.
+A held title is one skip of the title, "The title waits for a file in use", for its free files,
+and admission defers only the files really in use, each with its own cause, so a free file is never
+counted as in use and the cause of the hold is never Other. `MediaManagerRescanLauncher::titleWait()`
+collects every path of the title in use with the verdict of each, and `TitleWait::sentence()` turns
+them into the sentence the skip carries. It names the title, each holding file by its episode number
+or name, the cause of each, and the program when a probe named it, as in "The Voice (2011) waits for
+S26E07, which is still being copied into its folder, and for 23 files Tdarr has staged to replace.
+Tabularr asks Sonarr to rescan it once they are done." It names a busy folder only when no file or
+folder below it is in use, because a file being written keeps every folder above it busy. A probe
+gives the words for its program's part through `FileUseVerdict::$action`, so the sentence names no
+connection type itself.
 
 One wait is one run. A run whose every title waits and that sent nothing asks `RunWait` to look
 again at the moment `MediaManagerRescanLauncher::looksAgainIn()` gives, which is once the newest of
@@ -119,6 +121,10 @@ them once they settle. Titles held by a write and titles held for another use ar
 separate runs, so a title whose copy settles in two minutes never waits half an hour behind one
 being played. The task's row offers no Retry deferred files button, as
 `TaskRegistry::keysThatRetryDeferredFiles()` says, because the run that waits already looks again.
+For the same reason a run that leaves its busy files to a run that waits, and a dry run, mark them
+retried through `ProcessState::markDeferredRetried()`, so the run is never Nothing done and needs
+no attention, and the closing sentence of a run whose every file was busy ends with the run's
+closing note, which holds the sentence that names what holds the title.
 
 A hold ends `MEDIAMANAGER_RESCAN_HOLD_LIMIT_SECONDS`, 12 hours, after the title was first held,
 because a folder something always writes to never settles. The run that finds the title held that
