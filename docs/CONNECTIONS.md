@@ -154,10 +154,12 @@ title the server holds while listing none of its changed files, and the one a la
 for a title the server does not hold at all where a scan would have asked about it, which
 [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md) describes.
 
-Every media server connection gets follow-up reads, which read a changed title again up to six
-times over about two hours, then after each of the library's next two scans. Neither the dialog
-nor config.json has a control for them, and a media server's Scan Requests help says what they
-do. A server neither asked to scan nor watching its folders skips the timed reads, and its row
+Every media server connection gets follow-up reads. Finish Media Server Reads reads a changed
+title again three times, 1, 5, and 15 minutes after the scan, as
+`SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS` sets, and after that Get Recent Changes
+from Managers and Servers reads the file once the server's change feed names it, and so does each
+of the library's next two scans. Neither the dialog nor config.json has a control for them, and a
+media server's Scan Requests help says what they do. A server neither asked to scan nor watching its folders skips the timed reads, and its row
 waits on the library's next scan from the start. Unknown folder monitoring permits a timed row.
 
 Media manager connections use the same choices and default to All Changes. This app's
