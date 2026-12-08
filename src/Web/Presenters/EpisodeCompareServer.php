@@ -68,23 +68,29 @@ final readonly class EpisodeCompareServer
     }
 
     /**
-     * The sentence the footer says of the server: why its button is off, what is under way, or why
-     * the last Set failed, with the order's name kept apart where the footer names it. A ready
-     * button says only the card's warning in the line, which the card says before its button,
-     * because its tooltip says what the Set would do.
+     * The sentence the footer says of the server, which keeps to what the marks in the order's box
+     * cannot say: why the last Set failed, or the card's warning before a ready Set. Every other
+     * state leaves the line to the marks and the button's tooltip.
      */
-    public function sentenceText(string $orderName): OrderNamedText
+    public function sentenceText(): string
     {
         return match (true) {
-            $this->isDone()                     => OrderNamedText::of($this->panel->name . ' shows this series in ', OrderNamedText::name($orderName), ' already.'),
-            $this->canSet() && !$this->failed   => OrderNamedText::of($this->panel->warn),
-            default                             => OrderNamedText::of($this->panel->why),
+            $this->failed    => $this->panel->why,
+            $this->canSet()  => $this->panel->warn,
+            default          => '',
         };
     }
 
-    /** The tooltip of a ready button: what the server would show in the order, and what to mind first. */
-    public function tooltip(): string
+    /**
+     * The button's tooltip: what a ready Set would do and what to mind first, that the server shows
+     * the series in the order already, or why the button is off, such as an order the server does
+     * not list.
+     */
+    public function tooltip(string $orderName): string
     {
-        return trim(implode(' ', array_filter([$this->panel->why, $this->panel->warn], static fn(string $part): bool => $part !== '')));
+        return match (true) {
+            $this->isDone() => $this->panel->name . ' shows this series in ' . $orderName . ' already.',
+            default         => trim(implode(' ', array_filter([$this->panel->why, $this->canSet() ? $this->panel->warn : ''], static fn(string $part): bool => $part !== ''))),
+        };
     }
 }

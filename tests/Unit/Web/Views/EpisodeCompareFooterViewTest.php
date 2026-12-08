@@ -49,7 +49,7 @@ final class EpisodeCompareFooterViewTest extends TestCase
         self::assertSame(1, substr_count($html, 'btn--primary'));
         self::assertMatchesRegularExpression('~class="btn btn--primary" data-action="episode-compare.set-in-server"[^>]*>Set in Jellyfin…</button>~', $html);
         self::assertMatchesRegularExpression('~class="btn btn--secondary" data-action="episode-compare.set-in-server"[^>]*>Set in Plex…</button>~', $html);
-        self::assertStringContainsString('class="btn btn--secondary" disabled aria-describedby="episode-compare-footer-status">Set in Emby…</button>', $html);
+        self::assertStringContainsString('class="btn btn--secondary" disabled data-tooltip="Emby does not list this order.">Set in Emby…</button>', $html);
     }
 
     /** A ready Set that the card warns about says the warning beside the buttons, as the card says it before its button. */
@@ -62,35 +62,41 @@ final class EpisodeCompareFooterViewTest extends TestCase
         self::assertStringContainsString('data-action="episode-compare.set-in-server"', $html);
     }
 
-    /** An order the server does not list leaves its button off, with the card's reason beside it. */
+    /**
+     * An order the server does not list leaves its button off, with the card's reason in its
+     * tooltip, so the line beside the buttons keeps to what the marks in the order's box cannot say.
+     */
     public function testAnOrderTheServerDoesNotListDisablesItsSetAndSaysWhy(): void
     {
         $html = self::footer(self::line(label: 'Absolute', value: 'absolute'), [
             self::server('Den', 'Jellyfin', 'jellyfin-5', EpisodeOrderReach::NOT_POSSIBLE, 'Jellyfin does not list this order under Display order for this series.'),
         ]);
 
-        self::assertStringContainsString('<button type="button" class="btn btn--secondary" disabled aria-describedby="episode-compare-footer-status">Set in Jellyfin…</button>', $html);
-        self::assertStringContainsString('Jellyfin does not list this order under Display order for this series.', $html);
+        self::assertStringContainsString('<button type="button" class="btn btn--secondary" disabled data-tooltip="Jellyfin does not list this order under Display order for this series.">Set in Jellyfin…</button>', $html);
+        self::assertStringContainsString('<div class="inline-status" id="episode-compare-footer-status" role="status" data-compare-footer-status></div>', $html);
         self::assertStringNotContainsString('episode-compare.set-in-server', $html);
     }
 
-    /** A server that shows the series in the order already is shown as set, as Set in Tabularr is. */
+    /**
+     * A server that shows the series in the order already is shown as set, as Set in Tabularr is,
+     * and each says so in its tooltip, because the order's box carries their marks.
+     */
     public function testAServerThatShowsTheOrderIsShownAsSetAndSaysSo(): void
     {
         $html = self::footer(self::line(inUse: true), [self::server('Attic', 'Emby', 'emby-6', EpisodeOrderReach::DONE)]);
 
         self::assertStringContainsString('<button type="button" class="btn btn--ghost" disabled aria-pressed="true" data-tooltip="Tabularr numbers this series by TMDB Aired already.">Set in Tabularr</button>', $html);
-        self::assertStringContainsString('<button type="button" class="btn btn--secondary" disabled aria-pressed="true" aria-describedby="episode-compare-footer-status">Set in Emby…</button>', $html);
-        self::assertStringContainsString('Tabularr numbers this series by <span class="order-name">TMDB Aired</span> already. Attic shows this series in <span class="order-name">TMDB Aired</span> already.', $html);
+        self::assertStringContainsString('<button type="button" class="btn btn--secondary" disabled aria-pressed="true" data-tooltip="Attic shows this series in TMDB Aired already.">Set in Emby…</button>', $html);
+        self::assertStringContainsString('<div class="inline-status" id="episode-compare-footer-status" role="status" data-compare-footer-status></div>', $html);
     }
 
-    /** While Tabularr sets the order on a server, its button is busy and the line says so. */
+    /** While Tabularr sets the order on a server, its button is busy and its tooltip says so. */
     public function testASetUnderWayLeavesTheButtonBusy(): void
     {
         $html = self::footer(self::line(), [self::server('Den', 'Jellyfin', 'jellyfin-5', EpisodeOrderReach::WORKING, 'Tabularr sets this order in Jellyfin.')]);
 
-        self::assertMatchesRegularExpression('~<button type="button" class="btn btn--secondary" disabled aria-busy="true" aria-describedby="episode-compare-footer-status"><[^>]*spinner[^>]*>.*Set in Jellyfin…</button>~s', $html);
-        self::assertStringContainsString('Tabularr sets this order in Jellyfin.', $html);
+        self::assertMatchesRegularExpression('~<button type="button" class="btn btn--secondary" disabled aria-busy="true" data-tooltip="Tabularr sets this order in Jellyfin\."><[^>]*spinner[^>]*>.*Set in Jellyfin…</button>~s', $html);
+        self::assertStringContainsString('<div class="inline-status" id="episode-compare-footer-status" role="status" data-compare-footer-status></div>', $html);
     }
 
     /** A Set that failed says why in the error tone, and the button stays ready to try again, as on the card. */

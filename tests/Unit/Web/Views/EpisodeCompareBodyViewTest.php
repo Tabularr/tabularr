@@ -10,6 +10,7 @@ use App\MetadataProvider\EpisodeOrders\EpisodeOrderFit;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
 use App\Web\Presenters\EpisodeCompareRow;
 use App\Web\Presenters\EpisodeOrderLine;
+use App\Web\Presenters\EpisodeOrderUser;
 use App\Web\Presenters\ViewEscape;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
@@ -179,14 +180,42 @@ final class EpisodeCompareBodyViewTest extends TestCase
     }
 
     /**
+     * The order's box carries the marks of the apps that use the order chosen, as the card's Used By
+     * column shows them, at its right end, so the footer need not say who uses it. Each mark is named
+     * by its tooltip, and the box is described by them.
+     */
+    public function testTheOrderBoxCarriesTheMarksOfTheAppsThatUseTheOrder(): void
+    {
+        $users = [
+            new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr numbers this series by TMDB Aired.', 0),
+            new EpisodeOrderUser('jellyfin', 'Den', 'Den shows this series in TMDB Aired.', 0),
+        ];
+        $html = $this->render([], [], $users);
+
+        self::assertMatchesRegularExpression('~<div class="eo-order-pick eo-order-pick--two">\s*<select class="control control--sm eo-order" name="pick" aria-label="Episode Order" aria-describedby="eo-order-users"~', $html);
+        self::assertMatchesRegularExpression('~<span class="eo-order-pick__users" id="eo-order-users" data-action="episode-compare\.open-order"><span class="pm-users">\s*<span class="pm-users__app" data-tooltip="Tabularr numbers this series by TMDB Aired\."><span class="pm-users__logo pm-users__logo--tabularr" role="img" aria-label="Tabularr numbers this series by TMDB Aired\.">~', $html);
+        self::assertStringContainsString('aria-label="Den shows this series in TMDB Aired."', $html);
+    }
+
+    /** An order no app uses gives its box no marks. */
+    public function testAnOrderNoAppUsesHasABoxWithoutMarks(): void
+    {
+        $html = $this->render([]);
+
+        self::assertStringNotContainsString('eo-order-pick__users', $html);
+        self::assertStringNotContainsString('aria-describedby="eo-order-users"', $html);
+    }
+
+    /**
      * @param list<EpisodeCompareRow> $rows
      * @param list<EpisodeOrderLine> $lines
+     * @param list<EpisodeOrderUser> $usedBy
      */
-    private function render(array $rows, array $lines = []): string
+    private function render(array $rows, array $lines = [], array $usedBy = []): string
     {
         return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/episode-compare-body.php', [
             'titleId' => 1,
-            'compared' => ['title' => 'Series', 'service' => 'themoviedb', 'provider' => 'TMDB', 'value' => 'aired:', 'lines' => $lines, 'rows' => $rows, 'free' => [], 'held' => [], 'answered' => false, 'servers' => []],
+            'compared' => ['title' => 'Series', 'service' => 'themoviedb', 'provider' => 'TMDB', 'value' => 'aired:', 'lines' => $lines, 'rows' => $rows, 'free' => [], 'held' => [], 'answered' => false, 'servers' => [], 'usedBy' => $usedBy],
         ]);
     }
 }

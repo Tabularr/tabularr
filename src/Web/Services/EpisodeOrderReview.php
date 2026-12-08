@@ -793,6 +793,7 @@ class EpisodeOrderReview
             'held'     => $held,
             'answered'  => array_any($rows, static fn(EpisodeCompareRow $compared): bool => $compared->state === EpisodeMatchState::Person),
             'servers'   => $cardRow === null || $cardLine === null ? [] : EpisodeCompareServer::listOf($cardRow, $cardLine, $dates ?? new DateFormatter()),
+            'usedBy'    => $cardRow === null || $cardLine === null ? [] : array_values(array_filter($cardRow->usedBy, static fn(EpisodeOrderUser $user): bool => $user->line === $cardLine)),
         ], 'Episodes compared.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 

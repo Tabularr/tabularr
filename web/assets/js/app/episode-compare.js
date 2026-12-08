@@ -229,6 +229,26 @@ export function setInServer(button) {
 }
 
 /**
+ * A press on the marks in the order's box opens the box's list, as a press anywhere else on the box
+ * does, because the marks stand over the box to show their tooltips. A browser that cannot open a
+ * list from a script puts the focus on the box, where a key opens it.
+ *
+ * @param {HTMLElement} marks
+ */
+export function openOrder(marks) {
+    const pick = marks.closest(".eo-order-pick")?.querySelector("select");
+    if (!(pick instanceof HTMLSelectElement)) {
+        return;
+    }
+    pick.focus();
+    try {
+        pick.showPicker();
+    } catch {
+        // The focus stays on the box.
+    }
+}
+
+/**
  * The modal anchor Compare Episodes is drawn in, such as the one stacked over the Task Monitor, so
  * Set Episode Order in Media Servers opens in the same layer and leaves what is under it open.
  *
@@ -240,10 +260,11 @@ function layerOf(button) {
 }
 
 /**
- * Draws the footer of an open Compare Episodes again when a run of its series ended, as the series'
- * card is drawn again, so a Set that was busy there shows how it ended. The list stays as it is,
- * and focus in the footer stays on the button of the same name. A footer that cannot be read again
- * stays as it was, and opening Compare Episodes again shows the run's end.
+ * Draws the footer and the marks in the order's box of an open Compare Episodes again when a run of
+ * its series ended, as the series' card is drawn again, so a Set that was busy there shows how it
+ * ended. The list stays as it is, and focus in the footer stays on the button of the same name. A
+ * footer that cannot be read again stays as it was, and opening Compare Episodes again shows the
+ * run's end.
  *
  * @param {Array<string|number>} titleIds the series the run changed
  * @returns {Promise<void>}
@@ -265,7 +286,9 @@ export async function redrawFooter(titleIds) {
     } catch {
         return;
     }
-    const drawn = new DOMParser().parseFromString(body, "text/html").getElementById("episode-compare-footer");
+    const answer = new DOMParser().parseFromString(body, "text/html");
+    redrawMarks(pick, answer);
+    const drawn = answer.getElementById("episode-compare-footer");
     const current = document.getElementById("episode-compare-footer");
     if (!drawn || !current) {
         return;
@@ -278,6 +301,33 @@ export async function redrawFooter(titleIds) {
     }
     if (focused !== "") {
         [...drawn.querySelectorAll("button")].find((button) => button.textContent?.trim() === focused)?.focus();
+    }
+}
+
+/**
+ * Puts the marks of the apps that use the order, which the body drawn again holds, in the order's
+ * box, and leaves the box itself and the list as they are, so the box keeps its focus and choice.
+ *
+ * @param {HTMLSelectElement} pick the order's box
+ * @param {Document} answer the body drawn again
+ */
+function redrawMarks(pick, answer) {
+    const box = pick.closest(".eo-order-pick");
+    const drawnBox = answer.querySelector(".eo-order-pick");
+    if (!(box instanceof HTMLElement) || !(drawnBox instanceof HTMLElement)) {
+        return;
+    }
+    box.className = drawnBox.className;
+    box.querySelector(".eo-order-pick__users")?.remove();
+    const marks = drawnBox.querySelector(".eo-order-pick__users");
+    if (marks) {
+        box.append(marks);
+    }
+    const described = drawnBox.querySelector("select")?.getAttribute("aria-describedby") ?? null;
+    if (described === null) {
+        pick.removeAttribute("aria-describedby");
+    } else {
+        pick.setAttribute("aria-describedby", described);
     }
 }
 
@@ -308,4 +358,5 @@ registerActions({
     "episode-compare.add": (button) => addEpisode(button),
     "episode-compare.export": (link, event) => void exportList(link, event),
     "episode-compare.set-in-server": (button) => void setInServer(button),
+    "episode-compare.open-order": (marks) => openOrder(marks),
 });

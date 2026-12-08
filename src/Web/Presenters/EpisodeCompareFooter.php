@@ -8,9 +8,9 @@ namespace App\Web\Presenters;
  * What the footer of Compare Episodes offers for the order compared: Set in Tabularr, which is
  * shown as already set while Tabularr uses the order, and the button of each media server that
  * holds the series, Set in Plex, Set in Jellyfin, or Set in Emby, as the series' Episode Matching
- * card offers it. A server's button that cannot be pressed has the card's reason in the sentence
- * beside the buttons, so the person never opens Set Episode Order in Media Servers on an order the
- * server cannot show.
+ * card offers it. Who uses the order is what the marks in the order's box show, so each button's
+ * tooltip says its state, and the sentence beside the buttons keeps to what the marks cannot say:
+ * why a Set failed, and the card's warning before a ready Set.
  */
 final readonly class EpisodeCompareFooter
 {
@@ -33,24 +33,14 @@ final readonly class EpisodeCompareFooter
     }
 
     /**
-     * What the footer says of the media servers: each sentence of a server whose button cannot be
-     * pressed, is busy, or failed, once each, because two servers of a type can say the same.
+     * What the footer says of the media servers: why a Set failed and the card's warning before a
+     * ready Set, each once, because two servers of a type can say the same.
      */
-    public function serversText(): OrderNamedText
+    public function serversText(): string
     {
-        $said = [];
-        $sentences = [];
-        foreach ($this->servers as $server) {
-            $sentence = $server->sentenceText($this->name);
-            $key = (string) $sentence;
-            if ($key === '' || isset($said[$key])) {
-                continue;
-            }
-            $said[$key] = true;
-            $sentences[] = $sentence;
-        }
+        $sentences = array_map(static fn(EpisodeCompareServer $server): string => $server->sentenceText(), $this->servers);
 
-        return OrderNamedText::joined(...$sentences);
+        return implode(' ', array_values(array_unique(array_filter($sentences, static fn(string $sentence): bool => $sentence !== ''))));
     }
 
     /** Whether the last Set of the order failed on a server, which the footer's line says in its error tone. */
@@ -59,17 +49,11 @@ final readonly class EpisodeCompareFooter
         return array_any($this->servers, static fn(EpisodeCompareServer $server): bool => $server->failed);
     }
 
-    /** The tooltip of Set in Tabularr, which says that Tabularr uses the order while it does. */
+    /** The tooltip of Set in Tabularr: that Tabularr uses the order while it does, or what the button does. */
     public function tabularrTooltip(): string
     {
-        return (string) $this->tabularrText();
-    }
-
-    /** {@see tabularrTooltip()}, with the order's name kept apart, for the footer's line. */
-    public function tabularrText(): OrderNamedText
-    {
         return $this->usedInTabularr
-            ? OrderNamedText::of('Tabularr numbers this series by ', OrderNamedText::name($this->name), ' already.')
-            : OrderNamedText::of('Numbers the TMDB episodes of this series by ', OrderNamedText::name($this->name), ' in Tabularr.');
+            ? 'Tabularr numbers this series by ' . $this->name . ' already.'
+            : 'Numbers the TMDB episodes of this series by ' . $this->name . ' in Tabularr.';
     }
 }

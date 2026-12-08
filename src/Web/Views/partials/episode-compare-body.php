@@ -12,6 +12,7 @@ use App\Web\Presenters\Badge;
 use App\Web\Presenters\EpisodeCompareRow;
 use App\Web\Presenters\EpisodeCompareServer;
 use App\Web\Presenters\EpisodeOrderLine;
+use App\Web\Presenters\EpisodeOrderUser;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\LineParts;
 use App\Web\Presenters\OptionName;
@@ -28,12 +29,15 @@ use App\Web\Presenters\ViewEscape;
  * each stay on one line that ends in an ellipsis, with the whole text in the cell's tooltip,
  * because a person needs to see that a file has proofs, and reads them only when they ask.
  *
- * Set in Tabularr and Set in Plex stand in the dialog's footer, which a body drawn again for
- * another order replaces out of band, so its buttons always act on the order shown.
+ * The order's box carries, at its right end, the marks of the apps that use the order chosen, as
+ * the card's Used By column shows them, so the footer need not say who uses it. Each mark says in its
+ * tooltip why that app uses the order, as on the card, a press on the marks opens the list as a
+ * press anywhere else on the box does, and the marks describe the box to a screen reader. Set in Tabularr and each media server's Set stand in the dialog's footer, which a body
+ * drawn again for another order replaces out of band, so its buttons always act on the order shown.
  *
  * @var int $titleId
  * @var bool $bodyOnly Whether the body is drawn again inside the open dialog.
- * @var array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, rows: list<EpisodeCompareRow>, free: list<array{value: string, label: string}>, held: list<array{value: string, label: string}>, answered: bool, servers: list<EpisodeCompareServer>} $compared
+ * @var array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, rows: list<EpisodeCompareRow>, free: list<array{value: string, label: string}>, held: list<array{value: string, label: string}>, answered: bool, servers: list<EpisodeCompareServer>, usedBy?: list<EpisodeOrderUser>} $compared
  */
 
 $counts = array_count_values(array_map(static fn(EpisodeCompareRow $row): string => $row->filter()->value ?? '', $compared['rows']));
@@ -47,17 +51,25 @@ $shown = [
     'orderDate' => array_any($compared['rows'], static fn(EpisodeCompareRow $row): bool => $row->orderDate !== ''),
     'proofs'    => array_any($compared['rows'], static fn(EpisodeCompareRow $row): bool => $row->proofs !== []),
 ];
+$usedBy = $compared['usedBy'] ?? [];
 $query = http_build_query(['service' => $compared['service'], 'order' => $compared['value']], '', '&', PHP_QUERY_RFC3986);
 $vals = Json::encodeValue(['service' => $compared['service'], 'order' => $compared['value']]) ?? '{}';
 $entryVals = static fn(int $entryId): string => Json::encodeValue(['service' => $compared['service'], 'order' => $compared['value'], 'entry_id' => $entryId]) ?? '{}';
 ?>
 <div class="list-toolbar eo-toolbar">
-    <select class="control control--sm eo-order" name="pick" aria-label="Episode Order"
+    <div class="eo-order-pick<?= $usedBy === [] ? '' : ' ' . ['eo-order-pick--one', 'eo-order-pick--two', 'eo-order-pick--three', 'eo-order-pick--four', 'eo-order-pick--five', 'eo-order-pick--six'][min(6, count($usedBy)) - 1] ?>">
+    <select class="control control--sm eo-order" name="pick" aria-label="Episode Order"<?= $usedBy === [] ? '' : ' aria-describedby="eo-order-users"' ?>
             hx-get="/partials/title/<?= (int) $titleId ?>/episode-compare?body=1" hx-trigger="change" hx-target="#episode-compare-body" hx-swap="innerHTML">
         <?php foreach ($compared['lines'] as $line): ?>
             <option value="<?= ViewEscape::escape($line->service . '|' . $line->value) ?>"<?= $line->service === $compared['service'] && $line->value === $compared['value'] ? ' selected' : '' ?>><?= ViewEscape::escape($line->name() . ': ' . $line->sentence()) ?></option>
         <?php endforeach; ?>
     </select>
+    <?php if ($usedBy !== []): ?>
+        <span class="eo-order-pick__users" id="eo-order-users" data-action="episode-compare.open-order"><span class="pm-users">
+            <?php foreach ($usedBy as $user): ?><span class="pm-users__app" data-tooltip="<?= ViewEscape::escape($user->why) ?>"><?= $user->appIconHtml() ?></span><?php endforeach; ?>
+        </span></span>
+    <?php endif; ?>
+    </div>
     <div class="segmented-control segmented-control--sm" role="group" aria-label="Episodes">
         <?php foreach ($filters as $index => [$value, $label, $count]): ?>
             <button type="button" class="segmented-control__item" aria-pressed="<?= $index === 0 ? 'true' : 'false' ?>" data-action="episode-compare.filter" data-fit="<?= ViewEscape::escape($value) ?>"><?= ViewEscape::escape($label) ?><span class="segmented-control__count"><?= ViewEscape::escape(CountFormatter::format($count)) ?></span></button>

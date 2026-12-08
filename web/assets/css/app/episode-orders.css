@@ -86,6 +86,60 @@
     max-width: 540px;
 }
 
+/*
+ * The order picker carries the marks of the apps that use the order chosen at its right end,
+ * before the chevron's cell, as the card's Used By column draws them. The marks take no press, so a
+ * press on them opens the list, and the picker keeps room for as many marks as it carries, so the
+ * order's sentence never runs under them: the view names how many marks it draws, up to six, as
+ * a word in its class. Each mark is 16px wide with the marks' gap after it.
+ */
+.eo-order-pick {
+    --eo-marks: 0;
+    --eo-mark-room: calc(var(--eo-marks) * (16px + var(--space-3)));
+
+    position: relative;
+    display: inline-flex;
+    flex: none;
+}
+
+.eo-order-pick--one {
+    --eo-marks: 1;
+}
+
+.eo-order-pick--two {
+    --eo-marks: 2;
+}
+
+.eo-order-pick--three {
+    --eo-marks: 3;
+}
+
+.eo-order-pick--four {
+    --eo-marks: 4;
+}
+
+.eo-order-pick--five {
+    --eo-marks: 5;
+}
+
+.eo-order-pick--six {
+    --eo-marks: 6;
+}
+
+.eo-order-pick select.control.eo-order {
+    max-width: calc(540px + var(--eo-mark-room));
+    padding-right: calc(24px + var(--space-2) + var(--eo-mark-room));
+}
+
+/* The marks stand a gap before the line that opens the small picker's 24px chevron cell. */
+.eo-order-pick__users {
+    position: absolute;
+    top: 50%;
+    right: calc(24px + var(--space-3));
+    transform: translateY(-50%);
+    cursor: pointer;
+}
+
 .eo-choice {
     width: auto;
     min-width: 320px;

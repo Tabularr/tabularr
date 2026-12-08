@@ -22,10 +22,11 @@ use App\Web\Presenters\ViewEscape;
  * through `app/episode-compare`, in the layer Compare Episodes is in, and its Back comes back here.
  * Each takes the state of the card's panel for its server: busy while Tabularr sets the order
  * there, pressed where the server shows the series in the order already, and disabled where it
- * cannot be set, with the card's reason in the sentence beside the buttons, which also says why the
- * last Set failed. Only the first ready Set is solid, because an action row has one solid button,
- * and the others are secondary. Beside a body drawn again for another order the footer replaces
- * the one drawn before, out of band.
+ * cannot be set, and its tooltip says which, with the card's reason. The marks in the order's box
+ * show who uses the order, so the sentence beside the buttons keeps to what they cannot say: why
+ * the last Set failed, and the card's warning before a ready Set. Only the first ready Set is
+ * solid, because an action row has one solid button, and the others are secondary. Beside a body
+ * drawn again for another order the footer replaces the one drawn before, out of band.
  *
  * @var int $titleId
  * @var array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, servers?: list<EpisodeCompareServer>} $compared
@@ -40,7 +41,7 @@ $footerFailed = (bool) ($footerFailed ?? false);
 $footerUndo = $footerUndo ?? null;
 $compareLine = array_find($compared['lines'], static fn(EpisodeOrderLine $line): bool => $line->service === $compared['service'] && $line->value === $compared['value']);
 $footer = $compareLine === null ? null : EpisodeCompareFooter::of($compareLine, $compared['servers'] ?? []);
-$sentence = $footerNotice !== '' ? OrderNamedText::of($footerNotice) : OrderNamedText::joined($footer?->usedInTabularr === true ? $footer->tabularrText() : '', $footer?->serversText() ?? '');
+$sentence = OrderNamedText::of($footerNotice !== '' ? $footerNotice : $footer?->serversText() ?? '');
 $tone = match (true) {
     $footerNotice !== '' => $footerFailed ? StatusTone::Error : StatusTone::Success,
     $footer?->anyFailed() === true => StatusTone::Error,
@@ -68,15 +69,15 @@ $back = '/partials/title/' . $titleId . '/episode-compare?' . http_build_query([
         <?php foreach ($footer->servers as $server): ?>
             <?php $label = ViewEscape::escape($server->panel->setLabel()); ?>
             <?php if ($server->isBusy()): ?>
-                <button type="button" class="btn btn--secondary" disabled aria-busy="true" aria-describedby="episode-compare-footer-status"><?= Spinner::html() ?><?= $label ?></button>
+                <button type="button" class="btn btn--secondary" disabled aria-busy="true" data-tooltip="<?= ViewEscape::escape($server->tooltip($footer->name)) ?>"><?= Spinner::html() ?><?= $label ?></button>
             <?php elseif ($server->isDone()): ?>
-                <button type="button" class="btn btn--secondary" disabled aria-pressed="true" aria-describedby="episode-compare-footer-status"><?= $label ?></button>
+                <button type="button" class="btn btn--secondary" disabled aria-pressed="true" data-tooltip="<?= ViewEscape::escape($server->tooltip($footer->name)) ?>"><?= $label ?></button>
             <?php elseif (!$server->canSet()): ?>
-                <button type="button" class="btn btn--secondary" disabled aria-describedby="episode-compare-footer-status"><?= $label ?></button>
+                <button type="button" class="btn btn--secondary" disabled data-tooltip="<?= ViewEscape::escape($server->tooltip($footer->name)) ?>"><?= $label ?></button>
             <?php else: ?>
                 <button type="button" class="btn <?= $server === $solid ? 'btn--primary' : 'btn--secondary' ?>" data-action="episode-compare.set-in-server" data-set-order-titles="<?= (int) $titleId ?>"
                         data-set-order-wish="<?= ViewEscape::escape($server->panel->wish) ?>" data-set-order-connection="<?= ViewEscape::escape($server->panel->connection) ?>"
-                        data-compare-back="<?= ViewEscape::escape($back) ?>" data-tooltip="<?= ViewEscape::escape($server->tooltip()) ?>"><?= $label ?></button>
+                        data-compare-back="<?= ViewEscape::escape($back) ?>" data-tooltip="<?= ViewEscape::escape($server->tooltip($footer->name)) ?>"><?= $label ?></button>
             <?php endif; ?>
         <?php endforeach; ?>
     <?php endif; ?>

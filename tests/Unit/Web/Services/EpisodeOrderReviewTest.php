@@ -1129,6 +1129,19 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             ['Plex', 'Set in Plex…', EpisodeOrderReach::NOT_POSSIBLE, ''],
             ['Den', 'Set in Jellyfin…', EpisodeOrderReach::ACTION, 'order:dvd'],
         ], $servers('dvd:d1'));
+
+        $users = fn(string $order): array => array_map(
+            static fn(EpisodeOrderUser $user): string => $user->name,
+            $this->review()->compare(1, self::TMDB, $order)->getValue()['usedBy'],
+        );
+        self::assertContains('Den', $users('aired:'), 'The order box of Compare Episodes carries the marks of the apps the card shows on the order.');
+        self::assertNotContains('Den', $users('dvd:d1'));
+
+        $this->exec('UPDATE connections SET enabled = 0 WHERE id = 5');
+        self::assertSame(['Plex'], array_column($servers('dvd:d1'), 0), 'A media server whose connection is off gets no Set, and its words stay out of the dialog.');
+        self::assertNotContains('Den', $users('aired:'));
+        $this->exec("UPDATE connections SET enabled = 1, deleted_at = '{$now}' WHERE id = 5");
+        self::assertSame(['Plex'], array_column($servers('dvd:d1'), 0), 'A removed connection gets no Set either.');
     }
 
     /** The stored counts are of the last merge, and the list is of now, so both are counted from the same episodes. */
