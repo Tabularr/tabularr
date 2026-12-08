@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Connections\Jellyfin\Support;
 
 use App\Connections\Jellyfin\Support\JellyfinFamilyItemMapper;
+use App\Core\Utils\Json;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -564,7 +565,7 @@ final class JellyfinFamilyItemMapperTest extends TestCase
         self::assertSame(['episode_order' => 'absolute', 'remote_episode_order' => 'absolute', 'remote_episode_order_name' => 'Absolute'], $order('absolute'));
         self::assertSame(['episode_order' => 'aired', 'remote_episode_order' => 'originalAirDate', 'remote_episode_order_name' => 'Original Air Date'], $order('originalAirDate'));
         self::assertSame(['episode_order' => 'alternate', 'remote_episode_order' => 'storyArc', 'remote_episode_order_name' => 'Story Arc'], $order('storyArc'));
-        self::assertSame(['episode_order' => 'alternate', 'remote_episode_order' => 'alternateDvd', 'remote_episode_order_name' => 'Alternate DVD'], $order('alternateDvd'));
+        self::assertSame(['episode_order' => 'alternate', 'remote_episode_order' => 'altdvd', 'remote_episode_order_name' => 'Alternate DVD'], $order('altdvd'));
         self::assertSame(['episode_order' => null, 'remote_episode_order' => null, 'remote_episode_order_name' => null], $order(''));
         self::assertSame(['episode_order' => null, 'remote_episode_order' => null, 'remote_episode_order_name' => null], $order(null));
         $movie = JellyfinFamilyItemMapper::videoTitleData(['Id' => '2', 'Type' => 'Movie', 'DisplayOrder' => 'dvd'], 'movies');
@@ -584,5 +585,44 @@ final class JellyfinFamilyItemMapperTest extends TestCase
         self::assertSame('dvd', $emby('Dvd'));
         self::assertSame('absolute', $emby('Absolute'));
         self::assertSame('aired', JellyfinFamilyItemMapper::videoTitleData(['Id' => '1', 'Type' => 'Series', 'DisplayOrder' => 'aired'], 'tv')['episode_order'] ?? null, 'Jellyfin leaves the order empty unless one is set.');
+    }
+
+    /**
+     * Jellyfin names its Alternate DVD order `altdvd`, as its web client posts it, which the lab
+     * read on Jellyfin 10.11.11, so the name a person reads is Alternate DVD and not the value.
+     */
+    public function testJellyfinsAlternateDvdOrderIsAltdvd(): void
+    {
+        $data = JellyfinFamilyItemMapper::videoTitleData(['Id' => '1', 'Type' => 'Series', 'DisplayOrder' => 'altdvd'], 'tv');
+
+        self::assertSame('Alternate DVD', $data['remote_episode_order_name'] ?? null);
+    }
+
+    /**
+     * Every series lists the orders its server offers under Display order, in the shape Plex's
+     * shows keep, whether it sets one or not. Jellyfin and Emby each offer one fixed list, which no
+     * answer of theirs holds, so it is the server type's own. Only the empty value, Aired, ties to
+     * one of TMDB's orders, because Jellyfin's other values name a type of episode group and no
+     * answer says which group, and a value names one of TheTVDB's season types where it is one.
+     */
+    public function testASeriesListsTheOrdersItsServerOffers(): void
+    {
+        $listed = static fn(array $item, bool $emby): array => Json::decodeArrayOrEmpty(
+            (string) (JellyfinFamilyItemMapper::videoTitleData(['Id' => '1', 'Type' => 'Series'] + $item, 'tv', airedIsDefault: $emby)['remote_episode_orders_json'] ?? ''),
+        );
+
+        $jellyfin = $listed([], false);
+        self::assertSame(['', 'originalAirDate', 'absolute', 'dvd', 'digital', 'storyArc', 'production', 'tv', 'alternate', 'regional', 'altdvd'], array_column($jellyfin, 'id'));
+        self::assertSame(['id' => '', 'name' => 'Aired', 'tmdb' => 'aired', 'tvdb' => 'aired'], $jellyfin[0]);
+        self::assertSame(['id' => 'dvd', 'name' => 'DVD', 'tmdb' => '', 'tvdb' => 'dvd', 'tmdbGroup' => 'dvd'], $jellyfin[3], 'Jellyfin shows the DVD group of TMDB for its DVD.');
+        self::assertSame(['id' => 'storyArc', 'name' => 'Story Arc', 'tmdb' => ''], $jellyfin[5]);
+        self::assertSame(['id' => 'altdvd', 'name' => 'Alternate DVD', 'tmdb' => '', 'tvdb' => 'altdvd'], $jellyfin[10]);
+        self::assertSame($jellyfin, $listed(['DisplayOrder' => 'absolute'], false), 'A series with an order of its own lists the same.');
+        self::assertSame([
+            ['id' => '', 'name' => 'Aired', 'tmdb' => 'aired', 'tvdb' => 'aired'],
+            ['id' => 'Absolute', 'name' => 'Absolute', 'tmdb' => '', 'tvdb' => 'absolute'],
+            ['id' => 'Dvd', 'name' => 'DVD', 'tmdb' => '', 'tvdb' => 'dvd'],
+        ], $listed(['DisplayOrder' => 'Aired'], true));
+        self::assertNull(JellyfinFamilyItemMapper::videoTitleData(['Id' => '2', 'Type' => 'Movie'], 'movies')['remote_episode_orders_json'] ?? null, 'A movie has no episodes to order.');
     }
 }

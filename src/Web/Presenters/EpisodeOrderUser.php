@@ -28,10 +28,13 @@ final readonly class EpisodeOrderUser
     /** The state of an app whose move to the order failed, which the tooltip says why. */
     public const string FAILED = 'failed';
 
-    /** The kind of a media server whose show orders Tabularr reads and sets, which Plex is. */
+    /** The kind of a media server that shows a series in the order set on it, which Plex is. */
     public const string SHOW_ORDER = 'show-order';
 
-    /** The kind of a media server that shows a series in its display order, which Jellyfin and Emby are. */
+    /**
+     * The kind of a media server that numbers each episode by its file and shows the provider's
+     * episode at that number in the series' display order, which Jellyfin and Emby are.
+     */
     public const string DISPLAY_ORDER = 'display-order';
 
     /**
@@ -46,16 +49,21 @@ final readonly class EpisodeOrderUser
      *                     Tabularr and the media manager.
      * @param int $connectionId The media server's connection, 0 for any other app.
      * @param string $typeLabel The name of the media server's type, such as Jellyfin.
-     * @param list<int|null> $lists The rows of the orders a Plex server lists for the series, null
-     *                              for one the season table has no row for.
-     * @param bool $listsRead Whether the Plex server has listed its orders for the series, which it
-     *                        does only after it refreshes the series.
+     * @param list<int|null> $lists The rows of the orders a server lists for the series, null for
+     *                              one the season table has no row for. A Jellyfin or Emby server
+     *                              lists only the rows Tabularr can set it to.
+     * @param bool $listsRead Whether the server has listed its orders for the series, which Plex
+     *                        does only after it refreshes the series, and Jellyfin and Emby at a
+     *                        sync.
      * @param bool $readsNfo Whether the library that holds the series reads NFO files.
      * @param bool $orderUnread Whether Tabularr has not read the order a Plex server shows the
      *                          series in yet, which leaves its line null.
      * @param string $readsFrom The provider a Jellyfin or Emby server reads the series' episodes
      *                          from, TVDB or TMDB, which the IDs on its episodes say, or '' where
      *                          they say neither.
+     * @param array<int, string> $wishes The order Set Episode Order opens with to set the server to
+     *                                   the order on each row it lists, by the row.
+     * @param string $connectionKey The key of the media server's connection, which the dialog opens on.
      */
     public function __construct(
         public string $logo,
@@ -71,16 +79,19 @@ final readonly class EpisodeOrderUser
         public bool $readsNfo = false,
         public bool $orderUnread = false,
         public string $readsFrom = '',
+        public array $wishes = [],
+        public string $connectionKey = '',
     ) {}
 
     /**
      * The same app as a media server, with what the panels of an Episode Matching card read of it.
      *
      * @param list<int|null> $lists
+     * @param array<int, string> $wishes
      */
-    public function asServer(string $kind, int $connectionId, string $typeLabel, array $lists = [], bool $listsRead = false, bool $readsNfo = false): self
+    public function asServer(string $kind, int $connectionId, string $typeLabel, array $lists = [], bool $listsRead = false, bool $readsNfo = false, array $wishes = [], string $connectionKey = ''): self
     {
-        return clone($this, ['kind' => $kind, 'connectionId' => $connectionId, 'typeLabel' => $typeLabel, 'lists' => $lists, 'listsRead' => $listsRead, 'readsNfo' => $readsNfo]);
+        return clone($this, ['kind' => $kind, 'connectionId' => $connectionId, 'typeLabel' => $typeLabel, 'lists' => $lists, 'listsRead' => $listsRead, 'readsNfo' => $readsNfo, 'wishes' => $wishes, 'connectionKey' => $connectionKey]);
     }
 
     /**

@@ -219,7 +219,7 @@ export async function exportList(link, event) {
 }
 
 /**
- * Set in Plex from the footer: sets the order at once, or opens Set Episode Order in Plex on it
+ * Set in Plex from the footer: sets the order at once, or opens Set Episode Order in Media Servers on it
  * with the reason, or says why nothing is set.
  *
  * @param {HTMLElement} button
@@ -256,7 +256,7 @@ export async function setInPlex(button) {
         }
         if (ended !== "completed") {
             working(button, false, label);
-            setInlineStatus(status, message || "Set Episode Order in Plex failed.", {tone: "error"});
+            setInlineStatus(status, message || "Set Episode Order in Media Servers failed.", {tone: "error"});
             return;
         }
         setInlineStatus(status, orderNameHtml(name) + " is set in Plex.", {tone: "success", markup: true});
@@ -266,7 +266,7 @@ export async function setInPlex(button) {
 
 /**
  * The modal anchor Compare Episodes is drawn in, such as the one stacked over the Task Monitor, so
- * Set Episode Order in Plex opens in the same layer and leaves what is under it open.
+ * Set Episode Order in Media Servers opens in the same layer and leaves what is under it open.
  *
  * @param {HTMLElement} button @returns {string} its selector, or "" when it has no anchor
  */
@@ -277,7 +277,7 @@ function layerOf(button) {
 
 /**
  * Shows the button pressed and busy while Plex is read and the order is set, as every button
- * that opens Set Episode Order in Plex shows a run of its series.
+ * that opens Set Episode Order in Media Servers shows a run of its series.
  *
  * @param {HTMLElement} button @param {boolean} busy @param {string} label
  */

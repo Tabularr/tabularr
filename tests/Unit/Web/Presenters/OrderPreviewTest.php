@@ -177,6 +177,30 @@ final class OrderPreviewTest extends TestCase
         ], array_column((new OrderPreview(1, 'Some Show', [$show], 'tvdbDvd', '', null))->choices(), 'label'));
     }
 
+    /**
+     * K2: Emby keeps a watched mark on the episode number, and in its Absolute order the files of a
+     * later season take the numbers of season one's, so the dialog warns before Absolute is set on a
+     * series whose files carry more than one season, and only there.
+     */
+    public function testEmbysAbsoluteOnFilesOfSeveralSeasonsIsWarnedOf(): void
+    {
+        $emby = static fn(string $orderId, array $episodes, string $server = 'Emby'): OrderPreview => new OrderPreview(
+            1,
+            'Some Show',
+            [$show = new ServerShow('s1', 's1', 'Some Show', 2019, 'lib', 'Series', '', [new ShowOrder('', 'Aired', 'aired', tvdb: 'aired'), new ShowOrder('Absolute', 'Absolute', tvdb: 'absolute')], '', null, 3, numbersByFile: true)],
+            $orderId,
+            '',
+            new EpisodeOrderPlan(1, [$show], $orderId, ['s1' => array_values(array_filter($episodes, static fn(mixed $one): bool => $one instanceof PlannedEpisode))]),
+            server: $server,
+        );
+        $seasons = [self::planned('1', 'A', 'A', 'B'), self::planned('2', 'B', 'B', 'C', season: 2, number: 1)];
+
+        self::assertTrue($emby('Absolute', $seasons)->absoluteMovesMarks());
+        self::assertFalse($emby('Absolute', [self::planned('1', 'A', 'A', 'B')])->absoluteMovesMarks(), 'Files of one season keep their numbers.');
+        self::assertFalse($emby('', $seasons)->absoluteMovesMarks(), 'Aired is not Absolute.');
+        self::assertFalse($emby('Absolute', $seasons, 'Jellyfin')->absoluteMovesMarks(), 'Jellyfin keeps a mark on the file.');
+    }
+
     /** @param list<PlannedEpisode> $episodes */
     private function preview(array $episodes): OrderPreview
     {

@@ -12,7 +12,7 @@ use App\Core\Utils\ResultHandler;
 use Override;
 
 /**
- * The orders of one series for the Set Episode Order in Plex dialog: it answers from the series'
+ * The orders of one series for the Set Episode Order in Media Servers dialog: it answers from the series'
  * kept read where it holds what is asked, asks the server where it does not, and remembers what the
  * server answered, so the dialog keeps it for the next open. A listing of
  * Plex's metadata service is kept at once, because another order of the same show may need it.
@@ -93,6 +93,12 @@ final class KeptShowOrders implements MediaServerShowOrders
     }
 
     #[Override]
+    public function numbersEpisodesByFile(): bool
+    {
+        return $this->server->numbersEpisodesByFile();
+    }
+
+    #[Override]
     public function serverId(Connection $connection, string $baseUrl): Result
     {
         return $this->server->serverId($connection, $baseUrl);
@@ -145,7 +151,7 @@ final class KeptShowOrders implements MediaServerShowOrders
     {
         // A series read from the server now reads its listings now too, because one kept in the
         // same second may be the one a person asked to read again.
-        $listed = $this->kept === null ? null : $this->repository->listing($this->connectionId, $show->metadataId(), $orderId, $this->kept->readAt)->log($this->resultHandler, __METHOD__);
+        $listed = $this->kept === null ? null : $this->repository->listing($this->connectionId, $show->listingKey(), $orderId, $this->kept->readAt)->log($this->resultHandler, __METHOD__);
         if ($listed !== null && $listed->isSuccess() && $listed->getValue() !== []) {
             return $listed;
         }
@@ -155,7 +161,7 @@ final class KeptShowOrders implements MediaServerShowOrders
         $read = $this->server->inOrder($connection, $baseUrl, $show, $orderId);
         if ($read->isSuccess()) {
             // A listing that is not kept is only asked for again at the next open.
-            $this->repository->keepListing($this->connectionId, $show->metadataId(), $orderId, $this->now, $read->getValue())->log($this->resultHandler, __METHOD__);
+            $this->repository->keepListing($this->connectionId, $show->listingKey(), $orderId, $this->now, $read->getValue())->log($this->resultHandler, __METHOD__);
         }
 
         return $read;

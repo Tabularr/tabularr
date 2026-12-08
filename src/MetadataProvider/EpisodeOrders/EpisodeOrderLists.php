@@ -27,8 +27,9 @@ use App\MetadataProvider\Models\MetadataProviderTitle;
 /**
  * Fetches every order a provider offers for a series, so the files can be scored in each.
  *
- * TMDB alone is asked, because its orders are the ones Plex keeps. A pass asks for the series it
- * fetched whose files do not fit the Aired order, and a person for the one they open. An order that
+ * TMDB and TVDB are asked, each in its own pass, because a person can number a series by an order
+ * of either. A pass asks for the series it fetched whose files do not fit the provider's Aired
+ * order, and a person for the one they open, so a series that fits costs no request. An order that
  * answers is kept whatever the others do, and one that fails waits, longer after each failure, as a
  * fetch the app owes does. It has its own wait, because a scan that finds a title starts an owed
  * fetch's count again.
@@ -46,7 +47,13 @@ class EpisodeOrderLists
     /** Whether the provider's orders are scored. */
     public function serves(string $service): bool
     {
-        return $this->titles->forType($service)?->idScheme() === ExternalIdScheme::Tmdb;
+        return self::servesScheme($this->titles->forType($service)?->idScheme());
+    }
+
+    /** Whether the orders of a provider of this id scheme are fetched and scored, which TMDB's and TVDB's are. */
+    public static function servesScheme(?ExternalIdScheme $scheme): bool
+    {
+        return $scheme === ExternalIdScheme::Tmdb || $scheme === ExternalIdScheme::Tvdb;
     }
 
     /**

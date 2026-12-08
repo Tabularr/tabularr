@@ -15,18 +15,18 @@ use App\MediaServer\WatchHistory\PutBack\WatchPutBackService;
  * Keeps two tasks from changing the numbers of one series on a media server at the same time.
  *
  * Each of them saves the watch marks, changes what the server shows, and puts the marks back by
- * file. Two at once would save marks the other has moved. Lock Titles and Summaries in Plex takes part because it
+ * file. Two at once would save marks the other has moved. Lock Titles and Summaries in Media Servers takes part because it
  * keeps the text an episode shows, and in the middle of such a change half of them show another. A claim is a file that names the series,
  * and its process holds the lock of a file beside it, so a run that is killed gives its series up.
  */
 class SeriesWriters
 {
-    public const string SET_EPISODE_ORDER = 'Set Episode Order in Plex';
+    public const string SET_EPISODE_ORDER = 'Set Episode Order in Media Servers';
     public const string WRITE_PLEXMATCH = 'Write .plexmatch Files';
     public const string REMOVE_PLEXMATCH = 'Remove .plexmatch Files';
     public const string RENAME = 'Rename Files to Episode Order';
     public const string UNDO_RENAME = 'Undo Rename';
-    public const string LOCK_METADATA = 'Lock Titles and Summaries in Plex';
+    public const string LOCK_METADATA = 'Lock Titles and Summaries in Media Servers';
 
     /** What the lock's file adds to the claim's name. */
     public const string LOCK = '.lock';

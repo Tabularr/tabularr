@@ -6,6 +6,7 @@ namespace App\MediaServer\MetadataLocks;
 
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionChange;
+use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -114,7 +115,7 @@ class MetadataLockRun
             $plan = $planned->getValue();
             $already += array_sum($plan->already);
             $anotherWork = $anotherWork || $plan->anotherWork;
-            $says = LockText::left($plan);
+            $says = LockText::left($plan, $server->connection->type);
             foreach (['Shown as another episode' => $plan->another, 'No match' => $plan->unmatched] as $label => $of) {
                 if ($of !== []) {
                     $episodes[$label] = [...$episodes[$label] ?? [], ...$of];
@@ -145,7 +146,7 @@ class MetadataLockRun
                     $this->ended = $write->withdrawn;
                 }
                 if ($write->changed > 0) {
-                    $says[] = CountFormatter::withNoun($write->changed, 'text changed in Plex as it was locked, and is locked as it shows now.', 'texts changed in Plex as they were locked, and are locked as they show now.');
+                    $says[] = CountFormatter::withNoun($write->changed, 'text changed in ' . self::app($server) . ' as it was locked, and is locked as it shows now.', 'texts changed in ' . self::app($server) . ' as they were locked, and are locked as they show now.');
                 }
                 if ($write->left > 0) {
                     $left += $write->left;
@@ -217,7 +218,7 @@ class MetadataLockRun
             }
             $plan = $planned->getValue();
             $elsewhere = $elsewhere || $plan->elsewhere > 0;
-            $says = LockText::kept($plan);
+            $says = LockText::kept($plan, $server->connection->type);
             if ($plan->locks !== [] && !LockServers::allowed($server)) {
                 $says[] = ConnectionChange::MetadataLocks->isOffIn($server->connection);
                 if (!$options->dryRun) {
@@ -258,7 +259,7 @@ class MetadataLockRun
             return new LockResult(
                 $options->dryRun ? LockResultKind::Would : LockResultKind::Done,
                 LockText::summary(array_count_values($items), $counts, 'unlocked', $options->dryRun),
-                [...$details, 'The text stays until Plex\'s next refresh.', ...($this->ended === '' ? [] : ['The run ended early. ' . $this->ended])],
+                [...$details, self::untilRefresh($servers), ...($this->ended === '' ? [] : ['The run ended early. ' . $this->ended])],
                 fields: LockText::of(array_count_values($items), $counts),
             );
         }
@@ -349,7 +350,25 @@ class MetadataLockRun
 
         $movie = array_any($plan->locks, static fn(PlannedLock $lock): bool => $lock->item->kind === LockItemKind::Movie);
 
-        return $others->isFailure() || $others->getValue() === [] ? [] : ['Plex also has the ' . ($movie ? 'movie' : 'series') . ' in ' . ListWords::joined($others->getValue()) . ', where its locks are its own.'];
+        return $others->isFailure() || $others->getValue() === [] ? [] : [self::app($server) . ' also has the ' . ($movie ? 'movie' : 'series') . ' in ' . ListWords::joined($others->getValue()) . ', where its locks are its own.'];
+    }
+
+    /** The server's product name, such as Plex. */
+    private static function app(LockServer $server): string
+    {
+        return ConnectionTypeCatalog::label($server->connection->type);
+    }
+
+    /**
+     * Until when an unlocked text stays, which names the servers.
+     *
+     * @param array<string, LockServer> $servers
+     */
+    private static function untilRefresh(array $servers): string
+    {
+        $apps = array_values(array_unique(array_map(self::app(...), array_values($servers))));
+
+        return count($apps) === 1 ? 'The text stays until ' . $apps[0] . '\'s next refresh.' : 'The text stays until the next refresh of ' . ListWords::joined($apps) . '.';
     }
 
     /**

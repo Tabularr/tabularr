@@ -10,6 +10,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\SettingsPath;
 use App\MediaServer\EpisodeOrders\KeptOrderSummary;
+use App\MediaServer\EpisodeOrders\OrderServer;
 use App\MediaServer\EpisodeOrders\OrderTarget;
 use App\Web\Config\Icon;
 use App\Web\Config\SettingsDestination;
@@ -31,9 +32,10 @@ use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /**
- * The Set Episode Order in Plex, Pin to TVDB, and Undo Episode Order dialogs, POST /partials/set-episode-order.
+ * The Set Episode Order, Pin to TVDB, and Undo Episode Order dialogs, POST /partials/set-episode-order,
+ * whose title names the type of the media server shown, such as Set Episode Order in Jellyfin.
  *
- * One series is read from Plex at once, and several fill one after another, so Plex is not asked
+ * One series is read from the media server at once, and several fill one after another, so the server is not asked
  * for everything together. `app/set-episode-order` reads them, counts the checked ones, and starts the task.
  * The dialog for several goes in two steps: a person chooses each series' order, and Review shows
  * only the series to send before Set Order. It starts for one series at a time, with
@@ -60,11 +62,18 @@ use App\Web\Presenters\ViewEscape;
  * @var int $pageSize Series on one page of the dialog for several.
  */
 
+// The type of the server shown, such as Plex or Jellyfin, which the title and the sentences name.
+$serverType = $connection === null ? 'Media Servers' : OrderServer::labelOf($connection);
 $optionName = static fn(string $text): string => '<span class="option-name">' . ViewEscape::escape($text) . '</span>';
 $title = match ($mode) {
     SetEpisodeOrderController::PIN  => 'Pin to TVDB',
     SetEpisodeOrderController::UNDO => 'Undo Episode Order',
-    default                         => 'Set Episode Order in Plex',
+    default                         => match ($serverType) {
+        'Plex'     => 'Set Episode Order in Plex',
+        'Jellyfin' => 'Set Episode Order in Jellyfin',
+        'Emby'     => 'Set Episode Order in Emby',
+        default    => 'Set Episode Order in Media Servers',
+    },
 };
 $art = ($art ?? null) instanceof ModalArt ? $art : null;
 $server = $connection->name ?? 'Plex';
@@ -79,7 +88,7 @@ $subject = match (true) {
 $about = match (true) {
     $mode === SetEpisodeOrderController::PIN => ' Sets each series to the TVDB order it follows today, so a change of the library\'s default does not reach it.',
     // The help for several series stands at the top, over the list it is about.
-    $several                                 => ' No file on your disks changes. Each series is read from Plex again when the task runs, and one whose order is no longer offered is left out.',
+    $several                                 => ' No file on your disks changes. Each series is read from ' . $serverType . ' again when the task runs, and one whose order is no longer offered is left out.',
     default                                  => ' No file on your disks changes.',
 };
 $commit = match ($mode) {
@@ -120,9 +129,9 @@ $commit = match ($mode) {
                 <?php // Why Compare Episodes opened the dialog rather than set the order at once, filled by `app/set-episode-order`.?>
                 <?= Callout::html('', CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-set-order-why' => true, 'hidden' => true]) ?>
                 <?php if ($titleIds === [] && $mode === SetEpisodeOrderController::UNDO): ?>
-                    <?= Callout::html('Each order was changed in Plex after Tabularr set it, or its series is no longer in the library, so none can be undone.', CalloutTone::Info, Icon::StatusInfo, small: true) ?>
+                    <?= Callout::html('Each order was changed on its media server after Tabularr set it, or its series is no longer in the library, so none can be undone.', CalloutTone::Info, Icon::StatusInfo, small: true) ?>
                 <?php elseif ($connection === null): ?>
-                    <?= Callout::html('No Plex connection holds ' . (count($titleIds) === 1 ? 'this series' : 'these series') . '.', CalloutTone::Info, Icon::StatusInfo, small: true) ?>
+                    <?= Callout::html('None of the media servers whose episode orders Tabularr sets holds ' . (count($titleIds) === 1 ? 'this series' : 'these series') . '.', CalloutTone::Info, Icon::StatusInfo, small: true) ?>
                 <?php elseif ($refusal !== ''): ?>
                     <?= Callout::html(
                         $optionName(ConnectionChange::EpisodeOrders->label()) . ' is off in ' . ViewEscape::escape(AppVersion::NAME . "'s ") . $optionName($connection->name) . ' connection. Turn it on under ' . ViewEscape::escape(ConnectionChange::heading($connection->type)) . ' in ' . ViewEscape::escape(SettingsPath::Connections->value) . '.',
@@ -145,7 +154,7 @@ $commit = match ($mode) {
                 <?php if ($several): ?>
                     <?php require __DIR__ . '/several.php'; ?>
                 <?php elseif ($targets !== []): ?>
-                    <div data-set-order-series="<?= (int) $targets[0]->titleId ?>" data-set-order-wish="<?= ViewEscape::escape($wish) ?>"><?= EmptyState::loading('Reading the series from Plex…', attributes: ['data-set-order-waiting' => 'Reading the series from Plex…']) ?></div>
+                    <div data-set-order-series="<?= (int) $targets[0]->titleId ?>" data-set-order-wish="<?= ViewEscape::escape($wish) ?>"><?= EmptyState::loading('Reading the series from ' . $serverType . '…', attributes: ['data-set-order-waiting' => 'Reading the series from ' . $serverType . '…']) ?></div>
                 <?php endif; ?>
                 <?php if ($targets !== [] && $refusal === ''): ?>
                     <?php if ($several): ?><div class="so-stack" data-set-order-on="confirm" hidden><?php endif; ?>

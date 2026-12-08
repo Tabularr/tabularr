@@ -33,22 +33,22 @@ final class EpisodeOrderSheetTest extends TestCase
         self::assertNotFalse($table);
         self::assertLessThan($line, $warning);
         self::assertLessThan($table, $line);
-        self::assertMatchesRegularExpression('~<div class="eo-head">\s*<p class="eo-standing eo-standing--needs">[^<]*</p>\s*<a class="btn btn--sm" href="/metadata-matches/episodes\?view=orders&amp;group=switch&amp;q=tmdb-7"~', $html, 'The one button stands beside the line.');
+        self::assertMatchesRegularExpression('~<div class="eo-head">\s*<p class="eo-standing eo-standing--needs">[^<]*</p>\s*(?:<p class="eo-detail">.*?</p>\s*)?<a class="btn btn--sm" href="/metadata-matches/episodes\?view=orders&amp;group=switch&amp;q=tmdb-7"~', $html, 'The one button stands beside the line.');
     }
 
     /**
-     * The line names the view with its area, and when the term leaves something unsaid, such as
-     * that Plex does not offer the order that matches, a note between the line and the button
-     * says so.
+     * The line names the view with its area, and the note between the line and the button names
+     * the order that matches every file, whether or not Plex offers it, because Order Found is about
+     * matching and not about Plex.
      */
     public function testTheLineNamesTheViewAndTheNoteSaysWhatItsTermLeavesOut(): void
     {
         $offered = self::render(self::row('Seasons'));
         $notOffered = self::render(self::row('Seasons', EpisodeOrderLine::NOT_OFFERED));
 
-        self::assertStringContainsString('<p class="eo-standing eo-standing--needs">Episode: Order Found</p>', $offered);
-        self::assertStringNotContainsString('eo-detail', $offered);
-        self::assertMatchesRegularExpression('~<p class="eo-standing eo-standing--needs">Episode: Order Found</p>\s*<p class="eo-detail">Plex does not offer <span class="order-name">TMDB Seasons</span></p>\s*<a class="btn btn--sm"[^>]*>Open Episode: Order Found</a>~', $notOffered);
+        foreach ([$offered, $notOffered] as $html) {
+            self::assertMatchesRegularExpression('~<p class="eo-standing eo-standing--needs">Episode: Order Found</p>\s*<p class="eo-detail"><span class="order-name">TMDB Seasons</span> matches every file</p>\s*<a class="btn btn--sm"[^>]*>Open Episode: Order Found</a>~', $html);
+        }
     }
 
     /** A TMDB episode group's name may run right to left, and it keeps its own direction in the table. */

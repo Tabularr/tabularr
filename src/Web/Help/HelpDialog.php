@@ -196,7 +196,7 @@ enum HelpDialog: string
             self::SaveWatchHistory => 'Save Watch History',
             self::Schedule => 'Add Schedule',
             self::SetupLibrary => 'Add Library',
-            self::SetEpisodeOrder => 'Set Episode Order in Plex',
+            self::SetEpisodeOrder => 'Set Episode Order in Media Servers',
             self::StylePresetBuilder => 'Style Preset Builder',
             self::TagAppearance => 'Set Appearance',
             self::TagEditor => 'Edit Tag',

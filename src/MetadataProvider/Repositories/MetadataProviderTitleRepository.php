@@ -34,6 +34,7 @@ use App\MetadataProvider\Models\MetadataProviderTitleFacts;
 use App\MetadataProvider\Models\MetadataProviderTitleRow;
 use App\MetadataProvider\Models\MetadataProviderTitleWrite;
 use App\MetadataProvider\Models\ProviderRecordFacts;
+use App\MetadataProvider\Models\ResolvedEpisodeOrder;
 use App\MetadataProvider\Support\MetadataProviderWinningRow;
 
 /**
@@ -282,8 +283,8 @@ class MetadataProviderTitleRepository
             $rows = $this->runner->fetchAll(
                 'SELECT media_title_id, connection_id, provider_id, match_kind, match_source, match_scheme,
                         match_external_id, match_score, id_conflict, fetched_at, failed_at, episodes_fetched_at, episode_order_request,
-                        tvdb_id, tmdb_id, imdb_id, title, original_title, year, asked_language, asked_country, episodes_asked_language,
-                        poster_path, backdrop_path, banner_path
+                        episode_order_source, tvdb_id, tmdb_id, imdb_id, title, original_title, year, asked_language, asked_country,
+                        episodes_asked_language, poster_path, backdrop_path, banner_path
                    FROM metadataprovider_titles
                   WHERE connection_id = :connection_id AND ' . $in->sql,
                 [':connection_id' => [$connectionId, SQLITE3_INTEGER], ...$in->bindings],
@@ -1115,6 +1116,50 @@ class MetadataProviderTitleRepository
                 return Result::successWithArray($moved, 'Metadata provider anchors moved.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
             },
             'metadata provider title reanchor',
+        );
+    }
+
+    /**
+     * Records on each title's row the step of the episode order chain that now resolves the order
+     * its episodes are held in. Only a row still holding that order is written, so a fetch that
+     * replaced the episodes in the meantime keeps the source it wrote.
+     *
+     * @param array<int, ResolvedEpisodeOrder> $orders by title id
+     * @return Result<list<int>> The titles whose row changed.
+     */
+    public function recordOrderSources(int $connectionId, array $orders): Result
+    {
+        /** @var Result<list<int>> */
+        return $this->transactions->runSavepoint(
+            function () use ($connectionId, $orders): Result {
+                $recorded = [];
+                $now = DbClock::now();
+                foreach ($orders as $titleId => $order) {
+                    $changed = $this->runner->execute(
+                        'UPDATE metadataprovider_titles SET episode_order_source = :source, updated_at = :now
+                          WHERE media_title_id = :media_title_id AND connection_id = :connection_id
+                            AND episode_order_request = :request AND episode_order_source IS NOT :source',
+                        [
+                            ':media_title_id' => [$titleId, SQLITE3_INTEGER],
+                            ':connection_id'  => [$connectionId, SQLITE3_INTEGER],
+                            ':request'        => [$order->requestKey(), SQLITE3_TEXT],
+                            ':source'         => [$order->source->value, SQLITE3_TEXT],
+                            ':now'            => [$now, SQLITE3_TEXT],
+                        ],
+                        'metadata provider episode order source',
+                        LogCategory::forClass(self::class),
+                    );
+                    if ($changed->isFailure()) {
+                        return $changed;
+                    }
+                    if ($changed->getValue() > 0) {
+                        $recorded[] = $titleId;
+                    }
+                }
+
+                return Result::successWithArray($recorded, 'Metadata provider episode order sources recorded.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            },
+            'metadata provider episode order source',
         );
     }
 

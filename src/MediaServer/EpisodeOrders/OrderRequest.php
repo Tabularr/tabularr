@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\EpisodeOrders;
 
-/** What one run of Set Episode Order in Plex is asked for. */
+/** What one run of Set Episode Order in Media Servers is asked for. */
 final readonly class OrderRequest
 {
     /**

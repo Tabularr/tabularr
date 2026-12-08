@@ -1,18 +1,21 @@
 ---
-title: Set Episode Order in Plex
-description: Set Episode Order in Plex sets the order a series follows in Plex, shows what every episode becomes first, saves and restores what people watched, and can be taken back.
+title: Set Episode Order in Media Servers
+description: Set Episode Order in Media Servers sets the order a series follows in Plex, Jellyfin, or Emby, shows what every episode becomes first, saves and restores what people watched, and can be taken back.
 order: 34
 covers:
   - task:79e7bc1a
   - src/Tasks/System/SetEpisodeOrderSystemTask.php
   - src/MediaServer/EpisodeOrders
   - src/Connections/Plex/EpisodeOrders
+  - src/Connections/Jellyfin/EpisodeOrders
   - src/Web/Controllers/SetEpisodeOrderController.php
   - src/Web/Services/SetEpisodeOrderPreview.php
   - src/Web/Presenters/OrderPreview.php
   - src/Web/Views/partials/set-episode-order
   - src/Web/Views/partials/review-matches-order-changes.php
   - web/assets/js/app/set-episode-order.js
+moved_from:
+  - /manual/system-tasks/set-episode-order-in-plex
 help:
   - task:79e7bc1a
   - dialog:set-episode-order
@@ -26,17 +29,17 @@ buttons:
 
 ## When to use it
 
-Use it when Plex numbers a series' episodes in a different order than your files do, or to keep an ended series on TVDB's order when you change a library's default. [Episode orders](../media-table/episode-orders.md) explains what an order is and which of your series are affected.
+Use it when Plex, Jellyfin, or Emby numbers a series' episodes in a different order than your files do, or to keep an ended series on TVDB's order when you change a library's default. [Episode orders](../media-table/episode-orders.md) explains what an order is and which of your series are affected.
 
 ## What it does
 
-It sets the episode order of a series on your Plex server, like "Episode ordering" in a show's advanced settings in Plex, for one series or for hundreds at once. No file on your disks changes.
+It sets the episode order of a series on one of your media servers, for one series or for hundreds at once. On a Plex server it is "Episode ordering" in a show's advanced settings, and on a Jellyfin or Emby server it is "Display order" in the series' metadata editor, as [Jellyfin and Emby](#jellyfin-and-emby) explains. No file on your disks changes. The dialog's title names the type of the server it sets, such as *Set Episode Order in Jellyfin*, and when more than one server holds the series, a menu at the top of the dialog chooses the server.
 
 | Dialog | Where it opens | What it asks of each series |
 |---|---|---|
-| *Set Episode Order in Plex* | *Set in Plex…* on {page:ReviewMatches}, on its *Episode: Order Found* group, and in the Plex panel of an order whose name you click on a series' card under *Episode Matching*. *Set in Plex* in *Compare Episodes*, when Plex shows a file wrong in the order or a watch mark can move, opens it with the files that change shown and a *Back* to the list. *Set Episode Order in Plex…* under *Edit* in a series' ⋯ menu and in the right-click menu of the media table | The order you choose |
-| *Pin to TVDB* | *Pin to TVDB…* on the *Episode: Kept on TVDB* group, and under *Edit* in the right-click menu of several series | The TVDB order it follows through its library today, set on the series itself |
-| *Undo Episode Order* | *Undo…* and *Undo All…* under *Set in Plex* | The order from before |
+| *Set Episode Order* | *Set Episode Order…* on {page:ReviewMatches}, on its *Episode: Order Found* group, and *Set in Plex…*, *Set in Jellyfin…*, or *Set in Emby…* in the panel of that server, for an order whose name you click on a series' card under *Episode Matching*. *Set in Plex* in *Compare Episodes*, when the server shows a file wrong in the order or a watch mark can move, opens it with the files that change shown and a *Back* to the list. *Set Episode Order in Media Servers…* under *Edit* in a series' ⋯ menu and in the right-click menu of the media table | The order you choose |
+| *Pin to TVDB* | *Pin to TVDB…* under *Edit* in the right-click menu of several series | The TVDB order it follows through its library today, set on the series itself |
+| *Undo Episode Order* | *Undo…* and *Undo All…* under *Episode: Set in Media Servers* | The order from before |
 
 ## How it works
 
@@ -52,7 +55,7 @@ It sets the episode order of a series on your Plex server, like "Episode orderin
 
 Reading a series asks Plex's server and Plex's metadata service up to twenty questions, a few at a time, so Tabularr keeps what it read of each series, and the dialog shows a kept series at once, with when it was read under its name, such as "Read 2 hours ago". When the dialog opens, Tabularr asks your Plex server in one request whether the series on the page you see changed, and reads again only those that did. A series read more than a week ago shows *Out of Date*, and *Read Again from Plex* reads the series on the page you see again. *Set in Plex* in *Compare Episodes* never uses a kept series: it reads the series from Plex when you press it, so an order you changed in Plex itself counts.
 
-*Look for New Orders* fetches the orders of the series whose page is open, or, with *Choose Several* on, of each checked series on the page you see, from TMDB again, and asks Plex to refresh the series, which is when Plex adds an order that TMDB offers. It runs as [a task of its own](look-for-new-orders.md), so you can keep using Tabularr while it works, and the line under the list says which series it is at. When it ends, the line says what it did and the dialog reads those series from Plex again. Plex takes a few seconds for each series, so an order it adds after that shows when you press *Read Again from Plex* or open the dialog again. Asking Plex for the refresh needs *Allow Setting Episode Orders* on the Plex connection, and when Plex doesn't take the request, the dialog says so with the reason Plex gave.
+*Look for New Orders* fetches the orders of the series whose page is open, or, with *Choose Several* on, of each checked series on the page you see, from TMDB and TVDB again, and asks Plex to refresh the series, which is when Plex adds an order that TMDB offers. It runs as [a task of its own](look-for-new-orders.md), so you can keep using Tabularr while it works, and the line under the list says which series it is at. When it ends, the line says what it did and the dialog reads those series from Plex again. Plex takes a few seconds for each series, so an order it adds after that shows when you press *Read Again from Plex* or open the dialog again. Asking Plex for the refresh needs *Allow Setting Episode Orders* on the Plex connection, and when Plex doesn't take the request, the dialog says so with the reason Plex gave.
 
 With several series, the dialog goes in two steps. In the first, you choose: each series takes a row of its own with *Series*, *Order Now*, *New Order* with its menu, *Result*, which says how many files are not right afterwards and of how many, such as "12 not right of 89", and *Review* at the end of the row.
 
@@ -96,14 +99,27 @@ Plex keeps a single order for a series across the whole server. Setting it in on
 
 ### Undo
 
-*Set in Plex*, under *Episode Matching* on {page:ReviewMatches}, lists each series whose order Tabularr set, with what happened to its watched marks. *Undo…* sets the previous order back, saving the marks first and restoring them afterwards. A series whose order someone changed in Plex since then cannot be undone, and *Undo All…* leaves it alone.
+*Episode: Set in Media Servers*, under *Episode Matching* on {page:ReviewMatches}, lists each series whose order Tabularr set, with the server it was set on in the *Server* column and what happened to its watched marks. *Undo…* sets the previous order back on that server, saving the marks first and restoring them afterwards. A series whose order someone changed on that server since then shows "Changed in" and the server's name, such as "Changed in Living Room since", and cannot be undone, and *Undo All…* leaves it alone.
 
-A change belongs to the Plex server it was made on, by its machine identifier. Another server at the connection's address, such as one the connection was pointed at or a Plex installed anew, holds the same series under the same names, so the dialog says the change was made on another server and sends nothing. Undo works once the first server answers at the connection again. When that server will not come back, *Forget Earlier Server* in the connection's menu on [Connections](../settings/connections.md#forget-earlier-server) forgets the change. While the connection is paused, as *Connections* describes, no order is set and the run says why.
+A change belongs to the server it was made on, by the server's own ID, which Plex calls its machine identifier. Another server at the connection's address, such as one the connection was pointed at or a Plex installed anew, holds the same series under the same names, so the dialog says the change was made on another server and sends nothing. Undo works once the first server answers at the connection again. When that server will not come back, *Forget Earlier Server* in the connection's menu on [Connections](../settings/connections.md#forget-earlier-server) forgets the change. While the connection is paused, as *Connections* describes, no order is set and the run says why.
+
+### Jellyfin and Emby
+
+A Jellyfin or Emby server names its orders under "Display order" in a series' metadata editor. Jellyfin offers *Aired*, *Original Air Date*, *Absolute*, *DVD*, *Digital*, *Story Arc*, *Production*, *TV*, *Alternate*, *Regional*, and *Alternate DVD*, and Emby offers *Aired*, *Absolute*, and *DVD*. The dialog lists these under the server's own names, and a series' card under *Episode Matching* offers *Set in Jellyfin…* or *Set in Emby…* on an order the server lists. Tabularr reads the series' list of orders at each sync of the connection.
+
+These servers number the episodes from your files and read the episode of each number from the provider the library fetches it from, TMDB or TVDB. On a series a server reads from TVDB, an order such as *DVD* is TVDB's order of that kind. On a series Jellyfin reads from TMDB, *DVD* and *Absolute* show TMDB's episode group of that type, so Tabularr offers one of TMDB's groups there only when TMDB has a single *DVD* or *Absolute* group for the series, because which of several Jellyfin takes is not known. Among TMDB's orders, Emby is set only to *Aired*. The card's panel says why for an order it does not set, and when the server reads the series from the other provider, the panel says how to change that in the library's settings.
+
+1. The dialog reads the series from the server, with its "Display order" now. What each file becomes comes from the episodes Tabularr holds of the order, because the server shows a different order only after it has set it.
+2. The task sends the whole series back with the new "Display order", as the metadata editor does, and reads the series again to see that the server kept it. Emby drops an order it does not know without saying so, and the run then fails with the order the server kept, such as "Emby kept Aired for Paper Foxes (2018) rather than DVD."
+3. The task asks the server to refresh the series, which it would otherwise do by itself only about a hundred seconds later, and reads its episodes every few seconds, for up to three minutes, until they are in the new order.
+
+Jellyfin keeps each watched mark on its file, so a change of order moves none, and the dialog offers no *Preserve Watch History for This Series* there. Emby keeps a watched mark on the episode number instead, so a change can move marks to other files, and the dialog offers *Preserve Watch History for This Series* as it does for Plex, which saves the marks and puts back what the change moved. In Emby's *Absolute* order, the files of a later season take the numbers of season one, so Emby hides some of them as duplicates and their marks move. The dialog and the card's panel warn of this before you set *Absolute* on a series whose files carry more than one season, and setting *Aired* again brings the files back. Undo works as it does in Plex.
 
 ## What it needs
 
 <!-- task:needs 79e7bc1a -->
 
+- A Jellyfin or Emby connection with *Allow Setting Episode Orders* turned on under its permissions on {page:Settings.Connections}, to set the order on that server, and the key of an administrator, because only an administrator can change a series' metadata. On Emby, *Preserve Watch History for This Series* also needs *Allow Writing Watch History* on the connection, as [Jellyfin and Emby](#jellyfin-and-emby) explains.
 - A Plex connection with *Allow Setting Episode Orders* turned on under Plex Permissions on {page:Settings.Connections}, where it starts off. The preview and the *Dry Run* button work without it.
 - *Allow Writing Watch History* on the same connection, for *Preserve Watch History for This Series* to put marks back.
 - With *Preserve Watch History for This Series* checked, plex.tv has to be reachable, because it lists the Home users and friends. If one of them cannot be read, no order is set, and the message names that account and says what to do. An account Plex gives Tabularr no access to is named, and the run goes on.
@@ -131,7 +147,7 @@ A Plex server only answers in the order a series follows now. Which episodes ano
 
 <!-- task:skips 79e7bc1a -->
 
-A series whose order Plex does not offer is left out, and so is one that Plex matched to nothing or holds as two different shows. The closing line names the first three for each reason and counts the rest, and the run's log names every one. A series that {task:3b3ffe32} or a .plexmatch task is working on is left out, and so is one whose watch history is being put back. *Pin to TVDB* leaves out a series with an order of its own, one that follows TMDB today, and one whose libraries follow different orders.
+A series whose order the server does not offer is left out, and so is one that Plex matched to nothing or holds as two different shows. The closing line names the first three for each reason and counts the rest, and the run's log names every one. A series that {task:3b3ffe32} or a .plexmatch task is working on is left out, and so is one whose watch history is being put back. *Pin to TVDB* leaves out a series with an order of its own, one that follows TMDB today, and one whose libraries follow different orders.
 
 ## What overrides it
 

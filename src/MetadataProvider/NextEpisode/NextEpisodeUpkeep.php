@@ -11,9 +11,12 @@ use App\Library\Identity\ChangedRows;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\ExternalIdScheme;
+use App\MetadataProvider\Support\MetadataProviderNumberingRow;
 
 /**
- * Keeps the next dated episode of each series, with how its number on disk stands in TMDB's order.
+ * Keeps the next dated episode of each series, with how its number on disk stands in the order
+ * Tabularr numbers the series by, TMDB's or TheTVDB's, which {@see MetadataProviderNumberingRow}
+ * names.
  *
  * The number is the media manager's, because it names the file. Without one it is TheTVDB's where
  * the series' files stand at TheTVDB's numbers, and TMDB's where they stand at TMDB's. It runs in
@@ -26,7 +29,10 @@ class NextEpisodeUpkeep
         private readonly MetadataProviderTitlesRegistry $titles,
     ) {}
 
-    /** The provider type whose order the number is held against, or '' where none is installed. */
+    /**
+     * The provider type a person's Hide for This Series of the warning is kept under, TMDB's, or ''
+     * where none is installed.
+     */
     public function service(): string
     {
         return $this->serviceOf(ExternalIdScheme::Tmdb);
@@ -47,35 +53,44 @@ class NextEpisodeUpkeep
         }
         $titleIds = array_values(array_unique([...$titleIds, ...$aired->getValue()]));
         $tmdb = $this->service();
-        if ($titleIds === [] || $tmdb === '') {
+        $tvdb = $this->serviceOf(ExternalIdScheme::Tvdb);
+        if ($titleIds === [] || ($tmdb === '' && $tvdb === '')) {
             return Result::successWithInt(0, 'No series to look at.', LogLevel::Debug);
         }
         $managed = $this->repository->managed($titleIds, $today);
         if ($managed->isFailure()) {
             return $managed;
         }
-        $onTmdb = $this->repository->listed($titleIds, $tmdb, $today);
-        if ($onTmdb->isFailure()) {
-            return $onTmdb;
+        $numberedBy = $this->repository->numberedBy($titleIds, $tmdb, $tvdb);
+        if ($numberedBy->isFailure()) {
+            return $numberedBy;
         }
-        $onTvdb = $this->repository->listed($titleIds, $this->serviceOf(ExternalIdScheme::Tvdb), $today);
-        if ($onTvdb->isFailure()) {
-            return $onTvdb;
+        $lists = [];
+        $matched = [];
+        $entryIds = array_values(array_map(static fn(array $next): int => $next['entryId'], $managed->getValue()));
+        foreach (array_filter([$tmdb, $tvdb], static fn(string $service): bool => $service !== '') as $service) {
+            $listed = $this->repository->listed($titleIds, $service, $today);
+            if ($listed->isFailure()) {
+                return $listed;
+            }
+            $lists[$service] = $listed->getValue();
+            $joined = $this->repository->matched($entryIds, $service);
+            if ($joined->isFailure()) {
+                return $joined;
+            }
+            $matched[$service] = $joined->getValue();
         }
-        $matched = $this->repository->matched(array_values(array_map(static fn(array $next): int => $next['entryId'], $managed->getValue())), $tmdb);
-        if ($matched->isFailure()) {
-            return $matched;
-        }
-        $label = ConnectionTypes::find($tmdb)->label ?? 'TMDB';
         $found = [];
         foreach ($titleIds as $titleId) {
             $own = $managed->getValue()[$titleId] ?? null;
+            $service = $numberedBy->getValue()[$titleId] ?? $tmdb;
             $found[$titleId] = self::next(
                 $own,
-                $own === null ? '' : $matched->getValue()[$own['entryId']] ?? '',
-                $onTmdb->getValue()[$titleId] ?? null,
-                $onTvdb->getValue()[$titleId] ?? null,
-                $label,
+                $own === null ? '' : $matched[$service][$own['entryId']] ?? '',
+                $lists[$tmdb][$titleId] ?? null,
+                $lists[$tvdb][$titleId] ?? null,
+                $lists[$service][$titleId] ?? null,
+                ConnectionTypes::find($service)->label ?? $service,
             );
         }
 
@@ -84,11 +99,14 @@ class NextEpisodeUpkeep
 
     /**
      * @param array{entryId: int, season: int, number: int, absolute: int|null, date: string}|null $managed
-     * @param string $id TMDB's episode the map joins to the manager's, or ''.
+     * @param string $id The episode of the numbering provider that the map joins to the manager's, or ''.
      * @param array{fits: bool, newestFits: bool|null, absolute: bool, order: string, episodes: list<array{season: int, number: int, absolute: int|null, id: string, date: string}>}|null $tmdb
      * @param array{fits: bool, newestFits: bool|null, absolute: bool, order: string, episodes: list<array{season: int, number: int, absolute: int|null, id: string, date: string}>}|null $tvdb
+     * @param array{fits: bool, newestFits: bool|null, absolute: bool, order: string, episodes: list<array{season: int, number: int, absolute: int|null, id: string, date: string}>}|null $numbered
+     *        The list of the provider Tabularr numbers the series by, `$tmdb` or `$tvdb`.
+     * @param string $label The name of that provider, such as TVDB.
      */
-    private static function next(?array $managed, string $id, ?array $tmdb, ?array $tvdb, string $label): ?NextEpisode
+    private static function next(?array $managed, string $id, ?array $tmdb, ?array $tvdb, ?array $numbered, string $label): ?NextEpisode
     {
         $own = match (true) {
             $managed !== null => $managed,
@@ -100,15 +118,15 @@ class NextEpisodeUpkeep
             return null;
         }
         $number = self::spelled($own['season'], $own['number']);
-        if ($tmdb === null) {
+        if ($numbered === null) {
             return new NextEpisode($number, $own['date']);
         }
-        $order = $label . ' ' . (EpisodeOrder::tryFrom($tmdb['order'])?->label() ?? $tmdb['order']);
-        $there = self::counterpart($own, $id, $tmdb['episodes']);
+        $order = $label . ' ' . (EpisodeOrder::tryFrom($numbered['order'])?->label() ?? $numbered['order']);
+        $there = self::counterpart($own, $id, $numbered['episodes']);
         if ($there === null) {
             return new NextEpisode($number, $own['date'], NextEpisodeFit::Missing, '', $order);
         }
-        $same = $tmdb['absolute']
+        $same = $numbered['absolute']
             ? $there['absolute'] !== null && $there['absolute'] === ($own['absolute'] ?? ($own['season'] === 1 ? $own['number'] : null))
             : [$there['season'], $there['number']] === [$own['season'], $own['number']];
 
@@ -116,7 +134,7 @@ class NextEpisodeUpkeep
             $number,
             $own['date'],
             $same ? NextEpisodeFit::Same : NextEpisodeFit::Other,
-            $tmdb['absolute'] && $there['absolute'] !== null ? '#' . $there['absolute'] : self::spelled($there['season'], $there['number']),
+            $numbered['absolute'] && $there['absolute'] !== null ? '#' . $there['absolute'] : self::spelled($there['season'], $there['number']),
             $order,
         );
     }

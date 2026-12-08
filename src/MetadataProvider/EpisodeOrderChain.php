@@ -29,6 +29,12 @@ use App\Nfo\Scan\NfoReadingPaths;
  * | 5 | The active episode group of the title's NFO file |
  * | 6 | The order chosen for the title's library path |
  * | 7 | Aired |
+ *
+ * Each provider fetches the series in the order resolved for it, so the media manager's kind of
+ * order, such as Aired, gives TheTVDB its own Aired and TMDB its Aired. Which of the two stored
+ * orders Tabularr numbers the series by is {@see \App\MetadataProvider\Support\MetadataProviderNumberingRow}'s
+ * rule, which takes TheTVDB's for an order that came from Sonarr, because Sonarr numbers the files
+ * in TheTVDB's order.
  */
 class EpisodeOrderChain
 {

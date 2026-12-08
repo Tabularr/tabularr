@@ -286,18 +286,21 @@ final class CompareProvidersViewTest extends TestCase
     }
 
     /**
-     * The overview ends with a quiet line to the guide's section that moves a Plex library from
-     * TheTVDB's order to TMDB's, whether or not Compare Providers can count.
+     * While a Plex connection is turned on, the overview ends with a quiet line to the guide's
+     * section that moves a Plex library from TheTVDB's order to TMDB's, whether or not Compare
+     * Providers can count, and without one it says nothing of Plex.
      */
-    public function testTheOverviewEndsWithTheGuideToMovePlexLibrariesToTmdb(): void
+    public function testTheOverviewEndsWithTheGuideToMovePlexLibrariesToTmdbOnlyWithPlex(): void
     {
-        foreach ([new MatchesFigures(compare: new CompareFigures(self::COUNTS)), new MatchesFigures()] as $figures) {
+        foreach ([new MatchesFigures(compare: new CompareFigures(self::COUNTS), plexConnected: true), new MatchesFigures(plexConnected: true)] as $figures) {
             $body = $this->controller(self::overviewOf($figures))->menu(new Request('GET', '/partials/metadata-matches/menu'))->getBody();
 
             self::assertStringContainsString('<p class="pm-guide">', $body);
             self::assertStringContainsString('href="/help/guides/connections/plex-after-thetvdb#move-a-library-from-tvdb-to-tmdb"', $body);
             self::assertStringContainsString('Moving your Plex libraries from TVDB to TMDB?', strip_tags($body));
         }
+        $withoutPlex = $this->controller(self::overviewOf(new MatchesFigures(compare: new CompareFigures(self::COUNTS))))->menu(new Request('GET', '/partials/metadata-matches/menu'))->getBody();
+        self::assertStringNotContainsString('pm-guide', $withoutPlex, 'Without a Plex connection the overview says nothing of moving Plex libraries.');
     }
 
     public function testAnEmptyKindOfMissingTheTvdbPointsToCompareProviders(): void

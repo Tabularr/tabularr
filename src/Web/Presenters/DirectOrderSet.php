@@ -18,7 +18,7 @@ final readonly class DirectOrderSet
     /** Set Order runs at once. */
     public const string SET = 'set';
 
-    /** Set Episode Order in Plex opens on the order, with the reason. */
+    /** The Set Episode Order dialog opens on the order, with the reason. */
     public const string REVIEW = 'review';
 
     /** Nothing is set, and the sentence says why. */
@@ -40,19 +40,19 @@ final readonly class DirectOrderSet
             return new self(self::NOTHING, OrderNamedText::of($preview->problem));
         }
         if ($plan === null) {
-            return new self(self::NOTHING, OrderNamedText::of('Plex does not offer ', $order, ' for this series.'));
+            return new self(self::NOTHING, OrderNamedText::of($preview->server . ' does not offer ', $order, ' for this series.'));
         }
         if ($plan->isSame()) {
-            return new self(self::NOTHING, OrderNamedText::of('Plex shows this series in ', $order, ' already.'));
+            return new self(self::NOTHING, OrderNamedText::of($preview->server . ' shows this series in ', $order, ' already.'));
         }
         $notRight = $plan->notRight();
         $unknown = $plan->counts()[OrderResult::Unknown->value] ?? 0;
         $files = static fn(int $count): string => CountFormatter::withNoun($count, 'file', 'files');
 
         return match (true) {
-            $notRight > 0 => new self(self::REVIEW, OrderNamedText::of('Plex would not show ' . $files($notRight) . ' as the right episode in ', $order, ', so Set Episode Order in Plex lists the files that change before you set it.')),
-            $preview->preservesWatchHistory() => new self(self::REVIEW, OrderNamedText::of('Setting ', $order, ' can move watch marks, so Set Episode Order in Plex lists the files that change and saves the watch history before you set it.')),
-            $unknown > 0 => new self(self::REVIEW, OrderNamedText::of('Tabularr cannot tell how Plex would show ' . $files($unknown) . ' in ', $order, ', so Set Episode Order in Plex lists the files that change before you set it.')),
+            $notRight > 0 => new self(self::REVIEW, OrderNamedText::of($preview->server . ' would not show ' . $files($notRight) . ' as the right episode in ', $order, ', so Set Episode Order in ' . $preview->server . ' lists the files that change before you set it.')),
+            $preview->preservesWatchHistory() => new self(self::REVIEW, OrderNamedText::of('Setting ', $order, ' can move watch marks, so Set Episode Order in ' . $preview->server . ' lists the files that change and saves the watch history before you set it.')),
+            $unknown > 0 => new self(self::REVIEW, OrderNamedText::of('Tabularr cannot tell how ' . $preview->server . ' would show ' . $files($unknown) . ' in ', $order, ', so Set Episode Order in ' . $preview->server . ' lists the files that change before you set it.')),
             default => new self(self::SET, OrderNamedText::of()),
         };
     }

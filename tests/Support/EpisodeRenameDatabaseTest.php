@@ -47,6 +47,9 @@ abstract class EpisodeRenameDatabaseTest extends LibraryMutationDatabaseTest
 
     protected bool $absolute = false;
 
+    /** The provider whose order the series is renamed to, whose episodes the map matches the files with. */
+    protected string $service = 'themoviedb';
+
     private int $next = 100;
 
     protected function setUp(): void
@@ -92,7 +95,7 @@ abstract class EpisodeRenameDatabaseTest extends LibraryMutationDatabaseTest
             $id = $ids[$index] ?? '';
             if ($id !== '') {
                 $this->exec("INSERT OR REPLACE INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, created_at, updated_at)
-                    VALUES ({$this->entryId($season, $number)}, 'themoviedb', '{$state}', '{$id}', '" . self::NOW . "', '" . self::NOW . "')");
+                    VALUES ({$this->entryId($season, $number)}, '{$this->service}', '{$state}', '{$id}', '" . self::NOW . "', '" . self::NOW . "')");
             }
         }
         $file = basename($path);
@@ -174,8 +177,8 @@ abstract class EpisodeRenameDatabaseTest extends LibraryMutationDatabaseTest
         $orders = self::createStub(EpisodeRenameOrders::class);
         $orders->method('service')->willReturn('themoviedb');
         $orders->method('of')->willReturnCallback(fn(): Result => Result::successWithArray($this->order === []
-            ? ['label' => '', 'members' => null, 'reason' => 'No order']
-            : ['label' => 'TMDB Aired', 'reason' => '', 'members' => new EpisodeOrderMembers($this->absolute, array_map(static fn(array $member): array => [
+            ? ['label' => '', 'members' => null, 'reason' => 'No order', 'service' => $this->service]
+            : ['label' => $this->service === 'themoviedb' ? 'TMDB Aired' : 'TVDB Aired', 'reason' => '', 'service' => $this->service, 'members' => new EpisodeOrderMembers($this->absolute, array_map(static fn(array $member): array => [
                 'season' => $member[0], 'number' => $member[1], 'absolute' => $member[3] ?? null, 'id' => $member[2], 'name' => '', 'date' => null,
             ], $this->order))]));
 

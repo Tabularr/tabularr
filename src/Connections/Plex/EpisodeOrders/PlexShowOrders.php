@@ -41,6 +41,12 @@ final class PlexShowOrders implements MediaServerShowOrders
     }
 
     #[Override]
+    public function numbersEpisodesByFile(): bool
+    {
+        return false;
+    }
+
+    #[Override]
     public function serverId(Connection $connection, string $baseUrl): Result
     {
         $identity = $this->plex->getIdentity($baseUrl, $connection->apiKey);

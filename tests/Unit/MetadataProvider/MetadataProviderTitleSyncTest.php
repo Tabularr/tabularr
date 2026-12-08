@@ -2890,6 +2890,33 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         self::assertSame([['season_number' => 1]], $this->rows('SELECT season_number FROM metadataprovider_volumes'));
     }
 
+    public function testAPersonsChoiceOfTheOrderTheEpisodesHoldIsRecordedWithoutAFetch(): void
+    {
+        $this->title(1, '/tv/Show');
+        $this->sonarr(1, ['tmdb_id' => 10]);
+        $this->provider->titles['series:10'] = self::seriesWithOrders('10');
+        $this->episodes->episodes['10|aired|'] = [FakeMetadataProviderEpisodes::episode(1, 1, 'Aired One')];
+        $this->sync([1]);
+        self::assertSame(['aired', 'aired', 'default'], [$this->row(1)['episode_order'], $this->row(1)['episode_order_request'], $this->row(1)['episode_order_source']]);
+        $choices = new MetadataProviderTitleChoiceRepository($this->main, $this->logger, $this->factory);
+
+        self::assertTrue($choices->chooseOrder(1, FakeMetadataProviderTitles::TYPE, new MetadataProviderEpisodeOrder(EpisodeOrder::Aired, ''))->isSuccess());
+        $stats = $this->sync([1]);
+
+        self::assertSame(['10|aired|'], $this->episodes->asked, 'The episodes are held in Aired already, so nothing is asked again.');
+        self::assertSame(['series:10'], $this->provider->fetched);
+        self::assertSame(['aired', 'aired', 'user'], [$this->row(1)['episode_order'], $this->row(1)['episode_order_request'], $this->row(1)['episode_order_source']], 'The row records the person as the source, which the numbering reads.');
+        self::assertSame([1], $stats->writtenTitleIds(), 'The title owes its merge.');
+        self::assertSame([1], $stats->changedTitleIds());
+
+        self::assertTrue($choices->chooseOrder(1, FakeMetadataProviderTitles::TYPE, null)->isSuccess());
+        $this->sync([1]);
+
+        self::assertSame(['10|aired|'], $this->episodes->asked);
+        self::assertSame('default', $this->row(1)['episode_order_source'], 'Clearing the choice records the default again, still without a fetch.');
+        self::assertSame([], $this->sync([1])->writtenTitleIds(), 'A row that records its source already is not written.');
+    }
+
     public function testAnOrderTheProviderDoesNotOfferFallsToAiredWithARecordAndIsNotAskedAgain(): void
     {
         $this->title(1, '/tv/Show');

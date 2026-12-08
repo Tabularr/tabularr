@@ -28,14 +28,15 @@ class OrderChangeRepository
     private const string CHANGED_FROM = 'mediaserver.changed_from';
 
     /**
-     * A change with what the last sync read of the show. A row the sync has not written since the
-     * change says nothing about the order now.
+     * A change with what the last sync read of the show, and the name of the connection whose server
+     * it was set on. A row the sync has not written since the change says nothing about the order
+     * now. Jellyfin and Emby keep an order on the item, so the GUID of their show is the item's id.
      */
-    private const string SELECT = 'SELECT c.*, s.media_title_id,
+    private const string SELECT = 'SELECT c.*, s.media_title_id, k.name AS server_name,
                     CASE WHEN s.updated_at > c.changed_at THEN COALESCE(s.remote_episode_order, \'\') ELSE c.order_after END AS remote_episode_order
                FROM mediaserver_order_changes c
                JOIN connections k ON k.id = c.connection_id AND k.deleted_at IS NULL
-               LEFT JOIN mediaserver_titles s ON s.id = (SELECT MIN(x.id) FROM mediaserver_titles x WHERE x.connection_id = c.connection_id AND x.guid = c.guid)';
+               LEFT JOIN mediaserver_titles s ON s.id = (SELECT MIN(x.id) FROM mediaserver_titles x WHERE x.connection_id = c.connection_id AND (x.guid = c.guid OR x.remote_id = c.guid))';
 
     private readonly SqliteStatementRunner $runner;
 

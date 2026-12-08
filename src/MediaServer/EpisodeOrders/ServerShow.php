@@ -11,8 +11,10 @@ use App\MetadataProvider\Models\ExternalIdScheme;
 /**
  * One show in one library of a media server, with the orders the server offers for it now.
  *
- * The server keeps an order by GUID, so every item with this GUID follows `orderId`. An empty one
- * follows the item's library.
+ * Plex keeps an order by GUID, so every item with this GUID follows `orderId`, and an empty one
+ * follows the item's library. Jellyfin and Emby keep an order on the item itself, so their GUID is
+ * the item's id, and an empty one is the server's Aired order, which `orders` lists under the id ''
+ * by the name the server gives it.
  */
 final readonly class ServerShow
 {
@@ -24,13 +26,26 @@ final readonly class ServerShow
 
     /**
      * @param string $remoteId The server's id of the item.
-     * @param list<ShowOrder> $orders The orders it offers, without Library Default.
+     * @param list<ShowOrder> $orders The orders it offers, without Library Default, and on Jellyfin
+     *                               and Emby with the order an empty id gives.
      * @param string $libraryOrderId The order its library follows, as the show itself would name it.
      * @param int|null $refreshedAt When the server last fetched its metadata, as a Unix time.
      * @param string $fingerprint What the server answers cheaply for the item, such as when it last
      *                            fetched its metadata, how many episodes it has, and its order, which
      *                            changes when the server's answer about the show changes. See
      *                            {@see MediaServerShowOrders::fingerprints()}.
+     * @param bool $numbersByFile Whether the server takes each episode's season and number from its
+     *                            file, as Jellyfin and Emby do. An order then changes which of the
+     *                            provider's episodes a file's number names, and what the order lists
+     *                            comes from the provider's order Tabularr stores rather than from the
+     *                            server.
+     * @param bool $matchedByServer Whether such a server holds an ID of a provider for the series,
+     *                              which one it matched to nothing has none of. Plex says it by
+     *                              its GUID instead.
+     * @param bool $marksFollowEpisode Whether the server keeps a watched mark on the episode a file
+     *                                 shows rather than on the file, so a change of order can move it
+     *                                 to another file, as Plex and Emby do. Jellyfin keeps it on the
+     *                                 file.
      */
     public function __construct(
         public string $remoteId,
@@ -45,6 +60,9 @@ final readonly class ServerShow
         public ?int $refreshedAt,
         public int $episodes,
         public string $fingerprint = '',
+        public bool $numbersByFile = false,
+        public bool $matchedByServer = true,
+        public bool $marksFollowEpisode = true,
     ) {}
 
     /**
@@ -62,10 +80,31 @@ final readonly class ServerShow
         };
     }
 
-    /** The show's id on the server's metadata service, '' for one matched to nothing. */
+    /** The show's id on Plex's metadata service, '' for one matched to nothing or held by another server. */
     public function metadataId(): string
     {
         return preg_match('#\Aplex://show/([0-9a-f]+)\z#', $this->guid, $found) === 1 ? $found[1] : '';
+    }
+
+    /** Whether the server matched the show to a provider's series, without which it has no order to set. */
+    public function matched(): bool
+    {
+        return $this->numbersByFile ? $this->matchedByServer : $this->metadataId() !== '';
+    }
+
+    /**
+     * The key a listing of the show in an order is kept under: its id on Plex's metadata service,
+     * or on a server that has none, its own GUID, so two shows never share a listing.
+     */
+    public function listingKey(): string
+    {
+        return $this->numbersByFile ? $this->guid : $this->metadataId();
+    }
+
+    /** The order the server lists under the id '' by a name of its own, as Jellyfin lists Aired, or null. */
+    public function unsetOrder(): ?ShowOrder
+    {
+        return array_find($this->orders, static fn(ShowOrder $order): bool => $order->id === '');
     }
 
     /** Whether the server takes this order for the show. An empty id, Library Default, always. */
@@ -108,7 +147,7 @@ final readonly class ServerShow
     /** The order as a person reads it, such as "The library's, TheTVDB (Aired)". */
     public function orderText(string $orderId): string
     {
-        if ($orderId !== '') {
+        if ($orderId !== '' || $this->unsetOrder() !== null) {
             return $this->nameOf($orderId);
         }
 
@@ -121,7 +160,7 @@ final readonly class ServerShow
      */
     public function orderNameFirst(string $orderId): string
     {
-        if ($orderId !== '') {
+        if ($orderId !== '' || $this->unsetOrder() !== null) {
             return $this->nameOf($orderId);
         }
 

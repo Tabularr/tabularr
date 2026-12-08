@@ -733,12 +733,12 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * While no TMDB connection is usable, every group of Episode Matching lists and counts no
-     * series, as the Matches list and the overview count none, and reads none of the series stored
-     * in it, which stay in the database for when TMDB is usable again. With TMDB usable a group
-     * lists the series stored in it as before.
+     * While neither TMDB nor TVDB has a usable connection, every group of Episode Matching lists and
+     * counts no series, as the Matches list and the overview count none, and reads none of the
+     * series stored in it, which stay in the database for when a provider is usable again. With a
+     * provider usable a group lists the series stored in it as before.
      */
-    public function testWhileTmdbIsNotUsableEveryEpisodeMatchingGroupListsNoSeries(): void
+    public function testWhileNeitherProviderIsUsableEveryEpisodeMatchingGroupListsNoSeries(): void
     {
         $row = new EpisodeOrderReviewRow(5, 'Title 5', 2024, '/media/Title 5', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [], '', '', '', false, true, null);
         $on = self::createConfiguredStub(EpisodeOrderReview::class, [
@@ -763,7 +763,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
                 self::assertSame(
                     [[], [], [], [], 0, 1, false],
                     [$page['orders'], $page['changes'], $page['chosen'], $page['groups'], $page['total'], $page['pages'], $page['episodes']],
-                    $group->value . ($search === '' ? '' : ' searched') . ' lists and counts no series while TMDB is not usable.',
+                    $group->value . ($search === '' ? '' : ' searched') . ' lists and counts no series while neither provider is usable.',
                 );
             }
         }
@@ -814,20 +814,24 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
 
     /**
      * Not Found lists the titles a provider found nothing for that need it and are not decided,
-     * and Potential Match and Not Found ask TMDB about series too while Episodes can use TMDB, because
-     * Episodes needs each series' TMDB match whatever the required provider setting says.
+     * and the Series Matching setting alone decides which providers Potential Match, Not Found, and
+     * the top bar ask about a series, so a series needs no TMDB match while Episode Matching is on,
+     * because Episode Matching compares the orders of whichever provider a series is matched on.
      */
-    public function testNotFoundListsTheUndecidedTitlesAProviderFoundNothingForAndTmdbCoversSeriesForEpisodes(): void
+    public function testNotFoundListsTheUndecidedTitlesAProviderFoundNothingForAndEpisodeMatchingAsksForNoTmdbMatch(): void
     {
         self::assertTrue($this->review()->setHidden(5, self::TMDB, false)->isSuccess());
         $before = $this->listedOf(ReviewMatchesQuery::NOT_FOUND);
         $toDecide = $this->listed(MediaKind::Movie, MediaKind::Series)['review'];
+        $missing = $this->review()->titleFigures()->getValue()['missing'];
         $this->orderGroups = [];
 
         self::assertSame([3], $before, 'Movie 3 was not found on TMDB. Movie 2 needs no TVDB match, and series 7 is marked not on TVDB.');
         self::assertSame([[1, self::TMDB], [5, self::TVDB]], $toDecide);
-        self::assertSame([3, 7], $this->listedOf(ReviewMatchesQuery::NOT_FOUND), 'Series 7 was not found on TMDB, which Episodes needs.');
-        self::assertSame([[1, self::TMDB], [5, self::TMDB], [5, self::TVDB]], $this->listed(MediaKind::Movie, MediaKind::Series)['review'], 'Series 5 waits on TMDB as well, and series 6 has its TMDB match confirmed.');
+        self::assertSame($before, $this->listedOf(ReviewMatchesQuery::NOT_FOUND), 'Series 7 needs no TMDB match while Episode Matching is on.');
+        self::assertSame($toDecide, $this->listed(MediaKind::Movie, MediaKind::Series)['review'], 'Series 5 waits on TVDB alone while Episode Matching is on.');
+        self::assertSame($missing, $this->review()->titleFigures()->getValue()['missing'], 'Missing TMDB counts no series as needed while Episode Matching is on.');
+        self::assertSame(['missing-themoviedb' => 'movie', 'missing-thetvdb' => 'series'], $this->review()->startTypes());
         $this->assertAgreement();
     }
 

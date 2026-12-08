@@ -903,15 +903,45 @@ groups of 40 shows on 2026-11-23.
 `metadataprovider_volumes` and `metadataprovider_entries` hold every season and episode the
 provider lists in that order, not only the ones on disk, keyed by their numbers and position. A series is
 fetched again when the request its episodes were stored under differs from what the chain now
-resolves, and the new order replaces the rows whole. A failed fetch keeps rows of the same order
-younger than 180 days and deletes any other.
+resolves, and the new order replaces the rows whole. A series whose episodes are stored in the
+order the chain resolves is not fetched again when only the step that resolves it changed, as when
+a person chooses the order the episodes hold already, so the pass writes the new step to the row's
+`episode_order_source` without a request, because the numbering below reads it. A failed fetch
+keeps rows of the same order younger than 180 days and deletes any other.
 
 TheTVDB's official order fit 42 of the 43 Filipino series TMDB's did not, and 52 of 55 others in a
 sample of 1,000, measured 2026-11-14, so TheTVDB ranks ahead of TMDB in the shipped source order
 and no TMDB episode group is picked on its own. The detail panel's Order tab shows the order,
 its source, and where the files stand in it, in the season table of the series' card on Metadata
-Matches, and choosing another order, in Metadata Choices or with Set in Tabularr on that card, queues
-a Get Latest from that provider for the title's folder.
+Matches, and choosing another order, of TMDB or of TheTVDB, in Metadata Choices or with Set in
+Tabularr on that card, queues the owed pass of each provider whose order moved, which fetches the
+series again in its order.
+
+### The order Tabularr numbers a series by
+
+Each provider stores a series' episodes in the order the chain resolves for it, and
+`MetadataProviderNumberingRow::byTvdbSql()` names the one of the two stored orders that Tabularr
+numbers the series by, which the groups of Episode Matching, Tabularr's icon in a card's Used By
+column, and the next episode all read. TheTVDB's row numbers the series when it holds episodes and
+one of these holds, and TMDB's row numbers it otherwise.
+
+| Case | Why |
+|---|---|
+| TMDB's row holds no episodes, or there is none | The series has only TheTVDB's episodes |
+| A person chose one of TheTVDB's orders and none of TMDB's | A person's choice wins, on either provider |
+| The order came from the media manager, as TheTVDB's row says, or as TMDB's row says while TheTVDB's row holds the same kind of order, and TMDB's order came from neither a person nor a media server's TMDB episode group | Sonarr numbers the files in TheTVDB's order of the kind its series type names, so Aired from Sonarr is TheTVDB's Aired |
+
+Both rows are the ones `MetadataProviderWinningRow::episodesFirstRowIdSql()` picks, and the rule reads
+the stored `episode_order_source`. TMDB's row counts for Sonarr's source too, because a TheTVDB row
+fetched before its source was recorded says `default` until a pass of TheTVDB covers the series
+again, which can be months away, and the kinds must match, so TheTVDB's row holds the order Sonarr numbers the files in.
+
+On a copy of one library of 11,000 series, measured 2026-12-07, the rule moves 10,696 series whose
+order came from Sonarr to TheTVDB's aired order and 18 whose TMDB match holds no episodes, and it
+leaves 168 on TMDB's order. Of the 10,696, both aired orders have every file at its number for
+9,814, TheTVDB's alone for 847, TMDB's alone for 4, and neither for 31. Without the clause that reads
+Sonarr's source from TMDB's row, 5,383 would move, because 5,315 TheTVDB rows were fetched before
+their source was stored.
 
 ## Plots, collections, and episode crew
 
@@ -1109,7 +1139,7 @@ names, because the file then names Sonarr's episode in other words.
   series every sure match on TheTVDB's aired order becomes a review, through
   `EpisodeMapTitle::$orderDoubted`, because the numbers of that order prove nothing. The map then
   counts those files in `episodes_to_review` even where they stand at their own number, so the aired
-  order does not fit, the Episode Matching area never files the series under Episode: Kept on TVDB, and no
+  order does not fit, the Episode Matching area never counts it as matching every file, and no
   `.plexmatch` file pins it to TheTVDB's order, while a review whose number agrees still gives its
   text. The mark never makes the chain pick another order, a DVD or an absolute
   order of the same series is matched as before, and a person's answer stands. The mark is part of
@@ -1182,10 +1212,11 @@ one of them is matched again, and two files with the same answer are both that e
 
 ## How the files fit an order
 
-`metadataprovider_episode_orders` holds each order TMDB offers for a series, one row per order, with
-the place of every episode in it and the counts of the series' files there. A place is a season, a
-number, an absolute number, and TMDB's episode ID, so an order is scored through the episode map
-with no name or date of its own. Only the Aired row keeps names and dates.
+`metadataprovider_episode_orders` holds each order TMDB and TVDB offer for a series, one row per
+order with its provider in `service`, with the place of every episode in it and the counts of the
+series' files there. A place is a season, a number, an absolute number, and the provider's episode
+ID, so an order is scored through the episode map of its own provider with no name or date of its
+own. Only the Aired row keeps names and dates.
 
 | Count | The file's episode |
 |---|---|
@@ -1209,18 +1240,21 @@ with no name or date of its own. Only the Aired row keeps names and dates.
   "143 of 144 at the same episode number, 1 to review". The filters of Compare Episodes show them as
   Needs Review. On an aired order TheTVDB marks randomized the stored counts
   leave them out, which [The episode map](#the-episode-map) describes.
-- Set Episode Order in Plex counts another thing: how Plex shows each file in the order, judged by
+- Set Episode Order in Media Servers counts another thing: how Plex shows each file in the order, judged by
   the IDs and names of the episode the media manager says the file holds against the episode Plex
   shows there. Compare Episodes judges by the episode Tabularr matched to the file, so a file
   Tabularr matched to a special while its media manager names a regular episode is a different
-  number in Compare Episodes and stays right in Set Episode Order in Plex. Its words say so: a file
+  number in Compare Episodes and stays right in Set Episode Order in Media Servers. Its words say so: a file
   "stays right" or "is not known" there, and is "at the same episode number" here.
-- `EpisodeOrderLists` fetches the orders in the provider's own pass, for the series it fetched whose
-  files do not fit the Aired order. It builds their maps first, so a new series has its orders from
-  the scan that finds it. `EPISODE_ORDERS_PER_TITLE` caps them. It asks for places only, in the
-  title's own language, so an episode group sends no request for the crew.
-- Each order that answers is kept whatever the others do. One goes only where TMDB answers that it
-  holds no such order, or where a record that lists the series' orders no longer names it. A failure,
+- `EpisodeOrderLists` fetches the orders of TMDB and TVDB, each in its provider's own pass, for the
+  series the pass fetched whose files do not fit that provider's Aired order, `NOT_FITTING` of
+  `EpisodeOrderRepository`. A series that fits costs no request, and no page load asks for one,
+  because each order costs a request, and a TVDB order one for each 500 of its episodes. It builds
+  their maps first, so a new series has its orders from the scan that finds it.
+  `EPISODE_ORDERS_PER_TITLE` caps them. It asks for places only, in the title's own language, so an
+  episode group sends no request for the crew and a TVDB order none for its seasons' plots.
+- Each order that answers is kept whatever the others do. One goes only where the provider answers
+  that it holds no such order, or where a record that lists the series' orders no longer names it. A failure,
   an empty answer, a pass that ends first, and a record without its list take nothing away.
 - An order that fails keeps what it answered before, and its row holds `failure`, `failures`, and
   `next_try_at`. The wait is that of an owed fetch, `METADATA_PROVIDER_OWED_FETCH_RETRY_HOURS` and four
@@ -1229,18 +1263,30 @@ with no name or date of its own. Only the Aired row keeps names and dates.
   a title starts an owed fetch's count again. Every pass adds the series whose wait is over and asks for
   the failed orders alone. A refused key and a pass that ended count for no order.
   A wait farther ahead than the longest a failure sets is over, as [SCHEDULING.md "A clock that was set back"](SCHEDULING.md#a-clock-that-was-set-back) says.
-- A person who chooses Fetch Other TMDB Orders asks for every order at once, and reads on the Episodes
-  tab and in Episode: No Match why an order failed. A series that fits has its other orders fetched only so.
+- A person who chooses Fetch Other Orders on a card, or Look for New Orders in Set Episode Order in
+  Plex, asks TMDB and TVDB for every order at once through `EpisodeOrderFetch`, each provider that
+  has a connection on and an ID of the series, and reads on the Episodes tab and in Episode: No Match
+  why an order failed. A series that fits has its other orders fetched only so.
 - `EpisodeOrderUpkeep` runs after each rebuild of the map. It counts the files again in the orders
-  whose `score_key` is of another map, and owes a fetch to a series that does not fit the Aired
-  order and whose `episode_lists_fetched_at` is empty. The next pass of any kind answers the debt,
-  also where the stored answer is current.
-- The best order is the best of TMDB's. The app holds one order of TheTVDB, the one it asked for, so
-  the two are not compared, and the season table shows both counts.
-- Of orders whose files fit equally, one that a Plex server of a connection in use offers for the
-  series ranks first, because only that one can be set in Plex too. `EpisodeOrderRepository` reads it
-  as `server_offers` from `remote_episode_orders_json`, and `StoredEpisodeOrder::byFit()` ranks by it
-  after the reviews and the files without a match, so the stored list and the one counted now agree.
+  whose `score_key` is of another map, and owes a fetch to the connection of TMDB or TVDB whose row
+  of a series does not fit that provider's Aired order and whose `episode_lists_fetched_at` is empty.
+  That provider's next pass of any kind answers the debt, also where the stored answer is current.
+- `EpisodeOrderRepository::ordersOf()` lists one provider's orders, the most files at their own
+  number first, then one that a media server in use lists for the series, which it reads as
+  `server_offers` from `remote_episode_orders_json`, then the fewest files to review or without a
+  match, and then the aired order before an alternate and DVD. Plex names a TMDB order by TMDB's ID
+  in the entry's `tmdb` and one of TVDB's by its own ID, such as `tvdbAiring`, so `ordersOf()` takes
+  the provider's ID scheme. `StoredEpisodeOrder::byFit()` sorts orders counted now by the same rule,
+  so the stored list and the one counted now agree.
+- Closest is the order of either provider with the most files at their own number, which
+  `EpisodeOrderReviewRow::closestOf()` chooses for a card, the Order tab, and Compare Episodes from
+  the same lines. Among orders with as many, it is first the one Tabularr or the media manager already
+  uses, then one that every media server holding the series can show, then the one with the fewest
+  files to review or without a match, and then the aired order. A Plex server can show an order it
+  lists for the series, so Plex decides only for a series a Plex server holds, and a Jellyfin or Emby
+  server can show an aired, DVD, or absolute order of the provider it reads the series' episodes
+  from, because its display order names only a kind of order. The season table marks Closest, and
+  the comparison picker's Closest TMDB Order stays on TMDB's closest order.
 - A title matched to another record loses its orders with the record.
 - `newest_episode_fits` on the title row says whether the file of the highest season and number
   stands at its own number. A continuing series whose newest file does not will not match the next
@@ -1253,23 +1299,39 @@ with no name or date of its own. Only the Aired row keeps names and dates.
   Set in Plex reads the show from Plex when it is pressed, never from a kept read, and keeps what
   it read through `MediaServerTitleRepository::recordShownOrder()`, so an order changed in Plex
   itself never keeps Set in Plex off. Nothing sets an order on a media server.
-- The orders are TMDB's data, so the 180 days reach them.
+- The 180 days reach the orders of both providers, because TVDB's rows take the rules TMDB's terms
+  set, as [How long provider data is kept](#how-long-provider-data-is-kept) says.
 
 ## The Episode Matching area
 
 The Episode Matching area of Metadata Matches puts each series with files in one group, first rule wins.
-`EpisodeOrderReviewRepository` holds the rules in one query, so the counts and the pages agree.
+`EpisodeOrderGrouping` holds the rules in one query, which the stored groups and each page run, so
+the counts and the pages agree. The rules read the rows of TMDB and TheTVDB alike and judge Plex,
+Jellyfin, and Emby alike, because the area matches a series' files to episodes in whichever order
+fits them. A provider holds a series' episodes when its row was fetched and lists at least one.
 
 | Group | A series |
 |---|---|
-| Episode: Hidden | A person hid |
-| Episode: No Episodes | A person marked as not on TMDB, or whose TMDB page lists no episodes |
-| Episode: Missing TMDB | With no TMDB match |
-| Episode: Not Fetched | Matched, with no fetched episodes. The row shows why the last fetch failed |
-| Episode: Matched (`Fits`) | Whose files fit the Aired order, or the group it is set to in Plex |
-| Episode: Order Found | Whose files fit another TMDB order |
-| Episode: Kept on TVDB | That ended, that no Plex library plays under a TMDB order, that Plex shows with IDs and no file wrong, and whose files fit TheTVDB's order |
-| Episode: No Match | Any other |
+| Episode: Hidden | A person hid, on the row of `metadataprovider_title_choices` of either provider |
+| Episode: Not Fetched | That neither provider holds episodes of, while a provider's row waits for its fetch. The row shows why the last fetch failed |
+| Episode: No Episodes | That neither provider holds episodes of, where a provider lists none or a person marked the series as not on a provider |
+| Episode: Missing a Match (`NotMatched`) | That neither provider matched |
+| Episode: Matched (`Fits`) | Whose order Tabularr numbers it by has every file at its episode number, while no media server shows a file wrong |
+| Episode: Order Found (`Switch`) | That is not Matched, but that an order of either provider has every file of at its episode number |
+| Episode: No Match (`Needs`) | Any other |
+
+- The order Tabularr numbers a series by is the stored order of the provider row
+  `MetadataProviderNumberingRow` names, TMDB's or TheTVDB's, and Matched reads that row's
+  `episodes_fit`. A media server shows a file wrong when a server whose rows Tabularr judges, as
+  `ShownEpisodeRepository::JUDGED` says, marks the file's episode with `shown_episode`, and a file
+  a person hid from Media Server Matching does not count. So a series whose order fits in Tabularr
+  but which a server shows in another order is in Order Found, because the order is not yet set on
+  that server, and nothing compares the order Plex is set to with the order that fits.
+- A series that ended and that Tabularr numbers by TheTVDB's order, which fits its files, is Matched
+  like any other, on every media server and on none, so no group of its own keeps a series on
+  TheTVDB's order. Pin to TVDB… stays in the right-click menu of several series, for a Plex library.
+- Hide for This Series writes the hide on the TMDB row of a person's choices, or on TheTVDB's where
+  TMDB is not installed, and Unhide clears it on the row of every provider.
 
 - No Episode Number (`NoEpisodeNumber`) lists each series with a live video file that a scan gave a
   `dedicated` item, because the file's name read no episode, and whose name `MediaKindEntryParsers`
@@ -1282,20 +1344,20 @@ The Episode Matching area of Metadata Matches puts each series with files in one
   [MEDIA_IDENTITY.md](MEDIA_IDENTITY.md) for the dedicated item.
 - Set in Plex lists `mediaserver_order_changes`, and a series in it is in its other group too. See
   [MEDIA_SERVERS.md "Episode orders"](MEDIA_SERVERS.md#episode-orders). Set in Tabularr (`Chosen`)
-  lists the rows of `metadataprovider_title_choices` with an `episode_order_chosen_at`, the newest
-  first, and a series in it is in its other group too. Its Undo posts `refill` to `undo-use`, which
+  lists the rows of `metadataprovider_title_choices` of TMDB and TheTVDB with an
+  `episode_order_chosen_at`, the newest first, and a series in it is in its other group too. Its Undo posts `refill` to `undo-use`, which
   chooses Automatic again and draws the page again in place.
 - What a person reads never says an order fits. It says how many files the order has at the same
   episode number, the words of Same Episode Number, the order with the most is Closest, and the
-  group whose media server's order has every file there is Episode: Matched. The code keeps the names
+  group whose order in Tabularr has every file there, and that every media server shows right, is Episode: Matched. The code keeps the names
   `Fits` and `EpisodeOrderFit`.
 - A series whose files are not counted yet is in none. The view's count leaves Episode: Not Fetched, Shows
   Right, and Hidden out. The overview counts Episode: Order Found and Episode: No Match as what waits in the
   area, and Episode: No Episode Number after them, and the top bar counts them while the overview suggests Episode
-  Matching. Episode: No Episode Number, Episode: Missing TMDB, Episode: Not Fetched, Hidden, Set in Tabularr, and Set in
+  Matching. Episode: No Episode Number, Episode: Missing a Match, Episode: Not Fetched, Hidden, Set in Tabularr, and Set in
   Plex show only while they hold a series.
 - `EpisodeOrderGroup` lists the groups in the order a person works through them, which is not the
-  order of the rules: Episode: Order Found, Episode: No Match, and Episode: Kept on TVDB come first.
+  order of the rules: Episode: Order Found and Episode: No Match come first.
 - An Episode Matching card holds one order at a time, the card's order, which nothing remembers. A
   card opens with none, and `EpisodeOrderReviewRow::finding()` says in one sentence which order has
   every file at the same episode number, or that none has and which comes closest, and whether the
@@ -1321,7 +1383,9 @@ The Episode Matching area of Metadata Matches puts each series with files in one
   button stands only where the task would write a file. The files panel is Not possible while a
   media manager manages the series, because the manager would rename the files back, and until the
   order is set in Tabularr, because a rename gives the files the numbers of the order Tabularr uses.
-- Set in Tabularr in the Tabularr panel saves the choice and draws the card again open on its order
+- Set in Tabularr in the Tabularr panel, offered on an order of TMDB and of TheTVDB alike, saves
+  the order as the series' Episode Order through `MetadataChoiceEditor::save()`, the Metadata Choices
+  dialog's own save, which `EpisodeOrderChoices` calls, and draws the card again open on its order
   through `EpisodeOrderController::useOnCard()`, with a toast that says what changed and an Undo
   in the panel that posts the order and the first source the series had before to `undo-use`, which
   `EpisodeOrderChoices::undoUse()` puts back. `EpisodeOrderReview::rowFor()` reads the one row, so
@@ -1331,9 +1395,10 @@ The Episode Matching area of Metadata Matches puts each series with files in one
   `ShownEpisodeRepository::seriesOnServers()`, counted per connection with the same judged servers
   and kinds as Media Server Matching, so the two never disagree on a wrong file. It leaves the
   specials out of the files, as the season table does, so a panel's count is the table's.
-- The season table of each row has a row for On Disk, each counted TMDB order, and TheTVDB Aired, and
-  each row names the keys of the comparison picker it answers to. Beside the seasons it says how many
-  files each order has at the same episode number and whether Plex offers it. The name of each order is
+- The season table of each row has a row for On Disk, each counted TMDB order, and each counted
+  TheTVDB order, or TheTVDB's one order of its title row where none is stored, and each row names the
+  keys of the comparison picker it answers to. Beside the seasons it says how many files each order
+  has at the same episode number and, where a Plex server holds the series, whether Plex offers it. The name of each order is
   the button that opens the card on it, and Compare Episodes compares the card's order, or the
   closest on a closed card. `app/review-matches-seasons` marks
   the seasons where the second choice differs from the first without a request once both sides are
@@ -1344,8 +1409,8 @@ The Episode Matching area of Metadata Matches puts each series with files in one
 - The line under a series' name says whether the series continues, how many seasons and episodes it
   has, and its TMDB and TVDB IDs.
 - The Used By column puts each app's icon on the row of the order it uses, which
-  `EpisodeOrderReview::users()` builds as `EpisodeOrderUser`s: Tabularr on the TMDB order it numbers
-  the series by, the media manager on TheTVDB's order of its series type, which
+  `EpisodeOrderReview::users()` builds as `EpisodeOrderUser`s: Tabularr on the order it numbers the
+  series by, of either provider, as [The order Tabularr numbers a series by](#the-order-tabularr-numbers-a-series-by) says, the media manager on TheTVDB's order of its series type, which
   `EpisodeOrderReviewRepository::appOrders()` reads from the winning media manager row, and each
   media server in use on the order it shows the series in. Plex shows the order its show is set to
   or else its library's, each named by the ID `ServerShow::orderIdOf()` gives a provider's order,
@@ -1371,18 +1436,21 @@ The Episode Matching area of Metadata Matches puts each series with files in one
   series' Order tab, the Episode Order column's tooltip, and the default line of the Metadata
   Choices dialog use the same words.
 - The icons follow a Set in Tabularr or a Set in Plex the moment it is saved. Tabularr's icon
-  stands on the order `EpisodeOrderChain` resolves now, and while a person's order differs from
-  the stored `episode_order_request`, the fetch the choice queued has not written it yet, so the
-  icon is the spinner, `EpisodeOrderUser::WAITING`. A fetch that
+  stands on the order `EpisodeOrderChain` resolves now for the provider a person chose, TMDB or
+  TheTVDB, and while that order differs from the provider row's stored `episode_order_request`,
+  the fetch the choice queued has not written it yet, so the icon is the spinner,
+  `EpisodeOrderUser::WAITING`. A TheTVDB order also waits while TMDB's row still holds the TMDB order
+  a person chose before, because `MetadataProviderNumberingRow` numbers the series by TMDB's row
+  until TMDB's owed pass has written the change to it. A fetch that
   failed after the order was set clears the stored request and says why, and the icon is the
   failure's mark, `EpisodeOrderUser::FAILED`, as long as the choice is older than the provider row's
-  last change. A Plex server that the newest real run of Set Episode Order in Plex is setting has
+  last change. A Plex server that the newest real run of Set Episode Order in Media Servers is setting has
   the spinner on the order the run asks for while the run waits or runs, and the failure's mark
   there when it failed and Plex does not show that order. A spinner carries `data-order-waiting`,
   and on the body event `task-run-ended`, which `app/mercure` raises when a run ends, so nothing
   polls, `app/review-matches-refill` draws each Episode Matching card that holds one again in its
   own place, open on its order, and a view with no such card again in place, and the Order tab
-  draws itself again through its own `hx-trigger`. A run of Set Episode Order in Plex names the
+  draws itself again through its own `hx-trigger`. A run of Set Episode Order in Media Servers names the
   series it set with `redraw`, and the dialog raises `episode-order-cards-redraw` when its run
   ends, and both draw those cards again the same way, so no action and no live update takes a card
   off the page or loads the list again. Episode: Set by You says the
@@ -1454,9 +1522,13 @@ reads them through an index.
 
 ## Renaming to an order
 
-Rename Files to Episode Order gives a series' files the numbers of a TMDB order, through the episode map
-and the order's places alone. `EpisodeRenamePlanner` decides what each file is called and changes
-nothing, and the task renames in its order.
+Rename Files to Episode Order gives a series' files the numbers of an order of the provider Tabularr
+numbers the series by, through that provider's matches in the episode map and the order's places
+alone. `EpisodeRenameOrders::serviceOf()` names the provider through `MetadataProviderNumberingRow`,
+the rule every read of that order follows, so a series a person set to one of TVDB's orders, in
+Metadata Choices or with Set in Tabularr on an Episode Matching card, is renamed to that order. An
+order the run names, such as DVD, is that provider's order of the kind. `EpisodeRenamePlanner`
+decides what each file is called and changes nothing, and the task renames in its order.
 
 | Rule | Why |
 |---|---|
@@ -1525,12 +1597,14 @@ a run ended before the second, the planner writes over the number that one's nam
 ## The next episode
 
 `NextEpisodeUpkeep` keeps the next dated episode of a series on `media_title_details`, with how its
-number on disk will stand in TMDB's order. It runs in the merge, sends no request, and takes up the
-series whose stored episode has aired.
+number on disk will stand in the order Tabularr numbers the series by, TMDB's or TheTVDB's, as
+[The order Tabularr numbers a series by](#the-order-tabularr-numbers-a-series-by) names it. It runs
+in the merge, sends no request, and takes up the series whose stored episode has aired.
 
 - The number is the media manager's, because it names the file. Without one it is TheTVDB's where
   the files stand at TheTVDB's numbers, else TMDB's where the newest file stands at TMDB's.
-- TMDB's own row is the one the map joins, else the one that airs that day alone.
+- That order's own row of the episode is the one the map joins for its provider, else the one that
+  airs that day alone.
 - `next_episode_fit` is `same`, `other`, or `missing`. Next Episode and Next Episode at Same Number are columns
   and filters of a title.
 - The card of a series on Episode Matching and its Order tab warn of a continuing series whose

@@ -1165,7 +1165,7 @@ as a violation in review, `RefusedInputMustLogAtNoticeRule`, and `ReaderMessageM
 
 A read that asks a media server or a metadata provider once for each account, or once for each
 season, episode, or item, is an expensive operation, because its requests add up with the size of
-the library and the number of people on the server. The Set Episode Order in Plex preview of one
+the library and the number of people on the server. The Set Episode Order in Media Servers preview of one
 series once read it once for each of the server's 64 accounts, one request after another, and
 took 24.7 seconds, while every other page waited for a web worker. Such a read follows these
 rules.

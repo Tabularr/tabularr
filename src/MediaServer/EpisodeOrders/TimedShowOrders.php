@@ -11,7 +11,7 @@ use Override;
 
 /**
  * The orders of a server read through another {@see MediaServerShowOrders}, with the time each
- * kind of read took, so the Set Episode Order in Plex dialog writes the steps of a series' read to
+ * kind of read took, so the Set Episode Order in Media Servers dialog writes the steps of a series' read to
  * the debug log. It asks nothing the orders it wraps would not ask.
  */
 final class TimedShowOrders implements MediaServerShowOrders
@@ -31,6 +31,12 @@ final class TimedShowOrders implements MediaServerShowOrders
     public function types(): array
     {
         return $this->orders->types();
+    }
+
+    #[Override]
+    public function numbersEpisodesByFile(): bool
+    {
+        return $this->orders->numbersEpisodesByFile();
     }
 
     #[Override]

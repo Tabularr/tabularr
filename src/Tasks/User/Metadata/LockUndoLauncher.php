@@ -50,7 +50,7 @@ readonly class LockUndoLauncher
             return $folders;
         }
         if (!($counts->getValue()[$jobId] ?? null) instanceof LockedCounts) {
-            return self::refused('Task #' . $jobId . ' has no locks to undo. Unlock Titles and Summaries in Plex takes away any it left.');
+            return self::refused('Task #' . $jobId . ' has no locks to undo. Unlock Titles and Summaries in Media Servers takes away any it left.');
         }
         if ($folders->getValue() === []) {
             return self::refused('No series or movie task #' . $jobId . ' locked is in the library.');

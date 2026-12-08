@@ -69,7 +69,7 @@ buttons:
 | Area | Asks | Lists |
 |---|---|---|
 | *Title Matching* | Which title on TMDB or TVDB is each folder? | The titles a provider's search could not decide, those it found nothing for, those a provider is missing, those a provider has matched, and the titles found at a new folder |
-| *Episode Matching* | Which episode is each file? | Every series by the TMDB episode order that has its files at the same episode number, described in [Episode orders](episode-orders.md) |
+| *Episode Matching* | Which episode is each file? | Every series by the episode order of TMDB or TVDB that has its files at the same episode number, described in [Episode orders](episode-orders.md) |
 | *Media Server Matching* | Does Plex, Jellyfin, or Emby show the episode each file holds? | The files a media server shows as the wrong episode, or matches to no episode, described [there too](episode-orders.md#media-server-matching) |
 
 A fourth area, *Compare Providers*, lists where TMDB and TVDB disagree about your titles, for users who add data to those sites. Nothing in it waits for you, so it is not a step, and [Compare providers](compare-providers.md) describes it.
@@ -82,15 +82,15 @@ A fourth area, *Compare Providers*, lists where TMDB and TVDB disagree about you
 
 A card with nothing waiting says *Nothing waiting*. Under its counts, a bar shows how much of the area is right, with a sentence such as “46,521 of 46,605 titles have every match they need.” The card's button opens the area. The card of *Compare Providers* comes after the three steps, with a dashed circle in place of a step number, and counts in gray what each of its views lists for each site.
 
-You can open the areas in any order, but work on an earlier one often clears work on a later one. A series that gets its TMDB match under *Title Matching* can be checked under *Episode Matching*, and a series that gets the episode order with its files at the same episode number under *Episode Matching* often stops showing the wrong episodes on your media servers. So the overview suggests the first area that has something waiting, in the order *Title Matching*, *Episode Matching*, and *Media Server Matching*. The *Suggested* box at the top says what to do first there, such as “Decide the 11 titles that have more than one candidate,” and ends with a button that opens the view it names and is named after it, such as “*Open Title: Potential Match*” in that example. The area's card is marked *Suggested*. The same box, with its button, shows at the top of the other views of that area, but not on the view it names, where it would only repeat the view's own heading. While nothing waits anywhere, the overview says so and suggests nothing.
+You can open the areas in any order, but work on an earlier one often clears work on a later one. A series that gets its match under *Title Matching* can be checked under *Episode Matching*, and a series that gets the episode order with its files at the same episode number under *Episode Matching* often stops showing the wrong episodes on your media servers. So the overview suggests the first area that has something waiting, in the order *Title Matching*, *Episode Matching*, and *Media Server Matching*. The *Suggested* box at the top says what to do first there, such as “Decide the 11 titles that have more than one candidate,” and ends with a button that opens the view it names and is named after it, such as “*Open Title: Potential Match*” in that example. The area's card is marked *Suggested*. The same box, with its button, shows at the top of the other views of that area, but not on the view it names, where it would only repeat the view's own heading. While nothing waits anywhere, the overview says so and suggests nothing.
 
-Below the cards, a line asks whether you are moving your Plex libraries from TVDB to TMDB, and links to [the steps that do it](/guides/connections/plex-after-thetvdb#move-a-library-from-tvdb-to-tmdb) in the guide Plex after TVDB.
+While a Plex connection is turned on, a line below the cards asks whether you are moving your Plex libraries from TVDB to TMDB, and links to [the steps that do it](/guides/connections/plex-after-thetvdb#move-a-library-from-tvdb-to-tmdb) in the guide Plex after TVDB.
 
 <!-- fold Why can work on one step clear another? -->
-A file plays as the right episode only when three things agree. Tabularr must know which title the folder is, so it can read that title's episodes from TMDB or TVDB. It must know which episode order has your files at the same episode number, because TMDB can number a series' episodes in more than one way. And your media server must show each file as the episode it holds. Each area checks one of these, in that order, so a fix in an earlier area often fixes what a later area lists.
+A file plays as the right episode only when three things agree. Tabularr must know which title the folder is, so it can read that title's episodes from TMDB or TVDB. It must know which episode order has your files at the same episode number, because TMDB and TVDB can each number a series' episodes in more than one way. And your media server must show each file as the episode it holds. Each area checks one of these, in that order, so a fix in an earlier area often fixes what a later area lists.
 <!-- /fold -->
 
-A card also says why it counts less than it could. While TMDB is turned off on {page:Settings.Connections}, *Title Matching* lists only the matches on TVDB, and *Episode Matching* waits for TMDB: its views list no series and say that it needs TMDB, with a link to turn it on, and the series they held come back when TMDB is on again. While no media server is connected, *Media Server Matching* has nothing to check. A media server you just connected has nothing to check either until its first sync has read its series, and the card says so rather than that no media server is connected. While {setting:metadata.match_titles} on {page:Settings.Metadata} is off, a title gets its match only from Sonarr, Radarr, a media server, or its folder name, so the titles that lack a match their kind needs wait under *Title Matching* in place of the titles a search would list.
+A card also says why it counts less than it could. While TMDB is turned off on {page:Settings.Connections}, *Title Matching* lists only the matches on TVDB, and *Episode Matching* compares your files with TVDB's orders alone. While TMDB and TVDB are both turned off, *Episode Matching* waits: its views list no series and say that it needs TMDB or TVDB, with a link to turn one on, and the series they held come back when one of them is on again. While no media server is connected, *Media Server Matching* has nothing to check. A media server you just connected has nothing to check either until its first sync has read its series, and the card says so rather than that no media server is connected. While {setting:metadata.match_titles} on {page:Settings.Metadata} is off, a title gets its match only from Sonarr, Radarr, a media server, or its folder name, so the titles that lack a match their kind needs wait under *Title Matching* in place of the titles a search would list.
 
 *Matches* in the top bar counts what waits in the area the overview suggests, and its tooltip says which area that is, such as “Metadata Matches, 28 titles wait under Title Matching.” While nothing waits, it shows only its icon, and its tooltip says “Metadata Matches, nothing waits.” In a window too narrow for the top bar, it folds into the button with three dots, whose menu lists it with the same count and name. While {setting:metadata.match_titles} is off, *Matches* shows only while something waits in an area. A *Metadata Matches* link under {setting:metadata.required_movie_providers} on {page:Settings.Metadata}, and one in the *Metadata Matches* dialog, open the page at any time.
 
@@ -127,17 +127,16 @@ Each view is named by a short term for the state of what it lists, and the term 
 
 | Name | Meaning |
 |---|---|
-| *Order Found* | A TMDB order matches every file of the series at its episode number, and it is not set yet. |
-| *No Match* | No TMDB order matches every file of the series at its episode number. |
+| *Order Found* | An order of TMDB or of TVDB matches every file of the series at its episode number, but Tabularr numbers the series by another order, or a media server shows a file as the wrong episode. |
+| *No Match* | No order of TMDB or of TVDB matches every file of the series at its episode number. |
 | *No Episode Number* | A file of the series has no episode number in its name, so no episode is matched to it. |
-| *Kept on TVDB* | The series has ended, and Plex shows its files as the right episodes in TVDB's order. |
-| *Missing TMDB* | The series has no TMDB match yet. |
-| *Not Fetched* | The series' episodes have not been fetched from TMDB yet. |
-| *No Episodes* | TMDB lists no episodes for the series, or you marked it as not on TMDB. |
-| *Matched* | Every file of the series shows as the right episode in the order its media server uses. |
+| *Missing a Match* | The series has no match on TMDB or on TVDB yet. |
+| *Not Fetched* | The series' episodes have not been fetched from TMDB or TVDB yet. |
+| *No Episodes* | The provider the series is matched on lists no episodes for it, or you marked it as not on that provider. |
+| *Matched* | The order Tabularr numbers the series by, of TMDB or of TVDB, matches every file at its episode number, and no media server shows a file as the wrong episode. |
 | *Hidden* | You hid the series from its group. |
 | *Set by You* | You set the episode order Tabularr numbers the series by. |
-| *Set in Plex* | Tabularr set the series' episode order in Plex. |
+| *Set in Media Servers* | Tabularr set the order a media server shows the series in. |
 
 ### Media Server Matching, or Media Server
 
@@ -158,7 +157,7 @@ Each view is named by a short term for the state of what it lists, and the term 
 
 | View | Lists |
 |---|---|
-| *Title: Potential Match* | The titles that have more than one candidate on a provider they need, which Tabularr could not decide between, oldest first. Its heading carries a person with a check mark, because a person decides these titles. A series matched on TVDB is among them while TMDB is on and it has no TMDB match, because *Episode Matching* needs one |
+| *Title: Potential Match* | The titles that have more than one candidate on a provider they need, which Tabularr could not decide between, oldest first. Its heading carries a person with a check mark, because a person decides these titles |
 | *Title: No Match* | The titles a provider they need found nothing for when it was searched by the folder's name, which you have not decided about yet |
 | *Title: Missing* with a provider's name, such as *Title: Missing TMDB* | Every movie and series that provider has no match for, whatever the reason, and every match you confirmed whose record the provider no longer has |
 | *Title: Moved* | Titles found again at a new folder after a move that copied them, described [below](#titles-found-at-a-new-folder) |

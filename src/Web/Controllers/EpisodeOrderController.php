@@ -13,6 +13,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CsvWriter;
 use App\Core\Utils\DateFormatterFactory;
+use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Web\Config\Icon;
@@ -70,7 +71,7 @@ final class EpisodeOrderController
 
     /**
      * GET /ui/episode-orders/listed?titles=1,2, the sentence that says under which views of Episode
-     * Matching the series a finished Set Episode Order in Plex set are listed now.
+     * Matching the series a finished Set Episode Order in Media Servers set are listed now.
      */
     public function listed(Request $request): Response
     {
@@ -197,7 +198,7 @@ final class EpisodeOrderController
     {
         $service = $request->getStringInput('service');
         $order = $request->getStringInput('order');
-        $before = $this->choices->chosenValue($titleId, $service)->log($this->resultHandler, __METHOD__);
+        $before = $this->choices->chosenValue($titleId)->log($this->resultHandler, __METHOD__);
         $chosen = $this->choices->choose($titleId, $service, $order)->log($this->resultHandler, __METHOD__);
         $used = self::used($chosen);
         $moved = $chosen->isSuccess() ? $chosen->getValue()->undo : null;
@@ -220,7 +221,7 @@ final class EpisodeOrderController
         $service = $request->getStringInput('service');
         $order = $request->getStringInput('order');
         $at = self::pressedAt($request);
-        $before = $this->choices->chosenValue($titleId, $service)->log($this->resultHandler, __METHOD__);
+        $before = $this->choices->chosenValue($titleId)->log($this->resultHandler, __METHOD__);
         $chosen = $this->choices->choose($titleId, $service, $order)->log($this->resultHandler, __METHOD__);
         $used = self::used($chosen);
         $moved = $chosen->isSuccess() ? $chosen->getValue()->undo : null;
@@ -297,8 +298,8 @@ final class EpisodeOrderController
     }
 
     /**
-     * POST /ui/title/{id}/episode-orders/fetch, TMDB's orders of a series no pass asked for, from
-     * its card on Episode Matching, which draws itself again with the orders fetched.
+     * POST /ui/title/{id}/episode-orders/fetch, the orders of TMDB and TVDB of a series no pass
+     * asked for, from its card on Episode Matching, which draws itself again with the orders fetched.
      */
     public function fetchOrders(Request $request): Response
     {
@@ -308,7 +309,7 @@ final class EpisodeOrderController
         }
         $done = $this->orders->fetchOrders($titleId)->log($this->resultHandler, __METHOD__);
 
-        return $this->card($titleId, $request->getStringInput('card_order'), $done->isFailure() ? ReaderMessage::of($done) : 'TMDB\'s other orders of this series are fetched.', $done->isFailure(), null);
+        return $this->card($titleId, $request->getStringInput('card_order'), $done->isFailure() ? ReaderMessage::of($done) : 'Tabularr fetched the other orders of this series from ' . ListWords::joined($done->getValue()) . '.', $done->isFailure(), null);
     }
 
     /** POST /ui/title/{id}/episode-orders/hide. */
@@ -396,12 +397,12 @@ final class EpisodeOrderController
         if ($read->isFailure()) {
             return Response::html(self::errorLine('The group could not be read.'), 500);
         }
-        $rows = [['Group', 'Series', 'Year', 'Folder', 'Status', 'Media Server Order', 'Best TMDB Order', 'Plex Offers It', 'Episodes', 'Same Episode Number', 'Different Episode Number', 'Needs Review', 'Not in This Order', 'Newest Episode at the Same Episode Number']];
+        $rows = [['Group', 'Series', 'Year', 'Folder', 'Status', 'Media Server Order', 'Closest Order', 'Plex Offers It', 'Episodes', 'Same Episode Number', 'Different Episode Number', 'Needs Review', 'Not in This Order', 'Newest Episode at the Same Episode Number']];
         foreach ($read->getValue() as $row) {
             $best = $row->best();
             $score = $best?->score;
             $newest = $row->newestFits === null ? '' : ($row->newestFits ? 'Yes' : 'No');
-            $rows[] = [$group->label(), $row->title, $row->year, $row->folder, $row->status, $row->serverOrder, $best->label ?? '', $best->offered ?? '', $best?->total(), $score?->same, $score?->other, $score?->review, $score?->missing, $newest];
+            $rows[] = [$group->label(), $row->title, $row->year, $row->folder, $row->status, $row->serverOrder, $best?->name() ?? '', $best->offered ?? '', $best?->total(), $score?->same, $score?->other, $score?->review, $score?->missing, $newest];
         }
 
         return self::csv($rows, 'episode-orders-' . $group->value);

@@ -17,6 +17,8 @@ use App\Tasks\System\DatabaseOptimizeSystemTask;
 use App\Tasks\System\PruneHistoryAndLogsSystemTask;
 use App\Tasks\System\RecentChangesSyncSystemTask;
 use App\Tasks\System\UpdateLibraryStatisticsSystemTask;
+use App\Tasks\User\Metadata\LockMetadataInPlex;
+use App\Tasks\User\Metadata\UnlockMetadataInPlex;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\TaskKeys;
@@ -72,6 +74,20 @@ final class ConnectionReadCheckTest extends TestCase
         }
     }
 
+    /**
+     * A task that changes media servers asks each server that holds the chosen files, so Clear Data
+     * waits for it, as it does for a task of one server type.
+     */
+    public function testATaskThatChangesMediaServersReadsEveryOneThatServesItsFolders(): void
+    {
+        foreach ([LockMetadataInPlex::class, UnlockMetadataInPlex::class] as $class) {
+            foreach (['plex', 'jellyfin'] as $type) {
+                self::assertNotNull($this->check([$this->job(TaskKeys::of($class), 'running', ['/media/movies/Film'])])->runningTask($this->connection($type)), $class . ' ' . $type);
+            }
+            self::assertNull($this->check([$this->job(TaskKeys::of($class), 'running', ['/media/movies/Film'])])->runningTask($this->connection('sonarr')), $class . ' reads no media manager.');
+        }
+    }
+
     /** A disabled connection is read by nothing, so its data can always be cleared. */
     public function testADisabledConnectionIsReadByNothing(): void
     {
@@ -98,7 +114,7 @@ final class ConnectionReadCheckTest extends TestCase
         $libraries = self::createStub(LibraryRepository::class);
         $libraries->method('listLibrariesWithPaths')->willReturn(!$librariesReadable ? Result::databaseFailure('unreadable') : Result::successWithArray([
             ['id' => 1, 'paths' => [['path' => '/media/tv', 'connection_config_key' => 'sonarr', 'media_servers' => ['plex']]]],
-            ['id' => 2, 'paths' => [['path' => '/media/movies', 'connection_config_key' => null, 'media_servers' => ['plex']]]],
+            ['id' => 2, 'paths' => [['path' => '/media/movies', 'connection_config_key' => null, 'media_servers' => ['plex', 'jellyfin']]]],
         ]));
         $libraries->method('listActivePaths')->willReturnCallback(static fn(array $ids): Result => !$pathsReadable
             ? Result::databaseFailure('unreadable')

@@ -132,7 +132,7 @@ readonly class MetadataChoiceEditor
         $count = count($ids) === 1 ? 'Metadata choices saved.' : 'Metadata choices of ' . CountFormatter::withNoun(count($ids), 'title', 'titles') . ' saved.';
 
         return Result::successWithObject(
-            new MetadataChoiceSaved($ids, $firstMoved !== [], implode(' ', [$count, ...($asked === '' ? [] : [$asked]), ...$problems]), $problems !== []),
+            new MetadataChoiceSaved($ids, $firstMoved !== [], implode(' ', [$count, ...($asked === '' ? [] : [$asked]), ...$problems]), $problems !== [], $problems),
             $count,
             LogLevel::Info,
         )->withCategory(LogCategory::forClass(self::class));

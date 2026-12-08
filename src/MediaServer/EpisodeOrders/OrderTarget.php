@@ -19,7 +19,7 @@ final readonly class OrderTarget
     ) {}
 
     /**
-     * The key the Set Episode Order in Plex dialog keeps its summary of the series under for a
+     * The key the Set Episode Order in Media Servers dialog keeps its summary of the series under for a
      * wish. A summary of the best fit names the order that fitted best when it was drawn, so its
      * key holds that order, and a summary drawn before Tabularr counted another order as the best
      * fit is never found, because the dialog would send the order it names.

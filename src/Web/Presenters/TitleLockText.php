@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 use App\MediaServer\MetadataLocks\TitleLocks;
@@ -24,5 +25,11 @@ final class TitleLockText
         ];
 
         return 'Tabularr locked the ' . ListWords::joined($fields) . ' of ' . ListWords::joined($of) . ($date === '' ? '.' : ' on ' . $date . '.');
+    }
+
+    /** What the Unlock of a server's source asks before it unlocks, naming the server by its connection type. */
+    public static function unlockConfirm(string $type): string
+    {
+        return 'Only the locks Tabularr set are taken away. The text stays until ' . ConnectionTypeCatalog::label($type) . '\'s next refresh.';
     }
 }

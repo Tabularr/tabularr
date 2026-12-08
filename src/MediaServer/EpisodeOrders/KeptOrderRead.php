@@ -7,7 +7,7 @@ namespace App\MediaServer\EpisodeOrders;
 use App\Core\Utils\Json;
 
 /**
- * What the Set Episode Order in Plex dialog read from a media server about one series, kept in
+ * What the Set Episode Order in Media Servers dialog read from a media server about one series, kept in
  * runtime.db so a later open shows it without asking again. The dialog compares the fingerprint of
  * its shows with what the server answers now, and reads a series again when it changed. A run that
  * sets an order never reads it, because it reads the series from the server again before it writes.

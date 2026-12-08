@@ -53,7 +53,6 @@ use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\MetadataChoicesPanel;
 use App\Web\Repositories\MetadataChoiceTitleRepository;
 use App\Web\Services\EpisodeOrderChoices;
-use App\Web\Services\EpisodeOrderFirstSource;
 use App\Web\Services\EpisodeOrderReview;
 use App\Web\Services\LibraryScanService;
 use App\Web\Services\MetadataChoiceEditor;
@@ -524,13 +523,6 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         self::assertSame(['TMDB', '', true], [$panel?->first, $panel?->chosen, $panel?->holds], "The path's first source is named, and no choice of the title is.");
         self::assertNull($this->panel(2, MediaKind::Movie));
 
-        $mercure = self::createStub(MercurePublisher::class);
-        $mercure->method('publishEvent')->willReturn(Result::success());
-        self::assertSame(
-            ['before' => null],
-            (new EpisodeOrderFirstSource($this->choices(), $this->resolver(), $this->editor(), $mercure, new ResultHandler($this->logger)))->follow(1, 'themoviedb')->getValue(),
-            'The path put the provider first already.',
-        );
         self::assertSame([], $this->rows('SELECT * FROM media_title_metadata_choices'));
     }
 
@@ -564,46 +556,81 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         self::assertSame([], $this->tmdb->fetched);
     }
 
-    /** An order chosen on the Order tab does what the dialog does, and says what it moved. */
-    public function testTheEpisodesTabPutsTheProviderFirstToo(): void
+    /**
+     * Set in Tabularr on an Episode Matching card saves the order through the dialog's own save, so
+     * a TheTVDB order takes back TMDB's, puts TheTVDB first, and asks TheTVDB and TMDB again as the
+     * dialog does, and the dialog then shows it. Its Undo saves the order and the first source the
+     * dialog showed before.
+     */
+    public function testSetInTabularrSavesATvdbOrderAsTheDialogDoesAndItsUndoPutsTheChoicesBack(): void
     {
-        $this->offerOrders(1);
-        $mercure = self::createStub(MercurePublisher::class);
-        $mercure->method('publishEvent')->willReturn(Result::success());
-        $first = new EpisodeOrderFirstSource($this->choices(), $this->resolver(), $this->editor(), $mercure, new ResultHandler($this->logger));
+        $this->withTvdb();
+        $this->save([1], new MetadataChoicePatch([MetadataChoicePart::FirstSource, MetadataChoicePart::EpisodeOrder], MetadataSource::from('themoviedb'), null, null, 'themoviedb|absolute:a1'));
+        $this->launched = [];
+        $card = $this->card();
 
-        self::assertSame(['before' => ''], $first->follow(1, 'themoviedb')->getValue());
-        self::assertSame(['before' => null], $first->follow(1, 'themoviedb')->getValue(), 'The provider is first already.');
-        self::assertSame([['title' => 'Show on TMDB']], $this->rows('SELECT title FROM media_titles WHERE id = 1'));
-        self::assertTrue($first->follow(99, 'themoviedb')->isFailure());
+        self::assertSame('themoviedb|absolute:a1', $card->chosenValue(1)->getValue());
+        $chosen = $card->choose(1, 'thetvdb', 'aired:');
+        self::assertTrue($chosen->isSuccess(), $chosen->getMessage());
+        self::assertSame('Saved. TVDB fetches this series\' episodes again in the background. TVDB is now the series\' first source.', $chosen->getValue()->notice);
+        self::assertSame('themoviedb', $chosen->getValue()->undo, 'The Undo carries the first source before.');
+        self::assertSame([['media_title_id' => 1, 'service' => 'thetvdb', 'episode_order_group' => null]], $this->chosenOrders(), 'TheTVDB\'s order takes TMDB\'s back.');
+        self::assertSame([['first_source' => 'thetvdb']], $this->rows('SELECT first_source FROM media_title_metadata_choices'));
+        self::assertSame('thetvdb|aired:', $this->editor()->dialog([1])->getValue()->fields[1]['value'], 'The dialog shows the order the card set.');
+        self::assertSame(['fetch-owed-thetvdb', 'fetch-owed-themoviedb'], array_column($this->launched, 'gates'), 'Both providers whose order moved are asked again, as the dialog asks them.');
+        self::assertSame([['service' => 'themoviedb'], ['service' => 'thetvdb']], $this->rows('SELECT c.type AS service FROM "runtime"."metadataprovider_owed_fetches" o JOIN connections c ON c.id = o.connection_id ORDER BY c.type'));
+
+        $undone = $card->undoUse(1, 'thetvdb', 'themoviedb|absolute:a1', 'themoviedb');
+        self::assertSame('Undone. Tabularr numbers this series as it did before, and TVDB fetches its episodes again in the background.', $undone->getValue());
+        self::assertSame([['media_title_id' => 1, 'service' => 'themoviedb', 'episode_order_group' => 'a1']], $this->chosenOrders());
+        self::assertSame([['first_source' => 'themoviedb']], $this->rows('SELECT first_source FROM media_title_metadata_choices'));
+
+        self::assertTrue($card->choose(1, 'thetvdb', 'aired:')->isSuccess());
+        self::assertTrue($card->undoUse(1, 'thetvdb', '', '')->isSuccess());
+        self::assertSame([], $this->chosenOrders(), 'An Undo to the default takes every order back.');
+        self::assertSame([], $this->rows('SELECT first_source FROM media_title_metadata_choices'), 'The first source goes back to the default.');
+        self::assertTrue($card->choose(1, 'thetvdb', 'dvd:none')->isFailure(), 'An order TheTVDB does not offer is refused.');
     }
 
-    /** A refused Get Latest leaves the series to the provider's next pass. */
-    public function testTheEpisodesTabOwesTheSeriesItsOrderMoves(): void
+    /** A save whose provider cannot be asked again keeps the order and says why the episodes wait. */
+    public function testSetInTabularrWhoseFetchCannotBeQueuedSaysSo(): void
     {
+        $chosen = $this->card(Result::invalidArgumentFailure('This server runs no jobs.'));
         $this->offerOrders(1);
-        $tasks = self::createStub(TaskHandler::class);
-        $tasks->method('launch')->willReturn(Result::invalidArgumentFailure('No.'));
+
+        $saved = $chosen->choose(1, 'themoviedb', 'absolute:a1')->getValue();
+        self::assertTrue($saved->noticeIsError);
+        self::assertSame('Saved, but TMDB could not be asked again. This server runs no jobs. The next Get Recent Changes from Metadata Providers asks it. TMDB is now the series\' first source.', $saved->notice);
+        self::assertSame([['media_title_id' => 1, 'service' => 'themoviedb', 'episode_order_group' => 'a1']], $this->chosenOrders());
+    }
+
+    /** TheTVDB holds the series' episodes and offers its orders, beside TMDB. */
+    private function withTvdb(): void
+    {
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (4, 'thetvdb', 'TheTVDB', 'thetvdb')");
+        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, title, fetched_at, created_at, updated_at) VALUES (1, 4, 'thetvdb', '90', 'source_id', 'Show', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->offerOrders(1);
+        $this->offerOrders(1, 4, 'thetvdb');
+        $this->types[] = 'thetvdb';
+    }
+
+    /** @param Result<mixed>|null $launch What a launched scan answers. */
+    private function card(?Result $launch = null): EpisodeOrderChoices
+    {
         $mercure = self::createStub(MercurePublisher::class);
         $mercure->method('publishEvent')->willReturn(Result::success());
-        $handler = new ResultHandler($this->logger);
-        $libraries = self::createStub(LibraryRepository::class);
         $titleChoices = new MetadataProviderTitleChoiceRepository($this->main, $this->logger, $this->factory);
-        $tab = new EpisodeOrderChoices(
+
+        return new EpisodeOrderChoices(
             new MetadataProviderEpisodeRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory)),
             $titleChoices,
             new EpisodeOrderChain($titleChoices, new MetadataProviderSourceIdRepository($this->main, $this->logger, $this->factory), self::createStub(LibraryRegistry::class), $this->providers()),
-            new MetadataProviderEpisodesRegistry(['themoviedb' => new FakeMetadataProviderEpisodes()]),
+            new MetadataProviderEpisodesRegistry(['themoviedb' => new FakeMetadataProviderEpisodes(), 'thetvdb' => new FakeMetadataProviderEpisodes()]),
             $this->availability(),
-            new LibraryScanService($libraries, self::createStub(LibraryAffinityRefresh::class), $tasks, $handler, $this->logger, new TaskRegistry()),
-            new EpisodeOrderFirstSource($this->choices(), $this->resolver(), $this->editor(), $mercure, $handler),
-            $this->owedFetches($tasks),
-            $handler,
+            $this->editor($launch),
+            $mercure,
+            new ResultHandler($this->logger),
         );
-
-        $chosen = $tab->choose(1, 'themoviedb', 'absolute:a1');
-        self::assertTrue($chosen->isSuccess(), $chosen->getMessage());
-        self::assertSame([['media_title_id' => 1]], $this->rows('SELECT media_title_id FROM "runtime"."metadataprovider_owed_fetches"'));
     }
 
     /**

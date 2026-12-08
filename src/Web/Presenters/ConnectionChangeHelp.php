@@ -18,11 +18,11 @@ final class ConnectionChangeHelp
         return match ($change) {
             ConnectionChange::WatchHistory => 'Lets ' . OptionName::html('Restore Watch History') . ', and the .plexmatch tasks that put it back, change what people have watched. '
                 . OptionName::html('Save Watch History') . ' only reads, so it needs none.',
-            ConnectionChange::EpisodeOrders => 'Lets ' . OptionName::html('Set Episode Order in Plex') . ' and ' . OptionName::html('Pin to TVDB')
+            ConnectionChange::EpisodeOrders => 'Lets ' . OptionName::html('Set Episode Order in Media Servers') . ' and ' . OptionName::html('Pin to TVDB')
                 . ' change which order a series follows, and ask for its refresh.',
             ConnectionChange::LibraryAgents => 'Lets ' . OptionName::html('Add to Plex') . ', in ' . ViewEscape::escape(SettingsPath::Metadata->value)
                 . ', give the libraries you check another agent and refresh them.',
-            ConnectionChange::MetadataLocks => 'Lets ' . OptionName::html('Lock Titles and Summaries in Plex') . ' and ' . OptionName::html('Unlock Titles and Summaries in Plex')
+            ConnectionChange::MetadataLocks => 'Lets ' . OptionName::html('Lock Titles and Summaries in Media Servers') . ' and ' . OptionName::html('Unlock Titles and Summaries in Media Servers')
                 . ' lock and unlock titles and summaries. Neither writes any text.',
         };
     }

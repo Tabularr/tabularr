@@ -4,9 +4,16 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaServer\EpisodeOrders;
 
+use App\Connections\Jellyfin\Support\JellyfinFamilyItemMapper;
 use App\Connections\Plex\Support\PlexItemMapper;
+use App\Connections\Registry\Connection;
 use App\Core\Utils\RowCast;
+use App\MediaServer\EpisodeOrders\ServerEpisode;
+use App\MediaServer\EpisodeOrders\ServerShow;
 use App\MediaServer\EpisodeOrders\ShowOrder;
+use App\MetadataProvider\MetadataProviderTitles;
+use App\MetadataProvider\MetadataProviderTitlesRegistry;
+use App\MetadataProvider\Models\ExternalIdScheme;
 use Tests\Support\EpisodeOrderDatabaseTest;
 
 /**
@@ -52,6 +59,54 @@ final class OrderTargetRepositoryTest extends EpisodeOrderDatabaseTest
         self::assertTrue($this->targets()->storeOffered($this->connection(), $this->planner()->shows($this->orderServer(), $target)->getValue())->isSuccess());
 
         self::assertSame('[]', $this->stored(), 'An answer without Preferences says nothing, as for a scan.');
+    }
+
+    /**
+     * K2 and K5: what a Jellyfin file becomes in an order is read from the order of TMDB or TVDB that
+     * Tabularr stores, Aired by TMDB's own seasons, and DVD or Absolute by TMDB's group of that kind
+     * while TMDB has one, because Jellyfin shows TMDB's group of the type it names (lab, 2026-12-07).
+     */
+    public function testAJellyfinOrderIsListedFromTheProvidersOrderItNames(): void
+    {
+        $this->providers = true;
+        $now = self::NOW;
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (3, 'tmdb-1', 'TMDB', 'themoviedb'), (5, 'jellyfin-1', 'Den', 'jellyfin')");
+        $order = fn(string $kind, string $group, string $id): bool => $this->db->exec("INSERT INTO metadataprovider_episode_orders (media_title_id, connection_id, service, episode_order, order_id, name, seasons_json, at_number, at_another, needs_review, without_match, fetched_at, created_at, updated_at, members_json)
+            VALUES (1, 3, 'themoviedb', '{$kind}', '{$group}', 'Order {$id}', '{\"1\":1}', 1, 0, 0, 0, '{$now}', '{$now}', '{$now}', '[[1,1,null,\"{$id}\",\"Episode {$id}\",null]]')");
+        self::assertTrue($order('aired', '', 'e1'));
+        self::assertTrue($order('dvd', 'd1', 'e2'));
+        $jellyfin = new Connection('jellyfin-1', 'Den', 'jellyfin', true, '127.0.0.1', 8096, false, '', 'key', '');
+        $show = new ServerShow('j1', 'j1', 'Some Show', 2019, 'lib', 'Series', '', JellyfinFamilyItemMapper::offeredOrders(false), '', null, 1, numbersByFile: true);
+        $guids = function (string $orderId) use ($jellyfin, $show): array|string {
+            $listed = $this->targets()->listing($jellyfin, 1, $show, $orderId);
+            if ($listed->isFailure()) {
+                return $listed->getMessage();
+            }
+
+            return array_map(static fn(ServerEpisode $episode): string => $episode->guid, $listed->getValue());
+        };
+
+        self::assertSame(['tmdb://e1'], $guids(''));
+        self::assertSame(['tmdb://e2'], $guids('dvd'), 'The one DVD group of TMDB.');
+
+        self::assertTrue($order('dvd', 'd2', 'e3'));
+        self::assertSame('Tabularr cannot tell which episodes Jellyfin shows in DVD for this series, because it holds no order of TMDB or TVDB that DVD names.', $guids('dvd'), 'Two DVD groups: which one Jellyfin shows is not known.');
+    }
+
+    private bool $providers = false;
+
+    #[\Override]
+    protected function providerTitles(): MetadataProviderTitlesRegistry
+    {
+        if (!$this->providers) {
+            return parent::providerTitles();
+        }
+        $tmdb = self::createStub(MetadataProviderTitles::class);
+        $tmdb->method('idScheme')->willReturn(ExternalIdScheme::Tmdb);
+        $tvdb = self::createStub(MetadataProviderTitles::class);
+        $tvdb->method('idScheme')->willReturn(ExternalIdScheme::Tvdb);
+
+        return new MetadataProviderTitlesRegistry(['themoviedb' => $tmdb, 'thetvdb' => $tvdb]);
     }
 
     private function stored(): ?string

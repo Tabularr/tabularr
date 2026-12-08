@@ -9,6 +9,8 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\EpisodeGuard\ShownEpisodeSeries;
+use App\MediaServer\EpisodeOrders\MediaServerShowOrders;
+use App\MediaServer\EpisodeOrders\MediaServerShowOrdersRegistry;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupSnapshot;
 use App\Web\Presenters\CompareFigures;
 use App\Web\Presenters\CompareSide;
@@ -89,6 +91,25 @@ final class MatchesOverviewTest extends TestCase
         $figures = self::overview(self::titlesWithNothingWaiting(), $orders, $wrong, connections: $connections)->figures()->getValue();
 
         self::assertSame([false, 2], [$figures->serversOn, $figures->serversConnected]);
+    }
+
+    /**
+     * The overview's line about moving Plex libraries needs a Plex connection turned on, which is
+     * the media server whose show orders Tabularr reads and sets, and a Plex turned off is none.
+     */
+    public function testTheFiguresSayWhetherAPlexConnectionIsTurnedOn(): void
+    {
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('available')->willReturn(false);
+        $wrong = self::createStub(WrongEpisodeReview::class);
+        $wrong->method('hiddenCount')->willReturn(Result::successWithInt(0));
+        $wrong->method('servers')->willReturn(Result::successWithArray([]));
+        $wrong->method('counts')->willReturn(Result::successWithArray([]));
+        $figures = static fn(StubConnectionRegistry $connections): bool => (new MatchesOverview(self::titlesWithNothingWaiting(), $orders, $wrong, self::noCompare(), new ResultHandler(self::createStub(LoggerInterface::class)), $connections, new MediaServerShowOrdersRegistry(['plex' => self::createStub(MediaServerShowOrders::class)])))->figures()->getValue()->plexConnected;
+
+        self::assertTrue($figures(StubConnectionRegistry::of([StubConnectionRegistry::connection('plex'), StubConnectionRegistry::connection('jellyfin')])));
+        self::assertFalse($figures(StubConnectionRegistry::of([StubConnectionRegistry::connection('jellyfin')])), 'Jellyfin alone is no Plex.');
+        self::assertFalse($figures(StubConnectionRegistry::of([StubConnectionRegistry::connection('plex', enabled: false)])), 'A Plex turned off is none.');
     }
 
     public function testWhileEpisodesIsOffEveryFileShownWrongIsShownWrong(): void
@@ -234,12 +255,17 @@ final class MatchesOverviewTest extends TestCase
 
     private static function overview(ProviderMatchReview $titles, EpisodeOrderReview $orders, WrongEpisodeReview $wrong, ?CompareProviders $compare = null, ?ConnectionRegistry $connections = null): MatchesOverview
     {
-        if ($compare === null) {
-            $compare = self::createStub(CompareProviders::class);
-            $compare->method('figures')->willReturn(Result::successWithNullableObject(null, CompareFigures::class));
-        }
+        $compare ??= self::noCompare();
 
-        return new MatchesOverview($titles, $orders, $wrong, $compare, new ResultHandler(self::createStub(LoggerInterface::class)), $connections ?? StubConnectionRegistry::empty());
+        return new MatchesOverview($titles, $orders, $wrong, $compare, new ResultHandler(self::createStub(LoggerInterface::class)), $connections ?? StubConnectionRegistry::empty(), new MediaServerShowOrdersRegistry([]));
+    }
+
+    private static function noCompare(): CompareProviders
+    {
+        $compare = self::createStub(CompareProviders::class);
+        $compare->method('figures')->willReturn(Result::successWithNullableObject(null, CompareFigures::class));
+
+        return $compare;
     }
 
     private static function titlesWithNothingWaiting(): ProviderMatchReview

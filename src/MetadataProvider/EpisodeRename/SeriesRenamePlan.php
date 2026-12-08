@@ -16,6 +16,7 @@ final readonly class SeriesRenamePlan
      * @param array<string, EpisodeRenameFile> $files By path.
      * @param list<string> $moves Paths of $files.
      * @param array<string, list<string>> $after The paths whose files have to leave before a move, by the move's path.
+     * @param string $service The provider the order is of, TMDB's or TVDB's connection type, which Compare Episodes opens on.
      */
     public function __construct(
         public int $titleId,
@@ -26,6 +27,7 @@ final readonly class SeriesRenamePlan
         public array $files = [],
         public array $moves = [],
         public array $after = [],
+        public string $service = '',
     ) {}
 
     public function file(string $path): ?EpisodeRenameFile

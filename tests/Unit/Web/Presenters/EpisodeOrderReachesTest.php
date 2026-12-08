@@ -44,6 +44,11 @@ final class EpisodeOrderReachesTest extends TestCase
             'TheTVDB\'s order is named where no TMDB order has every file.',
         );
         self::assertSame('', (string) self::row([])->finding(), 'A series with no counted order says nothing.');
+        self::assertSame('TVDB Aired has all 10 files at the same episode number.', (string) self::row([self::tvdb()])->finding(), 'A series with only TVDB\'s orders is counted by them.');
+        self::assertSame(
+            'No order has every file at the same episode number, and the closest, TVDB Aired, has 6 of the 10.',
+            (string) self::row([self::tvdb(new EpisodeOrderScore(6, 4, 0, 0, null))])->finding(),
+        );
     }
 
     public function testAClosedCardSaysWhenTheSeriesShowsRightEverywhere(): void
@@ -79,7 +84,12 @@ final class EpisodeOrderReachesTest extends TestCase
         self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::UseOrder], self::state(self::row($lines, [self::tabularr(1)]), 0, 0));
         self::assertSame([EpisodeOrderReach::WORKING, null], self::state(self::row($lines, [self::tabularr(0, EpisodeOrderUser::WAITING)]), 0, 0));
         self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::UseOrder], self::state(self::row($lines, [self::tabularr(0, EpisodeOrderUser::FAILED)]), 0, 0), 'A fetch that failed offers Set in Tabularr again.');
-        self::assertSame([EpisodeOrderReach::NOT_POSSIBLE, null], self::state(self::row($lines, [self::tabularr(0)]), 2, 0), 'Episode Matching sets no TVDB order in Tabularr.');
+        self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::UseOrder], self::state(self::row($lines, [self::tabularr(0)]), 2, 0), 'A TVDB order is set in Tabularr as a TMDB order is.');
+        $tvdb = self::row($lines, [self::tabularr(0)])->reaches(2, new DateFormatter())[0];
+        self::assertSame('Tabularr would number this series by this order, which has all 10 files at the same episode number.', $tvdb->why);
+        self::assertSame([EpisodeOrderReach::DONE, null], self::state(self::row($lines, [self::tabularr(2)]), 2, 0));
+        self::assertSame([EpisodeOrderReach::WORKING, null], self::state(self::row($lines, [self::tabularr(2, EpisodeOrderUser::WAITING)]), 2, 0));
+        self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::UseOrder], self::state(self::row($lines, [self::tabularr(2, EpisodeOrderUser::FAILED)]), 2, 0), 'A failed fetch of a TVDB order offers Set in Tabularr again.');
     }
 
     public function testEachPlexIsDoneSetOrNotPossibleWithWhy(): void
@@ -171,18 +181,63 @@ final class EpisodeOrderReachesTest extends TestCase
 
         $tmdb = self::named($row->reaches(1, new DateFormatter()), 'Jellyfin');
         self::assertSame(EpisodeOrderReach::NOT_POSSIBLE, $tmdb->state);
-        self::assertSame('Jellyfin reads the episodes of this series from TVDB, so its display orders are TVDB\'s. To show it in a TMDB order, put TMDB first among the episode metadata downloaders of its library in Jellyfin, and refresh the series.', $tmdb->why);
+        self::assertSame('Jellyfin reads the episodes of this series from TVDB, so its display orders are TVDB\'s. To show it in a TMDB order, put TMDB first among the episode metadata downloaders of its library in Jellyfin, and refresh the series. Tabularr can then set this order in Jellyfin.', $tmdb->why);
         self::assertSame(EpisodeOrderReach::DONE, self::named($row->reaches(2, new DateFormatter(), self::AFTER_TVDB_STOP), 'Jellyfin')->state);
     }
 
-    public function testJellyfinIsDoneOnItsDisplayOrderAndSaysWhereToChooseAnother(): void
+    /**
+     * K2: Set in Jellyfin and Set in Emby set a series' Display order to the card's order wherever
+     * the server lists it, and the panel says why not where it does not.
+     */
+    public function testJellyfinIsDoneOnItsDisplayOrderAndOffersItsSetForAnOrderItLists(): void
     {
         $lines = [self::dvd(), self::aired()];
 
         self::assertSame(EpisodeOrderReach::DONE, self::named(self::row($lines, [self::jellyfin(0)])->reaches(0, new DateFormatter()), 'Jellyfin')->state);
-        $other = self::named(self::row($lines, [self::jellyfin(1)])->reaches(0, new DateFormatter()), 'Jellyfin');
-        self::assertSame(EpisodeOrderReach::NOT_POSSIBLE, $other->state);
-        self::assertSame('Tabularr cannot set the order Jellyfin shows. Open the series in Jellyfin, choose Edit metadata in its menu, and choose this order under Display order.', $other->why);
+
+        $set = self::named(self::row($lines, [self::jellyfin(0, lists: [0, 1], wishes: [1 => 'library'])])->reaches(1, new DateFormatter()), 'Jellyfin');
+        self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::SetInPlex, 'library', 'jellyfin_1', 'Set in Jellyfin…'], [$set->state, $set->action, $set->wish, $set->connection, $set->setLabel()]);
+        self::assertSame('Jellyfin would show 7 of the 10 files as the right episode.', $set->why);
+
+        $unread = self::named(self::row($lines, [self::jellyfin(1)])->reaches(0, new DateFormatter()), 'Jellyfin');
+        self::assertSame([EpisodeOrderReach::NOT_POSSIBLE, 'Tabularr has not read the orders Jellyfin offers for this series yet, and the next sync of Jellyfin reads them.'], [$unread->state, $unread->why]);
+
+        $group = self::named(self::row($lines, [self::jellyfin(1, lists: [1])])->reaches(0, new DateFormatter()), 'Jellyfin');
+        self::assertSame(
+            [EpisodeOrderReach::NOT_POSSIBLE, 'Jellyfin\'s Display order names a kind of order, such as DVD, and shows TMDB\'s group of that kind, so Tabularr sets one of TMDB\'s groups there only when it is the one DVD or Absolute group TMDB has for this series.'],
+            [$group->state, $group->why],
+        );
+        $emby = (new EpisodeOrderUser('emby', 'Attic', 'Attic shows this series.', 1))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 8, 'Emby', [1], true);
+        self::assertSame(
+            'Emby\'s Display order names a kind of order, such as DVD, and not one of TMDB\'s episode groups, and nothing Emby answers says which group of the kind it shows, so Tabularr does not set this order in Emby.',
+            self::named(self::row($lines, [$emby])->reaches(0, new DateFormatter()), 'Attic')->why,
+        );
+
+        $unlisted = self::named(self::row($lines, [self::jellyfin(0, lists: [0])])->reaches(1, new DateFormatter()), 'Jellyfin');
+        self::assertSame([EpisodeOrderReach::NOT_POSSIBLE, 'Jellyfin does not list this order under Display order for this series.'], [$unlisted->state, $unlisted->why]);
+
+        // TMDB's and TVDB's aired orders are both the Aired display order, so a Set on TVDB Aired while Jellyfin shows TMDB Aired would change nothing.
+        $same = self::named(self::row([self::aired(), self::tvdb()], [self::jellyfin(0, lists: [0, 1], wishes: [0 => 'library', 1 => 'library'])])->reaches(1, new DateFormatter()), 'Jellyfin');
+        self::assertSame(
+            [EpisodeOrderReach::NOT_POSSIBLE, null, 'Jellyfin already shows this series in the display order this order needs, and in that display order it shows the order of the provider it reads the series\' episodes from. To show it in a TVDB order, put TVDB first among the episode metadata downloaders of its library in Jellyfin, and refresh the series.'],
+            [$same->state, $same->action, $same->why],
+        );
+    }
+
+    /**
+     * K2: Emby keeps a watched mark on the episode number, so Set in Emby on Absolute warns where
+     * the files carry more than one season, and nowhere else.
+     */
+    public function testSetInEmbyWarnsBeforeAbsoluteOnFilesOfSeveralSeasons(): void
+    {
+        $lines = [self::aired(best: true), self::line('Absolute', 'absolute:', new EpisodeOrderScore(4, 6, 0, 0, null))];
+        $emby = (new EpisodeOrderUser('emby', 'Attic', 'Attic shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 8, 'Emby', [0, 1], true, wishes: [1 => 'order:Absolute'], connectionKey: 'emby_1');
+        $warning = 'Emby keeps a watched mark on the episode number, and in Absolute the files of later seasons take the numbers of season one, so their marks move to other files and Emby hides some of the files as duplicates.';
+
+        self::assertSame($warning, self::named(self::row($lines, [$emby], onDisk: [1 => 5, 2 => 5])->reaches(1, new DateFormatter()), 'Attic')->warn);
+        self::assertSame('', self::named(self::row($lines, [$emby], onDisk: [1 => 10])->reaches(1, new DateFormatter()), 'Attic')->warn, 'Files of one season keep their numbers.');
+        $jellyfin = (new EpisodeOrderUser('jellyfin', 'Den', 'Den shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 7, 'Jellyfin', [0, 1], true, wishes: [1 => 'order:absolute'], connectionKey: 'jellyfin_1');
+        self::assertSame('', self::named(self::row($lines, [$jellyfin], onDisk: [1 => 5, 2 => 5])->reaches(1, new DateFormatter()), 'Den')->warn, 'Jellyfin keeps a mark on the file.');
     }
 
     /**
@@ -250,6 +305,30 @@ final class EpisodeOrderReachesTest extends TestCase
         self::assertSame('Set this order in Tabularr first, because a rename gives the files the numbers of the order Tabularr uses.', self::row($lines, [self::tabularr(1)])->reaches(0, new DateFormatter())[1]->why);
         self::assertSame('Sonarr manages this series and would rename the files back.', self::row($lines, [self::tabularr(0)], managedBy: 'Sonarr')->reaches(0, new DateFormatter())[1]->why);
         self::assertSame([EpisodeOrderReach::NOT_NEEDED, null], self::state(self::row([self::dvd()], [self::tabularr(0)]), 0, 1));
+    }
+
+    public function testTheFilesAreRenamedToATvdbOrderTabularrUsesAsToATmdbOne(): void
+    {
+        $lines = [self::aired(best: true), self::tvdb(new EpisodeOrderScore(5, 5, 0, 0, null))];
+        $files = static fn(EpisodeOrderReviewRow $row): EpisodeOrderReach => self::named($row->reaches(1, new DateFormatter()), 'Files on Disk');
+
+        self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::Rename, 'It gives 5 files the numbers of this order.'], [$files(self::row($lines, [self::tabularr(1)]))->state, $files(self::row($lines, [self::tabularr(1)]))->action, $files(self::row($lines, [self::tabularr(1)]))->why]);
+        self::assertSame('Set this order in Tabularr first, because a rename gives the files the numbers of the order Tabularr uses.', $files(self::row($lines, [self::tabularr(0)]))->why);
+    }
+
+    /**
+     * Every one of TVDB's orders, such as TVDB DVD beside TVDB Aired, gets the panels of a TVDB
+     * order: Plex cannot be set to it once Plex stopped offering TVDB's orders, and its provider
+     * panel opens the series on TVDB.
+     */
+    public function testEveryTvdbOrderGetsThePanelsOfATvdbOrder(): void
+    {
+        $dvd = new EpisodeOrderLine('thetvdb', 'TVDB', 'DVD', 'dvd:', [1 => 10], new EpisodeOrderScore(5, 5, 0, 0, null), false);
+        $row = self::row([self::aired(best: true), self::tvdb(), $dvd], [self::tabularr(0), self::plex(0, [0])]);
+        $panels = $row->reaches(2, new DateFormatter(), self::AFTER_TVDB_STOP);
+
+        self::assertSame([EpisodeOrderReach::NOT_POSSIBLE, EpisodeOrderLine::tvdbInPlexTooltip(new DateFormatter(), self::AFTER_TVDB_STOP)], [self::named($panels, 'Plex Main')->state, self::named($panels, 'Plex Main')->why]);
+        self::assertSame(['TVDB', 'https://thetvdb.com/series/dark'], [self::named($panels, 'TVDB')->name, self::named($panels, 'TVDB')->url]);
     }
 
     public function testTheProviderPanelLinksToWhereTheOrderIsCorrected(): void
@@ -347,17 +426,23 @@ final class EpisodeOrderReachesTest extends TestCase
         return (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series.', $line, $state))->asServer(EpisodeOrderUser::SHOW_ORDER, 2, 'Plex', $lists, $listsRead, $readsNfo);
     }
 
-    private static function jellyfin(int $line, string $readsFrom = ''): EpisodeOrderUser
+    /**
+     * @param list<int>|null $lists the orders the server lists, or null while no sync read them
+     * @param array<int, string> $wishes
+     */
+    private static function jellyfin(int $line, string $readsFrom = '', ?array $lists = null, array $wishes = []): EpisodeOrderUser
     {
-        return (new EpisodeOrderUser('jellyfin', 'Jellyfin', 'Jellyfin shows this series.', $line, readsFrom: $readsFrom))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 7, 'Jellyfin');
+        return (new EpisodeOrderUser('jellyfin', 'Jellyfin', 'Jellyfin shows this series.', $line, readsFrom: $readsFrom))
+            ->asServer(EpisodeOrderUser::DISPLAY_ORDER, 7, 'Jellyfin', $lists ?? [], $lists !== null, wishes: $wishes, connectionKey: 'jellyfin_1');
     }
 
     /**
      * @param list<EpisodeOrderLine> $lines
      * @param list<EpisodeOrderUser> $usedBy
      * @param list<EpisodeServerShows> $servers
+     * @param array<int, int> $onDisk
      */
-    private static function row(array $lines, array $usedBy = [], array $servers = [], string $managedBy = ''): EpisodeOrderReviewRow
+    private static function row(array $lines, array $usedBy = [], array $servers = [], string $managedBy = '', array $onDisk = [1 => 10]): EpisodeOrderReviewRow
     {
         return new EpisodeOrderReviewRow(
             1,
@@ -366,7 +451,7 @@ final class EpisodeOrderReachesTest extends TestCase
             '/tv/Dark',
             'ended',
             EpisodeOrderGroup::Needs,
-            [1 => 10],
+            $onDisk,
             $lines,
             '',
             '',

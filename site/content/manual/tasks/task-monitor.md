@@ -161,7 +161,7 @@ A dry run of a rename highlights what changes in each name, as a real run does.
 
 A run that renamed files offers *Undo Rename* in its *Run Info* panel and on its row of the {page:Tasks}, also when the run was canceled or failed. It starts a {task:ee3206ea} run that gives each file its previous name back. It stays available as long as the run's file list is kept.
 
-A run that locked titles or summaries in Plex offers *Undo Lock* in the same places, which unlocks what that run locked. {task:20c92dd9} says what it leaves.
+A run that locked titles or summaries in Plex, Jellyfin, or Emby offers *Undo Lock* in the same places, which unlocks what that run locked. {task:20c92dd9} says what it leaves.
 
 ## The task log
 

@@ -161,7 +161,7 @@ abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
         );
     }
 
-    private function providerTitles(): MetadataProviderTitlesRegistry
+    protected function providerTitles(): MetadataProviderTitlesRegistry
     {
         return new MetadataProviderTitlesRegistry([]);
     }

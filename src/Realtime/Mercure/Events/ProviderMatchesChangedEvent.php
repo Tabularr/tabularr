@@ -13,7 +13,7 @@ use App\Realtime\Mercure\MercureEvents;
  * counts it shows again, and takes away the card of each title the decision took off its view,
  * which the event names, so a second tab never keeps a card that is already decided.
  *
- * A run of Set Episode Order in Plex names the series it set with `redraw`, because a series it set
+ * A run of Set Episode Order in Media Servers names the series it set with `redraw`, because a series it set
  * may still belong to the view it is on, so a view that shows one of them is drawn again instead
  * and the server says which cards stay.
  */

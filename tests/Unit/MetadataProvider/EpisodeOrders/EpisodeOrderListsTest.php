@@ -54,6 +54,11 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
     /** @var list<MetadataProviderEpisodeOrder>|null What the record offers, null for both orders. */
     private ?array $offered = null;
 
+    /** The provider the series' episodes and orders come from, TMDB unless a test moves them to TVDB. */
+    private string $service = 'themoviedb';
+
+    private int $connectionId = 3;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -94,6 +99,27 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
         self::assertSame([1, 1], [$orders[1]->score?->same, $orders[1]->score?->other]);
         self::assertSame([1 => 1, 2 => 1], $orders[0]->seasons);
         self::assertFalse($orders[1]->score?->newestFits);
+    }
+
+    /**
+     * TVDB's pass fetches, keeps, and scores every order of a series whose files do not fit TVDB's
+     * Aired order, as TMDB's pass does, and the map owes TVDB's connection that fetch.
+     */
+    public function testTheTvdbPassFetchesAndScoresEveryOrderOfASeriesThatDoesNotFitItsAiredOrder(): void
+    {
+        $this->onTvdb();
+        $this->rebuild();
+        self::assertSame([['connection_id' => 4, 'media_title_id' => 1]], $this->rows('SELECT connection_id, media_title_id FROM "runtime"."metadataprovider_owed_fetches"'), 'The map owes TVDB the fetch.');
+        $this->pass();
+
+        self::assertSame(['aired:', 'alternate:g1'], $this->asked);
+        $orders = $this->stored();
+        self::assertSame(['alternate:g1', 'aired:'], array_map(static fn(StoredEpisodeOrder $order): string => $order->value(), $orders));
+        self::assertSame(['thetvdb', 'thetvdb'], array_map(static fn(StoredEpisodeOrder $order): string => $order->service, $orders));
+        self::assertTrue($orders[0]->score?->fits(), "TVDB's orders are scored through TVDB's matches.");
+        self::assertSame([1, 1], [$orders[1]->score?->same, $orders[1]->score?->other]);
+        self::assertNotNull($this->rows('SELECT episode_lists_fetched_at FROM metadataprovider_titles')[0]['episode_lists_fetched_at']);
+        self::assertSame(2, $this->orders()->deleteFetchedBefore('2099-01-01 00:00:00')->getValue(), "The 180 days reach TVDB's orders too.");
     }
 
     public function testASeriesWhoseOrdersWereFetchedIsNotOwedAgainAndAChangedMapScoresThemAgain(): void
@@ -282,6 +308,49 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
         self::assertSame('alternate:g1', $sorted[0]->value(), 'The sort of counted orders keeps the same rule.');
     }
 
+    /**
+     * Of orders with as many files at their own number, the one Plex offers comes first even when
+     * another has fewer files without a match, and the stored list and the counted sort agree.
+     */
+    public function testAmongOrdersWithAsManyFilesAtTheirNumberTheOnePlexOffersComesBeforeFewerMissingFiles(): void
+    {
+        $this->rebuild();
+        $this->pass();
+        $this->exec("UPDATE metadataprovider_episode_orders SET at_number = 1, at_another = 0, needs_review = 0, without_match = CASE order_id WHEN 'g1' THEN 0 ELSE 1 END");
+        self::assertSame(['alternate:g1', 'aired:'], array_map(static fn(StoredEpisodeOrder $order): string => $order->value(), $this->stored()), 'Without a server the fewer missing files win.');
+
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'plex-5', 'Plex', 'plex')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_episode_orders_json, created_at, updated_at)
+            VALUES (1, 5, 'plex', '[{\"id\":\"tmdbAiring\",\"name\":\"The Movie Database (Aired)\",\"tmdb\":\"aired\"}]', '" . self::NOW . "', '" . self::NOW . "')");
+        $orders = $this->stored();
+
+        self::assertSame(['aired:', 'alternate:g1'], array_map(static fn(StoredEpisodeOrder $order): string => $order->value(), $orders));
+        $sorted = [$orders[1], $orders[0]];
+        usort($sorted, StoredEpisodeOrder::byFit(...));
+        self::assertSame('aired:', $sorted[0]->value(), 'The sort of counted orders keeps the same rule.');
+    }
+
+    /** Plex offers one of TVDB's orders by its TVDB id, so TMDB's Aired in Plex's list says nothing of TVDB's. */
+    public function testPlexOffersATvdbOrderOnlyByItsTvdbId(): void
+    {
+        $this->onTvdb();
+        $this->rebuild();
+        $this->pass();
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'plex-5', 'Plex', 'plex')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_episode_orders_json, created_at, updated_at)
+            VALUES (1, 5, 'plex', '[{\"id\":\"tmdbAiring\",\"name\":\"The Movie Database (Aired)\",\"tmdb\":\"aired\"}]', '" . self::NOW . "', '" . self::NOW . "')");
+        $offered = fn(): array => array_map(static fn(StoredEpisodeOrder $order): bool => $order->offeredByServer, $this->orders()->ordersOf([1], 'thetvdb', scheme: ExternalIdScheme::Tvdb)->getValue());
+
+        self::assertSame([false, false], $offered());
+
+        $this->exec("UPDATE mediaserver_titles SET remote_episode_orders_json = '[{\"id\":\"tvdbAiring\",\"name\":\"TheTVDB (Aired)\",\"tmdb\":\"\"}]'");
+        self::assertSame([false, true], $offered(), 'The g1 alternate has no Plex id, and TVDB Aired is tvdbAiring.');
+
+        // K5: Jellyfin and Emby list a TVDB order by its season type in the entry's `tvdb`.
+        $this->exec("UPDATE mediaserver_titles SET service = 'jellyfin', remote_episode_orders_json = '[{\"id\":\"\",\"name\":\"Aired\",\"tmdb\":\"aired\",\"tvdb\":\"aired\"}]'");
+        self::assertSame([false, true], $offered(), 'Jellyfin\'s Aired is TVDB\'s Aired for a series it reads from TVDB.');
+    }
+
     public function testOldOrdersAreDeleted(): void
     {
         $this->rebuild();
@@ -296,10 +365,21 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
     /** @return list<StoredEpisodeOrder> */
     private function stored(): array
     {
-        $read = $this->orders()->ordersOf([1], 'themoviedb');
+        $read = $this->orders()->ordersOf([1], $this->service);
         self::assertTrue($read->isSuccess(), $read->getMessage());
 
         return $read->getValue();
+    }
+
+    /** Moves the series' episodes from TMDB to TVDB's connection 4. */
+    private function onTvdb(): void
+    {
+        $this->service = 'thetvdb';
+        $this->connectionId = 4;
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (4, 'tvdb-4', 'TVDB', 'thetvdb')");
+        foreach (['metadataprovider_titles', 'metadataprovider_entries'] as $table) {
+            $this->exec("UPDATE {$table} SET connection_id = 4, service = 'thetvdb'");
+        }
     }
 
     /** @return list<int> */
@@ -323,7 +403,7 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
 
             return $out;
         });
-        $context = new MetadataProviderSyncContext(new Connection('tmdb-3', 'TMDB', 'themoviedb', true, '', 443, true, '', '', ''), 3, new MetadataProviderLocale('en-US', 'US'), [], self::NOW);
+        $context = new MetadataProviderSyncContext(new Connection($this->service . '-' . $this->connectionId, 'Provider', $this->service, true, '', 443, true, '', '', ''), $this->connectionId, new MetadataProviderLocale('en-US', 'US'), [], self::NOW);
         $title = new MetadataProviderTitle('10', MediaKind::Series, 'Some Show', 'Some Show', 2024, 'en', episodeOrders: $this->offered ?? [
             new MetadataProviderEpisodeOrder(EpisodeOrder::Aired, 'Aired'),
             new MetadataProviderEpisodeOrder(EpisodeOrder::Alternate, 'Seasons', 'g1'),
@@ -360,9 +440,11 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
 
     private function titles(): MetadataProviderTitlesRegistry
     {
-        $titles = self::createStub(MetadataProviderTitles::class);
-        $titles->method('idScheme')->willReturn(ExternalIdScheme::Tmdb);
+        $tmdb = self::createStub(MetadataProviderTitles::class);
+        $tmdb->method('idScheme')->willReturn(ExternalIdScheme::Tmdb);
+        $tvdb = self::createStub(MetadataProviderTitles::class);
+        $tvdb->method('idScheme')->willReturn(ExternalIdScheme::Tvdb);
 
-        return new MetadataProviderTitlesRegistry(['themoviedb' => $titles]);
+        return new MetadataProviderTitlesRegistry(['themoviedb' => $tmdb, 'thetvdb' => $tvdb]);
     }
 }

@@ -71,7 +71,7 @@ Before the first scan, *Setup* asks your servers how many movies, episodes, and 
 | *Allow Writing Watch History* | Lets {task:56b77da5} put a saved watch history back on this server, and lets {task:79e7bc1a} put back the marks an order change moved. Off until you turn it on. {task:eaed39c0} only reads and works without it. |
 | *Allow Setting Episode Orders* | Plex only. Lets {task:79e7bc1a} set the order a series follows. Off until you turn it on. The preview works without it. |
 | *Allow Changing Library Agents* | Plex only. Lets *Add to Plex* on {page:Settings.Metadata} give the libraries you check another metadata agent, as [Tabularr Metadata Provider](tabularr-metadata-provider.md) shows step by step. Off until you turn it on. |
-| *Allow Locking Metadata* | Plex only. Lets {task:20c92dd9} and {task:f716a4f8} lock and unlock titles and summaries. Off until you turn it on. A dry run works without it. |
+| *Allow Locking Metadata* | Lets {task:20c92dd9} and {task:f716a4f8} lock and unlock titles and summaries. Off until you turn it on. A dry run works without it. |
 
 The four rows that start with Allow are the connection's permissions, which stand under a heading with the server's name, such as Plex Permissions. Each says what Tabularr may change in the server, and reading needs none.
 

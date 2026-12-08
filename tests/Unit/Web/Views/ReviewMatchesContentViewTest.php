@@ -100,21 +100,21 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
-     * While no TMDB connection is usable, every group of Episode Matching lists no series, as the
-     * Matches list counts none in it, and says that Episode Matching needs TMDB with the link to the
-     * Connections page of Settings, the way Compare Providers says what it needs. With TMDB usable
-     * the group lists its series as before.
+     * While neither TMDB nor TVDB has a usable connection, every group of Episode Matching lists no
+     * series, as the Matches list counts none in it, and says that Episode Matching needs TMDB or
+     * TVDB with the link to the Connections page of Settings, the way Compare Providers says what it
+     * needs. With a provider usable the group lists its series as before.
      */
-    public function testWhileTmdbIsNotUsableAnEpisodeMatchingGroupSaysWhyAndListsNoSeries(): void
+    public function testWhileNeitherProviderIsUsableAnEpisodeMatchingGroupSaysWhyAndListsNoSeries(): void
     {
         $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
         $row = new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', false, true, null);
-        $note = '<span class="option-name">Episode Matching</span> needs TMDB, which is turned off. <a href="' . MatchesNote::EpisodesNeedTmdb->linkUrl() . '">';
+        $note = '<span class="option-name">Episode Matching</span> needs TMDB or TVDB, and both are turned off. <a href="' . MatchesNote::EpisodesNeedTmdb->linkUrl() . '">';
         foreach (EpisodeOrderGroup::cases() as $group) {
             $off = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: $group->value, providers: self::PROVIDERS), [], [], episodes: false);
 
-            self::assertStringContainsString($note, $off, $group->value . ' says that Episode Matching needs TMDB and links to the Connections page.');
-            self::assertStringContainsString('on on the Connections page of Settings</a>.</span></div>', $off, $group->value . ' names the page its link opens.');
+            self::assertStringContainsString($note, $off, $group->value . ' says that Episode Matching needs TMDB or TVDB and links to the Connections page.');
+            self::assertStringContainsString('TVDB on the Connections page of Settings</a>.</span></div>', $off, $group->value . ' names the page its link opens.');
             self::assertStringNotContainsString('class="pm-list"', $off, $group->value . ' lists no series.');
             self::assertStringNotContainsString('class="empty-state', $off, $group->value . ' does not say the group is empty, because the note says why.');
             self::assertStringNotContainsString('id="review-matches-search"', $off, $group->value . ' has no search, because it lists nothing to search.');
@@ -271,7 +271,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('<td class="pm-seasons__fit is-all">2 of 2</td>', $html, 'The table says how many files each order holds at their own numbers.');
         self::assertStringContainsString('<td class="pm-seasons__plex">Offered</td>', $html);
         self::assertStringContainsString('<p class="pm-finding__line"><span class="order-name">TMDB Seasons</span> has all 2 files at the same episode number.</p>', $html);
-        self::assertSame(1, substr_count($html, 'Click an order\'s name to see what it would do in Tabularr, Plex, your files, and TMDB.'), 'Only the tip says it, and no line under the table.');
+        self::assertSame(1, substr_count($html, 'Click an order&#039;s name to see what it would do in Tabularr, Plex, your files, TMDB, and TVDB.'), 'Only the tip says it, naming the server that holds the series and the providers of its orders, and no line under the table.');
         self::assertStringNotContainsString('pm-finding__hint', $html);
         self::assertStringNotContainsString('data-card-panels', $html);
         self::assertStringContainsString('<span class="pm-seasons__label"><bdi>On Disk</bdi></span>', $html, 'On Disk is no order to choose.');
@@ -280,6 +280,25 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringNotContainsString('What Each Media Server Shows', $html, 'Nothing about the series stands outside the panels.');
         self::assertStringNotContainsString('while Plex still shows every file', $html, 'The reason to switch now stands in the Plex panel.');
         self::assertStringContainsString('<tr class="pm-seasons__disk"', $html, 'On Disk is the row every order is compared to.');
+    }
+
+    /**
+     * The line under a closed card names the places an order reaches for this series: Tabularr, the
+     * media servers that hold it, the files, and the providers of its orders, so a series no Plex
+     * holds never reads of Plex.
+     */
+    public function testAClosedCardNamesOnlyTheMediaServersThatHoldTheSeries(): void
+    {
+        $aired = new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, best: true);
+        $jellyfin = (new EpisodeOrderUser('jellyfin', 'Jellyfin', 'Jellyfin shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 7, 'Jellyfin');
+        $onJellyfin = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$aired], '', '', '', false, true, null, servers: [new EpisodeServerShows(7, 'Jellyfin', 'jellyfin', 2, 0, 0, false, 'Jellyfin')], tmdbService: 'themoviedb', tmdbId: '7', usedBy: [$jellyfin]);
+        $onNone = new EpisodeOrderReviewRow(6, 'Moon Harbor', 2024, '/tv/Moon Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$aired], '', '', '', false, true, null, tmdbService: 'themoviedb', tmdbId: '8');
+
+        $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$onJellyfin, $onNone], ['switch' => 2]);
+
+        self::assertStringContainsString('Click an order&#039;s name to see what it would do in Tabularr, Jellyfin, your files, and TMDB.', $html);
+        self::assertStringContainsString('Click an order&#039;s name to see what it would do in Tabularr, your files, and TMDB.', $html);
+        self::assertStringNotContainsString('in Tabularr, Plex', $html, 'No line names Plex for a series no Plex holds.');
     }
 
     /**
@@ -327,7 +346,7 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
 
-        self::assertMatchesRegularExpression('~<tr data-season-row="best"[^>]*>.*?<small data-tooltip="The TMDB order with the most files at the same episode number">Closest</small> <small class="pm-seasons__tag" data-season-tag></small>\s*</th>\s*<td class="pm-seasons__users"><span class="pm-users"><span class="pm-users__app" data-tooltip="Tabularr numbers this series by TMDB Seasons \(matches Sonarr\).">~s', $html);
+        self::assertMatchesRegularExpression('~<tr data-season-row="best"[^>]*>.*?<small data-tooltip="The order of TMDB or TVDB with the most files at the same episode number\. Of orders with as many, Closest is the one Tabularr or the media manager already uses, and then one that every media server holding the series can show\.">Closest</small> <small class="pm-seasons__tag" data-season-tag></small>\s*</th>\s*<td class="pm-seasons__users"><span class="pm-users"><span class="pm-users__app" data-tooltip="Tabularr numbers this series by TMDB Seasons \(matches Sonarr\).">~s', $html);
         self::assertSame(1, preg_match('~<p class="pm-row-facts">(.*?)</p>~s', $html, $facts));
         self::assertStringNotContainsString('Plex:', $facts[1] ?? '');
         self::assertStringNotContainsString('manages it', $facts[1] ?? '');
@@ -709,8 +728,8 @@ final class ReviewMatchesContentViewTest extends TestCase
 
     /**
      * Potential Match opens with the settings that choose what it lists, linked, and says no more of
-     * its buttons, which a person sees under each title. A series it lists for Episodes says that
-     * its TVDB match is not enough there.
+     * its buttons, which a person sees under each title. It says nothing of a series matched on TVDB
+     * needing a TMDB match, because Episode Matching reads the orders of either provider.
      */
     public function testToDecideLeadsWithTheSettingsThatChooseWhatItLists(): void
     {
@@ -721,10 +740,10 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         self::assertSame(1, preg_match('~<p class="pm-view-sub" id="review-matches-view-sub">(.*?)</p>~s', $html, $lead));
         $text = trim((string) preg_replace('~\s+~u', ' ', strip_tags($lead[1] ?? '')));
-        self::assertSame('Each title here has more than one candidate on a provider it needs, and Tabularr could not decide between them. A series matched on TVDB is among them while it has no TMDB match, because it needs one under Episode Matching. Movie Matching and Series Matching, under Settings → Metadata, choose the providers each movie and each series must be matched on.', $text);
+        self::assertSame('Each title here has more than one candidate on a provider it needs, and Tabularr could not decide between them. Movie Matching and Series Matching, under Settings → Metadata, choose the providers each movie and each series must be matched on.', $text);
         self::assertSame(1, substr_count($text, 'here'), 'The description says "here" once.');
         self::assertStringNotContainsString('listed here', $text);
-        self::assertStringContainsString('under <a class="reference-link" href="/metadata-matches/episodes">Episode Matching</a>', $lead[1] ?? '', 'The area named as a place is a link to it.');
+        self::assertStringNotContainsString('Episode Matching', $text, 'A series needs no TMDB match for Episode Matching.');
         self::assertStringContainsString('href="/settings/metadata?setting=metadata.required_movie_providers#title-matching"', $lead[1] ?? '');
         self::assertStringNotContainsString('Confirm the right candidate', $text);
         self::assertSame(1, substr_count($text, 'Movie Matching'), 'The settings are named once.');

@@ -325,7 +325,7 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/review-matches-order-card.php' => [
             ['hx-target=#task-log-modal-anchor', 'innerHTML'],
-            // Fetch Other TMDB Orders, Hide, the Undo, Set in Tabularr, and the next episode's Hide for This Series draw the card again.
+            // Fetch Other Orders, Hide, the Undo, Set in Tabularr, and the next episode's Hide for This Series draw the card again.
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],

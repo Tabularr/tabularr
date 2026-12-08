@@ -27,10 +27,10 @@ final class HelpQuestionLinksTest extends TestCase
 
     /** The texts the subjects are asked with, and the page and heading that answer each one. */
     private const array ASKED = [
-        'episode-order-watch-history'          => ['site/content/manual/system-tasks/set-episode-order-in-plex.md', 'why-do-i-need-to-save-watch-history'],
-        'episode-order-not-offered'            => ['site/content/manual/system-tasks/set-episode-order-in-plex.md', 'plex-lists-only-some-of-tmdbs-orders'],
-        'episode-order-unread-accounts'        => ['site/content/manual/system-tasks/set-episode-order-in-plex.md', 'accounts-that-cannot-be-put-back'],
-        'episode-order-two-libraries'          => ['site/content/manual/system-tasks/set-episode-order-in-plex.md', 'a-series-in-two-libraries'],
+        'episode-order-watch-history'          => ['site/content/manual/system-tasks/set-episode-order-in-media-servers.md', 'why-do-i-need-to-save-watch-history'],
+        'episode-order-not-offered'            => ['site/content/manual/system-tasks/set-episode-order-in-media-servers.md', 'plex-lists-only-some-of-tmdbs-orders'],
+        'episode-order-unread-accounts'        => ['site/content/manual/system-tasks/set-episode-order-in-media-servers.md', 'accounts-that-cannot-be-put-back'],
+        'episode-order-two-libraries'          => ['site/content/manual/system-tasks/set-episode-order-in-media-servers.md', 'a-series-in-two-libraries'],
         'rename-keeps-watch-history'           => ['site/content/manual/rename-tasks/rename-files-to-episode-order.md', 'keep-watch-history'],
         'write-plexmatch-keeps-watch-history'  => ['site/content/manual/metadata-tasks/write-plexmatch-files.md', 'keep-watch-history'],
         'remove-plexmatch-keeps-watch-history' => ['site/content/manual/metadata-tasks/remove-plexmatch-files.md', 'keep-watch-history'],

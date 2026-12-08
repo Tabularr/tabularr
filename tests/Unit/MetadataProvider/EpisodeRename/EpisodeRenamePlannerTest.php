@@ -31,6 +31,18 @@ final class EpisodeRenamePlannerTest extends EpisodeRenameDatabaseTest
         self::assertCount(2, $plan->changingSeason());
     }
 
+    public function testASeriesTakesTheNumbersOfATvdbOrderThroughTheMatchesOfTvdbsEpisodes(): void
+    {
+        $this->service = 'thetvdb';
+        $this->twoSeasonsIntoOne();
+
+        $plan = $this->plan();
+
+        self::assertNull($plan->stop);
+        self::assertSame(['S02E01' => 'Season 01/Show - S01E03 - Title 21.mkv', 'S02E02' => 'Season 01/Show - S01E04 - Title 22.mkv'], $this->renames($plan));
+        self::assertSame([4, 'TVDB Aired', 'thetvdb'], [$plan->held(), $plan->orderLabel, $plan->service]);
+    }
+
     public function testFilesStayInTheirFolderWhereTheRunDoesNotMoveThem(): void
     {
         $this->twoSeasonsIntoOne();

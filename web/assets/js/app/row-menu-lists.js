@@ -92,7 +92,7 @@ declareRowMenu("review-title", {
             {action: "keep-one", label: "Keep as One Title", icon: "match-confirm"},
             {action: "keep-both", label: "Keep Both", icon: "grouped-items"},
             {action: "use-order", icon: "episode-order"},
-            {action: "set-in-plex", label: "Set in Plex…", icon: "episode-order"},
+            {action: "set-in-plex", label: "Set Episode Order…", icon: "episode-order"},
             {action: "clear-decision", label: "Clear Decision", icon: "reset"},
             {action: "not-on-provider"},
             {action: "hide"},
