@@ -57,7 +57,7 @@ $vals = Json::encodeValue(['service' => $compared['service'], 'order' => $compar
 $entryVals = static fn(int $entryId): string => Json::encodeValue(['service' => $compared['service'], 'order' => $compared['value'], 'entry_id' => $entryId]) ?? '{}';
 ?>
 <div class="list-toolbar eo-toolbar">
-    <div class="eo-order-pick<?= $usedBy === [] ? '' : ' ' . ['eo-order-pick--one', 'eo-order-pick--two', 'eo-order-pick--three', 'eo-order-pick--four', 'eo-order-pick--five', 'eo-order-pick--six'][min(6, count($usedBy)) - 1] ?>">
+    <div class="eo-order-pick<?= ViewEscape::escape($usedBy === [] ? '' : ' ' . ['eo-order-pick--one', 'eo-order-pick--two', 'eo-order-pick--three', 'eo-order-pick--four', 'eo-order-pick--five', 'eo-order-pick--six'][min(6, count($usedBy)) - 1]) ?>">
     <select class="control control--sm eo-order" name="pick" aria-label="Episode Order"<?= $usedBy === [] ? '' : ' aria-describedby="eo-order-users"' ?>
             hx-get="/partials/title/<?= (int) $titleId ?>/episode-compare?body=1" hx-trigger="change" hx-target="#episode-compare-body" hx-swap="innerHTML">
         <?php foreach ($compared['lines'] as $line): ?>
