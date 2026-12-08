@@ -153,6 +153,41 @@ final class WebKernelSharedCopyTest extends TestCase
         self::assertSame([503, 'shared_copy_held'], [$health->getStatusCode(), $healthBody['status'] ?? null]);
     }
 
+    /**
+     * SHARED-COPY-GUARD-EVERY-ENTRY 2: a started worker on a data root whose marker names its own
+     * checkout, the main checkout's, brings an older copy a person swaps in up to its schema at the
+     * next request, the way its own start would, rather than serve the copy at a schema older than
+     * its code until it restarts. A root without the marker, which is every install's, gets no such
+     * check, so a started worker there keeps the copy as it is.
+     */
+    #[DataProvider('markedRoots')]
+    public function testAStartedWorkerBringsAnOlderCopySwappedInUpOnlyOnAMarkedRoot(bool $marked, int $after): void
+    {
+        $built = new Bootstrap();
+        $built->initialize();
+        self::assertSame(SchemaMigrator::SCHEMA_VERSION, $this->schemaVersion(), 'A fresh copy was built at the code\'s schema.');
+        if ($marked) {
+            $this->markRoot(AppDataRoot::programRoot());
+        }
+        $worker = new Bootstrap();
+        $worker->initialize();
+
+        $main = new SqliteConnection($this->root . '/db/tabularr.db');
+        self::assertTrue($main->exec('PRAGMA user_version = ' . (SchemaMigrator::SCHEMA_VERSION - 1)));
+        $main->close();
+        $worker->initialize();
+
+        self::assertSame($after, $this->schemaVersion());
+        self::assertNull($worker->sharedCopyRefusal(), 'The checkout the marker names is never held.');
+    }
+
+    /** @return iterable<string, array{bool, int}> */
+    public static function markedRoots(): iterable
+    {
+        yield 'the main checkout on its marked root' => [true, SchemaMigrator::SCHEMA_VERSION];
+        yield 'a root without the marker' => [false, SchemaMigrator::SCHEMA_VERSION - 1];
+    }
+
     private function schemaVersion(): int
     {
         $database = new SqliteConnection($this->root . '/db/tabularr.db', SQLITE3_OPEN_READONLY);

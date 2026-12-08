@@ -289,7 +289,10 @@ The preview tool asks the same before it starts a server, a started worker asks 
 request, because the main checkout may bring the copy past the worker's code while it runs, and a
 script exits with code 1. A data root without the file, which is every install's, is never held. The
 main checkout's own previews and scripts, and `tabularr-master`, which serves the main checkout's
-code, are not held. A worktree with a step develop does not have runs on a private data root with
+code, are not held. Every started worker on a root with the file reads the copy's schemas at each
+request through `SharedCopyWatch`, and one that finds the copy older than its code, as a copy the
+owner swaps in leaves it, starts again through `Bootstrap::sharedCopyFellBehind()` and brings the
+copy up as its own start would. A worktree with a step develop does not have runs on a private data root with
 its own copy, as
 [RUNNING_LOCALLY.md "A worktree on the shared copy"](RUNNING_LOCALLY.md#a-worktree-on-the-shared-copy)
 describes.
