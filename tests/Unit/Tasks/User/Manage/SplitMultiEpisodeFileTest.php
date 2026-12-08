@@ -90,15 +90,21 @@ final class SplitMultiEpisodeFileTest extends TestCase
         }
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
+        if ($case === 'review') {
+            // Nothing confirms the cut and Allow Unconfirmed Cuts is off, so the file is left as it is.
+            self::assertTrue($outcome->isSkipped());
+            self::assertSame('No black screen or chapter mark near 30:00, so the file is not split', $outcome->report?->summary);
+            return;
+        }
         self::assertSame(\App\Tasks\Batch\Results\ItemResolution::Evaluated, $outcome->resolution);
         self::assertFalse($outcome->changed);
         self::assertFalse($outcome->matched);
-        self::assertSame(in_array($case, ['dry', 'review'], true), $outcome->wouldChange);
+        self::assertSame($case === 'dry', $outcome->wouldChange);
         self::assertSame(match ($case) {
             'single' => 'The file holds 1 episode', 'no episodes' => 'The file holds 0 episodes', 'no season' => 'The episodes belong to no season', 'no filename number' => 'The filename carries no episode number', default => 'Would split into 2 parts',
         }, $outcome->report?->summary);
-        if ($case === 'review') {
-            self::assertStringContainsString('No black screen', $outcome->report->details[0]->text);
+        if ($case === 'dry') {
+            self::assertSame('No black screen or chapter mark near 30:00, so the cut is at the exact half.', $outcome->report->details[0]->text);
         }
     }
 
@@ -234,17 +240,20 @@ final class SplitMultiEpisodeFileTest extends TestCase
     }
 
     /**
-     * No black screen was found and Force is off, so the cut falls on the exact half and the
-     * parts would wait in Staged files for a look rather than the split being refused.
+     * No black screen or chapter mark confirms the cut and Allow Unconfirmed Cuts is off, so the
+     * file is skipped, unchanged, and the reason says what would cut it.
      */
-    public function testNoBlackCandidateWithoutForceWouldSplitForALook(): void
+    public function testACutNothingConfirmsLeavesTheFileUnsplitWithTheOptionOff(): void
     {
         $result = $this->task($this->mediainfoOk(3600.0), allowUnconfirmedCuts: false, dryRun: true)
             ->processItem(new TaskRunFile(self::TWO_EP));
 
         self::assertTrue($result->isSuccess());
-        self::assertTrue($result->getValue()->wouldChange);
-        self::assertSame('No black screen near 30:00, so the cut is at the exact half. Play from the cut to check where episode 2 starts.', $result->getValue()->report?->details[0]->text);
+        $outcome = $result->getValue();
+        self::assertTrue($outcome->isSkipped());
+        self::assertFalse($outcome->wouldChange);
+        self::assertSame('No black screen or chapter mark near 30:00, so the file is not split', $outcome->report?->summary);
+        self::assertSame('Turn on Allow Unconfirmed Cuts to cut it at the exact half.', $outcome->report->details[0]->text);
     }
 
     /**

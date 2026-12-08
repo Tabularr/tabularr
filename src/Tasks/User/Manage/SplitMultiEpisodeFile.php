@@ -105,7 +105,7 @@ use App\Tasks\Staging\StagedOutputInstaller;
             'key'         => 'cut_search_window_ratio',
             'type'        => 'number',
             'label'       => 'Cut Search Window',
-            'description' => 'Black screens are sought this far on either side of the expected cut, as a fraction of the whole runtime, where 0.1 is ±10%. A wider window finds a cut in more files, but an excessive width can pick a fade-out in the middle of a scene.',
+            'description' => 'Black screens and chapter marks are sought this far on either side of the expected cut, as a fraction of the whole runtime, where 0.1 is ±10%. A file with neither in the window is not split unless Allow Unconfirmed Cuts is on. A wider window finds a cut in more files, but an excessive width can pick a fade-out in the middle of a scene.',
             'min'         => 0.01,
             'max'         => 0.5,
             'step'        => 0.01,
@@ -124,7 +124,7 @@ use App\Tasks\Staging\StagedOutputInstaller;
             'key'         => 'allow_unconfirmed_cuts',
             'type'        => 'checkbox',
             'label'       => 'Allow Unconfirmed Cuts',
-            'description' => 'A cut is at the exact share of the runtime, with no review, where no black screen or chapter mark is found.',
+            'description' => 'A cut that no black screen or chapter mark confirms is made at the exact share of the runtime, and the parts follow Auto-accept Output. Off, a file with such a cut is not split.',
             'folded'      => true,
         ],
         [
@@ -169,7 +169,7 @@ use App\Tasks\Staging\StagedOutputInstaller;
     // MediaSplitter performs the cuts, once ffprobe has read what each part must have.
     stagesOutput : true,
     notice: [
-        'message' => 'A split with an uncertain cut, or with a subtitle file whose times cannot be moved, such as a MicroDVD file, which then goes to the trash whole, waits in Staged Files for review, even with Auto-accept Output on. Allow Unconfirmed Cuts alone accepts a cut at the exact share of the runtime without review.',
+        'message' => 'A file with no black screen or chapter mark near a cut is not split unless Allow Unconfirmed Cuts is on. A split whose cut is at a chapter mark or at a black screen far from where it was expected, or with a subtitle file whose times cannot be moved, such as a MicroDVD file, which then goes to the trash whole, waits in Staged Files for a look, even with Auto-accept Output on, and its row says why.',
         'type' => 'info',
     ],
     toolsFor: [
@@ -194,7 +194,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
     /** Ten percent of the runtime either side of each expected cut. */
     public const float DEFAULT_CUT_SEARCH_WINDOW_RATIO = 0.10;
 
-    /** A cut nothing confirms waits for a look. */
+    /** A file whose cut nothing confirms is not split. */
     public const bool DEFAULT_ALLOW_UNCONFIRMED_CUTS = false;
 
     /** Half width. A value of 1 disables downscaling. */
@@ -218,6 +218,9 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
     #[SkipReason(when: '*Split Only Multi-Episode Filenames* is on, and the file name names one episode, such as `S01E01`, while Sonarr links the file to two or more.')]
     private const string NO_MULTI_EPISODE_FORMAT = 'The name has no multi-episode format, such as S01E01-E02';
 
+    #[SkipReason(when: 'No black screen or chapter mark confirms a cut, and *Allow Unconfirmed Cuts* is off. The reason gives where the cut would fall, at the exact share of the runtime, and turning the option on cuts the file there.', blocked: true)]
+    private const string UNCONFIRMED_CUT = 'No black screen or chapter mark near {times}, so the file is not split';
+
     #[SkipReason(when: 'Two of the chosen cuts fall on the same moment or less than a minute apart, as when two expected cuts find the same chapter mark or black screen, so a part would hold two episodes under one name. The reason gives both times.', blocked: true)]
     private const string CUTS_TOO_CLOSE = 'Two cuts fall less than a minute apart, at {first} and {second}, so the file is not split';
 
@@ -236,7 +239,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
     /** What a file whose episodes the database did not answer for fails with, before anything is cut. */
     private const string EPISODES_UNREAD = 'The database did not answer for the episodes of the file, so it was not split.';
 
-    /** Whether a cut that no black screen or chapter mark confirms is made without review. */
+    /** Whether a cut that no black screen or chapter mark confirms is made at the exact share of the runtime. */
     private function allowsUnconfirmedCuts(): bool
     {
         return Cast::toBool(
@@ -405,6 +408,27 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             ), $filePath);
         }
 
+        // A cut nothing confirms is made only when the run allows it, and then it follows
+        // Auto-accept Output like any other split. Otherwise the file stays as it is.
+        $unconfirmedNote = null;
+        if ($plan->unconfirmed !== []) {
+            $times = ListWords::joined(array_map(PlaybackClock::format(...), array_values($plan->unconfirmed)));
+            $share = self::evenShare($episodeCount, count($plan->unconfirmed));
+            if (!$this->allowsUnconfirmedCuts()) {
+                return ItemResult::skippedFile(
+                    TaskSkip::of(self::UNCONFIRMED_CUT, times: $times)
+                        ->withDetail(FileReportDetail::text(sprintf('Turn on Allow Unconfirmed Cuts to cut it at %s.', $share))),
+                    $filePath,
+                );
+            }
+            $unconfirmedNote = sprintf(
+                'No black screen or chapter mark near %s, so the %s at %s.',
+                $times,
+                count($plan->unconfirmed) === 1 ? 'cut is' : 'cuts are',
+                $share,
+            );
+        }
+
         $this->logger->debug(sprintf(
             'Duration: %.3f s | Episodes: %s | Cut points: %s',
             $durationSeconds,
@@ -421,6 +445,9 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             }
             if ($others !== []) {
                 $report = $report->withDetail(self::othersDetail($others));
+            }
+            if ($unconfirmedNote !== null) {
+                $report = $report->withDetail(FileReportDetail::text($unconfirmedNote));
             }
             $doubt = self::joinedReasons([$reviewReason, self::uncutReason($uncuttable, self::NO_TEXT_FORMAT)]);
             if ($doubt !== null) {
@@ -525,7 +552,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             $this->logger->info('Split completed. The parts wait in Staged Files for a look. ' . $reviewReason);
             return Result::successWithObject(
                 ProcessOutcome::staged(...$files)
-                    ->withReport($this->stagedReport($cutResult->getValue(), $subtitleParts, $others, $reviewReason))
+                    ->withReport($this->stagedReport($cutResult->getValue(), $subtitleParts, $others, $unconfirmedNote, $reviewReason))
                     ->needingALook($reviewReason),
             );
         }
@@ -533,7 +560,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         if ($taskRunFile->holdsOutput()) {
             $this->logger->info('Split completed. Auto-accept is off, so the parts wait in Staged Files.');
             return Result::successWithObject(
-                ProcessOutcome::staged(...$files)->withReport($this->stagedReport($cutResult->getValue(), $subtitleParts, $others)),
+                ProcessOutcome::staged(...$files)->withReport($this->stagedReport($cutResult->getValue(), $subtitleParts, $others, $unconfirmedNote)),
             );
         }
 
@@ -542,7 +569,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         // The split waits in Staged Files while it installs, so a run stopped after a part is in
         // the folder leaves a row whose Accept finishes it, rather than a part beside an original
         // that no later run can split, because a file already has the part's name.
-        $report = $this->stagedReport($cutResult->getValue(), $subtitleParts, $others);
+        $report = $this->stagedReport($cutResult->getValue(), $subtitleParts, $others, $unconfirmedNote);
         $recorded = $this->stagedOutputHolder->recordBeforeInstall($files, $taskRunFile, $report);
         $installed = $this->stagedOutputInstaller->install($files, $taskRunFile)
             ->log($this->resultHandler, __METHOD__);
@@ -617,15 +644,16 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
     }
 
     /**
-     * What the Staged Files page and the task monitor say about a held split: the parts, each
-     * with where it starts in the original, the parts' subtitles, the other files that go to the
-     * trash with the original, then why the split waits for a look when it does.
+     * What the Staged Files page and the task monitor say about a split: the parts, each with
+     * where it starts in the original, the parts' subtitles, the other files that go to the trash
+     * with the original, where a cut nothing confirms fell when there is one, then why the split
+     * waits for a look when it does.
      *
      * @param list<SplitSegment> $segments
      * @param list<SplitSubtitlePart> $subtitleParts
      * @param list<string> $others
      */
-    private function stagedReport(array $segments, array $subtitleParts, array $others, ?string $reviewReason = null): FileReport
+    private function stagedReport(array $segments, array $subtitleParts, array $others, ?string $unconfirmedNote = null, ?string $reviewReason = null): FileReport
     {
         $items = array_map(
             static fn(SplitSegment $segment): array => [
@@ -642,6 +670,9 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         }
         if ($others !== []) {
             $report = $report->withDetail(self::othersDetail($others));
+        }
+        if ($unconfirmedNote !== null) {
+            $report = $report->withDetail(FileReportDetail::text($unconfirmedNote));
         }
 
         return $reviewReason === null ? $report : $report->withDetail(FileReportDetail::text($reviewReason));
@@ -711,6 +742,19 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
     }
 
     /**
+     * Where a cut nothing confirms falls: the exact half of a two-episode file, and an even
+     * share of the runtime, or several, in a longer one.
+     */
+    private static function evenShare(int $episodeCount, int $cuts): string
+    {
+        if ($episodeCount === 2) {
+            return 'the exact half';
+        }
+
+        return $cuts === 1 ? 'an even share of the runtime' : 'even shares of the runtime';
+    }
+
+    /**
      * The reasons a split waits for a look, joined, or null when there is none.
      *
      * @param list<string|null> $reasons
@@ -729,8 +773,9 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
      * It uses the black-screen candidate nearest each expected cut target. Where none was
      * found it uses the chapter mark nearest the target inside the same window, and the exact
      * fraction where there is none either. blackdetect runs locally for each expected cut,
-     * which is faster on a long file. A chapter mark, a fallback the user did not ask for with
-     * Allow Unconfirmed Cuts, and a candidate far from its target are doubts that stage the split for a look.
+     * which is faster on a long file. A chapter mark and a candidate far from its target are
+     * doubts that stage the split for a look. A cut at the exact fraction is unconfirmed, and
+     * Allow Unconfirmed Cuts decides whether it is made.
      *
      * Picking the black interval whose middle is nearest each expected break is ported from
      * ffmpeg-black-split, https://github.com/slhck/ffmpeg-black-split, MIT licensed,
@@ -778,6 +823,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
 
         $selected = [];
         $doubts = [];
+        $unconfirmed = [];
 
         // The downscale factor that speeds up each ffmpeg run. 1 means no downscale and 2
         // means half width.
@@ -846,29 +892,16 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             }
 
             // No black-screen candidate or chapter mark was found for this expected cut, so it
-            // falls back to the exact fraction. With Allow Unconfirmed Cuts the user asked for that. Otherwise
-            // the fallback is a doubt, and the parts are staged for a look.
-            //
-            // It reads the option live, as the expected-cut targets above do. A latched copy
-            // taken in the constructor disagrees with the live read whenever the task
-            // instance outlives the job that constructed it, which it always does, because
-            // the container memoizes the task and one worker drains many jobs.
+            // falls back to the exact fraction, which nothing confirms. Whether the cut is made
+            // there is Allow Unconfirmed Cuts' decision, which the caller reads.
             $fraction = $fractions[$index];
             $selected[] = $fraction;
-            if ($this->allowsUnconfirmedCuts()) {
-                continue;
-            }
-
+            $unconfirmed[$index] = $fraction;
             $this->logger->verbose(sprintf(
-                'No black-screen candidate found near %.3f s, so the cut is at the exact fraction, %.3f s.',
+                'No black-screen candidate or chapter mark found near %.3f s, so the cut would be at the exact fraction, %.3f s.',
                 $target,
                 $fraction,
             ));
-            $doubts[$index] = sprintf(
-                'No black screen near %s, so the cut is at %s.',
-                PlaybackClock::format($fraction),
-                $episodeCount === 2 ? 'the exact half' : 'an even share of the runtime',
-            );
         }
 
         sort($selected);
@@ -879,6 +912,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
                 $selected,
             )),
             $doubts,
+            $unconfirmed,
         );
     }
 

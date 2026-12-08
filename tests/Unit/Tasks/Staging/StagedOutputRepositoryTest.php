@@ -126,7 +126,7 @@ final class StagedOutputRepositoryTest extends TestCase
     public function testAnUnsureOutputKeepsItsReasonAndASureOneHasNone(): void
     {
         $repository = $this->repository();
-        $reason = 'No black screen near 22:31, so the cut is at the exact half. Play from the cut to check where episode 2 starts.';
+        $reason = 'No black screen near 22:31, so the cut is at the chapter mark at 22:40. Play from the cut to check where episode 2 starts.';
         $unsure = $repository->stage(12, TaskKeys::of(SplitMultiEpisodeFile::class), 40, '/tv/a.mkv', 1, 1, [], null, 1, $reason)->getValue();
         $sure = $repository->stage(12, TaskKeys::of(SplitMultiEpisodeFile::class), 41, '/tv/b.mkv', 1, 1, [], null, 1)->getValue();
 

@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Splitting;
 
 /**
- * The cut points chosen for a split, and a sentence for each cut the choice is unsure of.
+ * The cut points chosen for a split, a sentence for each cut the choice is unsure of, and the
+ * cuts that nothing confirms.
  *
- * A cut is unsure when no black screen was found near it, so it sits at a chapter mark or
- * at an even share of the runtime, or when the nearest black screen is far from where the
- * cut was expected.
- * A plan with doubts is staged for a look even when auto-accept is on.
+ * A cut is unsure when no black screen was found near it, so it sits at a chapter mark, or
+ * when the nearest black screen is far from where the cut was expected. A plan with doubts
+ * is staged for a look even when auto-accept is on. A cut that neither a black screen nor a
+ * chapter mark confirms sits at an even share of the runtime and is unconfirmed rather than
+ * unsure, because Allow Unconfirmed Cuts decides it: off, the file is not split, and on, the
+ * cut is made there and the parts follow Auto-accept Output.
  */
 final readonly class SplitCutPlan
 {
@@ -21,10 +24,13 @@ final readonly class SplitCutPlan
      * @param list<float>        $cuts   Seconds into the original, ascending.
      * @param array<int, string> $doubts One sentence per unsure cut, keyed by the cut's
      *                                   position, where 0 is the cut before episode 2.
+     * @param array<int, float> $unconfirmed The even share of the runtime, in seconds, of each
+     *                                   cut nothing confirms, keyed the same way.
      */
     public function __construct(
         public array $cuts,
         public array $doubts = [],
+        public array $unconfirmed = [],
     ) {}
 
     /**

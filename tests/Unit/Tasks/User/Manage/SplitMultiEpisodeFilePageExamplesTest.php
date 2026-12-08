@@ -21,6 +21,7 @@ use App\MediaProcessing\Splitting\BlackScreenDetector;
 use App\MediaProcessing\Splitting\MediaSplitter;
 use App\MediaProcessing\Splitting\SplitEpisodeResolver;
 use App\MediaProcessing\Splitting\SplitSegmentNamer;
+use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Staging\StagedFile;
@@ -39,7 +40,8 @@ use Tests\Support\TrashPathProviderFactory;
 
 /**
  * Holds the Examples of the task's manual page to the task: each Before block, split with
- * the task's defaults, gives the parts and the doubt its After block names.
+ * the task's defaults and the options its Options line turns on, gives the parts, the note,
+ * and the doubt its After block names.
  *
  * The task, the splitter and the namer are the real ones. FFmpeg is scripted: black detection
  * answers the Before block's black screens that fall inside the window it is asked about, in
@@ -57,6 +59,12 @@ final class SplitMultiEpisodeFilePageExamplesTest extends TestCase
 
     /** A doubt in an After block, which the Staged Files row shows. */
     private const string DOUBT = 'Needs a look: ';
+
+    /** A note in an After block, which the task monitor shows below the parts. */
+    private const string NOTE = 'Note: ';
+
+    /** The options a Before block's Options line may turn on, by label, with their keys. */
+    private const array OPTIONS = ['Allow Unconfirmed Cuts' => 'allow_unconfirmed_cuts'];
 
     /** @return iterable<string, array{string, string}> */
     public static function examples(): iterable
@@ -85,9 +93,14 @@ final class SplitMultiEpisodeFilePageExamplesTest extends TestCase
 
         $expectedParts = [];
         $expectedDoubt = null;
+        $expectedNote = null;
         foreach (array_filter(explode("\n", trim($after))) as $line) {
             if (str_starts_with($line, self::DOUBT)) {
                 $expectedDoubt = substr($line, strlen(self::DOUBT));
+                continue;
+            }
+            if (str_starts_with($line, self::NOTE)) {
+                $expectedNote = substr($line, strlen(self::NOTE));
                 continue;
             }
             if (preg_match('/^(.+?\.\w+)\s{2,}(Starts at .+)$/', $line, $part) !== 1) {
@@ -101,7 +114,15 @@ final class SplitMultiEpisodeFilePageExamplesTest extends TestCase
         $chapterList = self::field($before, 'Chapters');
         $chapters = $chapterList === 'none' ? [] : array_map(self::seconds(...), array_map('trim', explode(',', $chapterList)));
 
-        $outcome = $this->split($source, $runtime, $blackScreens, $keyframes, $titles, $chapters);
+        $options = [];
+        if (preg_match('/^Options:\s*(.*)$/m', $before, $listedOptions) === 1) {
+            foreach (array_map('trim', explode(',', $listedOptions[1])) as $label) {
+                self::assertArrayHasKey($label, self::OPTIONS, 'The Options line names an option the test knows.');
+                $options[self::OPTIONS[$label]] = true;
+            }
+        }
+
+        $outcome = $this->split($source, $runtime, $blackScreens, $keyframes, $titles, $chapters, $options);
 
         self::assertTrue($outcome->isStaged(), 'With Auto-accept Output off by default, the parts wait in Staged Files.');
         $parts = array_values(array_filter($outcome->stagedFiles, static fn(StagedFile $file): bool => $file->role === StagedFileRole::Part));
@@ -113,6 +134,13 @@ final class SplitMultiEpisodeFilePageExamplesTest extends TestCase
             'Each part starts where the Parts row of the task monitor says.',
         );
         self::assertSame($expectedDoubt, $outcome->reviewReason);
+        $notes = [];
+        foreach ($outcome->report->details as $detail) {
+            if ($detail->kind === FileReportDetail::TEXT && $detail->text !== $outcome->reviewReason) {
+                $notes[] = $detail->text;
+            }
+        }
+        self::assertSame($expectedNote === null ? [] : [$expectedNote], $notes, 'The task monitor shows the note below the parts.');
     }
 
     /**
@@ -120,8 +148,9 @@ final class SplitMultiEpisodeFilePageExamplesTest extends TestCase
      * @param list<float> $keyframes
      * @param list<string> $titles The stored title of each episode, in order.
      * @param list<float> $chapters The chapter starts ffprobe reports.
+     * @param array<string, bool> $options The task options the example turns on.
      */
-    private function split(string $name, float $runtime, array $blackScreens, array $keyframes, array $titles, array $chapters): ProcessOutcome
+    private function split(string $name, float $runtime, array $blackScreens, array $keyframes, array $titles, array $chapters, array $options): ProcessOutcome
     {
         $season = $this->createTemporaryDirectory('split-page-examples') . '/Show (2020)/Season 01';
         mkdir($season . '/.tmp', 0777, true);
@@ -156,9 +185,10 @@ final class SplitMultiEpisodeFilePageExamplesTest extends TestCase
             partWriter: \Tests\Support\SplitPartWriterFactory::plain(),
         );
 
-        // The task's own defaults, as a run with no options of its own takes them.
+        // The task's own defaults, as a run with no options of its own takes them, and the
+        // options the example turns on.
         $runOptions = new TaskRunOptions();
-        $runOptions->initialize([]);
+        $runOptions->initialize($options);
 
         $task = new SplitMultiEpisodeFile(
             $config,

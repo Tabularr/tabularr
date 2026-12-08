@@ -35,7 +35,7 @@ The task cuts the file where one episode ends and the next begins, which is usua
 3. It reads the runtime from the file's media information, or reads the file itself when no scan has.
 4. It works out where each cut should be. With two episodes that is half the runtime, with three a third and two thirds, and so on, each moved later by *Expected Intro Length*, because the next episode often opens with credits.
 5. It looks for black screens with FFmpeg in a window around each expected cut, reaching *Cut Search Window* times the runtime on either side. To go faster it shrinks the picture by *Black Detection Downscale* first, and the three *Black Detection* options decide what counts as black.
-6. For each cut it takes the black screen whose middle is nearest the expected cut. When there is no black screen in the window, it reads the file's chapters with FFprobe and takes the chapter mark nearest the expected cut, within the same window. When there is no chapter mark there either, the cut falls at the exact share of the runtime, without the intro padding.
+6. For each cut it takes the black screen whose middle is nearest the expected cut. When there is no black screen in the window, it reads the file's chapters with FFprobe and takes the chapter mark nearest the expected cut, within the same window. When there is no chapter mark there either, nothing confirms the cut. With *Allow Unconfirmed Cuts* off, this task's default, the file is then not split, and with it on, the cut falls at the exact share of the runtime, without the intro padding.
 7. It cuts the file with FFmpeg's segment muxer. The cut is a stream copy, so every video, audio, and subtitle track is kept as it is and nothing is re-encoded. FFmpeg is asked to cut at whole seconds, rounded down, and a stream copy can only start a part on a keyframe, so each part starts at the first keyframe at or after its cut. The parts are written to the `.tmp` folder beside the original, and FFmpeg reports where each one starts and ends. A part of a file with chapters, or of an MP4 with a cover, is then copied once more, because the segment muxer writes no chapters and gives an MP4's cover only to the first part.
 8. It names each part after the source, with the part's episode number and title in place of the episode range and the titles. Each title is the one the scan stored for that episode from Sonarr or Plex, cleaned the way Sonarr cleans a title for a file name. A part whose episode has no stored title takes its title from the file name, split at each " and ". An absolute range right after the episode range, such as `013-014`, gives each part its own absolute number. A trailing part of the last title that names a version, such as ` - Extended`, belongs to the whole file, so every part gets it, as [A trailing part of the name goes on every part](#a-trailing-part-of-the-name-goes-on-every-part) describes.
 9. It cuts each subtitle file of the original at the same points, beside it or in its `Subs` folder, as [Subtitle files of the original](#subtitle-files-of-the-original) describes, and names each piece after its part, with the subtitle's own language and labels, such as `.en.forced.srt`.
@@ -43,11 +43,13 @@ The task cuts the file where one episode ends and the next begins, which is usua
 
 Steps 5 and 6 follow [ffmpeg-black-split](https://github.com/slhck/ffmpeg-black-split) by Werner Robitza, which {page:Settings.About} credits.
 
-When the task is unsure of a cut, the parts wait in *Staged Files* for you to check, even with *Auto-accept Output* on. A cut is unsure when it came from a chapter mark, when it fell back to the exact share, or when its black screen is farther from the expected cut than half the search window. A chapter mark counts as unsure because some files mark a chapter every few minutes rather than at each episode. The *Staged Files* row says which cut and where to play from, such as "No black screen near 12:17, so the cut is at the chapter mark at 12:20. Play from the cut to check where episode 2 starts."
+When neither a black screen nor a chapter mark confirms a cut, the task does what *Allow Unconfirmed Cuts* says. Off, which is the default, the file is not split, and the task monitor lists it as skipped with the time and what would cut it, such as "No black screen or chapter mark near 11:47, so the file is not split" and "Turn on Allow Unconfirmed Cuts to cut it at the exact half." Nothing is cut and nothing waits in *Staged Files*. On, the cut falls at the exact share of the runtime, the parts follow *Auto-accept Output* like any other split, and the task monitor says where the cut is, such as "No black screen or chapter mark near 11:47, so the cut is at the exact half."
 
-The task monitor shows a held split as "Split into 2 parts, waiting in *Staged Files*", and the *Parts* row names each part with where it starts in the original and how long it runs, as FFmpeg reports them after the cut. When the split waits for a check, the same sentence the Staged Files row shows follows the parts.
+When the task is unsure of a cut it made, the parts wait in *Staged Files* for you to check, even with *Auto-accept Output* on. A cut is unsure when it came from a chapter mark, or when its black screen is farther from the expected cut than half the search window. A chapter mark counts as unsure because some files mark a chapter every few minutes rather than at each episode. The *Staged Files* row says why the split needs a look, which cut, and where to play from, such as "No black screen near 12:17, so the cut is at the chapter mark at 12:20. Play from the cut to check where episode 2 starts."
 
-A dry run stops before the cut. It still searches for black screens, so it takes about as long as that search, and reports "Would split into 2 parts" with the doubt about any unsure cut below it. It lists the subtitle files it would cut under *Subtitles cut with the parts*, and says which go to the trash whole. The task monitor and the *Staged Files* row list the other files named after the original under *Files that go to the trash with the original*.
+The task monitor shows a held split as "Split into 2 parts, waiting in *Staged Files*", and the *Parts* row names each part with where it starts in the original and how long it runs, as FFmpeg reports them after the cut. The sentence about a cut at the exact share follows the parts, and when the split waits for a check, so does the sentence the Staged Files row shows.
+
+A dry run stops before the cut. It still searches for black screens, so it takes about as long as that search. It reports "Would split into 2 parts" with the sentence about a cut at the exact share and the doubt about any unsure cut below it, or skips the file as a run would when nothing confirms a cut and *Allow Unconfirmed Cuts* is off. It lists the subtitle files it would cut under *Subtitles cut with the parts*, and says which go to the trash whole. The task monitor and the *Staged Files* row list the other files named after the original under *Files that go to the trash with the original*.
 
 ### Multi-episode names it reads
 
@@ -125,7 +127,7 @@ Many episodes open with a minute of credits, so the black screen between two epi
 
 ### Cut Search Window
 
-The window is a share of the whole runtime on either side of each expected cut. At 0.1 on a 44-minute file it reaches about 4 minutes 25 seconds either way. A wider window finds a black screen in more files, but is also more likely to pick a fade inside a scene. A black screen more than half the window away from the expected cut is still used, but holds the split for a check.
+The window is a share of the whole runtime on either side of each expected cut. At 0.1 on a 44-minute file it reaches about 4 minutes 25 seconds either way. The task looks for a black screen in it, then for a chapter mark, and a file with neither in the window is not split unless *Allow Unconfirmed Cuts* is on. A wider window finds a black screen in more files, but is also more likely to pick a fade inside a scene. A black screen more than half the window away from the expected cut is still used, but holds the split for a check.
 
 ### Black Detection
 
@@ -135,7 +137,7 @@ The window is a share of the whole runtime on either side of each expected cut. 
 
 <!-- task:skips 0dd0c39e -->
 
-A file the task leaves alone for one of its own reasons was read and found unfit to split, so the task monitor lists it as unchanged, not skipped. A file whose trash or runtime cannot be read fails instead, with the cause.
+A file the task leaves alone because of its name or its episodes was read and found unfit to split, so the task monitor lists it as unchanged. A file it leaves alone because of where its cuts would fall, two of them too close together or one that nothing confirms, is listed as skipped, so a later run tries it again. A file whose trash or runtime cannot be read fails instead, with the cause.
 
 ## What overrides it
 
@@ -143,7 +145,7 @@ A file the task leaves alone for one of its own reasons was read and found unfit
 
 *Auto-accept Output* starts off for this task, whatever {setting:tasks.default_auto_accept} says, because a cut placed by black screen detection is worth a look before the original leaves the library. *Skip Processed Files* starts off too.
 
-*Allow Unconfirmed Cuts*, under *Advanced* in the task's own options, changes where the task looks. It ignores *Expected Intro Length* and searches around the exact share of the runtime. It still takes the nearest black screen when it finds one, then the nearest chapter mark, and a cut with neither falls at the exact share without holding the parts for a check. A cut at a chapter mark, or at a black screen far from the exact share, still holds them.
+*Allow Unconfirmed Cuts*, under *Advanced* in the task's own options, decides what happens to a file whose cut neither a black screen nor a chapter mark confirms. Off, which is the default, such a file is not split. On, the cut falls at the exact share of the runtime, and the parts follow *Auto-accept Output*: they wait in *Staged Files* with it off and go straight into the library with it on. The option also changes where the task looks. It ignores *Expected Intro Length* and searches around the exact share of the runtime. It still takes the nearest black screen when it finds one, then the nearest chapter mark. A cut at a chapter mark, or at a black screen far from the exact share, still holds the parts for a check.
 
 Some settings outside the options affect a split too:
 
@@ -166,7 +168,9 @@ Each cut has to fall at least a minute after the one before it. Two black screen
 
 ### Episodes with no black screen between them
 
-Some shows run one episode straight into the next. With no black screen in the window, each cut falls at a nearby chapter mark if there is one, and at the exact share of the runtime if not. Either way the parts wait in *Staged Files* for a check, even with *Auto-accept Output* on. In a file with a chapter every few minutes, a cut can land on a scene change, so play each part from its start to check where the episode begins before you accept.
+Some shows run one episode straight into the next. With no black screen in the window, each cut falls at a nearby chapter mark if there is one, and the parts wait in *Staged Files* for a check, even with *Auto-accept Output* on. In a file with a chapter every few minutes, a cut can land on a scene change, so play each part from its start to check where the episode begins before you accept.
+
+With no chapter mark either, the file is not split, and the task monitor says "No black screen or chapter mark near 11:47, so the file is not split". To cut such a file at the exact share of the runtime, run the task on it again with *Allow Unconfirmed Cuts* on. Keep *Auto-accept Output* off for that run when you want to play the parts from their start before they replace the original.
 
 ### Titles come from the file name when none is stored
 
@@ -209,7 +213,7 @@ FFmpeg keeps a Matroska track's language as three letters, so `pt-BR` becomes `p
 
 ## Examples
 
-Both examples are runs with the task's defaults. Neither file has a black screen between its episodes. The first has chapter marks and the second has none, so the parts of both need a look before you accept them. The Keyframes line is where FFmpeg reports each later part starts.
+Neither file has a black screen between its episodes. The first is a run with the task's defaults, and it has chapter marks, so its parts need a look before you accept them. The second has no chapters, so with the defaults it would not be split, and it is a run with *Allow Unconfirmed Cuts* on. The Keyframes line is where FFmpeg reports each later part starts.
 
 A two-episode anime file from a DVD. The cut is expected 30 seconds after the halfway point, at 12:47, and there is no black screen in the window. There are two chapter marks, at 12:10 and 12:20, and the cut takes 12:20, the nearer one. That is where episode 14's title card opens, and FFmpeg's part starts 0.07 seconds after it. The scan stored both titles, and each part gets its own absolute number.
 
@@ -228,7 +232,7 @@ Ho Ri Kazane Nyo! (2003) - S01E14 - 014 - [CMv2][SDTV][8bit][x265][AAC 2.0][JA] 
 Needs a look: No black screen near 12:17, so the cut is at the chapter mark at 12:20. Play from the cut to check where episode 2 starts.
 ```
 
-A three-episode, 7-minute WEB-DL with no chapters. Neither cut has a black screen near it, so they fall at 2:20 and 4:40, and the keyframes land 9.6 and 7.1 seconds later. The file name dropped the apostrophe from the second title, and the part takes the stored title, apostrophe included.
+A three-episode, 7-minute WEB-DL with no chapters. Neither cut has a black screen or a chapter mark near it, so with *Allow Unconfirmed Cuts* on they fall at 2:20 and 4:40, and the keyframes land 9.6 and 7.1 seconds later. The parts wait in *Staged Files* because *Auto-accept Output* is off, and they ask for no look. The file name dropped the apostrophe from the second title, and the part takes the stored title, apostrophe included.
 
 ```text title="Before"
 File:          Otter Creek (2015) - S02E13-E15 - [AMZN CMv3][WEBDL-1080p][EAC3 2.0][x265] - The Pond Skater and Idas Big Boat Trip and Spot The Kestrels -G.R.P.mkv
@@ -237,11 +241,12 @@ Black screens: none
 Chapters:      none
 Keyframes:     2:29.56, 4:47.12
 Stored titles: The Pond Skater; Ida's Big Boat Trip; Spot The Kestrels
+Options:       Allow Unconfirmed Cuts
 ```
 
 ```text title="After"
 Otter Creek (2015) - S02E13 - [AMZN CMv3][WEBDL-1080p][EAC3 2.0][x265] - The Pond Skater -G.R.P.mkv        Starts at 00:00:00, 00:02:29 long
 Otter Creek (2015) - S02E14 - [AMZN CMv3][WEBDL-1080p][EAC3 2.0][x265] - Ida's Big Boat Trip -G.R.P.mkv    Starts at 00:02:29, 00:02:17 long
 Otter Creek (2015) - S02E15 - [AMZN CMv3][WEBDL-1080p][EAC3 2.0][x265] - Spot The Kestrels -G.R.P.mkv      Starts at 00:04:47, 00:02:13 long
-Needs a look: No black screen near 2:20, so the cut is at an even share of the runtime. No black screen near 4:40, so the cut is at an even share of the runtime. Play from each cut to check where the episodes start.
+Note: No black screen or chapter mark near 2:20 and 4:40, so the cuts are at even shares of the runtime.
 ```
