@@ -72,7 +72,7 @@ When you choose an order for a selection, a series whose providers don't have th
 Titles change at once where the sources already have the values. A provider that has to be asked again in another language, country, or episode order is asked in the background by {task:2522e26c} or {task:92a9f0b3}, and the titles update again when it answers.
 
 > [!NOTE]
-> {task:ee3206ea}, {task:79c42c09}, and templates use the new title from their next run, so a title in another language, or with its original title, also renames its folder the next time one of them runs.
+> {task:ee3206ea}, {task:edf12298}, and every other task that names files from a template use the new title from their next run, so a template that holds the title renames the file to the title in another language, or to its original title, the next time one of them runs. {task:79c42c09} names the folder as Sonarr or Radarr does, so a choice here does not change it.
 
 The panel's *Sources* tab marks the first source and says which details it left empty. The *Overview* only mentions it when the first source has nothing at all for the title, and lists what was chosen among the title's details. *First Source* and *Metadata Choices* are also table columns and filters.
 

@@ -251,8 +251,8 @@ to a string of another kind.
 
 ### Cache tables
 
-`Schema\CacheSchema` creates `cache_versions` and `cache_folder_counts` in the main database
-on every boot, with `CREATE TABLE IF NOT EXISTS` and no version bump, because a cache table
+`Schema\CacheSchema` creates `cache_versions`, `cache_folder_counts`, and `cache_library_totals`
+in the main database on every boot, with `CREATE TABLE IF NOT EXISTS` and no version bump, because a cache table
 has no data to migrate. CACHING.md "Cache tables" says why they live in main.
 
 `cache_episode_order_groups` is the exception, because its triggers mark a series as owed in the
