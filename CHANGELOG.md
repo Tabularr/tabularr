@@ -1718,6 +1718,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — A Hide or an Unhide on Metadata Matches reads the page once.**
+  After a Hide, a Hide All, or an Unhide, the view's heading fetched the same page the list had
+  just fetched to draw itself again, so every such action read the page twice. The list's redraw
+  now carries the heading and its count, and a change made in another tab still draws the heading
+  again.
+
 - **UI — Set Episode Order names Jellyfin or Emby in its waiting lines and its step two.**
   The dialog for a Jellyfin or Emby server said "Reading the series from Plex…", "Checking Plex
   for changes", "Not read from Plex yet", and "Plex sets these series to the new order". Each of

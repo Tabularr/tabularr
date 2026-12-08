@@ -15,6 +15,12 @@
  * with its row, the focus moves to the same button of the next row, or of the row before where no
  * row follows, so a person who hides one row after another stays in the list.
  *
+ * The page the refill fetches holds the heading `#review-matches-head` with its count, so the
+ * heading's own request on the count event of the same action is cancelled, and so is the one on
+ * the live update of that action, which names the title of the row the action was sent from. Each
+ * Hide, Hide All, or Unhide then reads the page once, and a count event of any other change still
+ * draws the heading again.
+ *
  * A decision made in another tab names the titles it took off their views in its live update,
  * and the card of each such title leaves this page, so a card that is already decided never waits
  * here for a second Confirm. The tab that decided puts a line saying what happened in place of the
@@ -385,8 +391,68 @@ window.addEventListener("pageshow", (event) => {
     }
 });
 
-document.addEventListener(REFILL_EVENT, () => {
+/** The heading of a view, which draws its count again on the count events of Metadata Matches. */
+const HEAD = "review-matches-head";
+
+/** The count event a decision raises, in its answer and in its live update. */
+const CHANGED_EVENT = "provider-matches-changed";
+
+/**
+ * How long after a refill the heading still takes a count event as the refill's own, in
+ * milliseconds. The answer's event comes at once and the live update a moment later, so a count
+ * event this late belongs to another change.
+ */
+const CARRIED_FOR_MS = 5000;
+
+/**
+ * What the last refill carries to the heading: the count event of its own answer, which names no
+ * title, and the titles of the row it was sent from, which the live update of the same change
+ * names. Null where no refill is that recent.
+ *
+ * @type {{plain: boolean, titles: Set<string>, until: number}|null}
+ */
+let carried = null;
+
+/**
+ * Whether the heading's request on a count event is one the refill already carries, and if so
+ * marks that event as taken, so each Hide, Hide All, or Unhide reads the page once. A count event
+ * that names a title the refill's row is not, or one with no refill before it, still draws the
+ * heading again.
+ *
+ * @param {Event} event The htmx event `htmx:confirm`.
+ * @returns {boolean}
+ */
+export function carriedByRefill(event) {
+    const detail = event instanceof CustomEvent ? event.detail : null;
+    const source = detail?.elt;
+    const trigger = detail?.triggeringEvent;
+    if (carried === null || !(source instanceof Element) || source.id !== HEAD || !(trigger instanceof Event) || trigger.type !== CHANGED_EVENT) {
+        return false;
+    }
+    if (Date.now() > carried.until) {
+        carried = null;
+        return false;
+    }
+    const named = trigger instanceof CustomEvent && Array.isArray(trigger.detail?.titleIds) ? trigger.detail.titleIds.map((id) => String(Number(id))) : [];
+    const taken = named.length === 0 ? carried.plain : named.every((id) => carried?.titles.has(id));
+    if (taken) {
+        carried.plain = false;
+        named.forEach((id) => carried?.titles.delete(id));
+    }
+    return taken;
+}
+
+document.addEventListener("htmx:confirm", (event) => {
+    if (carriedByRefill(event)) {
+        event.preventDefault();
+    }
+});
+
+document.addEventListener(REFILL_EVENT, (event) => {
     const htmx = /** @type {{htmx?: HtmxAjax}} */ (/** @type {unknown} */ (window)).htmx;
+    const row = event.target instanceof Element ? event.target.closest("[data-match-title]") : null;
+    const title = row instanceof HTMLElement ? row.dataset.matchTitle ?? "" : "";
+    carried = {plain: true, titles: new Set(title === "" ? [] : [String(Number(title))]), until: Date.now() + CARRIED_FOR_MS};
     if (htmx) {
         void refillPage(htmx);
     }
