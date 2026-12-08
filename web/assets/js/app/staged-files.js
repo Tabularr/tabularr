@@ -5,8 +5,13 @@
  * rows. A filter or a sort here writes the content's hidden `data-staged-param` inputs,
  * resets the page to the first, and asks the page root for its content again, so a filter,
  * a sort, a page, a page size and a live refresh all fetch the same way. The selection covers the rows on the page and
- * is pruned to them after every swap. Open panels are not kept, because the rows under them
- * may have gone.
+ * is pruned to them after every swap.
+ *
+ * The page is patched in place rather than replaced, because a run stages files while the
+ * person works on it. A row still shown stays the same element, so its focus and what plays
+ * from it carry on, and its open panel and the open run menu are drawn again after the patch,
+ * which writes the rendered markup's closed state over them. A row that left takes its panel
+ * with it, and its panel stays closed if the row comes back.
  */
 
 import {requestJson} from "app/json-request";
@@ -22,8 +27,12 @@ import {openMenu} from "app/menu-controller";
 /** How long typing rests before the search fetches, in ms. */
 const SEARCH_DELAY_MS = 250;
 
-/** @type {{selected: Set<string>}} */
-const state = {selected: new Set()};
+/**
+ * The rows selected, and the panel each row has open, by row id.
+ *
+ * @type {{selected: Set<string>, open: Map<string, string>}}
+ */
+const state = {selected: new Set(), open: new Map()};
 
 /** @type {number | null} */
 let searchTimer = null;
@@ -175,8 +184,30 @@ function rowOf(element) {
 }
 
 /**
+ * Draws a row with the panel `name` open and the other closed, or with both closed when `name`
+ * is empty.
+ *
+ * @param {HTMLElement} row
+ * @param {string} name
+ */
+function drawPanel(row, name) {
+    row.querySelectorAll(".sf-toggle").forEach((toggle) => {
+        const on = name !== "" && toggle instanceof HTMLElement && toggle.dataset.panel === name;
+        toggle.setAttribute("aria-expanded", on ? "true" : "false");
+        toggle.classList.toggle("btn--active", on);
+    });
+    row.querySelectorAll(".sf-fold").forEach((fold) => {
+        if (fold instanceof HTMLElement) {
+            fold.hidden = !(name !== "" && fold.dataset.panel === name);
+        }
+    });
+    row.classList.toggle("is-open", name !== "");
+}
+
+/**
  * Opens one of a row's panels and closes the other. A second click closes it. Changes is
- * fetched the first time it opens.
+ * fetched the first time it opens. The class `is-loaded` marks the fetch, because a live
+ * refresh keeps the classes of what it fetched and compares every other attribute.
  *
  * @param {HTMLElement} button
  */
@@ -185,23 +216,18 @@ function togglePanel(button) {
     if (!row || button.getAttribute("aria-disabled") === "true") {
         return;
     }
-    const name = String(button.dataset.panel || "");
-    const open = button.getAttribute("aria-expanded") !== "true";
-    row.querySelectorAll(".sf-toggle").forEach((toggle) => {
-        const on = open && toggle instanceof HTMLElement && toggle.dataset.panel === name;
-        toggle.setAttribute("aria-expanded", on ? "true" : "false");
-        toggle.classList.toggle("btn--active", on);
-    });
-    row.querySelectorAll(".sf-fold").forEach((fold) => {
-        if (fold instanceof HTMLElement) {
-            fold.hidden = !(open && fold.dataset.panel === name);
-        }
-    });
-    row.classList.toggle("is-open", open);
-    if (open && name === "changes") {
+    const id = String(row.dataset.id || "");
+    const name = button.getAttribute("aria-expanded") !== "true" ? String(button.dataset.panel || "") : "";
+    if (name === "") {
+        state.open.delete(id);
+    } else {
+        state.open.set(id, name);
+    }
+    drawPanel(row, name);
+    if (name === "changes") {
         const inner = row.querySelector("[data-changes-url]");
-        if (inner instanceof HTMLElement && inner.dataset.loaded !== "1" && window.htmx) {
-            inner.dataset.loaded = "1";
+        if (inner instanceof HTMLElement && !inner.classList.contains("is-loaded") && window.htmx) {
+            inner.classList.add("is-loaded");
             window.htmx.ajax("GET", String(inner.dataset.changesUrl || ""), {target: inner, swap: "innerHTML"});
         }
     }
@@ -331,11 +357,27 @@ function selectedIds() {
     return [...state.selected];
 }
 
-/** Keeps the selection to the rows on the page and draws it, on load and after each swap. */
+/**
+ * Keeps the selection and the open panels to the rows on the page and draws them, and keeps the
+ * run menu open when it was, on load and after each swap.
+ */
 function installStagedFiles() {
-    const ids = new Set(rows().map((row) => String(row.dataset.id || "")));
+    const shown = rows();
+    const ids = new Set(shown.map((row) => String(row.dataset.id || "")));
     state.selected = new Set([...state.selected].filter((id) => ids.has(id)));
+    state.open = new Map([...state.open].filter(([id]) => ids.has(id)));
+    shown.forEach((row) => {
+        const name = state.open.get(String(row.dataset.id || "")) ?? "";
+        if (name !== "" || row.classList.contains("is-open")) {
+            drawPanel(row, name);
+        }
+    });
     syncSelection();
+    const menu = page()?.querySelector(".sf-runs-menu");
+    if (runMenuEscapeLayer !== null && menu instanceof HTMLElement) {
+        menu.hidden = false;
+        page()?.querySelector(".sf-runs .search-field-toggle")?.setAttribute("aria-expanded", "true");
+    }
 }
 
 document.addEventListener("htmx:afterSwap", (event) => {

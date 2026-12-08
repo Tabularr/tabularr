@@ -13,6 +13,7 @@
  *
  * A combobox is built by script, so its rendered markup holds only its configuration. It keeps
  * its built inside while its configuration is unchanged, and is replaced whole when it changed.
+ * An element marked `data-script-filled`, whose inside a fetch of its own fills, is kept the same way.
  * `app/combobox` closes only a menu whose combobox a patch removed.
  *
  * HTMX then swaps nothing, and its `htmx:afterSwap` and `htmx:afterSettle` still run on the
@@ -25,8 +26,12 @@ import {morphChildren, morphElement} from "app/dom-morph";
 /** The attribute a live region carries to be patched rather than replaced. */
 export const LIVE_MORPH_ATTRIBUTE = "data-live-morph";
 
-/** Elements a script builds the inside of. */
-const MORPH_OPTIONS = {opaque: "[data-combo], [data-combo-ref], [data-sched-combo]"};
+/**
+ * Elements a script builds or fills the inside of. A `data-script-filled` element holds what a
+ * fetch of its own brought, such as a Staged Files row's Changes panel, which the rendered markup
+ * holds only a placeholder for.
+ */
+const MORPH_OPTIONS = {opaque: "[data-combo], [data-combo-ref], [data-sched-combo], [data-script-filled]"};
 
 /**
  * @typedef {{target?: EventTarget|null, serverResponse?: string, shouldSwap?: boolean, isError?: boolean, selectOverride?: string, swapOverride?: string, liveMorphed?: boolean}} SwapDetail

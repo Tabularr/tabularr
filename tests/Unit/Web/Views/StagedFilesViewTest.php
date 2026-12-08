@@ -318,6 +318,34 @@ final class StagedFilesViewTest extends TestCase
         self::assertStringContainsString('id="staged-files-pagination"', $html);
     }
 
+    /**
+     * A run that stages a file refreshes the page while the person works on it, so the page is a
+     * live region that is patched in place, and each row carries an id that pairs it with its new
+     * markup. A row a run stages arrives as a new row, and the rows already shown keep their open
+     * panels rather than being drawn again under another row's content.
+     */
+    public function testALiveRefreshPatchesTheRowsInPlaceAndPairsEachRowByItsId(): void
+    {
+        $rows = array_map(static fn(int $id): StagedOutput => new StagedOutput(
+            id: $id,
+            jobId: 12,
+            taskKey: TaskKeys::of(ConvertToMp4::class),
+            mediaFileId: 40 + $id,
+            sourcePath: '/tv/Show/Show S01E0' . $id . '.mkv',
+            sourceSize: 2000,
+            sourceMtime: 1,
+            files: [],
+            bytes: 1990,
+            stagedAt: '2026-09-24 10:00:00',
+        ), [7, 9]);
+
+        $html = $this->render($rows, view: 'pages/staged/index.php');
+
+        self::assertMatchesRegularExpression('~<div class="sf-page" id="staged-files" data-staged-page[^>]*\sdata-live-morph>~', $html);
+        self::assertMatchesRegularExpression('~data-staged-row data-id="7" id="staged-row-7"~', $html);
+        self::assertMatchesRegularExpression('~data-staged-row data-id="9" id="staged-row-9"~', $html);
+    }
+
     /** The folder is the file name's tooltip rather than a line of its own. */
     public function testTheFileNameCarriesItsPathAsATooltip(): void
     {
@@ -412,7 +440,7 @@ final class StagedFilesViewTest extends TestCase
      * @param list<StagedOutput> $rows
      * @param array<int, true> $beingAccepted
      */
-    private function render(array $rows, array $beingAccepted = [], StagedFilesQuery $query = new StagedFilesQuery()): string
+    private function render(array $rows, array $beingAccepted = [], StagedFilesQuery $query = new StagedFilesQuery(), string $view = 'partials/staged-files-content.php'): string
     {
         $registry = self::createStub(TaskRegistry::class);
         $registry->method('get')->willReturn(null);
@@ -422,7 +450,7 @@ final class StagedFilesViewTest extends TestCase
         $trash->method('unavailableReason')->willReturnCallback(static fn(string $path): string => str_starts_with($path, '/gone/') ? 'The folder /gone is not reachable.' : '');
         $staged = (new StagedFilesPresenter($registry, new ByteFormatter(), \Tests\Support\Files\ProbeGuardFactory::probesEverything(), $trash))->present($rows, [], $beingAccepted, $query);
 
-        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/staged-files-content.php', ['staged' => $staged]);
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render($view, ['staged' => $staged]);
     }
 
     /**

@@ -10,6 +10,12 @@ declare(strict_types=1);
  * when a run stages a file or a decision removes one. Each fetch carries the filter and
  * page the content last rendered, from its `data-staged-param` inputs and the page size.
  *
+ * The content is patched in place rather than replaced (`data-live-morph`), because a run
+ * stages files while the person works on the page, so a row already shown stays the same
+ * element with its open panel, its focus, and the page's scroll, and only new rows arrive and
+ * gone rows leave. `staged-files.js` draws the open panels and the open run menu again after
+ * each patch.
+ *
  * @param array<string, mixed> $staged The {@see \App\Web\Presenters\StagedFilesPresenter} view model.
  */
 ?>
@@ -19,6 +25,7 @@ declare(strict_types=1);
      hx-include="#staged-files [data-staged-param], #staged-files input[name='page_size']"
      hx-target="this"
      hx-swap="innerHTML"
-     hx-sync="this:replace">
+     hx-sync="this:replace"
+     data-live-morph>
     <?php include __DIR__ . '/../../partials/staged-files-content.php'; ?>
 </div>

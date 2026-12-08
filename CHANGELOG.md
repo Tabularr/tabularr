@@ -1559,6 +1559,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Staged Files keeps what you are looking at when a run stages another file.** Every
+  file a run staged redrew the whole Staged Files page, so an open Outputs or Changes panel
+  closed, and the run menu, the selection's focus, and the place you had reached went with it.
+  The page now changes only what changed: a new file arrives as a new row, the totals and the
+  task filters update, a file accepted or rejected elsewhere leaves with its panel, and every
+  other row keeps its open panel, what its Changes panel showed, and the focus. A filter, a sort,
+  or a page you choose fetches the page as before.
+
 - **Connections — Add Release Group Tags tags a file Sonarr or Radarr has only just imported.** A
   run that Sonarr's or Radarr's import trigger started reached the new file before any scan had
   stored Sonarr's or Radarr's record of it, so it said "Sonarr records no release group for this

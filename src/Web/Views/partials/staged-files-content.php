@@ -28,7 +28,9 @@ use App\Web\Presenters\ViewEscape;
  * It is the page's body on first load and the whole of `GET /partials/staged`. The server
  * applies the task, run and search filters and the sort, and renders one page of rows, and
  * the hidden `data-staged-param` inputs carry them into the next fetch. The selection and open
- * panels live in `staged-files.js`. The Changes panel is fetched when it is first opened.
+ * panels live in `staged-files.js`. The Changes panel is fetched when it is first opened, and
+ * a live refresh keeps what that fetch filled in. Each row's id pairs it with its own markup
+ * when a live refresh patches the list.
  *
  * @param array{
  *     totals: array{count: int, originals: string, outputs: string, change: string, state: string},
@@ -166,7 +168,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
         $accepting = $row['accepting'] ? ' disabled' : '';
         ?>
         <?php // A row an Accept run already covers stays until the run installs it, and takes no second decision.?>
-        <div class="sf-item<?= $row['accepting'] ? ' is-accepting' : '' ?>" data-staged-row data-id="<?= ViewEscape::escape($id) ?>" data-task="<?= ViewEscape::escape($row['taskKey']) ?>" data-job="<?= ViewEscape::escape($row['jobId']) ?>"<?= $row['reviewReason'] !== null ? ' data-needs-look' : '' ?><?= $row['trashed'] ? ' data-trashed' : '' ?>
+        <div class="sf-item<?= $row['accepting'] ? ' is-accepting' : '' ?>" data-staged-row data-id="<?= ViewEscape::escape($id) ?>" id="staged-row-<?= ViewEscape::escape($id) ?>" data-task="<?= ViewEscape::escape($row['taskKey']) ?>" data-job="<?= ViewEscape::escape($row['jobId']) ?>"<?= $row['reviewReason'] !== null ? ' data-needs-look' : '' ?><?= $row['trashed'] ? ' data-trashed' : '' ?>
              data-original-bytes="<?= ViewEscape::escape($row['originalBytes']) ?>" data-output-bytes="<?= ViewEscape::escape($row['outputBytes']) ?>"<?= RowMenu::row('staged-file', $row['fileName']) ?><?= RowMenu::paths([['path' => $row['path'], 'folder' => false]]) ?>>
             <div class="sf-row" role="row">
                 <span role="cell"><label class="checkbox-hit-area"><input type="checkbox" class="sf-check" data-action-change="staged.select" aria-label="Select <?= ViewEscape::escape($row['fileName']) ?>"<?= $accepting ?>><span class="checkbox-hit-area__ring"></span></label></span>
@@ -296,7 +298,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
             </div>
 
             <div class="sf-fold" data-panel="changes" hidden>
-                <div data-changes-url="/partials/staged/<?= ViewEscape::escape($id) ?>/changes">
+                <div data-changes-url="/partials/staged/<?= ViewEscape::escape($id) ?>/changes" data-script-filled>
                     <?= EmptyState::loading('Comparing with the original…') ?>
                 </div>
             </div>
