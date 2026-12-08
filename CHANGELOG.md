@@ -1607,7 +1607,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Metadata — Choosing the episode order a series' episodes are stored in already takes effect.**
+- **Library — Choosing the episode order a series' episodes are stored in already takes effect.**
   When you chose an order in Metadata Choices, or with Set in Tabularr under Episode Matching, and
   the series' episodes were already stored in that order, for example TMDB Aired, Tabularr asked
   the provider nothing, which is right, but it also kept numbering the series as before, and the

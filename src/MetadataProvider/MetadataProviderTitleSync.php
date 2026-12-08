@@ -639,7 +639,7 @@ class MetadataProviderTitleSync
             if ($order !== null && $row !== null && $row->episodesHeldIn($order) && $row->recordsAnotherSource($order)) {
                 $sourced[$titleId] = $order;
             }
-            $current =$row !== null && $row->isFetched() && $row->anchoredAs($anchor, $resolved['externalId'])
+            $current = $row !== null && $row->isFetched() && $row->anchoredAs($anchor, $resolved['externalId'])
                 && $row->matchSource === $anchor->source && $row->idConflict === $anchor->idConflict
                 && $row->askedIn($context->localeFor($titleId))
                 && ($order === null || $row->episodesHeldIn($order));
