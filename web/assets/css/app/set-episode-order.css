@@ -211,6 +211,12 @@
         width: 16.5rem;
     }
 
+    /* What a Set did, a sentence or two, wraps at its words in a column wide enough to read, where
+       the long names of the orders would otherwise leave it room for a word or less. */
+    .so-result {
+        min-width: 16.5rem;
+    }
+
     .so-series__review {
         width: 7rem;
     }
