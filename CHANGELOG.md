@@ -1536,14 +1536,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Media Servers — Set Episode Order in Plex no longer waits three minutes for each series while
+- **Connections — Set Episode Order in Plex no longer waits three minutes for each series while
   Plex updates something else.** After it set a series' order, the task waited for Plex to finish
   every metadata update on the server, so a library refresh or another series' update held each
   series for the full three minutes. It now waits only while Plex updates that series, and the
   task's log names each update it waited for. The Task Monitor also no longer names every account
   in turn while the task saves the watch history first, which read as if each person had watched
   the series. It now says "Reading what each account has watched of this series: 12 of 64".
-- **Metadata Matches — The tip before an Episode Matching card's season table is back.** The small
+- **UI — The tip before an Episode Matching card's season table is back.** The small
   tip that says to click an order's name, which you can hide for good, had turned into a plain line
   under the table that could not be hidden. It stands before the table again and says to click an
   order's name to see what it would do in Tabularr, Plex, your files, and TMDB.
