@@ -63,14 +63,15 @@ use App\Web\Presenters\ViewEscape;
  * @var array{notice: string, failed: bool, undo: array<string, string>|null, at?: string, usedService?: string, used?: string}|null $done What an action did, where the person pressed it, and the order Set in Tabularr chose, or null.
  * @var string|null $cardOrder The order the card is open on, as `service|value`, or null or '' for a closed card.
  * @var string|null $viewGroup The group of the view the card stands in, which `hx-vals` carries as `view_group`, or null or '' outside a view.
+ * @var bool|null $inList Whether the list draws the card, which says no move, because the stored grouping it is drawn from places the series.
  * @var EpisodeOrderReach $panel One panel, as the loop below draws each.
  */
 
 $done ??= null;
 $viewGroup = isset($viewGroup) && is_string($viewGroup) ? $viewGroup : '';
-// A series that now belongs in another stored group stays in its place until the page is loaded again, and says so.
+// A card drawn again after the page loaded, whose series now belongs in another stored group, stays in its place until the page is loaded again, and says so.
 $viewedGroup = EpisodeOrderGroup::tryFrom($viewGroup);
-$movedTo = $viewedGroup !== null && $viewedGroup->isStored() && $viewedGroup !== $row->group ? MatchesViewName::group($row->group) : '';
+$movedTo = !($inList ?? false) && $viewedGroup !== null && $viewedGroup->isStored() && $viewedGroup !== $row->group ? MatchesViewName::group($row->group) : '';
 $group = $row->group;
 // A media server's line that says it shows files as the wrong episode opens its Set Episode Order on the order it shows now.
 $wrongTip = static fn(string $type): string => sprintf('Shows these files in Set Episode Order in %s, and what fixes them', $type !== '' ? $type : 'Media Servers');

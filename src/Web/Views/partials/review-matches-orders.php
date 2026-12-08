@@ -38,7 +38,8 @@ $group = $query->orderGroup();
 <?php else: ?>
     <div class="pm-list">
         <?php foreach ($review['orders'] as $row): ?>
-            <?php $done = null; $viewGroup = $group->value; require __DIR__ . '/review-matches-order-card.php'; ?>
+            <?php // The card names its own series' group `$group`, so the view's group is read from the query for each card, and the list says no move.?>
+            <?php $done = null; $viewGroup = $query->orderGroup()->value; $inList = true; require __DIR__ . '/review-matches-order-card.php'; ?>
         <?php endforeach; ?>
     </div>
 <?php endif; ?>

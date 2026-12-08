@@ -221,6 +221,23 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringNotContainsString('TVDB marks the episode order of this series as randomized', $html, 'The card says it once.');
     }
 
+    /**
+     * Every card of a view carries the view's group, whatever group its own series is in now, so a
+     * card drawn again later says where its series moved from that view. The list itself says no
+     * move, because the stored grouping it is drawn from places each series.
+     */
+    public function testEveryCardOfAViewCarriesTheViewsGroup(): void
+    {
+        $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, best: true);
+        $fits = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [$line], '', '', '', false, true, null, tmdbService: 'themoviedb');
+        $found = new EpisodeOrderReviewRow(6, 'Moon Harbor', 2024, '/tv/Moon Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', false, true, null, tmdbService: 'themoviedb');
+
+        $html = str_replace('&nbsp;', ' ', $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$fits, $found], ['switch' => 2]));
+
+        self::assertSame(2, substr_count($html, '&quot;view_group&quot;:&quot;switch&quot;'), 'The second card carries the view\'s group too.');
+        self::assertStringNotContainsString('data-card-moved', $html);
+    }
+
     /** A card whose media servers show every file right gives no reason beside its facts. */
     public function testACardWhoseServersShowEveryFileRightGivesNoReason(): void
     {
