@@ -54,6 +54,8 @@ The tracks come from the media information a library scan reads, and {task:3dd38
 
 *Audio and Subtitles*, the default, compares both kinds of track with the video. Choose *Audio* or *Subtitles* to look for one kind only. With *Audio*, a file whose only long track is a subtitle track is never listed, and with *Subtitles*, a file whose only long track is an audio track is never listed. A schedule, a trigger, or a preset that does not set this option compares both kinds.
 
+{task:8721b91f} has no such choice, so when you run it from these results, it repairs every track that runs past the video, audio and subtitle alike.
+
 ### Track Overrun Tolerance
 
 The default 10 seconds matches the allowance {task:8721b91f} gives. Most tracks end within a second of the video, so a lower value lists many files whose difference no viewer would notice.
