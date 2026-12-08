@@ -17,8 +17,8 @@ use Tests\Support\Web\CheckedViewRenderer;
  */
 final class SettingsAboutViewTest extends TestCase
 {
-    /** The SHA-256 TMDB publishes in the logo's own URL on its Logos & Attribution page. */
-    private const string TMDB_ALT_SHORT_SHA256 = '8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c';
+    /** The SHA-256 of TMDB's square logo for a light ground, the file the owner supplied from TMDB's Logos & Attribution page. */
+    private const string TMDB_SQUARE_SHA256 = 'b5320316eedae63e51eaaf5090640645f864de1bf1e53ff7ae41d673ba2d4155';
     private const string TMDB_ROW = '(//section[@id="data"]//div[@class="settings-row"])[1]';
     private const string TVDB_ROW = '(//section[@id="data"]//div[@class="settings-row"])[2]';
     private const string TMDB_NOTICE = 'This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.';
@@ -64,20 +64,21 @@ final class SettingsAboutViewTest extends TestCase
     }
 
     /**
-     * TMDB's API Terms of Use require its unmodified logo and its notice, so a credit that
-     * goes missing or a logo that drifts is a breach nothing else reports.
+     * TMDB's API Terms of Use require its logo and its notice, so a credit that goes missing or
+     * a logo that drifts is a breach nothing else reports. The logo is TMDB's square mark, as
+     * TheTVDB's row carries TheTVDB's.
      */
-    public function testTmdbIsCreditedWithItsNoticeAndItsUnmodifiedLogo(): void
+    public function testTmdbIsCreditedWithItsNoticeAndItsSquareLogo(): void
     {
         $xpath = $this->xpath($this->render());
 
         self::assertSame(self::TMDB_NOTICE, $this->text($xpath, self::TMDB_ROW . '//span[@class="settings-row-desc"]'));
-        $logo = self::TMDB_ROW . '/div[@class="settings-row-value"]/img';
-        self::assertSame('TMDB', $this->text($xpath, $logo . '/@alt'));
+        $mark = self::TMDB_ROW . '/div[@class="settings-row-value"]/span[1]';
+        self::assertSame('tmdb', $this->text($xpath, $mark . '/@data-logo'));
+        self::assertSame('TMDB', $this->text($xpath, $mark . '/@aria-label'));
 
-        $file = dirname(__DIR__, 4) . '/web' . $this->text($xpath, $logo . '/@src');
-        self::assertFileExists($file);
-        self::assertSame(self::TMDB_ALT_SHORT_SHA256, hash_file('sha256', $file), 'The TMDB logo differs from the file TMDB publishes, and its terms forbid a modified logo.');
+        $file = dirname(__DIR__, 4) . '/web/assets/img/logos/tmdb.svg';
+        self::assertSame(self::TMDB_SQUARE_SHA256, hash_file('sha256', $file), 'The TMDB logo differs from TMDB\'s square logo, and its terms forbid a modified logo.');
     }
 
     /** TMDB's notice links to its site, as TheTVDB's credit does, and keeps its wording. */
@@ -100,7 +101,7 @@ final class SettingsAboutViewTest extends TestCase
         self::assertSame('Metadata provided by TheTVDB.', $this->text($xpath, $notice));
     }
 
-    /** TheTVDB's row carries its mark, named for a screen reader, where TMDB's carries its logo. */
+    /** TheTVDB's row carries its mark, named for a screen reader, as TMDB's carries its own. */
     public function testTheTvdbCreditCarriesItsMark(): void
     {
         $xpath = $this->xpath($this->render());
