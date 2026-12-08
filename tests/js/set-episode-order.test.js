@@ -665,7 +665,7 @@ describe("set-episode-order", () => {
             <button data-action="set-episode-order.choose-order" data-set-order-choose="order:b">Set in Plex…</button>
             <select class="so-new" data-action-change="set-episode-order.series-wish"><option value="order:a" selected>A</option><option value="order:b">B</option></select>
             <button data-action="set-episode-order.episodes" data-set-order-filter="" aria-pressed="true" class="segmented-control__item">All</button>
-            <button data-action="set-episode-order.episodes" data-set-order-filter="shown" aria-pressed="false" class="segmented-control__item">Shown Wrong</button>
+            <button data-action="set-episode-order.episodes" data-set-order-filter="shown" aria-pressed="false" class="segmented-control__item">Shown as Wrong</button>
             <table><tbody>
             <tr data-set-order-change="0" data-set-order-shown="0"><td>S01E01</td></tr>
             <tr class="is-warning" data-set-order-change="0" data-set-order-shown="1"><td>S01E02</td></tr>

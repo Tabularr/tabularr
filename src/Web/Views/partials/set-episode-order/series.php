@@ -141,7 +141,7 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
         $filterCounts = $preview->filterCounts();
         $firstLibrary = $plan->shows !== [] ? $plan->shows[0]->remoteId : '';
         $filters = $orderNow
-            ? [['', 'All'], ['shown', 'Shown Wrong']]
+            ? [['', 'All'], ['shown', 'Shown as Wrong']]
             : [['', 'All'], ['change', 'Changes'], ['wrong', 'Not Right'], ['mix', 'Watch History Mixes']];
         ?>
         <div class="list-toolbar so-toolbar">

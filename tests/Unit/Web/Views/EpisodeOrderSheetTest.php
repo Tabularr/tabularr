@@ -56,7 +56,7 @@ final class EpisodeOrderSheetTest extends TestCase
     {
         $html = self::render(self::row('סדר השידור המקורי של העונות הארוכות'));
 
-        self::assertStringContainsString('<span class="pm-seasons__label"><bdi>TMDB סדר השידור המקורי של העונות הארוכות</bdi></span>', $html);
+        self::assertStringContainsString('<span class="pm-seasons__label" data-tooltip="TMDB סדר השידור המקורי של העונות הארוכות"><bdi>TMDB סדר השידור המקורי של העונות הארוכות</bdi></span>', $html);
     }
 
     private static function row(string $orderName, string $offered = EpisodeOrderLine::OFFERED): EpisodeOrderReviewRow
